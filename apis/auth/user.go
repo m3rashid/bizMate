@@ -79,6 +79,11 @@ func credentialsLogin(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
 
+	// throttles all emails equally so lockouts cannot be used to enumerate accounts
+	if utils.IsLoginLocked(reqBody.Email) {
+		return fiber.NewError(fiber.StatusTooManyRequests, i18n.ToLocalString(ctx, "Too many attempts, try again in some time"))
+	}
+
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
@@ -94,18 +99,22 @@ func credentialsLogin(ctx *fiber.Ctx) error {
 			repository.UserObjectType,
 			repository.LogData{"error": err.Error(), "email": reqBody.Email},
 		)
-		return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "User not found"))
+		// same response as a wrong password: no account enumeration
+		utils.RecordLoginFailure(reqBody.Email)
+		return fiber.NewError(fiber.StatusUnauthorized, i18n.ToLocalString(ctx, "Invalid credentials"))
 	}
 
 	go addUserToCache(user)
 
 	if user.Provider != repository.PROVIDER_CREDENTIALS {
 		go utils.LogError(user_login, user.Email, uuid.Nil, repository.UserObjectType)
-		return fiber.NewError(fiber.StatusUnauthorized, i18n.ToLocalString(ctx, "User not found"))
+		utils.RecordLoginFailure(reqBody.Email)
+		return fiber.NewError(fiber.StatusUnauthorized, i18n.ToLocalString(ctx, "Invalid credentials"))
 	}
 
 	if !comparePasswords(user.Password, reqBody.Password) {
 		go utils.LogError(user_login, user.Email, uuid.Nil, repository.UserObjectType)
+		utils.RecordLoginFailure(reqBody.Email)
 		return fiber.NewError(fiber.StatusUnauthorized, i18n.ToLocalString(ctx, "Invalid credentials"))
 	}
 
@@ -122,6 +131,7 @@ func credentialsLogin(ctx *fiber.Ctx) error {
 	}
 
 	setTokenCookie(ctx, token)
+	utils.RecordLoginSuccess(reqBody.Email)
 	go utils.LogInfo(user_login, user.Email, uuid.Nil, repository.UserObjectType)
 	return ctx.Status(fiber.StatusOK).JSON(
 		utils.SendResponse(toPartialUser(user), i18n.ToLocalString(ctx, "User logged in successfully")),
