@@ -1,8 +1,10 @@
 package permissions
 
 import (
+	"bizMate/mailer"
 	"bizMate/repository"
 	"bizMate/utils"
+	"context"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
@@ -337,6 +339,7 @@ func addUserToRole(ctx *fiber.Ctx) error {
 			"user_id": reqBody.UserId.String(),
 		},
 	)
+	go notifyRolesUpdate(queries, workspaceId, reqBody.UserId, add_user_to_role)
 	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(nil, "User added to role successfully"))
 }
 
@@ -404,6 +407,7 @@ func removeUserFromRole(ctx *fiber.Ctx) error {
 			"user_id": reqBody.UserId.String(),
 		},
 	)
+	go notifyRolesUpdate(queries, workspaceId, reqBody.UserId, remove_user_from_role)
 	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(nil, "User removed from role successfully"))
 }
 
@@ -438,12 +442,27 @@ func addBarePermissionToUser(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, "Invalid User ID")
 	}
 
+	if reqBody.Level <= 0 || reqBody.Level&^repository.PermissionLevelAll != 0 {
+		return fiber.NewError(fiber.StatusBadRequest, "Invalid permission level")
+	}
+
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
 	queries := repository.New(pgConn)
+	// bare permissions are only meaningful for members: refuse non-members
+	// instead of silently creating permissions for users outside this workspace
+	if member, err := queries.IsUserWorkspaceMember(ctx.Context(), repository.IsUserWorkspaceMemberParams{
+		UserID:      reqBody.UserId,
+		WorkspaceID: workspaceId,
+	}); err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	} else if !member {
+		return fiber.NewError(fiber.StatusBadRequest, "User is not a member of this workspace")
+	}
+
 	if err := queries.AddBarePermissionToUser(ctx.Context(), repository.AddBarePermissionToUserParams{
 		UserID:      reqBody.UserId,
 		WorkspaceID: workspaceId,
@@ -475,6 +494,7 @@ func addBarePermissionToUser(ctx *fiber.Ctx) error {
 			"level":       reqBody.Level,
 		},
 	)
+	go notifyBarePermissionsUpdate(queries, workspaceId, reqBody.UserId, add_bare_permission_to_user)
 	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(nil, "Permission added successfully"))
 }
 
@@ -509,12 +529,27 @@ func removeBarePermissionFromUser(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, "Invalid User ID")
 	}
 
+	if reqBody.Level <= 0 || reqBody.Level&^repository.PermissionLevelAll != 0 {
+		return fiber.NewError(fiber.StatusBadRequest, "Invalid permission level")
+	}
+
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
 	queries := repository.New(pgConn)
+	// bare permissions are only meaningful for members: refuse non-members
+	// instead of silently creating permissions for users outside this workspace
+	if member, err := queries.IsUserWorkspaceMember(ctx.Context(), repository.IsUserWorkspaceMemberParams{
+		UserID:      reqBody.UserId,
+		WorkspaceID: workspaceId,
+	}); err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	} else if !member {
+		return fiber.NewError(fiber.StatusBadRequest, "User is not a member of this workspace")
+	}
+
 	if err := queries.RemoveBarePermissionFromUser(ctx.Context(), repository.RemoveBarePermissionFromUserParams{
 		UserID:      reqBody.UserId,
 		WorkspaceID: workspaceId,
@@ -546,6 +581,7 @@ func removeBarePermissionFromUser(ctx *fiber.Ctx) error {
 			"level":       reqBody.Level,
 		},
 	)
+	go notifyBarePermissionsUpdate(queries, workspaceId, reqBody.UserId, remove_bare_permission_from_user)
 	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(nil, "Permission removed successfully"))
 }
 
@@ -585,4 +621,59 @@ func getUserRoles(ctx *fiber.Ctx) error {
 	return ctx.Status(fiber.StatusOK).JSON(
 		utils.SendResponse(roles, "Roles found successfully"),
 	)
+}
+
+// notifyRolesUpdate emails the user their current roles after a change;
+// best-effort — failures are logged, never fatal to the request.
+func notifyRolesUpdate(queries *repository.Queries, workspaceId, userId uuid.UUID, event string) {
+	ctx := context.Background()
+	user, err := queries.GetUserById(ctx, userId)
+	if err != nil {
+		utils.LogError(event, "", workspaceId, repository.RoleObjectType, repository.LogData{"error": err.Error()})
+		return
+	}
+	workspace, err := queries.GetWorkspaceById(ctx, workspaceId)
+	if err != nil {
+		utils.LogError(event, user.Email, workspaceId, repository.RoleObjectType, repository.LogData{"error": err.Error()})
+		return
+	}
+	roles, err := queries.GetRolesByUserId(ctx, repository.GetRolesByUserIdParams{UserID: userId, WorkspaceID: workspaceId})
+	if err != nil {
+		utils.LogError(event, user.Email, workspaceId, repository.RoleObjectType, repository.LogData{"error": err.Error()})
+		return
+	}
+	roleNames := []string{}
+	for _, role := range roles {
+		roleNames = append(roleNames, role.Name)
+	}
+	if err := mailer.EmailRolesUpdateToUser(user.Email, user.Name, workspace.Name, roleNames).Send(); err != nil {
+		utils.LogError(event, user.Email, workspaceId, repository.RoleObjectType, repository.LogData{"error": err.Error()})
+	}
+}
+
+// notifyBarePermissionsUpdate emails the user their current bare permissions
+// after a change; best-effort — failures are logged, never fatal to the request.
+func notifyBarePermissionsUpdate(queries *repository.Queries, workspaceId, userId uuid.UUID, event string) {
+	ctx := context.Background()
+	user, err := queries.GetUserById(ctx, userId)
+	if err != nil {
+		utils.LogError(event, "", workspaceId, repository.RoleObjectType, repository.LogData{"error": err.Error()})
+		return
+	}
+	workspace, err := queries.GetWorkspaceById(ctx, workspaceId)
+	if err != nil {
+		utils.LogError(event, user.Email, workspaceId, repository.RoleObjectType, repository.LogData{"error": err.Error()})
+		return
+	}
+	barePermissions, err := queries.GetUserBarePermissions(ctx, repository.GetUserBarePermissionsParams{
+		UserID:      userId,
+		WorkspaceID: workspaceId,
+	})
+	if err != nil {
+		utils.LogError(event, user.Email, workspaceId, repository.RoleObjectType, repository.LogData{"error": err.Error()})
+		return
+	}
+	if err := mailer.EmailPermissionsUpdateToUser(user.Email, user.Name, workspace.Name, barePermissions).Send(); err != nil {
+		utils.LogError(event, user.Email, workspaceId, repository.RoleObjectType, repository.LogData{"error": err.Error()})
+	}
 }

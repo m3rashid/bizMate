@@ -5,7 +5,7 @@ import { cn } from '@/utils/helpers';
 import { Listbox, ListboxButton, ListboxOptions, Transition } from '@headlessui/react';
 import { CalendarDaysIcon, ChevronLeftIcon, ChevronRightIcon } from '@heroicons/react/24/outline';
 import { addMonths, format, startOfMonth, endOfMonth, eachDayOfInterval, startOfWeek, endOfWeek, isSameMonth, isToday, isSameDay } from 'date-fns';
-import React, { Fragment, useReducer } from 'react';
+import React, { Fragment, useEffect, useReducer } from 'react';
 
 export const daysOfWeek = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
 export const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -109,9 +109,11 @@ export type DatePickerProps = {
 	labelClassName?: string;
 	descriptionText?: string;
 	defaultValue?: Date;
+	onDateChange?: (date: Date) => void;
 };
 
 export const DatePicker = (props: DatePickerProps) => {
+	const { onDateChange } = props;
 	const [state, dispatch] = useReducer(datePickerReducer, {
 		currentMonth: props.defaultValue || new Date(),
 		selectedDate: props.defaultValue || new Date(),
@@ -121,6 +123,11 @@ export const DatePicker = (props: DatePickerProps) => {
 		selectedMinute: (props.defaultValue || new Date()).getMinutes().toFixed().padStart(2, '0'),
 		selectedAmPm: 'AM',
 	});
+
+	// the Listbox is not a native form input: surface the chosen date+time to the parent
+	useEffect(() => {
+		onDateChange?.(state.selectedDate);
+	}, [state.selectedDate, onDateChange]);
 
 	function renderDates() {
 		const endDate = endOfWeek(endOfMonth(state.currentMonth));

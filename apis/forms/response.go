@@ -4,6 +4,7 @@ import (
 	"bizMate/i18n"
 	"bizMate/repository"
 	"bizMate/utils"
+	"strings"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
@@ -77,7 +78,23 @@ func submitFormResponse(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
-	// TODO: validate reqBody with form Body
+	if validationErrors := validateFormResponses(form.FormBody, reqBody.Responses); len(validationErrors) > 0 {
+		return fiber.NewError(fiber.StatusBadRequest, strings.Join(validationErrors, "; "))
+	}
+
+	// anonymous submissions cannot be deduplicated — only enforced for logged-in users
+	if !*form.AllowMultipleResponses && userId != uuid.Nil {
+		existingResponses, err := repository.GetUserFormResponsesCount(ctx.Context(), mongoDb, repository.GetAllFormResponsesParams{
+			FormID:      form.ID,
+			WorkspaceID: form.WorkspaceID,
+		}, userId)
+		if err != nil {
+			return fiber.NewError(fiber.StatusInternalServerError)
+		}
+		if existingResponses > 0 {
+			return fiber.NewError(fiber.StatusConflict, i18n.ToLocalString(ctx, "You have already responded to this form"))
+		}
+	}
 
 	formResponse := repository.CreateFormResponseParams{
 		FormID:      form.ID,

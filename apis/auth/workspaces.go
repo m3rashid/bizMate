@@ -2,8 +2,10 @@ package auth
 
 import (
 	"bizMate/i18n"
+	"bizMate/mailer"
 	"bizMate/repository"
 	"bizMate/utils"
+	"context"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
@@ -24,11 +26,10 @@ func checkWorkspace(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
-	var workspace repository.Workspace
-	workspaces, ok := getWorkSpaceFromCache(workspaceUuid)
-	if ok {
+	if _, ok := getWorkSpaceFromCache(workspaceUuid); ok {
+		// unauthenticated existence check: expose validity only, not workspace data
 		return ctx.Status(fiber.StatusOK).JSON(
-			utils.SendResponse(workspaces, i18n.ToLocalString(ctx, "Valid Workspace")),
+			utils.SendResponse(true, i18n.ToLocalString(ctx, "Valid Workspace")),
 		)
 	}
 
@@ -38,14 +39,15 @@ func checkWorkspace(ctx *fiber.Ctx) error {
 	}
 
 	queries := repository.New(pgConn)
-	workspace, err = queries.GetWorkspaceById(ctx.Context(), workspaceUuid)
+	workspace, err := queries.GetWorkspaceById(ctx.Context(), workspaceUuid)
 	if err != nil {
 		return fiber.NewError(fiber.StatusBadRequest)
 	}
 
 	go addWorkSpaceToCache(workspace)
+	// unauthenticated existence check: expose validity only, not workspace data
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(workspace, i18n.ToLocalString(ctx, "Valid Workspace")),
+		utils.SendResponse(true, i18n.ToLocalString(ctx, "Valid Workspace")),
 	)
 }
 
@@ -235,6 +237,24 @@ func removeUserFromWorkspace(ctx *fiber.Ctx) error {
 		repository.WorkspaceObjectType,
 		repository.LogData{"userId": reqBody.UserID.String()},
 	)
+	go func() {
+		// removal notification is best-effort: a missing mailer config must not block removal
+		removedUser, err := queries.GetUserById(context.Background(), reqBody.UserID)
+		if err != nil {
+			utils.LogError(remove_user_from_workspace, userEmail, workspaceId, repository.WorkspaceObjectType, repository.LogData{"error": err.Error()})
+			return
+		}
+		workspace, err := queries.GetWorkspaceById(context.Background(), workspaceId)
+		if err != nil {
+			utils.LogError(remove_user_from_workspace, userEmail, workspaceId, repository.WorkspaceObjectType, repository.LogData{"error": err.Error()})
+			return
+		}
+		if err := mailer.EmailRemovedFromWorkspaceStatusUpdateToUser(
+			removedUser.Email, removedUser.Name, workspace.Name,
+		).Send(); err != nil {
+			utils.LogError(remove_user_from_workspace, userEmail, workspaceId, repository.WorkspaceObjectType, repository.LogData{"error": err.Error()})
+		}
+	}()
 	return ctx.Status(fiber.StatusOK).JSON(
 		utils.SendResponse(nil, i18n.ToLocalString(ctx, "User removed from workspace successfully")),
 	)

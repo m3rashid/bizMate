@@ -6,34 +6,6 @@ import (
 	"fmt"
 )
 
-func SendTestEmails() error {
-	// to := "m3rashid.hussain@gmail.com"
-	// name := "Rashid"
-	// mails := []Mail{
-	// 	EmailVerificationWithOtpToUser(to, name, "123456"),
-	// 	EmailRolesUpdateToUser(to, name, "Workspace", []string{"Admin", "User"}),
-	// 	EmailPermissionsUpdateToUser(to, name, "Workspace", []repository.BarePermission{
-	// 		{ObjectType: "User", Level: 12},
-	// 		{ObjectType: "Admin", Level: 22},
-	// 	}),
-	// 	EmailWorkspaceInvitationRequestToUser(to, "Owner", "Workspace", "https://bizmate.com/invitation"),
-	// 	EmailWorkspaceInvitationStatusUpdateToAdmin(to, name, "Owner", "Workspace", true),
-	// 	EmailRemovedFromWorkspaceStatusUpdateToUser(to, name, "Workspace"),
-	// }
-
-	// for _, mail := range mails {
-	// 	go func(mail Mail) {
-	// 		if err := mail.Send(); err != nil {
-	// 			fmt.Println("\n\n\nERROR in sending email", err)
-	// 		} else {
-	// 			fmt.Println("\n\n\nEmail sent successfully")
-	// 		}
-	// 	}(mail)
-	// }
-
-	return nil
-}
-
 func EmailVerificationWithOtpToUser(recipientEmail, recipientName, otp string) Mail {
 	emailSubject := "Your OTP for email verification on Bizmate"
 	emailBody := emailVerificationWithOtpToUserPartial(recipientName, otp)

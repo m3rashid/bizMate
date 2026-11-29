@@ -2,8 +2,10 @@ package auth
 
 import (
 	"bizMate/i18n"
+	"bizMate/mailer"
 	"bizMate/repository"
 	"bizMate/utils"
+	"context"
 	"fmt"
 	"strings"
 
@@ -122,6 +124,7 @@ func acceptOrRejectWorkspaceInvite(ctx *fiber.Ctx) error {
 			repository.WorkspaceInviteObjectType,
 			repository.LogData{"invite_id": reqBody.InviteID.String()},
 		)
+		go sendInviteStatusUpdateToCreator(queries, invite, user.Name, true)
 	} else {
 		invite, err := queries.GetInviteById(ctx.Context(), reqBody.InviteID)
 		if err != nil {
@@ -149,6 +152,7 @@ func acceptOrRejectWorkspaceInvite(ctx *fiber.Ctx) error {
 			repository.WorkspaceInviteObjectType,
 			repository.LogData{"invite_id": reqBody.InviteID.String(), "email": userEmail},
 		)
+		go sendInviteStatusUpdateToCreator(queries, invite, user.Name, false)
 	}
 
 	return ctx.Status(fiber.StatusOK).JSON(
@@ -161,6 +165,27 @@ func acceptOrRejectWorkspaceInvite(ctx *fiber.Ctx) error {
 			),
 		),
 	)
+}
+
+// sendInviteStatusUpdateToCreator tells the invite's creator their invite was
+// accepted or rejected; best-effort — failures are logged, never fatal.
+func sendInviteStatusUpdateToCreator(queries *repository.Queries, invite repository.WorkspaceInvite, inviteeName string, accepted bool) {
+	ctx := context.Background()
+	creator, err := queries.GetUserById(ctx, invite.CreatedByID)
+	if err != nil {
+		utils.LogError(accept_workspace_invite, invite.Email, invite.WorkspaceID, repository.WorkspaceInviteObjectType, repository.LogData{"error": err.Error()})
+		return
+	}
+	workspace, err := queries.GetWorkspaceById(ctx, invite.WorkspaceID)
+	if err != nil {
+		utils.LogError(accept_workspace_invite, invite.Email, invite.WorkspaceID, repository.WorkspaceInviteObjectType, repository.LogData{"error": err.Error()})
+		return
+	}
+	if err := mailer.EmailWorkspaceInvitationStatusUpdateToAdmin(
+		creator.Email, inviteeName, creator.Name, workspace.Name, accepted,
+	).Send(); err != nil {
+		utils.LogError(accept_workspace_invite, invite.Email, invite.WorkspaceID, repository.WorkspaceInviteObjectType, repository.LogData{"error": err.Error()})
+	}
 }
 
 func sendWorkspaceInvite(ctx *fiber.Ctx) error {
@@ -217,6 +242,24 @@ func sendWorkspaceInvite(ctx *fiber.Ctx) error {
 		repository.WorkspaceInviteObjectType,
 		repository.LogData{"email": reqBody.Email},
 	)
+	go func() {
+		// invitation emails are best-effort: a missing mailer config must not break the invite
+		inviter, err := queries.GetUserById(context.Background(), userId)
+		if err != nil {
+			utils.LogError(send_workspace_invite, userEmail, workspaceId, repository.WorkspaceInviteObjectType, repository.LogData{"error": err.Error()})
+			return
+		}
+		workspace, err := queries.GetWorkspaceById(context.Background(), workspaceId)
+		if err != nil {
+			utils.LogError(send_workspace_invite, userEmail, workspaceId, repository.WorkspaceInviteObjectType, repository.LogData{"error": err.Error()})
+			return
+		}
+		if err := mailer.EmailWorkspaceInvitationRequestToUser(
+			reqBody.Email, inviter.Name, workspace.Name, utils.Env.FrontendUrl+"/app",
+		).Send(); err != nil {
+			utils.LogError(send_workspace_invite, userEmail, workspaceId, repository.WorkspaceInviteObjectType, repository.LogData{"error": err.Error(), "email": reqBody.Email})
+		}
+	}()
 	return ctx.Status(fiber.StatusOK).JSON(
 		utils.SendResponse(nil, i18n.ToLocalString(ctx, "Invite sent successfully")),
 	)

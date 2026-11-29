@@ -12,6 +12,10 @@ const (
 	PermissionLevelDelete PermissionLevel = 16
 	PermissionLevelExport PermissionLevel = 32
 	PermissionLevelAdmin  PermissionLevel = 64
+
+	// PermissionLevelAll is the mask of every valid single level; levels may be
+	// combined with OR (e.g. create|update = 12) but must stay inside it.
+	PermissionLevelAll PermissionLevel = 127
 )
 
 type ObjectType string

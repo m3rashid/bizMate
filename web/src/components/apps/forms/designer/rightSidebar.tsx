@@ -95,6 +95,11 @@ export function RightSidebar() {
 		e.stopPropagation();
 
 		const formData = Object.fromEntries(new FormData(e.target as HTMLFormElement).entries()) as any;
+		// native checkboxes submit 'on' — convert every toggler-generated key back to a boolean
+		const { _props } = getSelectedNodeProps();
+		for (const [key, [, , valueType]] of Object.entries(_props || {})) {
+			if (valueType === 'boolean') formData[key] = formData[key] === 'on';
+		}
 		if (selectedNode) {
 			let options: string[] = [];
 			if (selectedNode.name === 'singleSelectInput' || selectedNode.name === 'radioInput') {
@@ -106,7 +111,7 @@ export function RightSidebar() {
 				formData.options = options;
 			}
 
-			updateNode(selectedNode.id, { ...formData, ...(formData.shuffle ? { shuffle: formData.shuffle === 'on' } : {}) });
+			updateNode(selectedNode.id, formData);
 		} else {
 			toast.success('Form Settings updated');
 			setFormDesigner((prev) => ({

@@ -1,14 +1,19 @@
 'use client';
 
+import { useGetCalendarEventsQuery } from '@/api/calendar/clients';
 import { useCalendar } from '@/hooks/calendar';
 import { cn } from '@/utils/helpers';
 import { addWeeks, eachDayOfInterval, endOfMonth, endOfWeek, format, isSameDay, isSameMonth, startOfMonth, startOfWeek } from 'date-fns';
 import { MouseEvent } from 'react';
+import { useParams } from 'next/navigation';
 
 export type SingleMonthCalendarProps = {};
 
 export function SingleMonthCalendar(props: SingleMonthCalendarProps) {
-	const { getActiveDate, setCalendar } = useCalendar();
+	const { getActiveDate, setCalendar, setEditEvent } = useCalendar();
+	const params = useParams();
+	const { data: eventsRes } = useGetCalendarEventsQuery(params.workspaceId as string);
+	const rawEvents = eventsRes?.data || [];
 
 	const days = eachDayOfInterval({
 		start: startOfWeek(startOfMonth(getActiveDate())),
@@ -42,17 +47,33 @@ export function SingleMonthCalendar(props: SingleMonthCalendarProps) {
 			})}
 
 			{days.map((day) => {
+				const dayEvents = rawEvents.filter((event) => isSameDay(new Date(event.start_time), day));
 				return (
 					<div
 						key={day.toString()}
 						onClick={(e) => handleClick(e, day)}
 						className={cn(
-							'h-48 cursor-pointer select-none rounded-md border-b border-r border-disabledLight',
+							'h-48 cursor-pointer select-none overflow-hidden rounded-md border-b border-r border-disabledLight',
 							isSameDay(day, new Date()) ? 'border-2 border-primary' : '',
 							isSameMonth(day, getActiveDate()) ? 'hover:bg-primaryLight' : 'pointer-events-none cursor-default rounded-none bg-gray-100'
 						)}
 					>
 						<div className='p-2'>{isSameMonth(day, getActiveDate()) ? format(day, 'd') : ''}</div>
+						<div className='flex flex-col gap-1 px-1'>
+							{dayEvents.map((event) => (
+								<div
+									key={event.id}
+									onClick={(e) => {
+										e.stopPropagation();
+										setEditEvent(event);
+									}}
+									className='cursor-pointer truncate rounded bg-blue-400 px-2 py-1 text-xs text-white'
+									title={event.name}
+								>
+									{event.name}
+								</div>
+							))}
+						</div>
 					</div>
 				);
 			})}

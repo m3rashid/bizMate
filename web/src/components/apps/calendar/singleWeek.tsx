@@ -1,38 +1,30 @@
 'use client';
 
+import { useGetCalendarEventsQuery } from '@/api/calendar/clients';
 import { useCalendar } from '@/hooks/calendar';
 import { cn } from '@/utils/helpers';
 import { addWeeks, eachDayOfInterval, format, isSameDay, startOfWeek } from 'date-fns';
 import { MouseEvent } from 'react';
+import { useParams } from 'next/navigation';
 
 export type SingleWeekCalendarProps = {};
 
-const events = [
-	{
-		id: 1,
-		title: 'Meeting',
-		start: new Date('2024-09-08T00:00:00.004Z'), // 10 AM
-		end: new Date('2024-09-08T02:00:00.000Z'), // 12 PM
-		day: 1, // Monday
-	},
-	{
-		id: 2,
-		title: 'Workshop',
-		start: new Date('2024-09-10T14:00:00'), // 2 PM
-		end: new Date('2024-09-11T11:00:00'), // Spanning over 2 days
-		day: 2, // Tuesday
-	},
-];
+type CalendarEventBox = {
+	id: string;
+	title: string;
+	start: Date;
+	end: Date;
+};
 
-const getTimeDiffInHours = (start: any, end: any) => {
-	return (end - start) / (1000 * 60 * 60);
+const getTimeDiffInHours = (start: Date, end: Date) => {
+	return (end.getTime() - start.getTime()) / (1000 * 60 * 60);
 };
 
 const hourHeight = 36.9;
 const maxBoxHeight = 24 * hourHeight;
 const dayWidth = 100 / 7;
 
-const getEventStyles = (event: (typeof events)[number]) => {
+const getEventStyles = (event: CalendarEventBox) => {
 	const startHour = event.start.getHours() + event.start.getMinutes() / 60;
 	const durationHours = getTimeDiffInHours(event.start, event.end);
 
@@ -49,7 +41,17 @@ const getEventStyles = (event: (typeof events)[number]) => {
 };
 
 export function SingleWeekCalendar(props: SingleWeekCalendarProps) {
-	const { getActiveDate, changeCalendarDay, setCalendar } = useCalendar();
+	const { getActiveDate, changeCalendarDay, setCalendar, setEditEvent } = useCalendar();
+	const params = useParams();
+	const { data: eventsRes } = useGetCalendarEventsQuery(params.workspaceId as string);
+	const rawEvents = eventsRes?.data || [];
+
+	const events: CalendarEventBox[] = rawEvents.map((event) => ({
+		id: event.id,
+		title: event.name,
+		start: new Date(event.start_time),
+		end: new Date(event.end_time),
+	}));
 
 	const daysInWeek = eachDayOfInterval({
 		start: startOfWeek(getActiveDate()),
@@ -99,7 +101,15 @@ export function SingleWeekCalendar(props: SingleWeekCalendarProps) {
 			))}
 
 			{events.map((event) => (
-				<div key={event.id} className='absolute rounded bg-blue-400 p-2 text-white' style={getEventStyles(event)}>
+				<div
+					key={event.id}
+					onClick={(e) => {
+						e.stopPropagation();
+						setEditEvent(rawEvents.find((ev) => ev.id === event.id)!);
+					}}
+					className='absolute cursor-pointer overflow-hidden rounded bg-blue-400 p-2 text-white'
+					style={getEventStyles(event)}
+				>
 					{event.title}
 				</div>
 			))}
