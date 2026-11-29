@@ -48,6 +48,10 @@ function Component({ label, className, descriptionText, ...props }: TogglerProps
 			</Field>
 
 			{descriptionText ? <p className='mt-1 text-sm text-gray-500'>{descriptionText}</p> : null}
+
+			{/* a headlessui Switch never submits with its form: mirror it into a hidden
+			    checkbox so toggler values reach FormData like every other input */}
+			{props.name ? <input type='checkbox' name={props.name} checked={enabled} readOnly hidden /> : null}
 		</div>
 	);
 }

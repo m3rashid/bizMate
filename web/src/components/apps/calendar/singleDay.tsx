@@ -1,23 +1,35 @@
 'use client';
 
+import { useGetCalendarEventsQuery } from '@/api/calendar/clients';
 import { useCalendar } from '@/hooks/calendar';
-import { format } from 'date-fns';
+import { format, isSameDay } from 'date-fns';
 import { MouseEvent } from 'react';
+import { useParams } from 'next/navigation';
 
 export type SingleDayCalendarProps = {};
 
+const hourHeight = 36.9;
+const maxBoxHeight = 24 * hourHeight;
+
 export function SingleDayCalendar(props: SingleDayCalendarProps) {
-	const { getActiveDate } = useCalendar();
+	const { getActiveDate, setCalendar, setEditEvent } = useCalendar();
+	const params = useParams();
+	const { data: eventsRes } = useGetCalendarEventsQuery(params.workspaceId as string);
+	const rawEvents = eventsRes?.data || [];
+
+	const activeDate = getActiveDate();
+	const dayEvents = rawEvents.filter((event) => isSameDay(new Date(event.start_time), activeDate));
 
 	function handleClick(e: MouseEvent<HTMLDivElement>, hour: number) {
 		e.stopPropagation();
+		setCalendar((prev) => ({ ...prev, hour, minute: 0, addEditModalOpen: true }));
 	}
 
 	return (
 		<div className='grid-rows-24 relative ml-14 pb-12'>
 			<div className='flex items-center gap-2 pb-2'>
-				<div className='flex h-7 w-7 items-center justify-center rounded-full bg-primary text-white'>{format(getActiveDate(), 'd')}</div>
-				<h3 className='font-semibold'>{format(getActiveDate(), 'EEEE, dd MMMM yyyy')}</h3>
+				<div className='flex h-7 w-7 items-center justify-center rounded-full bg-primary text-white'>{format(activeDate, 'd')}</div>
+				<h3 className='font-semibold'>{format(activeDate, 'EEEE, dd MMMM yyyy')}</h3>
 			</div>
 
 			{[...Array(24)].map((_, hour) => (
@@ -29,6 +41,32 @@ export function SingleDayCalendar(props: SingleDayCalendarProps) {
 					{`${hour}:00`}
 				</div>
 			))}
+
+			{dayEvents.map((event) => {
+				const start = new Date(event.start_time);
+				const end = new Date(event.end_time);
+				const startHour = start.getHours() + start.getMinutes() / 60;
+				const durationHours = (end.getTime() - start.getTime()) / (1000 * 60 * 60);
+				const top = Math.min(startHour * hourHeight, maxBoxHeight);
+				return (
+					<div
+						key={event.id}
+						onClick={(e) => {
+							e.stopPropagation();
+							setEditEvent(event);
+						}}
+						className='absolute cursor-pointer overflow-hidden rounded bg-blue-400 p-2 text-white'
+						style={{
+							top: `${top}px`,
+							height: `${Math.max(hourHeight * durationHours, 18)}px`,
+							left: '0px',
+							width: '95%',
+						}}
+					>
+						{event.name}
+					</div>
+				);
+			})}
 		</div>
 	);
 }
