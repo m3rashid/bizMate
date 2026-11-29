@@ -6,14 +6,15 @@ import { PageContainer } from '@/components/pageContainer';
 import { NextjsPageProps } from '@/utils/types';
 
 export default async function HumanResources(props: NextjsPageProps<{ workspaceId: string }>) {
+	const params = await props.params;
 	const queryClient = getQueryClientForServer();
 	const sessionCookie = await getSessionCookie();
 	const user = await getUserFromCookie();
-	await prefetchUserPermissions(queryClient, sessionCookie, props.params.workspaceId);
+	await prefetchUserPermissions(queryClient, sessionCookie, params.workspaceId);
 
 	return (
-		<PageContainer workspaceId={props.params.workspaceId}>
-			<HrTabs currentUserId={user!.userId} workspaceId={props.params.workspaceId} />
+		<PageContainer workspaceId={params.workspaceId}>
+			<HrTabs currentUserId={user!.userId} workspaceId={params.workspaceId} />
 		</PageContainer>
 	);
 }

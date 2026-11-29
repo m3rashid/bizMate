@@ -10,22 +10,23 @@ import { NextjsPageProps } from '@/utils/types';
 import { dehydrate, HydrationBoundary } from '@tanstack/react-query';
 
 export default async function AddRole(props: NextjsPageProps<{ workspaceId: string }>) {
+	const params = await props.params;
 	const queryClient = getQueryClientForServer();
 	const sessionCookie = await getSessionCookie();
 
-	const permissions = await getUserPermissionsOnServer(queryClient, props.params.workspaceId, sessionCookie);
+	const permissions = await getUserPermissionsOnServer(queryClient, params.workspaceId, sessionCookie);
 	if (!permissions || permissions.data.length === 0) return <UnAuthorizedPage />;
 	if (!checkPermission(permissions.data, { object_type: 'role', level: PERMISSION_CREATE })) return <UnAuthorizedPage />;
 
 	return (
 		<HydrationBoundary state={dehydrate(queryClient)}>
-			<PageContainer workspaceId={props.params.workspaceId}>
+			<PageContainer workspaceId={params.workspaceId}>
 				<div className='mb-8'>
 					<h1 className='text-2xl font-semibold leading-6 text-gray-900'>Add Role</h1>
 					<p className='mt-2 text-sm text-gray-700'>Add a new role for this workspace</p>
 				</div>
 
-				<AddEditRole workspaceId={props.params.workspaceId} />
+				<AddEditRole workspaceId={params.workspaceId} />
 			</PageContainer>
 		</HydrationBoundary>
 	);

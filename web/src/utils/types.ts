@@ -14,8 +14,9 @@ export type PageSearchParams = { page: number };
 export type Option = { value: string; label: ReactNode };
 
 export type NextjsPageProps<Params = {}, SearchParams = {}> = {
-	params: Params;
-	searchParams: SearchParams;
+	// Next 15: params and searchParams arrive as promises in server components
+	params: Promise<Params>;
+	searchParams: Promise<SearchParams>;
 };
 
 export type ApiResponse<T> = { data: T; message: string; success: boolean };

@@ -100,7 +100,7 @@ export function SendWorkspaceInvite() {
 	const params = useParams();
 	const formRef = useRef<HTMLFormElement>(null);
 	const { hasPermission } = usePermission();
-	const { mutate: sendWorkspaceInvite, isPending } = useSendWorkspaceInviteMutation(formRef, params.workspaceId);
+	const { mutate: sendWorkspaceInvite, isPending } = useSendWorkspaceInviteMutation(formRef, params.workspaceId as string);
 
 	async function onSubmit(e: FormEvent<HTMLFormElement>) {
 		e.preventDefault();
