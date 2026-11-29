@@ -16,6 +16,12 @@ func submitFormResponse(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
 
+	// submissions are public: the workspace comes from the URL, not the token
+	workspaceId, err := uuid.Parse(ctx.Params("workspaceId"))
+	if err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Unknown workspace"))
+	}
+
 	userId, _ := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 	userEmail := utils.GetUserEmailFromCtx(ctx)
 
@@ -39,7 +45,10 @@ func submitFormResponse(ctx *fiber.Ctx) error {
 	}
 	queries := repository.New(pgConn)
 
-	form, err := queries.GetFormById(ctx.Context(), formUid)
+	form, err := queries.GetFormById(ctx.Context(), repository.GetFormByIdParams{
+		ID:          formUid,
+		WorkspaceID: workspaceId,
+	})
 	if err != nil {
 		go utils.LogError(
 			create_form_response,
@@ -156,7 +165,10 @@ func getFormResponseAnalysis(ctx *fiber.Ctx) error {
 	}
 
 	query := repository.New(pgConn)
-	form, err := query.GetFormById(ctx.Context(), formId)
+	form, err := query.GetFormById(ctx.Context(), repository.GetFormByIdParams{
+		ID:          formId,
+		WorkspaceID: workspaceId,
+	})
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}

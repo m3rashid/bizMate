@@ -125,7 +125,13 @@ func getOneForm(ctx *fiber.Ctx) error {
 
 	formId, err := utils.StringToUuid(_formId)
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Unknown form"))
+	}
+
+	// this route is reachable logged-out: the workspace comes from the URL, not the token
+	workspaceId, err := uuid.Parse(ctx.Params("workspaceId"))
+	if err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Unknown workspace"))
 	}
 
 	pgConn, err := utils.GetPostgresDB()
@@ -134,9 +140,27 @@ func getOneForm(ctx *fiber.Ctx) error {
 	}
 
 	queries := repository.New(pgConn)
-	form, err := queries.GetFormById(ctx.Context(), formId)
+	form, err := queries.GetFormById(ctx.Context(), repository.GetFormByIdParams{
+		ID:          formId,
+		WorkspaceID: workspaceId,
+	})
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Unknown form"))
+	}
+
+	// inactive forms are members-only; anonymous or cross-workspace visitors get a 404
+	if !*form.Active {
+		userId, _ := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+		member := false
+		if userId != uuid.Nil {
+			member, err = queries.IsUserWorkspaceMember(ctx.Context(), repository.IsUserWorkspaceMemberParams{
+				UserID:      userId,
+				WorkspaceID: workspaceId,
+			})
+		}
+		if err != nil || !member {
+			return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Unknown form"))
+		}
 	}
 
 	return ctx.Status(fiber.StatusOK).JSON(
@@ -171,6 +195,7 @@ func updateFormById(ctx *fiber.Ctx) error {
 	queries := repository.New(pgConn)
 	if err = queries.UpdateForm(ctx.Context(), repository.UpdateFormParams{
 		ID:                      reqBody.ID,
+		WorkspaceID:             workspaceId,
 		Title:                   reqBody.Title,
 		Description:             reqBody.Description,
 		Active:                  reqBody.Active,
@@ -190,7 +215,7 @@ func updateFormById(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest)
 	}
 
-	go utils.LogError(
+	go utils.LogInfo(
 		update_form,
 		userEmail,
 		workspaceId,
@@ -225,7 +250,10 @@ func deleteFormById(ctx *fiber.Ctx) error {
 	}
 
 	queries := repository.New(pgConn)
-	if err = queries.DeleteForm(ctx.Context(), formId); err != nil {
+	if err = queries.DeleteForm(ctx.Context(), repository.DeleteFormParams{
+		ID:          formId,
+		WorkspaceID: workspaceId,
+	}); err != nil {
 		go utils.LogError(
 			delete_form,
 			userEmail,
