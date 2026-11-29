@@ -3,6 +3,7 @@ package utils
 import (
 	"bizMate/i18n"
 	"fmt"
+	"log"
 	"os"
 	"path/filepath"
 	"time"
@@ -96,6 +97,11 @@ func SetupEnv() {
 		SessionSecret:       getEnv("SESSION_SECRET"),
 	}
 	Env = serverEnv
+
+	// signing JWTs with a weak/empty secret lets anyone forge admin sessions
+	if len(Env.SessionSecret) < 32 {
+		log.Fatal("SESSION_SECRET must be set to at least 32 characters of entropy — generate one with: openssl rand -base64 32")
+	}
 }
 
 type PublicFolderConfig struct {

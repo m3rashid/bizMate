@@ -1,6 +1,6 @@
 'use client';
 
-import { apiClient } from '@/api/config';
+import { apiClient, getApiErrorMessage } from '@/api/config';
 import { getQueryClient } from '@/api/provider';
 import { toast } from 'sonner';
 
@@ -14,7 +14,7 @@ export function Logout(props: { handleClick: any }) {
 			toast.success(res.message || 'You have been logged out');
 		} catch (err: any) {
 			console.log(err);
-			toast.error(err.message || 'Failed to logout');
+			toast.error(getApiErrorMessage(err, 'Failed to logout'));
 		}
 	}
 

@@ -8,7 +8,7 @@ import { useQuery } from '@tanstack/react-query';
 // TODO: allow filter parameters
 export function useGetWorkspaceActivityQuery(workspaceId: string, page: number, limit: number) {
 	return useQuery({
-		queryKey: [queryKeys.workspaceActivity, page],
+		queryKey: [queryKeys.workspaceActivity, workspaceId, page],
 		queryFn: () => apiClient<ApiResponse<Activity[]>>(`/${workspaceId}/activity/all?page=${page}&limit=${limit}`),
 		staleTime: 0,
 		refetchOnMount: 'always',

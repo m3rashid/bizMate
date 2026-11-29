@@ -24,8 +24,8 @@ export type WorkspaceInviteItemProps = WorkspaceInvite & { currentUserId: string
 
 export function WorkspaceInviteItem(invite: WorkspaceInviteItemProps) {
 	const { hasPermission } = usePermission();
-	const { mutateAsync: acceptOrReject, isPending: acceptOrRejectPending } = useRespondToWorkspaceInviteMutation();
-	const { mutateAsync: revokeInvite, isPending: revokeInvitePending } = useRevokeWorkspaceInviteMutation(invite.currentWorkspaceId);
+	const { mutate: acceptOrReject, isPending: acceptOrRejectPending } = useRespondToWorkspaceInviteMutation();
+	const { mutate: revokeInvite, isPending: revokeInvitePending } = useRevokeWorkspaceInviteMutation(invite.currentWorkspaceId);
 
 	return (
 		<div className='mb-6 rounded-lg shadow-lg ring-2 ring-gray-100'>
@@ -100,7 +100,7 @@ export function SendWorkspaceInvite() {
 	const params = useParams();
 	const formRef = useRef<HTMLFormElement>(null);
 	const { hasPermission } = usePermission();
-	const { mutateAsync: sendWorkspaceInvite, isPending } = useSendWorkspaceInviteMutation(formRef, params.workspaceId);
+	const { mutate: sendWorkspaceInvite, isPending } = useSendWorkspaceInviteMutation(formRef, params.workspaceId);
 
 	async function onSubmit(e: FormEvent<HTMLFormElement>) {
 		e.preventDefault();

@@ -13,7 +13,7 @@ import { toast } from 'sonner';
 
 export function useGetSingleFormById(workspaceId: string, formId: string) {
 	return useQuery({
-		queryKey: [queryKeys.singleForm],
+		queryKey: [queryKeys.singleForm, workspaceId, formId],
 		queryFn: getSingleFormById(workspaceId, formId),
 	});
 }
@@ -34,7 +34,7 @@ export function useSubmitFormResponseMutation(workspaceId: string, formId: strin
 
 export function useGetFormAnalyticsByFormId(workspaceId: string, formId: string) {
 	return useQuery({
-		queryKey: [queryKeys.formAnalytics],
+		queryKey: [queryKeys.formAnalytics, workspaceId, formId],
 		queryFn: () => apiClient<ApiResponse<{ title: string; description: string; analysis: Analysis[] }>>(`/${workspaceId}/forms/analysis/${formId}`),
 	});
 }
@@ -42,7 +42,7 @@ export function useGetFormAnalyticsByFormId(workspaceId: string, formId: string)
 export function useGetFormResponseQuery(workspaceId: string, formId: string, page: number, formRes?: ApiResponse<Form> | null) {
 	return useQuery({
 		enabled: !!formRes,
-		queryKey: [queryKeys.formResponses],
+		queryKey: [queryKeys.formResponses, workspaceId, formId, page],
 		select: (data) => parseFormResponses(formRes?.data!, data.data),
 		queryFn: () => apiClient(`/${workspaceId}/forms/response/${formId}/all?page=${page}&limit=10`),
 		staleTime: 0,

@@ -5,7 +5,7 @@ export function checkPermission(permissions: RolePermission[], checkFor: Omit<Ro
 	if (!permissions || permissions.length === 0) return false;
 	for (let i = 0; i < permissions.length; i++) {
 		if (permissions[i].object_type === 'workspace' && permissions[i].level === PERMISSION_ADMIN) return true;
-		if (permissions[i].object_type === checkFor.object_type && (permissions[i].level & checkFor.level) === 0) return true;
+		if (permissions[i].object_type === checkFor.object_type && (permissions[i].level & checkFor.level) !== 0) return true;
 	}
 	return false;
 }

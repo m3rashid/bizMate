@@ -1,6 +1,6 @@
-FROM golang:1.23-alpine
+FROM golang:1.27.1-alpine
 
-RUN go install github.com/air-verse/air@latest
+RUN go install github.com/air-verse/air@v1.67.4 # pinned: bump deliberately, newer airs may require a newer Go
 
 WORKDIR /app
 

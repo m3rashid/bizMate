@@ -36,6 +36,7 @@ npm-debug.log
 yarn-error.log
 backend/.data
 backend/tmp
+tmp
 .data
 backend/.env.local
 backend/.env.prod
@@ -67,5 +68,8 @@ node-mailer
 web-tailwind
 web-shadcn
 *.pem
-!web/.env.local
 backend/deploy.sh
+
+# Local audit/plan docs
+report.md
+plan.md

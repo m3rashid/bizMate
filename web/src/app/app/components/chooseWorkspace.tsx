@@ -50,7 +50,7 @@ export function CreateWorkspace() {
 	const { t } = useTranslation();
 	const [open, setOpen] = useState(false);
 
-	const { mutateAsync: createWorkspace } = useCreateWorkspaceMutation({ onSuccess: () => setOpen(false) });
+	const { mutate: createWorkspace } = useCreateWorkspaceMutation({ onSuccess: () => setOpen(false) });
 
 	function handleSubmit(e: FormEvent<HTMLFormElement>) {
 		e.preventDefault();
