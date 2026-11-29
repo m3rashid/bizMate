@@ -132,6 +132,21 @@ type GetAllFormResponsesParams struct {
 	WorkspaceID uuid.UUID
 }
 
+// GetUserFormResponsesCount counts one user's responses to a form,
+// used to enforce forms that do not allow multiple responses.
+func GetUserFormResponsesCount(ctx context.Context, db *mongo.Database, params GetAllFormResponsesParams, userId uuid.UUID) (int64, error) {
+	count, err := db.Collection(FORM_RESPONSES_COLLECTION_NAME).CountDocuments(ctx, bson.D{
+		{Key: "form_id", Value: params.FormID.String()},
+		{Key: "workspace_id", Value: params.WorkspaceID.String()},
+		{Key: "created_by_id", Value: userId.String()},
+	})
+	if err != nil {
+		return 0, err
+	}
+
+	return count, nil
+}
+
 func GetAllFormResponses(ctx context.Context, db *mongo.Database, params GetAllFormResponsesParams) ([]FormResponse, error) {
 	formResponses := []FormResponse{}
 	cursor, err := db.Collection(FORM_RESPONSES_COLLECTION_NAME).Find(ctx, bson.D{
