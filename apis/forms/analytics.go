@@ -54,13 +54,15 @@ func analyzeForm(form *repository.Form, responses *[]repository.FormResponse) ([
 					tmp["False"]++
 				}
 			} else if field.Type == singleSelectField {
-				if resp.Response[field.Name] == nil {
+				// guard the type: a malformed submission must not break analytics
+				value, ok := resp.Response[field.Name].(string)
+				if !ok {
 					continue
 				}
-				if _, ok := tmp[resp.Response[field.Name].(string)]; !ok {
-					tmp[resp.Response[field.Name].(string)] = 1
+				if _, exists := tmp[value]; !exists {
+					tmp[value] = 1
 				} else {
-					tmp[resp.Response[field.Name].(string)]++
+					tmp[value]++
 				}
 			}
 		}
