@@ -1,6 +1,17 @@
-import { checkWorkspace, isUuid, sessionTokenExpired } from './utils/helpers';
+import { isUuid, sessionTokenExpired } from './utils/helpers';
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
+
+// fetch-based (Edge-runtime safe; axios must stay out of middleware)
+async function checkWorkspace(workspaceId: string) {
+	try {
+		const res = await fetch(`${process.env.NEXT_PUBLIC_BACKEND_API}/auth/${workspaceId}/check-workspace`);
+		if (!res.ok) return null;
+		return await res.json();
+	} catch {
+		return null;
+	}
+}
 
 async function checkIfWorkspaceIdIsValid(fullPath: string) {
 	const pathParams = fullPath.split('/app')[1];

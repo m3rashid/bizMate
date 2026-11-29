@@ -1,6 +1,4 @@
 import tailwindConfig from '../../tailwind.config';
-import { ApiResponse, Workspace } from './types';
-import { apiClient } from '@/api/config';
 import { type ClassValue, clsx } from 'clsx';
 import { Metadata } from 'next';
 import { twMerge } from 'tailwind-merge';
@@ -84,12 +82,7 @@ export function getTailwindColor(name: string) {
 	return colors[name];
 }
 
-export async function checkWorkspace(workspaceId: string) {
-	const res = await apiClient<ApiResponse<Workspace>>(`/auth/${workspaceId}/check-workspace`);
-	return res;
-}
-
-function tokenTimeToDate(tokenTime: number) {
+export function tokenTimeToDate(tokenTime: number) {
 	const date = new Date(0);
 	date.setUTCSeconds(tokenTime);
 	return date;

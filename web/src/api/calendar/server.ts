@@ -14,7 +14,7 @@ export function getCalendarEvents(workspaceId: string, sessionCookie: string, pa
 
 export async function prefetchCalendarEvents(queryClient: QueryClient, workspaceId: string, sessionCookie: string, params: CalendarParams) {
 	return queryClient.prefetchQuery({
-		queryKey: [queryKeys.calendarEvents, params.view],
+		queryKey: [queryKeys.calendarEvents, workspaceId, params.view, getCalendarUrlQuery(params)],
 		queryFn: getCalendarEvents(workspaceId, sessionCookie, params),
 	});
 }

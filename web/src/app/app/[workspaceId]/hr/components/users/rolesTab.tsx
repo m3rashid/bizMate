@@ -13,8 +13,8 @@ export function UserRoles(props: { userId: string; workspaceId: string }) {
 	const { hasPermission } = usePermission();
 	const { data: allRoles } = useGetAllRolesQuery(props.workspaceId);
 	const { data: userRoles } = useGetUserRolesQuery(props.workspaceId, props.userId);
-	const { mutateAsync: addUserToRole } = useAssignRoleToUserMutation(props.workspaceId, props.userId);
-	const { mutateAsync: removeUserFromRole } = useRemoveRoleFromUserMutation(props.workspaceId, props.userId);
+	const { mutate: addUserToRole } = useAssignRoleToUserMutation(props.workspaceId, props.userId);
+	const { mutate: removeUserFromRole } = useRemoveRoleFromUserMutation(props.workspaceId, props.userId);
 
 	if (!userRoles || !allRoles) {
 		return (

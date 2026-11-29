@@ -1,9 +1,10 @@
 'use client';
 
-import { getQueryClientForServer } from './config';
-import { isServer, QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { getQueryClientForServer, getApiErrorMessage } from './config';
+import { isServer, MutationCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
 import { PropsWithChildren } from 'react';
+import { toast } from 'sonner';
 
 let browserQueryClient: QueryClient | undefined = undefined;
 
@@ -18,6 +19,13 @@ export function getQueryClient() {
 		// This may not be needed if we have a suspense boundary BELOW the creation of the query client
 		if (!browserQueryClient) {
 			browserQueryClient = new QueryClient({
+				mutationCache: new MutationCache({
+					// keep per-mutation onError handlers in charge; toast for the rest
+					onError: (err, _vars, _ctx, mutation) => {
+						if (mutation.options.onError) return;
+						toast.error(getApiErrorMessage(err));
+					},
+				}),
 				defaultOptions: {
 					queries: {
 						retry: false,

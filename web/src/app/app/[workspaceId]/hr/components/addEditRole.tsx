@@ -33,10 +33,10 @@ export function AddEditRole(props: AddEditRoleProps) {
 	const [addEditPermissionModalOpen, setAddEditPermissionModalOpen] = useState(false);
 	const [editPermissionRow, setEditPermissionRow] = useState<(RolePermission & { index: number }) | undefined>(undefined);
 	const [permissions, setPermissions] = useState(props.role ? props.role.permissions : []);
-	const { mutateAsync: createRole } = useCreateRoleMutation(props.workspaceId, {
+	const { mutate: createRole } = useCreateRoleMutation(props.workspaceId, {
 		onSuccess: () => router.push(`/app/${props.workspaceId}/hr?tab=roles&page=1`),
 	});
-	const { mutateAsync: updateRole } = useUpdateRoleMutation(props.workspaceId, {
+	const { mutate: updateRole } = useUpdateRoleMutation(props.workspaceId, {
 		onSuccess: () => router.push(`/app/${props.workspaceId}/hr?tab=roles&page=1`),
 	});
 

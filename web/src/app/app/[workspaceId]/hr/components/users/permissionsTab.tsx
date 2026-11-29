@@ -23,8 +23,8 @@ import { toast } from 'sonner';
 export function UserBarePermissions(props: { userId: string; workspaceId: string }) {
 	const { hasPermission } = usePermission();
 	const { data } = useGetUserBarePermissions(props.workspaceId, props.userId);
-	const { mutateAsync: addBarePermissionToUser } = useAddBarePermissionToUserMutation(props.workspaceId, props.userId);
-	const { mutateAsync: removeBarePermissionFromUser } = useRemovePermissionToUserMutation(props.workspaceId, props.userId);
+	const { mutate: addBarePermissionToUser } = useAddBarePermissionToUserMutation(props.workspaceId, props.userId);
+	const { mutate: removeBarePermissionFromUser } = useRemovePermissionToUserMutation(props.workspaceId, props.userId);
 
 	if (!data) {
 		return (

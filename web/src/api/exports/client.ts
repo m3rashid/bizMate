@@ -1,6 +1,6 @@
 'use client';
 
-import { apiClient } from '../config';
+import { apiClient, getApiErrorMessage } from '../config';
 import { ApiResponse } from '@/utils/types';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -31,7 +31,7 @@ export function useExportTableMutation(
 		onSuccess: props.onSuccess,
 		onError: (error, variables) => {
 			props.onError();
-			toast.error((error as any) || 'An error occurred');
+			toast.error(getApiErrorMessage(error, 'An error occurred'));
 		},
 		mutationKey: [tableName],
 		mutationFn: (data: any) =>

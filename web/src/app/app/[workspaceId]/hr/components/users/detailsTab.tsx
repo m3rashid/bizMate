@@ -13,7 +13,7 @@ import { toast } from 'sonner';
 export function UserDetails(props: { workspaceId: string; user: User }) {
 	const { hasPermission } = usePermission();
 	const { data: barePermissions } = useGetUserBarePermissions(props.workspaceId, props.user.id);
-	const { mutateAsync: removeUserFromWorkspace } = useRemoveUserFromWorkspace(props.workspaceId, props.user.id);
+	const { mutate: removeUserFromWorkspace } = useRemoveUserFromWorkspace(props.workspaceId, props.user.id);
 
 	function handleRemoveUserFromWorkspace() {
 		if (!hasPermission('user', PERMISSION_DELETE)) {
