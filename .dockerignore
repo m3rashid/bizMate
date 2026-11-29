@@ -1,4 +1,14 @@
+.git
+.github
 .data
-tmp
 data
 tmp
+bin
+screenshots
+web
+node_modules
+.env
+.env.local
+.env.*.local
+*.log
+.DS_Store

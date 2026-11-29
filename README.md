@@ -28,7 +28,9 @@ To get started with BizMate, follow these steps:
 **Prerequisites**
 
 - Docker & Docker Compose installed on your machine
-- Go, Node.js, and Yarn installed
+- Go 1.24+ (for migrations and running the backend outside Docker)
+- Node.js 18+ and pnpm (for the frontend)
+- Goose (for database migrations)
 
 **Steps**
 
@@ -38,18 +40,18 @@ To get started with BizMate, follow these steps:
 git clone https://github.com/m3rashid/bizMate.git
 ```
 
-2. Navigate to the project directory:
+2. Navigate to the project directory (repo root — the Go backend lives at the root, the Next.js app in `web/`):
 
 ```bash
-cd bizMate/backend
+cd bizMate
 ```
 
 3. Configuration
 
 ```bash
-# You can configure the environment variables in the .env file.
-# Make sure to set up your database configurations properly depending on your development or production environment.
+# Copy the sample env file and generate a session secret for JWT signing
 cp .env.sample .env.local
+# then set SESSION_SECRET in .env.local, e.g. output of: openssl rand -base64 32
 ```
 
 4. Setup tools
@@ -58,14 +60,30 @@ cp .env.sample .env.local
 go install github.com/pressly/goose/v3/cmd/goose@latest # install goose for migrations
 # or if you have a mac, you can do `brew install goose`
 
-go install github.com/sqlc-dev/sqlc/cmd/sqlc@latest # install sqlc for query-building
+go install github.com/sqlc-dev/sqlc/cmd/sqlc@latest # install sqlc for query-building (only needed if you change db/query/*.sql)
 ```
 
-5. Build and run the app using Docker Compose:
+5. Start the databases and the API (hot-reload) using Docker Compose:
 
 ```bash
-docker compose up
+docker compose up -d
 ```
+
+6. Run the database migrations:
+
+```bash
+make migrate-up
+```
+
+7. Start the frontend:
+
+```bash
+cd web
+pnpm install
+pnpm dev
+```
+
+8. Open http://localhost:3000 and register a user at `/auth/register` (backend API runs on http://localhost:4000).
 
 #### Contributions
 

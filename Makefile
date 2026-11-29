@@ -1,4 +1,4 @@
-include $(PWD)/.env.local
+-include $(PWD)/.env.local
 
 .PHONY: up down gen new-migration migrate-up migrate-down clean build
 

@@ -36,6 +36,7 @@ npm-debug.log
 yarn-error.log
 backend/.data
 backend/tmp
+tmp
 .data
 backend/.env.local
 backend/.env.prod
