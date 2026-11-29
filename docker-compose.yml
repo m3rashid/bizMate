@@ -27,7 +27,7 @@ services:
       - mongodb
 
   postgresdb:
-    image: postgres:16
+    image: pgvector/pgvector:pg18
     restart: always
     environment:
       POSTGRES_USER: genos
@@ -36,7 +36,7 @@ services:
     ports:
       - 5432:5432
     volumes:
-      - ./.data/postgresDb:/var/lib/postgresql/data
+      - ./.data/postgresDb:/var/lib/postgresql
 
   mongodb:
     image: mongo
