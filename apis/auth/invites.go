@@ -5,6 +5,7 @@ import (
 	"bizMate/repository"
 	"bizMate/utils"
 	"fmt"
+	"strings"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
@@ -69,6 +70,12 @@ func acceptOrRejectWorkspaceInvite(ctx *fiber.Ctx) error {
 			return fiber.NewError(fiber.StatusInternalServerError)
 		}
 
+		// single-use, addressed to one email: invites are consumed by deletion, so no status check is needed
+		if !strings.EqualFold(invite.Email, user.Email) {
+			tx.Rollback(ctx.Context())
+			return fiber.NewError(fiber.StatusUnauthorized, i18n.ToLocalString(ctx, "Invite not found"))
+		}
+
 		if err := txQueries.AddUserToWorkspace(ctx.Context(), repository.AddUserToWorkspaceParams{
 			UserID:      userId,
 			WorkspaceID: invite.WorkspaceID,
@@ -116,7 +123,15 @@ func acceptOrRejectWorkspaceInvite(ctx *fiber.Ctx) error {
 			repository.LogData{"invite_id": reqBody.InviteID.String()},
 		)
 	} else {
-		if err := queries.DeleteWorkspaceInvite(ctx.Context(), userId); err != nil {
+		invite, err := queries.GetInviteById(ctx.Context(), reqBody.InviteID)
+		if err != nil {
+			return fiber.NewError(fiber.StatusInternalServerError)
+		}
+		// only the invited email may consume an invite
+		if !strings.EqualFold(invite.Email, user.Email) {
+			return fiber.NewError(fiber.StatusUnauthorized, i18n.ToLocalString(ctx, "Invite not found"))
+		}
+		if err := queries.DeleteWorkspaceInvite(ctx.Context(), reqBody.InviteID); err != nil {
 			go utils.LogError(
 				reject_workspace_invite,
 				userEmail,
