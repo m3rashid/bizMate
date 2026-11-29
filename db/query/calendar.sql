@@ -14,6 +14,18 @@ insert into calendar_event (
 -- name: GetCalendarEventById :one
 select * from calendar_event where id = $1 and workspace_id = $2 and deleted = false;
 
+-- name: UpdateCalendarEvent :exec
+update calendar_event
+	set name = sqlc.arg(name),
+		description = sqlc.arg(description),
+		start_time = sqlc.arg(start_time)::TIMESTAMP WITH TIME ZONE,
+		end_time = sqlc.arg(end_time)::TIMESTAMP WITH TIME ZONE,
+		is_private = sqlc.arg(is_private)
+	where id = sqlc.arg(id) and workspace_id = sqlc.arg(workspace_id) and deleted = false;
+
+-- name: DeleteCalendarEvent :exec
+update calendar_event set deleted = true where id = $1 and workspace_id = $2 and deleted = false;
+
 -- name: GetCalendarEventsInRangeByWorkspace :many
 SELECT ce.*
 FROM calendar_event ce

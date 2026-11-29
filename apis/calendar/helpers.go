@@ -1,6 +1,7 @@
 package calendar
 
 import (
+	"errors"
 	"strconv"
 	"time"
 
@@ -9,14 +10,39 @@ import (
 )
 
 const create_event = "create_event"
+const update_event = "update_event"
+const delete_event = "delete_event"
+
+// parseEventTimes parses the RFC3339 timestamps the frontend submits and
+// requires the event to end after it starts.
+func parseEventTimes(startTimeRaw, endTimeRaw string) (pgtype.Timestamptz, pgtype.Timestamptz, error) {
+	startTime, err := time.Parse(time.RFC3339, startTimeRaw)
+	if err != nil {
+		return pgtype.Timestamptz{}, pgtype.Timestamptz{}, errors.New("Invalid start time")
+	}
+	endTime, err := time.Parse(time.RFC3339, endTimeRaw)
+	if err != nil {
+		return pgtype.Timestamptz{}, pgtype.Timestamptz{}, errors.New("Invalid end time")
+	}
+	if !endTime.After(startTime) {
+		return pgtype.Timestamptz{}, pgtype.Timestamptz{}, errors.New("End time must be after start time")
+	}
+
+	return pgtype.Timestamptz{Time: startTime, Valid: true}, pgtype.Timestamptz{Time: endTime, Valid: true}, nil
+}
 
 type createCalendarEventReqBody struct {
-	Name        string `json:"name"`
-	Description string `json:"description"`
-	StartTime   string `json:"start_time"`
-	EndTime     string `json:"end_time"`
+	Name        string `json:"name" validate:"required,min=2,max=100"`
+	Description string `json:"description" validate:"max=2000"`
+	StartTime   string `json:"start_time" validate:"required"`
+	EndTime     string `json:"end_time" validate:"required"`
 	IsPrivate   *bool  `json:"is_private"`
 	// something for the recurrence rule
+}
+
+type updateCalendarEventReqBody struct {
+	createCalendarEventReqBody
+	EventId uuid.UUID `json:"event_id" validate:"required"`
 }
 
 func getDayStartAndEnd(year int, month int, day int) (pgtype.Timestamptz, pgtype.Timestamptz) {

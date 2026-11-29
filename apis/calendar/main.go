@@ -1,6 +1,8 @@
 package calendar
 
 import (
+	"bizMate/apis/permissions"
+	"bizMate/repository"
 	"bizMate/utils"
 
 	"github.com/gofiber/fiber/v2"
@@ -15,5 +17,24 @@ func Setup(initialRoute string, app *fiber.App) {
 
 	app.Get(initialRoute+"/single/:eventId", utils.CheckAuthMiddlewareWithWorkspace, getSingleCalendarEventById)
 
-	app.Post(initialRoute+"/create", utils.CheckAuthMiddlewareWithWorkspace, createCalendarEvent)
+	app.Post(
+		initialRoute+"/create",
+		utils.CheckAuthMiddlewareWithWorkspace,
+		permissions.CheckPermissionMiddleware(repository.CalendarEventObjectType, repository.PermissionLevelCreate),
+		createCalendarEvent,
+	)
+
+	app.Post(
+		initialRoute+"/update",
+		utils.CheckAuthMiddlewareWithWorkspace,
+		permissions.CheckPermissionMiddleware(repository.CalendarEventObjectType, repository.PermissionLevelUpdate),
+		updateCalendarEvent,
+	)
+
+	app.Post(
+		initialRoute+"/delete/:eventId",
+		utils.CheckAuthMiddlewareWithWorkspace,
+		permissions.CheckPermissionMiddleware(repository.CalendarEventObjectType, repository.PermissionLevelDelete),
+		deleteCalendarEvent,
+	)
 }

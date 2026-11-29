@@ -81,7 +81,8 @@ func getCalendarEventsByWeek(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid year number"))
 	}
 
-	weekNumber, err := monthOrYearStringToNumber(_weekNumber, int(time.Now().Weekday()))
+	_, currentWeek := time.Now().ISOWeek()
+	weekNumber, err := monthOrYearStringToNumber(_weekNumber, currentWeek)
 	if err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid week number"))
 	}
@@ -221,6 +222,11 @@ func createCalendarEvent(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
 
+	startTime, endTime, err := parseEventTimes(reqBody.StartTime, reqBody.EndTime)
+	if err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, err.Error()))
+	}
+
 	id, err := utils.GenerateUuidV7()
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError, err.Error())
@@ -232,7 +238,16 @@ func createCalendarEvent(ctx *fiber.Ctx) error {
 	}
 
 	queries := repository.New(pgConn)
-	if err := queries.CreateCalendarEvent(ctx.Context(), repository.CreateCalendarEventParams{}); err != nil {
+	if err := queries.CreateCalendarEvent(ctx.Context(), repository.CreateCalendarEventParams{
+		WorkspaceID: workspaceId,
+		ID:          id,
+		Name:        reqBody.Name,
+		Description: &reqBody.Description,
+		StartTime:   startTime,
+		EndTime:     endTime,
+		IsPrivate:    reqBody.IsPrivate,
+		CreatedByID: userId,
+	}); err != nil {
 		go utils.LogError(
 			create_event,
 			userEmail,
@@ -252,5 +267,111 @@ func createCalendarEvent(ctx *fiber.Ctx) error {
 	)
 	return ctx.Status(fiber.StatusOK).JSON(
 		utils.SendResponse(id, i18n.ToLocalString(ctx, "Calendar event created successfully")),
+	)
+}
+
+func updateCalendarEvent(ctx *fiber.Ctx) error {
+	userEmail := utils.GetUserEmailFromCtx(ctx)
+	userId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+	if userId == uuid.Nil || workspaceId == uuid.Nil {
+		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "User or Workspace not present"))
+	}
+
+	reqBody := updateCalendarEventReqBody{}
+	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
+		go utils.LogError(
+			update_event,
+			userEmail,
+			workspaceId,
+			repository.CalendarEventObjectType,
+			repository.LogData{"error": err.Error()},
+		)
+		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+	}
+
+	startTime, endTime, err := parseEventTimes(reqBody.StartTime, reqBody.EndTime)
+	if err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, err.Error()))
+	}
+
+	pgConn, err := utils.GetPostgresDB()
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+
+	queries := repository.New(pgConn)
+	if err := queries.UpdateCalendarEvent(ctx.Context(), repository.UpdateCalendarEventParams{
+		ID:          reqBody.EventId,
+		WorkspaceID: workspaceId,
+		Name:        reqBody.Name,
+		Description: &reqBody.Description,
+		StartTime:   startTime,
+		EndTime:     endTime,
+		IsPrivate:   reqBody.IsPrivate,
+	}); err != nil {
+		go utils.LogError(
+			update_event,
+			userEmail,
+			workspaceId,
+			repository.CalendarEventObjectType,
+			repository.LogData{"error": err.Error(), "event_id": reqBody.EventId.String()},
+		)
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+
+	go utils.LogInfo(
+		update_event,
+		userEmail,
+		workspaceId,
+		repository.CalendarEventObjectType,
+		repository.LogData{"event_id": reqBody.EventId.String(), "name": reqBody.Name},
+	)
+	return ctx.Status(fiber.StatusOK).JSON(
+		utils.SendResponse(nil, i18n.ToLocalString(ctx, "Calendar event updated successfully")),
+	)
+}
+
+func deleteCalendarEvent(ctx *fiber.Ctx) error {
+	userEmail := utils.GetUserEmailFromCtx(ctx)
+	userId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+	if userId == uuid.Nil || workspaceId == uuid.Nil {
+		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "User or Workspace not present"))
+	}
+
+	eventId := ctx.Params("eventId")
+	eventIdUuid, err := utils.StringToUuid(eventId)
+	if err != nil || eventIdUuid == uuid.Nil {
+		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid event id"))
+	}
+
+	pgConn, err := utils.GetPostgresDB()
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+
+	queries := repository.New(pgConn)
+	if err := queries.DeleteCalendarEvent(ctx.Context(), repository.DeleteCalendarEventParams{
+		ID:          eventIdUuid,
+		WorkspaceID: workspaceId,
+	}); err != nil {
+		go utils.LogError(
+			delete_event,
+			userEmail,
+			workspaceId,
+			repository.CalendarEventObjectType,
+			repository.LogData{"error": err.Error(), "event_id": eventId},
+		)
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+
+	go utils.LogInfo(
+		delete_event,
+		userEmail,
+		workspaceId,
+		repository.CalendarEventObjectType,
+		repository.LogData{"event_id": eventId},
+	)
+	return ctx.Status(fiber.StatusOK).JSON(
+		utils.SendResponse(nil, i18n.ToLocalString(ctx, "Calendar event deleted successfully")),
 	)
 }

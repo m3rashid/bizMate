@@ -53,6 +53,20 @@ func (q *Queries) CreateCalendarEvent(ctx context.Context, arg CreateCalendarEve
 	return err
 }
 
+const deleteCalendarEvent = `-- name: DeleteCalendarEvent :exec
+update calendar_event set deleted = true where id = $1 and workspace_id = $2 and deleted = false
+`
+
+type DeleteCalendarEventParams struct {
+	ID          uuid.UUID `json:"id"`
+	WorkspaceID uuid.UUID `json:"workspace_id"`
+}
+
+func (q *Queries) DeleteCalendarEvent(ctx context.Context, arg DeleteCalendarEventParams) error {
+	_, err := q.db.Exec(ctx, deleteCalendarEvent, arg.ID, arg.WorkspaceID)
+	return err
+}
+
 const getCalendarEventById = `-- name: GetCalendarEventById :one
 select id, deleted, created_at, name, is_private, start_time, end_time, recurrence_rule, description, created_by_id, workspace_id from calendar_event where id = $1 and workspace_id = $2 and deleted = false
 `
@@ -139,4 +153,37 @@ func (q *Queries) GetCalendarEventsInRangeByWorkspace(ctx context.Context, arg G
 		return nil, err
 	}
 	return items, nil
+}
+
+const updateCalendarEvent = `-- name: UpdateCalendarEvent :exec
+update calendar_event
+	set name = $1,
+		description = $2,
+		start_time = $3::TIMESTAMP WITH TIME ZONE,
+		end_time = $4::TIMESTAMP WITH TIME ZONE,
+		is_private = $5
+	where id = $6 and workspace_id = $7 and deleted = false
+`
+
+type UpdateCalendarEventParams struct {
+	Name        string             `json:"name"`
+	Description *string            `json:"description"`
+	StartTime   pgtype.Timestamptz `json:"start_time"`
+	EndTime     pgtype.Timestamptz `json:"end_time"`
+	IsPrivate   *bool              `json:"is_private"`
+	ID          uuid.UUID          `json:"id"`
+	WorkspaceID uuid.UUID          `json:"workspace_id"`
+}
+
+func (q *Queries) UpdateCalendarEvent(ctx context.Context, arg UpdateCalendarEventParams) error {
+	_, err := q.db.Exec(ctx, updateCalendarEvent,
+		arg.Name,
+		arg.Description,
+		arg.StartTime,
+		arg.EndTime,
+		arg.IsPrivate,
+		arg.ID,
+		arg.WorkspaceID,
+	)
+	return err
 }
