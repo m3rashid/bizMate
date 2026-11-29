@@ -9,24 +9,26 @@ import { dehydrate, HydrationBoundary } from '@tanstack/react-query';
 import { Metadata } from 'next';
 
 export default async function FillForm(props: NextjsPageProps<{ workspaceId: string; formId: string }>) {
+	const params = await props.params;
 	const queryClient = getQueryClientForServer();
 	const sessionCookie = await getSessionCookie();
 
-	if (!isUuid(props.params.formId)) return <PageNotFound />;
+	if (!isUuid(params.formId)) return <PageNotFound />;
 
-	await perfetchSingleFormById(queryClient, props.params.workspaceId, props.params.formId);
+	await perfetchSingleFormById(queryClient, params.workspaceId, params.formId);
 
 	return (
 		<HydrationBoundary state={dehydrate(queryClient)}>
 			<div className='flex justify-center p-4'>
-				<FormFillup formId={props.params.formId} workspaceId={props.params.workspaceId} loggedIn={!!sessionCookie} />
+				<FormFillup formId={params.formId} workspaceId={params.workspaceId} loggedIn={!!sessionCookie} />
 			</div>
 		</HydrationBoundary>
 	);
 }
 
 export async function generateMetadata(props: NextjsPageProps<{ workspaceId: string; formId: string }>): Promise<Metadata> {
-	const res = await getSingleFormById(props.params.workspaceId, props.params.formId)();
+	const params = await props.params;
+	const res = await getSingleFormById(params.workspaceId, params.formId)();
 	if (!res) return createDefaultMeta('404 - Form not found');
 	const description = res.data.description ? res.data.description : `Fill the ${res.data.title} form`;
 	return {

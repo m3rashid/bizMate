@@ -5,8 +5,8 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 
 export async function getSessionCookie() {
-	const cookie = cookies().get('token');
-	return cookie?.value;
+	const cookieStore = await cookies();
+	return cookieStore.get('token')?.value;
 }
 
 export async function getUserFromCookie(): Promise<CookieUser | null> {
@@ -19,6 +19,7 @@ export async function getUserFromCookie(): Promise<CookieUser | null> {
 }
 
 export async function logout() {
-	cookies().delete('token');
+	const cookieStore = await cookies();
+	cookieStore.delete('token');
 	redirect('/auth/login');
 }

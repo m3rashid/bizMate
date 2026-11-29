@@ -11,33 +11,35 @@ import { Metadata } from 'next';
 import Link from 'next/link';
 
 export default async function FormPreview(props: NextjsPageProps<{ workspaceId: string; formId: string }>) {
+	const params = await props.params;
 	const queryClient = getQueryClientForServer();
-	if (!isUuid(props.params.formId)) return <PageNotFound />;
+	if (!isUuid(params.formId)) return <PageNotFound />;
 
-	await perfetchSingleFormById(queryClient, props.params.workspaceId, props.params.formId);
+	await perfetchSingleFormById(queryClient, params.workspaceId, params.formId);
 
 	return (
 		<HydrationBoundary state={dehydrate(queryClient)}>
-			<PageContainer workspaceId={props.params.workspaceId} bodyClassName='flex flex-col items-center gap-4'>
+			<PageContainer workspaceId={params.workspaceId} bodyClassName='flex flex-col items-center gap-4'>
 				<div className='flex w-full min-w-80 max-w-[650px] justify-between'>
-					<Link href={`/app/${props.params.workspaceId}/forms`}>
+					<Link href={`/app/${params.workspaceId}/forms`}>
 						<Button size='small' variant='simple'>
 							Back to Forms
 						</Button>
 					</Link>
-					<Link href={`/app/${props.params.workspaceId}/forms/${props.params.formId}/designer`}>
+					<Link href={`/app/${params.workspaceId}/forms/${params.formId}/designer`}>
 						<Button size='small'>Go to Designer</Button>
 					</Link>
 				</div>
 
-				<PreviewForm formId={props.params.formId} workspaceId={props.params.workspaceId} />
+				<PreviewForm formId={params.formId} workspaceId={params.workspaceId} />
 			</PageContainer>
 		</HydrationBoundary>
 	);
 }
 
 export async function generateMetadata(props: NextjsPageProps<{ workspaceId: string; formId: string }>): Promise<Metadata> {
-	const res = await apiClient<ApiResponse<Form>>(`/${props.params.workspaceId}/forms/one/${props.params.formId}`);
+	const params = await props.params;
+	const res = await apiClient<ApiResponse<Form>>(`/${params.workspaceId}/forms/one/${params.formId}`);
 	if (!res) return createDefaultMeta('404 - Form not found');
 	return createDefaultMeta(res.data.title, res.data.description);
 }

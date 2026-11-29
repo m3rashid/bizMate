@@ -13,18 +13,19 @@ import { dehydrate, HydrationBoundary } from '@tanstack/react-query';
 import { Metadata } from 'next';
 
 export default async function FormDesigner(props: NextjsPageProps<{ workspaceId: string; formId: string }>) {
+	const params = await props.params;
 	const queryClient = getQueryClientForServer();
 	const sessionCookie = await getSessionCookie();
-	if (!isUuid(props.params.formId)) return <PageNotFound />;
+	if (!isUuid(params.formId)) return <PageNotFound />;
 
-	const permissions = await getUserPermissionsOnServer(queryClient, props.params.workspaceId, sessionCookie);
+	const permissions = await getUserPermissionsOnServer(queryClient, params.workspaceId, sessionCookie);
 	if (!permissions || permissions.data.length === 0) return <UnAuthorizedPage />;
 	if (!checkPermission(permissions.data, { object_type: 'form', level: PERMISSION_UPDATE })) return <UnAuthorizedPage />;
 
 	await queryClient.prefetchQuery({
 		queryKey: [queryKeys.singleForm],
 		queryFn: () => {
-			return apiClient<ApiResponse<Form>>(`/${props.params.workspaceId}/forms/one/${props.params.formId}`, {
+			return apiClient<ApiResponse<Form>>(`/${params.workspaceId}/forms/one/${params.formId}`, {
 				headers: { Authorization: sessionCookie },
 			});
 		},
@@ -32,8 +33,8 @@ export default async function FormDesigner(props: NextjsPageProps<{ workspaceId:
 
 	return (
 		<HydrationBoundary state={dehydrate(queryClient)}>
-			<PageContainer workspaceId={props.params.workspaceId} bodyClassName='p-0 sm:p-0'>
-				<FormDesignerComponent formId={props.params.formId} workspaceId={props.params.workspaceId} />
+			<PageContainer workspaceId={params.workspaceId} bodyClassName='p-0 sm:p-0'>
+				<FormDesignerComponent formId={params.formId} workspaceId={params.workspaceId} />
 			</PageContainer>
 		</HydrationBoundary>
 	);

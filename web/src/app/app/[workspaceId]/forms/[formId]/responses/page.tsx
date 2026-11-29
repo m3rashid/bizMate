@@ -12,22 +12,23 @@ import { NextjsPageProps } from '@/utils/types';
 import { dehydrate, HydrationBoundary } from '@tanstack/react-query';
 
 export default async function FormResponses(props: NextjsPageProps<{ workspaceId: string; formId: string }>) {
+	const params = await props.params;
 	const queryClient = getQueryClientForServer();
 	const sessionCookie = await getSessionCookie();
 
-	if (!isUuid(props.params.formId)) return <PageNotFound />;
+	if (!isUuid(params.formId)) return <PageNotFound />;
 
-	const permissions = await getUserPermissionsOnServer(queryClient, props.params.workspaceId, sessionCookie);
+	const permissions = await getUserPermissionsOnServer(queryClient, params.workspaceId, sessionCookie);
 
 	if (!permissions || permissions.data.length === 0) return <UnAuthorizedPage />;
 	if (!checkPermission(permissions.data, { object_type: 'form_responses', level: PERMISSION_READ })) return <UnAuthorizedPage />;
 
-	await perfetchSingleFormById(queryClient, props.params.workspaceId, props.params.formId);
+	await perfetchSingleFormById(queryClient, params.workspaceId, params.formId);
 
 	return (
 		<HydrationBoundary state={dehydrate(queryClient)}>
-			<PageContainer workspaceId={props.params.workspaceId}>
-				<FormResponsesTable formId={props.params.formId} workspaceId={props.params.workspaceId} />
+			<PageContainer workspaceId={params.workspaceId}>
+				<FormResponsesTable formId={params.formId} workspaceId={params.workspaceId} />
 			</PageContainer>
 		</HydrationBoundary>
 	);

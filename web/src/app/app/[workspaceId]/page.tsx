@@ -11,16 +11,17 @@ import { dehydrate, HydrationBoundary } from '@tanstack/react-query';
 import { Metadata } from 'next';
 
 export default async function WorkspaceHome(props: NextjsPageProps<{ workspaceId: string }>) {
+	const params = await props.params;
 	const queryClient = getQueryClientForServer();
 	const sessionCookie = await getSessionCookie();
-	await prefetchUserPermissions(queryClient, sessionCookie, props.params.workspaceId);
-	await prefetchWorkspaceDashboardData(queryClient, sessionCookie, props.params.workspaceId);
+	await prefetchUserPermissions(queryClient, sessionCookie, params.workspaceId);
+	await prefetchWorkspaceDashboardData(queryClient, sessionCookie, params.workspaceId);
 
 	return (
 		<HydrationBoundary state={dehydrate(queryClient)}>
-			<PageContainer workspaceId={props.params.workspaceId}>
-				<WorkspaceDashboard workspaceId={props.params.workspaceId} />
-				<ProjectsGrid workspaceId={props.params.workspaceId} />
+			<PageContainer workspaceId={params.workspaceId}>
+				<WorkspaceDashboard workspaceId={params.workspaceId} />
+				<ProjectsGrid workspaceId={params.workspaceId} />
 			</PageContainer>
 		</HydrationBoundary>
 	);

@@ -9,14 +9,15 @@ import { dehydrate, HydrationBoundary } from '@tanstack/react-query';
 import { Metadata } from 'next';
 
 export default async function FormsPage(props: NextjsPageProps<{ workspaceId: string }>) {
+	const params = await props.params;
 	const queryClient = getQueryClientForServer();
 	const sessionCookie = await getSessionCookie();
-	await prefetchUserPermissions(queryClient, sessionCookie, props.params.workspaceId);
+	await prefetchUserPermissions(queryClient, sessionCookie, params.workspaceId);
 
 	return (
 		<HydrationBoundary state={dehydrate(queryClient)}>
-			<PageContainer workspaceId={props.params.workspaceId}>
-				<ListForms workspaceId={props.params.workspaceId} />
+			<PageContainer workspaceId={params.workspaceId}>
+				<ListForms workspaceId={params.workspaceId} />
 			</PageContainer>
 		</HydrationBoundary>
 	);
