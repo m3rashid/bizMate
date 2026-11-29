@@ -34,6 +34,8 @@ type Environment struct {
 	GoogleOauthClientId     string
 	GoogleOauthClientSecret string
 	AuthClientCallback      string
+	FrontendUrl             string
+	MailerEmail             string
 
 	StripePublicKey  string
 	StripePrivateKey string
@@ -85,6 +87,8 @@ func SetupEnv() {
 		GoogleOauthClientId:     getEnv("GOOGLE_OAUTH_CLIENT_ID"),
 		GoogleOauthClientSecret: getEnv("GOOGLE_OAUTH_CLIENT_SECRET"),
 		AuthClientCallback:      getEnv("AUTH_CLIENT_CALLBACK", "http://localhost:3000/auth/login"),
+		FrontendUrl:             getEnv("FRONTEND_URL", "http://localhost:3000"),
+		MailerEmail:             getEnv("MAILER_EMAIL"),
 
 		StripePublicKey:  getEnv("STRIPE_PUBLIC_KEY"),
 		StripePrivateKey: getEnv("STRIPE_PRIVATE_KEY"),

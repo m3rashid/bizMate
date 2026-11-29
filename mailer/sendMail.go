@@ -3,6 +3,7 @@ package mailer
 import (
 	"bizMate/utils"
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -19,9 +20,12 @@ type Mail struct {
 }
 
 const charSet = "UTF-8"
-const mailerEmail = "bizmailer@m3rashid.in"
 
 func (mail Mail) Send() error {
+	if utils.Env.MailerEmail == "" {
+		return errors.New("MAILER_EMAIL is not configured, skipping email")
+	}
+
 	cfg, err := config.LoadDefaultConfig(context.TODO(), config.WithRegion(utils.Env.AwsRegion), config.WithSharedConfigProfile(""))
 	if err != nil {
 		return fmt.Errorf("failed to load AWS configuration: %w", err)
@@ -37,7 +41,7 @@ func (mail Mail) Send() error {
 				Charset: aws.String(charSet),
 			},
 		},
-		Source: aws.String(mailerEmail),
+		Source: aws.String(utils.Env.MailerEmail),
 	}
 
 	if mail.BodyText != "" {
