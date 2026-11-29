@@ -69,3 +69,7 @@ web-tailwind
 web-shadcn
 *.pem
 backend/deploy.sh
+
+# Local audit/plan docs
+report.md
+plan.md
