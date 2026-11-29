@@ -2,7 +2,6 @@ package utils
 
 import (
 	"context"
-	"crypto/tls"
 
 	"go.mongodb.org/mongo-driver/mongo"
 	"go.mongodb.org/mongo-driver/mongo/options"
@@ -25,9 +24,7 @@ func GetMongoDB() (*mongo.Database, error) {
 func getMongoDbConnection() (*mongo.Database, error) {
 	loggerOptions := options.Logger().SetComponentLevel(options.LogComponentCommand, options.LogLevelDebug)
 	clientOptions := options.Client().ApplyURI(Env.MongoUrl).SetLoggerOptions(loggerOptions)
-	if *Env.IsProduction {
-		clientOptions.SetTLSConfig(&tls.Config{InsecureSkipVerify: true}) // Skip certificate verification, not recommended for production
-	}
+	// shortcut: no TLS bypass; if a self-signed Mongo needs it later, add an explicit opt-in env flag
 
 	client, err := mongo.Connect(context.TODO(), clientOptions)
 	if err != nil {

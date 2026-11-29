@@ -12,17 +12,16 @@ insert into calendar_event (
 ) values ($1, $2, $3, $4, $5, $6, $7, $8, $9);
 
 -- name: GetCalendarEventById :one
-select * from calendar_event where id = $1 and deleted = false;
+select * from calendar_event where id = $1 and workspace_id = $2 and deleted = false;
 
 -- name: GetCalendarEventsInRangeByWorkspace :many
 SELECT ce.*
 FROM calendar_event ce
-JOIN calendar_event_participants cep
-  ON ce.id = cep.event_id
+LEFT JOIN calendar_event_participants cep
+  ON cep.event_id = ce.id AND cep.user_id = $2 -- Current user ID
 WHERE ce.deleted = false
-  AND ce.is_private = false OR sqlc.arg(is_private)::bool = true
   AND ce.workspace_id = $1
-  AND cep.user_id = $2 -- Current user ID
+  AND (ce.is_private = false OR (sqlc.arg(is_private)::bool = true AND cep.event_id IS NOT NULL))
 	AND ce.start_time >= sqlc.arg(start_time)::TIMESTAMP WITH TIME ZONE -- yyyy-mm-dd format
   AND ce.start_time <= sqlc.arg(end_time)::TIMESTAMP WITH TIME ZONE -- yyyy-mm-dd format
   AND ce.end_time >= sqlc.arg(start_time)::TIMESTAMP WITH TIME ZONE

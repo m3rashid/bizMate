@@ -3,6 +3,8 @@ package utils
 import (
 	"time"
 
+	"bizMate/repository"
+
 	"github.com/gofiber/fiber/v2"
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
@@ -56,6 +58,19 @@ func CheckAuthMiddlewareWithWorkspace(ctx *fiber.Ctx) error {
 
 	userId, workspaceId := parseAndGetAuthLocals(claims, ctx)
 	if userId == uuid.Nil || workspaceId == uuid.Nil {
+		return ctx.SendStatus(fiber.StatusUnauthorized)
+	}
+
+	// fail closed: the URL workspace must actually be one the user belongs to
+	pgConn, err := GetPostgresDB()
+	if err != nil {
+		return ctx.SendStatus(fiber.StatusUnauthorized)
+	}
+	member, err := repository.New(pgConn).IsUserWorkspaceMember(ctx.Context(), repository.IsUserWorkspaceMemberParams{
+		UserID:      userId,
+		WorkspaceID: workspaceId,
+	})
+	if err != nil || !member {
 		return ctx.SendStatus(fiber.StatusUnauthorized)
 	}
 

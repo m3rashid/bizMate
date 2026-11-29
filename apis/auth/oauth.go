@@ -4,8 +4,6 @@ import (
 	"bizMate/i18n"
 	"bizMate/repository"
 	"bizMate/utils"
-	"encoding/json"
-	"log"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
@@ -52,6 +50,18 @@ func authCallback(ctx *fiber.Ctx) error {
 		toCreateNewUser = true
 	}
 
+	if !toCreateNewUser && dbUser.Provider != repository.PROVIDER_GOOGLE {
+		// email already registered with a password: never hand that account to an OAuth identity
+		go utils.LogError(
+			user_login,
+			authCallbackUser.Email,
+			uuid.Nil,
+			repository.UserObjectType,
+			repository.LogData{"error": "oauth login attempted on credentials account"},
+		)
+		return ctx.Redirect(getRedirectUrl(false, "error=email_registered_with_password"))
+	}
+
 	if toCreateNewUser {
 		id, err := utils.GenerateUuidV7()
 		if err != nil {
@@ -96,17 +106,15 @@ func authCallback(ctx *fiber.Ctx) error {
 		return ctx.Redirect(getRedirectUrl(false, "error=no_token"))
 	}
 
-	jsonStr, err := json.Marshal(toPartialUser(dbUser))
-	if err != nil {
-		return ctx.Redirect(getRedirectUrl(false, "error=internal_server_error"))
-	}
-
-	return ctx.Redirect(getRedirectUrl(true, "token=Bearer "+jwtToken, "user="+string(jsonStr)))
+	// the session lives in the httpOnly cookie only — never in a redirect URL
+	setTokenCookie(ctx, jwtToken)
+	return ctx.Redirect(getRedirectUrl(true))
 }
 
 func logout(ctx *fiber.Ctx) error {
 	userEmail := utils.GetUserEmailFromCtx(ctx)
 	if err := goth_fiber.Logout(ctx); err != nil {
+		// a failed goth logout must not kill the server; the cookie is cleared below regardless
 		go utils.LogError(
 			user_logout,
 			userEmail,
@@ -114,7 +122,6 @@ func logout(ctx *fiber.Ctx) error {
 			repository.UserObjectType,
 			repository.LogData{"error": err.Error()},
 		)
-		log.Fatal(err)
 	}
 
 	removeCookie(ctx)

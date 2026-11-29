@@ -80,7 +80,7 @@ func setTokenCookie(ctx *fiber.Ctx, token string) {
 		Name:     "token",
 		Value:    "Bearer " + token,
 		Secure:   *utils.Env.IsProduction,
-		Domain:   utils.Ternary(*utils.Env.IsProduction, ".m3rashid.in", "localhost"),
+		Domain:   utils.Ternary(*utils.Env.IsProduction, utils.Env.CookieDomain, "localhost"),
 	})
 }
 

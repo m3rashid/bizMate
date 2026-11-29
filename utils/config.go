@@ -45,6 +45,7 @@ type Environment struct {
 
 	SeedDefaultPassword string
 	SessionSecret       string
+	CookieDomain        string
 }
 
 var Env Environment
@@ -95,6 +96,7 @@ func SetupEnv() {
 
 		SeedDefaultPassword: getEnv("SEED_DEFAULT_PASSWORD"),
 		SessionSecret:       getEnv("SESSION_SECRET"),
+		CookieDomain:        getEnv("COOKIE_DOMAIN"),
 	}
 	Env = serverEnv
 

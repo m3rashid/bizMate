@@ -45,7 +45,10 @@ func updateFormBody(ctx *fiber.Ctx) error {
 	}
 
 	queries := repository.New(pgConn)
-	form, err := queries.GetFormById(ctx.Context(), formUuid)
+	form, err := queries.GetFormById(ctx.Context(), repository.GetFormByIdParams{
+		ID:          formUuid,
+		WorkspaceID: workspaceId,
+	})
 	if err != nil || form.ID == uuid.Nil {
 		go utils.LogError(
 			update_form_body,
@@ -75,8 +78,9 @@ func updateFormBody(ctx *fiber.Ctx) error {
 	}
 
 	if err = queries.UpdateFormBody(ctx.Context(), repository.UpdateFormBodyParams{
-		ID:       form.ID,
-		FormBody: reqBody.FormBody,
+		ID:          form.ID,
+		WorkspaceID: workspaceId,
+		FormBody:    reqBody.FormBody,
 	}); err != nil {
 		go utils.LogError(
 			update_form_body,

@@ -189,7 +189,10 @@ func getSingleCalendarEventById(ctx *fiber.Ctx) error {
 	}
 
 	queries := repository.New(pgConn)
-	event, err := queries.GetCalendarEventById(ctx.Context(), eventIdUuid)
+	event, err := queries.GetCalendarEventById(ctx.Context(), repository.GetCalendarEventByIdParams{
+		ID:          eventIdUuid,
+		WorkspaceID: workspaceId,
+	})
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}

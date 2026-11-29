@@ -30,3 +30,9 @@ update users_workspaces_relation
 
 -- name: GetWorkspaceById :one
 select * from workspaces where id = $1 and deleted = false;
+
+-- name: IsUserWorkspaceMember :one
+select exists(
+	select 1 from users_workspaces_relation
+	where user_id = $1 and workspace_id = $2 and deleted = false
+);
