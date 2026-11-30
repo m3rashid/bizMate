@@ -16,3 +16,7 @@ func addFormAnalyticsToCache(formId uuid.UUID, formAnalytics FormAnalysisRespons
 func getFormAnalyticsFromCache(formId uuid.UUID) (FormAnalysisResponse, bool) {
 	return localFormAnalyticsCache.Get(formId.String())
 }
+
+func invalidateFormAnalyticsCache(formId uuid.UUID) {
+	localFormAnalyticsCache.Delete(formId.String())
+}

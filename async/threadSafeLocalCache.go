@@ -125,6 +125,12 @@ func (c *LocalCache[Key, Value]) Set(key Key, value Value) {
 	}
 }
 
+func (c *LocalCache[Key, Value]) Delete(key Key) {
+	c.ops <- func(items map[Key]*LocalCacheItem[Value]) {
+		delete(items, key)
+	}
+}
+
 func (c *LocalCache[Key, Value]) Close() {
 	close(c.ops)
 }
