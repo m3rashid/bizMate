@@ -2,6 +2,7 @@ package forms
 
 import (
 	"bizMate/repository"
+	"fmt"
 )
 
 // collectFormElements flattens the form body (including children) into a map
@@ -50,6 +51,46 @@ func optionValues(rawOptions interface{}) map[string]bool {
 	return options
 }
 
+// per-value caps: a response field is at most 100k chars — generous for
+// essays, yet one anonymous field cannot carry megabytes into storage
+const (
+	maxResponseValueLength = 100000
+	maxResponseListLength  = 1000
+)
+
+// validateScalarValue accepts the scalar shapes a response value may take and
+// caps string sizes. Empty string means valid, matching the file's style.
+func validateScalarValue(name string, value interface{}) string {
+	switch typedValue := value.(type) {
+	case string:
+		if len(typedValue) > maxResponseValueLength {
+			return fmt.Sprintf("field %q exceeds the maximum length of %d characters", name, maxResponseValueLength)
+		}
+	case float64, bool, nil:
+	default:
+		return fmt.Sprintf("field %q has an unsupported value type", name)
+	}
+	return ""
+}
+
+// validateWidgetValue checks widgets outside the backend element model
+// (dateInput, selectListInput): scalars or flat lists of scalars, capped —
+// arbitrary nested JSON would let anonymous submitters store junk in Mongo.
+func validateWidgetValue(name string, value interface{}) string {
+	if list, isList := value.([]interface{}); isList {
+		if len(list) > maxResponseListLength {
+			return fmt.Sprintf("field %q exceeds the maximum of %d list items", name, maxResponseListLength)
+		}
+		for _, item := range list {
+			if err := validateScalarValue(name, item); err != "" {
+				return err
+			}
+		}
+		return ""
+	}
+	return validateScalarValue(name, value)
+}
+
 // validateFormResponses checks a submission against the form definition:
 // unknown fields are rejected, required fields must be present and non-empty,
 // and values must match their element type (booleans for togglers, a valid
@@ -84,10 +125,18 @@ func validateFormResponses(formBody repository.FormBody, responses map[string]in
 		case repository.Input, repository.TextareaInput, repository.PhoneNumberInput, repository.RichTextInput:
 			if _, isString := value.(string); !isString {
 				validationErrors = append(validationErrors, "field \""+name+"\" must be a string")
+				continue
+			}
+			if err := validateScalarValue(name, value); err != "" {
+				validationErrors = append(validationErrors, err)
 			}
 		default:
 			// widgets outside the backend element model (dateInput, selectListInput):
-			// accept the value as-is so their submissions still work
+			// accept scalars and flat scalar lists so their submissions still work,
+			// but nothing nested or oversized
+			if err := validateWidgetValue(name, value); err != "" {
+				validationErrors = append(validationErrors, err)
+			}
 		}
 	}
 
