@@ -4,8 +4,11 @@ import (
 	"bizMate/i18n"
 	"fmt"
 	"log"
+	"net"
+	"net/url"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/gofiber/contrib/fiberi18n/v2"
@@ -23,7 +26,6 @@ type Environment struct {
 	ServerMode   string
 	IsProduction *bool
 
-	RedisUrl          string
 	PostgresUrl       string
 	MongoUrl          string
 	MongoDatabaseName string
@@ -35,6 +37,7 @@ type Environment struct {
 	GoogleOauthClientSecret string
 	AuthClientCallback      string
 	FrontendUrl             string
+	FrontendOrigin          string
 	MailerEmail             string
 
 	StripePublicKey  string
@@ -48,6 +51,7 @@ type Environment struct {
 	SeedDefaultPassword string
 	SessionSecret       string
 	CookieDomain        string
+	TrustedProxies      []string
 }
 
 var Env Environment
@@ -69,6 +73,22 @@ func SetupEnv() {
 
 	serverMode := getEnv("SERVER_MODE", "development")
 	isProduction := serverMode == "production"
+	frontendURL := getEnv("FRONTEND_URL", "http://localhost:3000")
+	frontendOrigin, err := frontendOriginFromURL(frontendURL)
+	if err != nil {
+		log.Fatal("FRONTEND_URL must be an absolute URL with a scheme and host")
+	}
+	trustedProxies := []string{}
+	for _, proxy := range strings.Split(getEnv("TRUSTED_PROXIES"), ",") {
+		if proxy = strings.TrimSpace(proxy); proxy != "" {
+			if net.ParseIP(proxy) == nil {
+				if _, _, err := net.ParseCIDR(proxy); err != nil {
+					log.Fatalf("TRUSTED_PROXIES contains invalid IP or CIDR %q", proxy)
+				}
+			}
+			trustedProxies = append(trustedProxies, proxy)
+		}
+	}
 
 	serverEnv := Environment{
 		Port:         getEnv("PORT", "4000"),
@@ -76,7 +96,6 @@ func SetupEnv() {
 		ServerMode:   serverMode,
 		IsProduction: &isProduction,
 
-		RedisUrl:          getEnv("REDIS_URL", "redis::6379"),
 		PostgresUrl:       getEnv("POSTGRES_URI", "postgres://genos:genos@postgresdb:5432/bizmatedb"),
 		MongoUrl:          getEnv("MONGO_URI", "mongodb://genos:genos@mongodb:27017/bizmatedb?ssl=false&authSource=admin"),
 		MongoDatabaseName: getEnv("MONGO_DATABASE_NAME", "bizmatedb"),
@@ -87,7 +106,8 @@ func SetupEnv() {
 		GoogleOauthClientId:     getEnv("GOOGLE_OAUTH_CLIENT_ID"),
 		GoogleOauthClientSecret: getEnv("GOOGLE_OAUTH_CLIENT_SECRET"),
 		AuthClientCallback:      getEnv("AUTH_CLIENT_CALLBACK", "http://localhost:3000/auth/login"),
-		FrontendUrl:             getEnv("FRONTEND_URL", "http://localhost:3000"),
+		FrontendUrl:             strings.TrimRight(frontendURL, "/"),
+		FrontendOrigin:          frontendOrigin,
 		MailerEmail:             getEnv("MAILER_EMAIL"),
 
 		StripePublicKey:  getEnv("STRIPE_PUBLIC_KEY"),
@@ -101,6 +121,7 @@ func SetupEnv() {
 		SeedDefaultPassword: getEnv("SEED_DEFAULT_PASSWORD"),
 		SessionSecret:       getEnv("SESSION_SECRET"),
 		CookieDomain:        getEnv("COOKIE_DOMAIN"),
+		TrustedProxies:      trustedProxies,
 	}
 	Env = serverEnv
 
@@ -108,6 +129,14 @@ func SetupEnv() {
 	if len(Env.SessionSecret) < 32 {
 		log.Fatal("SESSION_SECRET must be set to at least 32 characters of entropy — generate one with: openssl rand -base64 32")
 	}
+}
+
+func frontendOriginFromURL(rawURL string) (string, error) {
+	parsed, err := url.Parse(rawURL)
+	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" || parsed.User != nil {
+		return "", fmt.Errorf("invalid frontend URL")
+	}
+	return strings.ToLower(parsed.Scheme) + "://" + strings.ToLower(parsed.Host), nil
 }
 
 type PublicFolderConfig struct {
@@ -145,13 +174,17 @@ func NewServer() (Server, error) {
 
 func getFiberConfig() fiber.Config {
 	return fiber.Config{
-		CaseSensitive:         true,
-		PassLocalsToViews:     true,
-		AppName:               Env.AppName,
-		RequestMethods:        []string{"GET", "POST", "HEAD", "OPTIONS"},
-		Concurrency:           256 * 1024 * 1024,
-		ServerHeader:          Env.AppName,
-		DisableStartupMessage: true,
+		CaseSensitive:           true,
+		PassLocalsToViews:       true,
+		AppName:                 Env.AppName,
+		RequestMethods:          []string{"GET", "POST", "HEAD", "OPTIONS"},
+		Concurrency:             256 * 1024 * 1024,
+		ServerHeader:            Env.AppName,
+		DisableStartupMessage:   true,
+		EnableTrustedProxyCheck: true,
+		EnableIPValidation:      true,
+		ProxyHeader:             "X-Forwarded-For",
+		TrustedProxies:          Env.TrustedProxies,
 		ErrorHandler: func(ctx *fiber.Ctx, err error) error {
 			code := fiber.StatusInternalServerError
 			if e, ok := err.(*fiber.Error); ok {
@@ -169,7 +202,7 @@ func getFiberConfig() fiber.Config {
 func getCorsConfig() cors.Config {
 	return cors.Config{
 		AllowCredentials: true,
-		AllowOrigins:     Ternary(*Env.IsProduction, "https://bizmate.m3rashid.in", "http://localhost:3000"),
+		AllowOrigins:     Env.FrontendOrigin,
 	}
 }
 

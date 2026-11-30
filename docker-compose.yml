@@ -61,12 +61,3 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
-
-  # redis is not consumed by the backend yet (async/redis.go has no callers)
-  # redis:
-  #   image: redis:latest
-  #   restart: always
-  #   volumes:
-  #     - ./.data:/data
-  #   ports:
-  #     - 6379:6379
