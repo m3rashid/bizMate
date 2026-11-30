@@ -13,7 +13,10 @@ import (
 	"bizMate/utils"
 	"log"
 	"os"
+	"os/signal"
 	"strings"
+	"syscall"
+	"time"
 
 	"github.com/gofiber/contrib/fiberi18n/v2"
 	"github.com/gofiber/fiber/v2"
@@ -40,6 +43,12 @@ func main() {
 	}
 
 	app := fiber.New(server.AppConfig)
+
+	// registered before the limiter so orchestrator probes never hit the rate budget
+	app.Get("/health", func(ctx *fiber.Ctx) error {
+		return ctx.SendStatus(fiber.StatusOK)
+	})
+
 	app.Use(recover.New())
 	app.Use(cors.New(server.CorsConfig))
 	app.Static("/public", server.PublicFolderConfig.Path, server.PublicFolderConfig.Config)
@@ -64,5 +73,17 @@ func main() {
 	dashboard.Setup("/api/:workspaceId/dashboard", app)
 
 	log.Println("Server is running in "+utils.Env.ServerMode+" mode on port:", utils.Env.Port)
-	app.Listen(":" + utils.Env.Port)
+	go func() {
+		if err := app.Listen(":" + utils.Env.Port); err != nil {
+			log.Fatal(err)
+		}
+	}()
+
+	// SIGTERM/SIGINT: let in-flight requests finish (docker stop, k8s rollouts)
+	quit := make(chan os.Signal, 1)
+	signal.Notify(quit, os.Interrupt, syscall.SIGTERM)
+	<-quit
+	if err := app.ShutdownWithTimeout(10 * time.Second); err != nil {
+		log.Println("forced shutdown after timeout:", err)
+	}
 }

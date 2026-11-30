@@ -1,26 +1,28 @@
 FROM golang:1.27.4-alpine AS builder
 WORKDIR /app
 
-COPY go.mod .
-COPY go.sum .
-
+COPY go.mod go.sum ./
 RUN go mod download
 
 COPY . .
+RUN CGO_ENABLED=0 go build -o /app/backend .
 
-RUN (rm -rf /app/bin/backend || true) && go build -o /app/bin/backend .
-
-
-FROM caddy:2.8.4-alpine
+FROM alpine:3.21
 WORKDIR /app
 
-COPY --from=builder /app/bin/backend /app/bin/backend
+# the binary resolves public/ and i18n/ relative to its own directory in
+# production mode, so it must sit beside them at /app
+COPY --from=builder /app/backend /app/backend
 COPY --from=builder /app/public /app/public
 COPY --from=builder /app/i18n /app/i18n
 
-COPY Caddyfile /etc/caddy/Caddyfile
+RUN adduser -D bizmate && chown -R bizmate:bizmate /app
+USER bizmate
 
-EXPOSE 80
-EXPOSE 443
+# PORT defaults to 4000 in the app; override with -e PORT=... and match the probe.
+# 127.0.0.1, not localhost: alpine resolves localhost to ::1 and the app binds IPv4 only
+EXPOSE 4000
+HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
+	CMD wget -qO- http://127.0.0.1:4000/health || exit 1
 
-ENTRYPOINT ["caddy", "run", "--config", "/etc/caddy/Caddyfile"]
+ENTRYPOINT ["/app/backend"]
