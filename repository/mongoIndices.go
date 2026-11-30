@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"time"
 
 	"go.mongodb.org/mongo-driver/bson"
 	"go.mongodb.org/mongo-driver/mongo"
@@ -32,6 +33,19 @@ func CreateMongoCollectionIndices(ctx context.Context, db *mongo.Database) error
 					{Key: "deleted", Value: false},
 					{Key: "single_response_user_id", Value: bson.D{{Key: "$exists", Value: true}}},
 				}),
+		},
+	})
+	if err != nil {
+		return err
+	}
+
+	// activity logs grow with every request (anonymous form submits included):
+	// Mongo's TTL index deletes rows older than the retention window.
+	// shortcut: fixed 90-day retention, no per-workspace control yet
+	_, err = db.Collection(LOG_COLLECTION_NAME).Indexes().CreateMany(ctx, []mongo.IndexModel{
+		{
+			Keys:    bson.D{{Key: "time", Value: 1}},
+			Options: options.Index().SetName("log_ttl").SetExpireAfterSeconds(int32((90 * 24 * time.Hour).Seconds())),
 		},
 	})
 	return err
