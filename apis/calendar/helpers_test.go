@@ -70,6 +70,26 @@ func TestExpandCalendarEvents(t *testing.T) {
 	}
 }
 
+func TestExpandCalendarEventsCapsPathologicalRules(t *testing.T) {
+	// a SECONDLY rule over a month would otherwise materialize ~2.6M rows
+	secondly := "FREQ=SECONDLY"
+	bomb := repository.CalendarEvent{
+		ID:             [16]byte{3},
+		Name:           "bomb",
+		StartTime:      tsAt(time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC)),
+		EndTime:        tsAt(time.Date(2026, 3, 1, 0, 0, 1, 0, time.UTC)),
+		RecurrenceRule: &secondly,
+	}
+
+	windowStart := tsAt(time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC))
+	windowEnd := tsAt(time.Date(2026, 3, 31, 23, 59, 59, 0, time.UTC))
+
+	events := expandCalendarEvents([]repository.CalendarEvent{bomb}, windowStart, windowEnd)
+	if len(events) != maxRecurrenceRowsPerEvent {
+		t.Fatalf("SECONDLY rule must be capped at %d rows, got %d", maxRecurrenceRowsPerEvent, len(events))
+	}
+}
+
 func TestRruleStringParses(t *testing.T) {
 	// guards the exact string format the frontend selector emits
 	for _, s := range []string{"FREQ=DAILY", "FREQ=WEEKLY", "FREQ=MONTHLY"} {
