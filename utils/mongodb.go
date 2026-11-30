@@ -22,9 +22,10 @@ func GetMongoDB() (*mongo.Database, error) {
 }
 
 func getMongoDbConnection() (*mongo.Database, error) {
-	loggerOptions := options.Logger().SetComponentLevel(options.LogComponentCommand, options.LogLevelDebug)
-	clientOptions := options.Client().ApplyURI(Env.MongoUrl).SetLoggerOptions(loggerOptions)
+	clientOptions := options.Client().ApplyURI(Env.MongoUrl)
 	// shortcut: no TLS bypass; if a self-signed Mongo needs it later, add an explicit opt-in env flag
+	// no driver logger: debug command logging printed every form response to stderr
+	// (PII + log flood) — re-enable only behind an explicit env flag with a file sink
 
 	client, err := mongo.Connect(context.TODO(), clientOptions)
 	if err != nil {
