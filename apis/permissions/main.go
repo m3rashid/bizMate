@@ -71,7 +71,7 @@ func Setup(initialRoute string, app *fiber.App) {
 	app.Post(
 		initialRoute+"/remove-bare-permission",
 		utils.CheckAuthMiddlewareWithWorkspace,
-		CheckPermissionMiddleware(repository.PermissionObjectType, repository.PermissionLevelCreate),
+		CheckPermissionMiddleware(repository.PermissionObjectType, repository.PermissionLevelDelete),
 		removeBarePermissionFromUser,
 	)
 }

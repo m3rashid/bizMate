@@ -30,6 +30,9 @@ func createRole(ctx *fiber.Ctx) error {
 	if hasObjectScopedPermissions(reqBody.Permissions) {
 		return fiber.NewError(fiber.StatusBadRequest, "Object-specific permissions are not supported")
 	}
+	if err := requireCanGrant(ctx, userId, workspaceId, reqBody.Permissions); err != nil {
+		return err
+	}
 
 	uuidv7, err := utils.GenerateUuidV7()
 	if err != nil {
@@ -146,7 +149,7 @@ func getAllRolesByWorkspaceId(ctx *fiber.Ctx) error {
 }
 
 func updateRole(ctx *fiber.Ctx) error {
-	_, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+	userId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 	userEmail := utils.GetUserEmailFromCtx(ctx)
 
 	reqBody := updateRoleReqBody{}
@@ -164,6 +167,9 @@ func updateRole(ctx *fiber.Ctx) error {
 	}
 	if hasObjectScopedPermissions(reqBody.Permissions) {
 		return fiber.NewError(fiber.StatusBadRequest, "Object-specific permissions are not supported")
+	}
+	if err := requireCanGrant(ctx, userId, workspaceId, reqBody.Permissions); err != nil {
+		return err
 	}
 
 	if reqBody.RoleId == uuid.Nil {
@@ -282,7 +288,7 @@ func deleteRole(ctx *fiber.Ctx) error {
 }
 
 func addUserToRole(ctx *fiber.Ctx) error {
-	_, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+	callerId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 	userEmail := utils.GetUserEmailFromCtx(ctx)
 
 	reqBody := addRemoveUserToRoleReqBody{}
@@ -311,6 +317,11 @@ func addUserToRole(ctx *fiber.Ctx) error {
 		)
 		return fiber.NewError(fiber.StatusBadRequest, "Invalid Role ID or User ID")
 	}
+	// joining a role is a grant of everything the role carries: another member
+	// must do it for you, and only within permissions they hold themselves
+	if reqBody.UserId == callerId {
+		return fiber.NewError(fiber.StatusForbidden, "Another member must assign roles to you")
+	}
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
@@ -318,6 +329,16 @@ func addUserToRole(ctx *fiber.Ctx) error {
 	}
 
 	queries := repository.New(pgConn)
+	role, err := queries.GetRoleById(ctx.Context(), repository.GetRoleByIdParams{
+		WorkspaceID: workspaceId,
+		ID:          reqBody.RoleId,
+	})
+	if err != nil {
+		return fiber.NewError(fiber.StatusNotFound, "Unknown role")
+	}
+	if err := requireCanGrant(ctx, callerId, workspaceId, role.Permissions); err != nil {
+		return err
+	}
 	rowsAffected, err := queries.AddUserToRole(ctx.Context(), repository.AddUserToRoleParams{
 		UserID:      reqBody.UserId,
 		RoleID:      reqBody.RoleId,
@@ -354,7 +375,7 @@ func addUserToRole(ctx *fiber.Ctx) error {
 }
 
 func removeUserFromRole(ctx *fiber.Ctx) error {
-	_, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+	callerId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 	userEmail := utils.GetUserEmailFromCtx(ctx)
 
 	reqBody := addRemoveUserToRoleReqBody{}
@@ -390,6 +411,19 @@ func removeUserFromRole(ctx *fiber.Ctx) error {
 	}
 
 	queries := repository.New(pgConn)
+	// removing a member strips their role powers: symmetric to granting, the
+	// caller must hold what the role carries (a member can always leave
+	// themselves — they already hold its permissions)
+	role, err := queries.GetRoleById(ctx.Context(), repository.GetRoleByIdParams{
+		WorkspaceID: workspaceId,
+		ID:          reqBody.RoleId,
+	})
+	if err != nil {
+		return fiber.NewError(fiber.StatusNotFound, "Unknown role")
+	}
+	if err := requireCanGrant(ctx, callerId, workspaceId, role.Permissions); err != nil {
+		return err
+	}
 	if err := queries.RemoveUserFromRole(ctx.Context(), repository.RemoveUserFromRoleParams{
 		UserID:      reqBody.UserId,
 		RoleID:      reqBody.RoleId,
@@ -422,7 +456,7 @@ func removeUserFromRole(ctx *fiber.Ctx) error {
 }
 
 func addBarePermissionToUser(ctx *fiber.Ctx) error {
-	_, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+	callerId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 	userEmail := utils.GetUserEmailFromCtx(ctx)
 
 	reqBody := addBarePermissionReqBody{}
@@ -457,6 +491,18 @@ func addBarePermissionToUser(ctx *fiber.Ctx) error {
 	}
 	if reqBody.ObjectId != uuid.Nil {
 		return fiber.NewError(fiber.StatusBadRequest, "Object-specific permissions are not supported")
+	}
+	// a bare permission is a grant: you cannot raise yourself, and you may
+	// only grant what you already hold
+	if reqBody.UserId == callerId {
+		return fiber.NewError(fiber.StatusForbidden, "Another member must grant this to you")
+	}
+	if err := requireCanGrant(ctx, callerId, workspaceId, repository.RolePermissions{{
+		ObjectType: reqBody.ObjectType,
+		ObjectID:   reqBody.ObjectId,
+		Level:      reqBody.Level,
+	}}); err != nil {
+		return err
 	}
 
 	pgConn, err := utils.GetPostgresDB()
@@ -512,7 +558,7 @@ func addBarePermissionToUser(ctx *fiber.Ctx) error {
 }
 
 func removeBarePermissionFromUser(ctx *fiber.Ctx) error {
-	_, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+	callerId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 	userEmail := utils.GetUserEmailFromCtx(ctx)
 
 	reqBody := addBarePermissionReqBody{}
@@ -531,7 +577,7 @@ func removeBarePermissionFromUser(ctx *fiber.Ctx) error {
 
 	if reqBody.UserId == uuid.Nil {
 		go utils.LogError(
-			add_bare_permission_to_user,
+			remove_bare_permission_from_user,
 			userEmail,
 			workspaceId,
 			repository.RoleObjectType,
@@ -549,6 +595,16 @@ func removeBarePermissionFromUser(ctx *fiber.Ctx) error {
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+
+	// stripping someone else's permission needs the same power as granting it
+	// (a user can always remove their own — they hold it by definition)
+	if err := requireCanGrant(ctx, callerId, workspaceId, repository.RolePermissions{{
+		ObjectType: reqBody.ObjectType,
+		ObjectID:   reqBody.ObjectId,
+		Level:      reqBody.Level,
+	}}); err != nil {
+		return err
 	}
 
 	queries := repository.New(pgConn)
