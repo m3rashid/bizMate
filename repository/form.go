@@ -195,6 +195,26 @@ func (el FormElementType) validateFormElementInstance() []string {
 		}
 	}
 
+	if el.Name == SingleSelectInput || el.Name == RadioInput {
+		options, ok := elementProps["options"].([]interface{})
+		if !ok || len(options) == 0 {
+			errorArr = append(errorArr, "options are required for "+el.ID+"_"+string(el.Name))
+		} else {
+			for _, option := range options {
+				if value, ok := option.(string); ok && value != "" {
+					continue
+				}
+				if option, ok := option.(map[string]interface{}); ok {
+					if value, ok := option["value"].(string); ok && value != "" {
+						continue
+					}
+				}
+				errorArr = append(errorArr, "invalid option for "+el.ID+"_"+string(el.Name))
+				break
+			}
+		}
+	}
+
 	return errorArr
 }
 

@@ -1,27 +1,38 @@
 package repository
 
-// func createFormBodyIndices(db *mongo.Database) error {
-// 	formsBodyIndexModel := mongo.IndexModel{
-// 		Keys:    bson.D{{Key: "form_id", Value: 1}},
-// 		Options: options.Index().SetUnique(true),
-// 	}
+import (
+	"context"
 
-// 	if _, err := db.Collection(FORM_BODY_COLLECTION_NAME).Indexes().CreateOne(context.TODO(), formsBodyIndexModel); err != nil {
-// 		return err
-// 	}
-// 	return nil
-// }
+	"go.mongodb.org/mongo-driver/bson"
+	"go.mongodb.org/mongo-driver/mongo"
+	"go.mongodb.org/mongo-driver/mongo/options"
+)
 
-// func CreateMongoCollectionIndices() error {
-// mongoDb, err := utils.GetMongoDB()
-// if err != nil {
-// 	return err
-// }
-
-// if err := createFormBodyIndices(mongoDb); err != nil {
-// 	return err
-// }
-
-// fmt.Println("CreateMongoCollectionIndices successful")
-// 	return nil
-// }
+func CreateMongoCollectionIndices(ctx context.Context, db *mongo.Database) error {
+	_, err := db.Collection(FORM_RESPONSES_COLLECTION_NAME).Indexes().CreateMany(ctx, []mongo.IndexModel{
+		{
+			Keys: bson.D{
+				{Key: "form_id", Value: 1},
+				{Key: "workspace_id", Value: 1},
+				{Key: "deleted", Value: 1},
+				{Key: "created_by_id", Value: 1},
+			},
+			Options: options.Index().SetName("form_workspace_deleted_user"),
+		},
+		{
+			Keys: bson.D{
+				{Key: "form_id", Value: 1},
+				{Key: "workspace_id", Value: 1},
+				{Key: "single_response_user_id", Value: 1},
+			},
+			Options: options.Index().
+				SetName("one_response_per_user").
+				SetUnique(true).
+				SetPartialFilterExpression(bson.D{
+					{Key: "deleted", Value: false},
+					{Key: "single_response_user_id", Value: bson.D{{Key: "$exists", Value: true}}},
+				}),
+		},
+	})
+	return err
+}

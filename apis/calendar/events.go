@@ -4,10 +4,12 @@ import (
 	"bizMate/i18n"
 	"bizMate/repository"
 	"bizMate/utils"
+	"errors"
 	"time"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 )
 
 func getCalendarEventsByMonth(ctx *fiber.Ctx) error {
@@ -193,8 +195,12 @@ func getSingleCalendarEventById(ctx *fiber.Ctx) error {
 	event, err := queries.GetCalendarEventById(ctx.Context(), repository.GetCalendarEventByIdParams{
 		ID:          eventIdUuid,
 		WorkspaceID: workspaceId,
+		UserID:      userId,
 	})
 	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Unknown event"))
+		}
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
@@ -238,7 +244,13 @@ func createCalendarEvent(ctx *fiber.Ctx) error {
 	}
 
 	queries := repository.New(pgConn)
-	if err := queries.CreateCalendarEvent(ctx.Context(), repository.CreateCalendarEventParams{
+	tx, err := pgConn.Begin(ctx.Context())
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	defer tx.Rollback(ctx.Context())
+	txQueries := queries.WithTx(tx)
+	if err := txQueries.CreateCalendarEvent(ctx.Context(), repository.CreateCalendarEventParams{
 		WorkspaceID: workspaceId,
 		ID:          id,
 		Name:        reqBody.Name,
@@ -265,7 +277,7 @@ func createCalendarEvent(ctx *fiber.Ctx) error {
 
 	// the creator is the first participant: without this row the range query
 	// hides private events even from the user who created them
-	if err := queries.AddCalendarEventParticipant(ctx.Context(), repository.AddCalendarEventParticipantParams{
+	if err := txQueries.AddCalendarEventParticipant(ctx.Context(), repository.AddCalendarEventParticipantParams{
 		UserID:  userId,
 		EventID: id,
 	}); err != nil {
@@ -277,6 +289,16 @@ func createCalendarEvent(ctx *fiber.Ctx) error {
 			repository.LogData{"error": err.Error()},
 		)
 		return fiber.NewError(fiber.StatusInternalServerError, err.Error())
+	}
+	if err := tx.Commit(ctx.Context()); err != nil {
+		go utils.LogError(
+			create_event,
+			userEmail,
+			workspaceId,
+			repository.CalendarEventObjectType,
+			repository.LogData{"error": err.Error()},
+		)
+		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
 	go utils.LogInfo(

@@ -39,7 +39,12 @@ func Setup(initialRoute string, app *fiber.App) {
 		paginateForms,
 	)
 
-	app.Get(initialRoute+"/analysis/:formId", utils.CheckAuthMiddlewareWithWorkspace, getFormResponseAnalysis)
+	app.Get(
+		initialRoute+"/analysis/:formId",
+		utils.CheckAuthMiddlewareWithWorkspace,
+		permissions.CheckPermissionMiddleware(repository.FormResponsesObjectType, repository.PermissionLevelRead),
+		getFormResponseAnalysis,
+	)
 
 	app.Post(
 		initialRoute+"/delete/:formId",

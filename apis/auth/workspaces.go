@@ -134,7 +134,8 @@ func createWorkspace(ctx *fiber.Ctx) error {
 			repository.WorkspaceObjectType,
 			repository.LogData{"error": err.Error()},
 		)
-		return tx.Rollback(ctx.Context())
+		_ = tx.Rollback(ctx.Context())
+		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
 	if err = txQueries.AddUserToWorkspace(ctx.Context(), repository.AddUserToWorkspaceParams{
@@ -148,7 +149,8 @@ func createWorkspace(ctx *fiber.Ctx) error {
 			repository.WorkspaceObjectType,
 			repository.LogData{"error": err.Error()},
 		)
-		return tx.Rollback(ctx.Context())
+		_ = tx.Rollback(ctx.Context())
+		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
 	if err := txQueries.AddBarePermissionToUser(ctx.Context(), repository.AddBarePermissionToUserParams{
@@ -165,7 +167,8 @@ func createWorkspace(ctx *fiber.Ctx) error {
 			repository.WorkspaceObjectType,
 			repository.LogData{"error": err.Error()},
 		)
-		return tx.Rollback(ctx.Context())
+		_ = tx.Rollback(ctx.Context())
+		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
 	err = tx.Commit(ctx.Context())

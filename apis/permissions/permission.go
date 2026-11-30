@@ -10,6 +10,12 @@ import (
 	"github.com/google/uuid"
 )
 
+func permissionMatches(permission repository.SingleRolePermission, objectType repository.ObjectType, level repository.PermissionLevel) bool {
+	return permission.ObjectID == uuid.Nil &&
+		permission.ObjectType == objectType &&
+		permission.Level&level != 0
+}
+
 func getUserBarePermissionsOnly(ctx *fiber.Ctx) error {
 	_, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 	if workspaceId == uuid.Nil {
@@ -81,7 +87,7 @@ func getUserPermissionsHelper(ctx context.Context, userId uuid.UUID, workspaceId
 	for _, barePermission := range barePermissions {
 		permissions = append(permissions, repository.SingleRolePermission{
 			ObjectType: barePermission.ObjectType,
-			ObjectID:   barePermission.UserID,
+			ObjectID:   barePermission.ObjectID,
 			UserID:     barePermission.UserID,
 			Level:      barePermission.Level,
 		})
@@ -125,10 +131,10 @@ func HasPermission(ctx *fiber.Ctx, objectType repository.ObjectType, level repos
 	}
 
 	for _, permission := range permissions {
-		if permission.ObjectType == repository.WorkspaceObjectType && permission.Level == repository.PermissionLevelAdmin {
+		if permission.ObjectID == uuid.Nil && permission.ObjectType == repository.WorkspaceObjectType && permission.Level == repository.PermissionLevelAdmin {
 			return true
 		}
-		if objectType == permission.ObjectType && permission.Level&level != 0 {
+		if permissionMatches(permission, objectType, level) {
 			return true
 		}
 	}

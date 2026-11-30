@@ -94,7 +94,11 @@ func acceptOrRejectWorkspaceInvite(ctx *fiber.Ctx) error {
 			return fiber.NewError(fiber.StatusInternalServerError)
 		}
 
-		if err := txQueries.DeleteWorkspaceInvite(ctx.Context(), reqBody.InviteID); err != nil {
+		rowsAffected, err := txQueries.DeleteWorkspaceInvite(ctx.Context(), repository.DeleteWorkspaceInviteParams{
+			ID:          reqBody.InviteID,
+			WorkspaceID: invite.WorkspaceID,
+		})
+		if err != nil {
 			go utils.LogError(
 				accept_workspace_invite,
 				userEmail,
@@ -104,6 +108,10 @@ func acceptOrRejectWorkspaceInvite(ctx *fiber.Ctx) error {
 			)
 			tx.Rollback(ctx.Context())
 			return fiber.NewError(fiber.StatusInternalServerError)
+		}
+		if rowsAffected == 0 {
+			tx.Rollback(ctx.Context())
+			return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Invite not found"))
 		}
 
 		if err := tx.Commit(ctx.Context()); err != nil {
@@ -134,7 +142,11 @@ func acceptOrRejectWorkspaceInvite(ctx *fiber.Ctx) error {
 		if !strings.EqualFold(invite.Email, user.Email) {
 			return fiber.NewError(fiber.StatusUnauthorized, i18n.ToLocalString(ctx, "Invite not found"))
 		}
-		if err := queries.DeleteWorkspaceInvite(ctx.Context(), reqBody.InviteID); err != nil {
+		rowsAffected, err := queries.DeleteWorkspaceInvite(ctx.Context(), repository.DeleteWorkspaceInviteParams{
+			ID:          reqBody.InviteID,
+			WorkspaceID: invite.WorkspaceID,
+		})
+		if err != nil {
 			go utils.LogError(
 				reject_workspace_invite,
 				userEmail,
@@ -143,6 +155,9 @@ func acceptOrRejectWorkspaceInvite(ctx *fiber.Ctx) error {
 				repository.LogData{"error": err.Error()},
 			)
 			return fiber.NewError(fiber.StatusInternalServerError)
+		}
+		if rowsAffected == 0 {
+			return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Invite not found"))
 		}
 
 		go utils.LogInfo(
@@ -290,7 +305,11 @@ func revokeWorkspaceInvite(ctx *fiber.Ctx) error {
 	}
 
 	queries := repository.New(pgConn)
-	if err := queries.DeleteWorkspaceInvite(ctx.Context(), reqBody.InviteID); err != nil {
+	rowsAffected, err := queries.DeleteWorkspaceInvite(ctx.Context(), repository.DeleteWorkspaceInviteParams{
+		ID:          reqBody.InviteID,
+		WorkspaceID: workspaceId,
+	})
+	if err != nil {
 		go utils.LogError(
 			revoke_workspace_invite,
 			userEmail,
@@ -299,6 +318,9 @@ func revokeWorkspaceInvite(ctx *fiber.Ctx) error {
 			repository.LogData{"error": err.Error()},
 		)
 		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	if rowsAffected == 0 {
+		return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Invite not found"))
 	}
 
 	go utils.LogInfo(

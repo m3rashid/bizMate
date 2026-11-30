@@ -45,6 +45,15 @@ type addBarePermissionReqBody struct {
 	Level      repository.PermissionLevel `json:"level" validate:"required"`
 }
 
+func hasObjectScopedPermissions(permissions repository.RolePermissions) bool {
+	for _, permission := range permissions {
+		if permission.ObjectID != uuid.Nil {
+			return true
+		}
+	}
+	return false
+}
+
 /* type SingleRolePermission struct {
 	ObjectType ObjectType      `json:"object_type" validate:"required"`
 	ObjectID   uuid.UUID       `json:"object_id"`

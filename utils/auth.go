@@ -1,6 +1,7 @@
 package utils
 
 import (
+	"strings"
 	"time"
 
 	"bizMate/repository"
@@ -9,6 +10,22 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
 )
+
+func CheckCSRFForCookieAuth(ctx *fiber.Ctx) error {
+	switch ctx.Method() {
+	case fiber.MethodGet, fiber.MethodHead, fiber.MethodOptions:
+		return ctx.Next()
+	}
+	if ctx.Cookies("token") == "" {
+		return ctx.Next()
+	}
+
+	origin := ctx.Get("Origin")
+	if origin == "" || !strings.EqualFold(origin, Env.FrontendOrigin) {
+		return fiber.NewError(fiber.StatusForbidden, "Invalid request origin")
+	}
+	return ctx.Next()
+}
 
 type Claims struct {
 	Email  string `json:"email"`
@@ -57,6 +74,8 @@ func ExpireTokenCookie(ctx *fiber.Ctx) {
 		Secure:   *Env.IsProduction,
 		Domain:   Ternary(*Env.IsProduction, Env.CookieDomain, "localhost"),
 		Path:     "/",
+		SameSite: Ternary(*Env.IsProduction, "None", "Lax"),
+		MaxAge:   -1,
 		Expires:  time.Now().Add(-time.Hour),
 	})
 }

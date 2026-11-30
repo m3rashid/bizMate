@@ -35,14 +35,22 @@ func TestRemoveCookieExpiresTheExactCookieSetTokenCookieCreated(t *testing.T) {
 
 	setCookie := setResp.Header.Get("Set-Cookie")
 	delCookie := delResp.Header.Get("Set-Cookie")
+	setCookieLower := strings.ToLower(setCookie)
+	delCookieLower := strings.ToLower(delCookie)
 
-	for _, attr := range []string{"domain=localhost", "path=/"} {
-		if !strings.Contains(setCookie, attr) {
+	for _, attr := range []string{"domain=localhost", "path=/", "samesite=lax"} {
+		if !strings.Contains(setCookieLower, attr) {
 			t.Fatalf("set cookie %q missing %q", setCookie, attr)
 		}
-		if !strings.Contains(delCookie, attr) {
+		if !strings.Contains(delCookieLower, attr) {
 			t.Fatalf("deletion cookie %q missing %q — browsers would keep the login cookie", delCookie, attr)
 		}
+	}
+	if !strings.Contains(setCookieLower, "max-age=86400") {
+		t.Fatalf("set cookie %q missing max-age=86400", setCookie)
+	}
+	if !strings.Contains(delCookieLower, "samesite=lax") {
+		t.Fatalf("deletion cookie %q must use matching SameSite", delCookie)
 	}
 
 	expiresAt := strings.TrimSpace(strings.SplitN(strings.Split(delCookie, "expires=")[1], ";", 2)[0])

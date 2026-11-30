@@ -4,10 +4,13 @@ import (
 	"bizMate/i18n"
 	"bizMate/repository"
 	"bizMate/utils"
+	"errors"
 	"strings"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"go.mongodb.org/mongo-driver/mongo"
 )
 
 func submitFormResponse(ctx *fiber.Ctx) error {
@@ -82,7 +85,8 @@ func submitFormResponse(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, strings.Join(validationErrors, "; "))
 	}
 
-	// anonymous submissions cannot be deduplicated — only enforced for logged-in users
+	// Keep the count check for historical responses; the unique MongoDB key closes the race.
+	var singleResponseUserID *string
 	if !*form.AllowMultipleResponses && userId != uuid.Nil {
 		existingResponses, err := repository.GetUserFormResponsesCount(ctx.Context(), mongoDb, repository.GetAllFormResponsesParams{
 			FormID:      form.ID,
@@ -94,18 +98,24 @@ func submitFormResponse(ctx *fiber.Ctx) error {
 		if existingResponses > 0 {
 			return fiber.NewError(fiber.StatusConflict, i18n.ToLocalString(ctx, "You have already responded to this form"))
 		}
+		userID := userId.String()
+		singleResponseUserID = &userID
 	}
 
 	formResponse := repository.CreateFormResponseParams{
-		FormID:      form.ID,
-		WorkspaceID: form.WorkspaceID,
-		CreatedByID: userId,
-		DeviceIp:    &deviceIp,
-		Response:    reqBody.Responses,
+		FormID:               form.ID,
+		WorkspaceID:          form.WorkspaceID,
+		CreatedByID:          userId,
+		DeviceIp:             &deviceIp,
+		SingleResponseUserID: singleResponseUserID,
+		Response:             reqBody.Responses,
 	}
 
 	createResponseRes, err := repository.CreateFormResponse(ctx.Context(), mongoDb, formResponse)
 	if err != nil {
+		if mongo.IsDuplicateKeyError(err) {
+			return fiber.NewError(fiber.StatusConflict, i18n.ToLocalString(ctx, "You have already responded to this form"))
+		}
 		go utils.LogError(
 			create_form_response,
 			userEmail,
@@ -173,12 +183,6 @@ func getFormResponseAnalysis(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid form id"))
 	}
 
-	if formAnalysisResponse, ok := getFormAnalyticsFromCache(formId); ok {
-		return ctx.Status(fiber.StatusOK).JSON(
-			utils.SendResponse(formAnalysisResponse, i18n.ToLocalString(ctx, "Form analysis fetched successfully")),
-		)
-	}
-
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
@@ -190,7 +194,16 @@ func getFormResponseAnalysis(ctx *fiber.Ctx) error {
 		WorkspaceID: workspaceId,
 	})
 	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Unknown form"))
+		}
 		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+
+	if formAnalysisResponse, ok := getFormAnalyticsFromCache(formId); ok {
+		return ctx.Status(fiber.StatusOK).JSON(
+			utils.SendResponse(formAnalysisResponse, i18n.ToLocalString(ctx, "Form analysis fetched successfully")),
+		)
 	}
 
 	mongoDb, err := utils.GetMongoDB()
@@ -198,15 +211,14 @@ func getFormResponseAnalysis(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
-	formResponses, err := repository.GetAllFormResponses(ctx.Context(), mongoDb, repository.GetAllFormResponsesParams{
+	formAnalysis := newFormAnalysis(&form)
+	err = repository.ForEachFormResponse(ctx.Context(), mongoDb, repository.GetAllFormResponsesParams{
 		FormID:      formId,
 		WorkspaceID: form.WorkspaceID,
+	}, func(response repository.FormResponse) error {
+		addFormResponseToAnalysis(formAnalysis, response)
+		return nil
 	})
-	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
-	}
-
-	formAnalysis, err := analyzeForm(&form, &formResponses)
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}

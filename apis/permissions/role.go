@@ -27,6 +27,9 @@ func createRole(ctx *fiber.Ctx) error {
 		)
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
+	if hasObjectScopedPermissions(reqBody.Permissions) {
+		return fiber.NewError(fiber.StatusBadRequest, "Object-specific permissions are not supported")
+	}
 
 	uuidv7, err := utils.GenerateUuidV7()
 	if err != nil {
@@ -158,6 +161,9 @@ func updateRole(ctx *fiber.Ctx) error {
 			},
 		)
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+	}
+	if hasObjectScopedPermissions(reqBody.Permissions) {
+		return fiber.NewError(fiber.StatusBadRequest, "Object-specific permissions are not supported")
 	}
 
 	if reqBody.RoleId == uuid.Nil {
@@ -312,11 +318,12 @@ func addUserToRole(ctx *fiber.Ctx) error {
 	}
 
 	queries := repository.New(pgConn)
-	if err := queries.AddUserToRole(ctx.Context(), repository.AddUserToRoleParams{
+	rowsAffected, err := queries.AddUserToRole(ctx.Context(), repository.AddUserToRoleParams{
 		UserID:      reqBody.UserId,
 		RoleID:      reqBody.RoleId,
 		WorkspaceID: workspaceId,
-	}); err != nil {
+	})
+	if err != nil {
 		go utils.LogError(
 			add_user_to_role,
 			userEmail,
@@ -327,6 +334,9 @@ func addUserToRole(ctx *fiber.Ctx) error {
 			},
 		)
 		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	if rowsAffected == 0 {
+		return fiber.NewError(fiber.StatusBadRequest, "User and role must belong to this workspace")
 	}
 
 	go utils.LogInfo(
@@ -444,6 +454,9 @@ func addBarePermissionToUser(ctx *fiber.Ctx) error {
 
 	if reqBody.Level <= 0 || reqBody.Level&^repository.PermissionLevelAll != 0 {
 		return fiber.NewError(fiber.StatusBadRequest, "Invalid permission level")
+	}
+	if reqBody.ObjectId != uuid.Nil {
+		return fiber.NewError(fiber.StatusBadRequest, "Object-specific permissions are not supported")
 	}
 
 	pgConn, err := utils.GetPostgresDB()
