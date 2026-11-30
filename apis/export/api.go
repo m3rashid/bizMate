@@ -45,6 +45,20 @@ func exportTable(ctx *fiber.Ctx) error {
 	if reqBody.Format != csvFormat && reqBody.Format != excelFormat {
 		return fiber.NewError(fiber.StatusBadRequest, "unsupported format")
 	}
+
+	// every export holds a generated file in memory (xlsx buffers the whole
+	// workbook); cap concurrent exports so parallel requests cannot stack RAM
+	if !acquireExportSlot() {
+		return fiber.NewError(fiber.StatusTooManyRequests, "Too many exports are already running — try again shortly")
+	}
+	defer releaseExportSlot()
+
+	if table.stream != nil && reqBody.Format == excelFormat {
+		if err := refuseOversizedExcelExport(ctx, reqBody, workspaceId); err != nil {
+			return err
+		}
+	}
+
 	if table.stream != nil {
 		if reqBody.Format == csvFormat {
 			return handleCsvExportRows(reqBody, func(writeRow func(map[string]interface{}) error) error {
@@ -269,6 +283,46 @@ func validateFields(requested []string, allowed map[string]bool) error {
 		if !allowed[field] {
 			return fiber.NewError(fiber.StatusBadRequest, "field is not exportable: "+field)
 		}
+	}
+	return nil
+}
+
+// shortcut: global cap, not per-user — revisit if multi-tenant load needs finer limits
+var exportSlots = make(chan struct{}, 2)
+
+func acquireExportSlot() bool {
+	select {
+	case exportSlots <- struct{}{}:
+		return true
+	default:
+		return false
+	}
+}
+
+func releaseExportSlot() { <-exportSlots }
+
+// Excel caps a sheet at 1,048,576 rows; refuse oversized xlsx exports up
+// front instead of failing mid-stream — csv handles any size.
+const maxExcelExportRows = 1000000
+
+func refuseOversizedExcelExport(ctx *fiber.Ctx, reqBody exportTableReqBodyType, workspaceId uuid.UUID) error {
+	formUid, err := utils.StringToUuid(reqBody.FormId)
+	if err != nil || formUid == uuid.Nil {
+		return fiber.NewError(fiber.StatusBadRequest, "formId is required for this export")
+	}
+	mongoDb, err := utils.GetMongoDB()
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	count, err := repository.GetFormResponsesCount(ctx.Context(), mongoDb, repository.GetFormResponsesCountParams{
+		FormID:      formUid,
+		WorkspaceID: workspaceId,
+	})
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	if count > maxExcelExportRows {
+		return fiber.NewError(fiber.StatusBadRequest, "too many rows for xlsx (Excel caps sheets at 1,048,576 rows) — export as csv instead")
 	}
 	return nil
 }

@@ -3,6 +3,8 @@ package export
 import (
 	"encoding/csv"
 	"fmt"
+	"io"
+	"os"
 	"strings"
 
 	"github.com/gofiber/fiber/v2"
@@ -45,9 +47,18 @@ func handleCsvExportRows(
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
-	ctx.Set("Content-Disposition", fmt.Sprintf("attachment; filename=%s", csvFileName))
-	ctx.Set("Content-Type", "text/csv")
-	writer := csv.NewWriter(ctx)
+	// spool to disk first: a mid-stream DB error would otherwise append the
+	// error JSON after a partial attachment and deliver a silently truncated
+	// file. Only a complete file is ever sent, with a real Content-Length.
+	// shortcut: a crashed process leaks the temp file to the OS cleaner
+	spool, err := os.CreateTemp("", "bizmate-export-*.csv")
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	defer os.Remove(spool.Name())
+	defer spool.Close()
+
+	writer := csv.NewWriter(spool)
 
 	headersWritten := false
 	writeHeaders := func() error {
@@ -85,5 +96,21 @@ func handleCsvExportRows(
 	}
 
 	writer.Flush()
-	return writer.Error()
+	if err := writer.Error(); err != nil {
+		return err // nothing reached the client yet: clean error, no partial file
+	}
+
+	size, err := spool.Seek(0, io.SeekEnd)
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	if _, err := spool.Seek(0, io.SeekStart); err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+
+	ctx.Set("Content-Disposition", fmt.Sprintf("attachment; filename=%s", csvFileName))
+	ctx.Set("Content-Type", "text/csv")
+	ctx.Set("Content-Length", fmt.Sprintf("%d", size))
+	_, err = io.Copy(ctx, spool)
+	return err
 }

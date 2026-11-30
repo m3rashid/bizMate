@@ -26,7 +26,7 @@ func getCell(n int) string {
 func handleExcelExport(reqBody exportTableReqBodyType, allData []map[string]interface{}, ctx *fiber.Ctx) error {
 	excelFileName := getExcelFileName(reqBody.TableName, ctx)
 	if excelFileName == "" {
-		ctx.SendStatus(fiber.StatusInternalServerError)
+		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
 	f := excelize.NewFile()
