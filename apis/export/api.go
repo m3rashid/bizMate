@@ -42,6 +42,20 @@ func exportTable(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusUnauthorized, i18n.ToLocalString(ctx, "Unauthorized"))
 	}
 
+	if reqBody.Format != csvFormat && reqBody.Format != excelFormat {
+		return fiber.NewError(fiber.StatusBadRequest, "unsupported format")
+	}
+	if table.stream != nil {
+		if reqBody.Format == csvFormat {
+			return handleCsvExportRows(reqBody, func(writeRow func(map[string]interface{}) error) error {
+				return table.stream(ctx, reqBody, workspaceId, writeRow)
+			}, ctx)
+		}
+		return handleExcelExportRows(reqBody, func(writeRow func(map[string]interface{}) error) error {
+			return table.stream(ctx, reqBody, workspaceId, writeRow)
+		}, ctx)
+	}
+
 	rows, err := table.fetch(ctx, reqBody, workspaceId)
 	if err != nil {
 		return err
@@ -110,23 +124,28 @@ func formInputElementNames(formBody repository.FormBody) []string {
 	return names
 }
 
-// fetchFormResponseRows exports one form's responses; the form is looked up
+// streamFormResponseRows exports one form's responses; the form is looked up
 // scoped to this workspace, so cross-workspace formIds resolve to nothing.
-func fetchFormResponseRows(ctx *fiber.Ctx, reqBody exportTableReqBodyType, workspaceId uuid.UUID) ([]map[string]interface{}, error) {
+func streamFormResponseRows(
+	ctx *fiber.Ctx,
+	reqBody exportTableReqBodyType,
+	workspaceId uuid.UUID,
+	writeRow func(map[string]interface{}) error,
+) error {
 	formUid, err := utils.StringToUuid(reqBody.FormId)
 	if err != nil || formUid == uuid.Nil {
-		return nil, fiber.NewError(fiber.StatusBadRequest, "formId is required for this export")
+		return fiber.NewError(fiber.StatusBadRequest, "formId is required for this export")
 	}
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return nil, fiber.NewError(fiber.StatusInternalServerError)
+		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 
 	form, err := queries.GetFormById(ctx.Context(), repository.GetFormByIdParams{ID: formUid, WorkspaceID: workspaceId})
 	if err != nil {
-		return nil, fiber.NewError(fiber.StatusNotFound, "form not found")
+		return fiber.NewError(fiber.StatusNotFound, "form not found")
 	}
 
 	allowedFields := map[string]bool{}
@@ -137,23 +156,17 @@ func fetchFormResponseRows(ctx *fiber.Ctx, reqBody exportTableReqBodyType, works
 		allowedFields[name] = true
 	}
 	if err := validateFields(reqBody.Fields, allowedFields); err != nil {
-		return nil, err
+		return err
 	}
 
 	mongoDb, err := utils.GetMongoDB()
 	if err != nil {
-		return nil, fiber.NewError(fiber.StatusInternalServerError)
+		return fiber.NewError(fiber.StatusInternalServerError)
 	}
-	responses, err := repository.GetAllFormResponses(ctx.Context(), mongoDb, repository.GetAllFormResponsesParams{
+	return repository.ForEachFormResponse(ctx.Context(), mongoDb, repository.GetAllFormResponsesParams{
 		FormID:      form.ID,
 		WorkspaceID: form.WorkspaceID,
-	})
-	if err != nil {
-		return nil, fiber.NewError(fiber.StatusInternalServerError)
-	}
-
-	rows := []map[string]interface{}{}
-	for _, response := range responses {
+	}, func(response repository.FormResponse) error {
 		row := map[string]interface{}{
 			"id":         response.ID,
 			"form_id":    response.FormID,
@@ -163,9 +176,8 @@ func fetchFormResponseRows(ctx *fiber.Ctx, reqBody exportTableReqBodyType, works
 		for key, value := range response.Response {
 			row[key] = value
 		}
-		rows = append(rows, row)
-	}
-	return rows, nil
+		return writeRow(row)
+	})
 }
 
 // fetchUserRows exports only this workspace's members.

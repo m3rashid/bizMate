@@ -18,6 +18,7 @@ type exportableTable struct {
 	objectType repository.ObjectType
 	schema     map[string]repository.JsonFieldType
 	fetch      func(ctx *fiber.Ctx, reqBody exportTableReqBodyType, workspaceId uuid.UUID) ([]map[string]interface{}, error)
+	stream     func(ctx *fiber.Ctx, reqBody exportTableReqBodyType, workspaceId uuid.UUID, writeRow func(map[string]interface{}) error) error
 	fields     func(ctx *fiber.Ctx, reqBody exportTableFieldsReqBody, workspaceId uuid.UUID) ([]exportField, error)
 }
 
@@ -25,7 +26,7 @@ var exportableTables = map[string]exportableTable{
 	"form_response_table": {
 		name:       repository.FORM_RESPONSES_COLLECTION_NAME,
 		objectType: repository.FormResponsesObjectType,
-		fetch:      fetchFormResponseRows,
+		stream:     streamFormResponseRows,
 		fields:     formResponseFields,
 	},
 	"user_table": {
