@@ -12,3 +12,7 @@ node_modules
 .env.*.local
 *.log
 .DS_Store
+
+# local-only working docs (gitignored): never bake them into images
+report.md
+plan.md

@@ -21,7 +21,7 @@ migrate-down:
 	goose -dir db/migrations postgres $(POSTGRES_URI) down
 
 clean:
-	docker compose down && sudo rm -rf data tmp repository && sqlc generate
+	docker compose down && sudo rm -rf .data tmp bin && sqlc generate
 
 build:
 	(rm -rf bin/backend || true) && go build -o bin/backend .
