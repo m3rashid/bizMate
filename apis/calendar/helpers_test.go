@@ -78,3 +78,13 @@ func TestRruleStringParses(t *testing.T) {
 		}
 	}
 }
+
+func TestGetWeekStartAndEndUsesSundayWeeksAcrossYearBoundary(t *testing.T) {
+	start, end := getWeekStartAndEnd(2026, 1)
+	if want := time.Date(2025, time.December, 28, 0, 0, 0, 0, time.UTC); !start.Time.Equal(want) {
+		t.Fatalf("week 1 starts %v, want %v", start.Time, want)
+	}
+	if want := time.Date(2026, time.January, 3, 23, 59, 59, 999999999, time.UTC); !end.Time.Equal(want) {
+		t.Fatalf("week 1 ends %v, want %v", end.Time, want)
+	}
+}

@@ -1,6 +1,6 @@
 'use client';
 
-import { CalendarParamsReturnType, CalendarViewType, defaultToday } from './calendarHelpers';
+import { CalendarParamsReturnType, CalendarViewType, defaultToday, getCalendarWeekParams } from './calendarHelpers';
 import { CalendarEvent } from '@/utils/types';
 import { addWeeks } from 'date-fns';
 import { MouseEvent, useMemo } from 'react';
@@ -84,14 +84,14 @@ export function useCalendar(props?: UseCalendarProps) {
 	function previousWeek() {
 		setCalendar((prev) => {
 			const newDate = addWeeks(new Date(prev.year, prev.month, prev.day), -1);
-			return { ...prev, year: newDate.getFullYear(), month: newDate.getMonth(), day: newDate.getDate() };
+			return { ...prev, year: newDate.getFullYear(), week: getCalendarWeekParams(newDate).week, month: newDate.getMonth(), day: newDate.getDate() };
 		});
 	}
 
 	function nextWeek() {
 		setCalendar((prev) => {
 			const newDate = addWeeks(new Date(prev.year, prev.month, prev.day), 1);
-			return { ...prev, year: newDate.getFullYear(), month: newDate.getMonth(), day: newDate.getDate() };
+			return { ...prev, year: newDate.getFullYear(), week: getCalendarWeekParams(newDate).week, month: newDate.getMonth(), day: newDate.getDate() };
 		});
 	}
 

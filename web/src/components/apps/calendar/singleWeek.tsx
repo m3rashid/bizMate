@@ -3,9 +3,9 @@
 import { useGetCalendarEventsQuery } from '@/api/calendar/clients';
 import { useCalendar } from '@/hooks/calendar';
 import { cn } from '@/utils/helpers';
-import { addWeeks, eachDayOfInterval, format, isSameDay, startOfWeek } from 'date-fns';
-import { MouseEvent } from 'react';
+import { addDays, eachDayOfInterval, format, isSameDay, startOfWeek } from 'date-fns';
 import { useParams } from 'next/navigation';
+import { MouseEvent } from 'react';
 
 export type SingleWeekCalendarProps = {};
 
@@ -53,10 +53,8 @@ export function SingleWeekCalendar(props: SingleWeekCalendarProps) {
 		end: new Date(event.end_time),
 	}));
 
-	const daysInWeek = eachDayOfInterval({
-		start: startOfWeek(getActiveDate()),
-		end: addWeeks(getActiveDate(), 1),
-	}).slice(0, 7);
+	const weekStart = startOfWeek(getActiveDate());
+	const daysInWeek = eachDayOfInterval({ start: weekStart, end: addDays(weekStart, 6) });
 
 	function handleClick(e: MouseEvent<HTMLDivElement>, hour: number) {
 		e.stopPropagation();
