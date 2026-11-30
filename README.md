@@ -80,6 +80,7 @@ make migrate-up
 ```bash
 cd web
 pnpm install
+cp .env.example .env.local
 pnpm dev
 ```
 
