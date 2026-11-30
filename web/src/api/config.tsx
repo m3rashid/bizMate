@@ -8,6 +8,14 @@ type OtherRequestOptions = {
 
 export const baseUrl = process.env.NEXT_PUBLIC_BACKEND_API;
 
+axios.interceptors.response.use(undefined, async (err) => {
+	if (axios.isAxiosError(err) && err.response?.status === 401 && typeof window !== 'undefined') {
+		const res = await fetch(baseUrl + '/auth/user', { credentials: 'include' });
+		if (res.status === 401) window.location.replace('/auth/login');
+	}
+	return Promise.reject(err);
+});
+
 export function getApiErrorMessage(err: unknown, fallback = 'Something went wrong, please try again') {
 	if (axios.isAxiosError(err)) {
 		const message = (err.response?.data as { message?: string })?.message;

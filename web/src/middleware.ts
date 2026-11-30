@@ -27,6 +27,19 @@ async function checkIfWorkspaceIdIsValid(fullPath: string) {
 	}
 }
 
+async function checkSession(sessionCookie: string) {
+	try {
+		const res = await fetch(`${process.env.NEXT_PUBLIC_BACKEND_API}/auth/user`, {
+			headers: { Authorization: sessionCookie },
+		});
+
+		if (res.ok) return null;
+		return res.headers.get('set-cookie') || '';
+	} catch {
+		return '';
+	}
+}
+
 export async function middleware(request: NextRequest) {
 	const path = request.nextUrl.pathname;
 	const sessionCookie = request.cookies.get('token')?.value || null;
@@ -45,11 +58,25 @@ export async function middleware(request: NextRequest) {
 	}
 
 	if (isUserLoggedIn) {
-		if (loggedOutPaths.includes(path)) return NextResponse.redirect(new URL('/app', request.url));
-		if (path.includes('/app')) {
-			const isWorkspaceValid = await checkIfWorkspaceIdIsValid(path);
-			if (!isWorkspaceValid) return NextResponse.rewrite(new URL('/app/not-found', request.url));
+		if (!loggedOutPaths.includes(path) && !path.includes('/app')) return NextResponse.next();
+
+		const staleSessionCookies = await checkSession(sessionCookie);
+
+		if (loggedOutPaths.includes(path)) {
+			if (staleSessionCookies === null) return NextResponse.redirect(new URL('/app', request.url));
+			const res = NextResponse.next();
+			if (staleSessionCookies) res.headers.set('set-cookie', staleSessionCookies);
+			return res;
 		}
+
+		if (staleSessionCookies !== null) {
+			const res = NextResponse.redirect(new URL('/auth/login', request.url));
+			if (staleSessionCookies) res.headers.set('set-cookie', staleSessionCookies);
+			return res;
+		}
+
+		const isWorkspaceValid = await checkIfWorkspaceIdIsValid(path);
+		if (!isWorkspaceValid) return NextResponse.rewrite(new URL('/app/not-found', request.url));
 		return NextResponse.next();
 	} else {
 		if (!publicPaths.includes(path)) {
