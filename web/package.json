@@ -24,7 +24,7 @@
 		"chart.js": "^4.4.4",
 		"clsx": "^2.1.1",
 		"date-fns": "^4.1.0",
-		"i18next": "^23.15.1",
+		"i18next": "^26.3.4",
 		"iron-session": "^8.0.3",
 		"next": "15.5.29",
 		"next-view-transitions": "^0.3.2",
