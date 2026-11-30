@@ -12,6 +12,20 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const addCalendarEventParticipant = `-- name: AddCalendarEventParticipant :exec
+insert into calendar_event_participants (user_id, event_id) values ($1, $2)
+`
+
+type AddCalendarEventParticipantParams struct {
+	UserID  uuid.UUID `json:"user_id"`
+	EventID uuid.UUID `json:"event_id"`
+}
+
+func (q *Queries) AddCalendarEventParticipant(ctx context.Context, arg AddCalendarEventParticipantParams) error {
+	_, err := q.db.Exec(ctx, addCalendarEventParticipant, arg.UserID, arg.EventID)
+	return err
+}
+
 const createCalendarEvent = `-- name: CreateCalendarEvent :exec
 insert into calendar_event (
 	workspace_id,
