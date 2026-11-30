@@ -11,6 +11,9 @@ insert into calendar_event (
 	created_by_id
 ) values ($1, $2, $3, $4, $5, $6, $7, $8, $9);
 
+-- name: AddCalendarEventParticipant :exec
+insert into calendar_event_participants (user_id, event_id) values ($1, $2);
+
 -- name: GetCalendarEventById :one
 select * from calendar_event where id = $1 and workspace_id = $2 and deleted = false;
 

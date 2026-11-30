@@ -1,0 +1,363 @@
+package repository
+
+// Tenant-isolation integration tests.
+//
+// They run against a throwaway database (created and dropped by the suite) so
+// local dev data is never touched; set TEST_POSTGRES_URI to any database on
+// the server (e.g. the compose one). The Mongo cases additionally need
+// TEST_MONGO_URI. Without the env vars the suite skips, keeping plain
+// `go test ./...` fast and offline.
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/jackc/pgx/v5/pgxpool"
+	// registers the "pgx" database/sql driver goose runs on
+	_ "github.com/jackc/pgx/v5/stdlib"
+	"github.com/pressly/goose/v3"
+	"go.mongodb.org/mongo-driver/mongo"
+	"go.mongodb.org/mongo-driver/mongo/options"
+)
+
+const scratchDatabaseName = "bizmate_tenancy_test"
+
+func withDatabase(uri, database string) string {
+	base := uri
+	query := ""
+	if i := strings.IndexByte(base, '?'); i >= 0 {
+		query = base[i:]
+		base = base[:i]
+	}
+	if i := strings.LastIndexByte(base, '/'); i >= 0 {
+		base = base[:i+1] + database
+	}
+	return base + query
+}
+
+func mustUuidV7(t *testing.T) uuid.UUID {
+	t.Helper()
+	id, err := uuid.NewV7()
+	if err != nil {
+		t.Fatalf("uuid v7: %v", err)
+	}
+	return id
+}
+
+func ts(value time.Time) pgtype.Timestamptz {
+	return pgtype.Timestamptz{Time: value, Valid: true}
+}
+
+func TestTenantIsolation(t *testing.T) {
+	baseURI := os.Getenv("TEST_POSTGRES_URI")
+	if baseURI == "" {
+		t.Skip("TEST_POSTGRES_URI not set; skipping tenancy integration tests")
+	}
+
+	ctx := context.Background()
+	migrationsDir := filepath.Join("..", "db", "migrations")
+	if _, err := os.Stat(migrationsDir); err != nil {
+		t.Fatalf("migrations dir not found: %v", err)
+	}
+
+	adminPool, err := pgxpool.New(ctx, baseURI)
+	if err != nil {
+		t.Fatalf("connect admin: %v", err)
+	}
+	// cleanups run LIFO: pools close first, the scratch db is dropped last, by
+	// an admin connection that is still open at that point
+	t.Cleanup(adminPool.Close)
+	if _, err := adminPool.Exec(ctx, "DROP DATABASE IF EXISTS "+scratchDatabaseName); err != nil {
+		t.Fatalf("drop scratch db: %v", err)
+	}
+	if _, err := adminPool.Exec(ctx, "CREATE DATABASE "+scratchDatabaseName); err != nil {
+		t.Fatalf("create scratch db: %v", err)
+	}
+	t.Cleanup(func() {
+		if _, err := adminPool.Exec(ctx, "DROP DATABASE IF EXISTS "+scratchDatabaseName); err != nil {
+			t.Logf("cleanup: could not drop scratch db: %v", err)
+		}
+	})
+
+	scratchURI := withDatabase(baseURI, scratchDatabaseName)
+	gooseDB, err := sql.Open("pgx", scratchURI)
+	if err != nil {
+		t.Fatalf("open sql db: %v", err)
+	}
+	t.Cleanup(func() { gooseDB.Close() })
+
+	if err := goose.SetDialect("postgres"); err != nil {
+		t.Fatalf("goose dialect: %v", err)
+	}
+	if err := goose.Up(gooseDB, migrationsDir); err != nil {
+		t.Fatalf("migrate up: %v", err)
+	}
+
+	pool, err := pgxpool.New(ctx, scratchURI)
+	if err != nil {
+		t.Fatalf("connect scratch db: %v", err)
+	}
+	t.Cleanup(pool.Close)
+	queries := New(pool)
+
+	t.Run("migrations are reversible", func(t *testing.T) {
+		if err := goose.DownTo(gooseDB, migrationsDir, 0); err != nil {
+			t.Fatalf("migrate down to zero: %v", err)
+		}
+		if err := goose.Up(gooseDB, migrationsDir); err != nil {
+			t.Fatalf("migrate up again: %v", err)
+		}
+	})
+
+	// two users, each owning their own workspace; neither is a member of the other's
+	userA := mustUuidV7(t)
+	userB := mustUuidV7(t)
+	if _, err := queries.CreateUser(ctx, CreateUserParams{
+		ID: userA, Email: "a-tenancy@test.local", Password: "x", Name: "User A",
+		Provider: "credentials", RefreshToken: "", Phone: "000", Avatar: "",
+	}); err != nil {
+		t.Fatalf("seed user A: %v", err)
+	}
+	if _, err := queries.CreateUser(ctx, CreateUserParams{
+		ID: userB, Email: "b-tenancy@test.local", Password: "x", Name: "User B",
+		Provider: "credentials", RefreshToken: "", Phone: "000", Avatar: "",
+	}); err != nil {
+		t.Fatalf("seed user B: %v", err)
+	}
+
+	description := "tenancy fixture"
+	workspaceA, err := queries.CreateWorkspace(ctx, CreateWorkspaceParams{
+		ID: mustUuidV7(t), Name: "Workspace A", Color: "#000000", Description: &description, CreatedByID: userA,
+	})
+	if err != nil {
+		t.Fatalf("seed workspace A: %v", err)
+	}
+	workspaceB, err := queries.CreateWorkspace(ctx, CreateWorkspaceParams{
+		ID: mustUuidV7(t), Name: "Workspace B", Color: "#000000", Description: &description, CreatedByID: userB,
+	})
+	if err != nil {
+		t.Fatalf("seed workspace B: %v", err)
+	}
+
+	if err := queries.AddUserToWorkspace(ctx, AddUserToWorkspaceParams{UserID: userA, WorkspaceID: workspaceA.ID}); err != nil {
+		t.Fatalf("membership A: %v", err)
+	}
+	if err := queries.AddUserToWorkspace(ctx, AddUserToWorkspaceParams{UserID: userB, WorkspaceID: workspaceB.ID}); err != nil {
+		t.Fatalf("membership B: %v", err)
+	}
+
+	isMember := func(userID, workspaceID uuid.UUID) bool {
+		t.Helper()
+		member, err := queries.IsUserWorkspaceMember(ctx, IsUserWorkspaceMemberParams{UserID: userID, WorkspaceID: workspaceID})
+		if err != nil {
+			t.Fatalf("IsUserWorkspaceMember: %v", err)
+		}
+		return member
+	}
+
+	t.Run("membership", func(t *testing.T) {
+		if !isMember(userA, workspaceA.ID) || !isMember(userB, workspaceB.ID) {
+			t.Fatal("owner must be a member of their own workspace")
+		}
+		if isMember(userA, workspaceB.ID) || isMember(userB, workspaceA.ID) {
+			t.Fatal("membership must not leak across workspaces")
+		}
+	})
+
+	active, anonymous, multiple := true, true, false
+	formID := mustUuidV7(t)
+	if err := queries.CreateForm(ctx, CreateFormParams{
+		ID: formID, WorkspaceID: workspaceA.ID, CreatedByID: userA,
+		Title: "A private survey", Description: "cross-tenant probe",
+		Active: &active, SendResponseEmail: &active,
+		AllowAnonymousResponses: &anonymous, AllowMultipleResponses: &multiple,
+	}); err != nil {
+		t.Fatalf("seed form: %v", err)
+	}
+
+	t.Run("forms stay workspace-scoped", func(t *testing.T) {
+		if _, err := queries.GetFormById(ctx, GetFormByIdParams{ID: formID, WorkspaceID: workspaceA.ID}); err != nil {
+			t.Fatalf("owning workspace must read its form: %v", err)
+		}
+		if _, err := queries.GetFormById(ctx, GetFormByIdParams{ID: formID, WorkspaceID: workspaceB.ID}); !errors.Is(err, pgx.ErrNoRows) {
+			t.Fatalf("foreign workspace read must find nothing, got %v", err)
+		}
+
+		// an update addressed to the wrong workspace must be a silent no-op
+		renamed := "hijacked"
+		if err := queries.UpdateForm(ctx, UpdateFormParams{
+			ID: formID, WorkspaceID: workspaceB.ID, Title: renamed, Description: "hijacked",
+			Active: &active, SendResponseEmail: &active,
+			AllowAnonymousResponses: &anonymous, AllowMultipleResponses: &multiple,
+			SubmitText: nil, CancelText: nil,
+		}); err != nil {
+			t.Fatalf("cross-workspace update: %v", err)
+		}
+		form, err := queries.GetFormById(ctx, GetFormByIdParams{ID: formID, WorkspaceID: workspaceA.ID})
+		if err != nil {
+			t.Fatalf("re-read form: %v", err)
+		}
+		if form.Title != "A private survey" {
+			t.Fatalf("cross-workspace update must not change the form, title is %q", form.Title)
+		}
+
+		// same for delete
+		if err := queries.DeleteForm(ctx, DeleteFormParams{ID: formID, WorkspaceID: workspaceB.ID}); err != nil {
+			t.Fatalf("cross-workspace delete: %v", err)
+		}
+		if _, err := queries.GetFormById(ctx, GetFormByIdParams{ID: formID, WorkspaceID: workspaceA.ID}); err != nil {
+			t.Fatalf("form must survive a foreign delete: %v", err)
+		}
+
+		if forms, err := queries.PaginateForms(ctx, PaginateFormsParams{WorkspaceID: workspaceB.ID, Limit: 10, Offset: 0}); err != nil {
+			t.Fatalf("paginate forms: %v", err)
+		} else if len(forms) != 0 {
+			t.Fatalf("workspace B must not list workspace A's forms, got %d", len(forms))
+		}
+	})
+
+	eventStart := ts(time.Date(2026, 6, 1, 9, 0, 0, 0, time.UTC))
+	eventEnd := ts(time.Date(2026, 6, 1, 10, 0, 0, 0, time.UTC))
+	privateEvent := true
+	publicEvent := false
+	eventID := mustUuidV7(t)
+	createEvent := func(id uuid.UUID, name string, isPrivate *bool) {
+		t.Helper()
+		if err := queries.CreateCalendarEvent(ctx, CreateCalendarEventParams{
+			WorkspaceID: workspaceA.ID, ID: id, Name: name,
+			Description: &description, StartTime: eventStart, EndTime: eventEnd,
+			IsPrivate: isPrivate, CreatedByID: userA,
+		}); err != nil {
+			t.Fatalf("seed event %s: %v", name, err)
+		}
+		// mirrors createCalendarEvent: the creator is the first participant,
+		// without which the range query hides private events from their owner
+		if err := queries.AddCalendarEventParticipant(ctx, AddCalendarEventParticipantParams{UserID: userA, EventID: id}); err != nil {
+			t.Fatalf("seed participant for %s: %v", name, err)
+		}
+	}
+	createEvent(eventID, "A private event", &privateEvent)
+	createEvent(mustUuidV7(t), "A public event", &publicEvent)
+
+	eventsInRange := func(workspaceID, viewerID uuid.UUID, viewingOwn bool) int {
+		t.Helper()
+		events, err := queries.GetCalendarEventsInRangeByWorkspace(ctx, GetCalendarEventsInRangeByWorkspaceParams{
+			WorkspaceID: workspaceID, UserID: viewerID,
+			IsPrivate: viewingOwn, StartTime: ts(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)), EndTime: ts(time.Date(2026, 12, 31, 23, 59, 59, 0, time.UTC)),
+		})
+		if err != nil {
+			t.Fatalf("calendar range query: %v", err)
+		}
+		return len(events)
+	}
+
+	t.Run("calendar events stay workspace-scoped", func(t *testing.T) {
+		if _, err := queries.GetCalendarEventById(ctx, GetCalendarEventByIdParams{ID: eventID, WorkspaceID: workspaceB.ID}); !errors.Is(err, pgx.ErrNoRows) {
+			t.Fatalf("foreign workspace must not read the event, got %v", err)
+		}
+		if got := eventsInRange(workspaceB.ID, userB, true); got != 0 {
+			t.Fatalf("workspace B must not list workspace A's events, got %d", got)
+		}
+
+		// inside workspace A: the owner sees both, a non-member viewer sees only public events
+		if got := eventsInRange(workspaceA.ID, userA, true); got != 2 {
+			t.Fatalf("owner should see both events, got %d", got)
+		}
+		if got := eventsInRange(workspaceA.ID, userB, false); got != 1 {
+			t.Fatalf("non-member viewer should see only the public event, got %d", got)
+		}
+	})
+
+	t.Run("bare permissions stay workspace-scoped", func(t *testing.T) {
+		if err := queries.AddBarePermissionToUser(ctx, AddBarePermissionToUserParams{
+			ID: mustUuidV7(t), UserID: userB, WorkspaceID: workspaceB.ID,
+			ObjectType: FormObjectType, ObjectID: uuid.Nil, Level: PermissionLevelRead,
+		}); err != nil {
+			t.Fatalf("grant permission: %v", err)
+		}
+
+		if grants, err := queries.GetUserBarePermissions(ctx, GetUserBarePermissionsParams{UserID: userB, WorkspaceID: workspaceB.ID}); err != nil {
+			t.Fatalf("fetch grants: %v", err)
+		} else if len(grants) != 1 {
+			t.Fatalf("workspace B grant must be visible there, got %d", len(grants))
+		}
+		if grants, err := queries.GetUserBarePermissions(ctx, GetUserBarePermissionsParams{UserID: userB, WorkspaceID: workspaceA.ID}); err != nil {
+			t.Fatalf("fetch grants: %v", err)
+		} else if len(grants) != 0 {
+			t.Fatalf("grants must not leak into workspace A, got %d", len(grants))
+		}
+	})
+
+	t.Run("removing a user from one workspace leaves the other intact", func(t *testing.T) {
+		if err := queries.RemoveUserFromWorkspace(ctx, RemoveUserFromWorkspaceParams{UserID: userB, WorkspaceID: workspaceB.ID}); err != nil {
+			t.Fatalf("remove member: %v", err)
+		}
+		if isMember(userB, workspaceB.ID) {
+			t.Fatal("user B must no longer be a member of workspace B")
+		}
+		if !isMember(userA, workspaceA.ID) {
+			t.Fatal("workspace A membership must be untouched")
+		}
+	})
+
+	t.Run("form responses stay workspace-scoped", func(t *testing.T) {
+		mongoURI := os.Getenv("TEST_MONGO_URI")
+		if mongoURI == "" {
+			t.Skip("TEST_MONGO_URI not set; skipping the mongo-backed response cases")
+		}
+
+		mongoClient, err := mongo.Connect(ctx, options.Client().ApplyURI(mongoURI))
+		if err != nil {
+			t.Fatalf("connect mongo: %v", err)
+		}
+		defer mongoClient.Disconnect(ctx)
+		// responses land in the repo's collection inside a scratch database so
+		// the dev database is never touched
+		mongoDb := mongoClient.Database(scratchDatabaseName)
+
+		formBID := mustUuidV7(t)
+		if _, err := CreateFormResponse(ctx, mongoDb, CreateFormResponseParams{
+			FormID: formID, WorkspaceID: workspaceA.ID, CreatedByID: userA,
+			Response: map[string]interface{}{"answer": "from workspace A"},
+		}); err != nil {
+			t.Fatalf("seed response A: %v", err)
+		}
+		if _, err := CreateFormResponse(ctx, mongoDb, CreateFormResponseParams{
+			FormID: formBID, WorkspaceID: workspaceB.ID, CreatedByID: userB,
+			Response: map[string]interface{}{"answer": "from workspace B"},
+		}); err != nil {
+			t.Fatalf("seed response B: %v", err)
+		}
+
+		if count, err := GetFormResponsesCount(ctx, mongoDb, GetFormResponsesCountParams{FormID: formID, WorkspaceID: workspaceB.ID}); err != nil {
+			t.Fatalf("count responses: %v", err)
+		} else if count != 0 {
+			t.Fatalf("workspace B must not count workspace A's responses, got %d", count)
+		}
+		if count, err := GetUserFormResponsesCount(ctx, mongoDb, GetAllFormResponsesParams{FormID: formID, WorkspaceID: workspaceA.ID}, userB); err != nil {
+			t.Fatalf("count user responses: %v", err)
+		} else if count != 0 {
+			t.Fatalf("user B must have no responses in workspace A, got %d", count)
+		}
+		if count, err := GetUserFormResponsesCount(ctx, mongoDb, GetAllFormResponsesParams{FormID: formID, WorkspaceID: workspaceA.ID}, userA); err != nil {
+			t.Fatalf("count own responses: %v", err)
+		} else if count != 1 {
+			t.Fatalf("user A should see exactly their one response, got %d", count)
+		}
+
+		if responses, err := GetAllFormResponses(ctx, mongoDb, GetAllFormResponsesParams{FormID: formBID, WorkspaceID: workspaceA.ID}); err != nil {
+			t.Fatalf("fetch responses: %v", err)
+		} else if len(responses) != 0 {
+			t.Fatalf("workspace A must not read workspace B's responses, got %d", len(responses))
+		}
+	})
+}

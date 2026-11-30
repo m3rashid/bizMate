@@ -5,6 +5,37 @@ on: push
 jobs:
   backend:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: genos
+          POSTGRES_PASSWORD: genos
+          POSTGRES_DB: bizmatedb
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U genos -d bizmatedb"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+      mongo:
+        image: mongo:8
+        env:
+          MONGO_INITDB_ROOT_USERNAME: genos
+          MONGO_INITDB_ROOT_PASSWORD: genos
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.adminCommand( { ping: 1 } ).ok'"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      # the tenancy suite creates and drops its own scratch database; without
+      # these vars it skips, keeping plain go test runs fast and offline
+      TEST_POSTGRES_URI: postgres://genos:genos@localhost:5432/bizmatedb
+      TEST_MONGO_URI: mongodb://genos:genos@localhost:27017/?authSource=admin
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5

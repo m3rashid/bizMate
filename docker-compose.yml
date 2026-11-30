@@ -23,8 +23,10 @@ services:
       - 4000:4000
     command: air -c air.toml
     depends_on:
-      - postgresdb
-      - mongodb
+      postgresdb:
+        condition: service_healthy
+      mongodb:
+        condition: service_healthy
 
   postgresdb:
     image: pgvector/pgvector:pg18
@@ -37,6 +39,11 @@ services:
       - 5432:5432
     volumes:
       - ./.data/postgresDb:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U genos -d bizmatedb"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
 
   mongodb:
     image: mongo
@@ -49,6 +56,11 @@ services:
       - 27017:27017
     volumes:
       - ./.data/mongoDb:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
 
   # redis is not consumed by the backend yet (async/redis.go has no callers)
   # redis:

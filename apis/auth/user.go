@@ -1,12 +1,15 @@
 package auth
 
 import (
+	"errors"
+
 	"bizMate/i18n"
 	"bizMate/repository"
 	"bizMate/utils"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 )
 
 func checkAuth(ctx *fiber.Ctx) error {
@@ -23,6 +26,11 @@ func checkAuth(ctx *fiber.Ctx) error {
 		queries := repository.New(pgConn)
 		user, err = queries.GetUserById(ctx.Context(), userId)
 		if err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				utils.ExpireTokenCookie(ctx)
+				return fiber.NewError(fiber.StatusUnauthorized)
+			}
+
 			return fiber.NewError(fiber.StatusInternalServerError)
 		}
 		go addUserToCache(user)

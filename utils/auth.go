@@ -50,9 +50,21 @@ func GenerateJWT(userId uuid.UUID, email string, avatar string) (string, error) 
 	return tokenString, nil
 }
 
+func ExpireTokenCookie(ctx *fiber.Ctx) {
+	ctx.Cookie(&fiber.Cookie{
+		HTTPOnly: true,
+		Name:     "token",
+		Secure:   *Env.IsProduction,
+		Domain:   Ternary(*Env.IsProduction, Env.CookieDomain, "localhost"),
+		Path:     "/",
+		Expires:  time.Now().Add(-time.Hour),
+	})
+}
+
 func CheckAuthMiddlewareWithWorkspace(ctx *fiber.Ctx) error {
 	claims := getClaims(ctx)
 	if claims == nil {
+		ExpireTokenCookie(ctx)
 		return ctx.SendStatus(fiber.StatusUnauthorized)
 	}
 
@@ -98,6 +110,7 @@ func CheckAuthMiddlewareButAllowUnauthorized(ctx *fiber.Ctx) error {
 func CheckAuthMiddlewareWithoutWorkspace(ctx *fiber.Ctx) error {
 	claims := getClaims(ctx)
 	if claims == nil {
+		ExpireTokenCookie(ctx)
 		return ctx.SendStatus(fiber.StatusUnauthorized)
 	}
 

@@ -258,6 +258,22 @@ func createCalendarEvent(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError, err.Error())
 	}
 
+	// the creator is the first participant: without this row the range query
+	// hides private events even from the user who created them
+	if err := queries.AddCalendarEventParticipant(ctx.Context(), repository.AddCalendarEventParticipantParams{
+		UserID:  userId,
+		EventID: id,
+	}); err != nil {
+		go utils.LogError(
+			create_event,
+			userEmail,
+			workspaceId,
+			repository.CalendarEventObjectType,
+			repository.LogData{"error": err.Error()},
+		)
+		return fiber.NewError(fiber.StatusInternalServerError, err.Error())
+	}
+
 	go utils.LogInfo(
 		create_event,
 		userEmail,

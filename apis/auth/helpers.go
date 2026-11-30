@@ -85,7 +85,7 @@ func setTokenCookie(ctx *fiber.Ctx, token string) {
 }
 
 func removeCookie(ctx *fiber.Ctx) {
-	ctx.ClearCookie("token")
+	utils.ExpireTokenCookie(ctx)
 }
 
 func comparePasswords(hashedPassword string, password string) bool {
