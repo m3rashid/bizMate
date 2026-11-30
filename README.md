@@ -8,7 +8,7 @@ BizMate is an open-source business management system that aims to streamline the
 - **User Management**: Invite users, assign roles, and set permissions within each workspace.
 - **Role-Based Access Control**: Fully customizable roles and permission settings for enhanced security.
 - **Forms Management**: Includes a drag-and-drop builder for creating forms, along with analytics and insights for better data management.
-- **Upcoming Features**: Currently working on adding a calendar feature to help with scheduling.
+- **Calendar**: Schedule events across month, week, and day views, shared within your workspace (recurrence rules are on the roadmap).
 
 <img src="./screenshots/1.png" />
 <img src="./screenshots/2.png" />
@@ -28,7 +28,7 @@ To get started with BizMate, follow these steps:
 **Prerequisites**
 
 - Docker & Docker Compose installed on your machine
-- Go 1.24+ (for migrations and running the backend outside Docker)
+- Go 1.27+ (for migrations and running the backend outside Docker; the exact toolchain is pinned in `go.mod`)
 - Node.js 18+ and pnpm (for the frontend)
 - Goose (for database migrations)
 
@@ -86,6 +86,34 @@ pnpm dev
 
 8. Open http://localhost:3000 and register a user at `/auth/register` (backend API runs on http://localhost:4000).
 
+#### Deployment
+
+The production image (`prod.Dockerfile`) builds a static backend binary, runs it as a non-root user, and exposes a liveness endpoint at `GET /health`.
+
+```bash
+# 1. Build the image
+docker build -f prod.Dockerfile -t bizmate-api .
+
+# 2. Point the env at your production databases and secrets (see .env.sample for every variable;
+#    SERVER_MODE=production tightens error messages and cookie/CORS defaults)
+docker run -d --name bizmate-api \
+  -p 4000:4000 \
+  --env-file .env.production \
+  bizmate-api
+
+# 3. Apply migrations against the production database (goose is host-side)
+make migrate-up
+
+# 4. Verify health
+curl -fs http://localhost:4000/health
+```
+
+The API speaks plain HTTP — put TLS in front with a reverse proxy (Caddy/Nginx) and set `COOKIE_DOMAIN` and `AUTH_CLIENT_CALLBACK`/`FRONTEND_URL` to your real hosts. The Next.js frontend builds and deploys on its own (`cd web && pnpm build`) and points at the API via `NEXT_PUBLIC_BACKEND_API`. Rollbacks are the previous image tag plus `make migrate-down` if a migration must be reverted.
+
 #### Contributions
 
-Feel free to open issues or pull requests to contribute to the project.
+Feel free to open issues or pull requests — see [CONTRIBUTING.md](CONTRIBUTING.md) for setup and ground rules, and [SECURITY.md](SECURITY.md) for reporting vulnerabilities.
+
+#### License
+
+Released under the [Apache-2.0 license](LICENSE).
