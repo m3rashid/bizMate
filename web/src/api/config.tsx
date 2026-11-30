@@ -25,6 +25,30 @@ export function getApiErrorMessage(err: unknown, fallback = 'Something went wron
 }
 
 export async function apiClient<ResponseType = any>(endpoint: string, requestOptions?: AxiosRequestConfig, otherOptions?: OtherRequestOptions) {
+	// file downloads: ask axios for a blob and hand it to the browser instead
+	// of returning parsed text
+	if (otherOptions?.downloadableContent) {
+		const res = await axios<Blob>({
+			baseURL: otherOptions?.baseUrl ?? baseUrl,
+			url: endpoint,
+			withCredentials: true,
+			responseType: 'blob',
+			...(requestOptions || {}),
+		});
+
+		const url = window.URL.createObjectURL(res.data);
+		const link = document.createElement('a');
+		link.href = url;
+		link.download = otherOptions.downloadableContent.fileName;
+		document.body.appendChild(link);
+		link.click();
+		link.remove();
+		window.URL.revokeObjectURL(url);
+		// no caller consumes a download's return value; the union would break
+		// every .data access on normal responses
+		return res.data as ResponseType;
+	}
+
 	const res = await axios<ResponseType>({
 		baseURL: otherOptions?.baseUrl ?? baseUrl,
 		url: endpoint,

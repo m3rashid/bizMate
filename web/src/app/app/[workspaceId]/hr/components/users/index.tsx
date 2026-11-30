@@ -48,6 +48,7 @@ export function Users(props: { workspaceId: string }) {
 				workspaceId={props.workspaceId}
 				defaultEmptyStateName='users'
 				description='Manage users in this workspace'
+				tableExportprops={{ tableName: 'user_table', workspaceId: props.workspaceId }}
 				cardRenderer={(user) => (
 					<UserCard
 						workspaceId={props.workspaceId}

@@ -1,12 +1,14 @@
 package calendar
 
 import (
+	"bizMate/repository"
 	"errors"
 	"strconv"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/teambition/rrule-go"
 )
 
 const create_event = "create_event"
@@ -31,13 +33,46 @@ func parseEventTimes(startTimeRaw, endTimeRaw string) (pgtype.Timestamptz, pgtyp
 	return pgtype.Timestamptz{Time: startTime, Valid: true}, pgtype.Timestamptz{Time: endTime, Valid: true}, nil
 }
 
+// expandCalendarEvents materializes recurring events into per-occurrence rows
+// within the window, so the views render repeats like any other event. A
+// malformed or unparseable rule degrades to the single stored occurrence
+// rather than failing the whole calendar.
+func expandCalendarEvents(events []repository.CalendarEvent, windowStart, windowEnd pgtype.Timestamptz) []repository.CalendarEvent {
+	expanded := []repository.CalendarEvent{}
+	for _, event := range events {
+		if event.RecurrenceRule == nil || *event.RecurrenceRule == "" {
+			expanded = append(expanded, event)
+			continue
+		}
+
+		rule, err := rrule.StrToRRule(*event.RecurrenceRule)
+		if err != nil {
+			expanded = append(expanded, event)
+			continue
+		}
+		rule.DTStart(event.StartTime.Time)
+
+		duration := event.EndTime.Time.Sub(event.StartTime.Time)
+		for _, occurrenceStart := range rule.Between(windowStart.Time, windowEnd.Time, true) {
+			occurrence := event
+			occurrence.StartTime = pgtype.Timestamptz{Time: occurrenceStart, Valid: true}
+			occurrence.EndTime = pgtype.Timestamptz{Time: occurrenceStart.Add(duration), Valid: true}
+			expanded = append(expanded, occurrence)
+		}
+	}
+	return expanded
+}
+
 type createCalendarEventReqBody struct {
 	Name        string `json:"name" validate:"required,min=2,max=100"`
 	Description string `json:"description" validate:"max=2000"`
 	StartTime   string `json:"start_time" validate:"required"`
 	EndTime     string `json:"end_time" validate:"required"`
 	IsPrivate   *bool  `json:"is_private"`
-	// something for the recurrence rule
+	// iCal-style rule, e.g. "FREQ=WEEKLY"; empty/absent = one-off event.
+	// shortcut: occurrence-level exceptions (skip/modify one date) are not
+	// implemented — editing or deleting acts on the whole series
+	RecurrenceRule string `json:"recurrence_rule" validate:"max=500"`
 }
 
 type updateCalendarEventReqBody struct {

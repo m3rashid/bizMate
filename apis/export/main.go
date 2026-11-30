@@ -7,10 +7,11 @@ import (
 )
 
 func Setup(initialRoute string, app *fiber.App) {
+	// per-table permission checks (the object type depends on the request)
+	// run inside the handlers
 	app.Post(
 		initialRoute+"/table",
 		utils.CheckAuthMiddlewareWithWorkspace,
-		// permissions.CheckPermissionMiddleware(repository., repository.PermissionLevelExport), // TODO: handle this permission
 		exportTable,
 	)
 

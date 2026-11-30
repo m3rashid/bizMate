@@ -35,6 +35,15 @@ export type CalendarEventPayload = {
 	end_time: string;
 };
 
+export function useGetCalendarEventByIdQuery(workspaceId: string, eventId: string | null) {
+	return useQuery({
+		queryKey: [queryKeys.calendarEvents, workspaceId, 'single', eventId],
+		queryFn: () => apiClient<ApiResponse<CalendarEvent>>(`/${workspaceId}/calendar/single/${eventId}`),
+		enabled: !!eventId,
+		staleTime: 0,
+	});
+}
+
 export function useCreateCalendarEventMutation(workspaceId: string) {
 	return useMutation({
 		mutationFn: (data: CalendarEventPayload) => apiClient(`/${workspaceId}/calendar/create`, { method: 'POST', data }),

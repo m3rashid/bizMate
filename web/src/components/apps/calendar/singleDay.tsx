@@ -50,7 +50,7 @@ export function SingleDayCalendar(props: SingleDayCalendarProps) {
 				const top = Math.min(startHour * hourHeight, maxBoxHeight);
 				return (
 					<div
-						key={event.id}
+						key={`${event.id}-${event.start_time}`}
 						onClick={(e) => {
 							e.stopPropagation();
 							setEditEvent(event);

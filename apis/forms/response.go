@@ -116,6 +116,9 @@ func submitFormResponse(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError, i18n.ToLocalString(ctx, "Could not save response"))
 	}
 
+	// live analytics: a fresh response must not be served from the cached analysis
+	go invalidateFormAnalyticsCache(form.ID)
+
 	go utils.LogInfo(
 		create_form_response,
 		userEmail,
@@ -188,13 +191,6 @@ func getFormResponseAnalysis(ctx *fiber.Ctx) error {
 	})
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
-	}
-
-	if *form.Active {
-		return fiber.NewError(
-			fiber.StatusTooEarly,
-			i18n.ToLocalString(ctx, "Form is active now, analysis is available once the form is inactive/complete its duration"),
-		)
 	}
 
 	mongoDb, err := utils.GetMongoDB()

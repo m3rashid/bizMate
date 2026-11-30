@@ -23,7 +23,8 @@ update calendar_event
 		description = sqlc.arg(description),
 		start_time = sqlc.arg(start_time)::TIMESTAMP WITH TIME ZONE,
 		end_time = sqlc.arg(end_time)::TIMESTAMP WITH TIME ZONE,
-		is_private = sqlc.arg(is_private)
+		is_private = sqlc.arg(is_private),
+		recurrence_rule = sqlc.arg(recurrence_rule)
 	where id = sqlc.arg(id) and workspace_id = sqlc.arg(workspace_id) and deleted = false;
 
 -- name: DeleteCalendarEvent :exec
@@ -37,7 +38,14 @@ LEFT JOIN calendar_event_participants cep
 WHERE ce.deleted = false
   AND ce.workspace_id = $1
   AND (ce.is_private = false OR (sqlc.arg(is_private)::bool = true AND cep.event_id IS NOT NULL))
-	AND ce.start_time >= sqlc.arg(start_time)::TIMESTAMP WITH TIME ZONE -- yyyy-mm-dd format
-  AND ce.start_time <= sqlc.arg(end_time)::TIMESTAMP WITH TIME ZONE -- yyyy-mm-dd format
-  AND ce.end_time >= sqlc.arg(start_time)::TIMESTAMP WITH TIME ZONE
-  AND ce.end_time <= sqlc.arg(end_time)::TIMESTAMP WITH TIME ZONE;
+	AND (
+		-- recurring masters are expanded in the handler: fetch them regardless of
+		-- the window (their stored times are just the first occurrence)
+		ce.recurrence_rule IS NOT NULL AND ce.recurrence_rule <> ''
+		OR (
+			ce.start_time >= sqlc.arg(start_time)::TIMESTAMP WITH TIME ZONE -- yyyy-mm-dd format
+			AND ce.start_time <= sqlc.arg(end_time)::TIMESTAMP WITH TIME ZONE
+			AND ce.end_time >= sqlc.arg(start_time)::TIMESTAMP WITH TIME ZONE
+			AND ce.end_time <= sqlc.arg(end_time)::TIMESTAMP WITH TIME ZONE
+		)
+	);

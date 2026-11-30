@@ -62,7 +62,7 @@ export function SingleMonthCalendar(props: SingleMonthCalendarProps) {
 						<div className='flex flex-col gap-1 px-1'>
 							{dayEvents.map((event) => (
 								<div
-									key={event.id}
+									key={`${event.id}-${event.start_time}`}
 									onClick={(e) => {
 										e.stopPropagation();
 										setEditEvent(event);

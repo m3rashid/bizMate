@@ -1,18 +1,28 @@
 'use client';
 
-import { useCreateCalendarEventMutation, useDeleteCalendarEventMutation, useUpdateCalendarEventMutation } from '@/api/calendar/clients';
+import { useCreateCalendarEventMutation, useDeleteCalendarEventMutation, useGetCalendarEventByIdQuery, useUpdateCalendarEventMutation } from '@/api/calendar/clients';
 import { Button } from '@/components/lib/button';
 import { DatePicker } from '@/components/lib/datePicker';
 import { Input } from '@/components/lib/input';
 import { Modal } from '@/components/lib/modal';
+import { PageLoader } from '@/components/lib/loaders';
+import { SingleSelectInput } from '@/components/lib/singleSelectInput';
 import { TextAreaInput } from '@/components/lib/textAreaInput';
 import { TogglerInput } from '@/components/lib/toggle';
 import { useCalendar } from '@/hooks/calendar';
+import { CalendarEvent, Option } from '@/utils/types';
 import { useParams } from 'next/navigation';
 import { FormEvent, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 
 export type CreateEditEventProps = {};
+
+const repeatOptions: Option[] = [
+	{ label: 'Does not repeat', value: '' },
+	{ label: 'Daily', value: 'FREQ=DAILY' },
+	{ label: 'Weekly', value: 'FREQ=WEEKLY' },
+	{ label: 'Monthly', value: 'FREQ=MONTHLY' },
+];
 
 export function AddEditEvent(props: CreateEditEventProps) {
 	const { calendar, clearEditEvent, closeAddEditModal, getActiveDate } = useCalendar();
@@ -23,17 +33,27 @@ export function AddEditEvent(props: CreateEditEventProps) {
 	const updateEvent = useUpdateCalendarEventMutation(workspaceId);
 	const deleteEvent = useDeleteCalendarEventMutation(workspaceId);
 
+	// a clicked occurrence only carries its own times: for recurring events the
+	// master is fetched so the form edits the series definition, not one date
+	const editingRecurring = !!calendar.editEvent?.recurrence_rule;
+	const { data: masterRes } = useGetCalendarEventByIdQuery(workspaceId, editingRecurring ? calendar.editEvent!.id : null);
+	const editSource: CalendarEvent | undefined = editingRecurring ? masterRes?.data : calendar.editEvent || undefined;
+
 	const [startTime, setStartTime] = useState<Date>(getActiveDate());
 	const [endTime, setEndTime] = useState<Date>(getActiveDate());
+	const [repeatRule, setRepeatRule] = useState('');
 
-	// the DatePickers live in a keyed subtree, so their state resets per open;
-	// the two Dates are tracked here and re-initialized for every modal open
+	// re-initialized for every modal open; the two Dates and the repeat rule
+	// live here because their widgets are not native form inputs
 	useEffect(() => {
 		if (!calendar.addEditModalOpen) return;
-		setStartTime(calendar.editEvent ? new Date(calendar.editEvent.start_time) : getActiveDate());
-		setEndTime(calendar.editEvent ? new Date(calendar.editEvent.end_time) : getActiveDate());
+		const source = editingRecurring ? masterRes?.data : calendar.editEvent;
+		if (!source) return;
+		setStartTime(new Date(source.start_time));
+		setEndTime(new Date(source.end_time));
+		setRepeatRule(source.recurrence_rule || '');
 		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [calendar.addEditModalOpen, calendar.editEvent]);
+	}, [calendar.addEditModalOpen, masterRes]);
 
 	function handleCreateEditEvent(e: FormEvent<HTMLFormElement>) {
 		e.preventDefault();
@@ -49,6 +69,7 @@ export function AddEditEvent(props: CreateEditEventProps) {
 			is_private: formData.is_private === 'on',
 			start_time: startTime.toISOString(),
 			end_time: endTime.toISOString(),
+			recurrence_rule: repeatRule,
 		};
 
 		if (calendar.editEvent) updateEvent.mutate({ ...payload, eventId: calendar.editEvent.id });
@@ -67,36 +88,51 @@ export function AddEditEvent(props: CreateEditEventProps) {
 			open={calendar.addEditModalOpen}
 			title={calendar.editEvent ? `Update event: ${calendar.editEvent.name}` : 'Create a new event'}
 		>
-			<form key={calendar.editEvent ? calendar.editEvent.id : 'new-event'} className='flex flex-col gap-4' onSubmit={handleCreateEditEvent}>
-				<div className='flex flex-col gap-4 p-4'>
-					<Input name='name' required type='text' defaultValue={calendar.editEvent?.name} label='Event Name' placeholder='Market fit discussion' />
-					<TextAreaInput name='description' defaultValue={calendar.editEvent?.description} placeholder='Analysis for product-market fit' />
-					<TogglerInput name='is_private' defaultChecked={calendar.editEvent?.is_private} label='Is this event private on your calendar?' />
+			{editingRecurring && !editSource ? (
+				<PageLoader />
+			) : (
+				<form key={editSource ? `${editSource.id}-${editSource.recurrence_rule || 'one-off'}` : 'new-event'} className='flex flex-col gap-4' onSubmit={handleCreateEditEvent}>
+					<div className='flex flex-col gap-4 p-4'>
+						<Input name='name' required type='text' defaultValue={editSource?.name} label='Event Name' placeholder='Market fit discussion' />
+						<TextAreaInput name='description' defaultValue={editSource?.description} placeholder='Analysis for product-market fit' />
+						<TogglerInput name='is_private' defaultChecked={editSource?.is_private} label='Is this event private on your calendar?' />
 
-					<div className='flex flex-col gap-4 sm:flex-row'>
-						<DatePicker defaultValue={calendar.editEvent ? new Date(calendar.editEvent.start_time) : getActiveDate()} hour24Clock showTime required name='start_time' label='Start time' className='flex-grow' onDateChange={setStartTime} />
-						<DatePicker defaultValue={calendar.editEvent ? new Date(calendar.editEvent.end_time) : getActiveDate()} showTime required name='end_time' label='End time' className='flex-grow' onDateChange={setEndTime} />
-					</div>
-				</div>
+						<SingleSelectInput
+							name='recurrence_rule'
+							label='Repeat'
+							options={repeatOptions}
+							value={repeatOptions.find((option) => option.value === repeatRule)?.value || ''}
+							onChange={(value) => setRepeatRule(value as string)}
+						/>
+						{editingRecurring ? (
+							<p className='text-sm text-gray-500'>This event repeats — saving or deleting applies to every occurrence.</p>
+						) : null}
 
-				<div className='flex items-center justify-between border-t border-borderColor p-2'>
-					{calendar.editEvent ? (
-						<Button variant='danger' size='small' type='button' onClick={handleDelete}>
-							Delete
-						</Button>
-					) : (
-						<span />
-					)}
-					<div className='flex items-center gap-2'>
-						<Button variant='simple' size='small' type='button' onClick={clearEditEvent}>
-							Cancel
-						</Button>
-						<Button variant='primary' size='small' type='submit'>
-							Save
-						</Button>
+						<div className='flex flex-col gap-4 sm:flex-row'>
+							<DatePicker defaultValue={startTime} hour24Clock showTime required name='start_time' label='Start time' className='flex-grow' onDateChange={setStartTime} />
+							<DatePicker defaultValue={endTime} showTime required name='end_time' label='End time' className='flex-grow' onDateChange={setEndTime} />
+						</div>
 					</div>
-				</div>
-			</form>
+
+					<div className='flex items-center justify-between border-t border-borderColor p-2'>
+						{calendar.editEvent ? (
+							<Button variant='danger' size='small' type='button' onClick={handleDelete}>
+								Delete
+							</Button>
+						) : (
+							<span />
+						)}
+						<div className='flex items-center gap-2'>
+							<Button variant='simple' size='small' type='button' onClick={clearEditEvent}>
+								Cancel
+							</Button>
+							<Button variant='primary' size='small' type='submit'>
+								Save
+							</Button>
+						</div>
+					</div>
+				</form>
+			)}
 		</Modal>
 	);
 }
