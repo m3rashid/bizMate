@@ -108,7 +108,18 @@ make migrate-up
 curl -fs http://localhost:4000/health
 ```
 
-The API speaks plain HTTP — put TLS in front with a reverse proxy (Caddy/Nginx) and set `COOKIE_DOMAIN` and `AUTH_CLIENT_CALLBACK`/`FRONTEND_URL` to your real hosts. The Next.js frontend builds and deploys on its own (`cd web && pnpm build`) and points at the API via `NEXT_PUBLIC_BACKEND_API`. Rollbacks are the previous image tag plus `make migrate-down` if a migration must be reverted.
+The API speaks plain HTTP — put TLS in front with a reverse proxy (Caddy/Nginx) and set `COOKIE_DOMAIN` and `AUTH_CLIENT_CALLBACK`/`FRONTEND_URL` to your real hosts. The Next.js frontend builds and deploys on its own (`cd web && pnpm build`) and points at the API via `NEXT_PUBLIC_BACKEND_API`. Rollbacks are the previous image tag plus `make migrate-down` if a migration must be reverted (every migration ships a tested down path).
+
+Backups are standard tooling, verified as a dump/restore roundtrip:
+
+```bash
+# postgres (system of record)
+docker compose exec -T postgresdb pg_dump -U genos --no-owner bizmatedb > backup.sql
+# mongo (logs and form responses)
+docker compose exec -T mongodb mongodump -u genos -p genos --authenticationDatabase admin --archive > backup.mongo.archive
+```
+
+Restore with `psql -U genos <databasename> < backup.sql` / `mongorestore --archive < backup.mongo.archive`.
 
 #### Contributions
 
