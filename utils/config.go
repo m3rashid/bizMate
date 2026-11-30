@@ -129,6 +129,12 @@ func SetupEnv() {
 	if len(Env.SessionSecret) < 32 {
 		log.Fatal("SESSION_SECRET must be set to at least 32 characters of entropy — generate one with: openssl rand -base64 32")
 	}
+
+	// an empty trusted-proxy list behind a reverse proxy means every client
+	// shares the proxy's IP — one rate-limit bucket for the whole user base
+	if isProduction && len(trustedProxies) == 0 {
+		log.Println("WARNING: TRUSTED_PROXIES is empty — if the server runs behind a reverse proxy, all clients share one rate-limit bucket. Set TRUSTED_PROXIES to the proxy's IP or CIDR.")
+	}
 }
 
 func frontendOriginFromURL(rawURL string) (string, error) {
@@ -176,9 +182,13 @@ func getFiberConfig() fiber.Config {
 	return fiber.Config{
 		CaseSensitive:           true,
 		PassLocalsToViews:       true,
+		// WriteTimeout stays generous because exports stream large files to slow clients
 		AppName:                 Env.AppName,
 		RequestMethods:          []string{"GET", "POST", "HEAD", "OPTIONS"},
-		Concurrency:             256 * 1024 * 1024,
+		Concurrency:             8192,
+		ReadTimeout:             30 * time.Second,
+		WriteTimeout:            5 * time.Minute,
+		IdleTimeout:             2 * time.Minute,
 		ServerHeader:            Env.AppName,
 		DisableStartupMessage:   true,
 		EnableTrustedProxyCheck: true,
