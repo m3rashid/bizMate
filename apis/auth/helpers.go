@@ -4,6 +4,7 @@ import (
 	"bizMate/repository"
 	"bizMate/utils"
 	"fmt"
+	"strings"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
@@ -19,6 +20,14 @@ const send_workspace_invite = "send_workspace_invite"
 const reject_workspace_invite = "reject_workspace_invite"
 const accept_workspace_invite = "accept_workspace_invite"
 const revoke_workspace_invite = "revoke_workspace_invite"
+
+// normalizeEmail folds emails to their case-insensitive form (RFC 5321).
+// Mixed-case squatting (registering BOB@x against bob@x) used to defeat the
+// unique constraint and hijack workspace invites.
+func normalizeEmail(email string) string {
+	return strings.ToLower(strings.TrimSpace(email))
+}
+
 const remove_user_from_workspace = "remove_user_from_workspace"
 
 type redisterBodyReq struct {

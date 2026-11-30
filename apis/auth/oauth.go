@@ -32,6 +32,7 @@ func authCallback(ctx *fiber.Ctx) error {
 	if err != nil {
 		return ctx.Redirect(getRedirectUrl(false, "error=auth_failed"))
 	}
+	authCallbackUser.Email = normalizeEmail(authCallbackUser.Email)
 
 	toCreateNewUser := false
 

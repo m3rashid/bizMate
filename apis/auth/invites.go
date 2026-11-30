@@ -221,6 +221,7 @@ func sendWorkspaceInvite(ctx *fiber.Ctx) error {
 		)
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
+	reqBody.Email = normalizeEmail(reqBody.Email)
 
 	uuidv7, err := utils.GenerateUuidV7()
 	if err != nil {

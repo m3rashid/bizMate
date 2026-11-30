@@ -88,6 +88,7 @@ func credentialsLogin(ctx *fiber.Ctx) error {
 	}
 
 	// throttles all emails equally so lockouts cannot be used to enumerate accounts
+	reqBody.Email = normalizeEmail(reqBody.Email)
 	if utils.IsLoginLocked(reqBody.Email) {
 		return fiber.NewError(fiber.StatusTooManyRequests, i18n.ToLocalString(ctx, "Too many attempts, try again in some time"))
 	}
@@ -158,6 +159,8 @@ func credentialsRegister(ctx *fiber.Ctx) error {
 		)
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
+
+	reqBody.Email = normalizeEmail(reqBody.Email)
 
 	password, err := hashPassword(reqBody.Password)
 	if err != nil {
