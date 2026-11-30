@@ -73,6 +73,7 @@ backend/deploy.sh
 # Local audit/plan docs
 report.md
 plan.md
+audit.md
 
 .vercel
 .env
