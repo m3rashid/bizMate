@@ -102,7 +102,7 @@ export function SingleWeekCalendar(props: SingleWeekCalendarProps) {
 
 			{events.map((event) => (
 				<div
-					key={event.id}
+					key={`${event.id}-${event.start.toISOString()}`}
 					onClick={(e) => {
 						e.stopPropagation();
 						setEditEvent(rawEvents.find((ev) => ev.id === event.id)!);

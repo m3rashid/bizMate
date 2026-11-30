@@ -57,7 +57,7 @@ func getCalendarEventsByMonth(ctx *fiber.Ctx) error {
 	}
 
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(events, i18n.ToLocalString(ctx, "Calendar events fetched successfully")),
+		utils.SendResponse(expandCalendarEvents(events, startTime, endTime), i18n.ToLocalString(ctx, "Calendar events fetched successfully")),
 	)
 }
 
@@ -108,7 +108,7 @@ func getCalendarEventsByWeek(ctx *fiber.Ctx) error {
 	}
 
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(events, i18n.ToLocalString(ctx, "Calendar events fetched successfully")),
+		utils.SendResponse(expandCalendarEvents(events, startTime, endTime), i18n.ToLocalString(ctx, "Calendar events fetched successfully")),
 	)
 }
 
@@ -164,7 +164,7 @@ func getCalendarEventsByDay(ctx *fiber.Ctx) error {
 	}
 
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(events, i18n.ToLocalString(ctx, "Calendar events fetched successfully")),
+		utils.SendResponse(expandCalendarEvents(events, startTime, endTime), i18n.ToLocalString(ctx, "Calendar events fetched successfully")),
 	)
 }
 
@@ -245,7 +245,12 @@ func createCalendarEvent(ctx *fiber.Ctx) error {
 		Description: &reqBody.Description,
 		StartTime:   startTime,
 		EndTime:     endTime,
-		IsPrivate:    reqBody.IsPrivate,
+		IsPrivate:   reqBody.IsPrivate,
+		RecurrenceRule: utils.Ternary(
+			reqBody.RecurrenceRule != "",
+			&reqBody.RecurrenceRule,
+			(*string)(nil),
+		),
 		CreatedByID: userId,
 	}); err != nil {
 		go utils.LogError(
@@ -324,6 +329,11 @@ func updateCalendarEvent(ctx *fiber.Ctx) error {
 		StartTime:   startTime,
 		EndTime:     endTime,
 		IsPrivate:   reqBody.IsPrivate,
+		RecurrenceRule: utils.Ternary(
+			reqBody.RecurrenceRule != "",
+			&reqBody.RecurrenceRule,
+			(*string)(nil),
+		),
 	}); err != nil {
 		go utils.LogError(
 			update_event,

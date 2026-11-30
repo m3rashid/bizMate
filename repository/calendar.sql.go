@@ -117,10 +117,17 @@ LEFT JOIN calendar_event_participants cep
 WHERE ce.deleted = false
   AND ce.workspace_id = $1
   AND (ce.is_private = false OR ($3::bool = true AND cep.event_id IS NOT NULL))
-	AND ce.start_time >= $4::TIMESTAMP WITH TIME ZONE -- yyyy-mm-dd format
-  AND ce.start_time <= $5::TIMESTAMP WITH TIME ZONE -- yyyy-mm-dd format
-  AND ce.end_time >= $4::TIMESTAMP WITH TIME ZONE
-  AND ce.end_time <= $5::TIMESTAMP WITH TIME ZONE
+	AND (
+		-- recurring masters are expanded in the handler: fetch them regardless of
+		-- the window (their stored times are just the first occurrence)
+		ce.recurrence_rule IS NOT NULL AND ce.recurrence_rule <> ''
+		OR (
+			ce.start_time >= $4::TIMESTAMP WITH TIME ZONE -- yyyy-mm-dd format
+			AND ce.start_time <= $5::TIMESTAMP WITH TIME ZONE
+			AND ce.end_time >= $4::TIMESTAMP WITH TIME ZONE
+			AND ce.end_time <= $5::TIMESTAMP WITH TIME ZONE
+		)
+	)
 `
 
 type GetCalendarEventsInRangeByWorkspaceParams struct {
@@ -175,18 +182,20 @@ update calendar_event
 		description = $2,
 		start_time = $3::TIMESTAMP WITH TIME ZONE,
 		end_time = $4::TIMESTAMP WITH TIME ZONE,
-		is_private = $5
-	where id = $6 and workspace_id = $7 and deleted = false
+		is_private = $5,
+		recurrence_rule = $6
+	where id = $7 and workspace_id = $8 and deleted = false
 `
 
 type UpdateCalendarEventParams struct {
-	Name        string             `json:"name"`
-	Description *string            `json:"description"`
-	StartTime   pgtype.Timestamptz `json:"start_time"`
-	EndTime     pgtype.Timestamptz `json:"end_time"`
-	IsPrivate   *bool              `json:"is_private"`
-	ID          uuid.UUID          `json:"id"`
-	WorkspaceID uuid.UUID          `json:"workspace_id"`
+	Name           string             `json:"name"`
+	Description    *string            `json:"description"`
+	StartTime      pgtype.Timestamptz `json:"start_time"`
+	EndTime        pgtype.Timestamptz `json:"end_time"`
+	IsPrivate      *bool              `json:"is_private"`
+	RecurrenceRule *string            `json:"recurrence_rule"`
+	ID             uuid.UUID          `json:"id"`
+	WorkspaceID    uuid.UUID          `json:"workspace_id"`
 }
 
 func (q *Queries) UpdateCalendarEvent(ctx context.Context, arg UpdateCalendarEventParams) error {
@@ -196,6 +205,7 @@ func (q *Queries) UpdateCalendarEvent(ctx context.Context, arg UpdateCalendarEve
 		arg.StartTime,
 		arg.EndTime,
 		arg.IsPrivate,
+		arg.RecurrenceRule,
 		arg.ID,
 		arg.WorkspaceID,
 	)

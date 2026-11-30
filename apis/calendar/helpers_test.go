@@ -1,0 +1,80 @@
+package calendar
+
+import (
+	"bizMate/repository"
+	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/teambition/rrule-go"
+)
+
+func tsAt(value time.Time) pgtype.Timestamptz {
+	return pgtype.Timestamptz{Time: value, Valid: true}
+}
+
+func TestExpandCalendarEvents(t *testing.T) {
+	rule := "FREQ=DAILY"
+	oneOff := repository.CalendarEvent{
+		ID:             [16]byte{1},
+		Name:           "one-off",
+		StartTime:      tsAt(time.Date(2026, 3, 2, 9, 0, 0, 0, time.UTC)),
+		EndTime:        tsAt(time.Date(2026, 3, 2, 10, 0, 0, 0, time.UTC)),
+		RecurrenceRule: nil,
+	}
+	master := repository.CalendarEvent{
+		ID:             [16]byte{2},
+		Name:           "daily standup",
+		StartTime:      tsAt(time.Date(2026, 3, 1, 9, 0, 0, 0, time.UTC)),
+		EndTime:        tsAt(time.Date(2026, 3, 1, 9, 30, 0, 0, time.UTC)),
+		RecurrenceRule: &rule,
+	}
+
+	windowStart := tsAt(time.Date(2026, 3, 2, 0, 0, 0, 0, time.UTC))
+	windowEnd := tsAt(time.Date(2026, 3, 4, 23, 59, 59, 0, time.UTC))
+
+	events := expandCalendarEvents([]repository.CalendarEvent{oneOff, master}, windowStart, windowEnd)
+
+	if len(events) != 4 { // the one-off + three daily occurrences (2nd, 3rd, 4th)
+		t.Fatalf("expected 4 expanded events, got %d", len(events))
+	}
+
+	occurrences := 0
+	for _, event := range events {
+		if event.Name != "daily standup" {
+			continue
+		}
+		occurrences++
+		if event.ID != master.ID {
+			t.Fatal("occurrences must keep the master id (editing acts on the series)")
+		}
+		wantStart := time.Date(2026, 3, 1+occurrences, 9, 0, 0, 0, time.UTC)
+		if !event.StartTime.Time.Equal(wantStart) {
+			t.Fatalf("occurrence %d starts at %v, want %v", occurrences, event.StartTime.Time, wantStart)
+		}
+		if got := event.EndTime.Time.Sub(event.StartTime.Time); got != 30*time.Minute {
+			t.Fatalf("occurrence duration must be preserved, got %v", got)
+		}
+	}
+	if occurrences != 3 {
+		t.Fatalf("expected 3 occurrences of the recurring master, got %d", occurrences)
+	}
+
+	// a malformed rule must degrade to the single stored occurrence, not fail the calendar
+	badRule := "FREQ=NOT-A-FREQUENCY"
+	broken := master
+	broken.RecurrenceRule = &badRule
+	events = expandCalendarEvents([]repository.CalendarEvent{broken}, windowStart, windowEnd)
+	if len(events) != 1 {
+		t.Fatalf("malformed rule should fall back to one event, got %d", len(events))
+	}
+}
+
+func TestRruleStringParses(t *testing.T) {
+	// guards the exact string format the frontend selector emits
+	for _, s := range []string{"FREQ=DAILY", "FREQ=WEEKLY", "FREQ=MONTHLY"} {
+		if _, err := rrule.StrToRRule(s); err != nil {
+			t.Fatalf("rule %q must parse: %v", s, err)
+		}
+	}
+}
