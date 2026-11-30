@@ -264,6 +264,23 @@ func deleteFormById(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
+	// cascade: purge the form's Mongo responses — anonymous submissions must
+	// not outlive their form (this is the only purge path they will ever get)
+	if mongoDb, err := utils.GetMongoDB(); err == nil {
+		if err := repository.DeleteFormResponsesByFormId(ctx.Context(), mongoDb, repository.GetAllFormResponsesParams{
+			FormID:      formId,
+			WorkspaceID: workspaceId,
+		}); err != nil {
+			go utils.LogError(
+				delete_form,
+				userEmail,
+				workspaceId,
+				repository.FormObjectType,
+				repository.LogData{"error": "cascade delete of responses failed: " + err.Error(), "formId": formId.String()},
+			)
+		}
+	}
+
 	go utils.LogInfo(delete_form,
 		userEmail,
 		workspaceId,

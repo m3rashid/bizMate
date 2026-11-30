@@ -201,3 +201,14 @@ func ForEachFormResponse(
 	}
 	return cursor.Err()
 }
+
+// DeleteFormResponsesByFormId permanently removes every response of a form.
+// Called when a form is deleted: responses (mostly anonymous) must not outlive
+// their form — there is no other purge path.
+func DeleteFormResponsesByFormId(ctx context.Context, db *mongo.Database, params GetAllFormResponsesParams) error {
+	_, err := db.Collection(FORM_RESPONSES_COLLECTION_NAME).DeleteMany(ctx, bson.D{
+		{Key: "form_id", Value: params.FormID.String()},
+		{Key: "workspace_id", Value: params.WorkspaceID.String()},
+	})
+	return err
+}
