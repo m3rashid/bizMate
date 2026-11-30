@@ -4,8 +4,13 @@ import (
 	"bizMate/repository"
 	"bizMate/utils"
 	"fmt"
+	"html/template"
 	"strings"
 )
+
+func escapeEmailHTML(value string) string {
+	return template.HTMLEscapeString(value)
+}
 
 func emailVerificationWithOtpToUserPartial(recipientName, otp string) string {
 	return fmt.Sprintf(`<!--[if mso | IE]><table align="center" border="0" cellpadding="0" cellspacing="0" class="" role="presentation" style="width:600px;" width="600" bgcolor="#ffffff" ><tr><td style="line-height:0px;font-size:0px;mso-line-height-rule:exactly;"><![endif]-->
@@ -24,7 +29,7 @@ func emailVerificationWithOtpToUserPartial(recipientName, otp string) string {
 		</td></tr></tbody>
 	</table>
 </div>
-<!--[if mso | IE]></td></tr></table><![endif]-->`, recipientName, otp)
+<!--[if mso | IE]></td></tr></table><![endif]-->`, escapeEmailHTML(recipientName), escapeEmailHTML(otp))
 }
 
 func rolesUpdateToUserPartial(recipientName, workspaceName string, roles []string) string {
@@ -43,7 +48,7 @@ func rolesUpdateToUserPartial(recipientName, workspaceName string, roles []strin
 		</td></tr></tbody>
 	</table>
 </div>
-<!--[if mso | IE]></td></tr></table><![endif]-->`, recipientName, workspaceName, strings.Join(roles, ", "))
+<!--[if mso | IE]></td></tr></table><![endif]-->`, escapeEmailHTML(recipientName), escapeEmailHTML(workspaceName), escapeEmailHTML(strings.Join(roles, ", ")))
 }
 
 func permissionsUpdateToUserPartial(recipientName, workspaceName string, barePermissions []repository.BarePermission) string {
@@ -68,7 +73,7 @@ func permissionsUpdateToUserPartial(recipientName, workspaceName string, barePer
 		</td></tr></tbody>
 	</table>
 </div>
-<!--[if mso | IE]></td></tr></table><![endif]-->`, recipientName, workspaceName, permissions)
+<!--[if mso | IE]></td></tr></table><![endif]-->`, escapeEmailHTML(recipientName), escapeEmailHTML(workspaceName), escapeEmailHTML(permissions))
 }
 
 func workspaceInvitationRequestToUserPartial(recipientName, ownerName, workspaceName string, invitationLink string) string {
@@ -97,7 +102,7 @@ func workspaceInvitationRequestToUserPartial(recipientName, ownerName, workspace
 		</tbody>
 	</table>
 </div>
-<!--[if mso | IE]></td></tr></table><![endif]-->`, recipientName, ownerName, workspaceName, invitationLink)
+<!--[if mso | IE]></td></tr></table><![endif]-->`, escapeEmailHTML(recipientName), escapeEmailHTML(ownerName), escapeEmailHTML(workspaceName), escapeEmailHTML(invitationLink))
 }
 
 func workspaceInvitationStatusUpdateToAdminPartial(ownerName, recipientName, workspaceName string, accepted bool) string {
@@ -130,7 +135,7 @@ func workspaceInvitationStatusUpdateToAdminPartial(ownerName, recipientName, wor
 		</td></tr></tbody>
 	</table>
 </div>
-<!--[if mso | IE]></td></tr></table><![endif]-->`, ownerName, recipientName, workspaceName, statusText, furtherText)
+<!--[if mso | IE]></td></tr></table><![endif]-->`, escapeEmailHTML(ownerName), escapeEmailHTML(recipientName), escapeEmailHTML(workspaceName), escapeEmailHTML(statusText), escapeEmailHTML(furtherText))
 }
 
 func removedFromWorkspaceStatusUpdateToUserPartial(recipientName, workspaceName string) string {
@@ -149,5 +154,5 @@ func removedFromWorkspaceStatusUpdateToUserPartial(recipientName, workspaceName 
 		</td></tr></tbody>
 	</table>
 </div>
-<!--[if mso | IE]></td></tr></table><![endif]-->`, recipientName, workspaceName)
+<!--[if mso | IE]></td></tr></table><![endif]-->`, escapeEmailHTML(recipientName), escapeEmailHTML(workspaceName))
 }
