@@ -1,9 +1,13 @@
 package export
 
 import (
+	"bizMate/apis/permissions"
+	"bizMate/i18n"
+	"bizMate/repository"
 	"bizMate/utils"
 
 	"github.com/gofiber/fiber/v2"
+	"github.com/google/uuid"
 )
 
 type ExportFormat string
@@ -13,80 +17,43 @@ const (
 	csvFormat   ExportFormat = "csv"
 )
 
+// exportMetadataFields are the non-question columns a form-response export carries
+var exportMetadataFields = []string{"id", "form_id", "created_at", "device_ip"}
+
 func exportTable(ctx *fiber.Ctx) error {
-	// userId, _ := utils.GetUserAndWorkspaceIdsOrZero(ctx)
-	// if userId == uuid.Nil {
-	// 	return fiber.NewError(fiber.StatusUnauthorized)
-	// }
+	userId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+	if userId == uuid.Nil || workspaceId == uuid.Nil {
+		return fiber.NewError(fiber.StatusUnauthorized)
+	}
 
-	// reqBody := exportTableReqBodyType{}
-	// if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
-	// 	return fiber.NewError(fiber.StatusBadRequest, err.Error())
-	// }
+	reqBody := exportTableReqBodyType{}
+	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+	}
 
-	// table, ok := exportableTables[reqBody.TableName]
-	// if !ok {
-	// 	return fiber.NewError(fiber.StatusBadRequest, "table data not exportable")
-	// }
+	table, ok := exportableTables[reqBody.TableName]
+	if !ok {
+		return fiber.NewError(fiber.StatusBadRequest, "table data not exportable")
+	}
 
-	// if table.name == models.FORM_RESPONSE_MODEL_NAME && reqBody.FormId == "" {
-	// 	return fiber.NewError(fiber.StatusBadRequest, "formId is required for this export")
-	// }
+	// the object type depends on the requested table, so the permission check
+	// runs in the handler instead of a route middleware
+	if !permissions.HasPermission(ctx, table.objectType, repository.PermissionLevelExport) {
+		return fiber.NewError(fiber.StatusUnauthorized, i18n.ToLocalString(ctx, "Unauthorized"))
+	}
 
-	// db, err := utils.GetPostgresDB()
-	// if err != nil {
-	// 	return fiber.NewError(fiber.StatusInternalServerError)
-	// }
+	rows, err := table.fetch(ctx, reqBody, workspaceId)
+	if err != nil {
+		return err
+	}
 
-	// if utils.Includes(reqBody.Fields, "createdBy") {
-	// 	db = db.Preload("CreatedByUser")
-	// }
-
-	// if utils.Includes(reqBody.Fields, "updatedBy") {
-	// 	db = db.Preload("UpdatedByUser")
-	// }
-
-	// res := []map[string]interface{}{}
-	// if table.name == models.FORM_RESPONSE_MODEL_NAME {
-	// 	responses := []models.FormResponse{}
-	// TODO: point of error (in case of large data from database)
-	// if err := db.Where("\"formId\" = ?", reqBody.FormId).Find(&responses).Error; err != nil {
-	// 	return fiber.NewError(fiber.StatusNotFound, "form not found")
-	// }
-
-	// 	for _, response := range responses {
-	// 		temp := map[string]interface{}{}
-	// 		if err := json.Unmarshal([]byte(response.Response), &temp); err != nil {
-	// 			continue
-	// 		}
-
-	// 		temp["id"] = response.ID
-	// 		temp["formId"] = response.FormID
-	// 		temp["deviceIp"] = utils.Ternary(response.DeviceIP == "", "-", response.DeviceIP)
-	// 		temp["createdAt"] = response.CreatedAt
-	// 		res = append(res, temp)
-	// 	}
-	// } else {
-	// 	tableFields := []string{}
-	// 	for _, field := range reqBody.Fields {
-	// 		if field == "createdBy" || field == "updatedBy" {
-	// 			continue
-	// 		}
-	// 		tableFields = append(tableFields, fmt.Sprintf("\"%s\"", field))
-	// 	}
-	// TODO: point of error (in case of large data from database)
-	// if err := db.Raw(fmt.Sprintf("SELECT %s FROM %s;", strings.Join(tableFields, ", "), table.name)).Scan(&res).Error; err != nil {
-	// 	return fiber.NewError(fiber.StatusInternalServerError)
-	// }
-	// }
-
-	// if reqBody.Format == csvFormat {
-	// 	return handleCsvExport(reqBody, res, ctx)
-	// } else if reqBody.Format == excelFormat {
-	// 	return handleExcelExport(reqBody, res, ctx)
-	// }
-
-	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(nil, "Exported successfully"))
+	// reqBody.Fields are whitelisted inside fetch — they decide the column order here
+	if reqBody.Format == csvFormat {
+		return handleCsvExport(reqBody, rows, ctx)
+	} else if reqBody.Format == excelFormat {
+		return handleExcelExport(reqBody, rows, ctx)
+	}
+	return fiber.NewError(fiber.StatusBadRequest, "unsupported format")
 }
 
 type exportTableFieldsReqBody = struct {
@@ -95,70 +62,201 @@ type exportTableFieldsReqBody = struct {
 }
 
 func getExportTableFields(ctx *fiber.Ctx) error {
-	// reqBody := exportTableFieldsReqBody{}
-	// if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
-	// 	return fiber.NewError(fiber.StatusBadRequest, err.Error())
-	// }
+	userId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+	if userId == uuid.Nil || workspaceId == uuid.Nil {
+		return fiber.NewError(fiber.StatusUnauthorized)
+	}
 
-	// table, ok := exportableTables[reqBody.TableName]
-	// if !ok {
-	// 	return fiber.NewError(fiber.StatusBadRequest, "table data not exportable")
-	// }
+	reqBody := exportTableFieldsReqBody{}
+	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+	}
 
-	// if table.name == models.FORM_RESPONSE_MODEL_NAME && reqBody.FormId == "" {
-	// 	return fiber.NewError(fiber.StatusBadRequest, "formId is required for this export")
-	// }
+	table, ok := exportableTables[reqBody.TableName]
+	if !ok {
+		return fiber.NewError(fiber.StatusBadRequest, "table data not exportable")
+	}
 
-	// type resultStr struct {
-	// 	Name  string `json:"name"`
-	// 	Label string `json:"label"`
-	// }
+	if !permissions.HasPermission(ctx, table.objectType, repository.PermissionLevelExport) {
+		return fiber.NewError(fiber.StatusUnauthorized, i18n.ToLocalString(ctx, "Unauthorized"))
+	}
 
-	// fileNameWithoutExt := getFileName(reqBody.TableName, ctx)
+	fields, err := table.fields(ctx, reqBody, workspaceId)
+	if err != nil {
+		return err
+	}
 
-	// if table.name == models.FORM_RESPONSE_MODEL_NAME {
-	// db, err := utils.GetPostgresDB()
-	// if err != nil {
-	// 	return ctx.SendStatus(fiber.StatusInternalServerError)
-	// }
+	return ctx.Status(fiber.StatusOK).JSON(
+		utils.SendResponse(fiber.Map{"fields": fields, "fileNameWithoutExt": getFileName(reqBody.TableName, ctx)}, "Export tables"),
+	)
+}
 
-	// // get the corresponding form and generate the schema
-	// form := models.Form{}
-	// if err := db.Where("id = ?", reqBody.FormId).First(&form).Error; err != nil {
-	// 	return fiber.NewError(fiber.StatusNotFound, "form not found")
-	// }
+// formInputElementNames flattens the form body into the response field names,
+// mirroring the key responses are submitted under.
+func formInputElementNames(formBody repository.FormBody) []string {
+	names := []string{}
+	var walk func(elements repository.FormBody)
+	walk = func(elements repository.FormBody) {
+		for _, element := range elements {
+			if name, ok := element.Props["name"].(string); ok && name != "" {
+				names = append(names, name)
+			}
+			if len(element.Children) > 0 {
+				walk(element.Children)
+			}
+		}
+	}
+	walk(formBody)
+	return names
+}
 
-	// formMeta := []models.FormElementInstanceType{}
-	// if err := json.Unmarshal([]byte(form.Body), &formMeta); err != nil {
-	// 	return fiber.NewError(fiber.StatusNotFound, "error in form json")
-	// }
+// fetchFormResponseRows exports one form's responses; the form is looked up
+// scoped to this workspace, so cross-workspace formIds resolve to nothing.
+func fetchFormResponseRows(ctx *fiber.Ctx, reqBody exportTableReqBodyType, workspaceId uuid.UUID) ([]map[string]interface{}, error) {
+	formUid, err := utils.StringToUuid(reqBody.FormId)
+	if err != nil || formUid == uuid.Nil {
+		return nil, fiber.NewError(fiber.StatusBadRequest, "formId is required for this export")
+	}
 
-	// results := []resultStr{
-	// 	{Name: "createdAt", Label: utils.CamelCaseToSentenceCase("createdAt")},
-	// 	{Name: "id", Label: utils.CapitalizeFirstLetter("id")},
-	// 	{Name: "formId", Label: utils.CamelCaseToSentenceCase("formId")},
-	// 	{Name: "deviceIp", Label: utils.CamelCaseToSentenceCase("deviceIp")},
-	// }
-	// for _, meta := range formMeta {
-	// 	if meta.Name.IsFormInputElement() && meta.Props["name"] != "" && meta.Props["label"] != "" {
-	// 		results = append(results, resultStr{
-	// 			Name:  (meta.Props["name"]).(string),
-	// 			Label: (meta.Props["label"]).(string),
-	// 		})
-	// 	}
-	// }
+	pgConn, err := utils.GetPostgresDB()
+	if err != nil {
+		return nil, fiber.NewError(fiber.StatusInternalServerError)
+	}
+	queries := repository.New(pgConn)
 
-	// return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(fiber.Map{"fields": results, "fileNameWithoutExt": fileNameWithoutExt}, "Export tables"))
-	// 	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(nil, ""))
-	// }
+	form, err := queries.GetFormById(ctx.Context(), repository.GetFormByIdParams{ID: formUid, WorkspaceID: workspaceId})
+	if err != nil {
+		return nil, fiber.NewError(fiber.StatusNotFound, "form not found")
+	}
 
-	// results := []resultStr{}
-	// for key := range table.schema {
-	// 	results = append(results, resultStr{Name: key, Label: utils.CamelCaseToSentenceCase(key)})
-	// }
+	allowedFields := map[string]bool{}
+	for _, name := range exportMetadataFields {
+		allowedFields[name] = true
+	}
+	for _, name := range formInputElementNames(form.FormBody) {
+		allowedFields[name] = true
+	}
+	if err := validateFields(reqBody.Fields, allowedFields); err != nil {
+		return nil, err
+	}
 
-	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(
-		fiber.Map{"fields": []string{}, "fileNameWithoutExt": ""},
-		"Export tables",
-	))
+	mongoDb, err := utils.GetMongoDB()
+	if err != nil {
+		return nil, fiber.NewError(fiber.StatusInternalServerError)
+	}
+	responses, err := repository.GetAllFormResponses(ctx.Context(), mongoDb, repository.GetAllFormResponsesParams{
+		FormID:      form.ID,
+		WorkspaceID: form.WorkspaceID,
+	})
+	if err != nil {
+		return nil, fiber.NewError(fiber.StatusInternalServerError)
+	}
+
+	rows := []map[string]interface{}{}
+	for _, response := range responses {
+		row := map[string]interface{}{
+			"id":         response.ID,
+			"form_id":    response.FormID,
+			"created_at": response.CreatedAt,
+			"device_ip":  utils.Ternary(response.DeviceIp != nil, *response.DeviceIp, "-"),
+		}
+		for key, value := range response.Response {
+			row[key] = value
+		}
+		rows = append(rows, row)
+	}
+	return rows, nil
+}
+
+// fetchUserRows exports only this workspace's members.
+func fetchUserRows(ctx *fiber.Ctx, reqBody exportTableReqBodyType, workspaceId uuid.UUID) ([]map[string]interface{}, error) {
+	allowed := map[string]bool{}
+	for key := range repository.UserJsonModel.Fields {
+		allowed[key] = true
+	}
+	if err := validateFields(reqBody.Fields, allowed); err != nil {
+		return nil, err
+	}
+
+	pgConn, err := utils.GetPostgresDB()
+	if err != nil {
+		return nil, fiber.NewError(fiber.StatusInternalServerError)
+	}
+	queries := repository.New(pgConn)
+
+	// one page, big enough for any real workspace — shortcut: paginate if a
+	// workspace ever grows past this
+	users, err := queries.PaginateUsersInWorkspace(ctx.Context(), repository.PaginateUsersInWorkspaceParams{
+		WorkspaceID: workspaceId, Limit: 100000, Offset: 0,
+	})
+	if err != nil {
+		return nil, fiber.NewError(fiber.StatusInternalServerError)
+	}
+
+	rows := []map[string]interface{}{}
+	for _, user := range users {
+		rows = append(rows, map[string]interface{}{
+			"id":          user.ID,
+			"created_at":  user.CreatedAt,
+			"name":        user.Name,
+			"email":       user.Email,
+			"phone":       user.Phone,
+			"deactivated": user.Deactivated,
+			"provider":    user.Provider,
+		})
+	}
+	return rows, nil
+}
+
+// fetchFormRows exports only this workspace's forms.
+func fetchFormRows(ctx *fiber.Ctx, reqBody exportTableReqBodyType, workspaceId uuid.UUID) ([]map[string]interface{}, error) {
+	allowed := map[string]bool{}
+	for key := range repository.FormJsonModel.Fields {
+		allowed[key] = true
+	}
+	if err := validateFields(reqBody.Fields, allowed); err != nil {
+		return nil, err
+	}
+
+	pgConn, err := utils.GetPostgresDB()
+	if err != nil {
+		return nil, fiber.NewError(fiber.StatusInternalServerError)
+	}
+	queries := repository.New(pgConn)
+
+	forms, err := queries.PaginateForms(ctx.Context(), repository.PaginateFormsParams{
+		WorkspaceID: workspaceId, Limit: 100000, Offset: 0,
+	})
+	if err != nil {
+		return nil, fiber.NewError(fiber.StatusInternalServerError)
+	}
+
+	rows := []map[string]interface{}{}
+	for _, form := range forms {
+		rows = append(rows, map[string]interface{}{
+			"id":                        form.ID,
+			"created_at":                form.CreatedAt,
+			"workspace_id":              form.WorkspaceID,
+			"created_by_id":             form.CreatedByID,
+			"title":                     form.Title,
+			"description":               form.Description,
+			"active":                    form.Active,
+			"allow_anonymous_responses": form.AllowAnonymousResponses,
+			"allow_multiple_responses":  form.AllowMultipleResponses,
+			"submit_text":               form.SubmitText,
+			"cancel_text":               form.CancelText,
+		})
+	}
+	return rows, nil
+}
+
+// validateFields refuses any requested column outside the table's schema —
+// otherwise a hand-crafted request could exfiltrate non-exportable columns
+func validateFields(requested []string, allowed map[string]bool) error {
+	for _, field := range requested {
+		if !allowed[field] {
+			return fiber.NewError(fiber.StatusBadRequest, "field is not exportable: "+field)
+		}
+	}
+	return nil
 }

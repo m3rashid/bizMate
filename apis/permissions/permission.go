@@ -109,3 +109,28 @@ func getUserPermissions(ctx *fiber.Ctx) error {
 		utils.SendResponse(permissions, i18n.ToLocalString(ctx, "Permissions fetched successfully")),
 	)
 }
+
+// HasPermission reports whether the caller holds the level on the object type
+// (workspace admins pass every check). For handlers that pick the object type
+// per request — like export, whose tables map to different object types.
+func HasPermission(ctx *fiber.Ctx, objectType repository.ObjectType, level repository.PermissionLevel) bool {
+	userId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+	if userId == uuid.Nil || workspaceId == uuid.Nil {
+		return false
+	}
+
+	permissions, err := getUserPermissionsHelper(ctx.Context(), userId, workspaceId)
+	if err != nil {
+		return false
+	}
+
+	for _, permission := range permissions {
+		if permission.ObjectType == repository.WorkspaceObjectType && permission.Level == repository.PermissionLevelAdmin {
+			return true
+		}
+		if objectType == permission.ObjectType && permission.Level&level != 0 {
+			return true
+		}
+	}
+	return false
+}
