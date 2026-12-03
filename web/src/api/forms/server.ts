@@ -4,14 +4,15 @@ import { Analysis } from '@/components/apps/forms/designer/analyticsCard';
 import { ApiResponse, Form } from '@/utils/types';
 import { QueryClient } from '@tanstack/react-query';
 
-export function getSingleFormById(workspaceId: string, formId: string) {
-	return () => apiClient<ApiResponse<Form>>(`/${workspaceId}/forms/one/${formId}`);
+export function getSingleFormById(workspaceId: string, formId: string, sessionCookie?: string) {
+	return () =>
+		apiClient<ApiResponse<Form>>(`/${workspaceId}/forms/one/${formId}`, sessionCookie ? { headers: { Authorization: sessionCookie } } : undefined);
 }
 
-export function perfetchSingleFormById(queryClient: QueryClient, workspaceId: string, formId: string) {
+export function perfetchSingleFormById(queryClient: QueryClient, workspaceId: string, formId: string, sessionCookie?: string) {
 	return queryClient.prefetchQuery({
-		queryKey: [queryKeys.singleForm],
-		queryFn: getSingleFormById(workspaceId, formId),
+		queryKey: [queryKeys.singleForm, workspaceId, formId],
+		queryFn: getSingleFormById(workspaceId, formId, sessionCookie),
 	});
 }
 

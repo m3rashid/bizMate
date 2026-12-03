@@ -8,7 +8,7 @@ import { FormDesignerTopBar } from '@/components/apps/forms/designer/topBar';
 import { supportedWidgets } from '@/components/apps/forms/renderer/constants';
 import { PageLoader } from '@/components/lib/loaders';
 import { UnAuthorizedPage } from '@/components/lib/notFound';
-import { useFormDesigner } from '@/hooks/formDesigner';
+import { FormDesignerProvider, useFormDesigner } from '@/hooks/formDesigner';
 import { usePermission } from '@/hooks/permission';
 import { PERMISSION_UPDATE } from '@/utils/constants';
 import { Form } from '@/utils/types';
@@ -40,7 +40,11 @@ export function FormDesignerComponent(props: FormDesignerComponentProps) {
 		);
 	}
 
-	return <FormDesignerComponentInner {...formRes.data} />;
+	return (
+		<FormDesignerProvider>
+			<FormDesignerComponentInner {...formRes.data} />
+		</FormDesignerProvider>
+	);
 }
 
 export function FormDesignerComponentInner(form: Form) {

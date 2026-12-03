@@ -5,7 +5,6 @@ import { getQueryClient } from '../provider';
 import { getSingleFormById } from '@/api/forms/server';
 import { queryKeys } from '@/api/queryKeys';
 import { Analysis } from '@/components/apps/forms/designer/analyticsCard';
-import { parseFormResponses } from '@/components/apps/forms/designer/parseFormResponses';
 import { ApiResponse, Form } from '@/utils/types';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { RefObject } from 'react';
@@ -36,18 +35,6 @@ export function useGetFormAnalyticsByFormId(workspaceId: string, formId: string)
 	return useQuery({
 		queryKey: [queryKeys.formAnalytics, workspaceId, formId],
 		queryFn: () => apiClient<ApiResponse<{ title: string; description: string; analysis: Analysis[] }>>(`/${workspaceId}/forms/analysis/${formId}`),
-	});
-}
-
-export function useGetFormResponseQuery(workspaceId: string, formId: string, page: number, formRes?: ApiResponse<Form> | null) {
-	return useQuery({
-		enabled: !!formRes,
-		queryKey: [queryKeys.formResponses, workspaceId, formId, page],
-		select: (data) => parseFormResponses(formRes?.data!, data.data),
-		queryFn: () => apiClient(`/${workspaceId}/forms/response/${formId}/all?page=${page}&limit=10`),
-		staleTime: 0,
-		refetchOnMount: 'always',
-		refetchOnWindowFocus: true,
 	});
 }
 
@@ -97,9 +84,12 @@ export function useUpdateFormBodyMutation(workspaceId: string, formId: string, p
 	return useMutation({
 		mutationKey: [queryKeys.forms],
 		mutationFn: async (data: any) => apiClient(`/${workspaceId}/forms/${formId}/update-form-body`, { method: 'POST', data: data }),
-		onSuccess: (data) => {
+		onSuccess: (data, variables) => {
 			if (data && data.success) {
 				toast.success(data.message || 'Form updated successfully');
+				getQueryClient().setQueryData<ApiResponse<Form>>([queryKeys.singleForm, workspaceId, formId], (old) =>
+					old ? { ...old, data: { ...old.data, form_body: variables.form_body } } : old
+				);
 				props.onSuccess();
 			} else toast.error(data.message || 'An Error occured in updating form');
 		},

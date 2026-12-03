@@ -3,11 +3,13 @@
 import { parseFormFields } from './parseFormResponseFields';
 import { Button } from '@/components/lib/button';
 import { Modal } from '@/components/lib/modal';
-import { ShowRichText } from '@/components/lib/showRichText';
 import { TableColumn } from '@/components/lib/table';
 import { CreatedBy, Form, FormResponse, PaginationResponse } from '@/utils/types';
 import { format } from 'date-fns';
+import dynamic from 'next/dynamic';
 import { useState } from 'react';
+
+const ShowRichText = dynamic(() => import('@/components/lib/showRichText').then((mod) => mod.ShowRichText), { ssr: false });
 
 export type FormResponsesType = {
 	form: Form;

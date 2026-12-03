@@ -1,6 +1,7 @@
 'use client';
 
-import { useGetFormResponseQuery, useGetSingleFormById } from '@/api/forms/client';
+import { useGetSingleFormById } from '@/api/forms/client';
+import { useGetFormResponseQuery } from '@/api/forms/formResponses';
 import { Button } from '@/components/lib/button';
 import { PageLoader } from '@/components/lib/loaders';
 import { UnAuthorizedPage } from '@/components/lib/notFound';

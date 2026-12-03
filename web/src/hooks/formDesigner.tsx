@@ -1,9 +1,11 @@
+'use client';
+
 import { supportedWidgets } from '@/components/apps/forms/renderer/constants';
 import { FormElementType, Props } from '@/components/apps/forms/renderer/types';
 import { generateRandomString } from '@/utils/helpers';
 import { DragEndEvent, UniqueIdentifier } from '@dnd-kit/core';
 import { arrayMove } from '@dnd-kit/sortable';
-import { atom, useRecoilState } from 'recoil';
+import { createContext, Dispatch, PropsWithChildren, SetStateAction, useContext, useState } from 'react';
 import { toast } from 'sonner';
 
 const propsNodeNotSelected: Props = {
@@ -40,13 +42,23 @@ const defaultFormDesignerFormBody: FormElementType[] = [
 	},
 ];
 
-const formDesignerAtom = atom<FormDesigner>({
-	key: 'formDesignerAtom',
-	default: formDesignerDefaultState,
-});
+type FormDesignerContextType = {
+	state: FormDesigner;
+	setState: Dispatch<SetStateAction<FormDesigner>>;
+};
+
+const FormDesignerContext = createContext<FormDesignerContextType | null>(null);
+
+export function FormDesignerProvider(props: PropsWithChildren) {
+	const [state, setState] = useState<FormDesigner>(formDesignerDefaultState);
+	return <FormDesignerContext.Provider value={{ state, setState }}>{props.children}</FormDesignerContext.Provider>;
+}
 
 export function useFormDesigner() {
-	const [{ formBody, viewType, selectedNode, rootProps }, setFormDesigner] = useRecoilState(formDesignerAtom);
+	const context = useContext(FormDesignerContext);
+	if (!context) throw new Error('useFormDesigner must be used within FormDesignerProvider');
+	const { formBody, viewType, selectedNode, rootProps } = context.state;
+	const setFormDesigner = context.setState;
 
 	function __setInitialFormBody(formBody: FormElementType[], cancelText: string, submitText: string) {
 		if (formBody.length !== 0) {
