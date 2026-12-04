@@ -3,8 +3,7 @@
 import { CalendarParamsReturnType, CalendarViewType, defaultToday, getCalendarWeekParams } from './calendarHelpers';
 import { CalendarEvent } from '@/utils/types';
 import { addWeeks } from 'date-fns';
-import { MouseEvent, useMemo } from 'react';
-import { atom, useRecoilState } from 'recoil';
+import { createContext, Dispatch, MouseEvent, PropsWithChildren, SetStateAction, useContext, useMemo, useState } from 'react';
 
 export type CalendarGlobalState = CalendarParamsReturnType & {
 	hour: number;
@@ -21,17 +20,26 @@ const calendarDefaultState: CalendarGlobalState = {
 	...defaultToday,
 };
 
-const calendarAtom = atom<CalendarGlobalState>({
-	key: 'calendarAtom',
-	default: calendarDefaultState,
-});
+type CalendarContextType = {
+	calendar: CalendarGlobalState;
+	setCalendar: Dispatch<SetStateAction<CalendarGlobalState>>;
+};
+
+const CalendarContext = createContext<CalendarContextType | null>(null);
+
+export function CalendarProvider(props: PropsWithChildren) {
+	const [calendar, setCalendar] = useState<CalendarGlobalState>(calendarDefaultState);
+	return <CalendarContext.Provider value={{ calendar, setCalendar }}>{props.children}</CalendarContext.Provider>;
+}
 
 export type UseCalendarProps = {
 	initParams?: CalendarParamsReturnType;
 };
 
 export function useCalendar(props?: UseCalendarProps) {
-	const [calendar, setCalendar] = useRecoilState(calendarAtom);
+	const context = useContext(CalendarContext);
+	if (!context) throw new Error('useCalendar must be used within CalendarProvider');
+	const { calendar, setCalendar } = context;
 
 	function setEditEvent(event: CalendarEvent) {
 		setCalendar((prev) => ({ ...prev, editEvent: event, addEditModalOpen: true }));

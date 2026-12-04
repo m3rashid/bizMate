@@ -5,6 +5,7 @@ import { CalendarHeader } from './calendarHeader';
 import { FullSizeCalendar } from './fullCalendar';
 import { LeftCalendarSidebar } from './leftCalendarSidebar';
 import { Modal } from '@/components/lib/modal';
+import { CalendarProvider } from '@/hooks/calendar';
 import { CalendarParamsReturnType } from '@/hooks/calendarHelpers';
 import { ExclamationTriangleIcon } from '@heroicons/react/24/outline';
 import { useState } from 'react';
@@ -14,7 +15,7 @@ export type FullSizeCalendarProps = CalendarParamsReturnType & {};
 export function Calendar(params: CalendarParamsReturnType) {
 	const [open, setOpen] = useState(true);
 	return (
-		<>
+		<CalendarProvider>
 			<AddEditEvent />
 			<CalendarHeader />
 
@@ -29,6 +30,6 @@ export function Calendar(params: CalendarParamsReturnType) {
 				<LeftCalendarSidebar />
 				<FullSizeCalendar />
 			</div>
-		</>
+		</CalendarProvider>
 	);
 }
