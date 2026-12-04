@@ -1,7 +1,7 @@
 'use client';
 
 import { queryKeys } from '../queryKeys';
-import { apiClient } from '@/api/config';
+import { apiClient, getApiErrorMessage } from '@/api/config';
 import { getQueryClient } from '@/api/provider';
 import { ApiResponse, Workspace, WorkspaceInvite } from '@/utils/types';
 import { useMutation, useQuery } from '@tanstack/react-query';
@@ -76,7 +76,7 @@ export function useRevokeWorkspaceInviteMutation(currentWorkspaceId?: string) {
 export function useRespondToWorkspaceInviteMutation() {
 	return useMutation({
 		mutationKey: [queryKeys.workspaceInvites],
-		mutationFn: (data: { inviteId: string; accepted: boolean }) => apiClient('/auth/invites/respond', { method: 'POST', data }),
+		mutationFn: (data: { inviteId: string; accepted: boolean; token?: string }) => apiClient('/auth/invites/respond', { method: 'POST', data }),
 		onSuccess: (res, data) => {
 			if (res && res.success) {
 				toast.success(res.message || (data.accepted ? 'You accepted the invite' : 'You rejected the invite'));
@@ -84,5 +84,6 @@ export function useRespondToWorkspaceInviteMutation() {
 				getQueryClient().invalidateQueries({ queryKey: [queryKeys.workspaces] });
 			} else toast.error(res.message || 'Failed to respond to this invite');
 		},
+		onError: (err) => toast.error(getApiErrorMessage(err, 'Failed to respond to this invite')),
 	});
 }

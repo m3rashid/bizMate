@@ -36,6 +36,10 @@ func acceptOrRejectWorkspaceInvite(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, "invite_id is required")
 	}
 
+	if *reqBody.Accepted && strings.TrimSpace(reqBody.Token) == "" {
+		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invite token is required"))
+	}
+
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
@@ -76,6 +80,11 @@ func acceptOrRejectWorkspaceInvite(ctx *fiber.Ctx) error {
 		if !strings.EqualFold(invite.Email, user.Email) {
 			tx.Rollback(ctx.Context())
 			return fiber.NewError(fiber.StatusUnauthorized, i18n.ToLocalString(ctx, "Invite not found"))
+		}
+
+		if err := verifyWorkspaceInviteToken(reqBody.Token, invite); err != nil {
+			tx.Rollback(ctx.Context())
+			return fiber.NewError(fiber.StatusUnauthorized, i18n.ToLocalString(ctx, "Invite link is invalid or has expired"))
 		}
 
 		if err := txQueries.AddUserToWorkspace(ctx.Context(), repository.AddUserToWorkspaceParams{
@@ -228,6 +237,18 @@ func sendWorkspaceInvite(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
+	inviteToken, err := generateWorkspaceInviteToken(uuidv7, workspaceId, reqBody.Email)
+	if err != nil {
+		go utils.LogError(
+			send_workspace_invite,
+			userEmail,
+			workspaceId,
+			repository.WorkspaceInviteObjectType,
+			repository.LogData{"error": err.Error(), "email": reqBody.Email},
+		)
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
@@ -271,7 +292,7 @@ func sendWorkspaceInvite(ctx *fiber.Ctx) error {
 			return
 		}
 		if err := mailer.EmailWorkspaceInvitationRequestToUser(
-			reqBody.Email, inviter.Name, workspace.Name, utils.Env.FrontendUrl+"/app",
+			reqBody.Email, inviter.Name, workspace.Name, workspaceInviteLink(inviteToken),
 		).Send(); err != nil {
 			utils.LogError(send_workspace_invite, userEmail, workspaceId, repository.WorkspaceInviteObjectType, repository.LogData{"error": err.Error(), "email": reqBody.Email})
 		}

@@ -40,6 +40,20 @@ async function checkSession(sessionCookie: string) {
 	}
 }
 
+// only bounce back to an app path, never to an attacker-supplied origin
+function nextAppPath(request: NextRequest) {
+	const next = request.nextUrl.searchParams.get('next');
+	if (!next || !next.startsWith('/app')) return null;
+	try {
+		const url = new URL(next, request.url);
+		if (url.origin !== request.nextUrl.origin) return null;
+		if (url.pathname !== '/app' && !url.pathname.startsWith('/app/')) return null;
+		return url.pathname + url.search;
+	} catch {
+		return null;
+	}
+}
+
 export async function middleware(request: NextRequest) {
 	const path = request.nextUrl.pathname;
 	const sessionCookie = request.cookies.get('token')?.value || null;
@@ -63,14 +77,16 @@ export async function middleware(request: NextRequest) {
 		const staleSessionCookies = await checkSession(sessionCookie);
 
 		if (loggedOutPaths.includes(path)) {
-			if (staleSessionCookies === null) return NextResponse.redirect(new URL('/app', request.url));
+			if (staleSessionCookies === null) return NextResponse.redirect(new URL(nextAppPath(request) ?? '/app', request.url));
 			const res = NextResponse.next();
 			if (staleSessionCookies) res.headers.set('set-cookie', staleSessionCookies);
 			return res;
 		}
 
 		if (staleSessionCookies !== null) {
-			const res = NextResponse.redirect(new URL('/auth/login', request.url));
+			const loginUrl = new URL('/auth/login', request.url);
+			loginUrl.searchParams.set('next', path + request.nextUrl.search);
+			const res = NextResponse.redirect(loginUrl);
 			if (staleSessionCookies) res.headers.set('set-cookie', staleSessionCookies);
 			return res;
 		}
@@ -82,7 +98,9 @@ export async function middleware(request: NextRequest) {
 		if (!publicPaths.includes(path)) {
 			request.cookies.delete('token');
 			if (loggedOutPaths.includes(path)) return NextResponse.next();
-			return NextResponse.redirect(new URL('/auth/login', request.url));
+			const loginUrl = new URL('/auth/login', request.url);
+			loginUrl.searchParams.set('next', path + request.nextUrl.search);
+			return NextResponse.redirect(loginUrl);
 		}
 	}
 }

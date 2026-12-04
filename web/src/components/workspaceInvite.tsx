@@ -20,7 +20,20 @@ import { useParams } from 'next/navigation';
 import { FormEvent, useRef } from 'react';
 import { toast } from 'sonner';
 
-export type WorkspaceInviteItemProps = WorkspaceInvite & { currentUserId: string; currentWorkspaceId?: string };
+export type WorkspaceInviteItemProps = WorkspaceInvite & { currentUserId: string; currentWorkspaceId?: string; inviteToken?: string };
+
+// UI hint only: the API verifies the signature before adding any membership.
+function getInviteIdFromToken(token?: string) {
+	if (!token) return null;
+	try {
+		const payload = token.split('.')[1];
+		const encoded = payload.replace(/-/g, '+').replace(/_/g, '/');
+		const claims = JSON.parse(atob(encoded.padEnd(Math.ceil(encoded.length / 4) * 4, '=')));
+		return typeof claims.inviteId === 'string' ? claims.inviteId : null;
+	} catch {
+		return null;
+	}
+}
 
 export function WorkspaceInviteItem(invite: WorkspaceInviteItemProps) {
 	const { hasPermission } = usePermission();
@@ -29,15 +42,31 @@ export function WorkspaceInviteItem(invite: WorkspaceInviteItemProps) {
 
 	return (
 		<div className='mb-6 rounded-lg shadow-lg ring-2 ring-gray-100'>
-			<div className='mb-2 p-2.5 text-sm font-semibold'>{invite.workspace_name}</div>
+			<div className='mb-2 p-2.5 text-sm font-semibold'>
+				{invite.workspace_name}
+				{invite.inviteToken ? null : (
+					<p className='mt-1 text-xs font-normal text-gray-500'>Open the invitation link we emailed to {invite.email} to verify your email.</p>
+				)}
+			</div>
 			<div className='flex w-full items-center rounded-lg'>
-				<button
-					disabled={acceptOrRejectPending}
-					className='flex-grow cursor-pointer rounded-bl-lg border-r-2 border-gray-200 p-2.5 text-center hover:bg-gray-200'
-					onClick={() => acceptOrReject({ inviteId: invite.invite_id, accepted: true })}
-				>
-					Accept
-				</button>
+				{invite.inviteToken ? (
+					<button
+						disabled={acceptOrRejectPending}
+						className='flex-grow cursor-pointer rounded-bl-lg border-r-2 border-gray-200 p-2.5 text-center hover:bg-gray-200'
+						onClick={() => acceptOrReject({ inviteId: invite.invite_id, accepted: true, token: invite.inviteToken })}
+					>
+						Accept
+					</button>
+				) : (
+					<button
+						type='button'
+						disabled
+						title='Open the invitation link we emailed you to verify your email address'
+						className='flex-grow cursor-not-allowed rounded-bl-lg border-r-2 border-gray-200 p-2.5 text-center text-gray-500'
+					>
+						Verify your email
+					</button>
+				)}
 				<button
 					disabled={acceptOrRejectPending}
 					onClick={() => acceptOrReject({ inviteId: invite.invite_id, accepted: false })}
@@ -63,9 +92,10 @@ export function WorkspaceInviteItem(invite: WorkspaceInviteItemProps) {
 	);
 }
 
-export function WorkspaceInvites(props: { currentUserId: string }) {
+export function WorkspaceInvites(props: { currentUserId: string; inviteToken?: string }) {
 	const params = useParams();
 	const { data: workspaceInvites } = useGetWorkspaceInviteListQuery();
+	const verifiedInviteId = getInviteIdFromToken(props.inviteToken);
 
 	if (!workspaceInvites) return <PingLoader className='mt-8 h-12 w-12 border-8' />;
 	if (workspaceInvites.data.length === 0) {
@@ -89,6 +119,7 @@ export function WorkspaceInvites(props: { currentUserId: string }) {
 					key={invite.invite_id}
 					currentUserId={props.currentUserId}
 					currentWorkspaceId={params.workspaceId as string}
+					inviteToken={invite.invite_id === verifiedInviteId ? props.inviteToken : undefined}
 					{...invite}
 				/>
 			))}

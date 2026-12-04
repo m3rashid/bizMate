@@ -51,6 +51,8 @@ type createWorkspaceReq struct {
 type acceptOrRejectWorkspaceInviteReq struct {
 	InviteID uuid.UUID `json:"inviteId" validate:"required"`
 	Accepted *bool     `json:"accepted" validate:"required"`
+	// only required when accepting: it proves ownership of the invited email
+	Token string `json:"token"`
 }
 
 type sendWorkspaceInviteReq struct {

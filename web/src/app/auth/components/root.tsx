@@ -4,9 +4,13 @@ import { Link } from 'next-view-transitions';
 
 export type AuthRootProps = {
 	type: CredentialsAuthFormProps['type'];
+	next?: string;
 };
 
 export function AuthRoot(props: AuthRootProps) {
+	const nextPath = typeof props.next === 'string' && props.next.startsWith('/app') ? props.next : undefined;
+	const next = nextPath ? `?next=${encodeURIComponent(nextPath)}` : '';
+
 	return (
 		<div className='flex h-full items-center justify-center bg-pageBg'>
 			<div className='relative flex w-full max-w-96 flex-col gap-4 rounded-lg bg-white px-6 pb-12 pt-[90px] shadow-lg'>
@@ -17,7 +21,7 @@ export function AuthRoot(props: AuthRootProps) {
 
 				<CredentialsAuthForm type={props.type} />
 				<Link
-					href={props.type === 'login' ? '/auth/register' : '/auth/login'}
+					href={(props.type === 'login' ? '/auth/register' : '/auth/login') + next}
 					className='mb-1 cursor-pointer text-center text-sm text-primary hover:text-danger'
 				>
 					{props.type === 'login' ? "Don't have an account? Register Instead" : 'Already have an account? Login Instead'}

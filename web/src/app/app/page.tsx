@@ -6,14 +6,18 @@ import { prefetchWorkspaceInviteList, prefetchWorkspacesList } from '@/api/works
 import { PageContainer } from '@/components/pageContainer';
 import { WorkspaceInvites } from '@/components/workspaceInvite';
 import { createDefaultMeta } from '@/utils/helpers';
+import { NextjsPageProps } from '@/utils/types';
 import { dehydrate, HydrationBoundary } from '@tanstack/react-query';
 import { Metadata } from 'next';
 
-export default async function ChooseWorkspace() {
+export default async function ChooseWorkspace(props: NextjsPageProps<{}, { inviteToken?: string }>) {
 	const queryClient = getQueryClientForServer();
 	const sessionCookie = await getSessionCookie();
 	const user = await getUserFromCookie();
 	if (!sessionCookie || !user) return null;
+
+	const { inviteToken: rawInviteToken } = await props.searchParams;
+	const inviteToken = typeof rawInviteToken === 'string' ? rawInviteToken : undefined;
 
 	await prefetchWorkspacesList(queryClient, sessionCookie);
 	await prefetchWorkspaceInviteList(queryClient, sessionCookie);
@@ -29,7 +33,7 @@ export default async function ChooseWorkspace() {
 					</div>
 
 					<div className='m-1 flex h-full max-h-[500px] min-w-72 items-center justify-center overflow-hidden overflow-x-hidden rounded-lg bg-white p-4 shadow-lg ring-2 ring-gray-100 hover:overflow-auto hover:ring-primary sm:min-w-96 md:max-w-lg'>
-						<WorkspaceInvites currentUserId={user?.userId} />
+						<WorkspaceInvites currentUserId={user?.userId} inviteToken={inviteToken} />
 					</div>
 				</div>
 			</PageContainer>

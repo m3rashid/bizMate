@@ -1,7 +1,6 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { NextRequest } from 'next/server';
-
 import { middleware } from './middleware';
+import { NextRequest } from 'next/server';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 function fakeSessionCookie() {
 	const b64 = (o: object) => btoa(JSON.stringify(o)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -25,11 +24,13 @@ describe('auth middleware gate', () => {
 	it('redirects /app to login and forwards the backend deletion cookie on a rejected session', async () => {
 		vi.stubGlobal(
 			'fetch',
-			vi.fn(async () => new Response(null, { status: 401, headers: { 'set-cookie': deletionCookie } })),
+			vi.fn(async () => new Response(null, { status: 401, headers: { 'set-cookie': deletionCookie } }))
 		);
 		const res = await middleware(requestTo('/app'));
 		expect(res.status).toBe(307);
-		expect(res.headers.get('location')).toContain('/auth/login');
+		const location = new URL(res.headers.get('location') || '');
+		expect(location.pathname).toBe('/auth/login');
+		expect(location.searchParams.get('next')).toBe('/app');
 		expect(res.headers.get('set-cookie')).toBe(deletionCookie);
 	});
 
@@ -38,7 +39,7 @@ describe('auth middleware gate', () => {
 			'fetch',
 			vi.fn(async () => {
 				throw new Error('backend unreachable');
-			}),
+			})
 		);
 		const res = await middleware(requestTo('/app'));
 		expect(res.status).toBe(307);
@@ -46,7 +47,10 @@ describe('auth middleware gate', () => {
 	});
 
 	it('keeps a backend-approved session on /app', async () => {
-		vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 200 })));
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async () => new Response(null, { status: 200 }))
+		);
 		const res = await middleware(requestTo('/app'));
 		expect(res.status).toBe(200);
 	});
@@ -54,7 +58,7 @@ describe('auth middleware gate', () => {
 	it('shows the login page (no bounce) for a rejected session, forwarding the deletion', async () => {
 		vi.stubGlobal(
 			'fetch',
-			vi.fn(async () => new Response(null, { status: 401, headers: { 'set-cookie': deletionCookie } })),
+			vi.fn(async () => new Response(null, { status: 401, headers: { 'set-cookie': deletionCookie } }))
 		);
 		const res = await middleware(requestTo('/auth/login'));
 		expect(res.status).toBe(200);
@@ -62,14 +66,20 @@ describe('auth middleware gate', () => {
 	});
 
 	it('bounces a backend-approved session away from the login page', async () => {
-		vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 200 })));
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async () => new Response(null, { status: 200 }))
+		);
 		const res = await middleware(requestTo('/auth/login'));
 		expect(res.status).toBe(307);
 		expect(res.headers.get('location')).toContain('/app');
 	});
 
 	it('fails closed on a 500 verdict (deleted user), gating /app and showing the login page', async () => {
-		vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 500 })));
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async () => new Response(null, { status: 500 }))
+		);
 		const login = await middleware(requestTo('/auth/login'));
 		expect(login.status).toBe(200); // login page shown, no bounce to /app
 		const app = await middleware(requestTo('/app'));
@@ -84,5 +94,40 @@ describe('auth middleware gate', () => {
 		expect(res.status).toBe(307);
 		expect(res.headers.get('location')).toContain('/auth/login');
 		expect(fetchSpy).not.toHaveBeenCalled();
+	});
+
+	it('keeps the invite link when sending a logged-out invitee to login', async () => {
+		const fetchSpy = vi.fn();
+		vi.stubGlobal('fetch', fetchSpy);
+		const res = await middleware(new NextRequest('http://localhost:3000/app?inviteToken=abc'));
+		expect(res.status).toBe(307);
+		const location = new URL(res.headers.get('location') || '');
+		expect(location.pathname).toBe('/auth/login');
+		expect(location.searchParams.get('next')).toBe('/app?inviteToken=abc');
+	});
+
+	it('returns a logged-in invitee to the invite link after login', async () => {
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async () => new Response(null, { status: 200 }))
+		);
+		const next = encodeURIComponent('/app?inviteToken=abc');
+		const res = await middleware(requestTo(`/auth/login?next=${next}`));
+		expect(res.status).toBe(307);
+		expect(res.headers.get('location')).toBe('http://localhost:3000/app?inviteToken=abc');
+	});
+
+	it('does not follow a next path outside /app', async () => {
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async () => new Response(null, { status: 200 }))
+		);
+		const res = await middleware(requestTo(`/auth/login?next=${encodeURIComponent('https://evil.example/app')}`));
+		expect(res.status).toBe(307);
+		expect(res.headers.get('location')).toBe('http://localhost:3000/app');
+
+		const escaped = await middleware(requestTo(`/auth/login?next=${encodeURIComponent('/app/../../evil')}`));
+		expect(escaped.status).toBe(307);
+		expect(escaped.headers.get('location')).toBe('http://localhost:3000/app');
 	});
 });
