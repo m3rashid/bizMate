@@ -149,6 +149,7 @@ export function SendWorkspaceInvite() {
 	return (
 		<div className='w-full flex-grow md:max-w-md'>
 			<h2 className='my-4 font-semibold'>Invite user to your workspace</h2>
+			<p className='mb-4 text-sm text-gray-500'>Invitees join with the Member role (read access). You can change their role later in HR.</p>
 			<form className='flex flex-col items-end justify-center gap-4 sm:max-w-xl lg:flex-row' onSubmit={onSubmit} ref={formRef}>
 				<Input name='email' type='email' label='Invitee Email' placeholder='rashid@bizmate.com' required className='w-full flex-grow' />
 				<Button

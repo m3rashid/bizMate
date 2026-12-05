@@ -103,6 +103,20 @@ func acceptOrRejectWorkspaceInvite(ctx *fiber.Ctx) error {
 			return fiber.NewError(fiber.StatusInternalServerError)
 		}
 
+		// accepting an invite must also grant a role, otherwise the new member
+		// lands in the workspace with no permissions at all
+		if err := assignDefaultMemberRole(ctx.Context(), txQueries, invite, userId); err != nil {
+			go utils.LogError(
+				accept_workspace_invite,
+				userEmail,
+				uuid.Nil,
+				repository.WorkspaceInviteObjectType,
+				repository.LogData{"error": err.Error(), "invite_id": invite.ID.String()},
+			)
+			tx.Rollback(ctx.Context())
+			return fiber.NewError(fiber.StatusInternalServerError)
+		}
+
 		rowsAffected, err := txQueries.DeleteWorkspaceInvite(ctx.Context(), repository.DeleteWorkspaceInviteParams{
 			ID:          reqBody.InviteID,
 			WorkspaceID: invite.WorkspaceID,
