@@ -36,13 +36,14 @@ export function WorkspaceCard(workspace: Workspace) {
 	}
 
 	return (
-		<div
+		<button
+			type='button'
 			onClick={handleSelectWorkspace}
-			className='relative flex h-52 w-52 cursor-pointer select-none items-center justify-center overflow-hidden rounded-lg bg-white p-2.5 shadow-lg ring-2 ring-gray-100 hover:ring-primary'
+			className='relative flex h-52 w-52 cursor-pointer select-none items-center justify-center overflow-hidden rounded-lg bg-white p-2.5 text-left shadow-lg ring-2 ring-gray-100 hover:ring-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary'
 		>
 			<WorkspaceCardBg color={workspace.color} />
 			<h3 className='z-50 text-center font-semibold'>{workspace.name}</h3>
-		</div>
+		</button>
 	);
 }
 
@@ -61,15 +62,16 @@ export function CreateWorkspace() {
 
 	return (
 		<>
-			<div
+			<button
+				type='button'
 				onClick={() => setOpen(true)}
-				className='group flex h-52 w-52 cursor-pointer select-none items-center justify-center rounded-lg bg-white p-2.5 shadow-lg ring-2 ring-gray-100 hover:ring-primary'
+				className='group flex h-52 w-52 cursor-pointer select-none items-center justify-center rounded-lg bg-white p-2.5 shadow-lg ring-2 ring-gray-100 hover:ring-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary'
 			>
-				<div className='flex flex-col items-center justify-center rounded-lg bg-skeletonLight p-4 group-hover:bg-skeletonDark'>
-					<PlusIcon className='h-20 w-20 text-disabled group-hover:text-black' />
+				<span className='flex flex-col items-center justify-center rounded-lg bg-skeletonLight p-4 group-hover:bg-skeletonDark'>
+					<PlusIcon aria-hidden='true' className='h-20 w-20 text-disabled group-hover:text-black' />
 					{t('New workspace')}
-				</div>
-			</div>
+				</span>
+			</button>
 
 			<Modal title='Create new workspace' open={open} setOpen={() => setOpen(false)} className='md:max-w-xl'>
 				<form className='flex flex-col gap-4' onSubmit={handleSubmit}>

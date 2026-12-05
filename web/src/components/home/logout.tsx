@@ -19,8 +19,12 @@ export function Logout(props: { handleClick: any }) {
 	}
 
 	return (
-		<p onClick={handleLogout} className='m-0 cursor-pointer rounded-lg px-2 py-1 hover:bg-gray-100 hover:font-semibold'>
+		<button
+			type='button'
+			onClick={handleLogout}
+			className='m-0 block w-full cursor-pointer rounded-lg px-2 py-1 text-left hover:bg-gray-100 hover:font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary'
+		>
 			Logout
-		</p>
+		</button>
 	);
 }

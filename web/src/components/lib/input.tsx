@@ -50,16 +50,18 @@ export function Input({ label, Icon, errorText, labelClassName, descriptionText,
 				/>
 
 				{props.type === 'password' ? (
-					<div
+					<button
+						type='button'
 						onClick={() => setInputType((prev) => (prev === 'password' ? 'text' : 'password'))}
-						className='absolute inset-y-0 right-0 flex items-center pr-3'
+						aria-label={inputType === 'password' ? 'Show password' : 'Hide password'}
+						className='absolute inset-y-0 right-0 flex cursor-pointer items-center pr-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary'
 					>
 						{inputType === 'password' ? (
-							<EyeClosed aria-hidden='true' className='h-5 w-5 cursor-pointer text-gray-400' />
+							<EyeClosed aria-hidden='true' className='h-5 w-5 text-gray-400' />
 						) : (
-							<EyeOpen aria-hidden='true' className='h-5 w-5 cursor-pointer text-gray-400' />
+							<EyeOpen aria-hidden='true' className='h-5 w-5 text-gray-400' />
 						)}
-					</div>
+					</button>
 				) : null}
 			</div>
 

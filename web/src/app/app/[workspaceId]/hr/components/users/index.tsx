@@ -16,16 +16,30 @@ function UserCard({ workspaceId, onShowDetail, ...user }: User & { workspaceId: 
 	return (
 		<div className='relative h-min select-none rounded-lg p-2.5 shadow-lg ring-2 ring-gray-100 hover:ring-primary'>
 			<div>
-				<p onClick={onShowDetail} className={cn('cursor-pointer font-semibold hover:underline', user.deactivated ? 'text-danger' : 'text-gray-800')}>
+				<button
+					type='button'
+					onClick={onShowDetail}
+					className={cn(
+						'block w-full cursor-pointer text-left font-semibold hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
+						user.deactivated ? 'text-danger' : 'text-gray-800'
+					)}
+				>
 					{user.name}
-				</p>
+				</button>
 				<p className='text-sm text-gray-500'>{user.email}</p>
 				{user.phone && user.phone.split(' ')[1] ? <p className='text-sm text-gray-500'>{user.phone}</p> : null}
 			</div>
 
 			<div className='absolute right-1 top-1'>
 				<Tooltip label='User details' position='left'>
-					<InformationCircleIcon className='h-8 w-8 rounded-md p-1.5 text-disabled hover:bg-primaryLight' onClick={onShowDetail} />
+					<button
+						type='button'
+						onClick={onShowDetail}
+						aria-label={`View ${user.name} details`}
+						className='flex h-8 w-8 items-center justify-center rounded-md text-disabled hover:bg-primaryLight focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary'
+					>
+						<InformationCircleIcon aria-hidden='true' className='h-5 w-5' />
+					</button>
 				</Tooltip>
 			</div>
 		</div>
