@@ -96,14 +96,6 @@ export const apps: App[] = [
 				description: 'View workspace activity',
 				link: `/app/${workspaceKey}/admin?tab=activity`,
 			},
-			{
-				name: 'Workspace Settings',
-				icon: CogIcon,
-				objectType: 'workspace',
-				hideInSidebar: false,
-				link: `/app/${workspaceKey}/admin?tab=settings`,
-				description: "Manage your workspace's settings",
-			},
 		],
 	},
 ];
