@@ -156,3 +156,31 @@ func removedFromWorkspaceStatusUpdateToUserPartial(recipientName, workspaceName 
 </div>
 <!--[if mso | IE]></td></tr></table><![endif]-->`, escapeEmailHTML(recipientName), escapeEmailHTML(workspaceName))
 }
+
+func passwordResetToUserPartial(recipientName, resetLink string) string {
+	return fmt.Sprintf(`<!--[if mso | IE]><table align="center" border="0" cellpadding="0" cellspacing="0" class="" role="presentation" style="width:600px;" width="600" bgcolor="#ffffff" ><tr><td style="line-height:0px;font-size:0px;mso-line-height-rule:exactly;"><![endif]-->
+<div style="background:#ffffff;background-color:#ffffff;margin:0px auto;max-width:600px;">
+	<table align="center" border="0" cellpadding="0" cellspacing="0" role="presentation" style="background:#ffffff;background-color:#ffffff;width:100%%;">
+		<tbody><tr><td style="direction:ltr;font-size:0px;padding:20px 0;padding-bottom:20px;padding-top:0;text-align:center;">
+			<!--[if mso | IE]><table role="presentation" border="0" cellpadding="0" cellspacing="0"><tr><td class="" style="vertical-align:top;width:600px;" ><![endif]-->
+			<div class="mj-column-per-100 mj-outlook-group-fix" style="font-size:0px;text-align:left;direction:ltr;display:inline-block;vertical-align:top;width:100%%;">
+				<table border="0" cellpadding="0" cellspacing="0" role="presentation" style="vertical-align:top;" width="100%%">
+					<tbody>
+						<tr><td align="left" style="font-size:0px;padding:10px 25px;word-break:break-word;"><div style="font-family:Inter, Helvetica, sans-serif;font-size:16px;line-height:1;text-align:left;color:#000000;">Hello %s,</div></td></tr>
+						<tr><td align="left" style="font-size:0px;padding:10px 25px;word-break:break-word;"><div style="font-family:Inter, Helvetica, sans-serif;font-size:16px;line-height:1;text-align:left;color:#000000;">We received a request to reset the password for your Bizmate account.</div></td></tr>
+						<tr><td align="left" style="font-size:0px;padding:10px 25px;word-break:break-word;"><div style="font-family:Inter, Helvetica, sans-serif;font-size:16px;line-height:1;text-align:left;color:#000000;">Click the button below to choose a new password. This link expires in 30 minutes and can be used only once.</div></td></tr>
+						<tr><td align="center" style="font-size:0px;padding:10px 25px;word-break:break-word;">
+							<table border="0" cellpadding="0" cellspacing="0" role="presentation" style="border-collapse:separate;line-height:100%%;"><tbody><tr>
+								<td align="center" bgcolor="#007bff" role="presentation" style="border:none;border-radius:3px;cursor:auto;mso-padding-alt:10px 25px;background:#007bff;" valign="middle">
+									<a href="%s" style="display:inline-block;background:#007bff;color:white;font-family:Inter, Helvetica, sans-serif;font-size:13px;font-weight:normal;line-height:120%%;margin:0;text-decoration:none;text-transform:none;padding:10px 25px;mso-padding-alt:0px;border-radius:3px;" target="_blank"> Reset Password </a>
+								</td></tr></tbody></table>
+							</td></tr>
+						<tr><td align="left" style="font-size:0px;padding:10px 25px;word-break:break-word;"><div style="font-family:Inter, Helvetica, sans-serif;font-size:14px;line-height:1;text-align:left;color:#000000;">If you did not request a password reset, you can safely ignore this email.</div></td></tr>
+					</tbody>
+				</table>
+			</div><!--[if mso | IE]></td></tr></table><![endif]-->
+		</td></tr></tbody>
+	</table>
+</div>
+<!--[if mso | IE]></td></tr></table><![endif]-->`, escapeEmailHTML(recipientName), escapeEmailHTML(resetLink))
+}

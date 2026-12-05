@@ -59,7 +59,7 @@ export async function middleware(request: NextRequest) {
 	const sessionCookie = request.cookies.get('token')?.value || null;
 	const isUserLoggedIn = !!sessionCookie && !sessionTokenExpired(sessionCookie);
 
-	const loggedOutPaths = ['/auth/login', '/auth/register'];
+	const loggedOutPaths = ['/auth/login', '/auth/register', '/auth/forgot-password', '/auth/reset-password'];
 	const publicPaths = ['/', '/about', '/changelogs', '/feedback', '/pricing', '/terms', '/privacy', '/contact'];
 
 	if (path.includes('/forms')) {
@@ -118,6 +118,8 @@ export const config = {
 		//
 		'/auth/login',
 		'/auth/register',
+		'/auth/forgot-password',
+		'/auth/reset-password',
 		//
 		'/app',
 		'/app/:workspaceId*',

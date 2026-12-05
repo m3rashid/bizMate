@@ -1,0 +1,143 @@
+package auth
+
+import (
+	"errors"
+
+	"bizMate/i18n"
+	"bizMate/mailer"
+	"bizMate/repository"
+	"bizMate/utils"
+
+	"github.com/gofiber/fiber/v2"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+)
+
+func forgotPassword(ctx *fiber.Ctx) error {
+	reqBody := forgotPasswordReq{}
+	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+	}
+
+	email := normalizeEmail(reqBody.Email)
+	genericMessage := i18n.ToLocalString(ctx, "If an account with that email exists, a password reset link has been sent")
+
+	pgConn, err := utils.GetPostgresDB()
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+
+	queries := repository.New(pgConn)
+	user, err := queries.GetUserByEmail(ctx.Context(), email)
+	if err != nil {
+		if !errors.Is(err, pgx.ErrNoRows) {
+			go utils.LogError(
+				forgot_password,
+				email,
+				uuid.Nil,
+				repository.UserObjectType,
+				repository.LogData{"error": err.Error()},
+			)
+			return fiber.NewError(fiber.StatusInternalServerError)
+		}
+		return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(nil, genericMessage))
+	}
+
+	if user.Provider != repository.PROVIDER_CREDENTIALS {
+		return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(nil, genericMessage))
+	}
+
+	token, err := generatePasswordResetToken(user.ID, user.Password)
+	if err != nil {
+		go utils.LogError(
+			forgot_password,
+			user.Email,
+			uuid.Nil,
+			repository.UserObjectType,
+			repository.LogData{"error": err.Error()},
+		)
+		return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(nil, genericMessage))
+	}
+
+	// best-effort: mail failures stay invisible to the caller so account
+	// existence cannot be inferred from the response
+	go func() {
+		if err := mailer.EmailPasswordResetToUser(user.Email, user.Name, passwordResetLink(token)).Send(); err != nil {
+			utils.LogError(
+				forgot_password,
+				user.Email,
+				uuid.Nil,
+				repository.UserObjectType,
+				repository.LogData{"error": err.Error()},
+			)
+		}
+	}()
+
+	go utils.LogInfo(forgot_password, user.Email, uuid.Nil, repository.UserObjectType)
+	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(nil, genericMessage))
+}
+
+func resetPassword(ctx *fiber.Ctx) error {
+	reqBody := resetPasswordReq{}
+	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+	}
+
+	claims, err := parsePasswordResetToken(reqBody.Token)
+	if err != nil {
+		return sendInvalidPasswordResetLink(ctx)
+	}
+
+	pgConn, err := utils.GetPostgresDB()
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+
+	queries := repository.New(pgConn)
+	user, err := queries.GetUserById(ctx.Context(), claims.userID())
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return sendInvalidPasswordResetLink(ctx)
+		}
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+
+	if user.Provider != repository.PROVIDER_CREDENTIALS || !claims.matchesUser(user) {
+		return sendInvalidPasswordResetLink(ctx)
+	}
+
+	password, err := hashPassword(reqBody.Password)
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+
+	if err := queries.UpdateUserPassword(ctx.Context(), repository.UpdateUserPasswordParams{
+		ID:       user.ID,
+		Password: password,
+	}); err != nil {
+		go utils.LogError(
+			reset_password,
+			user.Email,
+			uuid.Nil,
+			repository.UserObjectType,
+			repository.LogData{"error": err.Error()},
+		)
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+
+	utils.RecordLoginSuccess(user.Email)
+	go utils.LogInfo(reset_password, user.Email, uuid.Nil, repository.UserObjectType)
+	return ctx.Status(fiber.StatusOK).JSON(
+		utils.SendResponse(nil, i18n.ToLocalString(ctx, "Password reset successfully")),
+	)
+}
+
+// sendInvalidPasswordResetLink answers every bad-token case identically, so a
+// caller cannot distinguish expiry, reuse, a deleted user, or a Google account.
+func sendInvalidPasswordResetLink(ctx *fiber.Ctx) error {
+	return ctx.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+		"data":    nil,
+		"success": false,
+		"message": i18n.ToLocalString(ctx, "Invalid or expired reset link"),
+	})
+}

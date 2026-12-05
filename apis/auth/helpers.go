@@ -15,6 +15,8 @@ import (
 const user_login = "user_login"
 const user_logout = "user_logout"
 const user_register = "user_register"
+const forgot_password = "forgot_password"
+const reset_password = "reset_password"
 const create_workspace = "create_workspace"
 const send_workspace_invite = "send_workspace_invite"
 const reject_workspace_invite = "reject_workspace_invite"
@@ -40,6 +42,15 @@ type redisterBodyReq struct {
 type loginBodyReq struct {
 	Email    string `json:"email" validate:"required,email,min=3,max=50"`
 	Password string `json:"password" validate:"required"`
+}
+
+type forgotPasswordReq struct {
+	Email string `json:"email" validate:"required,email,min=5,max=50"`
+}
+
+type resetPasswordReq struct {
+	Token    string `json:"token"`
+	Password string `json:"password" validate:"required,min=8,max=20"`
 }
 
 type createWorkspaceReq struct {

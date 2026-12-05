@@ -103,3 +103,15 @@ func EmailRemovedFromWorkspaceStatusUpdateToUser(recipientEmail, recipientName, 
 		BodyHtml: emailHtml,
 	}
 }
+
+func EmailPasswordResetToUser(recipientEmail, recipientName, resetLink string) Mail {
+	emailSubject := "Reset your Bizmate password"
+	emailBody := passwordResetToUserPartial(recipientName, resetLink)
+	emailHtml := generateTransactionalMailBody(recipientEmail, emailBody)
+	return Mail{
+		To:       []string{recipientEmail},
+		Subject:  emailSubject,
+		BodyText: emailSubject,
+		BodyHtml: emailHtml,
+	}
+}

@@ -20,6 +20,9 @@ export function AuthRoot(props: AuthRootProps) {
 				</h2>
 
 				<CredentialsAuthForm type={props.type} />
+				<Link href='/auth/forgot-password' className='cursor-pointer text-center text-sm text-primary hover:text-danger'>
+					Forgot password?
+				</Link>
 				<Link
 					href={(props.type === 'login' ? '/auth/register' : '/auth/login') + next}
 					className='mb-1 cursor-pointer text-center text-sm text-primary hover:text-danger'

@@ -1,0 +1,227 @@
+package auth
+
+import (
+	"encoding/json"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"bizMate/repository"
+	"bizMate/utils"
+
+	"github.com/gofiber/fiber/v2"
+	"github.com/golang-jwt/jwt/v5"
+	"github.com/google/uuid"
+)
+
+func setPasswordResetTestEnv() {
+	isProduction := false
+	utils.Env = utils.Environment{
+		SessionSecret: "0123456789abcdef0123456789abcdef",
+		FrontendUrl:   "http://localhost:3000",
+		IsProduction:  &isProduction,
+	}
+}
+
+func testPasswordResetUser(passwordHash string) repository.User {
+	return repository.User{
+		ID:       uuid.New(),
+		Email:    "alice@company.com",
+		Password: passwordHash,
+		Provider: repository.PROVIDER_CREDENTIALS,
+	}
+}
+
+func TestPasswordResetTokenRoundTrip(t *testing.T) {
+	setPasswordResetTestEnv()
+	user := testPasswordResetUser("$2a$14$original-hash")
+
+	token, err := generatePasswordResetToken(user.ID, user.Password)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	claims, err := parsePasswordResetToken(token)
+	if err != nil {
+		t.Fatalf("a freshly generated reset token must parse: %v", err)
+	}
+	if claims.userID() != user.ID {
+		t.Fatalf("subject = %s, want user id %s", claims.Subject, user.ID)
+	}
+	if claims.Purpose != passwordResetTokenPurpose {
+		t.Fatalf("purpose = %q, want %q", claims.Purpose, passwordResetTokenPurpose)
+	}
+	if !claims.matchesUser(user) {
+		t.Fatal("a token must match the user whose current password hash produced it")
+	}
+}
+
+func TestPasswordResetTokenRejectsExpiredTamperedAndForeignTokens(t *testing.T) {
+	setPasswordResetTestEnv()
+	user := testPasswordResetUser("$2a$14$original-hash")
+
+	expired, err := signPasswordResetToken(user.ID, user.Password, time.Now().Add(-time.Minute))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := parsePasswordResetToken(expired); err == nil {
+		t.Fatal("an expired reset token must be rejected")
+	}
+
+	token, err := generatePasswordResetToken(user.ID, user.Password)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tampered := token[:len(token)-1] + strings.ToUpper(token[len(token)-1:])
+	if tampered == token {
+		tampered = token[:len(token)-1] + "A"
+	}
+	if _, err := parsePasswordResetToken(tampered); err == nil {
+		t.Fatal("a tampered reset token must be rejected")
+	}
+
+	sessionToken, err := utils.GenerateJWT(user.ID, user.Email, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := parsePasswordResetToken(sessionToken); err == nil {
+		t.Fatal("a session JWT must not be usable as a reset token")
+	}
+
+	wrongPurpose, err := jwt.NewWithClaims(jwt.SigningMethodHS256, passwordResetTokenClaims{
+		Purpose:     workspaceInviteTokenPurpose,
+		Fingerprint: passwordResetFingerprint(user.Password),
+		RegisteredClaims: jwt.RegisteredClaims{
+			Issuer:    passwordResetTokenIssuer,
+			Subject:   user.ID.String(),
+			IssuedAt:  jwt.NewNumericDate(time.Now()),
+			ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Hour)),
+		},
+	}).SignedString([]byte(utils.Env.SessionSecret))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := parsePasswordResetToken(wrongPurpose); err == nil {
+		t.Fatal("a token with another purpose must be rejected")
+	}
+
+	unsigned, err := jwt.NewWithClaims(jwt.SigningMethodNone, passwordResetTokenClaims{
+		Purpose:     passwordResetTokenPurpose,
+		Fingerprint: passwordResetFingerprint(user.Password),
+		RegisteredClaims: jwt.RegisteredClaims{
+			Issuer:    passwordResetTokenIssuer,
+			Subject:   user.ID.String(),
+			ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Hour)),
+		},
+	}).SignedString(jwt.UnsafeAllowNoneSignatureType)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := parsePasswordResetToken(unsigned); err == nil {
+		t.Fatal("a token with a non-HS256 algorithm must be rejected")
+	}
+
+	utils.Env.SessionSecret = "ffffffffffffffffffffffffffffffff"
+	if _, err := parsePasswordResetToken(token); err == nil {
+		t.Fatal("a token signed with another secret must be rejected")
+	}
+}
+
+func TestPasswordResetTokenIsInvalidatedByAPasswordChange(t *testing.T) {
+	setPasswordResetTestEnv()
+	user := testPasswordResetUser("$2a$14$original-hash")
+
+	token, err := generatePasswordResetToken(user.ID, user.Password)
+	if err != nil {
+		t.Fatal(err)
+	}
+	claims, err := parsePasswordResetToken(token)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !claims.matchesUser(user) {
+		t.Fatal("the token must match the password hash it was generated from")
+	}
+
+	changed := user
+	changed.Password = "$2a$14$new-hash-after-reset"
+	if claims.matchesUser(changed) {
+		t.Fatal("a reset token must die once the stored password hash changes")
+	}
+
+	other := testPasswordResetUser(user.Password)
+	if claims.matchesUser(other) {
+		t.Fatal("a reset token must not match a different user")
+	}
+}
+
+func TestPasswordResetTokenIsNotAcceptedAsASession(t *testing.T) {
+	setPasswordResetTestEnv()
+	user := testPasswordResetUser("$2a$14$original-hash")
+	token, err := generatePasswordResetToken(user.ID, user.Password)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	app := fiber.New()
+	app.Get("/protected", utils.CheckAuthMiddlewareWithoutWorkspace, func(ctx *fiber.Ctx) error {
+		return ctx.SendStatus(fiber.StatusOK)
+	})
+
+	req := httptest.NewRequest(fiber.MethodGet, "/protected", nil)
+	req.Header.Set("Authorization", "Bearer "+token)
+	resp, err := app.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != fiber.StatusUnauthorized {
+		t.Fatalf("reset token as a session: got %d, want 401", resp.StatusCode)
+	}
+}
+
+func TestPasswordResetLinkCarriesTheToken(t *testing.T) {
+	setPasswordResetTestEnv()
+	user := testPasswordResetUser("$2a$14$original-hash")
+	token, err := generatePasswordResetToken(user.ID, user.Password)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	link := passwordResetLink(token)
+	if !strings.HasPrefix(link, "http://localhost:3000/auth/reset-password?token=") || !strings.Contains(link, token) {
+		t.Fatalf("password reset link does not carry the signed token: %s", link)
+	}
+}
+
+func TestResetPasswordRejectsInvalidTokensWithoutLeakingData(t *testing.T) {
+	setPasswordResetTestEnv()
+	app := fiber.New()
+	app.Post("/reset-password", resetPassword)
+
+	for _, token := range []string{"", "not-a-token"} {
+		body := `{"token":"` + token + `","password":"new-password"}`
+		req := httptest.NewRequest(fiber.MethodPost, "/reset-password", strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+
+		resp, err := app.Test(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if resp.StatusCode != fiber.StatusBadRequest {
+			t.Fatalf("invalid token %q: got %d, want 400", token, resp.StatusCode)
+		}
+
+		payload := struct {
+			Success bool        `json:"success"`
+			Message string      `json:"message"`
+			Data    interface{} `json:"data"`
+		}{}
+		if err := json.NewDecoder(resp.Body).Decode(&payload); err != nil {
+			t.Fatal(err)
+		}
+		if payload.Success || payload.Message != "Invalid or expired reset link" || payload.Data != nil {
+			t.Fatalf("invalid token %q: unexpected response %+v", token, payload)
+		}
+	}
+}

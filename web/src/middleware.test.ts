@@ -106,6 +106,16 @@ describe('auth middleware gate', () => {
 		expect(location.searchParams.get('next')).toBe('/app?inviteToken=abc');
 	});
 
+	it('lets logged-out users reach the password recovery pages', async () => {
+		const fetchSpy = vi.fn();
+		vi.stubGlobal('fetch', fetchSpy);
+		for (const path of ['/auth/forgot-password', '/auth/reset-password?token=abc']) {
+			const res = await middleware(new NextRequest(`http://localhost:3000${path}`));
+			expect(res?.status).toBe(200);
+		}
+		expect(fetchSpy).not.toHaveBeenCalled();
+	});
+
 	it('returns a logged-in invitee to the invite link after login', async () => {
 		vi.stubGlobal(
 			'fetch',

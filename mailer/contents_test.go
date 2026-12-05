@@ -21,3 +21,14 @@ func TestEmailTemplatesEscapeUserControlledHTML(t *testing.T) {
 		t.Fatal("invitation link escaped its href attribute")
 	}
 }
+
+func TestPasswordResetEmailContainsTheResetLink(t *testing.T) {
+	link := "https://app.example/auth/reset-password?token=abc.def"
+	email := EmailPasswordResetToUser("alice@company.com", "Alice", link)
+	if len(email.To) != 1 || email.To[0] != "alice@company.com" {
+		t.Fatalf("reset email recipients = %v", email.To)
+	}
+	if !strings.Contains(email.BodyHtml, link) {
+		t.Fatal("reset email does not contain the reset link")
+	}
+}
