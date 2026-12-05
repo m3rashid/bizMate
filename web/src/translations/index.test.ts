@@ -1,7 +1,7 @@
 import english from './english.json';
 import hindi from './hindi.json';
 import { createTranslationInstance, resources } from './index';
-import { getCookieLanguage } from './locale';
+import { getCookieLanguage, getLocaleDirection, isSupportedLanguage } from './locale';
 import { apps, sideApp } from '@/components/home/appsList';
 import { features } from '@/app/(home)/components/featureList';
 import { changelogs } from '@/app/changelogs/components/data';
@@ -88,6 +88,17 @@ describe('frontend translation references', () => {
 
 		expect([...keys].filter((key) => !(key in english))).toEqual([]);
 		expect([...keys].filter((key) => !(key in hindi))).toEqual([]);
+	});
+});
+
+describe('locale direction', () => {
+	it('keeps translated locales LTR and provides an RTL-only Arabic fixture', () => {
+		expect(getLocaleDirection('en')).toBe('ltr');
+		expect(getLocaleDirection('hi')).toBe('ltr');
+		expect(getLocaleDirection('ar')).toBe('rtl');
+		expect(getLocaleDirection('toString')).toBe('ltr');
+		expect(isSupportedLanguage('ar')).toBe(false);
+		expect(resources).not.toHaveProperty('ar');
 	});
 });
 

@@ -1,11 +1,11 @@
 import english from './english.json';
 import hindi from './hindi.json';
-import { isSupportedLanguage } from './locale';
+import { getLocaleDirection, isSupportedLanguage } from './locale';
 import i18next, { createInstance } from 'i18next';
 import { initReactI18next } from 'react-i18next';
 
-export { getCookieLanguage, isSupportedLanguage, languageCookie, supportedLanguages } from './locale';
-export type { SupportedLanguage } from './locale';
+export { getCookieLanguage, getLocaleDirection, isSupportedLanguage, languageCookie, localeDirections, supportedLanguages } from './locale';
+export type { SupportedLanguage, TextDirection } from './locale';
 
 export const resources = {
 	en: { translation: english },
@@ -23,7 +23,7 @@ export function createTranslationInstance(language: 'en' | 'hi') {
 	instance.on('languageChanged', (nextLanguage) => {
 		if (typeof document !== 'undefined' && isSupportedLanguage(nextLanguage)) {
 			document.documentElement.lang = nextLanguage;
-			document.documentElement.dir = 'ltr';
+			document.documentElement.dir = getLocaleDirection(nextLanguage);
 		}
 	});
 	return instance;

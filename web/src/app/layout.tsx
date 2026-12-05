@@ -1,6 +1,6 @@
 import './globals.css';
 import TanstackQueryProvider from '@/api/provider';
-import { isSupportedLanguage, languageCookie, SupportedLanguage } from '@/translations/locale';
+import { getLocaleDirection, isSupportedLanguage, languageCookie, SupportedLanguage } from '@/translations/locale';
 import { TranslationProvider } from '@/translations/provider';
 import { getTailwindColor } from '@/utils/helpers';
 import CheckCircleIcon from '@heroicons/react/20/solid/CheckCircleIcon';
@@ -28,7 +28,7 @@ export default async function RootLayout({ children }: Readonly<PropsWithChildre
 
 	return (
 		<ViewTransitions>
-			<html lang={language} dir='ltr'>
+			<html lang={language} dir={getLocaleDirection(language)}>
 				<body className={font.className}>
 					<TranslationProvider language={language}>
 						<TanstackQueryProvider>
