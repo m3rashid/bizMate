@@ -50,8 +50,8 @@
   "Form created successfully, you can now add fields to the form": "फॉर्म सफलतापूर्वक बन गया, अब आप फॉर्म में फ़ील्ड जोड़ सकते हैं",
   "Unknown workspace": "अज्ञात कार्यक्षेत्र",
   "Forms fetched successfully": "फॉर्म सफलतापूर्वक प्राप्त हो गए",
-  "Unknown form": "Unknown form",
-  "Form received successfully": "अज्ञात फॉर्म",
+  "Unknown form": "अज्ञात फ़ॉर्म",
+  "Form received successfully": "फ़ॉर्म सफलतापूर्वक प्राप्त हुआ",
   "Form updated successfully": "फॉर्म सफलतापूर्वक अपडेट किया गया",
   "Form deleted successfully": "फ़ॉर्म सफलतापूर्वक हटा दिया गया",
   "Invalid form id": "अमान्य फॉर्म आईडी",
@@ -68,5 +68,16 @@
   "User ID is required": "उपयोगकर्ता आईडी आवश्यक है",
   "Invalid User ID": "अमान्य उपयोगकर्ता आइ डी",
   "Bare permissions fetched successfully": "अतिरिक्त अनुमतियाँ सफलतापूर्वक प्राप्त की गईं",
-  "Permissions fetched successfully": "अनुमतियाँ सफलतापूर्वक प्राप्त हुईं"
+  "Permissions fetched successfully": "अनुमतियाँ सफलतापूर्वक प्राप्त हुईं",
+  "Calendar event deleted successfully": "कैलेंडर इवेंट सफलतापूर्वक हटाया गया",
+  "Calendar event updated successfully": "कैलेंडर इवेंट सफलतापूर्वक अपडेट किया गया",
+  "Invite link is invalid or has expired": "आमंत्रण लिंक अमान्य है या इसकी समय-सीमा समाप्त हो गई है",
+  "Invite not found": "आमंत्रण नहीं मिला",
+  "Invite token is required": "आमंत्रण टोकन आवश्यक है",
+  "Too many attempts, try again in some time": "बहुत अधिक प्रयास हुए। कुछ समय बाद फिर से कोशिश करें",
+  "Unknown event": "अज्ञात इवेंट",
+  "You have already responded to this form": "आप इस फ़ॉर्म पर पहले ही प्रतिक्रिया दे चुके हैं",
+  "Invalid start time": "शुरू होने का समय अमान्य है",
+  "Invalid end time": "समाप्ति का समय अमान्य है",
+  "End time must be after start time": "समाप्ति का समय शुरू होने के समय के बाद होना चाहिए"
 }

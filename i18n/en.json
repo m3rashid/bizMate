@@ -68,5 +68,16 @@
   "User ID is required": "User ID is required",
   "Invalid User ID": "Invalid User ID",
   "Bare permissions fetched successfully": "Bare permissions fetched successfully",
-  "Permissions fetched successfully": "Permissions fetched successfully"
+  "Permissions fetched successfully": "Permissions fetched successfully",
+  "Calendar event deleted successfully": "Calendar event deleted successfully",
+  "Calendar event updated successfully": "Calendar event updated successfully",
+  "Invite link is invalid or has expired": "Invite link is invalid or has expired",
+  "Invite not found": "Invite not found",
+  "Invite token is required": "Invite token is required",
+  "Too many attempts, try again in some time": "Too many attempts, try again in some time",
+  "Unknown event": "Unknown event",
+  "You have already responded to this form": "You have already responded to this form",
+  "Invalid start time": "Invalid start time",
+  "Invalid end time": "Invalid end time",
+  "End time must be after start time": "End time must be after start time"
 }
