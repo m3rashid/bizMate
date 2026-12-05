@@ -1,5 +1,6 @@
 import './globals.css';
 import TanstackQueryProvider from '@/api/provider';
+import { isSupportedLanguage, languageCookie, SupportedLanguage } from '@/translations/locale';
 import { getTailwindColor } from '@/utils/helpers';
 import CheckCircleIcon from '@heroicons/react/20/solid/CheckCircleIcon';
 import ExclamationTriangleIcon from '@heroicons/react/20/solid/ExclamationTriangleIcon';
@@ -8,6 +9,7 @@ import XCircleIcon from '@heroicons/react/20/solid/XCircleIcon';
 import type { Metadata } from 'next';
 import { ViewTransitions } from 'next-view-transitions';
 import { Inter } from 'next/font/google';
+import { cookies } from 'next/headers';
 import NextTopLoader from 'nextjs-toploader';
 import { PropsWithChildren } from 'react';
 import { Toaster } from 'sonner';
@@ -20,9 +22,12 @@ export const metadata: Metadata = {
 };
 
 export default async function RootLayout({ children }: Readonly<PropsWithChildren>) {
+	const cookieLanguage = (await cookies()).get(languageCookie)?.value;
+	const language: SupportedLanguage = isSupportedLanguage(cookieLanguage) ? cookieLanguage : 'en';
+
 	return (
 		<ViewTransitions>
-			<html lang='en'>
+			<html lang={language} dir='ltr'>
 				<body className={font.className}>
 					<TanstackQueryProvider>
 						<NextTopLoader color={getTailwindColor('primary')} />
