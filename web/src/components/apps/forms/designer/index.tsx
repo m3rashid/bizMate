@@ -16,12 +16,14 @@ import { closestCorners, DndContext, KeyboardSensor, PointerSensor, useSensor, u
 import { sortableKeyboardCoordinates } from '@dnd-kit/sortable';
 import FaceFrownIcon from '@heroicons/react/24/outline/FaceFrownIcon';
 import { useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 
 export type FormDesignerComponentProps = {
 	formId: string;
 	workspaceId: string;
 };
 export function FormDesignerComponent(props: FormDesignerComponentProps) {
+	const { t } = useTranslation();
 	const { hasPermission } = usePermission();
 	const { data: formRes, isPending } = useGetSingleFormById(props.workspaceId, props.formId);
 
@@ -34,7 +36,7 @@ export function FormDesignerComponent(props: FormDesignerComponentProps) {
 			<div className='flex h-full items-center justify-center'>
 				<div className='flex flex-col items-center'>
 					<FaceFrownIcon className='h-10 w-10 text-gray-500' />
-					<p className='text-gray-500'>Unable to fetch form data</p>
+					<p className='text-gray-500'>{t('Unable to fetch form data')}</p>
 				</div>
 			</div>
 		);

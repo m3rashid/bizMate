@@ -73,12 +73,12 @@ export function CreateWorkspace() {
 				</span>
 			</button>
 
-			<Modal title='Create new workspace' open={open} setOpen={() => setOpen(false)} className='md:max-w-xl'>
+			<Modal title={t('Create new workspace')} open={open} setOpen={() => setOpen(false)} className='md:max-w-xl'>
 				<form className='flex flex-col gap-4' onSubmit={handleSubmit}>
 					<div className='flex flex-col gap-4 p-4'>
-						<Input name='name' type='name' label='Name' placeholder='BizMate Hero' required />
-						<Input name='color' type='color' label='Color' defaultValue='#f48a8a' required />
-						<TextAreaInput name='description' label='Description' />
+						<Input name='name' type='name' label={t('Name')} placeholder={t('BizMate Hero')} required />
+						<Input name='color' type='color' label={t('Color')} defaultValue='#f48a8a' required />
+						<TextAreaInput name='description' label={t('Description')} />
 					</div>
 
 					<div className='flex items-center justify-between border-t border-borderColor p-2'>

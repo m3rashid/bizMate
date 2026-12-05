@@ -5,6 +5,7 @@ import { PreviewForm } from '@/components/apps/forms/designer/previewForm';
 import { Button } from '@/components/lib/button';
 import { PageNotFound } from '@/components/lib/notFound';
 import { PageContainer } from '@/components/pageContainer';
+import { TranslatedText } from '@/translations/translatedText';
 import { createDefaultMeta, isUuid } from '@/utils/helpers';
 import { NextjsPageProps } from '@/utils/types';
 import { dehydrate, HydrationBoundary } from '@tanstack/react-query';
@@ -25,11 +26,11 @@ export default async function FormPreview(props: NextjsPageProps<{ workspaceId: 
 				<div className='flex w-full min-w-80 max-w-[650px] justify-between'>
 					<Link href={`/app/${params.workspaceId}/forms`}>
 						<Button size='small' variant='simple'>
-							Back to Forms
+							<TranslatedText text='Back to Forms' />
 						</Button>
 					</Link>
 					<Link href={`/app/${params.workspaceId}/forms/${params.formId}/designer`}>
-						<Button size='small'>Go to Designer</Button>
+						<Button size='small'><TranslatedText text='Go to Designer' /></Button>
 					</Link>
 				</div>
 

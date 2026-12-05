@@ -28,7 +28,7 @@ export function AddEditModal(props: {
 		e.preventDefault();
 		const formData = Object.fromEntries(new FormData(e.target as HTMLFormElement).entries()) as any;
 		if (!formData.value) {
-			toast.error('Option Value missing');
+			toast.error(t('Option Value missing'));
 			return;
 		}
 		props.onSubmit(formData.value, props.editData);
@@ -37,13 +37,13 @@ export function AddEditModal(props: {
 	return (
 		<Modal open={props.open} setOpen={props.setOpen} title={!!props.editData ? t('Update option') : t('Add Option')}>
 			<form className='flex h-full flex-col gap-4 p-4' onSubmit={handleSubmit}>
-				<Input name='value' label='Value' required defaultValue={props.editData ?? ''} />
+				<Input name='value' label={t('Value')} required defaultValue={props.editData ?? ''} />
 
 				<div className='flex flex-grow-0 items-center justify-between pt-3'>
 					<Button variant='simple' type='reset'>
 						{t('Reset')}
 					</Button>
-					<Button type='submit' label={!!props.editData ? 'Update option' : 'Add Option'} />
+					<Button type='submit' label={t(!!props.editData ? 'Update option' : 'Add Option')} />
 				</div>
 			</form>
 		</Modal>
@@ -51,6 +51,7 @@ export function AddEditModal(props: {
 }
 
 function SingleOption(props: { option: string; onRemove: () => void; onEdit: () => void }) {
+	const { t } = useTranslation();
 	const [mouseOver, setMouseOver] = useState(false);
 	const { attributes, setNodeRef, listeners, transform, transition, isDragging } = useSortable({ id: props.option });
 
@@ -73,14 +74,14 @@ function SingleOption(props: { option: string; onRemove: () => void; onEdit: () 
 		>
 			{mouseOver ? (
 				<div className='absolute -right-0 -top-4 flex gap-1'>
-					<Tooltip label='Edit this option'>
+					<Tooltip label={t('Edit this option')}>
 						<PencilIcon
 							onClick={props.onEdit}
 							className='h-8 w-8 cursor-pointer rounded-full bg-disabledLight p-2 shadow-md hover:bg-primary hover:text-white'
 						/>
 					</Tooltip>
 
-					<Tooltip label='Remove this option' position='left'>
+					<Tooltip label={t('Remove this option')} position='left'>
 						<XMarkIcon
 							onClick={props.onRemove}
 							className='h-8 w-8 cursor-pointer rounded-full bg-disabledLight p-2 shadow-md hover:bg-danger hover:text-white'
@@ -116,21 +117,21 @@ export function SelectListInput(props: SelectListInputProps) {
 	const validateOptions = useCallback((opts: string[]) => {
 		if (opts.length !== 0) {
 			if (opts[opts.length - 1] === '') {
-				toast.error('Select option cannot have empty values');
+				toast.error(t('Select option cannot have empty values'));
 				return false;
 			}
 
 			const optionsValues = new Set();
 			for (let i = 0; i < opts.length; i++) optionsValues.add(opts[i]);
 			if (optionsValues.size !== opts.length) {
-				toast.error('Option values need to be unique');
+				toast.error(t('Option values need to be unique'));
 				return false;
 			}
 		}
 
 		return true;
 		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, []);
+	}, [t]);
 
 	function onRemove(option: string) {
 		setOptions((prev) => prev.filter((opt) => opt !== option));
@@ -191,7 +192,7 @@ export function SelectListInput(props: SelectListInputProps) {
 						size='small'
 						variant='simple'
 						LeftIcon={<PlusIcon className='h-4 w-4' />}
-						label='Add Option'
+						label={t('Add Option')}
 						onClick={(e) => {
 							e.stopPropagation();
 							e.preventDefault();

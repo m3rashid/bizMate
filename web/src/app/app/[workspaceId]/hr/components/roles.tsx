@@ -10,8 +10,10 @@ import { PERMISSION_READ, permissionLevelNumberToStringMap } from '@/utils/const
 import { Role } from '@/utils/types';
 import PencilSquareIcon from '@heroicons/react/24/outline/PencilSquareIcon';
 import { useRouter } from 'next/navigation';
+import { useTranslation } from 'react-i18next';
 
 function RoleCard({ workspaceId, ...role }: Role & { workspaceId: string; onEdit: () => void }) {
+	const { t } = useTranslation();
 	return (
 		<div className='relative h-min select-none rounded-lg p-2.5 shadow-lg ring-2 ring-gray-100 hover:ring-primary'>
 			<div>
@@ -22,12 +24,12 @@ function RoleCard({ workspaceId, ...role }: Role & { workspaceId: string; onEdit
 			<div className='mt-2 flex flex-wrap items-center gap-2'>
 				{role.permissions.map((perm, index) => (
 					<Chip className='bg-primaryLight text-gray-600' size='small' key={index}>
-						{perm.object_type} : {permissionLevelNumberToStringMap[perm.level]}
+						{t(perm.object_type)} : {t(permissionLevelNumberToStringMap[perm.level])}
 					</Chip>
 				))}
 			</div>
 			<div className='absolute right-1 top-1'>
-				<Tooltip label='Edit role' position='left'>
+				<Tooltip label={t('Edit role')} position='left'>
 					<PencilSquareIcon className='h-8 w-8 rounded-md p-1.5 text-disabled hover:bg-primaryLight' onClick={role.onEdit} />
 				</Tooltip>
 			</div>
@@ -36,19 +38,20 @@ function RoleCard({ workspaceId, ...role }: Role & { workspaceId: string; onEdit
 }
 
 export function Roles(props: { workspaceId: string }) {
+	const { t } = useTranslation();
 	const router = useRouter();
 	const { hasPermission } = usePermission();
 
 	if (!hasPermission('role', PERMISSION_READ)) return <UnAuthorizedPage />;
 	return (
 		<CardList<Role>
-			title='Roles'
+			title={t('Roles')}
 			paginateUrl={`/${props.workspaceId}/permissions/roles/all`}
 			queryKeys={[queryKeys.roles]}
 			workspaceId={props.workspaceId}
 			defaultEmptyStateName='roles'
 			addButtonLink={`/app/${props.workspaceId}/hr/add-role`}
-			description='Manage all roles'
+			description={t('Manage all roles')}
 			cardRenderer={(role) => (
 				<RoleCard workspaceId={props.workspaceId} onEdit={() => router.push(`/app/${props.workspaceId}/hr/edit-role/${role.id}`)} {...role} />
 			)}

@@ -1,4 +1,7 @@
+'use client';
+
 import { HomeBackgroundWithSvg } from '@/components/home/homeBgSvg';
+import { useTranslation } from 'react-i18next';
 
 const imgClassName = 'aspect-[2/3] w-full rounded-xl bg-gray-900/5 object-cover shadow-lg';
 const imgBottomDivClassName = 'pointer-events-none absolute inset-0 rounded-xl ring-1 ring-inset ring-gray-900/10';
@@ -12,15 +15,17 @@ const imagesGrid = [
 ];
 
 export function HeroSection() {
+	const { t } = useTranslation();
 	return (
 		<HomeBackgroundWithSvg>
 			<div className='mx-auto max-h-[120vh] max-w-7xl px-6 pb-32 pt-16 sm:h-[calc(100vh-48px)] sm:pt-6 lg:px-8'>
 				<div className='mx-auto max-w-2xl gap-x-14 lg:mx-0 lg:flex lg:max-w-none lg:items-center'>
 					<div className='w-full max-w-xl lg:shrink-0 xl:max-w-2xl'>
-						<h1 className='text-4xl font-bold tracking-tight text-gray-900 sm:text-6xl'>We&apos;re changing the way people manage business</h1>
+						<h1 className='text-4xl font-bold tracking-tight text-gray-900 sm:text-6xl'>{t("We're changing the way people manage business")}</h1>
 						<p className='relative mt-6 text-lg leading-8 text-gray-600 sm:max-w-md lg:max-w-none'>
-							Managing a business is hard. Bizmate makes it easy. From project management, teams management, forms and surveys, to analytics, and much
-							more. We&apos;ve got you covered.
+							{t(
+								"Managing a business is hard. Bizmate makes it easy. From project management, teams management, forms and surveys, to analytics, and much more. We've got you covered."
+							)}
 						</p>
 					</div>
 
@@ -28,31 +33,31 @@ export function HeroSection() {
 						<div className='ml-auto w-44 flex-none space-y-8 pt-32 sm:ml-0 sm:pt-80 lg:order-last lg:pt-36 xl:order-none xl:pt-80'>
 							<div className='relative'>
 								{/* eslint-disable-next-line @next/next/no-img-element */}
-								<img alt='Random people image' src={imagesGrid[0]} className={imgClassName} />
+								<img alt={t('Random people image')} src={imagesGrid[0]} className={imgClassName} />
 								<div className={imgBottomDivClassName} />
 							</div>
 						</div>
 						<div className='mr-auto w-44 flex-none space-y-8 sm:mr-0 sm:pt-52 lg:pt-36'>
 							<div className='relative'>
 								{/* eslint-disable-next-line @next/next/no-img-element */}
-								<img alt='Random people image' src={imagesGrid[1]} className={imgClassName} />
+								<img alt={t('Random people image')} src={imagesGrid[1]} className={imgClassName} />
 								<div className={imgBottomDivClassName} />
 							</div>
 							<div className='relative'>
 								{/* eslint-disable-next-line @next/next/no-img-element */}
-								<img alt='Random people image' src={imagesGrid[2]} className={imgClassName} />
+								<img alt={t('Random people image')} src={imagesGrid[2]} className={imgClassName} />
 								<div className={imgBottomDivClassName} />
 							</div>
 						</div>
 						<div className='w-44 flex-none space-y-8 pt-32 sm:pt-0'>
 							<div className='relative'>
 								{/* eslint-disable-next-line @next/next/no-img-element */}
-								<img alt='Random people image' src={imagesGrid[3]} className={imgClassName} />
+								<img alt={t('Random people image')} src={imagesGrid[3]} className={imgClassName} />
 								<div className={imgBottomDivClassName} />
 							</div>
 							<div className='relative'>
 								{/* eslint-disable-next-line @next/next/no-img-element */}
-								<img alt='Random people image' src={imagesGrid[4]} className={imgClassName} />
+								<img alt={t('Random people image')} src={imagesGrid[4]} className={imgClassName} />
 								<div className={imgBottomDivClassName} />
 							</div>
 						</div>

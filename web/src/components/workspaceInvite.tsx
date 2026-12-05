@@ -18,6 +18,7 @@ import { WorkspaceInvite } from '@/utils/types';
 import UserPlusIcon from '@heroicons/react/24/outline/UserPlusIcon';
 import { useParams } from 'next/navigation';
 import { FormEvent, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 
 export type WorkspaceInviteItemProps = WorkspaceInvite & { currentUserId: string; currentWorkspaceId?: string; inviteToken?: string };
@@ -36,6 +37,7 @@ function getInviteIdFromToken(token?: string) {
 }
 
 export function WorkspaceInviteItem(invite: WorkspaceInviteItemProps) {
+	const { t } = useTranslation();
 	const { hasPermission } = usePermission();
 	const { mutate: acceptOrReject, isPending: acceptOrRejectPending } = useRespondToWorkspaceInviteMutation();
 	const { mutate: revokeInvite, isPending: revokeInvitePending } = useRevokeWorkspaceInviteMutation(invite.currentWorkspaceId);
@@ -45,7 +47,7 @@ export function WorkspaceInviteItem(invite: WorkspaceInviteItemProps) {
 			<div className='mb-2 p-2.5 text-sm font-semibold'>
 				{invite.workspace_name}
 				{invite.inviteToken ? null : (
-					<p className='mt-1 text-xs font-normal text-gray-500'>Open the invitation link we emailed to {invite.email} to verify your email.</p>
+					<p className='mt-1 text-xs font-normal text-gray-500'>{t('Open the invitation link we emailed to {{email}} to verify your email.', { email: invite.email })}</p>
 				)}
 			</div>
 			<div className='flex w-full items-center rounded-lg'>
@@ -55,16 +57,16 @@ export function WorkspaceInviteItem(invite: WorkspaceInviteItemProps) {
 						className='flex-grow cursor-pointer rounded-bl-lg border-r-2 border-gray-200 p-2.5 text-center hover:bg-gray-200'
 						onClick={() => acceptOrReject({ inviteId: invite.invite_id, accepted: true, token: invite.inviteToken })}
 					>
-						Accept
+						{t('Accept')}
 					</button>
 				) : (
 					<button
 						type='button'
 						disabled
-						title='Open the invitation link we emailed you to verify your email address'
+						title={t('Open the invitation link we emailed you to verify your email address')}
 						className='flex-grow cursor-not-allowed rounded-bl-lg border-r-2 border-gray-200 p-2.5 text-center text-gray-500'
 					>
-						Verify your email
+						{t('Verify your email')}
 					</button>
 				)}
 				<button
@@ -75,7 +77,7 @@ export function WorkspaceInviteItem(invite: WorkspaceInviteItemProps) {
 						invite.currentWorkspaceId && invite.created_by_id === invite.currentUserId ? '' : 'rounded-br-lg'
 					)}
 				>
-					Reject
+					{t('Reject')}
 				</button>
 
 				{hasPermission('workspace_invite', PERMISSION_DELETE) ? (
@@ -84,7 +86,7 @@ export function WorkspaceInviteItem(invite: WorkspaceInviteItemProps) {
 						onClick={() => revokeInvite({ inviteId: invite.invite_id })}
 						className='flex-grow cursor-pointer rounded-br-lg border-l-2 border-gray-200 p-2.5 text-center hover:bg-gray-200'
 					>
-						Revoke
+						{t('Revoke')}
 					</button>
 				) : null}
 			</div>
@@ -93,6 +95,7 @@ export function WorkspaceInviteItem(invite: WorkspaceInviteItemProps) {
 }
 
 export function WorkspaceInvites(props: { currentUserId: string; inviteToken?: string }) {
+	const { t } = useTranslation();
 	const params = useParams();
 	const { data: workspaceInvites } = useGetWorkspaceInviteListQuery();
 	const verifiedInviteId = getInviteIdFromToken(props.inviteToken);
@@ -102,7 +105,7 @@ export function WorkspaceInvites(props: { currentUserId: string; inviteToken?: s
 		return (
 			<div className='w-full flex-grow cursor-not-allowed rounded-lg border-2 border-dashed border-gray-300 p-12 text-center sm:min-w-80 md:max-w-lg'>
 				<UserPlusIcon className='mx-auto h-8 w-8 text-gray-400' />
-				<span className='mt-2 block text-sm font-semibold text-gray-900'>No pending invites</span>
+				<span className='mt-2 block text-sm font-semibold text-gray-900'>{t('No pending invites')}</span>
 			</div>
 		);
 	}
@@ -110,8 +113,8 @@ export function WorkspaceInvites(props: { currentUserId: string; inviteToken?: s
 	return (
 		<div className='min-w-72 flex-grow md:max-w-lg'>
 			<div className='flex items-center justify-between'>
-				<h2 className='mb-4 font-semibold'>Your invites</h2>
-				<Tooltip label='Users' />
+				<h2 className='mb-4 font-semibold'>{t('Your invites')}</h2>
+				<Tooltip label={t('Users')} />
 			</div>
 
 			{workspaceInvites.data.map((invite) => (
@@ -128,6 +131,7 @@ export function WorkspaceInvites(props: { currentUserId: string; inviteToken?: s
 }
 
 export function SendWorkspaceInvite() {
+	const { t } = useTranslation();
 	const params = useParams();
 	const formRef = useRef<HTMLFormElement>(null);
 	const { hasPermission } = usePermission();
@@ -138,7 +142,7 @@ export function SendWorkspaceInvite() {
 		e.stopPropagation();
 		const formData = Object.fromEntries(new FormData(e.currentTarget).entries());
 		if (!formData.email) {
-			toast.error('Email is required');
+			toast.error(t('Email is required'));
 			return;
 		}
 		sendWorkspaceInvite({ email: formData.email as string });
@@ -148,14 +152,14 @@ export function SendWorkspaceInvite() {
 	if (!params.workspaceId) return null;
 	return (
 		<div className='w-full flex-grow md:max-w-md'>
-			<h2 className='my-4 font-semibold'>Invite user to your workspace</h2>
-			<p className='mb-4 text-sm text-gray-500'>Invitees join with the Member role (read access). You can change their role later in HR.</p>
+			<h2 className='my-4 font-semibold'>{t('Invite user to your workspace')}</h2>
+			<p className='mb-4 text-sm text-gray-500'>{t('Invitees join with the Member role (read access). You can change their role later in HR.')}</p>
 			<form className='flex flex-col items-end justify-center gap-4 sm:max-w-xl lg:flex-row' onSubmit={onSubmit} ref={formRef}>
-				<Input name='email' type='email' label='Invitee Email' placeholder='rashid@bizmate.com' required className='w-full flex-grow' />
+				<Input name='email' type='email' label={t('Invitee Email')} placeholder='rashid@bizmate.com' required className='w-full flex-grow' />
 				<Button
 					type='submit'
 					className='h-[35px] w-44'
-					label='Send Invite'
+					label={t('Send Invite')}
 					disabled={isPending}
 					{...(isPending ? { RightIcon: <PingLoader /> } : {})}
 				/>

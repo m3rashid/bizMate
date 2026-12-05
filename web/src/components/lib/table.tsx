@@ -94,14 +94,14 @@ export function Table<T extends DbRow>(props: TableProps<T>) {
 					props.defaultEmptyStateName ? (
 						<div className='flex h-72 flex-col items-center justify-center gap-4 rounded-md border-2 border-gray-200'>
 							<div className='text-center'>
-								<h3 className='text-lg font-semibold text-gray-800'>{`${t('No')} ${props.defaultEmptyStateName} ${t('found')}`}</h3>
+								<h3 className='text-lg font-semibold text-gray-800'>{`${t('No')} ${t(props.defaultEmptyStateName)} ${t('found')}`}</h3>
 								<p className='text-sm text-gray-500'>{t('Get started by creating one')}</p>
 							</div>
 							{props.addButtonLink ? (
 								<Button
 									LeftIcon={<PlusIcon className='h-5 w-5' />}
 									onClick={() => router.push(props.addButtonLink || '')}
-									label={`${t('Create')} ${props.title || props.defaultEmptyStateName}`}
+									label={`${t('Create')} ${props.title || t(props.defaultEmptyStateName || '')}`}
 									{...props.addButtonProps}
 								/>
 							) : null}

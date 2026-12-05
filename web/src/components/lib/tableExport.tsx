@@ -55,7 +55,7 @@ export function TableExport(props: TableExportProps) {
 				{t('Export')}
 			</Button>
 
-			<Modal title='Export Data' open={open} setOpen={() => () => setOpen(false)}>
+			<Modal title={t('Export Data')} open={open} setOpen={() => () => setOpen(false)}>
 				{isPending ? (
 					<PageLoader />
 				) : !result || result.data.fields.length === 0 ? (
@@ -65,7 +65,7 @@ export function TableExport(props: TableExportProps) {
 				) : (
 					<form className='flex w-full flex-col gap-4' onSubmit={handleSubmit}>
 						<div className='px-4'>
-							<SingleSelectInput name='format' label='Export format' options={selectOptions} />
+							<SingleSelectInput name='format' label={t('Export format')} options={selectOptions} />
 						</div>
 
 						<label className='block px-4 text-sm font-medium leading-6 text-gray-900'>{t('Select Columns to include')}</label>

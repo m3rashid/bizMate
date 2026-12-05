@@ -5,6 +5,7 @@ import { getQueryClientForServer } from '@/api/config';
 import { prefetchWorkspaceInviteList, prefetchWorkspacesList } from '@/api/workspaces/server';
 import { PageContainer } from '@/components/pageContainer';
 import { WorkspaceInvites } from '@/components/workspaceInvite';
+import { TranslatedText } from '@/translations/translatedText';
 import { createDefaultMeta } from '@/utils/helpers';
 import { NextjsPageProps } from '@/utils/types';
 import { dehydrate, HydrationBoundary } from '@tanstack/react-query';
@@ -25,7 +26,9 @@ export default async function ChooseWorkspace(props: NextjsPageProps<{}, { invit
 	return (
 		<HydrationBoundary state={dehydrate(queryClient)}>
 			<PageContainer>
-				<h2 className='mb-8 text-2xl font-bold'>Choose Workspace</h2>
+				<h2 className='mb-8 text-2xl font-bold'>
+					<TranslatedText text='Choose Workspace' />
+				</h2>
 				<div className='flex flex-col justify-between gap-8 md:flex-row'>
 					<div className='flex flex-wrap items-center gap-4'>
 						<WorkspaceList />

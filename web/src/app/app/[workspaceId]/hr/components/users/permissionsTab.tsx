@@ -19,8 +19,10 @@ import { isUuid } from '@/utils/helpers';
 import { PermissionLevel, RolePermission } from '@/utils/types';
 import { FormEvent } from 'react';
 import { toast } from 'sonner';
+import { useTranslation } from 'react-i18next';
 
 export function UserBarePermissions(props: { userId: string; workspaceId: string }) {
+	const { t } = useTranslation();
 	const { hasPermission } = usePermission();
 	const { data } = useGetUserBarePermissions(props.workspaceId, props.userId);
 	const { mutate: addBarePermissionToUser } = useAddBarePermissionToUserMutation(props.workspaceId, props.userId);
@@ -36,7 +38,7 @@ export function UserBarePermissions(props: { userId: string; workspaceId: string
 
 	function hanldeRevokePermission(permission: RolePermission) {
 		if (!hasPermission('permission', PERMISSION_DELETE)) {
-			toast.error('You do not have permission to revoke this permission');
+			toast.error(t('You do not have permission to revoke this permission'));
 			return;
 		}
 
@@ -51,13 +53,13 @@ export function UserBarePermissions(props: { userId: string; workspaceId: string
 		e.preventDefault();
 
 		if (!hasPermission('permission', PERMISSION_CREATE)) {
-			toast.error('You do not have permission to assign new permission');
+			toast.error(t('You do not have permission to assign new permission'));
 			return;
 		}
 
 		const formData = Object.fromEntries(new FormData(e.target as HTMLFormElement).entries()) as any;
 		if (!formData.object_type || !formData.level) {
-			toast.error('Please fill all required fields');
+			toast.error(t('Please fill all required fields'));
 			return;
 		}
 
@@ -69,16 +71,16 @@ export function UserBarePermissions(props: { userId: string; workspaceId: string
 	}
 
 	const tableColumns: SimpleTableColumn<any>[] = [
-		{ dataKey: 'object_type', title: 'Object Type' },
+		{ dataKey: 'object_type', title: t('Object Type') },
 		{
 			dataKey: 'level',
-			title: 'Status',
-			render: ({ row }) => <p>{permissionLevelNumberToStringMap[row.level as PermissionLevel] || '0'}</p>,
+			title: t('Status'),
+			render: ({ row }) => <p>{t(permissionLevelNumberToStringMap[row.level as PermissionLevel] || '0')}</p>,
 		},
 		{
 			dataKey: 'object_id',
-			title: 'Object ID',
-			render: ({ row }) => <p>{row.object_id === nilUuid ? 'N/A' : row.object_id}</p>,
+			title: t('Object ID'),
+			render: ({ row }) => <p>{row.object_id === nilUuid ? t('N/A') : row.object_id}</p>,
 		},
 		{
 			dataKey: 'id',
@@ -86,7 +88,7 @@ export function UserBarePermissions(props: { userId: string; workspaceId: string
 			render: ({ row }) => (
 				<div className='flex items-center gap-4'>
 					<Button size='small' disabled={row.object_type === 'workspace' && row.level === 64} onClick={() => hanldeRevokePermission(row)}>
-						Revoke
+						{t('Revoke')}
 					</Button>
 				</div>
 			),
@@ -95,35 +97,35 @@ export function UserBarePermissions(props: { userId: string; workspaceId: string
 
 	return (
 		<>
-			<h2 className='px-4 font-semibold'>Assign new permission</h2>
+			<h2 className='px-4 font-semibold'>{t('Assign new permission')}</h2>
 			<form
 				className='flex h-full w-full flex-col items-stretch justify-center gap-4 p-4 pt-2 sm:flex-row sm:items-end sm:justify-end'
 				onSubmit={handleAddBarePermission}
 			>
-				<SingleSelectInput required name='object_type' label='Object Type' className='flex-grow' options={permissionObjectTypes as any} />
+				<SingleSelectInput required name='object_type' label={t('Object Type')} className='flex-grow' options={permissionObjectTypes.map((value) => ({ label: t(value), value }))} />
 
 				<SingleSelectInput
 					required
 					name='level'
-					label='Permission Level'
+					label={t('Permission Level')}
 					className='max-w-40 flex-grow'
-					options={Object.keys(permissionLevelStringToNumberMap)}
+					options={Object.keys(permissionLevelStringToNumberMap).map((value) => ({ label: t(value), value }))}
 				/>
 
-				<Input name='object_id' label='Object ID' rootClassName='max-w-48' />
+				<Input name='object_id' label={t('Object ID')} rootClassName='max-w-48' />
 
 				<Button className='max-w-32 flex-grow' size='small' type='submit'>
-					Save
+					{t('Save')}
 				</Button>
 			</form>
 
-			<h2 className='mb-2 mt-4 px-4 font-semibold'>Existing bare permissions</h2>
+			<h2 className='mb-2 mt-4 px-4 font-semibold'>{t('Existing bare permissions')}</h2>
 			<SimpleTable<any>
 				columns={tableColumns}
 				data={data.data || []}
 				emptyState={
 					<div className='flex h-full items-center justify-center'>
-						<h3 className='my-10'>No existing bare permissions found</h3>
+						<h3 className='my-10'>{t('No existing bare permissions found')}</h3>
 					</div>
 				}
 			/>

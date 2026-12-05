@@ -6,11 +6,12 @@ import { generateRandomString } from '@/utils/helpers';
 import { DragEndEvent, UniqueIdentifier } from '@dnd-kit/core';
 import { arrayMove } from '@dnd-kit/sortable';
 import { createContext, Dispatch, PropsWithChildren, SetStateAction, useContext, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 
 const propsNodeNotSelected: Props = {
-	cancelText: [true, 'Text on cancel button', 'string'],
-	submitText: [true, 'Text on submit button', 'string'],
+	cancelText: [true, 'Text on the cancel button', 'string'],
+	submitText: [true, 'Text on the submit button', 'string'],
 };
 
 export type FormDesignerType = 'header' | 'body';
@@ -55,6 +56,7 @@ export function FormDesignerProvider(props: PropsWithChildren) {
 }
 
 export function useFormDesigner() {
+	const { t } = useTranslation();
 	const context = useContext(FormDesignerContext);
 	if (!context) throw new Error('useFormDesigner must be used within FormDesignerProvider');
 	const { formBody, viewType, selectedNode, rootProps } = context.state;
@@ -109,7 +111,7 @@ export function useFormDesigner() {
 	}
 
 	function updateNode(nodeKey: string, props: Props) {
-		toast.success('Updated Element');
+		toast.success(t('Updated Element'));
 		setFormDesigner((prev) => ({ ...prev, formBody: prev.formBody.map((node) => ({ ...node, props: node.id === nodeKey ? props : node.props })) }));
 	}
 

@@ -6,6 +6,7 @@ import { Listbox, ListboxButton, ListboxOptions, Transition } from '@headlessui/
 import { CalendarDaysIcon, ChevronLeftIcon, ChevronRightIcon } from '@heroicons/react/24/outline';
 import { addMonths, format, startOfMonth, endOfMonth, eachDayOfInterval, startOfWeek, endOfWeek, isSameMonth, isToday, isSameDay } from 'date-fns';
 import React, { Fragment, useEffect, useReducer } from 'react';
+import { useTranslation } from 'react-i18next';
 
 export const daysOfWeek = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
 export const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -113,6 +114,7 @@ export type DatePickerProps = {
 };
 
 export const DatePicker = (props: DatePickerProps) => {
+	const { t } = useTranslation();
 	const { onDateChange } = props;
 	const [state, dispatch] = useReducer(datePickerReducer, {
 		currentMonth: props.defaultValue || new Date(),
@@ -195,7 +197,7 @@ export const DatePicker = (props: DatePickerProps) => {
 
 											<div className='mx-2 flex items-center justify-center gap-1'>
 												<SingleSelectInput
-													options={months}
+													options={months.map((month) => ({ label: t(month), value: month }))}
 													value={state.currentMonthValue}
 													buttonClassName='min-h-6 py-0.5'
 													onChange={(newMonth) => dispatch({ type: 'CHANGE_MONTH', month: newMonth })}
@@ -223,7 +225,7 @@ export const DatePicker = (props: DatePickerProps) => {
 										<div className='grid grid-cols-7 text-center text-gray-400'>
 											{daysOfWeek.map((day) => (
 												<div key={day} className='py-2'>
-													{day}
+													{t(day)}
 												</div>
 											))}
 										</div>

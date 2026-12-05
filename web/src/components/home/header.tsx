@@ -5,6 +5,7 @@ import { Logout } from '@/components/home/logout';
 // import { Search } from '@/components/home/search';
 import { BrandLogo } from '@/components/lib/brandLogo';
 import { PopoverMenu } from '@/components/lib/popoverMenu';
+import { TranslatedText } from '@/translations/translatedText';
 import { Link } from 'next-view-transitions';
 
 export async function Header(props: { workspaceId?: string }) {
@@ -28,16 +29,26 @@ export async function Header(props: { workspaceId?: string }) {
 				{!!props.workspaceId && !!user ? (
 					<>
 						{/* <Search /> */}
-						<PopoverMenu position='left' trigger='Actions' popoverPanelClassName='min-w-56 p-2'>
+						<PopoverMenu position='left' trigger={<TranslatedText text='Actions' />} popoverPanelClassName='min-w-56 p-2'>
 							<div className='cursor-not-allowed p-2 text-disabled'>{user.email}</div>
 							<Logout handleClick={logout} />
 							<Link href='/app' className='m-0 block cursor-pointer rounded-lg px-2 py-1 hover:bg-gray-100 hover:font-semibold'>
-								Change Workspace
+								<TranslatedText text='Change Workspace' />
 							</Link>
 						</PopoverMenu>
 					</>
 				) : (
-					<div className='flex gap-2'>{user && user.userId ? <Link href='/app'>Goto App</Link> : <Link href='/auth/login'>Login</Link>}</div>
+					<div className='flex gap-2'>
+						{user && user.userId ? (
+							<Link href='/app'>
+								<TranslatedText text='Goto App' />
+							</Link>
+						) : (
+							<Link href='/auth/login'>
+								<TranslatedText text='Login' />
+							</Link>
+						)}
+					</div>
 				)}
 			</div>
 		</div>
