@@ -77,8 +77,8 @@ export function ResetPasswordForm(props: { token?: string }) {
 							label='New password'
 							placeholder='Shhh...'
 							minLength={8}
-							maxLength={20}
-							descriptionText='Use 8 to 20 characters.'
+							maxLength={72}
+							descriptionText='Use 8 to 72 characters.'
 							required
 						/>
 						<Input
@@ -87,7 +87,7 @@ export function ResetPasswordForm(props: { token?: string }) {
 							label='Confirm new password'
 							placeholder='Shhh...'
 							minLength={8}
-							maxLength={20}
+							maxLength={72}
 							errorText={confirmError}
 							required
 						/>

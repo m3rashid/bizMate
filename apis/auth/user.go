@@ -162,6 +162,13 @@ func credentialsRegister(ctx *fiber.Ctx) error {
 
 	reqBody.Email = normalizeEmail(reqBody.Email)
 
+	if passwordExceedsBcryptLimit(reqBody.Password) {
+		return fiber.NewError(
+			fiber.StatusBadRequest,
+			i18n.ToLocalString(ctx, "Password must be at most 72 characters"),
+		)
+	}
+
 	password, err := hashPassword(reqBody.Password)
 	if err != nil {
 		go utils.LogError(
@@ -219,6 +226,12 @@ func credentialsRegister(ctx *fiber.Ctx) error {
 			repository.UserObjectType,
 			repository.LogData{"error": err.Error()},
 		)
+		if isUniqueViolation(err) {
+			return fiber.NewError(
+				fiber.StatusConflict,
+				i18n.ToLocalString(ctx, "An account with this email already exists. Log in instead."),
+			)
+		}
 		return fiber.NewError(
 			fiber.StatusInternalServerError,
 			i18n.ToLocalString(ctx, "User account creation failed"),

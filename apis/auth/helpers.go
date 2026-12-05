@@ -3,11 +3,13 @@ package auth
 import (
 	"bizMate/repository"
 	"bizMate/utils"
+	"errors"
 	"fmt"
 	"strings"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 	"golang.org/x/crypto/bcrypt"
 )
@@ -30,13 +32,25 @@ func normalizeEmail(email string) string {
 	return strings.ToLower(strings.TrimSpace(email))
 }
 
+// bcrypt only reads the first 72 bytes and errors beyond them. The validator's
+// max tag counts characters, so multi-byte passwords need this byte check too.
+func passwordExceedsBcryptLimit(password string) bool {
+	return len(password) > 72
+}
+
+// isUniqueViolation reports a Postgres unique constraint violation (23505).
+func isUniqueViolation(err error) bool {
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && pgErr.Code == "23505"
+}
+
 const remove_user_from_workspace = "remove_user_from_workspace"
 
 type redisterBodyReq struct {
 	Name     string `json:"name" validate:"required,min=3,max=50"`
 	Email    string `json:"email" validate:"required,email,min=5,max=50"`
 	Phone    string `json:"phone,omitempty"`
-	Password string `json:"password" validate:"required,min=8,max=20"`
+	Password string `json:"password" validate:"required,min=8,max=72"`
 }
 
 type loginBodyReq struct {
@@ -50,7 +64,7 @@ type forgotPasswordReq struct {
 
 type resetPasswordReq struct {
 	Token    string `json:"token"`
-	Password string `json:"password" validate:"required,min=8,max=20"`
+	Password string `json:"password" validate:"required,min=8,max=72"`
 }
 
 type createWorkspaceReq struct {

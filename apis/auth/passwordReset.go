@@ -83,6 +83,13 @@ func resetPassword(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
 
+	if passwordExceedsBcryptLimit(reqBody.Password) {
+		return fiber.NewError(
+			fiber.StatusBadRequest,
+			i18n.ToLocalString(ctx, "Password must be at most 72 characters"),
+		)
+	}
+
 	claims, err := parsePasswordResetToken(reqBody.Token)
 	if err != nil {
 		return sendInvalidPasswordResetLink(ctx)
