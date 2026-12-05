@@ -38,6 +38,9 @@ describe('translations', () => {
 		expect(hindi['Form title']).not.toBe(english['Form title']);
 		expect(hindi['Choose Workspace']).not.toBe(english['Choose Workspace']);
 		expect(hindi['No pending invites']).not.toBe(english['No pending invites']);
+		expect(hindi['Show password']).toBe('पासवर्ड दिखाएं');
+		expect(hindi['Hide password']).toBe('पासवर्ड छिपाएं');
+		expect(hindi['Brand Logo']).toBe('ब्रांड लोगो');
 	});
 });
 

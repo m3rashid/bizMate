@@ -4,6 +4,7 @@ import { cn } from '@/utils/helpers';
 import EyeOpen from '@heroicons/react/20/solid/EyeIcon';
 import EyeClosed from '@heroicons/react/20/solid/EyeSlashIcon';
 import { ChangeEvent, FC, InputHTMLAttributes, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 export type InputProps = InputHTMLAttributes<HTMLInputElement> & {
 	label?: string;
@@ -17,6 +18,7 @@ export type InputProps = InputHTMLAttributes<HTMLInputElement> & {
 
 export function Input({ label, Icon, errorText, labelClassName, descriptionText, rootClassName, ...props }: InputProps) {
 	const [inputType, setInputType] = useState(props.type);
+	const { t } = useTranslation();
 
 	return (
 		<div className={cn('w-full', rootClassName)}>
@@ -53,7 +55,7 @@ export function Input({ label, Icon, errorText, labelClassName, descriptionText,
 					<button
 						type='button'
 						onClick={() => setInputType((prev) => (prev === 'password' ? 'text' : 'password'))}
-						aria-label={inputType === 'password' ? 'Show password' : 'Hide password'}
+						aria-label={inputType === 'password' ? t('Show password') : t('Hide password')}
 						className='absolute inset-y-0 right-0 flex cursor-pointer items-center pr-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary'
 					>
 						{inputType === 'password' ? (
