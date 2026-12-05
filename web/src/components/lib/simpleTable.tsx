@@ -7,6 +7,7 @@ import { DbRow } from '@/utils/types';
 import PlusIcon from '@heroicons/react/24/outline/PlusIcon';
 import { useTransitionRouter } from 'next-view-transitions';
 import { FC, ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 
 export type SimpleTableColumn<T> = {
 	title: string;
@@ -37,6 +38,7 @@ export type SimpleTableProps<T> = {
 
 export function SimpleTable<T extends DbRow>(props: SimpleTableProps<T>) {
 	const router = useTransitionRouter();
+	const { t } = useTranslation();
 
 	return (
 		<div className={cn('w-full', props.rootClassName)}>
@@ -68,7 +70,7 @@ export function SimpleTable<T extends DbRow>(props: SimpleTableProps<T>) {
 						<div className='flex h-72 flex-col items-center justify-center gap-4 rounded-md border-2 border-gray-200'>
 							<div className='text-center'>
 								<h3 className='text-lg font-semibold text-gray-800'>{`No ${props.defaultEmptyStateName} found`}</h3>
-								<p className='text-sm text-gray-500'>{`Get started by creating a new ${props.defaultEmptyStateName}`}</p>
+								<p className='text-sm text-gray-500'>{t('Get started by creating one')}</p>
 							</div>
 							{props.addButtonLink ? (
 								<Button

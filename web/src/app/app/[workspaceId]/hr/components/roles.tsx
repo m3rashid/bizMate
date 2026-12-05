@@ -1,7 +1,6 @@
 'use client';
 
 import { queryKeys } from '@/api/queryKeys';
-import { Button } from '@/components/lib/button';
 import { CardList } from '@/components/lib/cardList';
 import { Chip } from '@/components/lib/chip';
 import { UnAuthorizedPage } from '@/components/lib/notFound';
@@ -10,7 +9,6 @@ import { usePermission } from '@/hooks/permission';
 import { PERMISSION_READ, permissionLevelNumberToStringMap } from '@/utils/constants';
 import { Role } from '@/utils/types';
 import PencilSquareIcon from '@heroicons/react/24/outline/PencilSquareIcon';
-import PlusIcon from '@heroicons/react/24/outline/PlusIcon';
 import { useRouter } from 'next/navigation';
 
 function RoleCard({ workspaceId, ...role }: Role & { workspaceId: string; onEdit: () => void }) {
@@ -49,11 +47,7 @@ export function Roles(props: { workspaceId: string }) {
 			queryKeys={[queryKeys.roles]}
 			workspaceId={props.workspaceId}
 			defaultEmptyStateName='roles'
-			otherActions={
-				<Button size='small' onClick={() => router.push(`/app/${props.workspaceId}/hr/add-role`)} LeftIcon={<PlusIcon className='h-4 w-4' />}>
-					New Role
-				</Button>
-			}
+			addButtonLink={`/app/${props.workspaceId}/hr/add-role`}
 			description='Manage all roles'
 			cardRenderer={(role) => (
 				<RoleCard workspaceId={props.workspaceId} onEdit={() => router.push(`/app/${props.workspaceId}/hr/edit-role/${role.id}`)} {...role} />

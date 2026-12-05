@@ -7,10 +7,12 @@ import { usePermission } from '@/hooks/permission';
 import { PERMISSION_CREATE, PERMISSION_UPDATE } from '@/utils/constants';
 import { cn } from '@/utils/helpers';
 import { Role } from '@/utils/types';
+import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 
 export function UserRoles(props: { userId: string; workspaceId: string }) {
 	const { hasPermission } = usePermission();
+	const router = useRouter();
 	const { data: allRoles } = useGetAllRolesQuery(props.workspaceId);
 	const { data: userRoles } = useGetUserRolesQuery(props.workspaceId, props.userId);
 	const { mutate: addUserToRole } = useAssignRoleToUserMutation(props.workspaceId, props.userId);
@@ -20,6 +22,20 @@ export function UserRoles(props: { userId: string; workspaceId: string }) {
 		return (
 			<div className='flex h-40 items-center justify-center'>
 				<PingLoader className='h-12 w-12 border-8' />
+			</div>
+		);
+	}
+
+	if ((allRoles.data.docs || []).length === 0) {
+		return (
+			<div className='flex h-52 flex-col items-center justify-center gap-4 px-2 pb-2 sm:px-4 sm:pb-4'>
+				<div className='text-center'>
+					<h3 className='text-lg font-semibold text-gray-800'>No roles yet</h3>
+					<p className='text-sm text-gray-500'>Roles grant workspace access, so create one to get started.</p>
+				</div>
+				{hasPermission('role', PERMISSION_CREATE) ? (
+					<Button onClick={() => router.push(`/app/${props.workspaceId}/hr/add-role`)}>Create role</Button>
+				) : null}
 			</div>
 		);
 	}

@@ -91,7 +91,7 @@ export function CardList<T extends DbRow>(props: CardListProps<T>) {
 					<div className='flex h-72 flex-col items-center justify-center gap-4 rounded-md border-2 border-gray-200'>
 						<div className='text-center'>
 							<h3 className='text-lg font-semibold text-gray-800'>{`${t('No')} ${props.defaultEmptyStateName} ${t('found')}`}</h3>
-							<p className='text-sm text-gray-500'>{`${t('Get started by creating a new')} ${props.defaultEmptyStateName}`}</p>
+							<p className='text-sm text-gray-500'>{t('Get started by creating one')}</p>
 						</div>
 						{props.addButtonLink ? (
 							<Button
