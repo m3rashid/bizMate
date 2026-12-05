@@ -4,6 +4,7 @@ export const footerLinks = [
 	{ name: 'Home', href: '/' },
 	{ name: 'About', href: '/about' },
 	{ name: 'Changelogs', href: '/changelogs' },
+	{ name: 'Support', href: '/support' },
 ] as const;
 
 type FooterLink = (typeof footerLinks)[number]['href'];

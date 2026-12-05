@@ -60,7 +60,7 @@ export async function middleware(request: NextRequest) {
 	const isUserLoggedIn = !!sessionCookie && !sessionTokenExpired(sessionCookie);
 
 	const loggedOutPaths = ['/auth/login', '/auth/register', '/auth/forgot-password', '/auth/reset-password'];
-	const publicPaths = ['/', '/about', '/changelogs', '/feedback', '/pricing', '/terms', '/privacy', '/contact'];
+	const publicPaths = ['/', '/about', '/changelogs', '/support'];
 
 	if (path.includes('/forms')) {
 		const formParams = path.split('/forms')[1].split('/'); // ['', 'formId', 'something'?]
@@ -102,6 +102,7 @@ export async function middleware(request: NextRequest) {
 			loginUrl.searchParams.set('next', path + request.nextUrl.search);
 			return NextResponse.redirect(loginUrl);
 		}
+		return NextResponse.next();
 	}
 }
 
@@ -110,11 +111,7 @@ export const config = {
 		'/',
 		'/about',
 		'/changelogs',
-		'/feedback',
-		'/pricing',
-		'/terms',
-		'/privacy',
-		'/contact',
+		'/support',
 		//
 		'/auth/login',
 		'/auth/register',

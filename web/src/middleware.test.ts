@@ -116,6 +116,14 @@ describe('auth middleware gate', () => {
 		expect(fetchSpy).not.toHaveBeenCalled();
 	});
 
+	it('lets logged-out users reach the support page without consulting the backend', async () => {
+		const fetchSpy = vi.fn();
+		vi.stubGlobal('fetch', fetchSpy);
+		const res = await middleware(new NextRequest('http://localhost:3000/support'));
+		expect(res?.status).toBe(200);
+		expect(fetchSpy).not.toHaveBeenCalled();
+	});
+
 	it('returns a logged-in invitee to the invite link after login', async () => {
 		vi.stubGlobal(
 			'fetch',
