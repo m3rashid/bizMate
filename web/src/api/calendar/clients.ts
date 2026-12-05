@@ -8,6 +8,7 @@ import { CalendarParams, getCalendarUrlQuery } from '@/hooks/calendarHelpers';
 import { ApiResponse, CalendarEvent } from '@/utils/types';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
+import { useTranslation } from 'react-i18next';
 
 export function useGetCalendarEventsQuery(workspaceId: string) {
 	const { calendar } = useCalendar();
@@ -45,18 +46,20 @@ export function useGetCalendarEventByIdQuery(workspaceId: string, eventId: strin
 }
 
 export function useCreateCalendarEventMutation(workspaceId: string) {
+	const { t } = useTranslation();
 	return useMutation({
 		mutationFn: (data: CalendarEventPayload) => apiClient(`/${workspaceId}/calendar/create`, { method: 'POST', data }),
 		onSuccess: (data) => {
 			if (data && data.success) {
-				toast.success(data.message || 'Event created successfully');
+				toast.success(data.message || t('Event created successfully'));
 				getQueryClient().invalidateQueries({ queryKey: [queryKeys.calendarEvents] });
-			} else toast.error(data.message || 'Could not create event');
+			} else toast.error(data.message || t('Could not create event'));
 		},
 	});
 }
 
 export function useUpdateCalendarEventMutation(workspaceId: string) {
+	const { t } = useTranslation();
 	return useMutation({
 		mutationFn: (data: CalendarEventPayload & { eventId: string }) =>
 			apiClient(`/${workspaceId}/calendar/update`, {
@@ -65,21 +68,22 @@ export function useUpdateCalendarEventMutation(workspaceId: string) {
 			}),
 		onSuccess: (data) => {
 			if (data && data.success) {
-				toast.success(data.message || 'Event updated successfully');
+				toast.success(data.message || t('Event updated successfully'));
 				getQueryClient().invalidateQueries({ queryKey: [queryKeys.calendarEvents] });
-			} else toast.error(data.message || 'Could not update event');
+			} else toast.error(data.message || t('Could not update event'));
 		},
 	});
 }
 
 export function useDeleteCalendarEventMutation(workspaceId: string) {
+	const { t } = useTranslation();
 	return useMutation({
 		mutationFn: (data: { eventId: string }) => apiClient(`/${workspaceId}/calendar/delete/${data.eventId}`, { method: 'POST' }),
 		onSuccess: (data) => {
 			if (data && data.success) {
-				toast.success(data.message || 'Event deleted successfully');
+				toast.success(data.message || t('Event deleted successfully'));
 				getQueryClient().invalidateQueries({ queryKey: [queryKeys.calendarEvents] });
-			} else toast.error(data.message || 'Could not delete event');
+			} else toast.error(data.message || t('Could not delete event'));
 		},
 	});
 }

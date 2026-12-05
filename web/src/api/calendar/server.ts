@@ -1,4 +1,4 @@
-import { apiClient } from '../config';
+import { serverApiClient } from '../serverConfig';
 import { queryKeys } from '../queryKeys';
 import { CalendarParams, getCalendarUrlQuery } from '@/hooks/calendarHelpers';
 import { QueryClient } from '@tanstack/react-query';
@@ -9,7 +9,7 @@ function requestUrl(workspaceId: string, params: CalendarParams) {
 }
 
 export function getCalendarEvents(workspaceId: string, sessionCookie: string, params: CalendarParams) {
-	return () => apiClient(requestUrl(workspaceId, params), { headers: { Authorization: sessionCookie } });
+	return () => serverApiClient(requestUrl(workspaceId, params), { headers: { Authorization: sessionCookie } });
 }
 
 export async function prefetchCalendarEvents(queryClient: QueryClient, workspaceId: string, sessionCookie: string, params: CalendarParams) {

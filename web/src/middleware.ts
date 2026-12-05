@@ -1,11 +1,19 @@
+import { isSupportedLanguage } from './translations/locale';
 import { isUuid, sessionTokenExpired } from './utils/helpers';
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 
 // fetch-based (Edge-runtime safe; axios must stay out of middleware)
-async function checkWorkspace(workspaceId: string) {
+function localeHeader(request: NextRequest) {
+	const language = request.cookies.get('bizmate-locale')?.value;
+	return isSupportedLanguage(language) ? language : 'en';
+}
+
+async function checkWorkspace(workspaceId: string, language: string) {
 	try {
-		const res = await fetch(`${process.env.NEXT_PUBLIC_BACKEND_API}/auth/${workspaceId}/check-workspace`);
+		const res = await fetch(`${process.env.NEXT_PUBLIC_BACKEND_API}/auth/${workspaceId}/check-workspace`, {
+			headers: { 'Accept-Language': language },
+		});
 		if (!res.ok) return null;
 		return await res.json();
 	} catch {
@@ -13,7 +21,7 @@ async function checkWorkspace(workspaceId: string) {
 	}
 }
 
-async function checkIfWorkspaceIdIsValid(fullPath: string) {
+async function checkIfWorkspaceIdIsValid(fullPath: string, language: string) {
 	const pathParams = fullPath.split('/app')[1];
 	if (!pathParams) {
 		return true;
@@ -22,15 +30,15 @@ async function checkIfWorkspaceIdIsValid(fullPath: string) {
 	} else {
 		const workspaceId = pathParams.split('/')[1];
 		if (!isUuid(workspaceId)) return false;
-		const res = await checkWorkspace(workspaceId);
+		const res = await checkWorkspace(workspaceId, language);
 		return !!res;
 	}
 }
 
-async function checkSession(sessionCookie: string) {
+async function checkSession(sessionCookie: string, language: string) {
 	try {
 		const res = await fetch(`${process.env.NEXT_PUBLIC_BACKEND_API}/auth/user`, {
-			headers: { Authorization: sessionCookie },
+			headers: { Authorization: sessionCookie, 'Accept-Language': language }
 		});
 
 		if (res.ok) return null;
@@ -56,6 +64,7 @@ function nextAppPath(request: NextRequest) {
 
 export async function middleware(request: NextRequest) {
 	const path = request.nextUrl.pathname;
+	const language = localeHeader(request);
 	const sessionCookie = request.cookies.get('token')?.value || null;
 	const isUserLoggedIn = !!sessionCookie && !sessionTokenExpired(sessionCookie);
 
@@ -65,7 +74,7 @@ export async function middleware(request: NextRequest) {
 	if (path.includes('/forms')) {
 		const formParams = path.split('/forms')[1].split('/'); // ['', 'formId', 'something'?]
 		if (formParams.length === 2) {
-			const isWorkspaceValid = await checkIfWorkspaceIdIsValid(path);
+			const isWorkspaceValid = await checkIfWorkspaceIdIsValid(path, language);
 			if (!isWorkspaceValid) return NextResponse.rewrite(new URL('/app/not-found', request.url));
 			return NextResponse.next(); // do not check for login on the form fillup page
 		}
@@ -74,7 +83,7 @@ export async function middleware(request: NextRequest) {
 	if (isUserLoggedIn) {
 		if (!loggedOutPaths.includes(path) && !path.includes('/app')) return NextResponse.next();
 
-		const staleSessionCookies = await checkSession(sessionCookie);
+		const staleSessionCookies = await checkSession(sessionCookie, language);
 
 		if (loggedOutPaths.includes(path)) {
 			if (staleSessionCookies === null) return NextResponse.redirect(new URL(nextAppPath(request) ?? '/app', request.url));
@@ -91,7 +100,7 @@ export async function middleware(request: NextRequest) {
 			return res;
 		}
 
-		const isWorkspaceValid = await checkIfWorkspaceIdIsValid(path);
+		const isWorkspaceValid = await checkIfWorkspaceIdIsValid(path, language);
 		if (!isWorkspaceValid) return NextResponse.rewrite(new URL('/app/not-found', request.url));
 		return NextResponse.next();
 	} else {

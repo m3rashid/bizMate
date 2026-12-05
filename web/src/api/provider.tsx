@@ -5,10 +5,11 @@ import { isServer, MutationCache, QueryClient, QueryClientProvider } from '@tans
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
 import { PropsWithChildren } from 'react';
 import { toast } from 'sonner';
+import { useTranslation } from 'react-i18next';
 
 let browserQueryClient: QueryClient | undefined = undefined;
 
-export function getQueryClient() {
+export function getQueryClient(translate: (key: string) => string = (key) => key) {
 	if (isServer) {
 		// Server: always make a new query client
 		// With SSR, we usually want to set some default staleTime above 0 to avoid refetching immediately on the client
@@ -23,7 +24,7 @@ export function getQueryClient() {
 					// keep per-mutation onError handlers in charge; toast for the rest
 					onError: (err, _vars, _ctx, mutation) => {
 						if (mutation.options.onError) return;
-						toast.error(getApiErrorMessage(err));
+						toast.error(getApiErrorMessage(err, translate('Something went wrong, please try again')));
 					},
 				}),
 				defaultOptions: {
@@ -41,11 +42,12 @@ export function getQueryClient() {
 }
 
 export default function TanstackQueryProvider(props: PropsWithChildren) {
+	const { i18n } = useTranslation();
 	// NOTE: Avoid useState when initializing the query client if you don't
 	//       have a suspense boundary between this and the code that may
 	//       suspend because React will throw away the client on the initial
 	//       render if it suspends and there is no boundary
-	const queryClient = getQueryClient();
+	const queryClient = getQueryClient((key) => i18n.t(key));
 
 	return (
 		<QueryClientProvider client={queryClient}>

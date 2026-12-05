@@ -5,6 +5,7 @@ import { dehydrate, QueryClient } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/api/config', () => ({ apiClient: vi.fn() }));
+vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => ({ value: 'hi' }) }) }));
 
 const mockedApiClient = vi.mocked(apiClient);
 const queryKey = [queryKeys.singleForm, 'workspace-id', 'form-id'];
@@ -25,6 +26,7 @@ describe('perfetchSingleFormById', () => {
 
 		await expect(perfetchSingleFormById(queryClient, 'workspace-id', 'form-id')).resolves.toBe(true);
 		expect(queryClient.getQueryData(queryKey)).toEqual(response);
+		expect(mockedApiClient).toHaveBeenCalledWith('/workspace-id/forms/one/form-id', { headers: { 'Accept-Language': 'hi' } });
 	});
 
 	it('returns false and leaves no error state to dehydrate when the request fails', async () => {

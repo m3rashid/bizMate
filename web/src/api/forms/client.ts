@@ -2,31 +2,32 @@
 
 import { apiClient } from '../config';
 import { getQueryClient } from '../provider';
-import { getSingleFormById } from '@/api/forms/server';
 import { queryKeys } from '@/api/queryKeys';
 import { Analysis } from '@/components/apps/forms/designer/analyticsCard';
 import { ApiResponse, Form } from '@/utils/types';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { RefObject } from 'react';
 import { toast } from 'sonner';
+import { useTranslation } from 'react-i18next';
 
 export function useGetSingleFormById(workspaceId: string, formId: string) {
 	return useQuery({
 		queryKey: [queryKeys.singleForm, workspaceId, formId],
-		queryFn: getSingleFormById(workspaceId, formId),
+		queryFn: () => apiClient<ApiResponse<Form>>(`/${workspaceId}/forms/one/${formId}`),
 	});
 }
 
 export function useSubmitFormResponseMutation(workspaceId: string, formId: string, formRef: RefObject<HTMLFormElement>) {
+	const { t } = useTranslation();
 	return useMutation({
 		mutationKey: ['sumitFormResponse'],
 		mutationFn: (data: { response: Record<string, any> }) =>
 			apiClient(`/${workspaceId}/forms/response/${formId}/submit`, { method: 'POST', data: data }),
 		onSuccess: (data) => {
 			if (data && data.success) {
-				toast.success(data.message || 'Response submitted successfully');
+				toast.success(data.message || t('Response submitted successfully'));
 				formRef.current?.reset();
-			} else toast.error(data.message || 'Unable to submit response, please try again');
+			} else toast.error(data.message || t('Unable to submit response, please try again'));
 		},
 	});
 }
@@ -39,59 +40,63 @@ export function useGetFormAnalyticsByFormId(workspaceId: string, formId: string)
 }
 
 export function useDeleteFormMutation(formId: string, workspaceId: string) {
+	const { t } = useTranslation();
 	return useMutation({
 		mutationKey: ['deleteForm', formId],
 		mutationFn: () => apiClient(`/${workspaceId}/forms/delete/${formId}`, { method: 'POST' }),
 		onSuccess: (data) => {
 			if (data && data.success) {
-				toast.success(data.message || 'Form deleted successfully');
+				toast.success(data.message || t('Form deleted successfully'));
 				getQueryClient().invalidateQueries({ queryKey: [queryKeys.forms] });
-			} else toast.error(data.message || 'Failed to delete form');
+			} else toast.error(data.message || t('Failed to delete form'));
 		},
 		onError: () => {},
 	});
 }
 
 export function useCreateFormMutation(workspaceId: string, props: { onSuccess: (data: any) => void }) {
+	const { t } = useTranslation();
 	return useMutation({
 		mutationKey: [queryKeys.forms],
 		mutationFn: (form: Partial<Form>) => apiClient(`/${workspaceId}/forms/create`, { method: 'POST', data: form }),
 		onSuccess: (data) => {
 			if (data && data.success) {
-				toast.success(data.message || 'Form created successfully');
+				toast.success(data.message || t('Form created successfully'));
 				getQueryClient().invalidateQueries({ queryKey: [queryKeys.forms] });
 				props.onSuccess(data);
-			} else toast.error(data.message || 'An Error occured in creating form');
+			} else toast.error(data.message || t('An Error occured in creating form'));
 		},
 	});
 }
 
 export function useUpdateFormMutation(workspaceId: string, props: { onSuccess: () => void }) {
+	const { t } = useTranslation();
 	return useMutation({
 		mutationKey: [queryKeys.forms],
 		mutationFn: (form: Partial<Form>) => apiClient(`/${workspaceId}/forms/update`, { method: 'POST', data: form }),
 		onSuccess: (data) => {
 			if (data && data.success) {
-				toast.success(data.message || 'Form updated successfully');
+				toast.success(data.message || t('Form updated successfully'));
 				getQueryClient().invalidateQueries({ queryKey: [queryKeys.forms] });
 				props.onSuccess();
-			} else toast.error(data.message || 'An Error occured in updating form');
+			} else toast.error(data.message || t('An Error occured in updating form'));
 		},
 	});
 }
 
 export function useUpdateFormBodyMutation(workspaceId: string, formId: string, props: { onSuccess: () => void }) {
+	const { t } = useTranslation();
 	return useMutation({
 		mutationKey: [queryKeys.forms],
 		mutationFn: async (data: any) => apiClient(`/${workspaceId}/forms/${formId}/update-form-body`, { method: 'POST', data: data }),
 		onSuccess: (data, variables) => {
 			if (data && data.success) {
-				toast.success(data.message || 'Form updated successfully');
+				toast.success(data.message || t('Form updated successfully'));
 				getQueryClient().setQueryData<ApiResponse<Form>>([queryKeys.singleForm, workspaceId, formId], (old) =>
 					old ? { ...old, data: { ...old.data, form_body: variables.form_body } } : old
 				);
 				props.onSuccess();
-			} else toast.error(data.message || 'An Error occured in updating form');
+			} else toast.error(data.message || t('An Error occured in updating form'));
 		},
 	});
 }

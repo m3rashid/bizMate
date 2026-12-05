@@ -4,6 +4,7 @@ import { apiClient, getApiErrorMessage } from '../config';
 import { ApiResponse } from '@/utils/types';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
+import { useTranslation } from 'react-i18next';
 
 type TableFieldsResponse = {
 	fileNameWithoutExt: string;
@@ -27,11 +28,12 @@ export function useExportTableMutation(
 	result: ApiResponse<TableFieldsResponse> | null | undefined,
 	props: { onSuccess: () => void; onError: () => void }
 ) {
+	const { t } = useTranslation();
 	return useMutation({
 		onSuccess: props.onSuccess,
 		onError: (error, variables) => {
 			props.onError();
-			toast.error(getApiErrorMessage(error, 'An error occurred'));
+			toast.error(getApiErrorMessage(error, t('An error occurred')));
 		},
 		mutationKey: [tableName],
 		mutationFn: (data: any) =>

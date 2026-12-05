@@ -11,7 +11,10 @@ export const baseUrl = process.env.NEXT_PUBLIC_BACKEND_API;
 
 axios.interceptors.response.use(undefined, async (err) => {
 	if (axios.isAxiosError(err) && err.response?.status === 401 && typeof window !== 'undefined') {
-		const res = await fetch(baseUrl + '/auth/user', { credentials: 'include' });
+		const res = await fetch(baseUrl + '/auth/user', {
+			credentials: 'include',
+			headers: { 'Accept-Language': getCookieLanguage(document.cookie) ?? 'en' },
+		});
 		if (res.status === 401) window.location.replace('/auth/login');
 	}
 	return Promise.reject(err);

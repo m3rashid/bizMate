@@ -1,6 +1,7 @@
 import './globals.css';
 import TanstackQueryProvider from '@/api/provider';
 import { isSupportedLanguage, languageCookie, SupportedLanguage } from '@/translations/locale';
+import { TranslationProvider } from '@/translations/provider';
 import { getTailwindColor } from '@/utils/helpers';
 import CheckCircleIcon from '@heroicons/react/20/solid/CheckCircleIcon';
 import ExclamationTriangleIcon from '@heroicons/react/20/solid/ExclamationTriangleIcon';
@@ -29,33 +30,35 @@ export default async function RootLayout({ children }: Readonly<PropsWithChildre
 		<ViewTransitions>
 			<html lang={language} dir='ltr'>
 				<body className={font.className}>
-					<TanstackQueryProvider>
-						<NextTopLoader color={getTailwindColor('primary')} />
-						<Toaster
-							duration={5000}
-							position='top-center'
-							pauseWhenPageIsHidden
-							icons={{
-								error: <XCircleIcon />,
-								success: <CheckCircleIcon />,
-								info: <InformationCircleIcon />,
-								warning: <ExclamationTriangleIcon />,
-							}}
-							toastOptions={{
-								unstyled: true,
-								classNames: {
-									icon: 'w-6 h-6',
-									error: 'border-red-100 text-red-400',
-									info: 'border-blue-100 text-blue-400',
-									success: 'border-green-200 text-green-400',
-									warning: 'border-yellow-200 text-yellow-400',
-									title: 'text-black font-sans font-medium text-sm',
-									toast: 'flex w-full gap-2 rounded-md border border-l-4 bg-white p-2 shadow-lg items-center',
-								},
-							}}
-						/>
-						{children}
-					</TanstackQueryProvider>
+					<TranslationProvider language={language}>
+						<TanstackQueryProvider>
+							<NextTopLoader color={getTailwindColor('primary')} />
+							<Toaster
+								duration={5000}
+								position='top-center'
+								pauseWhenPageIsHidden
+								icons={{
+									error: <XCircleIcon />,
+									success: <CheckCircleIcon />,
+									info: <InformationCircleIcon />,
+									warning: <ExclamationTriangleIcon />,
+								}}
+								toastOptions={{
+									unstyled: true,
+									classNames: {
+										icon: 'w-6 h-6',
+										error: 'border-red-100 text-red-400',
+										info: 'border-blue-100 text-blue-400',
+										success: 'border-green-200 text-green-400',
+										warning: 'border-yellow-200 text-yellow-400',
+										title: 'text-black font-sans font-medium text-sm',
+										toast: 'flex w-full gap-2 rounded-md border border-l-4 bg-white p-2 shadow-lg items-center',
+									},
+								}}
+							/>
+							{children}
+						</TanstackQueryProvider>
+					</TranslationProvider>
 				</body>
 			</html>
 		</ViewTransitions>
