@@ -1,7 +1,7 @@
 import { AnalyticsList } from './components/analyticsList';
 import { getSessionCookie } from '@/actions/auth';
 import { getQueryClientForServer } from '@/api/config';
-import { perfetchFormAnalytics } from '@/api/forms/server';
+import { perfetchFormAnalytics, perfetchSingleFormById } from '@/api/forms/server';
 import { getUserPermissionsOnServer } from '@/api/permissions/server';
 import { PageNotFound, UnAuthorizedPage } from '@/components/lib/notFound';
 import { PageContainer } from '@/components/pageContainer';
@@ -21,7 +21,8 @@ export default async function FormAnalytics(props: NextjsPageProps<{ workspaceId
 	if (!permissions || permissions.data.length === 0) return <UnAuthorizedPage />;
 	if (!checkPermission(permissions.data, { object_type: 'form_analysis', level: PERMISSION_READ })) return <UnAuthorizedPage />;
 
-	await perfetchFormAnalytics(queryClient, params.workspaceId, params.formId, sessionCookie);
+	if (!(await perfetchSingleFormById(queryClient, params.workspaceId, params.formId, sessionCookie))) return <PageNotFound />;
+	if (!(await perfetchFormAnalytics(queryClient, params.workspaceId, params.formId, sessionCookie))) return <PageNotFound />;
 
 	return (
 		<HydrationBoundary state={dehydrate(queryClient)}>

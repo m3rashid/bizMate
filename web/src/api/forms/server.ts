@@ -9,11 +9,19 @@ export function getSingleFormById(workspaceId: string, formId: string, sessionCo
 		apiClient<ApiResponse<Form>>(`/${workspaceId}/forms/one/${formId}`, sessionCookie ? { headers: { Authorization: sessionCookie } } : undefined);
 }
 
-export function perfetchSingleFormById(queryClient: QueryClient, workspaceId: string, formId: string, sessionCookie?: string) {
-	return queryClient.prefetchQuery({
-		queryKey: [queryKeys.singleForm, workspaceId, formId],
-		queryFn: getSingleFormById(workspaceId, formId, sessionCookie),
-	});
+export async function perfetchSingleFormById(queryClient: QueryClient, workspaceId: string, formId: string, sessionCookie?: string) {
+	const queryKey = [queryKeys.singleForm, workspaceId, formId];
+	try {
+		await queryClient.fetchQuery({
+			queryKey,
+			queryFn: getSingleFormById(workspaceId, formId, sessionCookie),
+			retry: false,
+		});
+		return true;
+	} catch {
+		queryClient.removeQueries({ queryKey });
+		return false;
+	}
 }
 
 export function getFormAnalyticsByFormId(workspaceId: string, formId: string, sessionCookie: string) {
@@ -23,10 +31,18 @@ export function getFormAnalyticsByFormId(workspaceId: string, formId: string, se
 		});
 }
 
-export function perfetchFormAnalytics(queryClient: QueryClient, workspaceId: string, formId: string, sessionCookie?: string) {
-	if (!sessionCookie) return;
-	return queryClient.prefetchQuery({
-		queryKey: [queryKeys.formAnalytics],
-		queryFn: getFormAnalyticsByFormId(workspaceId, formId, sessionCookie),
-	});
+export async function perfetchFormAnalytics(queryClient: QueryClient, workspaceId: string, formId: string, sessionCookie?: string) {
+	if (!sessionCookie) return false;
+	const queryKey = [queryKeys.formAnalytics];
+	try {
+		await queryClient.fetchQuery({
+			queryKey,
+			queryFn: getFormAnalyticsByFormId(workspaceId, formId, sessionCookie),
+			retry: false,
+		});
+		return true;
+	} catch {
+		queryClient.removeQueries({ queryKey });
+		return false;
+	}
 }

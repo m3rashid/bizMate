@@ -15,7 +15,7 @@ export default async function FillForm(props: NextjsPageProps<{ workspaceId: str
 
 	if (!isUuid(params.formId)) return <PageNotFound />;
 
-	await perfetchSingleFormById(queryClient, params.workspaceId, params.formId, sessionCookie);
+	if (!(await perfetchSingleFormById(queryClient, params.workspaceId, params.formId, sessionCookie))) return <PageNotFound />;
 
 	return (
 		<HydrationBoundary state={dehydrate(queryClient)}>

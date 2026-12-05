@@ -23,7 +23,7 @@ export default async function FormResponses(props: NextjsPageProps<{ workspaceId
 	if (!permissions || permissions.data.length === 0) return <UnAuthorizedPage />;
 	if (!checkPermission(permissions.data, { object_type: 'form_responses', level: PERMISSION_READ })) return <UnAuthorizedPage />;
 
-	await perfetchSingleFormById(queryClient, params.workspaceId, params.formId);
+	if (!(await perfetchSingleFormById(queryClient, params.workspaceId, params.formId, sessionCookie))) return <PageNotFound />;
 
 	return (
 		<HydrationBoundary state={dehydrate(queryClient)}>
