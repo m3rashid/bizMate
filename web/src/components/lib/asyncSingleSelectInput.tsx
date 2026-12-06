@@ -119,7 +119,7 @@ export function AsyncSingleSelect<T extends DbRow>(props: AsyncSingleSelectProps
 												)}
 
 												{selected ? (
-													<span className={cn('absolute inset-y-0 right-0 flex items-center pr-4', focus ? 'text-white' : 'text-primaryLight')}>
+													<span className={cn('absolute inset-y-0 right-0 flex items-center pr-4', focus ? 'text-white' : 'text-primary')}>
 														<CheckIcon className='h-5 w-5' aria-hidden='true' />
 													</span>
 												) : null}

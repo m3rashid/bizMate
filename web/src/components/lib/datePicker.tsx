@@ -145,8 +145,11 @@ export const DatePicker = (props: DatePickerProps) => {
 						className={cn(
 							'select-none rounded-full p-2 text-center',
 							isToday(day) ? 'cursor-pointer ring-2 ring-primary' : '',
-							isSameDay(day, state.selectedDate) ? 'bg-primaryLight text-white' : '',
-							isSameMonth(day, state.currentMonth) ? 'cursor-pointer hover:bg-primaryLight' : 'text-gray-400'
+							isSameDay(day, state.selectedDate)
+								? 'cursor-pointer bg-primary text-white hover:bg-primaryDark'
+								: isSameMonth(day, state.currentMonth)
+									? 'cursor-pointer hover:bg-primaryLight'
+									: 'text-gray-400'
 						)}
 					>
 						{format(day, 'd')}

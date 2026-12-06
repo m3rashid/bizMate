@@ -23,7 +23,7 @@ export function Hero() {
 					<div className='mt-10 flex items-center gap-x-6'>
 						<Link
 							href='/auth/login'
-							className='rounded-md bg-primary px-3.5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-primaryLight focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primaryLight'
+							className='rounded-md bg-primary px-3.5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-primaryDark focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary'
 						>
 							{t('Get started')}
 						</Link>

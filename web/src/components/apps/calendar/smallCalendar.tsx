@@ -24,8 +24,11 @@ export function SmallCalendar() {
 						onClick={() => changeCalendarDay(day.getDate())}
 						className={cn(
 							'my-1 flex h-8 w-8 select-none items-center justify-center rounded-full text-center ring-2 ring-white',
-							isSameMonth(day, getActiveDate()) ? 'cursor-pointer text-gray-800 hover:bg-primaryLight hover:ring-primaryLight' : 'text-gray-400',
-							isSameDay(day, getActiveDate()) ? 'bg-primary text-white' : '',
+							isSameDay(day, getActiveDate())
+								? 'cursor-pointer bg-primary text-white hover:bg-primaryDark'
+								: isSameMonth(day, getActiveDate())
+									? 'cursor-pointer text-gray-800 hover:bg-primaryLight hover:ring-primaryLight'
+									: 'text-gray-400',
 							isToday(day) ? 'cursor-pointer ring-primary' : ''
 						)}
 					>

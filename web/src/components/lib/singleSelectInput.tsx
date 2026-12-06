@@ -101,14 +101,14 @@ export function SingleSelectInput(props: SingleSelectInputProps) {
 									<ListboxOption
 										key={option.value}
 										value={option}
-										className={({ focus }) => cn('relative cursor-default select-none py-1 pl-3 pr-9', focus ? 'bg-primaryLight' : 'text-gray-900')}
+										className={({ focus }) => cn('relative cursor-default select-none py-1 pl-3 pr-9', focus ? 'bg-primary text-white' : 'text-gray-900')}
 									>
 										{({ selected, focus }) => (
 											<Fragment>
 												{props.render ? <props.render {...{ option, selected, focus }} /> : <div className='w-full'>{option.label}</div>}
 
 												{selected ? (
-													<span className={cn('absolute inset-y-0 right-0 flex items-center pr-4', focus ? 'text-white' : 'text-primaryLight')}>
+													<span className={cn('absolute inset-y-0 right-0 flex items-center pr-4', focus ? 'text-white' : 'text-primary')}>
 														<CheckIcon className='h-5 w-5' aria-hidden='true' />
 													</span>
 												) : null}

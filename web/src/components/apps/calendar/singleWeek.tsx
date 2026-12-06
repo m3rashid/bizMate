@@ -78,8 +78,8 @@ export function SingleWeekCalendar(props: SingleWeekCalendarProps) {
 						<div
 							onClick={() => changeCalendarDay(day.getDate())}
 							className={cn(
-								'flex h-8 w-8 cursor-pointer items-center justify-center rounded-full ring-1 hover:bg-primaryLight',
-								isSameDay(day, getActiveDate()) ? 'bg-primary text-white ring-primary' : 'ring-disabled hover:ring-primaryLight'
+								'flex h-8 w-8 cursor-pointer items-center justify-center rounded-full ring-1',
+								isSameDay(day, getActiveDate()) ? 'bg-primary text-white ring-primary hover:bg-primaryDark' : 'ring-disabled hover:bg-primaryLight hover:ring-primaryLight'
 							)}
 						>
 							{format(day, 'd')}
