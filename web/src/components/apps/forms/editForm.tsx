@@ -1,13 +1,15 @@
 import { useCreateFormMutation, useUpdateFormMutation } from '@/api/forms/client';
-import FormRenderer from '@/components/apps/forms/renderer';
 import { FormElementType as FormElementInstance, SupportedWidgetName } from '@/components/apps/forms/renderer/types';
 import { Button } from '@/components/lib/button';
 import { Modal } from '@/components/lib/modal';
 import { snakeCaseToSentenceCase } from '@/utils/helpers';
 import { Form, StringBoolean } from '@/utils/types';
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { FormEvent, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
+
+const FormRenderer = dynamic(() => import('@/components/apps/forms/renderer'), { ssr: false, loading: () => <div className='h-96' /> });
 
 export type AddEditFormProps = {
 	open: boolean;
