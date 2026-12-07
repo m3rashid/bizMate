@@ -6,7 +6,7 @@ const config: Config = {
 	theme: {
 		extend: {
 			fontFamily: {
-				sans: ['Inter var', ...defaultTheme.fontFamily.sans],
+				sans: ['var(--font-inter)', 'var(--font-devanagari)', ...defaultTheme.fontFamily.sans],
 			},
 			colors: {
 				primary: '#7c3aed', // violet-600

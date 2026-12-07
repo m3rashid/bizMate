@@ -9,13 +9,14 @@ import InformationCircleIcon from '@heroicons/react/20/solid/InformationCircleIc
 import XCircleIcon from '@heroicons/react/20/solid/XCircleIcon';
 import type { Metadata } from 'next';
 import { ViewTransitions } from 'next-view-transitions';
-import { Inter } from 'next/font/google';
+import { Inter, Noto_Sans_Devanagari } from 'next/font/google';
 import { cookies } from 'next/headers';
 import NextTopLoader from 'nextjs-toploader';
 import { PropsWithChildren } from 'react';
 import { Toaster } from 'sonner';
 
-const font = Inter({ subsets: ['latin'] });
+const inter = Inter({ subsets: ['latin'], variable: '--font-inter' });
+const devanagari = Noto_Sans_Devanagari({ subsets: ['devanagari'], display: 'swap', variable: '--font-devanagari' });
 
 export const metadata: Metadata = {
 	title: 'Bizmate',
@@ -29,7 +30,7 @@ export default async function RootLayout({ children }: Readonly<PropsWithChildre
 	return (
 		<ViewTransitions>
 			<html lang={language} dir={getLocaleDirection(language)}>
-				<body className={font.className}>
+				<body className={`${inter.variable} ${devanagari.variable} font-sans`}>
 					<TranslationProvider language={language}>
 						<TanstackQueryProvider>
 							<NextTopLoader color={getTailwindColor('primary')} />
