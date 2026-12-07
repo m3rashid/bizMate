@@ -193,7 +193,7 @@ export function AddEditRole(props: AddEditRoleProps) {
 								},
 								{
 									dataKey: 'actions',
-									title: 'Actions',
+									title: t('Actions'),
 									render: ({ row, rowIndex }) => (
 										<div className='flex gap-2'>
 											<Button

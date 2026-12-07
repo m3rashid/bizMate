@@ -7,6 +7,7 @@ import { Modal } from '@/components/lib/modal';
 import { Tab, Tabs } from '@/components/lib/tabs';
 import { User } from '@/utils/types';
 import { useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 type UserDetailModalProps = User & {
 	open: boolean;
@@ -15,30 +16,31 @@ type UserDetailModalProps = User & {
 };
 
 export function UserDetailModal({ open, onClose, workspaceId, ...user }: UserDetailModalProps) {
+	const { t } = useTranslation();
 	const [selectedTab, setSelectedTab] = useState('details');
 	const tabs: Tab<any>[] = useMemo(
 		() => [
 			{
 				id: 'details',
-				label: 'User Details',
+				label: t('User Details'),
 				Component: UserDetails,
 				componentProps: { workspaceId, user },
 			},
 			{
 				id: 'roles',
-				label: 'Roles',
+				label: t('Roles'),
 				Component: UserRoles,
 				componentProps: { workspaceId, userId: user.id },
 			},
 			{
 				id: 'permissions',
-				label: 'Bare Permissions',
+				label: t('Bare Permissions'),
 				Component: UserBarePermissions,
 				componentProps: { workspaceId, userId: user.id },
 			},
 		],
 		// eslint-disable-next-line react-hooks/exhaustive-deps
-		[user.id, workspaceId]
+		[t, user.id, workspaceId]
 	);
 
 	return (

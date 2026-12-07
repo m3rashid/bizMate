@@ -12,6 +12,8 @@
 	"Docs": "दस्तावेज़",
 	"delete_warning": "यह एक ऐसा बदलाव है जिसे वापस नहीं लिया जा सकता। हटाने के बाद इसे पुनः प्राप्त नहीं किया जा सकेगा।",
 	"Cancel": "रद्द करें",
+	"Submit": "सबमिट करें",
+	"Confirm": "पुष्टि करें",
 	"Delete": "हटाएं",
 	"Accepting anonymous responses": "गुमनाम प्रतिक्रियाएं स्वीकार की जा रही हैं",
 	"Not accepting anonymous responses": "गुमनाम प्रतिक्रियाएं स्वीकार नहीं की जा रही हैं",
@@ -478,5 +480,15 @@
 	"Calendar": "कैलेंडर",
 	"Admin": "एडमिन",
 	"New": "नया",
-	"Form Analytics ({{title}})": "फ़ॉर्म विश्लेषण ({{title}})"
+	"Form Analytics ({{title}})": "फ़ॉर्म विश्लेषण ({{title}})",
+	"User Details": "उपयोगकर्ता विवरण",
+	"Bare Permissions": "स्वतंत्र अनुमतियां",
+	"Please enter your full name here": "कृपया यहाँ अपना पूरा नाम दर्ज करें",
+	"Id": "आईडी",
+	"Provider": "प्रदाता",
+	"Created at": "बनाने का समय",
+	"Deactivated": "निष्क्रिय किया गया",
+	"Avatar": "अवतार",
+	"Role ID": "भूमिका आईडी",
+	"Role name": "भूमिका का नाम"
 }

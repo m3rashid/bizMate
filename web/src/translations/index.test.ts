@@ -41,6 +41,17 @@ describe('translations', () => {
 		expect(hindi['Show password']).toBe('पासवर्ड दिखाएं');
 		expect(hindi['Hide password']).toBe('पासवर्ड छिपाएं');
 		expect(hindi['Brand Logo']).toBe('ब्रांड लोगो');
+		expect(hindi['Please enter your full name here']).not.toBe(english['Please enter your full name here']);
+		expect(hindi['Bare Permissions']).not.toBe(english['Bare Permissions']);
+		expect(hindi['User Details']).not.toBe(english['User Details']);
+		expect(hindi['Confirm']).not.toBe(english['Confirm']);
+		expect(hindi['Id']).toBe('आईडी');
+		expect(hindi['Provider']).toBe('प्रदाता');
+		expect(hindi['Created at']).toBe('बनाने का समय');
+		expect(hindi['Deactivated']).not.toBe(english['Deactivated']);
+		expect(hindi['Avatar']).not.toBe(english['Avatar']);
+		expect(hindi['Role ID']).not.toBe(english['Role ID']);
+		expect(hindi['Role name']).not.toBe(english['Role name']);
 	});
 });
 
@@ -62,7 +73,7 @@ describe('frontend translation references', () => {
 			for (const entry of readdirSync(directory, { withFileTypes: true })) {
 				const path = join(directory, entry.name);
 				if (entry.isDirectory()) visitDirectory(path);
-				else if (/\\.(tsx|ts)$/.test(entry.name) && !entry.name.endsWith('.test.ts')) sourceFiles.push(path);
+				else if (/\.(tsx|ts)$/.test(entry.name) && !entry.name.endsWith('.test.ts')) sourceFiles.push(path);
 			}
 		};
 		visitDirectory(join(process.cwd(), 'src'));

@@ -35,14 +35,6 @@ const formDesignerDefaultState: FormDesigner = {
 	},
 };
 
-const defaultFormDesignerFormBody: FormElementType[] = [
-	{
-		id: '$name$',
-		name: 'input',
-		props: { name: 'name', label: 'Name', descriptionText: 'Please enter your full name here' },
-	},
-];
-
 type FormDesignerContextType = {
 	state: FormDesigner;
 	setState: Dispatch<SetStateAction<FormDesigner>>;
@@ -61,6 +53,13 @@ export function useFormDesigner() {
 	if (!context) throw new Error('useFormDesigner must be used within FormDesignerProvider');
 	const { formBody, viewType, selectedNode, rootProps } = context.state;
 	const setFormDesigner = context.setState;
+	const defaultFormDesignerFormBody: FormElementType[] = [
+		{
+			id: '$name$',
+			name: 'input',
+			props: { name: 'name', label: t('Name'), descriptionText: t('Please enter your full name here') },
+		},
+	];
 
 	function __setInitialFormBody(formBody: FormElementType[], cancelText: string, submitText: string) {
 		if (formBody.length !== 0) {

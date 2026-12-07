@@ -7,33 +7,35 @@ import { Tab, Tabs } from '@/components/lib/tabs';
 import { useSearchParamsState } from '@/hooks/helpers';
 import { useSearchParams } from 'next/navigation';
 import { useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
 
 export function HrTabs(props: { currentUserId: string; workspaceId: string }) {
+	const { t } = useTranslation();
 	const params = useSearchParams();
 
 	const tabList: Tab<any>[] = useMemo(
 		() => [
 			{
 				id: 'users',
-				label: 'Users',
+				label: t('Users'),
 				Component: Users,
 				componentProps: { workspaceId: props.workspaceId },
 			},
 			{
 				id: 'roles',
-				label: 'Roles',
+				label: t('Roles'),
 				Component: Roles,
 				componentProps: { workspaceId: props.workspaceId },
 			},
 			{
 				id: 'invitations',
-				label: 'Workspace Invitations',
+				label: t('Workspace Invitations'),
 				Component: WorkspaceInviteSettings,
 				componentProps: { currentUserId: props.currentUserId },
 			},
 		],
 		// eslint-disable-next-line react-hooks/exhaustive-deps
-		[]
+		[t]
 	);
 
 	const getInitialTabId = () => {

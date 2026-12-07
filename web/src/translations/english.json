@@ -12,6 +12,8 @@
 	"Docs": "Docs",
 	"delete_warning": "This is a potentially destructive action! Once deleted, it may not be retrieved again",
 	"Cancel": "Cancel",
+	"Submit": "Submit",
+	"Confirm": "Confirm",
 	"Delete": "Delete",
 	"Accepting anonymous responses": "Accepting anonymous responses",
 	"Not accepting anonymous responses": "Not accepting anonymous responses",
@@ -478,5 +480,15 @@
 	"Calendar": "Calendar",
 	"Admin": "Admin",
 	"New": "New",
-	"Form Analytics ({{title}})": "Form Analytics ({{title}})"
+	"Form Analytics ({{title}})": "Form Analytics ({{title}})",
+	"User Details": "User Details",
+	"Bare Permissions": "Bare Permissions",
+	"Please enter your full name here": "Please enter your full name here",
+	"Id": "Id",
+	"Provider": "Provider",
+	"Created at": "Created at",
+	"Deactivated": "Deactivated",
+	"Avatar": "Avatar",
+	"Role ID": "Role ID",
+	"Role name": "Role name"
 }

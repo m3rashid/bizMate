@@ -57,8 +57,8 @@ function AddEditForm(props: AddEditFormProps) {
 		const _formBody: EditFormBody = [
 			['title', props.form?.title || '', t('Form title'), 'input', true],
 			['description', props.form?.description || '', t('Form description'), 'textareaInput'],
-			['submit_text', props.form?.submit_text || 'Submit', t('Text on the submit button'), 'input', false],
-			['cancel_text', props.form?.cancel_text || 'Cancel', t('Text on the cancel button'), 'input', false],
+			['submit_text', props.form?.submit_text || t('Submit'), t('Text on the submit button'), 'input', false],
+			['cancel_text', props.form?.cancel_text || t('Cancel'), t('Text on the cancel button'), 'input', false],
 			[
 				'allow_anonymous_responses',
 				props.form?.allow_anonymous_responses ? 'on' : 'off',
