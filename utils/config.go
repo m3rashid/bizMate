@@ -132,7 +132,10 @@ func SetupEnv() {
 
 	// an empty trusted-proxy list behind a reverse proxy means every client
 	// shares the proxy's IP — one rate-limit bucket for the whole user base
-	if isProduction && len(trustedProxies) == 0 {
+	if len(trustedProxies) == 0 {
+		if isProduction {
+			log.Fatal("TRUSTED_PROXIES must be set in production to the reverse proxy's IP or CIDR (e.g. 127.0.0.1) — without it every client shares one rate-limit bucket")
+		}
 		log.Println("WARNING: TRUSTED_PROXIES is empty — if the server runs behind a reverse proxy, all clients share one rate-limit bucket. Set TRUSTED_PROXIES to the proxy's IP or CIDR.")
 	}
 }
