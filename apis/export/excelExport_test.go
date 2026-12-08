@@ -16,7 +16,7 @@ func TestExcelExportStreamsRows(t *testing.T) {
 			Fields:    []string{"answer"},
 		}, func(writeRow func(map[string]interface{}) error) error {
 			return writeRow(map[string]interface{}{"answer": "first"})
-		}, ctx)
+		}, ctx, func() {})
 	})
 	response, err := app.Test(httptest.NewRequest(fiber.MethodGet, "/", nil))
 	if err != nil {

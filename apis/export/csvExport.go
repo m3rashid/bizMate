@@ -26,7 +26,7 @@ func gstCsvFileName(tableName string, ctx *fiber.Ctx) string {
 	return getFileName(tableName, ctx) + ".csv"
 }
 
-func handleCsvExport(reqBody exportTableReqBodyType, allData []map[string]interface{}, ctx *fiber.Ctx) error {
+func handleCsvExport(reqBody exportTableReqBodyType, allData []map[string]interface{}, ctx *fiber.Ctx, releaseGlobal func()) error {
 	return handleCsvExportRows(reqBody, func(writeRow func(map[string]interface{}) error) error {
 		for _, record := range allData {
 			if err := writeRow(record); err != nil {
@@ -34,13 +34,14 @@ func handleCsvExport(reqBody exportTableReqBodyType, allData []map[string]interf
 			}
 		}
 		return nil
-	}, ctx)
+	}, ctx, releaseGlobal)
 }
 
 func handleCsvExportRows(
 	reqBody exportTableReqBodyType,
 	visitRows func(func(map[string]interface{}) error) error,
 	ctx *fiber.Ctx,
+	releaseGlobal func(),
 ) error {
 	csvFileName := gstCsvFileName(reqBody.TableName, ctx)
 	if csvFileName == "" {
@@ -111,6 +112,9 @@ func handleCsvExportRows(
 	ctx.Set("Content-Disposition", fmt.Sprintf("attachment; filename=%s", csvFileName))
 	ctx.Set("Content-Type", "text/csv")
 	ctx.Set("Content-Length", fmt.Sprintf("%d", size))
+	// the file is complete: give back the global generation slot before the
+	// copy, which a slow client can drag out for the whole write timeout
+	releaseGlobal()
 	_, err = io.Copy(ctx, spool)
 	return err
 }

@@ -31,7 +31,7 @@ func TestCsvExportEscapesHeadersAndStreamsRows(t *testing.T) {
 			Fields:    []string{"=header", "answer"},
 		}, func(writeRow func(map[string]interface{}) error) error {
 			return writeRow(map[string]interface{}{"answer": "=2+2"})
-		}, ctx)
+		}, ctx, func() {})
 	})
 	response, err := app.Test(httptest.NewRequest(fiber.MethodGet, "/", nil))
 	if err != nil {

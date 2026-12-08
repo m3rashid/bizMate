@@ -51,11 +51,13 @@ func exportTable(ctx *fiber.Ctx) error {
 	// every export holds a generated file in memory (xlsx buffers the whole
 	// workbook); cap concurrent exports globally, per user and per workspace so
 	// parallel requests cannot stack RAM and one user or workspace cannot hold
-	// every slot
-	if !acquireExportSlot(userId, workspaceId) {
+	// every slot. The global slot is given back once generation is done, before
+	// the response is streamed, so a slow download cannot hold the instance pool.
+	slot := acquireExportSlot(userId, workspaceId)
+	if slot == nil {
 		return fiber.NewError(fiber.StatusTooManyRequests, i18n.ToLocalString(ctx, "Too many exports are already running — try again shortly"))
 	}
-	defer releaseExportSlot(userId, workspaceId)
+	defer slot.release()
 
 	if table.stream != nil && reqBody.Format == excelFormat {
 		if err := refuseOversizedExcelExport(ctx, reqBody, workspaceId); err != nil {
@@ -67,11 +69,11 @@ func exportTable(ctx *fiber.Ctx) error {
 		if reqBody.Format == csvFormat {
 			return handleCsvExportRows(reqBody, func(writeRow func(map[string]interface{}) error) error {
 				return table.stream(ctx, reqBody, workspaceId, writeRow)
-			}, ctx)
+			}, ctx, slot.releaseGlobal)
 		}
 		return handleExcelExportRows(reqBody, func(writeRow func(map[string]interface{}) error) error {
 			return table.stream(ctx, reqBody, workspaceId, writeRow)
-		}, ctx)
+		}, ctx, slot.releaseGlobal)
 	}
 
 	rows, err := table.fetch(ctx, reqBody, workspaceId)
@@ -81,9 +83,9 @@ func exportTable(ctx *fiber.Ctx) error {
 
 	// reqBody.Fields are whitelisted inside fetch — they decide the column order here
 	if reqBody.Format == csvFormat {
-		return handleCsvExport(reqBody, rows, ctx)
+		return handleCsvExport(reqBody, rows, ctx, slot.releaseGlobal)
 	} else if reqBody.Format == excelFormat {
-		return handleExcelExport(reqBody, rows, ctx)
+		return handleExcelExport(reqBody, rows, ctx, slot.releaseGlobal)
 	}
 	return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "unsupported format"))
 }
@@ -335,31 +337,45 @@ func (slots *exportSlotCounts) release(id uuid.UUID) {
 	slots.counts[id]--
 }
 
+// exportSlot is one export's claims on the global, per-workspace and per-user
+// pools. releaseGlobal gives back only the global claim so the caller can free
+// it once generation is done and before streaming to a possibly slow client;
+// release frees everything and is safe to call after releaseGlobal.
+type exportSlot struct {
+	userId      uuid.UUID
+	workspaceId uuid.UUID
+	globalOnce  sync.Once
+}
+
+func (slot *exportSlot) releaseGlobal() {
+	slot.globalOnce.Do(func() { <-exportSlots })
+}
+
+func (slot *exportSlot) release() {
+	slot.releaseGlobal()
+	workspaceExportSlots.release(slot.workspaceId)
+	userExportSlots.release(slot.userId)
+}
+
 // acquireExportSlot claims a per-user and a per-workspace slot, then a global
 // one, giving the earlier slots back when a later claim fails.
-func acquireExportSlot(userId, workspaceId uuid.UUID) bool {
+func acquireExportSlot(userId, workspaceId uuid.UUID) *exportSlot {
 	if !userExportSlots.acquire(userId, maxExportsPerUser) {
-		return false
+		return nil
 	}
 	if !workspaceExportSlots.acquire(workspaceId, maxExportsPerWorkspace) {
 		userExportSlots.release(userId)
-		return false
+		return nil
 	}
 
 	select {
 	case exportSlots <- struct{}{}:
-		return true
+		return &exportSlot{userId: userId, workspaceId: workspaceId}
 	default:
 		workspaceExportSlots.release(workspaceId)
 		userExportSlots.release(userId)
-		return false
+		return nil
 	}
-}
-
-func releaseExportSlot(userId, workspaceId uuid.UUID) {
-	<-exportSlots
-	workspaceExportSlots.release(workspaceId)
-	userExportSlots.release(userId)
 }
 
 // Excel caps a sheet at 1,048,576 rows; refuse oversized xlsx exports up

@@ -23,7 +23,7 @@ func getCell(n int) string {
 	return getCell(n/26-1) + cells[folds]
 }
 
-func handleExcelExport(reqBody exportTableReqBodyType, allData []map[string]interface{}, ctx *fiber.Ctx) error {
+func handleExcelExport(reqBody exportTableReqBodyType, allData []map[string]interface{}, ctx *fiber.Ctx, releaseGlobal func()) error {
 	excelFileName := getExcelFileName(reqBody.TableName, ctx)
 	if excelFileName == "" {
 		return fiber.NewError(fiber.StatusInternalServerError)
@@ -62,6 +62,9 @@ func handleExcelExport(reqBody exportTableReqBodyType, allData []map[string]inte
 		return err
 	}
 
+	// the workbook is complete: free the global generation slot before writing
+	// it to a possibly slow client
+	releaseGlobal()
 	if _, err := buf.WriteTo(ctx); err != nil {
 		return err
 	}
@@ -78,6 +81,7 @@ func handleExcelExportRows(
 	reqBody exportTableReqBodyType,
 	visitRows func(func(map[string]interface{}) error) error,
 	ctx *fiber.Ctx,
+	releaseGlobal func(),
 ) error {
 	excelFileName := getExcelFileName(reqBody.TableName, ctx)
 	if excelFileName == "" {
@@ -135,5 +139,8 @@ func handleExcelExportRows(
 	ctx.Set("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 	ctx.Set("Content-Disposition", fmt.Sprintf("attachment; filename=%s", excelFileName))
 	ctx.Set("File-Name", excelFileName)
+	// rows are generated: free the global generation slot before f.Write
+	// streams the workbook to a possibly slow client
+	releaseGlobal()
 	return f.Write(ctx)
 }
