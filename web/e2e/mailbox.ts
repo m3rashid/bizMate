@@ -1,0 +1,37 @@
+import { expect } from '@playwright/test';
+
+// The E2E stack catches SES mail in LocalStack (docker-compose.test.yml), so
+// reading the delivered email keeps auth flows black-box: no test-only token
+// minting. Delivery is asynchronous, so every read polls the mailbox.
+const MAILBOX_URL = process.env.E2E_MAILBOX_URL ?? 'http://localstack:4566/_aws/ses';
+
+type Mail = {
+	Destination?: { ToAddresses?: string[] };
+	Body?: { html_part?: string; text_part?: string };
+};
+
+async function latestMailTo(email: string): Promise<Mail | undefined> {
+	// Plain fetch: LocalStack rejects the browser Origin header the API context sends.
+	const mailbox = await fetch(MAILBOX_URL);
+	if (!mailbox.ok) return undefined;
+	const messages = ((await mailbox.json()).messages ?? []) as Mail[];
+	return [...messages].reverse().find((message) => (message.Destination?.ToAddresses ?? []).includes(email));
+}
+
+// Returns the first capture group of `pattern` from the newest email sent to
+// `email`, url-decoded (tokens are url-encoded in links).
+export async function tokenFromMailbox(email: string, pattern: RegExp): Promise<string> {
+	let token: string | undefined;
+	await expect
+		.poll(
+			async () => {
+				const mail = await latestMailTo(email);
+				const html = mail?.Body?.html_part ?? mail?.Body?.text_part ?? '';
+				token = html.match(pattern)?.[1];
+				return token;
+			},
+			{ timeout: 30_000, message: `no email matching ${pattern} delivered to ${email}` }
+		)
+		.toBeTruthy();
+	return decodeURIComponent(token!);
+}

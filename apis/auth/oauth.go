@@ -32,6 +32,7 @@ func authCallback(ctx *fiber.Ctx) error {
 	if err != nil {
 		return ctx.Redirect(getRedirectUrl(false, "error=auth_failed"))
 	}
+	authCallbackUser.Email = normalizeEmail(authCallbackUser.Email)
 
 	toCreateNewUser := false
 
@@ -77,6 +78,9 @@ func authCallback(ctx *fiber.Ctx) error {
 			RefreshToken: authCallbackUser.RefreshToken,
 			Phone:        "",
 			Avatar:       authCallbackUser.AvatarURL,
+			Locale:       i18n.LangFromCtx(ctx),
+			// Google already proved the user owns this address
+			EmailVerified: true,
 		}
 
 		newUser, err := queries.CreateUser(ctx.Context(), _newUser)
@@ -101,7 +105,8 @@ func authCallback(ctx *fiber.Ctx) error {
 	}
 
 	go addUserToCache(dbUser)
-	jwtToken, err := utils.GenerateJWT(dbUser.ID, dbUser.Email, dbUser.Avatar)
+	updateUserLocale(ctx, queries, &dbUser)
+	jwtToken, err := utils.GenerateJWT(dbUser.ID, dbUser.Email, dbUser.Avatar, dbUser.TokenVersion)
 	if err != nil {
 		return ctx.Redirect(getRedirectUrl(false, "error=no_token"))
 	}

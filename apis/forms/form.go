@@ -30,12 +30,12 @@ func createNewForm(ctx *fiber.Ctx) error {
 
 	id, err := utils.GenerateUuidV7()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError, err.Error())
+		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError, err.Error())
+		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
 	queries := repository.New(pgConn)
@@ -250,6 +250,8 @@ func deleteFormById(ctx *fiber.Ctx) error {
 	}
 
 	queries := repository.New(pgConn)
+	// Mark the form deleted first: GetFormById filters deleted rows, so this
+	// stops new submissions before the responses are purged.
 	if err = queries.DeleteForm(ctx.Context(), repository.DeleteFormParams{
 		ID:          formId,
 		WorkspaceID: workspaceId,
@@ -260,6 +262,30 @@ func deleteFormById(ctx *fiber.Ctx) error {
 			workspaceId,
 			repository.FormObjectType,
 			repository.LogData{"error": err.Error(), "formId": formId.String()},
+		)
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+
+	// Purge the Mongo responses only after the soft delete. A submission that
+	// read the form before the delete can still insert after this purge;
+	// submitFormResponse re-checks the form after inserting and removes its
+	// response if the form is gone. Both steps are idempotent: if the purge
+	// fails the request reports it, and retrying the same delete repeats the
+	// soft delete (a no-op) and the purge, finishing the cleanup.
+	mongoDb, err := utils.GetMongoDB()
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	if err := repository.DeleteFormResponsesByFormId(ctx.Context(), mongoDb, repository.GetAllFormResponsesParams{
+		FormID:      formId,
+		WorkspaceID: workspaceId,
+	}); err != nil {
+		go utils.LogError(
+			delete_form,
+			userEmail,
+			workspaceId,
+			repository.FormObjectType,
+			repository.LogData{"error": "cascade delete of responses failed: " + err.Error(), "formId": formId.String()},
 		)
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}

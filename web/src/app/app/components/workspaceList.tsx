@@ -4,8 +4,10 @@ import { WorkspaceCard } from './chooseWorkspace';
 import { useGetWorkspaceListQuery } from '@/api/workspaces/client';
 import { PingLoader } from '@/components/lib/loaders';
 import { toast } from 'sonner';
+import { useTranslation } from 'react-i18next';
 
 export function WorkspaceList() {
+	const { t } = useTranslation();
 	const { data, isLoading } = useGetWorkspaceListQuery();
 
 	if (isLoading) {
@@ -17,7 +19,7 @@ export function WorkspaceList() {
 	}
 
 	if (!data) {
-		toast.error('Could not get workspaces');
+		toast.error(t('Could not get workspaces'));
 		return null;
 	}
 

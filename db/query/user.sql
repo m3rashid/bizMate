@@ -4,6 +4,19 @@ select * from users where deleted = false and id = $1;
 -- name: GetUserByEmail :one
 select * from users where deleted = false and email = $1;
 
+-- name: UpdateUserPassword :execrows
+-- a reset link only reaches the mailbox owner, so it also proves the address
+update users set password = $2, email_verified = true, token_version = token_version + 1 where deleted = false and id = $1 and password = sqlc.arg(old_password);
+
+-- name: GetUserTokenVersion :one
+select token_version from users where deleted = false and id = $1;
+
+-- name: UpdateUserLocale :exec
+update users set locale = $2 where deleted = false and id = $1;
+
+-- name: MarkUserEmailVerified :execrows
+update users set email_verified = true where deleted = false and id = $1 and email_verified = false;
+
 -- name: CreateUser :one
 insert into users (
 	id,
@@ -13,8 +26,10 @@ insert into users (
 	provider,
 	refresh_token,
 	phone,
-	avatar
-) values ($1, $2, $3, $4, $5, $6, $7, $8) returning *;
+	avatar,
+	locale,
+	email_verified
+) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) returning *;
 
 -- name: PaginateUsersInWorkspace :many
 select 

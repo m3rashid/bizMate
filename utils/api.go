@@ -22,7 +22,7 @@ func formatValidatorError(ctx *fiber.Ctx, valErrors validator.ValidationErrors) 
 	allErrors := []string{}
 	for _, validationErr := range valErrors {
 		tagName := validationErr.Tag()
-		fieldName := validationErr.Field()
+		fieldName := i18n.ToLocalString(ctx, validationErr.Field())
 		validationParam := validationErr.Param()
 
 		errorMsg := ""
@@ -76,9 +76,7 @@ func ParseBodyAndValidate[T interface{}](ctx *fiber.Ctx, str *T) error {
 }
 
 func GetDeviceIP(ctx *fiber.Ctx) string {
-	// https://api.ipify.org/?format=json
-	// use this api to get the ip address of the device from the client side
-	return ctx.Get("X-Forwarded-For")
+	return ctx.IP()
 }
 
 func SendResponse(data interface{}, msg string) fiber.Map {

@@ -20,8 +20,8 @@ export function Search() {
 				{t('Search ...')}
 			</div>
 
-			<Modal open={open} setOpen={setOpen} title='Search Anything'>
-				<div className='p-4 text-center'>Search coming soon</div>
+			<Modal open={open} setOpen={setOpen} title={t('Search Anything')}>
+				<div className='p-4 text-center'>{t('Search coming soon')}</div>
 			</Modal>
 		</div>
 	);

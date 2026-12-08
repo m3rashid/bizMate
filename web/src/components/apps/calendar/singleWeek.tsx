@@ -3,9 +3,9 @@
 import { useGetCalendarEventsQuery } from '@/api/calendar/clients';
 import { useCalendar } from '@/hooks/calendar';
 import { cn } from '@/utils/helpers';
-import { addWeeks, eachDayOfInterval, format, isSameDay, startOfWeek } from 'date-fns';
-import { MouseEvent } from 'react';
+import { addDays, eachDayOfInterval, format, isSameDay, startOfWeek } from 'date-fns';
 import { useParams } from 'next/navigation';
+import { MouseEvent } from 'react';
 
 export type SingleWeekCalendarProps = {};
 
@@ -53,10 +53,8 @@ export function SingleWeekCalendar(props: SingleWeekCalendarProps) {
 		end: new Date(event.end_time),
 	}));
 
-	const daysInWeek = eachDayOfInterval({
-		start: startOfWeek(getActiveDate()),
-		end: addWeeks(getActiveDate(), 1),
-	}).slice(0, 7);
+	const weekStart = startOfWeek(getActiveDate());
+	const daysInWeek = eachDayOfInterval({ start: weekStart, end: addDays(weekStart, 6) });
 
 	function handleClick(e: MouseEvent<HTMLDivElement>, hour: number) {
 		e.stopPropagation();
@@ -80,8 +78,8 @@ export function SingleWeekCalendar(props: SingleWeekCalendarProps) {
 						<div
 							onClick={() => changeCalendarDay(day.getDate())}
 							className={cn(
-								'flex h-8 w-8 cursor-pointer items-center justify-center rounded-full ring-1 hover:bg-primaryLight',
-								isSameDay(day, getActiveDate()) ? 'bg-primary text-white ring-primary' : 'ring-disabled hover:ring-primaryLight'
+								'flex h-8 w-8 cursor-pointer items-center justify-center rounded-full ring-1',
+								isSameDay(day, getActiveDate()) ? 'bg-primary text-white ring-primary hover:bg-primaryDark' : 'ring-disabled hover:bg-primaryLight hover:ring-primaryLight'
 							)}
 						>
 							{format(day, 'd')}

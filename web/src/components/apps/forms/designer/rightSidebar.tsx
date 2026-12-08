@@ -7,8 +7,8 @@ import { FormEvent, MouseEvent, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 
-type PropsToFormBodyProps = { _props: Props; values: Record<string, any> };
-function propsToFormBody({ _props, values }: PropsToFormBodyProps): FormElementType[] {
+type PropsToFormBodyProps = { _props: Props; values: Record<string, any>; t: (key: string) => string };
+function propsToFormBody({ _props, values, t }: PropsToFormBodyProps): FormElementType[] {
 	const formBody: FormElementType[] = [];
 
 	const props = Object.entries(_props);
@@ -19,19 +19,26 @@ function propsToFormBody({ _props, values }: PropsToFormBodyProps): FormElementT
 			formBody.push({
 				id,
 				name: 'input',
-				props: { required, name: key, defaultValue: values[key], descriptionText: description, label: camelCaseToSentenceCase(key) },
+				props: { required, name: key, defaultValue: values[key], descriptionText: t(description), label: t(camelCaseToSentenceCase(key)) },
 			});
 		} else if (value === 'textarea') {
 			formBody.push({
 				id,
 				name: 'textareaInput',
-				props: { required, name: key, defaultValue: values[key], descriptionText: description, label: camelCaseToSentenceCase(key) },
+				props: { required, name: key, defaultValue: values[key], descriptionText: t(description), label: t(camelCaseToSentenceCase(key)) },
 			});
 		} else if (value === 'number') {
 			formBody.push({
 				id,
 				name: 'input',
-				props: { required, name: key, type: 'number', defaultValue: values[key], descriptionText: description, label: camelCaseToSentenceCase(key) },
+				props: {
+					required,
+					name: key,
+					type: 'number',
+					defaultValue: values[key],
+					descriptionText: t(description),
+					label: t(camelCaseToSentenceCase(key)),
+				},
 			});
 		} else if (value === 'boolean') {
 			formBody.push({
@@ -40,18 +47,12 @@ function propsToFormBody({ _props, values }: PropsToFormBodyProps): FormElementT
 				props: {
 					required,
 					name: key,
-					descriptionText: description,
-					label: camelCaseToSentenceCase(key),
+					descriptionText: t(description),
+					label: t(camelCaseToSentenceCase(key)),
 					defaultValue: values[key] ? values[key] : 'off',
 					defaultChecked: values[key] ? values[key] === 'on' : false,
 				},
 			});
-			// } else if (value === 'richText') {
-			// 	formBody.push({
-			// 		id,
-			// 		name: 'richTextInput',
-			// 		props: { required, name: key, defaultValue: values[key], descriptionText: description, label: camelCaseToSentenceCase(key) },
-			// 	});
 		} else if (Array.isArray(value)) {
 			formBody.push({
 				id,
@@ -60,8 +61,8 @@ function propsToFormBody({ _props, values }: PropsToFormBodyProps): FormElementT
 					required,
 					name: key,
 					defaultValue: values[key],
-					descriptionText: description,
-					label: camelCaseToSentenceCase(key),
+					descriptionText: t(description),
+					label: t(camelCaseToSentenceCase(key)),
 					options: value.map((t) => (typeof t === 'string' ? { name: key, value: t, label: camelCaseToSentenceCase(t) } : t)),
 				},
 			});
@@ -80,7 +81,7 @@ export function RightSidebar() {
 	const formRef = useRef<HTMLFormElement>(null);
 
 	// eslint-disable-next-line react-hooks/exhaustive-deps
-	const formBody = useMemo(() => propsToFormBody(getSelectedNodeProps()), [selectedNode]);
+	const formBody = useMemo(() => propsToFormBody({ ...getSelectedNodeProps(), t }), [selectedNode, t]);
 
 	function handleReset(e: MouseEvent<HTMLButtonElement>) {
 		e.stopPropagation();
@@ -113,7 +114,7 @@ export function RightSidebar() {
 
 			updateNode(selectedNode.id, formData);
 		} else {
-			toast.success('Form Settings updated');
+			toast.success(t('Form Settings updated'));
 			setFormDesigner((prev) => ({
 				...prev,
 				rootProps: {
@@ -134,7 +135,7 @@ export function RightSidebar() {
 		<div className='w-full min-w-80 max-w-96 bg-gray-100 shadow-sm'>
 			<form ref={formRef} className='flex h-full flex-col' onSubmit={handleSave}>
 				<div className='flex items-center justify-between gap-2 border-b-2 border-b-gray-200 px-4 py-2.5'>
-					<h2 className='text-lg font-semibold'>{selectedNode ? 'Element settings' : 'Form Settings'}</h2>
+					<h2 className='text-lg font-semibold'>{selectedNode ? t('Element settings') : t('Form Settings')}</h2>
 					<div className='flex items-center gap-2'>
 						<Button size='small' type='submit' className='py-1'>
 							{t('Save')}

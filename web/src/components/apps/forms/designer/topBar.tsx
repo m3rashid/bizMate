@@ -30,12 +30,12 @@ export function FormDesignerTopBar(props: FormDesignerTopBarProps) {
 
 	function handleSaveForm() {
 		if (!hasPermission('form', PERMISSION_UPDATE)) {
-			toast.error('You do not have permission to update this form');
+			toast.error(t('You do not have permission to update this form'));
 			return;
 		}
 
 		if (formBody.length === 0) {
-			toast.error('No form elements to save in the form');
+			toast.error(t('No form elements to save in the form'));
 			return;
 		}
 
@@ -54,11 +54,11 @@ export function FormDesignerTopBar(props: FormDesignerTopBarProps) {
 				variant='simple'
 				disabled={isPending}
 				onClick={() => changeViewType()}
-				label={viewType === 'build' ? 'Show Preview' : 'Designer View'}
+				label={t(viewType === 'build' ? 'Show Preview' : 'Designer View')}
 			/>
 
 			<div className='flex items-center gap-4'>
-				<Button size='small' label='Save form' disabled={!hasPermission('form', PERMISSION_UPDATE) || isPending} onClick={handleSaveForm} />
+				<Button size='small' label={t('Save form')} disabled={!hasPermission('form', PERMISSION_UPDATE) || isPending} onClick={handleSaveForm} />
 				<Tooltip
 					label={
 						<ul className='block list-disc pl-4'>

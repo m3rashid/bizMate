@@ -12,22 +12,24 @@ import (
 )
 
 type FormResponse struct {
-	ID          primitive.ObjectID     `json:"id" bson:"_id"`
-	FormID      string                 `json:"form_id" bson:"form_id"`
-	Deleted     *bool                  `json:"deleted" bson:"deleted"`
-	WorkspaceID string                 `json:"workspace_id" bson:"workspace_id"`
-	CreatedAt   time.Time              `json:"created_at" bson:"created_at"`
-	CreatedByID string                 `json:"created_by_id" bson:"created_by_id"`
-	DeviceIp    *string                `json:"device_ip" bson:"device_ip"`
-	Response    map[string]interface{} `json:"response" bson:"response"`
+	ID                   primitive.ObjectID     `json:"id" bson:"_id"`
+	FormID               string                 `json:"form_id" bson:"form_id"`
+	Deleted              *bool                  `json:"deleted" bson:"deleted"`
+	WorkspaceID          string                 `json:"workspace_id" bson:"workspace_id"`
+	CreatedAt            time.Time              `json:"created_at" bson:"created_at"`
+	CreatedByID          string                 `json:"created_by_id" bson:"created_by_id"`
+	DeviceIp             *string                `json:"device_ip" bson:"device_ip"`
+	SingleResponseUserID *string                `json:"-" bson:"single_response_user_id,omitempty"`
+	Response             map[string]interface{} `json:"response" bson:"response"`
 }
 
 type CreateFormResponseParams struct {
-	FormID      uuid.UUID
-	WorkspaceID uuid.UUID
-	CreatedByID uuid.UUID
-	DeviceIp    *string
-	Response    map[string]interface{}
+	FormID               uuid.UUID
+	WorkspaceID          uuid.UUID
+	CreatedByID          uuid.UUID
+	DeviceIp             *string
+	SingleResponseUserID *string
+	Response             map[string]interface{}
 }
 
 func CreateFormResponse(
@@ -37,14 +39,15 @@ func CreateFormResponse(
 ) (*mongo.InsertOneResult, error) {
 	deleted := false
 	res, err := db.Collection(FORM_RESPONSES_COLLECTION_NAME).InsertOne(ctx, FormResponse{
-		ID:          primitive.NewObjectID(),
-		FormID:      params.FormID.String(),
-		Deleted:     &deleted,
-		WorkspaceID: params.WorkspaceID.String(),
-		CreatedAt:   time.Now(),
-		CreatedByID: params.CreatedByID.String(),
-		DeviceIp:    params.DeviceIp,
-		Response:    params.Response,
+		ID:                   primitive.NewObjectID(),
+		FormID:               params.FormID.String(),
+		Deleted:              &deleted,
+		WorkspaceID:          params.WorkspaceID.String(),
+		CreatedAt:            time.Now(),
+		CreatedByID:          params.CreatedByID.String(),
+		DeviceIp:             params.DeviceIp,
+		SingleResponseUserID: params.SingleResponseUserID,
+		Response:             params.Response,
 	})
 	if err != nil {
 		return nil, err
@@ -119,6 +122,7 @@ func GetFormResponsesCount(ctx context.Context, db *mongo.Database, params GetFo
 	count, err := db.Collection(FORM_RESPONSES_COLLECTION_NAME).CountDocuments(ctx, bson.D{
 		{Key: "form_id", Value: params.FormID.String()},
 		{Key: "workspace_id", Value: params.WorkspaceID.String()},
+		{Key: "deleted", Value: false},
 	})
 	if err != nil {
 		return 0, err
@@ -139,6 +143,7 @@ func GetUserFormResponsesCount(ctx context.Context, db *mongo.Database, params G
 		{Key: "form_id", Value: params.FormID.String()},
 		{Key: "workspace_id", Value: params.WorkspaceID.String()},
 		{Key: "created_by_id", Value: userId.String()},
+		{Key: "deleted", Value: false},
 	})
 	if err != nil {
 		return 0, err
@@ -152,6 +157,7 @@ func GetAllFormResponses(ctx context.Context, db *mongo.Database, params GetAllF
 	cursor, err := db.Collection(FORM_RESPONSES_COLLECTION_NAME).Find(ctx, bson.D{
 		{Key: "form_id", Value: params.FormID.String()},
 		{Key: "workspace_id", Value: params.WorkspaceID.String()},
+		{Key: "deleted", Value: false},
 	})
 	if err != nil {
 		return nil, err
@@ -166,4 +172,43 @@ func GetAllFormResponses(ctx context.Context, db *mongo.Database, params GetAllF
 	}
 
 	return formResponses, nil
+}
+
+func ForEachFormResponse(
+	ctx context.Context,
+	db *mongo.Database,
+	params GetAllFormResponsesParams,
+	visit func(FormResponse) error,
+) error {
+	cursor, err := db.Collection(FORM_RESPONSES_COLLECTION_NAME).Find(ctx, bson.D{
+		{Key: "form_id", Value: params.FormID.String()},
+		{Key: "workspace_id", Value: params.WorkspaceID.String()},
+		{Key: "deleted", Value: false},
+	})
+	if err != nil {
+		return err
+	}
+	defer cursor.Close(ctx)
+
+	for cursor.Next(ctx) {
+		var response FormResponse
+		if err := cursor.Decode(&response); err != nil {
+			return err
+		}
+		if err := visit(response); err != nil {
+			return err
+		}
+	}
+	return cursor.Err()
+}
+
+// DeleteFormResponsesByFormId permanently removes every response of a form.
+// Called when a form is deleted: responses (mostly anonymous) must not outlive
+// their form — there is no other purge path.
+func DeleteFormResponsesByFormId(ctx context.Context, db *mongo.Database, params GetAllFormResponsesParams) error {
+	_, err := db.Collection(FORM_RESPONSES_COLLECTION_NAME).DeleteMany(ctx, bson.D{
+		{Key: "form_id", Value: params.FormID.String()},
+		{Key: "workspace_id", Value: params.WorkspaceID.String()},
+	})
+	return err
 }

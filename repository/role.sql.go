@@ -11,12 +11,21 @@ import (
 	"github.com/google/uuid"
 )
 
-const addUserToRole = `-- name: AddUserToRole :exec
+const addUserToRole = `-- name: AddUserToRole :execrows
 insert into roles_users_relation (
 	role_id,
 	user_id,
 	workspace_id
-) values ($1, $2, $3)
+)
+select $1, $2, $3
+where exists (
+	select 1 from roles where id = $1 and workspace_id = $3
+)
+and exists (
+	select 1 from users_workspaces_relation
+	where user_id = $2 and workspace_id = $3 and deleted = false
+	for update
+)
 `
 
 type AddUserToRoleParams struct {
@@ -25,9 +34,12 @@ type AddUserToRoleParams struct {
 	WorkspaceID uuid.UUID `json:"workspace_id"`
 }
 
-func (q *Queries) AddUserToRole(ctx context.Context, arg AddUserToRoleParams) error {
-	_, err := q.db.Exec(ctx, addUserToRole, arg.RoleID, arg.UserID, arg.WorkspaceID)
-	return err
+func (q *Queries) AddUserToRole(ctx context.Context, arg AddUserToRoleParams) (int64, error) {
+	result, err := q.db.Exec(ctx, addUserToRole, arg.RoleID, arg.UserID, arg.WorkspaceID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const createRole = `-- name: CreateRole :exec

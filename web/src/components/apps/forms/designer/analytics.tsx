@@ -1,8 +1,11 @@
 'use client';
 
-import { Analysis, AnalyticsCard, ChartType } from '@/components/apps/forms/designer/analyticsCard';
+import type { Analysis, ChartType } from '@/components/apps/forms/designer/analyticsCard';
 import { Modal } from '@/components/lib/modal';
+import dynamic from 'next/dynamic';
 import { useState } from 'react';
+
+const AnalyticsCard = dynamic(() => import('@/components/apps/forms/designer/analyticsCard').then((mod) => mod.AnalyticsCard), { ssr: false, loading: () => <div className='h-96' /> });
 
 export function FormAnalyticsGraphs(props: { analysis: Analysis[] }) {
 	const [detailAnalytic, setDetailAnalytic] = useState<{ analysis: Analysis; chartType: ChartType } | null>(null);

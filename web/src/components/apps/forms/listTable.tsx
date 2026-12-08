@@ -8,8 +8,10 @@ import { CardList } from '@/components/lib/cardList';
 import { Form } from '@/utils/types';
 import PlusIcon from '@heroicons/react/24/outline/PlusIcon';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 export function ListForms(props: { workspaceId: string }) {
+	const { t } = useTranslation();
 	const [open, setOpen] = useState(false);
 	const [editRow, setEditRow] = useState<Form | undefined>(undefined);
 
@@ -26,17 +28,17 @@ export function ListForms(props: { workspaceId: string }) {
 			/>
 
 			<CardList<Form>
-				title='Forms'
+				title={t('Forms')}
 				paginateUrl={`/${props.workspaceId}/forms/all`}
 				queryKeys={[queryKeys.forms]}
 				workspaceId={props.workspaceId}
 				defaultEmptyStateName='forms'
 				otherActions={
 					<Button size='small' onClick={() => setOpen(true)} LeftIcon={<PlusIcon className='h-4 w-4' />}>
-						New Form
+						{t('New Form')}
 					</Button>
 				}
-				description='Create and manage all forms'
+				description={t('Create and manage all forms')}
 				tableExportprops={{ tableName: 'forms_table', mutationKeys: [], workspaceId: props.workspaceId }}
 				cardRenderer={(form) => (
 					<FormCard

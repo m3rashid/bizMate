@@ -4,70 +4,61 @@ import (
 	"bizMate/repository"
 )
 
-func analyzeForm(form *repository.Form, responses *[]repository.FormResponse) ([]Analysis, error) {
+func newFormAnalysis(form *repository.Form) []Analysis {
 	fields := []Analysis{}
-
-	for _, formElement := range form.FormBody {
-		if formElement.Name == repository.TogglerInput || formElement.Name == repository.SingleSelectInput || formElement.Name == repository.RadioInput {
-			booleanFieldName, ok := formElement.Props["name"]
-			if !ok {
-				continue
-			}
-
-			booleanFieldLabel, ok := formElement.Props["label"]
-			if !ok {
-				continue
-			}
-
-			if formElement.Name == repository.TogglerInput {
-				fields = append(fields, Analysis{
-					Field:  Field{Name: booleanFieldName.(string), Label: booleanFieldLabel.(string), Type: booleanField},
-					Counts: map[string]int{"True": 0, "False": 0},
-				})
-			} else if formElement.Name == repository.RadioInput || formElement.Name == repository.SingleSelectInput {
-				fieldCountMap := map[string]int{}
-				for _, o := range formElement.Props["options"].([]interface{}) {
-					if o == nil {
-						continue
+	var walk func(repository.FormBody)
+	walk = func(elements repository.FormBody) {
+		for _, element := range elements {
+			name, nameOK := element.Props["name"].(string)
+			label, labelOK := element.Props["label"].(string)
+			if nameOK && labelOK {
+				switch element.Name {
+				case repository.TogglerInput:
+					fields = append(fields, Analysis{
+						Field:  Field{Name: name, Label: label, Type: booleanField},
+						Counts: map[string]int{"True": 0, "False": 0},
+					})
+				case repository.RadioInput, repository.SingleSelectInput:
+					counts := map[string]int{}
+					if options, ok := element.Props["options"].([]interface{}); ok {
+						for _, option := range options {
+							switch typed := option.(type) {
+							case string:
+								counts[typed] = 0
+							case map[string]interface{}:
+								if value, ok := typed["value"].(string); ok {
+									counts[value] = 0
+								}
+							}
+						}
 					}
-					if _, ok := o.(string); !ok {
-						continue
-					}
-					fieldCountMap[o.(string)] = 0
+					fields = append(fields, Analysis{
+						Field:  Field{Name: name, Label: label, Type: singleSelectField},
+						Counts: counts,
+					})
 				}
-				fields = append(fields, Analysis{
-					Counts: fieldCountMap,
-					Field:  Field{Name: booleanFieldName.(string), Label: booleanFieldLabel.(string), Type: singleSelectField},
-				})
+			}
+			walk(element.Children)
+		}
+	}
+	walk(form.FormBody)
+	return fields
+}
+
+func addFormResponseToAnalysis(fields []Analysis, response repository.FormResponse) {
+	for i := range fields {
+		switch fields[i].Type {
+		case booleanField:
+			if response.Response[fields[i].Name] == true {
+				fields[i].Counts["True"]++
+			} else {
+				fields[i].Counts["False"]++
+			}
+		case singleSelectField:
+			value, ok := response.Response[fields[i].Name].(string)
+			if ok {
+				fields[i].Counts[value]++
 			}
 		}
 	}
-
-	analysisResults := []Analysis{}
-	for _, field := range fields {
-		tmp := map[string]int{}
-		for _, resp := range *responses {
-			if field.Type == booleanField {
-				if resp.Response[field.Name] == true {
-					tmp["True"]++
-				} else {
-					tmp["False"]++
-				}
-			} else if field.Type == singleSelectField {
-				// guard the type: a malformed submission must not break analytics
-				value, ok := resp.Response[field.Name].(string)
-				if !ok {
-					continue
-				}
-				if _, exists := tmp[value]; !exists {
-					tmp[value] = 1
-				} else {
-					tmp[value]++
-				}
-			}
-		}
-		analysisResults = append(analysisResults, Analysis{Field: field.Field, Counts: tmp})
-	}
-
-	return analysisResults, nil
 }

@@ -1,12 +1,16 @@
 package auth
 
 import (
+	"bizMate/i18n"
 	"bizMate/repository"
 	"bizMate/utils"
+	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 	"golang.org/x/crypto/bcrypt"
 )
@@ -14,23 +18,88 @@ import (
 const user_login = "user_login"
 const user_logout = "user_logout"
 const user_register = "user_register"
+const forgot_password = "forgot_password"
+const reset_password = "reset_password"
+const verify_email = "verify_email"
+const resend_verification_email = "resend_verification_email"
 const create_workspace = "create_workspace"
 const send_workspace_invite = "send_workspace_invite"
 const reject_workspace_invite = "reject_workspace_invite"
 const accept_workspace_invite = "accept_workspace_invite"
 const revoke_workspace_invite = "revoke_workspace_invite"
+
+// updateUserLocale keeps the stored language in sync with the UI so emails are
+// sent in the recipient's language.
+func updateUserLocale(ctx *fiber.Ctx, queries *repository.Queries, user *repository.User) {
+	lang := i18n.LangFromCtx(ctx)
+	if user.Locale == lang {
+		return
+	}
+	if err := queries.UpdateUserLocale(ctx.Context(), repository.UpdateUserLocaleParams{
+		ID:     user.ID,
+		Locale: lang,
+	}); err != nil {
+		go utils.LogError(
+			user_login,
+			user.Email,
+			uuid.Nil,
+			repository.UserObjectType,
+			repository.LogData{"error": err.Error()},
+		)
+		return
+	}
+	user.Locale = lang
+	go addUserToCache(*user)
+}
+
+// normalizeEmail folds emails to their case-insensitive form (RFC 5321).
+// Mixed-case squatting (registering BOB@x against bob@x) used to defeat the
+// unique constraint and hijack workspace invites.
+func normalizeEmail(email string) string {
+	return strings.ToLower(strings.TrimSpace(email))
+}
+
+// bcrypt only reads the first 72 bytes and errors beyond them. The validator's
+// max tag counts characters, so multi-byte passwords need this byte check too.
+func passwordExceedsBcryptLimit(password string) bool {
+	return len(password) > 72
+}
+
+// isUniqueViolation reports a Postgres unique constraint violation (23505).
+func isUniqueViolation(err error) bool {
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && pgErr.Code == "23505"
+}
+
 const remove_user_from_workspace = "remove_user_from_workspace"
 
 type redisterBodyReq struct {
 	Name     string `json:"name" validate:"required,min=3,max=50"`
 	Email    string `json:"email" validate:"required,email,min=5,max=50"`
 	Phone    string `json:"phone,omitempty"`
-	Password string `json:"password" validate:"required,min=8,max=20"`
+	Password string `json:"password" validate:"required,min=8,max=72"`
 }
 
 type loginBodyReq struct {
 	Email    string `json:"email" validate:"required,email,min=3,max=50"`
 	Password string `json:"password" validate:"required"`
+}
+
+type forgotPasswordReq struct {
+	Email string `json:"email" validate:"required,email,min=5,max=50"`
+}
+
+type resetPasswordReq struct {
+	Token    string `json:"token"`
+	Password string `json:"password" validate:"required,min=8,max=72"`
+}
+
+type verifyEmailReq struct {
+	Token string `json:"token"`
+}
+
+type resendVerificationReq struct {
+	Email string `json:"email" validate:"required,email,min=5,max=50"`
 }
 
 type createWorkspaceReq struct {
@@ -42,6 +111,8 @@ type createWorkspaceReq struct {
 type acceptOrRejectWorkspaceInviteReq struct {
 	InviteID uuid.UUID `json:"inviteId" validate:"required"`
 	Accepted *bool     `json:"accepted" validate:"required"`
+	// only required when accepting: it proves ownership of the invited email
+	Token string `json:"token"`
 }
 
 type sendWorkspaceInviteReq struct {
@@ -81,6 +152,9 @@ func setTokenCookie(ctx *fiber.Ctx, token string) {
 		Value:    "Bearer " + token,
 		Secure:   *utils.Env.IsProduction,
 		Domain:   utils.Ternary(*utils.Env.IsProduction, utils.Env.CookieDomain, "localhost"),
+		Path:     "/",
+		SameSite: "Lax",
+		MaxAge:   24 * 60 * 60,
 	})
 }
 

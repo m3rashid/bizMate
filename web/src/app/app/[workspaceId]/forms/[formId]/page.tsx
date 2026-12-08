@@ -15,7 +15,7 @@ export default async function FillForm(props: NextjsPageProps<{ workspaceId: str
 
 	if (!isUuid(params.formId)) return <PageNotFound />;
 
-	await perfetchSingleFormById(queryClient, params.workspaceId, params.formId);
+	if (!(await perfetchSingleFormById(queryClient, params.workspaceId, params.formId, sessionCookie))) return <PageNotFound />;
 
 	return (
 		<HydrationBoundary state={dehydrate(queryClient)}>
@@ -28,11 +28,16 @@ export default async function FillForm(props: NextjsPageProps<{ workspaceId: str
 
 export async function generateMetadata(props: NextjsPageProps<{ workspaceId: string; formId: string }>): Promise<Metadata> {
 	const params = await props.params;
-	const res = await getSingleFormById(params.workspaceId, params.formId)();
-	if (!res) return createDefaultMeta('404 - Form not found');
-	const description = res.data.description ? res.data.description : `Fill the ${res.data.title} form`;
-	return {
-		...createDefaultMeta(res.data.title, description),
-		classification: 'form',
-	};
+	const sessionCookie = await getSessionCookie();
+	try {
+		const res = await getSingleFormById(params.workspaceId, params.formId, sessionCookie)();
+		if (!res?.data) return createDefaultMeta('404 - Form not found');
+		const description = res.data.description ? res.data.description : `Fill the ${res.data.title} form`;
+		return {
+			...createDefaultMeta(res.data.title, description),
+			classification: 'form',
+		};
+	} catch {
+		return createDefaultMeta('404 - Form not found');
+	}
 }

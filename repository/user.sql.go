@@ -21,19 +21,23 @@ insert into users (
 	provider,
 	refresh_token,
 	phone,
-	avatar
-) values ($1, $2, $3, $4, $5, $6, $7, $8) returning id, deleted, created_at, name, email, phone, avatar, deactivated, provider, password, refresh_token
+	avatar,
+	locale,
+	email_verified
+) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) returning id, deleted, created_at, name, email, phone, avatar, deactivated, provider, password, refresh_token, locale, token_version, email_verified
 `
 
 type CreateUserParams struct {
-	ID           uuid.UUID `json:"id"`
-	Email        string    `json:"email"`
-	Password     string    `json:"password"`
-	Name         string    `json:"name"`
-	Provider     string    `json:"provider"`
-	RefreshToken string    `json:"refresh_token"`
-	Phone        string    `json:"phone"`
-	Avatar       string    `json:"avatar"`
+	ID            uuid.UUID `json:"id"`
+	Email         string    `json:"email"`
+	Password      string    `json:"password"`
+	Name          string    `json:"name"`
+	Provider      string    `json:"provider"`
+	RefreshToken  string    `json:"refresh_token"`
+	Phone         string    `json:"phone"`
+	Avatar        string    `json:"avatar"`
+	Locale        string    `json:"locale"`
+	EmailVerified bool      `json:"email_verified"`
 }
 
 func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, error) {
@@ -46,6 +50,8 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		arg.RefreshToken,
 		arg.Phone,
 		arg.Avatar,
+		arg.Locale,
+		arg.EmailVerified,
 	)
 	var i User
 	err := row.Scan(
@@ -60,6 +66,9 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		&i.Provider,
 		&i.Password,
 		&i.RefreshToken,
+		&i.Locale,
+		&i.TokenVersion,
+		&i.EmailVerified,
 	)
 	return i, err
 }
@@ -79,7 +88,7 @@ func (q *Queries) GetAllUsersInWorkspaceCount(ctx context.Context, workspaceID u
 }
 
 const getUserByEmail = `-- name: GetUserByEmail :one
-select id, deleted, created_at, name, email, phone, avatar, deactivated, provider, password, refresh_token from users where deleted = false and email = $1
+select id, deleted, created_at, name, email, phone, avatar, deactivated, provider, password, refresh_token, locale, token_version, email_verified from users where deleted = false and email = $1
 `
 
 func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error) {
@@ -97,12 +106,15 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error
 		&i.Provider,
 		&i.Password,
 		&i.RefreshToken,
+		&i.Locale,
+		&i.TokenVersion,
+		&i.EmailVerified,
 	)
 	return i, err
 }
 
 const getUserById = `-- name: GetUserById :one
-select id, deleted, created_at, name, email, phone, avatar, deactivated, provider, password, refresh_token from users where deleted = false and id = $1
+select id, deleted, created_at, name, email, phone, avatar, deactivated, provider, password, refresh_token, locale, token_version, email_verified from users where deleted = false and id = $1
 `
 
 func (q *Queries) GetUserById(ctx context.Context, id uuid.UUID) (User, error) {
@@ -120,8 +132,34 @@ func (q *Queries) GetUserById(ctx context.Context, id uuid.UUID) (User, error) {
 		&i.Provider,
 		&i.Password,
 		&i.RefreshToken,
+		&i.Locale,
+		&i.TokenVersion,
+		&i.EmailVerified,
 	)
 	return i, err
+}
+
+const getUserTokenVersion = `-- name: GetUserTokenVersion :one
+select token_version from users where deleted = false and id = $1
+`
+
+func (q *Queries) GetUserTokenVersion(ctx context.Context, id uuid.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, getUserTokenVersion, id)
+	var token_version int64
+	err := row.Scan(&token_version)
+	return token_version, err
+}
+
+const markUserEmailVerified = `-- name: MarkUserEmailVerified :execrows
+update users set email_verified = true where deleted = false and id = $1 and email_verified = false
+`
+
+func (q *Queries) MarkUserEmailVerified(ctx context.Context, id uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, markUserEmailVerified, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const paginateUsersInWorkspace = `-- name: PaginateUsersInWorkspace :many
@@ -195,4 +233,37 @@ func (q *Queries) PaginateUsersInWorkspace(ctx context.Context, arg PaginateUser
 		return nil, err
 	}
 	return items, nil
+}
+
+const updateUserLocale = `-- name: UpdateUserLocale :exec
+update users set locale = $2 where deleted = false and id = $1
+`
+
+type UpdateUserLocaleParams struct {
+	ID     uuid.UUID `json:"id"`
+	Locale string    `json:"locale"`
+}
+
+func (q *Queries) UpdateUserLocale(ctx context.Context, arg UpdateUserLocaleParams) error {
+	_, err := q.db.Exec(ctx, updateUserLocale, arg.ID, arg.Locale)
+	return err
+}
+
+const updateUserPassword = `-- name: UpdateUserPassword :execrows
+update users set password = $2, email_verified = true, token_version = token_version + 1 where deleted = false and id = $1 and password = $3
+`
+
+type UpdateUserPasswordParams struct {
+	ID          uuid.UUID `json:"id"`
+	Password    string    `json:"password"`
+	OldPassword string    `json:"old_password"`
+}
+
+// a reset link only reaches the mailbox owner, so it also proves the address
+func (q *Queries) UpdateUserPassword(ctx context.Context, arg UpdateUserPasswordParams) (int64, error) {
+	result, err := q.db.Exec(ctx, updateUserPassword, arg.ID, arg.Password, arg.OldPassword)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }

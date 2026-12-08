@@ -10,7 +10,9 @@ import (
 	"bizMate/apis/payments"
 	"bizMate/apis/permissions"
 	"bizMate/i18n"
+	"bizMate/repository"
 	"bizMate/utils"
+	"context"
 	"log"
 	"os"
 	"os/signal"
@@ -29,7 +31,7 @@ import (
 
 func init() {
 	isTestEnvironment := strings.HasSuffix(os.Args[0], ".test")
-	if isTestEnvironment { // we are in a testing environment
+	if isTestEnvironment {
 		return
 	}
 
@@ -41,6 +43,13 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	mongoDB, err := utils.GetMongoDB()
+	if err != nil {
+		log.Fatal(err)
+	}
+	if err := repository.CreateMongoCollectionIndices(context.Background(), mongoDB); err != nil {
+		log.Fatal("create MongoDB indexes: ", err)
+	}
 
 	app := fiber.New(server.AppConfig)
 
@@ -51,10 +60,12 @@ func main() {
 
 	app.Use(recover.New())
 	app.Use(cors.New(server.CorsConfig))
+	// before auth/CSRF/limiter so their errors can be localized too
+	app.Use(fiberi18n.New(&server.I18nConfig))
+	app.Use(utils.CheckCSRFForCookieAuth)
 	app.Static("/public", server.PublicFolderConfig.Path, server.PublicFolderConfig.Config)
 	app.Use(favicon.New(server.FaviconConfig))
 	app.Use(limiter.New(server.RateLimitConfig))
-	app.Use(fiberi18n.New(&server.I18nConfig))
 	app.Use(logger.New())
 
 	utils.InitLogsLocalPubSub()

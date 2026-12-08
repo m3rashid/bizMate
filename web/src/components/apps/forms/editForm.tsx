@@ -1,12 +1,15 @@
 import { useCreateFormMutation, useUpdateFormMutation } from '@/api/forms/client';
-import FormRenderer from '@/components/apps/forms/renderer';
 import { FormElementType as FormElementInstance, SupportedWidgetName } from '@/components/apps/forms/renderer/types';
 import { Button } from '@/components/lib/button';
 import { Modal } from '@/components/lib/modal';
 import { snakeCaseToSentenceCase } from '@/utils/helpers';
 import { Form, StringBoolean } from '@/utils/types';
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { FormEvent, useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
+
+const FormRenderer = dynamic(() => import('@/components/apps/forms/renderer'), { ssr: false, loading: () => <div className='h-96' /> });
 
 export type AddEditFormProps = {
 	open: boolean;
@@ -16,8 +19,7 @@ export type AddEditFormProps = {
 };
 
 type EditFormBody = Array<[keyof Form, string | boolean, string, SupportedWidgetName, boolean?, Record<string, any>?]>;
-function editFormBody(form: EditFormBody) {
-	// Array<[name, value, descriptionText, type, required]>
+function editFormBody(form: EditFormBody, t: (key: string) => string) {
 	const formBody: FormElementInstance[] = [];
 	for (let i = 0; i < form.length; i++) {
 		formBody.push({
@@ -28,7 +30,7 @@ function editFormBody(form: EditFormBody) {
 				required: form[i][4],
 				defaultValue: form[i][1],
 				descriptionText: form[i][2],
-				label: snakeCaseToSentenceCase(form[i][0]),
+				label: t(snakeCaseToSentenceCase(form[i][0])),
 				...(form[i][5] || {}),
 			},
 		});
@@ -38,6 +40,7 @@ function editFormBody(form: EditFormBody) {
 }
 
 function AddEditForm(props: AddEditFormProps) {
+	const { t } = useTranslation();
 	const router = useRouter();
 
 	const { mutate: createForm } = useCreateFormMutation(props.workspaceId, {
@@ -51,14 +54,14 @@ function AddEditForm(props: AddEditFormProps) {
 
 	const formBody = useMemo(() => {
 		const _formBody: EditFormBody = [
-			['title', props.form?.title || '', 'Form title', 'input', true],
-			['description', props.form?.description || '', 'Form description', 'textareaInput'],
-			['submit_text', props.form?.submit_text || 'Submit', 'Text on the submit button', 'input', false],
-			['cancel_text', props.form?.cancel_text || 'Cancel', 'Text on the cancel button', 'input', false],
+			['title', props.form?.title || '', t('Form title'), 'input', true],
+			['description', props.form?.description || '', t('Form description'), 'textareaInput'],
+			['submit_text', props.form?.submit_text || t('Submit'), t('Text on the submit button'), 'input', false],
+			['cancel_text', props.form?.cancel_text || t('Cancel'), t('Text on the cancel button'), 'input', false],
 			[
 				'allow_anonymous_responses',
 				props.form?.allow_anonymous_responses ? 'on' : 'off',
-				'Does the user need to be logged in to fill this form?',
+				t('Does the user need to be logged in to fill this form?'),
 				'togglerInput',
 				true,
 				{ defaultChecked: props.form?.allow_anonymous_responses },
@@ -66,7 +69,7 @@ function AddEditForm(props: AddEditFormProps) {
 			[
 				'allow_multiple_responses',
 				props.form?.allow_multiple_responses ? 'on' : 'off',
-				'Can the user submit multiple responses?',
+				t('Can the user submit multiple responses?'),
 				'togglerInput',
 				true,
 				{ defaultChecked: props.form?.allow_multiple_responses },
@@ -77,16 +80,16 @@ function AddEditForm(props: AddEditFormProps) {
 			_formBody.push([
 				'active',
 				props.form.active ? 'on' : 'off',
-				'Is this form active',
+				t('Is this form active'),
 				'togglerInput',
 				true,
 				{ defaultChecked: props.form.active },
 			]);
 		}
 
-		return editFormBody(_formBody);
+		return editFormBody(_formBody, t);
 		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [props.form?.id]);
+	}, [props.form?.id, t]);
 
 	function handleStringBoolean(entry?: StringBoolean) {
 		return entry && entry === 'on' ? true : false;
@@ -107,15 +110,19 @@ function AddEditForm(props: AddEditFormProps) {
 	}
 
 	return (
-		<Modal open={props.open} setOpen={props.onClose} title={!!props.form ? `Edit Form (${props.form.title})` : 'Create new form'}>
+		<Modal
+			open={props.open}
+			setOpen={props.onClose}
+			title={props.form ? t('Edit Form ({{title}})', { title: props.form.title }) : t('Create new form')}
+		>
 			<form className='h-full' onSubmit={handleAddEditForm}>
 				<FormRenderer formBody={formBody} className='flex h-full max-h-96 flex-grow flex-col gap-4 overflow-y-auto p-4' />
 
 				<div className='flex flex-grow-0 items-center justify-between border-t border-borderColor px-3 py-2'>
 					<Button variant='simple' type='reset'>
-						Reset
+						{t('Reset')}
 					</Button>
-					<Button type='submit'>Save</Button>
+					<Button type='submit'>{t('Save')}</Button>
 				</div>
 			</form>
 		</Modal>

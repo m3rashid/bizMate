@@ -11,7 +11,6 @@ import (
 type CheckPermissionMiddlewareConfig struct {
 	AllowWithoutWorkspace bool
 	AllowWithoutUser      bool
-	ObjectId              func(ctx *fiber.Ctx) uuid.UUID
 }
 
 func CheckPermissionMiddleware(
@@ -47,17 +46,12 @@ func CheckPermissionMiddleware(
 
 		permitted := false
 		for _, permission := range permissions {
-			if permission.ObjectType == repository.WorkspaceObjectType && permission.Level == repository.PermissionLevelAdmin {
+			if permission.ObjectID == uuid.Nil && permission.ObjectType == repository.WorkspaceObjectType && permission.Level == repository.PermissionLevelAdmin {
 				permitted = true
 				break
 			}
 
-			// TODO: handle check for specific object id
-			// if config.ObjectId != uuid.Nil && config.ObjectId != permission.ObjectID {
-			// 	continue
-			// }
-
-			if ObjectType == permission.ObjectType && permission.Level&PermissionLevel != 0 {
+			if permissionMatches(permission, ObjectType, PermissionLevel) {
 				permitted = true
 				break
 			}

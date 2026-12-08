@@ -6,6 +6,7 @@ import { PageLoader } from '@/components/lib/loaders';
 import FaceFrownIcon from '@heroicons/react/24/outline/FaceFrownIcon';
 import HandThumbUpIcon from '@heroicons/react/24/outline/HandThumbUpIcon';
 import { FormEvent, MouseEvent, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 
 type FormFillupProps = {
@@ -15,6 +16,7 @@ type FormFillupProps = {
 };
 
 export const FormFillup = (props: FormFillupProps) => {
+	const { t } = useTranslation();
 	const formRef = useRef<HTMLFormElement>(null);
 
 	const { data: formRes, isLoading } = useGetSingleFormById(props.workspaceId, props.formId);
@@ -32,13 +34,13 @@ export const FormFillup = (props: FormFillupProps) => {
 			for (let i = 0; i < currentFormMeta.length; i++) {
 				if (typeof formData[currentFormMeta[i].props.name] === 'boolean') continue;
 				if (currentFormMeta[i].props.required && !formData[currentFormMeta[i].props.name]) {
-					toast.error(`"${currentFormMeta[i].props.label}" is a required field, it must have a value`);
+					toast.error(t('"{{label}}" is a required field, it must have a value', { label: currentFormMeta[i].props.label }));
 					return;
 				}
 			}
 			mutate({ response: formData });
 		} catch (err: any) {
-			toast.error(err.message || 'Unable to submit response, please try again');
+			toast.error(err.message || t('Unable to submit response, please try again'));
 		}
 	}
 
@@ -54,11 +56,11 @@ export const FormFillup = (props: FormFillupProps) => {
 			<div className='flex h-screen flex-col items-center justify-center gap-8 p-4'>
 				<label className='text-3xl font-bold leading-6 text-gray-900'>
 					{!formRes
-						? 'Form not found'
+						? t('Form not found')
 						: !formRes.data.active
-							? 'This Form is not accepting responses'
+							? t('This Form is not accepting responses')
 							: !props.loggedIn && !formRes.data.allow_anonymous_responses
-								? 'You need to be logged in to fill this form'
+								? t('You need to be logged in to fill this form')
 								: ''}
 				</label>
 				<FaceFrownIcon className='h-24 w-24' />
@@ -70,7 +72,7 @@ export const FormFillup = (props: FormFillupProps) => {
 		<div className='flex h-[calc(100vh-48px)] items-center justify-center'>
 			<div className='flex items-center gap-4 rounded-lg bg-successLight p-4 px-16'>
 				<HandThumbUpIcon className='h-8 w-8 animate-bounce' />
-				<h1>Your response was recorded</h1>
+				<h1>{t('Your response was recorded')}</h1>
 			</div>
 		</div>
 	) : (

@@ -2,6 +2,7 @@
 
 import { useGetWorkspaceDashboardData } from '@/api/dashboard/client';
 import { PropsWithChildren } from 'react';
+import { useTranslation } from 'react-i18next';
 
 function DataCard(props: PropsWithChildren<{ title: string; description: string }>) {
 	return (
@@ -14,27 +15,28 @@ function DataCard(props: PropsWithChildren<{ title: string; description: string 
 }
 
 export function WorkspaceDashboard(props: { workspaceId: string }) {
+	const { t } = useTranslation();
 	const { data, isPending } = useGetWorkspaceDashboardData(props.workspaceId);
 
 	if (isPending || !data?.data) return null;
 	return (
 		<div className='mx-auto mb-8 mt-4 max-w-7xl px-6 py-2 lg:px-8'>
 			<div className='flex flex-wrap gap-4'>
-				<DataCard title='Forms' description='View your active/inactive forms'>
+				<DataCard title={t('Forms')} description={t('View your active/inactive forms')}>
 					<div className='flex items-center justify-between gap-2'>
 						<div className='flex items-baseline gap-2'>
 							<div className='text-4xl font-semibold text-success'>{data.data.form.active}</div>
-							<div className='text-disabled'>Active</div>
+							<div className='text-disabled'>{t('Active')}</div>
 						</div>
 
 						<div className='flex items-baseline gap-2'>
 							<div className='text-4xl font-semibold text-danger'>{data.data.form.inactive}</div>
-							<div className='text-disabled'>Inactive</div>
+							<div className='text-disabled'>{t('Inactive')}</div>
 						</div>
 					</div>
 				</DataCard>
 
-				<DataCard title='People' description='Number of people in the workspace'>
+				<DataCard title={t('People')} description={t('Number of people in the workspace')}>
 					<div className='text-center text-4xl font-semibold'>{data.data.users}</div>
 				</DataCard>
 			</div>

@@ -123,13 +123,13 @@ func TestTenantIsolation(t *testing.T) {
 	userB := mustUuidV7(t)
 	if _, err := queries.CreateUser(ctx, CreateUserParams{
 		ID: userA, Email: "a-tenancy@test.local", Password: "x", Name: "User A",
-		Provider: "credentials", RefreshToken: "", Phone: "000", Avatar: "",
+		Provider: "credentials", RefreshToken: "", Phone: "000", Avatar: "", EmailVerified: true,
 	}); err != nil {
 		t.Fatalf("seed user A: %v", err)
 	}
 	if _, err := queries.CreateUser(ctx, CreateUserParams{
 		ID: userB, Email: "b-tenancy@test.local", Password: "x", Name: "User B",
-		Provider: "credentials", RefreshToken: "", Phone: "000", Avatar: "",
+		Provider: "credentials", RefreshToken: "", Phone: "000", Avatar: "", EmailVerified: true,
 	}); err != nil {
 		t.Fatalf("seed user B: %v", err)
 	}
@@ -170,6 +170,114 @@ func TestTenantIsolation(t *testing.T) {
 		}
 		if isMember(userA, workspaceB.ID) || isMember(userB, workspaceA.ID) {
 			t.Fatal("membership must not leak across workspaces")
+		}
+	})
+
+	t.Run("role assignments are workspace-scoped", func(t *testing.T) {
+		roleAID, roleBID := mustUuidV7(t), mustUuidV7(t)
+		roleDescription := "tenancy role"
+		for _, role := range []struct {
+			id          uuid.UUID
+			name        string
+			workspaceID uuid.UUID
+			createdBy   uuid.UUID
+		}{
+			{roleAID, "Role A", workspaceA.ID, userA},
+			{roleBID, "Role B", workspaceB.ID, userB},
+		} {
+			if err := queries.CreateRole(ctx, CreateRoleParams{
+				ID: role.id, Name: role.name, Description: &roleDescription,
+				Permissions: RolePermissions{}, WorkspaceID: role.workspaceID, CreatedByID: role.createdBy,
+			}); err != nil {
+				t.Fatalf("create %s: %v", role.name, err)
+			}
+		}
+
+		if rows, err := queries.AddUserToRole(ctx, AddUserToRoleParams{RoleID: roleAID, UserID: userA, WorkspaceID: workspaceA.ID}); err != nil || rows != 1 {
+			t.Fatalf("valid assignment should insert one row, got %d, %v", rows, err)
+		}
+		if rows, err := queries.AddUserToRole(ctx, AddUserToRoleParams{RoleID: roleAID, UserID: userB, WorkspaceID: workspaceA.ID}); err != nil || rows != 0 {
+			t.Fatalf("non-member assignment should insert no rows, got %d, %v", rows, err)
+		}
+		if rows, err := queries.AddUserToRole(ctx, AddUserToRoleParams{RoleID: roleBID, UserID: userA, WorkspaceID: workspaceA.ID}); err != nil || rows != 0 {
+			t.Fatalf("foreign role assignment should insert no rows, got %d, %v", rows, err)
+		}
+
+		if _, err := pool.Exec(ctx, `insert into roles_users_relation(role_id,user_id,workspace_id) values ($1,$2,$3)`, roleBID, userA, workspaceA.ID); err == nil {
+			t.Fatal("composite role foreign key should reject a cross-workspace role")
+		}
+		if _, err := pool.Exec(ctx, `insert into roles_users_relation(role_id,user_id,workspace_id) values ($1,$2,$3)`, roleAID, userB, workspaceA.ID); err == nil {
+			t.Fatal("composite membership foreign key should reject a non-member")
+		}
+	})
+
+	t.Run("invite deletion is workspace-scoped", func(t *testing.T) {
+		inviteID := mustUuidV7(t)
+		if err := queries.CreateWorkspaceInvite(ctx, CreateWorkspaceInviteParams{
+			ID: inviteID, WorkspaceID: workspaceA.ID, Email: "invite@test.local", CreatedByID: userA,
+		}); err != nil {
+			t.Fatalf("create invite: %v", err)
+		}
+		if rows, err := queries.DeleteWorkspaceInvite(ctx, DeleteWorkspaceInviteParams{ID: inviteID, WorkspaceID: workspaceB.ID}); err != nil || rows != 0 {
+			t.Fatalf("foreign workspace should not delete the invite, got %d, %v", rows, err)
+		}
+		if _, err := queries.GetInviteById(ctx, inviteID); err != nil {
+			t.Fatalf("invite should remain after foreign delete: %v", err)
+		}
+		if rows, err := queries.DeleteWorkspaceInvite(ctx, DeleteWorkspaceInviteParams{ID: inviteID, WorkspaceID: workspaceA.ID}); err != nil || rows != 1 {
+			t.Fatalf("owning workspace should delete the invite, got %d, %v", rows, err)
+		}
+	})
+
+	t.Run("password reset is single-use", func(t *testing.T) {
+		userID := mustUuidV7(t)
+		if _, err := queries.CreateUser(ctx, CreateUserParams{
+			ID: userID, Email: "reset-replay@test.local", Password: "old-hash", Name: "Reset Replay",
+			Provider: "credentials", RefreshToken: "", Phone: "000", Avatar: "", EmailVerified: true,
+		}); err != nil {
+			t.Fatalf("seed user: %v", err)
+		}
+
+		// two concurrent resets verified against the same old hash must not both win
+		type result struct {
+			rows int64
+			err  error
+		}
+		start := make(chan struct{})
+		results := make(chan result, 2)
+		for i := 0; i < 2; i++ {
+			go func(newHash string) {
+				<-start
+				rows, err := queries.UpdateUserPassword(ctx, UpdateUserPasswordParams{
+					ID: userID, Password: newHash, OldPassword: "old-hash",
+				})
+				results <- result{rows, err}
+			}([]string{"new-hash-a", "new-hash-b"}[i])
+		}
+		close(start)
+
+		var updated int64
+		for i := 0; i < 2; i++ {
+			if r := <-results; r.err != nil {
+				t.Fatalf("password update: %v", r.err)
+			} else {
+				updated += r.rows
+			}
+		}
+		if updated != 1 {
+			t.Fatalf("exactly one of two concurrent resets must update the row, got %d", updated)
+		}
+
+		if version, err := queries.GetUserTokenVersion(ctx, userID); err != nil || version != 1 {
+			t.Fatalf("a successful password change must bump the session version, got %d, %v", version, err)
+		}
+		if rows, err := queries.UpdateUserPassword(ctx, UpdateUserPasswordParams{
+			ID: userID, Password: "rejected-hash", OldPassword: "old-hash",
+		}); err != nil || rows != 0 {
+			t.Fatalf("a stale old password must not update, got %d, %v", rows, err)
+		}
+		if version, err := queries.GetUserTokenVersion(ctx, userID); err != nil || version != 1 {
+			t.Fatalf("a rejected password change must not bump the session version, got %d, %v", version, err)
 		}
 	})
 
@@ -246,7 +354,8 @@ func TestTenantIsolation(t *testing.T) {
 		}
 	}
 	createEvent(eventID, "A private event", &privateEvent)
-	createEvent(mustUuidV7(t), "A public event", &publicEvent)
+	publicEventID := mustUuidV7(t)
+	createEvent(publicEventID, "A public event", &publicEvent)
 
 	eventsInRange := func(workspaceID, viewerID uuid.UUID, viewingOwn bool) int {
 		t.Helper()
@@ -261,8 +370,17 @@ func TestTenantIsolation(t *testing.T) {
 	}
 
 	t.Run("calendar events stay workspace-scoped", func(t *testing.T) {
-		if _, err := queries.GetCalendarEventById(ctx, GetCalendarEventByIdParams{ID: eventID, WorkspaceID: workspaceB.ID}); !errors.Is(err, pgx.ErrNoRows) {
+		if _, err := queries.GetCalendarEventById(ctx, GetCalendarEventByIdParams{ID: eventID, WorkspaceID: workspaceB.ID, UserID: userB}); !errors.Is(err, pgx.ErrNoRows) {
 			t.Fatalf("foreign workspace must not read the event, got %v", err)
+		}
+		if _, err := queries.GetCalendarEventById(ctx, GetCalendarEventByIdParams{ID: eventID, WorkspaceID: workspaceA.ID, UserID: userB}); !errors.Is(err, pgx.ErrNoRows) {
+			t.Fatalf("non-participant must not read a private event, got %v", err)
+		}
+		if _, err := queries.GetCalendarEventById(ctx, GetCalendarEventByIdParams{ID: eventID, WorkspaceID: workspaceA.ID, UserID: userA}); err != nil {
+			t.Fatalf("participant should read a private event: %v", err)
+		}
+		if _, err := queries.GetCalendarEventById(ctx, GetCalendarEventByIdParams{ID: publicEventID, WorkspaceID: workspaceA.ID, UserID: userB}); err != nil {
+			t.Fatalf("public event should pass the event visibility filter: %v", err)
 		}
 		if got := eventsInRange(workspaceB.ID, userB, true); got != 0 {
 			t.Fatalf("workspace B must not list workspace A's events, got %d", got)
@@ -323,6 +441,9 @@ func TestTenantIsolation(t *testing.T) {
 		// responses land in the repo's collection inside a scratch database so
 		// the dev database is never touched
 		mongoDb := mongoClient.Database(scratchDatabaseName)
+		if err := CreateMongoCollectionIndices(ctx, mongoDb); err != nil {
+			t.Fatalf("create response indexes: %v", err)
+		}
 
 		formBID := mustUuidV7(t)
 		if _, err := CreateFormResponse(ctx, mongoDb, CreateFormResponseParams{
@@ -353,11 +474,95 @@ func TestTenantIsolation(t *testing.T) {
 		} else if count != 1 {
 			t.Fatalf("user A should see exactly their one response, got %d", count)
 		}
+		iterated := 0
+		if err := ForEachFormResponse(ctx, mongoDb, GetAllFormResponsesParams{FormID: formID, WorkspaceID: workspaceA.ID}, func(FormResponse) error {
+			iterated++
+			return nil
+		}); err != nil || iterated != 1 {
+			t.Fatalf("cursor iteration should visit one active response, got %d, %v", iterated, err)
+		}
 
 		if responses, err := GetAllFormResponses(ctx, mongoDb, GetAllFormResponsesParams{FormID: formBID, WorkspaceID: workspaceA.ID}); err != nil {
 			t.Fatalf("fetch responses: %v", err)
 		} else if len(responses) != 0 {
 			t.Fatalf("workspace A must not read workspace B's responses, got %d", len(responses))
 		}
+
+		t.Run("one-response uniqueness is atomic", func(t *testing.T) {
+			singleResponseUserID := userA.String()
+			start := make(chan struct{})
+			results := make(chan error, 2)
+			for i := 0; i < 2; i++ {
+				go func() {
+					<-start
+					_, err := CreateFormResponse(ctx, mongoDb, CreateFormResponseParams{
+						FormID: formID, WorkspaceID: workspaceA.ID, CreatedByID: userA,
+						SingleResponseUserID: &singleResponseUserID,
+						Response:             map[string]interface{}{"answer": "concurrent"},
+					})
+					results <- err
+				}()
+			}
+			close(start)
+
+			created, duplicates := 0, 0
+			for i := 0; i < 2; i++ {
+				err := <-results
+				switch {
+				case err == nil:
+					created++
+				case mongo.IsDuplicateKeyError(err):
+					duplicates++
+				default:
+					t.Fatalf("unexpected insert error: %v", err)
+				}
+			}
+			if created != 1 || duplicates != 1 {
+				t.Fatalf("expected one insert and one duplicate rejection; got %d and %d", created, duplicates)
+			}
+		})
+
+		t.Run("form response purge is scoped and retry-safe", func(t *testing.T) {
+			params := GetAllFormResponsesParams{FormID: formID, WorkspaceID: workspaceA.ID}
+
+			// deleteFormById marks the form deleted before purging, which is what
+			// stops new submissions: GetFormById must stop seeing it immediately
+			if err := queries.DeleteForm(ctx, DeleteFormParams{ID: formID, WorkspaceID: workspaceA.ID}); err != nil {
+				t.Fatalf("soft delete form: %v", err)
+			}
+			if _, err := queries.GetFormById(ctx, GetFormByIdParams{ID: formID, WorkspaceID: workspaceA.ID}); !errors.Is(err, pgx.ErrNoRows) {
+				t.Fatalf("a soft-deleted form must be invisible to submissions, got %v", err)
+			}
+
+			if err := DeleteFormResponsesByFormId(ctx, mongoDb, params); err != nil {
+				t.Fatalf("purge responses: %v", err)
+			}
+
+			// a submission already in flight can insert after the purge; the
+			// handler re-checks the form and re-runs the purge as cleanup
+			if _, err := CreateFormResponse(ctx, mongoDb, CreateFormResponseParams{
+				FormID: formID, WorkspaceID: workspaceA.ID, CreatedByID: userA,
+				Response: map[string]interface{}{"answer": "raced the delete"},
+			}); err != nil {
+				t.Fatalf("seed in-flight response: %v", err)
+			}
+			if err := DeleteFormResponsesByFormId(ctx, mongoDb, params); err != nil {
+				t.Fatalf("cleanup purge responses: %v", err)
+			}
+
+			// a failed delete request may be retried: both steps are idempotent
+			if err := queries.DeleteForm(ctx, DeleteFormParams{ID: formID, WorkspaceID: workspaceA.ID}); err != nil {
+				t.Fatalf("retry soft delete form: %v", err)
+			}
+			if err := DeleteFormResponsesByFormId(ctx, mongoDb, params); err != nil {
+				t.Fatalf("retry purge responses: %v", err)
+			}
+			if count, err := GetFormResponsesCount(ctx, mongoDb, GetFormResponsesCountParams{FormID: formID, WorkspaceID: workspaceA.ID}); err != nil || count != 0 {
+				t.Fatalf("target form responses should be gone, got %d, %v", count, err)
+			}
+			if count, err := GetFormResponsesCount(ctx, mongoDb, GetFormResponsesCountParams{FormID: formBID, WorkspaceID: workspaceB.ID}); err != nil || count != 1 {
+				t.Fatalf("other workspace responses must survive, got %d, %v", count, err)
+			}
+		})
 	})
 }

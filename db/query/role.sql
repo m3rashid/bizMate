@@ -27,12 +27,21 @@ where id = $1 and workspace_id = $5;
 -- name: DeleteRole :exec
 delete from roles where id = $1 and workspace_id = $2;
 
--- name: AddUserToRole :exec
+-- name: AddUserToRole :execrows
 insert into roles_users_relation (
 	role_id,
 	user_id,
 	workspace_id
-) values ($1, $2, $3);
+)
+select $1, $2, $3
+where exists (
+	select 1 from roles where id = $1 and workspace_id = $3
+)
+and exists (
+	select 1 from users_workspaces_relation
+	where user_id = $2 and workspace_id = $3 and deleted = false
+	for update
+);
 
 -- name: RemoveUserFromRole :exec
 delete from roles_users_relation where role_id = $1 and user_id = $2 and workspace_id = $3;

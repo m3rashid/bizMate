@@ -1,0 +1,34 @@
+import { authFile, expect, test } from './fixtures';
+
+test.use({ storageState: authFile('owner') });
+
+test.describe('workspace dashboard', () => {
+	test('@core shows the summary cards and app links', async ({ page, fixtures }) => {
+		await page.goto(`/app/${fixtures.workspace.id}`);
+
+		await expect(page.getByText('View your active/inactive forms')).toBeVisible();
+		await expect(page.getByText('Number of people in the workspace')).toBeVisible();
+		await expect(page.getByRole('heading', { name: 'Apps and Services' })).toBeVisible();
+
+		await page.getByRole('link', { name: /Manage all forms/ }).click();
+		await expect(page).toHaveURL(/\/forms\?page=1/);
+		await expect(page.getByRole('heading', { name: 'Forms', exact: true })).toBeVisible();
+	});
+});
+
+test.describe('workspace activity', () => {
+	test('lists activity and paginates through it', async ({ page, fixtures }) => {
+		await page.goto(`/app/${fixtures.workspace.id}/admin?tab=activity`);
+
+		await expect(page.getByRole('heading', { name: 'Workspace Activity', exact: true })).toBeVisible();
+		await expect(page.getByRole('columnheader', { name: 'User', exact: true })).toBeVisible();
+		await expect(page.getByRole('columnheader', { name: 'Code', exact: true })).toBeVisible();
+
+		const next = page.getByRole('button', { name: 'Next' });
+		await expect(async () => {
+			await next.click();
+			await expect(page).toHaveURL(/page=2/, { timeout: 3_000 });
+		}).toPass({ timeout: 30_000 });
+		await expect(page.getByText(/Showing\s*16/)).toBeVisible();
+	});
+});

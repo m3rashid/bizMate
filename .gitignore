@@ -73,6 +73,12 @@ backend/deploy.sh
 # Local audit/plan docs
 report.md
 plan.md
+audit.md
 
 .vercel
 .env
+
+# Playwright
+web/e2e/.auth
+web/test-results
+web/playwright-report

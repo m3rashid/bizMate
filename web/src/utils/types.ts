@@ -113,6 +113,9 @@ export type Role = BaseModel &
 	CreatedBy & {
 		name: string;
 		description: string;
+		// display-only translations; `name`/`description` stay canonical for edits
+		display_name?: string;
+		display_description?: string;
 		permissions: RolePermission[];
 	};
 

@@ -32,13 +32,21 @@ func (q *Queries) CreateWorkspaceInvite(ctx context.Context, arg CreateWorkspace
 	return err
 }
 
-const deleteWorkspaceInvite = `-- name: DeleteWorkspaceInvite :exec
-delete from workspace_invites where id = $1
+const deleteWorkspaceInvite = `-- name: DeleteWorkspaceInvite :execrows
+delete from workspace_invites where id = $1 and workspace_id = $2
 `
 
-func (q *Queries) DeleteWorkspaceInvite(ctx context.Context, id uuid.UUID) error {
-	_, err := q.db.Exec(ctx, deleteWorkspaceInvite, id)
-	return err
+type DeleteWorkspaceInviteParams struct {
+	ID          uuid.UUID `json:"id"`
+	WorkspaceID uuid.UUID `json:"workspace_id"`
+}
+
+func (q *Queries) DeleteWorkspaceInvite(ctx context.Context, arg DeleteWorkspaceInviteParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteWorkspaceInvite, arg.ID, arg.WorkspaceID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const getInviteById = `-- name: GetInviteById :one

@@ -2,7 +2,8 @@
 
 import { Button } from './button';
 import { Modal } from './modal';
-import { cloneElement, PropsWithChildren, ReactNode, useState } from 'react';
+import { cloneElement, PropsWithChildren, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 export type AlertDialogProps = PropsWithChildren<{
 	title: string;
@@ -14,6 +15,7 @@ export type AlertDialogProps = PropsWithChildren<{
 }>;
 
 export function AlertDialog(props: AlertDialogProps) {
+	const { t } = useTranslation();
 	const [open, setOpen] = useState(false);
 
 	function onConfirm() {
@@ -34,11 +36,11 @@ export function AlertDialog(props: AlertDialogProps) {
 
 					<div className='mt-8 flex items-center justify-end gap-2'>
 						<Button size='small' variant='simple' onClick={onCancel}>
-							{props.cancelLabel || 'Cancel'}
+							{props.cancelLabel || t('Cancel')}
 						</Button>
 
 						<Button size='small' variant='danger' onClick={onConfirm}>
-							{props.confirmLabel || 'Confirm'}
+							{props.confirmLabel || t('Confirm')}
 						</Button>
 					</div>
 				</div>

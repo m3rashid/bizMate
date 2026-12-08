@@ -7,6 +7,7 @@ import ArrowPathIcon from '@heroicons/react/24/outline/ArrowPathIcon';
 import PlusIcon from '@heroicons/react/24/outline/PlusIcon';
 import { useTransitionRouter } from 'next-view-transitions';
 import { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 
 type DataListHeaderProps = {
 	title?: string;
@@ -23,6 +24,7 @@ type DataListHeaderProps = {
 };
 
 export function DataListHeader(props: DataListHeaderProps) {
+	const { t } = useTranslation();
 	const router = useTransitionRouter();
 
 	return (
@@ -49,7 +51,7 @@ export function DataListHeader(props: DataListHeaderProps) {
 						size='small'
 						LeftIcon={<PlusIcon className='h-5 w-5' />}
 						onClick={() => router.push(props.addButtonLink || '/not-found')}
-						label={`Create ${props.title || props.defaultEmptyStateName}`}
+						label={`${t('Create')} ${props.title || t(props.defaultEmptyStateName || '')}`}
 						{...props.addButtonProps}
 					/>
 				) : null}

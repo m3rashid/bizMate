@@ -13,7 +13,6 @@ func SetInterval(p interface{}, interval time.Duration) chan<- bool {
 		for {
 			select {
 			case <-stopIt:
-				// fmt.Println("stop setInterval")
 				return
 			case <-ticker.C:
 				reflect.ValueOf(p).Call([]reflect.Value{})
@@ -21,7 +20,7 @@ func SetInterval(p interface{}, interval time.Duration) chan<- bool {
 		}
 	}()
 
-	return stopIt // return the bool channel to use it as a stopper
+	return stopIt
 }
 
 func ClearInterval(stopIt chan<- bool) {
@@ -35,7 +34,6 @@ func SetTimeout(p interface{}, interval time.Duration) chan<- bool {
 	go func() {
 		select {
 		case <-stopIt:
-			// fmt.Println("stop setTimeout")
 			return
 		case <-ticker.C:
 			reflect.ValueOf(p).Call([]reflect.Value{})

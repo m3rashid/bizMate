@@ -8,6 +8,7 @@ import { PermissionObjectType, PermissionLevel } from '@/utils/types';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useParams } from 'next/navigation';
 import { toast } from 'sonner';
+import { useTranslation } from 'react-i18next';
 
 export function useGetUserPermissions() {
 	const params = useParams();
@@ -51,58 +52,62 @@ export function useGetUserBarePermissions(workspaceId: string, userId: string) {
 }
 
 export function useAddBarePermissionToUserMutation(workspaceId: string, userId: string) {
+	const { t } = useTranslation();
 	return useMutation({
 		mutationKey: [queryKeys.barePermissions, userId],
 		mutationFn: (data: { object_type: PermissionObjectType; object_id?: string; level: PermissionLevel }) =>
 			apiClient(`/${workspaceId}/permissions/add-bare-permission`, { method: 'POST', data: { ...data, user_id: userId } }),
 		onSuccess: (data) => {
 			if (data && data.success) {
-				toast.success(data.message || 'Permission added successfully');
+				toast.success(data.message || t('Permission added successfully'));
 				getQueryClient().invalidateQueries({ queryKey: [queryKeys.barePermissions, workspaceId, userId] });
-			} else toast.error('Could not add permission');
+			} else toast.error(t('Could not add permission'));
 		},
 	});
 }
 
 export function useRemovePermissionToUserMutation(workspaceId: string, userId: string) {
+	const { t } = useTranslation();
 	return useMutation({
 		mutationKey: [queryKeys.barePermissions, userId],
 		mutationFn: (data: { object_type: PermissionObjectType; object_id?: string; level: PermissionLevel }) =>
 			apiClient(`/${workspaceId}/permissions/remove-bare-permission`, { method: 'POST', data: { ...data, user_id: userId } }),
 		onSuccess: (data) => {
 			if (data && data.success) {
-				toast.success(data.message || 'Permission removed successfully');
+				toast.success(data.message || t('Permission removed successfully'));
 				getQueryClient().invalidateQueries({ queryKey: [queryKeys.barePermissions, workspaceId, userId] });
-			} else toast.error('Could not remove permission');
+			} else toast.error(t('Could not remove permission'));
 		},
 	});
 }
 
 export function useCreateRoleMutation(workspaceId: string, props: { onSuccess: () => void }) {
+	const { t } = useTranslation();
 	return useMutation({
 		mutationKey: [queryKeys.roles],
 		mutationFn: (data: Role & { workspaceId: string; roleId: string }) =>
 			apiClient(`/${workspaceId}/permissions/roles/create`, { method: 'POST', data }),
 		onSuccess: (data) => {
 			if (data && data.success) {
-				toast.success(data.message || 'Role created successfully');
+				toast.success(data.message || t('Role created successfully'));
 				getQueryClient().invalidateQueries({ queryKey: [queryKeys.roles] });
 				props.onSuccess();
-			} else toast.error('Could not create role');
+			} else toast.error(t('Could not create role'));
 		},
 	});
 }
 
 export function useUpdateRoleMutation(workspaceId: string, props: { onSuccess: () => void }) {
+	const { t } = useTranslation();
 	return useMutation({
 		mutationKey: [queryKeys.roles],
 		mutationFn: (data: Role & { workspaceId: string }) => apiClient(`/${workspaceId}/permissions/roles/update`, { method: 'POST', data }),
 		onSuccess: (data) => {
 			if (data && data.success) {
-				toast.success(data.message || 'Role updated successfully');
+				toast.success(data.message || t('Role updated successfully'));
 				getQueryClient().invalidateQueries({ queryKey: [queryKeys.roles] });
 				props.onSuccess();
-			} else toast.error('Could not update role');
+			} else toast.error(t('Could not update role'));
 		},
 	});
 }
@@ -118,41 +123,44 @@ export function useGetRoleByRoleIdQuery(workspace_id: string, role_id: string) {
 }
 
 export function useAssignRoleToUserMutation(workspaceId: string, userId: string) {
+	const { t } = useTranslation();
 	return useMutation({
 		mutationKey: [queryKeys.roles],
 		mutationFn: (data: { roleId: string }) => apiClient(`/${workspaceId}/permissions/roles/add-user`, { method: 'POST', data: { ...data, userId } }),
 		onSuccess: (data) => {
 			if (data && data.success) {
-				toast.success(data.message || 'Role added to user');
+				toast.success(data.message || t('Role added to user'));
 				getQueryClient().invalidateQueries({ queryKey: [queryKeys.roles, workspaceId, userId] });
-			} else toast.error('Could not add role to user');
+			} else toast.error(t('Could not add role to user'));
 		},
 	});
 }
 
 export function useRemoveRoleFromUserMutation(workspaceId: string, userId: string) {
+	const { t } = useTranslation();
 	return useMutation({
 		mutationKey: [queryKeys.roles],
 		mutationFn: (data: { roleId: string }) =>
 			apiClient(`/${workspaceId}/permissions/roles/remove-user`, { method: 'POST', data: { ...data, userId } }),
 		onSuccess: (data) => {
 			if (data && data.success) {
-				toast.success(data.message || 'Role removed from user');
+				toast.success(data.message || t('Role removed from user'));
 				getQueryClient().invalidateQueries({ queryKey: [queryKeys.roles, workspaceId, userId] });
-			} else toast.error('Could not remove role from user');
+			} else toast.error(t('Could not remove role from user'));
 		},
 	});
 }
 
 export function useRemoveUserFromWorkspace(workspaceId: string, userId: string) {
+	const { t } = useTranslation();
 	return useMutation({
 		mutationKey: [queryKeys.roles, userId],
 		mutationFn: () => apiClient(`/auth/${workspaceId}/remove-user`, { method: 'POST', data: { userId } }),
 		onSuccess: (data) => {
 			if (data && data.success) {
-				toast.success(data.message || 'User removed from workspace');
+				toast.success(data.message || t('User removed from workspace'));
 				getQueryClient().invalidateQueries({ queryKey: [queryKeys.users] });
-			} else toast.error('Could not remove user from workspace');
+			} else toast.error(t('Could not remove user from workspace'));
 		},
 		onError: (error) => {},
 	});

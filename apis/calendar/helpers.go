@@ -37,6 +37,17 @@ func parseEventTimes(startTimeRaw, endTimeRaw string) (pgtype.Timestamptz, pgtyp
 // within the window, so the views render repeats like any other event. A
 // malformed or unparseable rule degrades to the single stored occurrence
 // rather than failing the whole calendar.
+//
+// Both loops are capped: a crafted rule (FREQ=SECONDLY) would otherwise
+// materialize ~2.6M rows for a month view and OOM the handler, and a rule
+// with long pre-window history would burn CPU iterating to the window.
+const (
+	// rows one recurring event may contribute to a view
+	maxRecurrenceRowsPerEvent = 500
+	// iterator steps allowed per rule, including pre-window skips
+	maxRecurrenceIterations = 100000
+)
+
 func expandCalendarEvents(events []repository.CalendarEvent, windowStart, windowEnd pgtype.Timestamptz) []repository.CalendarEvent {
 	expanded := []repository.CalendarEvent{}
 	for _, event := range events {
@@ -53,7 +64,21 @@ func expandCalendarEvents(events []repository.CalendarEvent, windowStart, window
 		rule.DTStart(event.StartTime.Time)
 
 		duration := event.EndTime.Time.Sub(event.StartTime.Time)
-		for _, occurrenceStart := range rule.Between(windowStart.Time, windowEnd.Time, true) {
+		next := rule.Iterator()
+		rows := 0
+		for iterated := 0; iterated < maxRecurrenceIterations; iterated++ {
+			occurrenceStart, ok := next()
+			if !ok || occurrenceStart.After(windowEnd.Time) {
+				break
+			}
+			if occurrenceStart.Before(windowStart.Time) {
+				continue
+			}
+			if rows >= maxRecurrenceRowsPerEvent {
+				break
+			}
+			rows++
+
 			occurrence := event
 			occurrence.StartTime = pgtype.Timestamptz{Time: occurrenceStart, Valid: true}
 			occurrence.EndTime = pgtype.Timestamptz{Time: occurrenceStart.Add(duration), Valid: true}

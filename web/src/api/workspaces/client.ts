@@ -1,12 +1,13 @@
 'use client';
 
 import { queryKeys } from '../queryKeys';
-import { apiClient } from '@/api/config';
+import { apiClient, getApiErrorMessage } from '@/api/config';
 import { getQueryClient } from '@/api/provider';
 import { ApiResponse, Workspace, WorkspaceInvite } from '@/utils/types';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { RefObject } from 'react';
 import { toast } from 'sonner';
+import { useTranslation } from 'react-i18next';
 
 export function useGetWorkspaceListQuery() {
 	return useQuery({
@@ -19,15 +20,16 @@ export function useGetWorkspaceListQuery() {
 }
 
 export function useCreateWorkspaceMutation(props: { onSuccess: () => void }) {
+	const { t } = useTranslation();
 	return useMutation({
 		mutationKey: [queryKeys.workspaces],
 		mutationFn: (data: { name: string; description: string; color: string }) => apiClient('/auth/workspaces/create', { method: 'POST', data: data }),
 		onSuccess: (data) => {
 			if (data && data.success) {
-				toast.success(data.message || 'Workspace created successfully');
+				toast.success(data.message || t('Workspace created successfully'));
 				props.onSuccess();
 				getQueryClient().invalidateQueries({ queryKey: [queryKeys.workspaces] });
-			} else toast.error(data.message || 'Failed to create workspace');
+			} else toast.error(data.message || t('Failed to create workspace'));
 		},
 	});
 }
@@ -47,42 +49,46 @@ export function useGetWorkspaceInviteListQuery() {
 }
 
 export function useSendWorkspaceInviteMutation(formRef: RefObject<HTMLFormElement>, workspaceId: string | string[]) {
+	const { t } = useTranslation();
 	return useMutation({
 		mutationKey: [queryKeys.workspaceInvites],
 		mutationFn: (data: { email: string }) => apiClient(`/auth/${workspaceId}/invites/send`, { method: 'POST', data }),
 		onSuccess: (data) => {
 			if (data && data.success) {
-				toast.success(data.message || 'Invite sent successfully');
+				toast.success(data.message || t('Invite sent successfully'));
 				getQueryClient().invalidateQueries({ queryKey: [queryKeys.workspaceInvites] });
 				if (formRef.current) formRef.current.reset();
-			} else toast.error(data.message || 'Failed to send invite');
+			} else toast.error(data.message || t('Failed to send invite'));
 		},
 	});
 }
 
 export function useRevokeWorkspaceInviteMutation(currentWorkspaceId?: string) {
+	const { t } = useTranslation();
 	return useMutation({
 		mutationKey: [queryKeys.workspaceInvites],
 		mutationFn: (data: { inviteId: string }) => apiClient(`/auth/${currentWorkspaceId}/invites/revoke`, { method: 'POST', data }),
 		onSuccess: (data) => {
 			if (data && data.success) {
-				toast.success(data.message || 'You revoked the invite');
+				toast.success(data.message || t('You revoked the invite'));
 				getQueryClient().invalidateQueries({ queryKey: [queryKeys.workspaceInvites, queryKeys.workspaces] });
-			} else toast.error(data.message || 'Failed to revoke invite');
+			} else toast.error(data.message || t('Failed to revoke invite'));
 		},
 	});
 }
 
 export function useRespondToWorkspaceInviteMutation() {
+	const { t } = useTranslation();
 	return useMutation({
 		mutationKey: [queryKeys.workspaceInvites],
-		mutationFn: (data: { inviteId: string; accepted: boolean }) => apiClient('/auth/invites/respond', { method: 'POST', data }),
+		mutationFn: (data: { inviteId: string; accepted: boolean; token?: string }) => apiClient('/auth/invites/respond', { method: 'POST', data }),
 		onSuccess: (res, data) => {
 			if (res && res.success) {
-				toast.success(res.message || (data.accepted ? 'You accepted the invite' : 'You rejected the invite'));
+				toast.success(res.message || (t(data.accepted ? 'You accepted the invite' : 'You rejected the invite')));
 				getQueryClient().invalidateQueries({ queryKey: [queryKeys.workspaceInvites] });
 				getQueryClient().invalidateQueries({ queryKey: [queryKeys.workspaces] });
-			} else toast.error(res.message || 'Failed to respond to this invite');
+			} else toast.error(res.message || t('Failed to respond to this invite'));
 		},
+		onError: (err) => toast.error(getApiErrorMessage(err, t('Failed to respond to this invite'))),
 	});
 }

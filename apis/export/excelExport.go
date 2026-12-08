@@ -23,10 +23,10 @@ func getCell(n int) string {
 	return getCell(n/26-1) + cells[folds]
 }
 
-func handleExcelExport(reqBody exportTableReqBodyType, allData []map[string]interface{}, ctx *fiber.Ctx) error {
+func handleExcelExport(reqBody exportTableReqBodyType, allData []map[string]interface{}, ctx *fiber.Ctx, releaseGlobal func()) error {
 	excelFileName := getExcelFileName(reqBody.TableName, ctx)
 	if excelFileName == "" {
-		ctx.SendStatus(fiber.StatusInternalServerError)
+		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
 	f := excelize.NewFile()
@@ -62,6 +62,9 @@ func handleExcelExport(reqBody exportTableReqBodyType, allData []map[string]inte
 		return err
 	}
 
+	// the workbook is complete: free the global generation slot before writing
+	// it to a possibly slow client
+	releaseGlobal()
 	if _, err := buf.WriteTo(ctx); err != nil {
 		return err
 	}
@@ -72,4 +75,72 @@ func handleExcelExport(reqBody exportTableReqBodyType, allData []map[string]inte
 	ctx.Set("Content-Length", fmt.Sprintf("%d", len(buf.Bytes())))
 
 	return nil
+}
+
+func handleExcelExportRows(
+	reqBody exportTableReqBodyType,
+	visitRows func(func(map[string]interface{}) error) error,
+	ctx *fiber.Ctx,
+	releaseGlobal func(),
+) error {
+	excelFileName := getExcelFileName(reqBody.TableName, ctx)
+	if excelFileName == "" {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+
+	f := excelize.NewFile()
+	defer func() {
+		if err := f.Close(); err != nil {
+			fmt.Println(err)
+		}
+	}()
+
+	const sheet = "Sheet1"
+	index, err := f.NewSheet(sheet)
+	if err != nil {
+		return err
+	}
+	f.SetActiveSheet(index)
+	stream, err := f.NewStreamWriter(sheet)
+	if err != nil {
+		return err
+	}
+
+	headers := make([]interface{}, len(reqBody.Fields))
+	for i, field := range reqBody.Fields {
+		headers[i] = field
+	}
+	if err := stream.SetRow("A1", headers); err != nil {
+		return err
+	}
+
+	rowNumber := 2
+	if err := visitRows(func(record map[string]interface{}) error {
+		row := make([]interface{}, len(reqBody.Fields))
+		for i, field := range reqBody.Fields {
+			value, ok := record[field]
+			if !ok {
+				value = "-"
+			}
+			row[i] = value
+		}
+		if err := stream.SetRow(fmt.Sprintf("A%d", rowNumber), row); err != nil {
+			return err
+		}
+		rowNumber++
+		return nil
+	}); err != nil {
+		return err
+	}
+	if err := stream.Flush(); err != nil {
+		return err
+	}
+
+	ctx.Set("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+	ctx.Set("Content-Disposition", fmt.Sprintf("attachment; filename=%s", excelFileName))
+	ctx.Set("File-Name", excelFileName)
+	// rows are generated: free the global generation slot before f.Write
+	// streams the workbook to a possibly slow client
+	releaseGlobal()
+	return f.Write(ctx)
 }

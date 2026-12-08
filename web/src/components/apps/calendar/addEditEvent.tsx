@@ -14,6 +14,7 @@ import { CalendarEvent, Option } from '@/utils/types';
 import { useParams } from 'next/navigation';
 import { FormEvent, useEffect, useState } from 'react';
 import { toast } from 'sonner';
+import { useTranslation } from 'react-i18next';
 
 export type CreateEditEventProps = {};
 
@@ -25,6 +26,7 @@ const repeatOptions: Option[] = [
 ];
 
 export function AddEditEvent(props: CreateEditEventProps) {
+	const { t } = useTranslation();
 	const { calendar, clearEditEvent, closeAddEditModal, getActiveDate } = useCalendar();
 	const params = useParams();
 	const workspaceId = params.workspaceId as string;
@@ -59,7 +61,7 @@ export function AddEditEvent(props: CreateEditEventProps) {
 		e.preventDefault();
 		const formData = Object.fromEntries(new FormData(e.target as HTMLFormElement).entries()) as any;
 		if (!formData.name || !startTime || !endTime) {
-			toast.error('Event name, start time and end time are required');
+			toast.error(t('Event name, start time and end time are required'));
 			return;
 		}
 
@@ -86,48 +88,48 @@ export function AddEditEvent(props: CreateEditEventProps) {
 		<Modal
 			setOpen={closeAddEditModal}
 			open={calendar.addEditModalOpen}
-			title={calendar.editEvent ? `Update event: ${calendar.editEvent.name}` : 'Create a new event'}
+			title={calendar.editEvent ? t('Update event: {{name}}', { name: calendar.editEvent.name }) : t('Create a new event')}
 		>
 			{editingRecurring && !editSource ? (
 				<PageLoader />
 			) : (
 				<form key={editSource ? `${editSource.id}-${editSource.recurrence_rule || 'one-off'}` : 'new-event'} className='flex flex-col gap-4' onSubmit={handleCreateEditEvent}>
 					<div className='flex flex-col gap-4 p-4'>
-						<Input name='name' required type='text' defaultValue={editSource?.name} label='Event Name' placeholder='Market fit discussion' />
-						<TextAreaInput name='description' defaultValue={editSource?.description} placeholder='Analysis for product-market fit' />
-						<TogglerInput name='is_private' defaultChecked={editSource?.is_private} label='Is this event private on your calendar?' />
+						<Input name='name' required type='text' defaultValue={editSource?.name} label={t('Event Name')} placeholder={t('Market fit discussion')} />
+						<TextAreaInput name='description' defaultValue={editSource?.description} placeholder={t('Analysis for product-market fit')} />
+						<TogglerInput name='is_private' defaultChecked={editSource?.is_private} label={t('Is this event private on your calendar?')} />
 
 						<SingleSelectInput
 							name='recurrence_rule'
-							label='Repeat'
-							options={repeatOptions}
+							label={t('Repeat')}
+							options={repeatOptions.map((option) => ({ ...option, label: t(option.label as string) }))}
 							value={repeatOptions.find((option) => option.value === repeatRule)?.value || ''}
 							onChange={(value) => setRepeatRule(value as string)}
 						/>
 						{editingRecurring ? (
-							<p className='text-sm text-gray-500'>This event repeats — saving or deleting applies to every occurrence.</p>
+							<p className='text-sm text-gray-500'>{t('This event repeats — saving or deleting applies to every occurrence.')}</p>
 						) : null}
 
 						<div className='flex flex-col gap-4 sm:flex-row'>
-							<DatePicker defaultValue={startTime} hour24Clock showTime required name='start_time' label='Start time' className='flex-grow' onDateChange={setStartTime} />
-							<DatePicker defaultValue={endTime} showTime required name='end_time' label='End time' className='flex-grow' onDateChange={setEndTime} />
+							<DatePicker defaultValue={startTime} hour24Clock showTime required name='start_time' label={t('Start time')} className='flex-grow' onDateChange={setStartTime} />
+							<DatePicker defaultValue={endTime} showTime required name='end_time' label={t('End time')} className='flex-grow' onDateChange={setEndTime} />
 						</div>
 					</div>
 
 					<div className='flex items-center justify-between border-t border-borderColor p-2'>
 						{calendar.editEvent ? (
 							<Button variant='danger' size='small' type='button' onClick={handleDelete}>
-								Delete
+								{t('Delete')}
 							</Button>
 						) : (
 							<span />
 						)}
 						<div className='flex items-center gap-2'>
 							<Button variant='simple' size='small' type='button' onClick={clearEditEvent}>
-								Cancel
+								{t('Cancel')}
 							</Button>
 							<Button variant='primary' size='small' type='submit'>
-								Save
+								{t('Save')}
 							</Button>
 						</div>
 					</div>

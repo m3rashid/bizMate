@@ -52,6 +52,8 @@ cd bizMate
 # Copy the sample env file and generate a session secret for JWT signing
 cp .env.sample .env.local
 # then set SESSION_SECRET in .env.local, e.g. output of: openssl rand -base64 32
+# and set MAILER_EMAIL to a verified SES sender: signup verification and
+# password recovery emails need it, and registration is refused without it
 ```
 
 4. Setup tools
@@ -95,7 +97,7 @@ The production image (`prod.Dockerfile`) builds a static backend binary, runs it
 docker build -f prod.Dockerfile -t bizmate-api .
 
 # 2. Point the env at your production databases and secrets (see .env.sample for every variable;
-#    SERVER_MODE=production tightens error messages and cookie/CORS defaults)
+#    SERVER_MODE=production tightens errors and cookie security; FRONTEND_URL sets the allowed origin
 docker run -d --name bizmate-api \
   -p 4000:4000 \
   --env-file .env.production \
@@ -108,7 +110,7 @@ make migrate-up
 curl -fs http://localhost:4000/health
 ```
 
-The API speaks plain HTTP — put TLS in front with a reverse proxy (Caddy/Nginx) and set `COOKIE_DOMAIN` and `AUTH_CLIENT_CALLBACK`/`FRONTEND_URL` to your real hosts. The Next.js frontend builds and deploys on its own (`cd web && pnpm build`) and points at the API via `NEXT_PUBLIC_BACKEND_API`. Rollbacks are the previous image tag plus `make migrate-down` if a migration must be reverted (every migration ships a tested down path).
+The API speaks plain HTTP — put TLS in front with a reverse proxy (Caddy/Nginx) and set `COOKIE_DOMAIN`, `FRONTEND_URL`, and `AUTH_CLIENT_CALLBACK` to your real hosts. `FRONTEND_URL` is the exact browser origin allowed by credentialed CORS and cookie-write CSRF checks. Set `TRUSTED_PROXIES` to the API process's actual proxy IPs so rate limiting can safely use the client IP; do not trust arbitrary forwarded headers. The Next.js frontend builds and deploys on its own (`cd web && pnpm build`) and points at the API via `NEXT_PUBLIC_BACKEND_API`. Rollbacks are the previous image tag plus `make migrate-down` if a migration must be reverted (every migration ships a tested down path).
 
 Backups are standard tooling, verified as a dump/restore roundtrip:
 

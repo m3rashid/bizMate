@@ -8,12 +8,14 @@ import { UnAuthorizedPage } from '@/components/lib/notFound';
 import { usePermission } from '@/hooks/permission';
 import { PERMISSION_READ } from '@/utils/constants';
 import FaceFrownIcon from '@heroicons/react/24/outline/FaceFrownIcon';
+import { useTranslation } from 'react-i18next';
 
 export type AnalyticsListProps = {
 	formId: string;
 	workspaceId: string;
 };
 export function AnalyticsList(props: AnalyticsListProps) {
+	const { t } = useTranslation();
 	const { hasPermission } = usePermission();
 	const { data: result, isPending } = useGetFormAnalyticsByFormId(props.workspaceId, props.formId);
 
@@ -25,7 +27,7 @@ export function AnalyticsList(props: AnalyticsListProps) {
 			<div className='flex h-full items-center justify-center'>
 				<div className='flex flex-col items-center'>
 					<FaceFrownIcon className='h-10 w-10 text-gray-500' />
-					<p className='text-gray-500'>Unable to fetch form responses at the moment</p>
+					<p className='text-gray-500'>{t('Unable to fetch form responses at the moment')}</p>
 				</div>
 			</div>
 		);
@@ -38,7 +40,7 @@ export function AnalyticsList(props: AnalyticsListProps) {
 				isFetching={false}
 				workspaceId={props.workspaceId}
 				description={result.data.description}
-				title={`Form Analytics (${result.data.title})`}
+				title={t('Form Analytics ({{title}})', { title: result.data.title })}
 			/>
 
 			<FormAnalyticsGraphs analysis={result.data.analysis} />

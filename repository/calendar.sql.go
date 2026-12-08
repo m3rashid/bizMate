@@ -82,16 +82,29 @@ func (q *Queries) DeleteCalendarEvent(ctx context.Context, arg DeleteCalendarEve
 }
 
 const getCalendarEventById = `-- name: GetCalendarEventById :one
-select id, deleted, created_at, name, is_private, start_time, end_time, recurrence_rule, description, created_by_id, workspace_id from calendar_event where id = $1 and workspace_id = $2 and deleted = false
+select ce.id, ce.deleted, ce.created_at, ce.name, ce.is_private, ce.start_time, ce.end_time, ce.recurrence_rule, ce.description, ce.created_by_id, ce.workspace_id
+from calendar_event ce
+where ce.id = $1
+  and ce.workspace_id = $2
+  and ce.deleted = false
+  and (
+    ce.is_private = false
+    or exists (
+      select 1
+      from calendar_event_participants cep
+      where cep.event_id = ce.id and cep.user_id = $3
+    )
+  )
 `
 
 type GetCalendarEventByIdParams struct {
 	ID          uuid.UUID `json:"id"`
 	WorkspaceID uuid.UUID `json:"workspace_id"`
+	UserID      uuid.UUID `json:"user_id"`
 }
 
 func (q *Queries) GetCalendarEventById(ctx context.Context, arg GetCalendarEventByIdParams) (CalendarEvent, error) {
-	row := q.db.QueryRow(ctx, getCalendarEventById, arg.ID, arg.WorkspaceID)
+	row := q.db.QueryRow(ctx, getCalendarEventById, arg.ID, arg.WorkspaceID, arg.UserID)
 	var i CalendarEvent
 	err := row.Scan(
 		&i.ID,

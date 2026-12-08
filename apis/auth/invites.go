@@ -6,6 +6,7 @@ import (
 	"bizMate/repository"
 	"bizMate/utils"
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 
@@ -33,7 +34,11 @@ func acceptOrRejectWorkspaceInvite(ctx *fiber.Ctx) error {
 	}
 
 	if reqBody.InviteID == uuid.Nil {
-		return fiber.NewError(fiber.StatusBadRequest, "invite_id is required")
+		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "invite_id is required"))
+	}
+
+	if *reqBody.Accepted && strings.TrimSpace(reqBody.Token) == "" {
+		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invite token is required"))
 	}
 
 	pgConn, err := utils.GetPostgresDB()
@@ -78,6 +83,11 @@ func acceptOrRejectWorkspaceInvite(ctx *fiber.Ctx) error {
 			return fiber.NewError(fiber.StatusUnauthorized, i18n.ToLocalString(ctx, "Invite not found"))
 		}
 
+		if err := verifyWorkspaceInviteToken(reqBody.Token, invite); err != nil {
+			tx.Rollback(ctx.Context())
+			return fiber.NewError(fiber.StatusUnauthorized, i18n.ToLocalString(ctx, "Invite link is invalid or has expired"))
+		}
+
 		if err := txQueries.AddUserToWorkspace(ctx.Context(), repository.AddUserToWorkspaceParams{
 			UserID:      userId,
 			WorkspaceID: invite.WorkspaceID,
@@ -94,7 +104,28 @@ func acceptOrRejectWorkspaceInvite(ctx *fiber.Ctx) error {
 			return fiber.NewError(fiber.StatusInternalServerError)
 		}
 
-		if err := txQueries.DeleteWorkspaceInvite(ctx.Context(), reqBody.InviteID); err != nil {
+		// accepting an invite must also grant a role, otherwise the new member
+		// lands in the workspace with no permissions at all
+		if err := assignDefaultMemberRole(ctx.Context(), txQueries, invite, userId); err != nil {
+			go utils.LogError(
+				accept_workspace_invite,
+				userEmail,
+				uuid.Nil,
+				repository.WorkspaceInviteObjectType,
+				repository.LogData{"error": err.Error(), "invite_id": invite.ID.String()},
+			)
+			tx.Rollback(ctx.Context())
+			if errors.Is(err, errInviteRoleNotGrantable) {
+				return fiber.NewError(fiber.StatusForbidden, i18n.ToLocalString(ctx, "You can only grant permissions you hold yourself"))
+			}
+			return fiber.NewError(fiber.StatusInternalServerError)
+		}
+
+		rowsAffected, err := txQueries.DeleteWorkspaceInvite(ctx.Context(), repository.DeleteWorkspaceInviteParams{
+			ID:          reqBody.InviteID,
+			WorkspaceID: invite.WorkspaceID,
+		})
+		if err != nil {
 			go utils.LogError(
 				accept_workspace_invite,
 				userEmail,
@@ -104,6 +135,10 @@ func acceptOrRejectWorkspaceInvite(ctx *fiber.Ctx) error {
 			)
 			tx.Rollback(ctx.Context())
 			return fiber.NewError(fiber.StatusInternalServerError)
+		}
+		if rowsAffected == 0 {
+			tx.Rollback(ctx.Context())
+			return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Invite not found"))
 		}
 
 		if err := tx.Commit(ctx.Context()); err != nil {
@@ -134,7 +169,11 @@ func acceptOrRejectWorkspaceInvite(ctx *fiber.Ctx) error {
 		if !strings.EqualFold(invite.Email, user.Email) {
 			return fiber.NewError(fiber.StatusUnauthorized, i18n.ToLocalString(ctx, "Invite not found"))
 		}
-		if err := queries.DeleteWorkspaceInvite(ctx.Context(), reqBody.InviteID); err != nil {
+		rowsAffected, err := queries.DeleteWorkspaceInvite(ctx.Context(), repository.DeleteWorkspaceInviteParams{
+			ID:          reqBody.InviteID,
+			WorkspaceID: invite.WorkspaceID,
+		})
+		if err != nil {
 			go utils.LogError(
 				reject_workspace_invite,
 				userEmail,
@@ -143,6 +182,9 @@ func acceptOrRejectWorkspaceInvite(ctx *fiber.Ctx) error {
 				repository.LogData{"error": err.Error()},
 			)
 			return fiber.NewError(fiber.StatusInternalServerError)
+		}
+		if rowsAffected == 0 {
+			return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Invite not found"))
 		}
 
 		go utils.LogInfo(
@@ -182,7 +224,7 @@ func sendInviteStatusUpdateToCreator(queries *repository.Queries, invite reposit
 		return
 	}
 	if err := mailer.EmailWorkspaceInvitationStatusUpdateToAdmin(
-		creator.Email, inviteeName, creator.Name, workspace.Name, accepted,
+		creator.Locale, creator.Email, inviteeName, creator.Name, workspace.Name, accepted,
 	).Send(); err != nil {
 		utils.LogError(accept_workspace_invite, invite.Email, invite.WorkspaceID, repository.WorkspaceInviteObjectType, repository.LogData{"error": err.Error()})
 	}
@@ -206,9 +248,22 @@ func sendWorkspaceInvite(ctx *fiber.Ctx) error {
 		)
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
+	reqBody.Email = normalizeEmail(reqBody.Email)
 
 	uuidv7, err := utils.GenerateUuidV7()
 	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+
+	inviteToken, err := generateWorkspaceInviteToken(uuidv7, workspaceId, reqBody.Email)
+	if err != nil {
+		go utils.LogError(
+			send_workspace_invite,
+			userEmail,
+			workspaceId,
+			repository.WorkspaceInviteObjectType,
+			repository.LogData{"error": err.Error(), "email": reqBody.Email},
+		)
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
@@ -218,6 +273,22 @@ func sendWorkspaceInvite(ctx *fiber.Ctx) error {
 	}
 
 	queries := repository.New(pgConn)
+	// acceptance hands out the Member role, so the inviter must be able to
+	// grant it: invite-create alone must not confer powers they lack
+	if _, err := ensureMemberRole(ctx.Context(), queries, workspaceId, userId); err != nil {
+		go utils.LogError(
+			send_workspace_invite,
+			userEmail,
+			workspaceId,
+			repository.WorkspaceInviteObjectType,
+			repository.LogData{"error": err.Error()},
+		)
+		if errors.Is(err, errInviteRoleNotGrantable) {
+			return fiber.NewError(fiber.StatusForbidden, i18n.ToLocalString(ctx, "You can only grant permissions you hold yourself"))
+		}
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+
 	if err := queries.CreateWorkspaceInvite(ctx.Context(), repository.CreateWorkspaceInviteParams{
 		ID:          uuidv7,
 		WorkspaceID: workspaceId,
@@ -254,8 +325,16 @@ func sendWorkspaceInvite(ctx *fiber.Ctx) error {
 			utils.LogError(send_workspace_invite, userEmail, workspaceId, repository.WorkspaceInviteObjectType, repository.LogData{"error": err.Error()})
 			return
 		}
+		inviteeLang := i18n.English
+		if invitee, err := queries.GetUserByEmail(context.Background(), reqBody.Email); err == nil {
+			inviteeLang = invitee.Locale
+		}
 		if err := mailer.EmailWorkspaceInvitationRequestToUser(
-			reqBody.Email, inviter.Name, workspace.Name, utils.Env.FrontendUrl+"/app",
+			inviteeLang,
+			reqBody.Email,
+			inviter.Name,
+			workspace.Name,
+			workspaceInviteLink(inviteToken),
 		).Send(); err != nil {
 			utils.LogError(send_workspace_invite, userEmail, workspaceId, repository.WorkspaceInviteObjectType, repository.LogData{"error": err.Error(), "email": reqBody.Email})
 		}
@@ -281,7 +360,7 @@ func revokeWorkspaceInvite(ctx *fiber.Ctx) error {
 	}
 
 	if reqBody.InviteID == uuid.Nil {
-		return fiber.NewError(fiber.StatusBadRequest, "invite_id is required")
+		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "invite_id is required"))
 	}
 
 	pgConn, err := utils.GetPostgresDB()
@@ -290,7 +369,11 @@ func revokeWorkspaceInvite(ctx *fiber.Ctx) error {
 	}
 
 	queries := repository.New(pgConn)
-	if err := queries.DeleteWorkspaceInvite(ctx.Context(), reqBody.InviteID); err != nil {
+	rowsAffected, err := queries.DeleteWorkspaceInvite(ctx.Context(), repository.DeleteWorkspaceInviteParams{
+		ID:          reqBody.InviteID,
+		WorkspaceID: workspaceId,
+	})
+	if err != nil {
 		go utils.LogError(
 			revoke_workspace_invite,
 			userEmail,
@@ -299,6 +382,9 @@ func revokeWorkspaceInvite(ctx *fiber.Ctx) error {
 			repository.LogData{"error": err.Error()},
 		)
 		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	if rowsAffected == 0 {
+		return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Invite not found"))
 	}
 
 	go utils.LogInfo(

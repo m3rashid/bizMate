@@ -17,13 +17,11 @@ func VerifyEmailValid(targetEmail string) bool {
 	}
 	domain := parts[1]
 
-	// Perform a DNS lookup for MX records
 	mxRecords, err := net.LookupMX(domain)
 	if err != nil || len(mxRecords) == 0 {
 		return false
 	}
 
-	// Connect to the SMTP server
 	server := mxRecords[0].Host
 	client, err := smtp.Dial(fmt.Sprintf("%s:25", server))
 	if err != nil {
@@ -31,7 +29,6 @@ func VerifyEmailValid(targetEmail string) bool {
 	}
 	defer client.Close()
 
-	// Initiate the SMTP conversation
 	client.Hello(verificationHeloDomain)
 	client.Mail(verificationSenderEmail)
 	err = client.Rcpt(targetEmail)

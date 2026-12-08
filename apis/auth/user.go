@@ -16,6 +16,7 @@ func checkAuth(ctx *fiber.Ctx) error {
 	userId, _ := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 
 	var user repository.User
+	var queries *repository.Queries
 	user, ok := getUserFromCache(userId)
 	if !ok {
 		pgConn, err := utils.GetPostgresDB()
@@ -23,7 +24,7 @@ func checkAuth(ctx *fiber.Ctx) error {
 			return fiber.NewError(fiber.StatusInternalServerError)
 		}
 
-		queries := repository.New(pgConn)
+		queries = repository.New(pgConn)
 		user, err = queries.GetUserById(ctx.Context(), userId)
 		if err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
@@ -36,7 +37,18 @@ func checkAuth(ctx *fiber.Ctx) error {
 		go addUserToCache(user)
 	}
 
-	token, err := utils.GenerateJWT(user.ID, user.Email, user.Avatar)
+	if user.Locale != i18n.LangFromCtx(ctx) {
+		if queries == nil {
+			if pgConn, err := utils.GetPostgresDB(); err == nil {
+				queries = repository.New(pgConn)
+			}
+		}
+		if queries != nil {
+			updateUserLocale(ctx, queries, &user)
+		}
+	}
+
+	token, err := utils.GenerateJWT(user.ID, user.Email, user.Avatar, utils.GetUserTokenVersionFromCtx(ctx))
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
@@ -56,7 +68,9 @@ func getUser(ctx *fiber.Ctx) error {
 
 	user, ok := getUserFromCache(userId)
 	if ok {
-		return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(toPartialUser(user), "User found successfully"))
+		return ctx.Status(fiber.StatusOK).JSON(
+			utils.SendResponse(toPartialUser(user), i18n.ToLocalString(ctx, "User found successfully")),
+		)
 	}
 
 	pgConn, err := utils.GetPostgresDB()
@@ -71,7 +85,9 @@ func getUser(ctx *fiber.Ctx) error {
 	}
 
 	go addUserToCache(user)
-	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(toPartialUser(user), "User found successfully"))
+	return ctx.Status(fiber.StatusOK).JSON(
+		utils.SendResponse(toPartialUser(user), i18n.ToLocalString(ctx, "User found successfully")),
+	)
 }
 
 func credentialsLogin(ctx *fiber.Ctx) error {
@@ -88,6 +104,7 @@ func credentialsLogin(ctx *fiber.Ctx) error {
 	}
 
 	// throttles all emails equally so lockouts cannot be used to enumerate accounts
+	reqBody.Email = normalizeEmail(reqBody.Email)
 	if utils.IsLoginLocked(reqBody.Email) {
 		return fiber.NewError(fiber.StatusTooManyRequests, i18n.ToLocalString(ctx, "Too many attempts, try again in some time"))
 	}
@@ -126,7 +143,22 @@ func credentialsLogin(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusUnauthorized, i18n.ToLocalString(ctx, "Invalid credentials"))
 	}
 
-	token, err := utils.GenerateJWT(user.ID, user.Email, user.Avatar)
+	// only revealed after a correct password, so it cannot be used to enumerate
+	if !user.EmailVerified {
+		go utils.LogError(
+			user_login,
+			user.Email,
+			uuid.Nil,
+			repository.UserObjectType,
+			repository.LogData{"error": "unverified email"},
+		)
+		return fiber.NewError(
+			fiber.StatusForbidden,
+			i18n.ToLocalString(ctx, "Please verify your email address before logging in. Check your inbox for the verification link."),
+		)
+	}
+
+	token, err := utils.GenerateJWT(user.ID, user.Email, user.Avatar, user.TokenVersion)
 	if err != nil {
 		utils.LogError(
 			user_login,
@@ -140,6 +172,7 @@ func credentialsLogin(ctx *fiber.Ctx) error {
 
 	setTokenCookie(ctx, token)
 	utils.RecordLoginSuccess(reqBody.Email)
+	updateUserLocale(ctx, queries, &user)
 	go utils.LogInfo(user_login, user.Email, uuid.Nil, repository.UserObjectType)
 	return ctx.Status(fiber.StatusOK).JSON(
 		utils.SendResponse(toPartialUser(user), i18n.ToLocalString(ctx, "User logged in successfully")),
@@ -159,6 +192,31 @@ func credentialsRegister(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
 
+	reqBody.Email = normalizeEmail(reqBody.Email)
+
+	if passwordExceedsBcryptLimit(reqBody.Password) {
+		return fiber.NewError(
+			fiber.StatusBadRequest,
+			i18n.ToLocalString(ctx, "Password must be at most 72 characters"),
+		)
+	}
+
+	// signup needs a working mailer: without a sender the verification email is
+	// skipped and the account can never be verified, logged into or recovered
+	if utils.Env.MailerEmail == "" {
+		go utils.LogError(
+			user_register,
+			reqBody.Email,
+			uuid.Nil,
+			repository.UserObjectType,
+			repository.LogData{"error": "MAILER_EMAIL is not configured"},
+		)
+		return fiber.NewError(
+			fiber.StatusServiceUnavailable,
+			i18n.ToLocalString(ctx, "Registration is unavailable because email is not configured on this server"),
+		)
+	}
+
 	password, err := hashPassword(reqBody.Password)
 	if err != nil {
 		go utils.LogError(
@@ -170,20 +228,6 @@ func credentialsRegister(ctx *fiber.Ctx) error {
 		)
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
-
-	// isEmailValid := mailer.VerifyEmailValid(reqBody.Email)
-	// if !isEmailValid {
-	// 	go utils.LogError(
-	// 		user_register,
-	// 		reqBody.Email,
-	// 		uuid.Nil,
-	// 		repository.UserObjectType,
-	// 		repository.LogData{
-	// 			"error": "Invalid email",
-	// 		},
-	// 	)
-	// 	return fiber.NewError(fiber.StatusBadRequest, "Invalid email")
-	// }
 
 	id, err := utils.GenerateUuidV7()
 	if err != nil {
@@ -199,6 +243,9 @@ func credentialsRegister(ctx *fiber.Ctx) error {
 		ID:           id,
 		Avatar:       "",
 		RefreshToken: "",
+		Locale:       i18n.LangFromCtx(ctx),
+		// the address is not proven yet: no session until it is verified
+		EmailVerified: false,
 	}
 
 	pgConn, err := utils.GetPostgresDB()
@@ -216,6 +263,9 @@ func credentialsRegister(ctx *fiber.Ctx) error {
 			repository.UserObjectType,
 			repository.LogData{"error": err.Error()},
 		)
+		if isUniqueViolation(err) {
+			return sendRegistrationEmailTaken(ctx)
+		}
 		return fiber.NewError(
 			fiber.StatusInternalServerError,
 			i18n.ToLocalString(ctx, "User account creation failed"),
@@ -224,8 +274,10 @@ func credentialsRegister(ctx *fiber.Ctx) error {
 
 	go addUserToCache(user)
 
-	token, err := utils.GenerateJWT(user.ID, newUser.Email, newUser.Avatar)
-	if err != nil {
+	// a password signup has not proven it owns the address yet, so it gets no
+	// session: only the verification link sent to the address. Google signups
+	// arrive already verified from Google.
+	if token, err := generateEmailVerificationToken(user.ID, user.Password); err != nil {
 		go utils.LogError(
 			user_register,
 			user.Email,
@@ -233,15 +285,28 @@ func credentialsRegister(ctx *fiber.Ctx) error {
 			repository.UserObjectType,
 			repository.LogData{"error": err.Error()},
 		)
-		return fiber.NewError(fiber.StatusInternalServerError)
+	} else {
+		sendEmailVerification(user, token, user_register)
 	}
 
 	go utils.LogInfo(user_register, user.Email, uuid.Nil, repository.UserObjectType)
-	setTokenCookie(ctx, token)
 	return ctx.Status(fiber.StatusOK).JSON(
 		utils.SendResponse(
-			toPartialUser(user),
-			i18n.ToLocalString(ctx, "User account created successfully"),
+			nil,
+			i18n.ToLocalString(ctx, "Account created. Check your email to verify your address before logging in"),
+		),
+	)
+}
+
+// sendRegistrationEmailTaken answers a duplicate signup without confirming that
+// the email already has an account: a distinct 409 lets anyone enumerate users
+// for phishing. The absent session cookie still gives it away; fully closing
+// that needs email verification.
+func sendRegistrationEmailTaken(ctx *fiber.Ctx) error {
+	return ctx.Status(fiber.StatusOK).JSON(
+		utils.SendResponse(
+			nil,
+			i18n.ToLocalString(ctx, "If an account with that email exists, log in or reset your password"),
 		),
 	)
 }

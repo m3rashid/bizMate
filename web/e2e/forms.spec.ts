@@ -1,0 +1,172 @@
+import { authFile, expect, test, uniqueSuffix } from './fixtures';
+import { createForm, deleteForm } from './formFactory';
+
+test.use({ storageState: authFile('owner') });
+
+test.describe('forms list', () => {
+	// No search spec: the forms UI has no search control (the header search is
+	// commented out) and the pagination API accepts only page/limit.
+	test('@core lists the workspace forms with their actions', async ({ page, fixtures }) => {
+		await page.goto(`/app/${fixtures.workspace.id}/forms?page=1`);
+
+		await expect(page.getByRole('heading', { name: 'Forms', exact: true })).toBeVisible();
+		await expect(page.getByRole('button', { name: 'New Form' })).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Export' })).toBeVisible();
+		await expect(page.locator('a[href*="/forms/"][href$="/preview"]').first()).toBeVisible();
+	});
+
+	test('paginates to the next page and back', async ({ page, fixtures, apiAs }, testInfo) => {
+		const suffix = uniqueSuffix(testInfo);
+		const owner = await apiAs('owner');
+		const created: string[] = [];
+		try {
+			// page size is 15 and the seeded workspace has fewer forms: add enough
+			// rows so a second page definitely exists regardless of parallel writers
+			for (let index = 0; index < 12; index++) {
+				created.push(await createForm(owner, fixtures.workspace.id, { title: `E2E Paginate ${index} ${suffix}` }));
+			}
+
+			await page.goto(`/app/${fixtures.workspace.id}/forms?page=1`);
+			const next = page.getByRole('button', { name: 'Next' });
+			await expect(next).toBeEnabled();
+			// retried: a click can be swallowed while the page is still settling
+			await expect(async () => {
+				await next.click();
+				await expect(page).toHaveURL(/page=2/, { timeout: 3_000 });
+			}).toPass({ timeout: 30_000 });
+			await expect(page.getByText(/Showing\s*16/)).toBeVisible();
+
+			await expect(async () => {
+				await page.getByRole('button', { name: 'Previous' }).click();
+				await expect(page).toHaveURL(/page=1/, { timeout: 3_000 });
+			}).toPass({ timeout: 30_000 });
+		} finally {
+			for (const formId of created) await deleteForm(owner, fixtures.workspace.id, formId);
+		}
+	});
+
+	test('@core exports the forms table as a CSV download', async ({ page, fixtures }) => {
+		await page.goto(`/app/${fixtures.workspace.id}/forms?page=1`);
+		await page.getByRole('button', { name: 'Export' }).click();
+
+		const dialog = page.getByRole('dialog');
+		await expect(dialog.getByRole('heading', { name: 'Export Data' })).toBeVisible();
+		await expect(dialog.getByText('Select Columns to include')).toBeVisible();
+
+		// the format listbox starts with an empty submitted value, so pick CSV
+		// explicitly; the click is retried because WebKit sometimes drops the
+		// first one while the modal is still animating in
+		const formatButton = dialog.locator('button[aria-haspopup="listbox"]').first();
+		await expect(async () => {
+			await formatButton.click();
+			await page.getByRole('option', { name: 'CSV', exact: true }).click({ timeout: 2_000 });
+		}).toPass({ timeout: 30_000 });
+
+		const downloadPromise = page.waitForEvent('download');
+		await dialog.getByRole('button', { name: 'Export' }).click();
+		const download = await downloadPromise;
+		expect(download.suggestedFilename()).toMatch(/\.csv$/);
+	});
+});
+
+test.describe('form designer and preview', () => {
+	test('@core the designer adds and edits an element, then saves it to preview', async ({ page, fixtures, apiAs }, testInfo) => {
+		const suffix = uniqueSuffix(testInfo);
+
+		await page.goto(`/app/${fixtures.workspace.id}/forms?page=1`);
+		await page.getByRole('button', { name: 'New Form' }).click();
+
+		const dialog = page.getByRole('dialog');
+		await dialog.getByLabel(/^Title/).fill(`E2E Designer ${suffix}`);
+		await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+		await page.waitForURL(/\/forms\/[0-9a-f-]+\/designer/);
+		const formId = page.url().match(/forms\/([0-9a-f-]+)\/designer/)![1];
+
+		try {
+			await page.getByText('Text Input', { exact: true }).click();
+			await expect(page.getByRole('heading', { name: 'Element settings' })).toBeVisible();
+			const sidebar = page.locator('form').filter({ has: page.getByRole('heading', { name: 'Element settings' }) });
+			// ids repeat between the designer canvas and the sidebar, so target inputs directly
+			await sidebar.locator('input[name="name"]').fill('e2eField');
+			await sidebar.locator('input[name="label"]').fill('E2E Field Label');
+			await sidebar.getByRole('button', { name: 'Save', exact: true }).click();
+			await expect(page.getByText('Updated Element')).toBeVisible();
+
+			await page.getByRole('button', { name: 'Save form' }).click();
+			await page.waitForURL(/\/preview/);
+			await expect(page.getByLabel('E2E Field Label')).toBeVisible();
+		} finally {
+			await deleteForm(await apiAs('owner'), fixtures.workspace.id, formId);
+		}
+	});
+
+	test('previews a form with its fields and a disabled submit', async ({ page, fixtures }) => {
+		await page.goto(`/app/${fixtures.workspace.id}/forms/${fixtures.sampleFormId}/preview`);
+
+		await expect(page.getByLabel('Full name')).toBeVisible();
+		await expect(page.getByLabel('Email')).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Submit' })).toBeDisabled();
+	});
+});
+
+test.describe('form responses and analytics', () => {
+	test('@core a user fills a form and the response appears on the responses page', async ({ page, fixtures, apiAs }, testInfo) => {
+		const suffix = uniqueSuffix(testInfo);
+		const owner = await apiAs('owner');
+		const formId = await createForm(owner, fixtures.workspace.id, { title: `E2E Fill ${suffix}` });
+
+		try {
+			await page.goto(`/app/${fixtures.workspace.id}/forms/${formId}`);
+			await expect(page.getByLabel('Full name')).toBeVisible();
+
+			// required fields are enforced before anything is submitted (native validation)
+			await page.getByRole('button', { name: 'Send response' }).click();
+			expect(await page.getByLabel('Full name').evaluate((el: HTMLInputElement) => el.validity.valueMissing)).toBe(true);
+			await expect(page.getByText('Your response was recorded')).toHaveCount(0);
+
+			await page.getByLabel('Full name').fill(`E2E Filled ${suffix}`);
+			await page.getByLabel('Feedback').fill('filled by the E2E suite');
+			// The switch's accessible name comes from HeadlessUI's label
+			// registration, which can lag a render (a name-filtered locator then
+			// waits forever); the role alone is unique on this form. Retry the
+			// click on the checked state so a swallowed click is retried and an
+			// already-checked switch is never toggled back off.
+			const subscribe = page.getByRole('switch');
+			await expect(async () => {
+				if (!(await subscribe.isChecked())) await subscribe.click();
+				await expect(subscribe).toBeChecked({ timeout: 2_000 });
+			}).toPass({ timeout: 30_000 });
+			// retried: a re-render can swallow the click; the form allows multiple responses
+			await expect(async () => {
+				await page.getByRole('button', { name: 'Send response' }).click();
+				await expect(page.getByText('Your response was recorded')).toBeVisible({ timeout: 5_000 });
+			}).toPass({ timeout: 30_000 });
+
+			await page.goto(`/app/${fixtures.workspace.id}/forms/${formId}/responses`);
+			await expect(page.getByRole('heading', { name: /Form Responses/ })).toBeVisible();
+			await expect(page.getByRole('table')).toBeVisible();
+			await expect(page.getByText(`E2E Filled ${suffix}`)).toBeVisible();
+
+			// the toggler field makes the analytics page chart the response
+			await page.goto(`/app/${fixtures.workspace.id}/forms/${formId}/analytics`);
+			await expect(page.getByRole('heading', { name: /Form Analytics/ })).toBeVisible();
+			await expect(page.locator('canvas').first()).toBeVisible();
+		} finally {
+			await deleteForm(owner, fixtures.workspace.id, formId);
+		}
+	});
+
+	test('shows the sample form responses page', async ({ page, fixtures }) => {
+		await page.goto(`/app/${fixtures.workspace.id}/forms/${fixtures.sampleFormId}/responses`);
+
+		await expect(page.getByRole('heading', { name: /Form Responses/ })).toBeVisible();
+		await expect(page.getByRole('table')).toBeVisible();
+		const next = page.getByRole('button', { name: 'Next' });
+		await expect(next).toBeEnabled();
+		// responses paginate in local state, so retry only while page 2 is missing
+		await expect(async () => {
+			if ((await page.getByText(/Showing\s*11/).count()) === 0) await next.click();
+			await expect(page.getByText(/Showing\s*11/)).toBeVisible({ timeout: 3_000 });
+		}).toPass({ timeout: 30_000 });
+	});
+});

@@ -15,7 +15,19 @@ insert into calendar_event (
 insert into calendar_event_participants (user_id, event_id) values ($1, $2);
 
 -- name: GetCalendarEventById :one
-select * from calendar_event where id = $1 and workspace_id = $2 and deleted = false;
+select ce.*
+from calendar_event ce
+where ce.id = $1
+  and ce.workspace_id = $2
+  and ce.deleted = false
+  and (
+    ce.is_private = false
+    or exists (
+      select 1
+      from calendar_event_participants cep
+      where cep.event_id = ce.id and cep.user_id = $3
+    )
+  );
 
 -- name: UpdateCalendarEvent :exec
 update calendar_event

@@ -36,7 +36,7 @@ export function FormCard(props: Form & { onEdit: () => void; workspaceId: string
 					label={
 						<div className='flex flex-col'>
 							<div className='flex items-center gap-2'>
-								<span>{props.active ? 'This form is active' : 'This form is inactive'}</span>
+								<span>{props.active ? t('This form is active') : t('This form is inactive')}</span>
 							</div>
 							<div className='flex items-center gap-2'>
 								{props.allow_anonymous_responses ? <LockOpenIcon className='h-4 w-4' /> : <LockClosedIcon className='h-4 w-4' />}
@@ -53,29 +53,29 @@ export function FormCard(props: Form & { onEdit: () => void; workspaceId: string
 			{props.description ? <div className='text-sm'>{props.description}</div> : null}
 
 			<div className='absolute right-1 top-1'>
-				<Tooltip label='Edit Form' position='left'>
+				<Tooltip label={t('Edit Form')} position='left'>
 					<PencilSquareIcon onClick={props.onEdit} className='h-8 w-8 rounded-md p-1.5 text-disabled hover:bg-primaryLight' />
 				</Tooltip>
 
-				<Tooltip label='Delete Form' position='left'>
-					<AlertDialog title='Are you sure?' confirmAction={deleteForm} description='Are you sure you want to delete this form?'>
+				<Tooltip label={t('Delete Form')} position='left'>
+					<AlertDialog title={t('Are you sure?')} confirmAction={deleteForm} description={t('Are you sure you want to delete this form?')}>
 						<TrashIcon className='h-8 w-8 rounded-md p-1.5 text-disabled hover:bg-dangerLight' />
 					</AlertDialog>
 				</Tooltip>
 			</div>
 
 			<div className='mt-4 flex w-full flex-wrap gap-2'>
-				<Tooltip label='Copy Form URL' position='right'>
+				<Tooltip label={t('Copy Form URL')} position='right'>
 					<ClipboardIcon
 						className='h-7 w-7 cursor-pointer rounded-lg bg-secondary p-1.5 text-white'
 						onClick={() => {
 							navigator.clipboard.writeText(`${window.location.host}/app/${props.workspaceId}/forms/${props.id}`);
-							toast.success('Copied Form URL to clipboard');
+							toast.success(t('Copied Form URL to clipboard'));
 						}}
 					/>
 				</Tooltip>
 
-				<Tooltip label='Show Form preview' position='right'>
+				<Tooltip label={t('Show Form preview')} position='right'>
 					<Link href={`/app/${props.workspaceId}/forms/${props.id}/preview`}>
 						<Chip>
 							<EyeIcon className='h-4 w-4' />
@@ -83,15 +83,15 @@ export function FormCard(props: Form & { onEdit: () => void; workspaceId: string
 					</Link>
 				</Tooltip>
 
-				<Tooltip label='Show form Responses' position='right'>
+				<Tooltip label={t('Show form Responses')} position='right'>
 					<Link href={`/app/${props.workspaceId}/forms/${props.id}/responses`}>
-						<Chip>Responses</Chip>
+						<Chip>{t('Responses')}</Chip>
 					</Link>
 				</Tooltip>
 
-				<Tooltip label='Show form Analytics' position='right'>
+				<Tooltip label={t('Show form Analytics')} position='right'>
 					<Link href={`/app/${props.workspaceId}/forms/${props.id}/analytics`}>
-						<Chip>Analytics</Chip>
+						<Chip>{t('Analytics')}</Chip>
 					</Link>
 				</Tooltip>
 			</div>

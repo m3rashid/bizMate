@@ -70,11 +70,41 @@ func TestExpandCalendarEvents(t *testing.T) {
 	}
 }
 
+func TestExpandCalendarEventsCapsPathologicalRules(t *testing.T) {
+	// a SECONDLY rule over a month would otherwise materialize ~2.6M rows
+	secondly := "FREQ=SECONDLY"
+	bomb := repository.CalendarEvent{
+		ID:             [16]byte{3},
+		Name:           "bomb",
+		StartTime:      tsAt(time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC)),
+		EndTime:        tsAt(time.Date(2026, 3, 1, 0, 0, 1, 0, time.UTC)),
+		RecurrenceRule: &secondly,
+	}
+
+	windowStart := tsAt(time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC))
+	windowEnd := tsAt(time.Date(2026, 3, 31, 23, 59, 59, 0, time.UTC))
+
+	events := expandCalendarEvents([]repository.CalendarEvent{bomb}, windowStart, windowEnd)
+	if len(events) != maxRecurrenceRowsPerEvent {
+		t.Fatalf("SECONDLY rule must be capped at %d rows, got %d", maxRecurrenceRowsPerEvent, len(events))
+	}
+}
+
 func TestRruleStringParses(t *testing.T) {
 	// guards the exact string format the frontend selector emits
 	for _, s := range []string{"FREQ=DAILY", "FREQ=WEEKLY", "FREQ=MONTHLY"} {
 		if _, err := rrule.StrToRRule(s); err != nil {
 			t.Fatalf("rule %q must parse: %v", s, err)
 		}
+	}
+}
+
+func TestGetWeekStartAndEndUsesSundayWeeksAcrossYearBoundary(t *testing.T) {
+	start, end := getWeekStartAndEnd(2026, 1)
+	if want := time.Date(2025, time.December, 28, 0, 0, 0, 0, time.UTC); !start.Time.Equal(want) {
+		t.Fatalf("week 1 starts %v, want %v", start.Time, want)
+	}
+	if want := time.Date(2026, time.January, 3, 23, 59, 59, 999999999, time.UTC); !end.Time.Equal(want) {
+		t.Fatalf("week 1 ends %v, want %v", end.Time, want)
 	}
 }

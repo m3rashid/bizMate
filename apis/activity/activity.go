@@ -1,6 +1,7 @@
 package activity
 
 import (
+	"bizMate/i18n"
 	"bizMate/repository"
 	"bizMate/utils"
 
@@ -16,7 +17,7 @@ func paginateWorkspaceActivity(ctx *fiber.Ctx) error {
 
 	paginationRes := utils.PaginationResponse[repository.Log]{}
 	if err := paginationRes.ParseQuery(ctx, 50); err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, "Incorrect parameters")
+		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Incorrect Parameters"))
 	}
 
 	mongoConn, err := utils.GetMongoDB()
@@ -46,7 +47,7 @@ func paginateWorkspaceActivity(ctx *fiber.Ctx) error {
 	paginationRes.BuildPaginationResponse()
 
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(paginationRes, "Workspace activity fetched successfully"),
+		utils.SendResponse(paginationRes, i18n.ToLocalString(ctx, "Workspace activity fetched successfully")),
 	)
 }
 
@@ -63,7 +64,7 @@ func paginateSingleUserActivity(ctx *fiber.Ctx) error {
 
 	paginationRes := utils.PaginationResponse[repository.Log]{}
 	if err := paginationRes.ParseQuery(ctx, 50); err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, "Incorrect parameters")
+		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Incorrect Parameters"))
 	}
 
 	mongoConn, err := utils.GetMongoDB()
@@ -94,6 +95,6 @@ func paginateSingleUserActivity(ctx *fiber.Ctx) error {
 	paginationRes.BuildPaginationResponse()
 
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(paginationRes, "User activity fetched successfully"),
+		utils.SendResponse(paginationRes, i18n.ToLocalString(ctx, "User activity fetched successfully")),
 	)
 }

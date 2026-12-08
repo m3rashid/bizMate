@@ -8,6 +8,23 @@ Thanks for considering a contribution!
 2. `make up` starts the databases and API; `make migrate-up` applies migrations.
 3. The backend is Go + Fiber at the repo root, the frontend is Next.js in `web/`.
 
+## End-to-end tests
+
+The full app also runs as a production-like stack in Docker: Caddy with TLS, Postgres,
+Mongo, LocalStack SES, a seeded database, and Playwright across chromium, firefox and
+webkit. No host ports are published.
+
+```bash
+docker compose -f docker-compose.test.yml up --build --exit-code-from playwright
+# when the run ends, remove the containers and volumes:
+docker compose -f docker-compose.test.yml down -v
+```
+
+`E2E_SEED_SCALE` controls how much data is seeded (default `100`; CI uses `500`), and
+`E2E_SEED` fixes the seed for reproducible runs. Failures leave traces, videos and
+screenshots in `web/test-results/` (the HTML report goes to `web/playwright-report/`).
+CI runs the same stack on every push to `main` (`.github/workflows/e2e.yml`).
+
 ## Ground rules
 
 - **Every commit must pass CI:** backend `go build/vet/test`, frontend `lint/test/build`.

@@ -9,6 +9,7 @@ import ChartPieIcon from '@heroicons/react/24/outline/ChartPieIcon';
 import 'chart.js/auto';
 import { useState } from 'react';
 import { Bar, Pie } from 'react-chartjs-2';
+import { useTranslation } from 'react-i18next';
 
 export type ChartType = 'pie' | 'bar';
 export type Analysis = { name: string; label: string; counts: Record<string, number> };
@@ -22,6 +23,7 @@ const borderColor = ['#FB7185', '#4ADE80', '#22D3EE', '#9CA3AF', '#A78BFA', '#93
 const backgroundColor = borderColor.map((t) => t + '80');
 
 export function AnalyticsCard(props: AnalyticsCardProps) {
+	const { t } = useTranslation();
 	const [chartType, setChartType] = useState<ChartType>(props.defaultChartType || 'pie');
 	const scoreArr = Object.entries(props.analytics.counts).reduce<Array<[string, number]>>((acc, [key, value]) => [...acc, [key, value]], []);
 
@@ -31,14 +33,14 @@ export function AnalyticsCard(props: AnalyticsCardProps) {
 				{props.position === 'card' ? <h3 className='mb-1.5 mt-1.5 font-semibold text-disabled'>{props.analytics.label}</h3> : null}
 
 				<div className={props.position === 'card' ? 'flex items-center gap-2' : 'absolute right-0'}>
-					<Tooltip label={chartType === 'pie' ? 'Switch to bar chart' : 'Switch to pie chart'}>
+					<Tooltip label={t(chartType === 'pie' ? 'Switch to bar chart' : 'Switch to pie chart')}>
 						<Button variant='simple' size='small' onClick={() => setChartType((prev) => (prev === 'bar' ? 'pie' : 'bar'))}>
 							{chartType === 'pie' ? <ChartBarIcon className='h-5 w-5' /> : <ChartPieIcon className='h-5 w-5' />}
 						</Button>
 					</Tooltip>
 
 					{props.position === 'card' ? (
-						<Tooltip label='Maximize'>
+						<Tooltip label={t('Maximize')}>
 							<Button
 								size='small'
 								variant='simple'

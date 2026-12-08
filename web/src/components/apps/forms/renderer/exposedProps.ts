@@ -23,13 +23,6 @@ export const textAreaInputProps: Props = {
 	descriptionText: [false, 'Describe more about this field', 'string'],
 };
 
-// export const richTextInputProps: Props = {
-// 	name: [true, 'Name of the input element', 'string'],
-// 	label: [true, 'Label of this field', 'string'],
-// 	required: [false, 'It is required by the user to fill this field', 'boolean'],
-// 	descriptionText: [false, 'Describe more about this field', 'string'],
-// };
-
 export const selectInputProps: Props = {
 	name: [true, 'Name of the input field', 'string'],
 	label: [true, 'Label of this field', 'string'],
@@ -55,7 +48,6 @@ export const dateInputProps: Props = {
 	descriptionText: [false, 'Describe more about this field', 'string'],
 };
 
-// Extra components (Native web to react components mapping)
 export const imageProps: Props = {
 	src: [true, 'URL of the image you want to show', 'string'],
 };

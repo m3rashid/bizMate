@@ -1,3 +1,4 @@
+import { getCookieLanguage } from '@/translations/locale';
 import { QueryClient } from '@tanstack/react-query';
 import axios, { AxiosRequestConfig } from 'axios';
 
@@ -10,7 +11,10 @@ export const baseUrl = process.env.NEXT_PUBLIC_BACKEND_API;
 
 axios.interceptors.response.use(undefined, async (err) => {
 	if (axios.isAxiosError(err) && err.response?.status === 401 && typeof window !== 'undefined') {
-		const res = await fetch(baseUrl + '/auth/user', { credentials: 'include' });
+		const res = await fetch(baseUrl + '/auth/user', {
+			credentials: 'include',
+			headers: { 'Accept-Language': getCookieLanguage(document.cookie) ?? 'en' },
+		});
 		if (res.status === 401) window.location.replace('/auth/login');
 	}
 	return Promise.reject(err);
@@ -25,6 +29,7 @@ export function getApiErrorMessage(err: unknown, fallback = 'Something went wron
 }
 
 export async function apiClient<ResponseType = any>(endpoint: string, requestOptions?: AxiosRequestConfig, otherOptions?: OtherRequestOptions) {
+	const language = typeof document === 'undefined' ? 'en' : (getCookieLanguage(document.cookie) ?? 'en');
 	// file downloads: ask axios for a blob and hand it to the browser instead
 	// of returning parsed text
 	if (otherOptions?.downloadableContent) {
@@ -34,6 +39,10 @@ export async function apiClient<ResponseType = any>(endpoint: string, requestOpt
 			withCredentials: true,
 			responseType: 'blob',
 			...(requestOptions || {}),
+			headers: {
+				'Accept-Language': language,
+				...(requestOptions?.headers || {}),
+			},
 		});
 
 		const url = window.URL.createObjectURL(res.data);
@@ -55,6 +64,7 @@ export async function apiClient<ResponseType = any>(endpoint: string, requestOpt
 		withCredentials: true,
 		...(requestOptions || {}),
 		headers: {
+			'Accept-Language': language,
 			method: 'GET',
 			'Content-Type': 'application/json',
 			...(requestOptions?.headers || {}),

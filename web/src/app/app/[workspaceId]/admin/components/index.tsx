@@ -1,32 +1,27 @@
 'use client';
 
 import { ActivityTab } from './activity';
-import { WorkspaceSettings } from './settings';
 import { Tab, Tabs } from '@/components/lib/tabs';
 import { useSearchParamsState } from '@/hooks/helpers';
 import { useSearchParams } from 'next/navigation';
 import { useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
 
 export function AdminTabs(props: { currentUserId: string; workspaceId: string }) {
+	const { t } = useTranslation();
 	const params = useSearchParams();
 
 	const tabList: Tab<any>[] = useMemo(
 		() => [
 			{
 				id: 'activity',
-				label: 'Workspace Activity',
+				label: t('Workspace Activity'),
 				Component: ActivityTab,
-				componentProps: { workspaceId: props.workspaceId },
-			},
-			{
-				id: 'settings',
-				label: 'Workspace Settings',
-				Component: WorkspaceSettings,
 				componentProps: { workspaceId: props.workspaceId },
 			},
 		],
 		// eslint-disable-next-line react-hooks/exhaustive-deps
-		[]
+		[t]
 	);
 
 	const getInitialTabId = () => {
@@ -36,6 +31,7 @@ export function AdminTabs(props: { currentUserId: string; workspaceId: string })
 	};
 
 	const [currentTab, setCurrentTab] = useSearchParamsState('tab', getInitialTabId());
+	const selectedTab = tabList.some((tab) => tab.id === currentTab) ? currentTab : tabList[0].id;
 
-	return <Tabs tabs={tabList} selectedTab={currentTab} setSelectedTab={setCurrentTab} />;
+	return <Tabs tabs={tabList} selectedTab={selectedTab} setSelectedTab={setCurrentTab} />;
 }

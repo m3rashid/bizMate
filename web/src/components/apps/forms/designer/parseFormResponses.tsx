@@ -1,23 +1,28 @@
 'use client';
 
+import { parseFormFields } from './parseFormResponseFields';
 import { Button } from '@/components/lib/button';
 import { Modal } from '@/components/lib/modal';
-import { ShowRichText } from '@/components/lib/showRichText';
 import { TableColumn } from '@/components/lib/table';
 import { CreatedBy, Form, FormResponse, PaginationResponse } from '@/utils/types';
 import { format } from 'date-fns';
+import dynamic from 'next/dynamic';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+
+const ShowRichText = dynamic(() => import('@/components/lib/showRichText').then((mod) => mod.ShowRichText), { ssr: false });
 
 export type FormResponsesType = {
 	form: Form;
 };
 
 function ShowRichTextData(props: { data: any; label: string }) {
+	const { t } = useTranslation();
 	const [modalOpen, setModalOpen] = useState(false);
 	return (
 		<>
 			<Button size='small' onClick={() => setModalOpen(true)}>
-				Show Contents
+				{t('Show Contents')}
 			</Button>
 			<Modal open={modalOpen} setOpen={setModalOpen} title={props.label}>
 				<ShowRichText data={props.data} className='my-0 border-2 border-borderColor p-0 shadow-none' />
@@ -28,20 +33,12 @@ function ShowRichTextData(props: { data: any; label: string }) {
 
 export function parseFormResponses(
 	form: Form,
-	data: PaginationResponse<FormResponse>
+	data: PaginationResponse<FormResponse>,
+	t: (key: string) => string
 ): { data: PaginationResponse<FormResponse>; tableData: Array<TableColumn<any>> } {
 	try {
 		if (!Array.isArray(form.form_body)) throw new Error('Invalid form body');
-		const formFields: Record<string, [string, boolean, boolean]> = {}; // Record<name, [label, required, isRichTextField]>
-		for (let i = 0; i < form.form_body.length; i++) {
-			if (!form.form_body[i].props || !form.form_body[i].props.name) continue;
-			formFields[form.form_body[i].props.name] = [
-				form.form_body[i].props.label || form.form_body[i].props.name,
-				form.form_body[i].props.required || false,
-				// @ts-ignore - TODO: Fix this
-				form.form_body[i].name === 'richTextInput',
-			];
-		}
+		const formFields = parseFormFields(form.form_body);
 
 		const formFieldKeys = Object.keys(formFields);
 		const responses: Array<FormResponse> = [];
@@ -78,11 +75,11 @@ export function parseFormResponses(
 					...acc,
 				],
 				[
-					{ title: 'Created At', dataKey: 'createdAt', render: ({ row }) => format(new Date(row.createdAt), 'dd MMM, yyyy - hh:mm aa') },
+					{ title: t('Created At'), dataKey: 'createdAt', render: ({ row }) => format(new Date(row.createdAt), 'dd MMM, yyyy - hh:mm aa') },
 					...(!form.allow_anonymous_responses
 						? [
 								{
-									title: 'Submitted By',
+									title: t('Submitted By'),
 									dataKey: 'createdByUser',
 									render: ({ row: { created_by_id } }: { row: CreatedBy }) => {
 										return (

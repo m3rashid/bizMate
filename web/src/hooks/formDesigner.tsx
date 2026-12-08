@@ -1,14 +1,17 @@
+'use client';
+
 import { supportedWidgets } from '@/components/apps/forms/renderer/constants';
 import { FormElementType, Props } from '@/components/apps/forms/renderer/types';
 import { generateRandomString } from '@/utils/helpers';
 import { DragEndEvent, UniqueIdentifier } from '@dnd-kit/core';
 import { arrayMove } from '@dnd-kit/sortable';
-import { atom, useRecoilState } from 'recoil';
+import { createContext, Dispatch, PropsWithChildren, SetStateAction, useContext, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 
 const propsNodeNotSelected: Props = {
-	cancelText: [true, 'Text on cancel button', 'string'],
-	submitText: [true, 'Text on submit button', 'string'],
+	cancelText: [true, 'Text on the cancel button', 'string'],
+	submitText: [true, 'Text on the submit button', 'string'],
 };
 
 export type FormDesignerType = 'header' | 'body';
@@ -32,21 +35,31 @@ const formDesignerDefaultState: FormDesigner = {
 	},
 };
 
-const defaultFormDesignerFormBody: FormElementType[] = [
-	{
-		id: '$name$',
-		name: 'input',
-		props: { name: 'name', label: 'Name', descriptionText: 'Please enter your full name here' },
-	},
-];
+type FormDesignerContextType = {
+	state: FormDesigner;
+	setState: Dispatch<SetStateAction<FormDesigner>>;
+};
 
-const formDesignerAtom = atom<FormDesigner>({
-	key: 'formDesignerAtom',
-	default: formDesignerDefaultState,
-});
+const FormDesignerContext = createContext<FormDesignerContextType | null>(null);
+
+export function FormDesignerProvider(props: PropsWithChildren) {
+	const [state, setState] = useState<FormDesigner>(formDesignerDefaultState);
+	return <FormDesignerContext.Provider value={{ state, setState }}>{props.children}</FormDesignerContext.Provider>;
+}
 
 export function useFormDesigner() {
-	const [{ formBody, viewType, selectedNode, rootProps }, setFormDesigner] = useRecoilState(formDesignerAtom);
+	const { t } = useTranslation();
+	const context = useContext(FormDesignerContext);
+	if (!context) throw new Error('useFormDesigner must be used within FormDesignerProvider');
+	const { formBody, viewType, selectedNode, rootProps } = context.state;
+	const setFormDesigner = context.setState;
+	const defaultFormDesignerFormBody: FormElementType[] = [
+		{
+			id: '$name$',
+			name: 'input',
+			props: { name: 'name', label: t('Name'), descriptionText: t('Please enter your full name here') },
+		},
+	];
 
 	function __setInitialFormBody(formBody: FormElementType[], cancelText: string, submitText: string) {
 		if (formBody.length !== 0) {
@@ -97,7 +110,7 @@ export function useFormDesigner() {
 	}
 
 	function updateNode(nodeKey: string, props: Props) {
-		toast.success('Updated Element');
+		toast.success(t('Updated Element'));
 		setFormDesigner((prev) => ({ ...prev, formBody: prev.formBody.map((node) => ({ ...node, props: node.id === nodeKey ? props : node.props })) }));
 	}
 
