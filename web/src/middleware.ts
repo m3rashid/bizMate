@@ -68,7 +68,8 @@ export async function middleware(request: NextRequest) {
 	const sessionCookie = request.cookies.get('token')?.value || null;
 	const isUserLoggedIn = !!sessionCookie && !sessionTokenExpired(sessionCookie);
 
-	const loggedOutPaths = ['/auth/login', '/auth/register', '/auth/forgot-password', '/auth/reset-password'];
+	const recoveryPaths = ['/auth/forgot-password', '/auth/reset-password'];
+	const loggedOutPaths = ['/auth/login', '/auth/register', ...recoveryPaths];
 	const publicPaths = ['/', '/about', '/changelogs', '/support'];
 
 	if (path.includes('/forms')) {
@@ -86,7 +87,9 @@ export async function middleware(request: NextRequest) {
 		const staleSessionCookies = await checkSession(sessionCookie, language);
 
 		if (loggedOutPaths.includes(path)) {
-			if (staleSessionCookies === null) return NextResponse.redirect(new URL(nextAppPath(request) ?? '/app', request.url));
+			// recovery links must open with or without a session; only entry pages bounce to the app
+			if (!recoveryPaths.includes(path) && staleSessionCookies === null)
+				return NextResponse.redirect(new URL(nextAppPath(request) ?? '/app', request.url));
 			const res = NextResponse.next();
 			if (staleSessionCookies) res.headers.set('set-cookie', staleSessionCookies);
 			return res;

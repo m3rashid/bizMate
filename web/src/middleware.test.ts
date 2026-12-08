@@ -116,6 +116,18 @@ describe('auth middleware gate', () => {
 		expect(fetchSpy).not.toHaveBeenCalled();
 	});
 
+	it('lets a signed-in user open the password recovery pages instead of bouncing to /app', async () => {
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async () => new Response(null, { status: 200 }))
+		);
+		for (const path of ['/auth/forgot-password', '/auth/reset-password?token=abc']) {
+			const res = await middleware(requestTo(path));
+			expect(res?.status).toBe(200);
+			expect(res?.headers.get('location')).toBeNull();
+		}
+	});
+
 	it('lets logged-out users reach the support page without consulting the backend', async () => {
 		const fetchSpy = vi.fn();
 		vi.stubGlobal('fetch', fetchSpy);
