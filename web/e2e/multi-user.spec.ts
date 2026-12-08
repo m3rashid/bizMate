@@ -1,6 +1,6 @@
 import { expect, test, uniqueSuffix, type StorageState } from './fixtures';
+import { registerUser } from './accounts';
 import { tokenFromMailbox } from './mailbox';
-import { request as playwrightRequest } from '@playwright/test';
 
 // Both scenarios mutate workspace state (invite acceptance, role assignment),
 // so they run serially. Each one creates its own entities with a unique suffix.
@@ -11,26 +11,11 @@ test.describe('multi-user scenarios', () => {
 		const suffix = uniqueSuffix(testInfo);
 		const email = `e2e-invitee-${suffix}@bizmate.test`;
 
-		// register the invitee: the invite is addressed to this exact email
-		const anonymous = await playwrightRequest.newContext({
-			baseURL,
-			ignoreHTTPSErrors: true,
-			extraHTTPHeaders: { Origin: baseURL ?? 'https://bizmate.test' },
-		});
-		let inviteeState: StorageState;
-		try {
-			const register = await anonymous.post('/api/auth/register', {
-				data: { name: `E2E Invitee ${suffix}`, email, password: fixtures.password },
-			});
-			expect(register.status()).toBe(200);
-			inviteeState = await anonymous.storageState();
-		} finally {
-			await anonymous.dispose();
-		}
-		expect(
-			inviteeState.cookies.some((cookie) => cookie.name === 'token'),
-			'registration returned no session'
-		).toBe(true);
+		// register the invitee: the invite is addressed to this exact email.
+		// Registration alone opens no session, so the helper verifies the address
+		// from the delivered email and logs in.
+		const invitee = await registerUser(baseURL, { name: `E2E Invitee ${suffix}`, email, password: fixtures.password });
+		const inviteeState: StorageState = invitee.state;
 
 		const owner = await apiAs('owner');
 		const sent = await owner.post(`/api/auth/${fixtures.workspace.id}/invites/send`, { data: { email } });
