@@ -524,11 +524,36 @@ func TestTenantIsolation(t *testing.T) {
 
 		t.Run("form response purge is scoped and retry-safe", func(t *testing.T) {
 			params := GetAllFormResponsesParams{FormID: formID, WorkspaceID: workspaceA.ID}
+
+			// deleteFormById marks the form deleted before purging, which is what
+			// stops new submissions: GetFormById must stop seeing it immediately
+			if err := queries.DeleteForm(ctx, DeleteFormParams{ID: formID, WorkspaceID: workspaceA.ID}); err != nil {
+				t.Fatalf("soft delete form: %v", err)
+			}
+			if _, err := queries.GetFormById(ctx, GetFormByIdParams{ID: formID, WorkspaceID: workspaceA.ID}); !errors.Is(err, pgx.ErrNoRows) {
+				t.Fatalf("a soft-deleted form must be invisible to submissions, got %v", err)
+			}
+
 			if err := DeleteFormResponsesByFormId(ctx, mongoDb, params); err != nil {
 				t.Fatalf("purge responses: %v", err)
 			}
-			// the purge runs before the form row is deleted, so a failed delete
-			// request may run it again: a retry must succeed and be harmless
+
+			// a submission already in flight can insert after the purge; the
+			// handler re-checks the form and re-runs the purge as cleanup
+			if _, err := CreateFormResponse(ctx, mongoDb, CreateFormResponseParams{
+				FormID: formID, WorkspaceID: workspaceA.ID, CreatedByID: userA,
+				Response: map[string]interface{}{"answer": "raced the delete"},
+			}); err != nil {
+				t.Fatalf("seed in-flight response: %v", err)
+			}
+			if err := DeleteFormResponsesByFormId(ctx, mongoDb, params); err != nil {
+				t.Fatalf("cleanup purge responses: %v", err)
+			}
+
+			// a failed delete request may be retried: both steps are idempotent
+			if err := queries.DeleteForm(ctx, DeleteFormParams{ID: formID, WorkspaceID: workspaceA.ID}); err != nil {
+				t.Fatalf("retry soft delete form: %v", err)
+			}
 			if err := DeleteFormResponsesByFormId(ctx, mongoDb, params); err != nil {
 				t.Fatalf("retry purge responses: %v", err)
 			}

@@ -54,6 +54,9 @@ func submitFormResponse(ctx *fiber.Ctx) error {
 		WorkspaceID: workspaceId,
 	})
 	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Unknown form"))
+		}
 		go utils.LogError(
 			create_form_response,
 			userEmail,
@@ -124,6 +127,40 @@ func submitFormResponse(ctx *fiber.Ctx) error {
 			repository.LogData{"error": err.Error(), "form_id": form.ID.String()},
 		)
 		return fiber.NewError(fiber.StatusInternalServerError, i18n.ToLocalString(ctx, "Could not save response"))
+	}
+
+	// The form can be deleted while this response is being saved: deleteFormById
+	// hides the form before purging responses, so the purge can miss an insert
+	// that lands after it. Re-check the form and remove the response if it is
+	// gone; when it is gone every remaining response of that form is condemned,
+	// so re-running the idempotent purge is the cleanup.
+	if _, err := queries.GetFormById(ctx.Context(), repository.GetFormByIdParams{
+		ID:          form.ID,
+		WorkspaceID: form.WorkspaceID,
+	}); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			if cleanupErr := repository.DeleteFormResponsesByFormId(ctx.Context(), mongoDb, repository.GetAllFormResponsesParams{
+				FormID:      form.ID,
+				WorkspaceID: form.WorkspaceID,
+			}); cleanupErr != nil {
+				go utils.LogError(
+					create_form_response,
+					userEmail,
+					form.WorkspaceID,
+					repository.FormResponsesObjectType,
+					repository.LogData{"error": "cleanup of response for a deleted form failed: " + cleanupErr.Error(), "form_id": form.ID.String()},
+				)
+			}
+			return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Unknown form"))
+		}
+		go utils.LogError(
+			create_form_response,
+			userEmail,
+			form.WorkspaceID,
+			repository.FormResponsesObjectType,
+			repository.LogData{"error": "could not re-check form after saving response: " + err.Error(), "form_id": form.ID.String()},
+		)
+		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
 	// live analytics: a fresh response must not be served from the cached analysis

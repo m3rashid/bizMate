@@ -249,11 +249,29 @@ func deleteFormById(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
-	// cascade: purge the form's Mongo responses before the Postgres row is
-	// marked deleted. A failed purge fails the request and the form stays
-	// visible, so the delete (and the purge, which is idempotent) can simply
-	// be retried. The reverse order would hide the form while its (mostly
-	// anonymous) submissions remain stored with no retry path.
+	queries := repository.New(pgConn)
+	// Mark the form deleted first: GetFormById filters deleted rows, so this
+	// stops new submissions before the responses are purged.
+	if err = queries.DeleteForm(ctx.Context(), repository.DeleteFormParams{
+		ID:          formId,
+		WorkspaceID: workspaceId,
+	}); err != nil {
+		go utils.LogError(
+			delete_form,
+			userEmail,
+			workspaceId,
+			repository.FormObjectType,
+			repository.LogData{"error": err.Error(), "formId": formId.String()},
+		)
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+
+	// Purge the Mongo responses only after the soft delete. A submission that
+	// read the form before the delete can still insert after this purge;
+	// submitFormResponse re-checks the form after inserting and removes its
+	// response if the form is gone. Both steps are idempotent: if the purge
+	// fails the request reports it, and retrying the same delete repeats the
+	// soft delete (a no-op) and the purge, finishing the cleanup.
 	mongoDb, err := utils.GetMongoDB()
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
@@ -268,21 +286,6 @@ func deleteFormById(ctx *fiber.Ctx) error {
 			workspaceId,
 			repository.FormObjectType,
 			repository.LogData{"error": "cascade delete of responses failed: " + err.Error(), "formId": formId.String()},
-		)
-		return fiber.NewError(fiber.StatusInternalServerError)
-	}
-
-	queries := repository.New(pgConn)
-	if err = queries.DeleteForm(ctx.Context(), repository.DeleteFormParams{
-		ID:          formId,
-		WorkspaceID: workspaceId,
-	}); err != nil {
-		go utils.LogError(
-			delete_form,
-			userEmail,
-			workspaceId,
-			repository.FormObjectType,
-			repository.LogData{"error": err.Error(), "formId": formId.String()},
 		)
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
