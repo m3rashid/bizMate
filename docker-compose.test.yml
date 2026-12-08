@@ -15,6 +15,8 @@ volumes:
   mongo_data:
   caddy_data:
   caddy_config:
+  # fixtures.json written by the seeder and read by Playwright (MD-91 specs)
+  fixtures_data:
 
 services:
   postgres:
@@ -59,14 +61,29 @@ services:
       context: .
       dockerfile: test/seed.Dockerfile
     # `up --exit-code-from` aborts when any container exits, so the seed
-    # migrates, marks itself ready, and idles until the stack is torn down
+    # migrates, seeds, marks itself ready, and idles until the stack is torn down
     entrypoint: ['sh', '-c']
     command:
-      - goose -dir /migrations postgres postgres://genos:genos@postgres:5432/bizmatedb up && touch /tmp/migrated && exec tail -f /dev/null
+      - /usr/local/bin/e2e-seed && exec tail -f /dev/null
+    environment:
+      POSTGRES_URI: postgres://genos:genos@postgres:5432/bizmatedb
+      MONGO_URI: mongodb://genos:genos@mongo:27017/bizmatedb?ssl=false&authSource=admin
+      MONGO_DATABASE_NAME: bizmatedb
+      SESSION_SECRET: test-session-secret-0123456789abcdef
+      SEED_DEFAULT_PASSWORD: password123
+      FRONTEND_URL: https://bizmate.test
+      E2E_SEED_SCALE: ${E2E_SEED_SCALE:-100}
+      E2E_SEED: ${E2E_SEED:-20261208}
+      E2E_MIGRATIONS_DIR: /migrations
+      E2E_FIXTURES_PATH: /fixtures/fixtures.json
+      E2E_SEED_READY_FILE: /tmp/migrated
     volumes:
       - ./db/migrations:/migrations:ro
+      - fixtures_data:/fixtures
     depends_on:
       postgres:
+        condition: service_healthy
+      mongo:
         condition: service_healthy
     healthcheck:
       test: ['CMD-SHELL', 'test -f /tmp/migrated']
@@ -162,6 +179,9 @@ services:
       - 'bizmate.test:172.28.0.10'
     environment:
       CI: 'true'
+      E2E_FIXTURES_PATH: /fixtures/fixtures.json
+    volumes:
+      - fixtures_data:/fixtures:ro
     depends_on:
       caddy:
         condition: service_healthy

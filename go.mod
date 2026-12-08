@@ -7,6 +7,7 @@ require (
 	github.com/aws/aws-sdk-go-v2/config v1.27.21
 	github.com/aws/aws-sdk-go-v2/service/s3 v1.97.3
 	github.com/aws/aws-sdk-go-v2/service/ses v1.26.0
+	github.com/brianvoe/gofakeit/v7 v7.18.12
 	github.com/go-playground/validator/v10 v10.30.6
 	github.com/gofiber/contrib/fiberi18n/v2 v2.0.3
 	github.com/gofiber/fiber/v2 v2.52.16

@@ -79,7 +79,7 @@ func requireCanGrantRole(ctx context.Context, queries roleQueries, grantorId, wo
 	return nil
 }
 
-func defaultMemberRolePermissions() repository.RolePermissions {
+func DefaultMemberRolePermissions() repository.RolePermissions {
 	objectTypes := []repository.ObjectType{
 		repository.UserObjectType,
 		repository.WorkspaceObjectType,
@@ -121,7 +121,7 @@ func ensureMemberRole(ctx context.Context, queries roleQueries, workspaceId, cre
 		}
 	}
 
-	rolePermissions := defaultMemberRolePermissions()
+	rolePermissions := DefaultMemberRolePermissions()
 	// check before creating so a refused invite leaves no stray role behind
 	if err := requireCanGrantRole(ctx, queries, createdById, workspaceId, rolePermissions); err != nil {
 		return repository.Role{}, err

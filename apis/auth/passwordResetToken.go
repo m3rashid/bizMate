@@ -36,10 +36,10 @@ func passwordResetFingerprint(passwordHash string) string {
 }
 
 func generatePasswordResetToken(userID uuid.UUID, passwordHash string) (string, error) {
-	return signPasswordResetToken(userID, passwordHash, time.Now().Add(passwordResetTokenTTL))
+	return SignPasswordResetToken(userID, passwordHash, time.Now().Add(passwordResetTokenTTL))
 }
 
-func signPasswordResetToken(userID uuid.UUID, passwordHash string, expiresAt time.Time) (string, error) {
+func SignPasswordResetToken(userID uuid.UUID, passwordHash string, expiresAt time.Time) (string, error) {
 	claims := passwordResetTokenClaims{
 		Purpose:     passwordResetTokenPurpose,
 		Fingerprint: passwordResetFingerprint(passwordHash),

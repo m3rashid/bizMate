@@ -30,10 +30,10 @@ type workspaceInviteTokenClaims struct {
 }
 
 func generateWorkspaceInviteToken(inviteID, workspaceID uuid.UUID, email string) (string, error) {
-	return signWorkspaceInviteToken(inviteID, workspaceID, email, time.Now().Add(workspaceInviteTokenTTL))
+	return SignWorkspaceInviteToken(inviteID, workspaceID, email, time.Now().Add(workspaceInviteTokenTTL))
 }
 
-func signWorkspaceInviteToken(inviteID, workspaceID uuid.UUID, email string, expiresAt time.Time) (string, error) {
+func SignWorkspaceInviteToken(inviteID, workspaceID uuid.UUID, email string, expiresAt time.Time) (string, error) {
 	claims := workspaceInviteTokenClaims{
 		Purpose:     workspaceInviteTokenPurpose,
 		InviteID:    inviteID,

@@ -66,7 +66,7 @@ func TestDefaultMemberRolePermissionsCoverEveryObjectType(t *testing.T) {
 		repository.CalendarEventObjectType,
 	}
 
-	permissions := defaultMemberRolePermissions()
+	permissions := DefaultMemberRolePermissions()
 	if len(permissions) != len(objectTypes) {
 		t.Fatalf("got %d permissions, want one per object type (%d)", len(permissions), len(objectTypes))
 	}
@@ -140,8 +140,8 @@ func TestEnsureMemberRoleCreatesDefaultMemberRole(t *testing.T) {
 	if created.WorkspaceID != workspaceId || created.CreatedByID != creatorId {
 		t.Errorf("role workspace/creator = %s/%s, want %s/%s", created.WorkspaceID, created.CreatedByID, workspaceId, creatorId)
 	}
-	if len(created.Permissions) != len(defaultMemberRolePermissions()) {
-		t.Errorf("role has %d permissions, want %d", len(created.Permissions), len(defaultMemberRolePermissions()))
+	if len(created.Permissions) != len(DefaultMemberRolePermissions()) {
+		t.Errorf("role has %d permissions, want %d", len(created.Permissions), len(DefaultMemberRolePermissions()))
 	}
 }
 

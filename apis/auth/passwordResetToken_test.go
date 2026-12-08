@@ -61,7 +61,7 @@ func TestPasswordResetTokenRejectsExpiredTamperedAndForeignTokens(t *testing.T) 
 	setPasswordResetTestEnv()
 	user := testPasswordResetUser("$2a$14$original-hash")
 
-	expired, err := signPasswordResetToken(user.ID, user.Password, time.Now().Add(-time.Minute))
+	expired, err := SignPasswordResetToken(user.ID, user.Password, time.Now().Add(-time.Minute))
 	if err != nil {
 		t.Fatal(err)
 	}

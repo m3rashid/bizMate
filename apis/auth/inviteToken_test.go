@@ -56,7 +56,7 @@ func TestWorkspaceInviteTokenBindsToTheInvite(t *testing.T) {
 	}
 
 	// same invite id, different addressed email: still not proof for this invite
-	foreignEmailToken, err := signWorkspaceInviteToken(invite.ID, invite.WorkspaceID, "mallory@evil.com", time.Now().Add(time.Hour))
+	foreignEmailToken, err := SignWorkspaceInviteToken(invite.ID, invite.WorkspaceID, "mallory@evil.com", time.Now().Add(time.Hour))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -69,7 +69,7 @@ func TestWorkspaceInviteTokenRejectsExpiredTamperedAndForeignTokens(t *testing.T
 	setInviteTokenTestEnv()
 	invite := testInvite("alice@company.com")
 
-	expired, err := signWorkspaceInviteToken(invite.ID, invite.WorkspaceID, invite.Email, time.Now().Add(-time.Minute))
+	expired, err := SignWorkspaceInviteToken(invite.ID, invite.WorkspaceID, invite.Email, time.Now().Add(-time.Minute))
 	if err != nil {
 		t.Fatal(err)
 	}
