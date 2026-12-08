@@ -9,7 +9,7 @@ export function Logout(props: { handleClick: any }) {
 	const { t } = useTranslation();
 	async function handleLogout() {
 		try {
-			const res = await apiClient('/auth/logout');
+			const res = await apiClient('/auth/logout', { method: 'POST' });
 			if (!res) throw new Error(t('Failed to logout'));
 			await props.handleClick();
 			getQueryClient().clear();
