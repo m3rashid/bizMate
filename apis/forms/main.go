@@ -42,7 +42,7 @@ func Setup(initialRoute string, app *fiber.App) {
 	app.Get(
 		initialRoute+"/analysis/:formId",
 		utils.CheckAuthMiddlewareWithWorkspace,
-		permissions.CheckPermissionMiddleware(repository.FormResponsesObjectType, repository.PermissionLevelRead),
+		permissions.CheckPermissionMiddleware(repository.FormAnalysisObjectType, repository.PermissionLevelRead),
 		getFormResponseAnalysis,
 	)
 
