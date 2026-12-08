@@ -126,7 +126,16 @@ test.describe('form responses and analytics', () => {
 
 			await page.getByLabel('Full name').fill(`E2E Filled ${suffix}`);
 			await page.getByLabel('Feedback').fill('filled by the E2E suite');
-			await page.getByRole('switch', { name: /Subscribe to updates/ }).click();
+			// The switch's accessible name comes from HeadlessUI's label
+			// registration, which can lag a render (a name-filtered locator then
+			// waits forever); the role alone is unique on this form. Retry the
+			// click on the checked state so a swallowed click is retried and an
+			// already-checked switch is never toggled back off.
+			const subscribe = page.getByRole('switch');
+			await expect(async () => {
+				if (!(await subscribe.isChecked())) await subscribe.click();
+				await expect(subscribe).toBeChecked({ timeout: 2_000 });
+			}).toPass({ timeout: 30_000 });
 			// retried: a re-render can swallow the click; the form allows multiple responses
 			await expect(async () => {
 				await page.getByRole('button', { name: 'Send response' }).click();

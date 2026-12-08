@@ -85,8 +85,13 @@ test.describe('hr as a workspace admin', () => {
 			expect(created, 'created role is missing from the roles list').toBeTruthy();
 			roleId = created!.id;
 
-			await page.goto(`/app/${fixtures.workspace.id}/hr/edit-role/${roleId}`);
-			await expect(page.getByRole('heading', { name: `Edit Role (${roleName})` })).toBeVisible();
+			// The roles list can still be navigating (it syncs ?page=1 into the
+			// URL) when this goto starts, which interrupts it; retry until the
+			// edit page actually sticks.
+			await expect(async () => {
+				await page.goto(`/app/${fixtures.workspace.id}/hr/edit-role/${roleId}`);
+				await expect(page.getByRole('heading', { name: `Edit Role (${roleName})` })).toBeVisible({ timeout: 3_000 });
+			}).toPass({ timeout: 30_000 });
 		} finally {
 			if (roleId) await owner.post(`/api/${fixtures.workspace.id}/permissions/roles/delete`, { data: { roleId } });
 		}
