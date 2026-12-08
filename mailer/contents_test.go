@@ -6,7 +6,7 @@ import (
 )
 
 func TestEmailTemplatesEscapeUserControlledHTML(t *testing.T) {
-	body := rolesUpdateToUserPartial(`<img src=x onerror=alert(1)>`, `Workspace "><a href=bad>`, []string{`<script>x</script>`})
+	body := rolesUpdateToUserPartial("en", `<img src=x onerror=alert(1)>`, `Workspace "><a href=bad>`, []string{`<script>x</script>`})
 	for _, raw := range []string{"<img src=", "<a href=bad>", "<script>"} {
 		if strings.Contains(body, raw) {
 			t.Fatalf("email contains unescaped HTML %q: %s", raw, body)
@@ -16,7 +16,7 @@ func TestEmailTemplatesEscapeUserControlledHTML(t *testing.T) {
 		t.Fatal("escaped user text should remain readable")
 	}
 
-	invite := workspaceInvitationRequestToUserPartial("user", "owner", "workspace", `https://app.example/" onclick="alert(1)`)
+	invite := workspaceInvitationRequestToUserPartial("en", "user", "owner", "workspace", `https://app.example/" onclick="alert(1)`)
 	if strings.Contains(invite, `href="https://app.example/" onclick=`) {
 		t.Fatal("invitation link escaped its href attribute")
 	}
@@ -24,11 +24,21 @@ func TestEmailTemplatesEscapeUserControlledHTML(t *testing.T) {
 
 func TestPasswordResetEmailContainsTheResetLink(t *testing.T) {
 	link := "https://app.example/auth/reset-password?token=abc.def"
-	email := EmailPasswordResetToUser("alice@company.com", "Alice", link)
+	email := EmailPasswordResetToUser("en", "alice@company.com", "Alice", link)
 	if len(email.To) != 1 || email.To[0] != "alice@company.com" {
 		t.Fatalf("reset email recipients = %v", email.To)
 	}
 	if !strings.Contains(email.BodyHtml, link) {
 		t.Fatal("reset email does not contain the reset link")
+	}
+}
+
+func TestEmailsUseRecipientLanguage(t *testing.T) {
+	email := EmailPasswordResetToUser("hi", "alice@company.com", "Alice", "https://app.example/reset")
+	if email.Subject != "अपना Bizmate पासवर्ड रीसेट करें" {
+		t.Fatalf("subject = %q", email.Subject)
+	}
+	if !strings.Contains(email.BodyHtml, "नया पासवर्ड चुनने के लिए") {
+		t.Fatal("email body was not localized")
 	}
 }

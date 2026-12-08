@@ -5,11 +5,15 @@ import (
 	"time"
 )
 
-func generateTransactionalMailBody(receiverEmail, content string) string {
+func generateTransactionalMailBody(lang, receiverEmail, content string) string {
+	sentTo := tr(lang, "This email was sent to {{.Email}}. If you are not the intended recipient, please ignore this email.", map[string]interface{}{
+		"Email": escapeEmailHTML(receiverEmail),
+	})
+	year := time.Now().Year()
 	return fmt.Sprintf(`<!doctype html>
 <html lang="und" dir="auto" xmlns="http://www.w3.org/1999/xhtml" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">
 <head>
-  <title>Notification from Bizmate</title>
+  <title>%s</title>
   <!--[if !mso]><!--><meta http-equiv="X-UA-Compatible" content="IE=edge"><!--<![endif]-->
   <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -18,7 +22,7 @@ func generateTransactionalMailBody(receiverEmail, content string) string {
   <!--[if lte mso 11]><style type="text/css"> .mj-outlook-group-fix { width:100%% !important; }</style><![endif]-->
   <!--[if !mso]><!--><link href="https://fonts.googleapis.com/css?family=Inter" rel="stylesheet" type="text/css"><style type="text/css">@import url(https://fonts.googleapis.com/css?family=Inter);</style><!--<![endif]-->
   <style type="text/css">@media only screen and (min-width:480px) { .mj-column-per-100 { width: 100%% !important; max-width: 100%%; }}</style>
-  <style media="screen and (min-width:480px)">.moz-text-html .mj-column-per-100 { width: 100%% !important; max-width: 100%%; }</style>
+  <style media="screen and (min-width:480px)">.moz-text-html .mj-column-per-100 { width: 100%% !important; max-width: 100%% !important; }</style>
   <style type="text/css">@media only screen and (max-width:479px) {table.mj-full-width-mobile { width: 100%% !important; } td.mj-full-width-mobile { width: auto !important; }}</style>
 </head>
 
@@ -34,7 +38,7 @@ func generateTransactionalMailBody(receiverEmail, content string) string {
 						<table border="0" cellpadding="0" cellspacing="0" role="presentation" style="vertical-align:top;" width="100%%"><tbody>
 							<tr><td align="center" style="font-size:0px;padding:10px 25px;word-break:break-word;">
 								<table border="0" cellpadding="0" cellspacing="0" role="presentation" style="border-collapse:collapse;border-spacing:0px;">
-									<tbody><tr><td style="width:50px;"><img alt="Company Logo" src="https://bizmateapi.m3rashid.in/favicon.ico" style="border:0;display:block;outline:none;text-decoration:none;height:auto;width:100%%;font-size:13px;" width="50" height="auto" /></td></tr>
+									<tbody><tr><td style="width:50px;"><img alt="%s" src="https://bizmateapi.m3rashid.in/favicon.ico" style="border:0;display:block;outline:none;text-decoration:none;height:auto;width:100%%;font-size:13px;" width="50" height="auto" /></td></tr>
 								</tbody></table>
 							</td></tr></tbody>
 						</table>
@@ -58,8 +62,8 @@ func generateTransactionalMailBody(receiverEmail, content string) string {
 					<!--[if mso | IE]><table role="presentation" border="0" cellpadding="0" cellspacing="0"><tr><td class="" style="vertical-align:top;width:600px;" ><![endif]-->
 					<div class="mj-column-per-100 mj-outlook-group-fix" style="font-size:0px;text-align:left;direction:ltr;display:inline-block;vertical-align:top;width:100%%;">
 						<table border="0" cellpadding="0" cellspacing="0" role="presentation" style="vertical-align:top;" width="100%%"><tbody>
-							<tr><td align="left" style="font-size:0px;padding:10px 25px;word-break:break-word;"><div style="font-family:Inter, Helvetica, sans-serif;font-size:14px;line-height:1;text-align:left;color:#000000;">If you have any questions or didn't expect this email, please contact the support team.</div></td></tr>
-							<tr><td align="left" style="font-size:0px;padding:10px 25px;word-break:break-word;"><div style="font-family:Inter, Helvetica, sans-serif;font-size:14px;line-height:1;text-align:left;color:#000000;">Best regards,<br />Bizmate</div></td></tr>
+							<tr><td align="left" style="font-size:0px;padding:10px 25px;word-break:break-word;"><div style="font-family:Inter, Helvetica, sans-serif;font-size:14px;line-height:1;text-align:left;color:#000000;">%s</div></td></tr>
+							<tr><td align="left" style="font-size:0px;padding:10px 25px;word-break:break-word;"><div style="font-family:Inter, Helvetica, sans-serif;font-size:14px;line-height:1;text-align:left;color:#000000;">%s<br />Bizmate</div></td></tr>
 						</tbody></table>
 					</div>
 				<!--[if mso | IE]></td></tr></table><![endif]-->
@@ -80,10 +84,10 @@ func generateTransactionalMailBody(receiverEmail, content string) string {
 								<!--[if mso | IE]><table align="center" border="0" cellpadding="0" cellspacing="0" style="border-top:solid 1px #000000;font-size:1px;margin:0px auto;width:550px;" role="presentation" width="550px" ><tr><td style="height:0;line-height:0;"> &nbsp;</td></tr></table><![endif]-->
 								</td></tr>
 								<tr><td align="center" style="font-size:0px;padding:10px 25px;word-break:break-word;">
-									<div style="font-family:Inter, Helvetica, sans-serif;font-size:12px;line-height:1;text-align:center;color:#000000;">This email was sent to %s. If you are not the intended recipient, please ignore this email.</div>
+									<div style="font-family:Inter, Helvetica, sans-serif;font-size:12px;line-height:1;text-align:center;color:#000000;">%s</div>
 								</td></tr>
 								<tr><td align="center" style="font-size:0px;padding:10px 25px;word-break:break-word;">
-									<div style="font-family:Inter, Helvetica, sans-serif;font-size:12px;line-height:1;text-align:center;color:#000000;">&copy; %d Bizmate. All rights reserved.</div>
+									<div style="font-family:Inter, Helvetica, sans-serif;font-size:12px;line-height:1;text-align:center;color:#000000;">%s</div>
 								</td></tr></tbody>
 							</table>
 						</div>
@@ -96,5 +100,13 @@ func generateTransactionalMailBody(receiverEmail, content string) string {
     <!-- BOTTOM FOOTER SECTION END -->
   </div>
 </body>
-</html>`, content, receiverEmail, time.Now().Year())
+</html>`,
+		tr(lang, "Notification from Bizmate", nil),
+		tr(lang, "Company Logo", nil),
+		content,
+		tr(lang, "If you have any questions or didn't expect this email, please contact the support team.", nil),
+		tr(lang, "Best regards,", nil),
+		sentTo,
+		tr(lang, "© {{.Year}} Bizmate. All rights reserved.", map[string]interface{}{"Year": year}),
+	)
 }

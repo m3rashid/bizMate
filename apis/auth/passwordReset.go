@@ -62,7 +62,12 @@ func forgotPassword(ctx *fiber.Ctx) error {
 	// best-effort: mail failures stay invisible to the caller so account
 	// existence cannot be inferred from the response
 	go func() {
-		if err := mailer.EmailPasswordResetToUser(user.Email, user.Name, passwordResetLink(token)).Send(); err != nil {
+		if err := mailer.EmailPasswordResetToUser(
+			user.Locale,
+			user.Email,
+			user.Name,
+			passwordResetLink(token),
+		).Send(); err != nil {
 			utils.LogError(
 				forgot_password,
 				user.Email,

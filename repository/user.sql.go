@@ -21,8 +21,10 @@ insert into users (
 	provider,
 	refresh_token,
 	phone,
-	avatar
-) values ($1, $2, $3, $4, $5, $6, $7, $8) returning id, deleted, created_at, name, email, phone, avatar, deactivated, provider, password, refresh_token
+	avatar,
+	locale
+) values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+returning id, deleted, created_at, name, email, phone, avatar, deactivated, provider, password, refresh_token, locale
 `
 
 type CreateUserParams struct {
@@ -34,6 +36,7 @@ type CreateUserParams struct {
 	RefreshToken string    `json:"refresh_token"`
 	Phone        string    `json:"phone"`
 	Avatar       string    `json:"avatar"`
+	Locale       string    `json:"locale"`
 }
 
 func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, error) {
@@ -46,6 +49,7 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		arg.RefreshToken,
 		arg.Phone,
 		arg.Avatar,
+		arg.Locale,
 	)
 	var i User
 	err := row.Scan(
@@ -60,13 +64,14 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		&i.Provider,
 		&i.Password,
 		&i.RefreshToken,
+		&i.Locale,
 	)
 	return i, err
 }
 
 const getAllUsersInWorkspaceCount = `-- name: GetAllUsersInWorkspaceCount :one
 select count(users.id) from users
-	inner join users_workspaces_relation 
+	inner join users_workspaces_relation
 	on users.id = users_workspaces_relation.user_id
 	where users_workspaces_relation.workspace_id = $1 and users.deleted = false
 `
@@ -79,7 +84,7 @@ func (q *Queries) GetAllUsersInWorkspaceCount(ctx context.Context, workspaceID u
 }
 
 const getUserByEmail = `-- name: GetUserByEmail :one
-select id, deleted, created_at, name, email, phone, avatar, deactivated, provider, password, refresh_token from users where deleted = false and email = $1
+select id, deleted, created_at, name, email, phone, avatar, deactivated, provider, password, refresh_token, locale from users where deleted = false and email = $1
 `
 
 func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error) {
@@ -97,12 +102,13 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error
 		&i.Provider,
 		&i.Password,
 		&i.RefreshToken,
+		&i.Locale,
 	)
 	return i, err
 }
 
 const getUserById = `-- name: GetUserById :one
-select id, deleted, created_at, name, email, phone, avatar, deactivated, provider, password, refresh_token from users where deleted = false and id = $1
+select id, deleted, created_at, name, email, phone, avatar, deactivated, provider, password, refresh_token, locale from users where deleted = false and id = $1
 `
 
 func (q *Queries) GetUserById(ctx context.Context, id uuid.UUID) (User, error) {
@@ -120,12 +126,13 @@ func (q *Queries) GetUserById(ctx context.Context, id uuid.UUID) (User, error) {
 		&i.Provider,
 		&i.Password,
 		&i.RefreshToken,
+		&i.Locale,
 	)
 	return i, err
 }
 
 const paginateUsersInWorkspace = `-- name: PaginateUsersInWorkspace :many
-select 
+select
 	users.id,
 	users.name,
 	users.email,
@@ -137,7 +144,7 @@ select
 	roles.id as role_id,
 	roles.name as role_name
 from users
-inner join users_workspaces_relation 
+inner join users_workspaces_relation
 	on users.id = users_workspaces_relation.user_id
 full outer join roles_users_relation
 	on users.id = roles_users_relation.user_id
@@ -195,6 +202,20 @@ func (q *Queries) PaginateUsersInWorkspace(ctx context.Context, arg PaginateUser
 		return nil, err
 	}
 	return items, nil
+}
+
+const updateUserLocale = `-- name: UpdateUserLocale :exec
+update users set locale = $2 where deleted = false and id = $1
+`
+
+type UpdateUserLocaleParams struct {
+	ID     uuid.UUID `json:"id"`
+	Locale string    `json:"locale"`
+}
+
+func (q *Queries) UpdateUserLocale(ctx context.Context, arg UpdateUserLocaleParams) error {
+	_, err := q.db.Exec(ctx, updateUserLocale, arg.ID, arg.Locale)
+	return err
 }
 
 const updateUserPassword = `-- name: UpdateUserPassword :exec

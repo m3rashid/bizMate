@@ -7,6 +7,9 @@ select * from users where deleted = false and email = $1;
 -- name: UpdateUserPassword :exec
 update users set password = $2 where deleted = false and id = $1;
 
+-- name: UpdateUserLocale :exec
+update users set locale = $2 where deleted = false and id = $1;
+
 -- name: CreateUser :one
 insert into users (
 	id,
@@ -16,8 +19,9 @@ insert into users (
 	provider,
 	refresh_token,
 	phone,
-	avatar
-) values ($1, $2, $3, $4, $5, $6, $7, $8) returning *;
+	avatar,
+	locale
+) values ($1, $2, $3, $4, $5, $6, $7, $8, $9) returning *;
 
 -- name: PaginateUsersInWorkspace :many
 select 

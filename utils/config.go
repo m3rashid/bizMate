@@ -180,8 +180,8 @@ func NewServer() (Server, error) {
 
 func getFiberConfig() fiber.Config {
 	return fiber.Config{
-		CaseSensitive:           true,
-		PassLocalsToViews:       true,
+		CaseSensitive:     true,
+		PassLocalsToViews: true,
 		// WriteTimeout stays generous because exports stream large files to slow clients
 		AppName:                 Env.AppName,
 		RequestMethods:          []string{"GET", "POST", "HEAD", "OPTIONS"},
@@ -197,13 +197,20 @@ func getFiberConfig() fiber.Config {
 		TrustedProxies:          Env.TrustedProxies,
 		ErrorHandler: func(ctx *fiber.Ctx, err error) error {
 			code := fiber.StatusInternalServerError
+			message := i18n.ToLocalString(ctx, "Something went wrong!")
 			if e, ok := err.(*fiber.Error); ok {
 				code = e.Code
+				message = e.Message
+			}
+			// default status texts are English and live in the bundles; explicit
+			// messages were localized at their call site and pass through as-is
+			if _, ok := err.(*fiber.Error); ok && message == fiber.NewError(code).Message {
+				message = i18n.ToLocalString(ctx, message)
 			}
 			return ctx.Status(code).JSON(fiber.Map{
 				"data":    nil,
 				"success": false,
-				"message": Ternary(*Env.IsProduction, i18n.ToLocalString(ctx, "Something went wrong!"), err.Error()),
+				"message": message,
 			})
 		},
 	}
@@ -237,6 +244,10 @@ func getI18nConfig(exeDir string) fiberi18n.Config {
 		RootPath:         Ternary(*Env.IsProduction, filepath.Join(exeDir, "i18n"), "./i18n"),
 		DefaultLanguage:  language.English,
 		AcceptLanguages:  []language.Tag{language.English, language.Hindi},
+		// normalize regional tags (hi-IN) the same way stored user locales are
+		LangHandler: func(ctx *fiber.Ctx, _ string) string {
+			return i18n.LangFromCtx(ctx)
+		},
 	}
 }
 

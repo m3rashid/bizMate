@@ -1,6 +1,7 @@
 package permissions
 
 import (
+	"bizMate/i18n"
 	"bizMate/repository"
 
 	"github.com/gofiber/fiber/v2"
@@ -116,7 +117,7 @@ func requireCanGrant(ctx *fiber.Ctx, callerId uuid.UUID, workspaceId uuid.UUID, 
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 	if !canGrantPermissions(held, requested) {
-		return fiber.NewError(fiber.StatusForbidden, "You can only grant permissions you hold yourself")
+		return fiber.NewError(fiber.StatusForbidden, i18n.ToLocalString(ctx, "You can only grant permissions you hold yourself"))
 	}
 	return nil
 }
@@ -127,3 +128,16 @@ func requireCanGrant(ctx *fiber.Ctx, callerId uuid.UUID, workspaceId uuid.UUID, 
 	UserID     uuid.UUID       `json:"user_id"`
 	Level      PermissionLevel `json:"level" validate:"required"`
 } */
+
+// localizeDefaultRole translates the stored default member role for display.
+// User-created role names are workspace content and stay as authored.
+func localizeDefaultRole(ctx *fiber.Ctx, role repository.Role) repository.Role {
+	if role.Name == "Member" {
+		role.Name = i18n.ToLocalString(ctx, "Member")
+	}
+	if role.Description != nil && *role.Description == "Default role for invited workspace members" {
+		description := i18n.ToLocalString(ctx, "Default role for invited workspace members")
+		role.Description = &description
+	}
+	return role
+}

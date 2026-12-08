@@ -78,6 +78,7 @@ func authCallback(ctx *fiber.Ctx) error {
 			RefreshToken: authCallbackUser.RefreshToken,
 			Phone:        "",
 			Avatar:       authCallbackUser.AvatarURL,
+			Locale:       i18n.LangFromCtx(ctx),
 		}
 
 		newUser, err := queries.CreateUser(ctx.Context(), _newUser)
@@ -102,6 +103,7 @@ func authCallback(ctx *fiber.Ctx) error {
 	}
 
 	go addUserToCache(dbUser)
+	updateUserLocale(ctx, queries, &dbUser)
 	jwtToken, err := utils.GenerateJWT(dbUser.ID, dbUser.Email, dbUser.Avatar)
 	if err != nil {
 		return ctx.Redirect(getRedirectUrl(false, "error=no_token"))

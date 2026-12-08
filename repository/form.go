@@ -1,6 +1,7 @@
 package repository
 
 import (
+	"bizMate/i18n"
 	"fmt"
 	"reflect"
 )
@@ -161,18 +162,18 @@ func (elName FormElementName) GetSupportedProps() Props {
 	return val
 }
 
-func (el FormElementType) validateFormElementInstance() []string {
+func (el FormElementType) validateFormElementInstance(lang string) []string {
 	errorArr := []string{}
 	elementProps := el.Props
 	supportedProps := el.Name.GetSupportedProps()
 
 	if _, ok := el.Props["name"]; el.Name.IsFormInputElement() && !ok {
-		errorArr = append(errorArr, "name attribute not present in "+el.ID+"_"+string(el.Name))
+		errorArr = append(errorArr, i18n.ToLocalStringInLang(lang, "name attribute not present in {{.Element}}", map[string]interface{}{"Element": el.ID + "_" + string(el.Name)}))
 	}
 
 	if len(el.Children) > 0 {
 		for _, formElement := range el.Children {
-			errorArr = append(errorArr, formElement.validateFormElementInstance()...)
+			errorArr = append(errorArr, formElement.validateFormElementInstance(lang)...)
 		}
 	}
 
@@ -182,23 +183,23 @@ func (el FormElementType) validateFormElementInstance() []string {
 		}
 
 		if (propValueType == formString || propValueType == formTextarea) && reflect.TypeOf(elementProps[propName]) != reflect.TypeOf("") {
-			errorArr = append(errorArr, "invalid data type for "+propName)
+			errorArr = append(errorArr, i18n.ToLocalStringInLang(lang, "invalid data type for {{.Prop}}", map[string]interface{}{"Prop": propName}))
 		} else if propValueType == formNumber && reflect.TypeOf(elementProps[propName]) != reflect.TypeOf(1) {
-			errorArr = append(errorArr, "invalid data type for "+propName)
+			errorArr = append(errorArr, i18n.ToLocalStringInLang(lang, "invalid data type for {{.Prop}}", map[string]interface{}{"Prop": propName}))
 		} else if propValueType == formBoolean && reflect.TypeOf(elementProps[propName]) != reflect.TypeOf(true) {
-			errorArr = append(errorArr, "invalid data type for "+propName)
+			errorArr = append(errorArr, i18n.ToLocalStringInLang(lang, "invalid data type for {{.Prop}}", map[string]interface{}{"Prop": propName}))
 			// } else if propValueType == _FORM_CHILDREN {
 			// this will be formElement instance
 		} else if propValueType == formStringArray && reflect.TypeOf(elementProps[propName]) != reflect.TypeOf([]interface{}{}) {
 			fmt.Println(propValueType, reflect.TypeOf(elementProps[propName]))
-			errorArr = append(errorArr, "invalid data type for "+propName)
+			errorArr = append(errorArr, i18n.ToLocalStringInLang(lang, "invalid data type for {{.Prop}}", map[string]interface{}{"Prop": propName}))
 		}
 	}
 
 	if el.Name == SingleSelectInput || el.Name == RadioInput {
 		options, ok := elementProps["options"].([]interface{})
 		if !ok || len(options) == 0 {
-			errorArr = append(errorArr, "options are required for "+el.ID+"_"+string(el.Name))
+			errorArr = append(errorArr, i18n.ToLocalStringInLang(lang, "options are required for {{.Element}}", map[string]interface{}{"Element": el.ID + "_" + string(el.Name)}))
 		} else {
 			for _, option := range options {
 				if value, ok := option.(string); ok && value != "" {
@@ -209,7 +210,7 @@ func (el FormElementType) validateFormElementInstance() []string {
 						continue
 					}
 				}
-				errorArr = append(errorArr, "invalid option for "+el.ID+"_"+string(el.Name))
+				errorArr = append(errorArr, i18n.ToLocalStringInLang(lang, "invalid option for {{.Element}}", map[string]interface{}{"Element": el.ID + "_" + string(el.Name)}))
 				break
 			}
 		}
@@ -218,10 +219,10 @@ func (el FormElementType) validateFormElementInstance() []string {
 	return errorArr
 }
 
-func ValidateFormBodyMeta(els []FormElementType) [][]string {
+func ValidateFormBodyMeta(lang string, els []FormElementType) [][]string {
 	validationErrors := [][]string{}
 	for _, elementInstance := range els {
-		validErr := elementInstance.validateFormElementInstance()
+		validErr := elementInstance.validateFormElementInstance(lang)
 		if len(validErr) > 0 {
 			validationErrors = append(validationErrors, validErr)
 		}

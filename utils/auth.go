@@ -4,6 +4,7 @@ import (
 	"strings"
 	"time"
 
+	"bizMate/i18n"
 	"bizMate/repository"
 
 	"github.com/gofiber/fiber/v2"
@@ -22,7 +23,7 @@ func CheckCSRFForCookieAuth(ctx *fiber.Ctx) error {
 
 	origin := ctx.Get("Origin")
 	if origin == "" || !strings.EqualFold(origin, Env.FrontendOrigin) {
-		return fiber.NewError(fiber.StatusForbidden, "Invalid request origin")
+		return fiber.NewError(fiber.StatusForbidden, i18n.ToLocalString(ctx, "Invalid request origin"))
 	}
 	return ctx.Next()
 }

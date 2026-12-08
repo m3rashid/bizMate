@@ -1,8 +1,8 @@
 package forms
 
 import (
+	"bizMate/i18n"
 	"bizMate/repository"
-	"fmt"
 )
 
 // collectFormElements flattens the form body (including children) into a map
@@ -60,15 +60,15 @@ const (
 
 // validateScalarValue accepts the scalar shapes a response value may take and
 // caps string sizes. Empty string means valid, matching the file's style.
-func validateScalarValue(name string, value interface{}) string {
+func validateScalarValue(lang, name string, value interface{}) string {
 	switch typedValue := value.(type) {
 	case string:
 		if len(typedValue) > maxResponseValueLength {
-			return fmt.Sprintf("field %q exceeds the maximum length of %d characters", name, maxResponseValueLength)
+			return i18n.ToLocalStringInLang(lang, "field \"{{.Name}}\" exceeds the maximum length of {{.Max}} characters", map[string]interface{}{"Name": name, "Max": maxResponseValueLength})
 		}
 	case float64, bool, nil:
 	default:
-		return fmt.Sprintf("field %q has an unsupported value type", name)
+		return i18n.ToLocalStringInLang(lang, "field \"{{.Name}}\" has an unsupported value type", map[string]interface{}{"Name": name})
 	}
 	return ""
 }
@@ -76,26 +76,26 @@ func validateScalarValue(name string, value interface{}) string {
 // validateWidgetValue checks widgets outside the backend element model
 // (dateInput, selectListInput): scalars or flat lists of scalars, capped —
 // arbitrary nested JSON would let anonymous submitters store junk in Mongo.
-func validateWidgetValue(name string, value interface{}) string {
+func validateWidgetValue(lang, name string, value interface{}) string {
 	if list, isList := value.([]interface{}); isList {
 		if len(list) > maxResponseListLength {
-			return fmt.Sprintf("field %q exceeds the maximum of %d list items", name, maxResponseListLength)
+			return i18n.ToLocalStringInLang(lang, "field \"{{.Name}}\" exceeds the maximum of {{.Max}} list items", map[string]interface{}{"Name": name, "Max": maxResponseListLength})
 		}
 		for _, item := range list {
-			if err := validateScalarValue(name, item); err != "" {
+			if err := validateScalarValue(lang, name, item); err != "" {
 				return err
 			}
 		}
 		return ""
 	}
-	return validateScalarValue(name, value)
+	return validateScalarValue(lang, name, value)
 }
 
 // validateFormResponses checks a submission against the form definition:
 // unknown fields are rejected, required fields must be present and non-empty,
 // and values must match their element type (booleans for togglers, a valid
 // option for single-select and radio, strings for the text inputs).
-func validateFormResponses(formBody repository.FormBody, responses map[string]interface{}) []string {
+func validateFormResponses(lang string, formBody repository.FormBody, responses map[string]interface{}) []string {
 	elements := map[string]repository.FormElementType{}
 	collectFormElements(formBody, elements)
 
@@ -104,37 +104,37 @@ func validateFormResponses(formBody repository.FormBody, responses map[string]in
 	for name, value := range responses {
 		element, known := elements[name]
 		if !known {
-			validationErrors = append(validationErrors, "unknown field: "+name)
+			validationErrors = append(validationErrors, i18n.ToLocalStringInLang(lang, "unknown field: {{.Name}}", map[string]interface{}{"Name": name}))
 			continue
 		}
 
 		switch element.Name {
 		case repository.TogglerInput:
 			if _, isBool := value.(bool); !isBool {
-				validationErrors = append(validationErrors, "field \""+name+"\" must be a boolean")
+				validationErrors = append(validationErrors, i18n.ToLocalStringInLang(lang, "field \"{{.Name}}\" must be a boolean", map[string]interface{}{"Name": name}))
 			}
 		case repository.SingleSelectInput, repository.RadioInput:
 			option, isString := value.(string)
 			if !isString || option == "" {
-				validationErrors = append(validationErrors, "field \""+name+"\" must be a non-empty string")
+				validationErrors = append(validationErrors, i18n.ToLocalStringInLang(lang, "field \"{{.Name}}\" must be a non-empty string", map[string]interface{}{"Name": name}))
 				continue
 			}
 			if !optionValues(element.Props["options"])[option] {
-				validationErrors = append(validationErrors, "field \""+name+"\": \""+option+"\" is not one of its options")
+				validationErrors = append(validationErrors, i18n.ToLocalStringInLang(lang, "field \"{{.Name}}\": \"{{.Option}}\" is not one of its options", map[string]interface{}{"Name": name, "Option": option}))
 			}
 		case repository.Input, repository.TextareaInput, repository.PhoneNumberInput, repository.RichTextInput:
 			if _, isString := value.(string); !isString {
-				validationErrors = append(validationErrors, "field \""+name+"\" must be a string")
+				validationErrors = append(validationErrors, i18n.ToLocalStringInLang(lang, "field \"{{.Name}}\" must be a string", map[string]interface{}{"Name": name}))
 				continue
 			}
-			if err := validateScalarValue(name, value); err != "" {
+			if err := validateScalarValue(lang, name, value); err != "" {
 				validationErrors = append(validationErrors, err)
 			}
 		default:
 			// widgets outside the backend element model (dateInput, selectListInput):
 			// accept scalars and flat scalar lists so their submissions still work,
 			// but nothing nested or oversized
-			if err := validateWidgetValue(name, value); err != "" {
+			if err := validateWidgetValue(lang, name, value); err != "" {
 				validationErrors = append(validationErrors, err)
 			}
 		}
@@ -145,7 +145,7 @@ func validateFormResponses(formBody repository.FormBody, responses map[string]in
 		// outside the backend element model
 		if required, isRequired := element.Props["required"].(bool); isRequired && required {
 			if value, responded := responses[name]; !responded || isEmptyResponse(value) {
-				validationErrors = append(validationErrors, "missing required field: "+name)
+				validationErrors = append(validationErrors, i18n.ToLocalStringInLang(lang, "missing required field: {{.Name}}", map[string]interface{}{"Name": name}))
 			}
 		}
 	}

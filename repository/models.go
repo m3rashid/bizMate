@@ -99,6 +99,7 @@ type User struct {
 	Provider     string             `json:"provider"`
 	Password     string             `json:"password"`
 	RefreshToken string             `json:"refresh_token"`
+	Locale       string             `json:"locale"`
 }
 
 type UsersWorkspacesRelation struct {

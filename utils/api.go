@@ -22,7 +22,7 @@ func formatValidatorError(ctx *fiber.Ctx, valErrors validator.ValidationErrors) 
 	allErrors := []string{}
 	for _, validationErr := range valErrors {
 		tagName := validationErr.Tag()
-		fieldName := validationErr.Field()
+		fieldName := i18n.ToLocalString(ctx, validationErr.Field())
 		validationParam := validationErr.Param()
 
 		errorMsg := ""

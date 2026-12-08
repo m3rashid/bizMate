@@ -23,7 +23,7 @@ func getWorkspaceDashboard(ctx *fiber.Ctx) error {
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError, err.Error())
+		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
 	queries := repository.New(pgConn)
@@ -31,13 +31,13 @@ func getWorkspaceDashboard(ctx *fiber.Ctx) error {
 
 	formCounts, err := queries.CountFormsInWorkspace(ctx.Context(), workspaceId)
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError, err.Error())
+		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 	getFormCounts(&dashboardResponse, formCounts)
 
 	usersCount, err := queries.CountUsersInWorkspace(ctx.Context(), workspaceId)
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError, err.Error())
+		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 	dashboardResponse.Users = usersCount
 

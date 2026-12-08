@@ -235,12 +235,12 @@ func createCalendarEvent(ctx *fiber.Ctx) error {
 
 	id, err := utils.GenerateUuidV7()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError, err.Error())
+		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError, err.Error())
+		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
 	queries := repository.New(pgConn)
@@ -272,7 +272,7 @@ func createCalendarEvent(ctx *fiber.Ctx) error {
 			repository.CalendarEventObjectType,
 			repository.LogData{"error": err.Error()},
 		)
-		return fiber.NewError(fiber.StatusInternalServerError, err.Error())
+		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
 	// the creator is the first participant: without this row the range query
@@ -288,7 +288,7 @@ func createCalendarEvent(ctx *fiber.Ctx) error {
 			repository.CalendarEventObjectType,
 			repository.LogData{"error": err.Error()},
 		)
-		return fiber.NewError(fiber.StatusInternalServerError, err.Error())
+		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 	if err := tx.Commit(ctx.Context()); err != nil {
 		go utils.LogError(

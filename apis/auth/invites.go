@@ -33,7 +33,7 @@ func acceptOrRejectWorkspaceInvite(ctx *fiber.Ctx) error {
 	}
 
 	if reqBody.InviteID == uuid.Nil {
-		return fiber.NewError(fiber.StatusBadRequest, "invite_id is required")
+		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "invite_id is required"))
 	}
 
 	if *reqBody.Accepted && strings.TrimSpace(reqBody.Token) == "" {
@@ -220,7 +220,7 @@ func sendInviteStatusUpdateToCreator(queries *repository.Queries, invite reposit
 		return
 	}
 	if err := mailer.EmailWorkspaceInvitationStatusUpdateToAdmin(
-		creator.Email, inviteeName, creator.Name, workspace.Name, accepted,
+		creator.Locale, creator.Email, inviteeName, creator.Name, workspace.Name, accepted,
 	).Send(); err != nil {
 		utils.LogError(accept_workspace_invite, invite.Email, invite.WorkspaceID, repository.WorkspaceInviteObjectType, repository.LogData{"error": err.Error()})
 	}
@@ -305,8 +305,16 @@ func sendWorkspaceInvite(ctx *fiber.Ctx) error {
 			utils.LogError(send_workspace_invite, userEmail, workspaceId, repository.WorkspaceInviteObjectType, repository.LogData{"error": err.Error()})
 			return
 		}
+		inviteeLang := i18n.English
+		if invitee, err := queries.GetUserByEmail(context.Background(), reqBody.Email); err == nil {
+			inviteeLang = invitee.Locale
+		}
 		if err := mailer.EmailWorkspaceInvitationRequestToUser(
-			reqBody.Email, inviter.Name, workspace.Name, workspaceInviteLink(inviteToken),
+			inviteeLang,
+			reqBody.Email,
+			inviter.Name,
+			workspace.Name,
+			workspaceInviteLink(inviteToken),
 		).Send(); err != nil {
 			utils.LogError(send_workspace_invite, userEmail, workspaceId, repository.WorkspaceInviteObjectType, repository.LogData{"error": err.Error(), "email": reqBody.Email})
 		}
@@ -332,7 +340,7 @@ func revokeWorkspaceInvite(ctx *fiber.Ctx) error {
 	}
 
 	if reqBody.InviteID == uuid.Nil {
-		return fiber.NewError(fiber.StatusBadRequest, "invite_id is required")
+		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "invite_id is required"))
 	}
 
 	pgConn, err := utils.GetPostgresDB()

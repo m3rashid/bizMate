@@ -81,7 +81,7 @@ func submitFormResponse(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
-	if validationErrors := validateFormResponses(form.FormBody, reqBody.Responses); len(validationErrors) > 0 {
+	if validationErrors := validateFormResponses(i18n.LangFromCtx(ctx), form.FormBody, reqBody.Responses); len(validationErrors) > 0 {
 		return fiber.NewError(fiber.StatusBadRequest, strings.Join(validationErrors, "; "))
 	}
 

@@ -16,6 +16,7 @@ func checkAuth(ctx *fiber.Ctx) error {
 	userId, _ := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 
 	var user repository.User
+	var queries *repository.Queries
 	user, ok := getUserFromCache(userId)
 	if !ok {
 		pgConn, err := utils.GetPostgresDB()
@@ -23,7 +24,7 @@ func checkAuth(ctx *fiber.Ctx) error {
 			return fiber.NewError(fiber.StatusInternalServerError)
 		}
 
-		queries := repository.New(pgConn)
+		queries = repository.New(pgConn)
 		user, err = queries.GetUserById(ctx.Context(), userId)
 		if err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
@@ -34,6 +35,17 @@ func checkAuth(ctx *fiber.Ctx) error {
 			return fiber.NewError(fiber.StatusInternalServerError)
 		}
 		go addUserToCache(user)
+	}
+
+	if user.Locale != i18n.LangFromCtx(ctx) {
+		if queries == nil {
+			if pgConn, err := utils.GetPostgresDB(); err == nil {
+				queries = repository.New(pgConn)
+			}
+		}
+		if queries != nil {
+			updateUserLocale(ctx, queries, &user)
+		}
 	}
 
 	token, err := utils.GenerateJWT(user.ID, user.Email, user.Avatar)
@@ -56,7 +68,9 @@ func getUser(ctx *fiber.Ctx) error {
 
 	user, ok := getUserFromCache(userId)
 	if ok {
-		return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(toPartialUser(user), "User found successfully"))
+		return ctx.Status(fiber.StatusOK).JSON(
+			utils.SendResponse(toPartialUser(user), i18n.ToLocalString(ctx, "User found successfully")),
+		)
 	}
 
 	pgConn, err := utils.GetPostgresDB()
@@ -71,7 +85,9 @@ func getUser(ctx *fiber.Ctx) error {
 	}
 
 	go addUserToCache(user)
-	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(toPartialUser(user), "User found successfully"))
+	return ctx.Status(fiber.StatusOK).JSON(
+		utils.SendResponse(toPartialUser(user), i18n.ToLocalString(ctx, "User found successfully")),
+	)
 }
 
 func credentialsLogin(ctx *fiber.Ctx) error {
@@ -141,6 +157,7 @@ func credentialsLogin(ctx *fiber.Ctx) error {
 
 	setTokenCookie(ctx, token)
 	utils.RecordLoginSuccess(reqBody.Email)
+	updateUserLocale(ctx, queries, &user)
 	go utils.LogInfo(user_login, user.Email, uuid.Nil, repository.UserObjectType)
 	return ctx.Status(fiber.StatusOK).JSON(
 		utils.SendResponse(toPartialUser(user), i18n.ToLocalString(ctx, "User logged in successfully")),
@@ -209,6 +226,7 @@ func credentialsRegister(ctx *fiber.Ctx) error {
 		ID:           id,
 		Avatar:       "",
 		RefreshToken: "",
+		Locale:       i18n.LangFromCtx(ctx),
 	}
 
 	pgConn, err := utils.GetPostgresDB()

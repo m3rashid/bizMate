@@ -1,8 +1,8 @@
 package mailer
 
 import (
+	"bizMate/i18n"
 	"bizMate/repository"
-	"bizMate/utils"
 	"fmt"
 	"html/template"
 	"strings"
@@ -12,7 +12,13 @@ func escapeEmailHTML(value string) string {
 	return template.HTMLEscapeString(value)
 }
 
-func emailVerificationWithOtpToUserPartial(recipientName, otp string) string {
+func tr(lang, key string, data map[string]interface{}) string {
+	return i18n.ToLocalStringInLang(lang, key, data)
+}
+
+func emailVerificationWithOtpToUserPartial(lang, recipientName, otp string) string {
+	name := escapeEmailHTML(recipientName)
+	otp = escapeEmailHTML(otp)
 	return fmt.Sprintf(`<!--[if mso | IE]><table align="center" border="0" cellpadding="0" cellspacing="0" class="" role="presentation" style="width:600px;" width="600" bgcolor="#ffffff" ><tr><td style="line-height:0px;font-size:0px;mso-line-height-rule:exactly;"><![endif]-->
 <div style="background:#ffffff;background-color:#ffffff;margin:0px auto;max-width:600px;">
 	<table align="center" border="0" cellpadding="0" cellspacing="0" role="presentation" style="background:#ffffff;background-color:#ffffff;width:100%%;">
@@ -20,19 +26,26 @@ func emailVerificationWithOtpToUserPartial(recipientName, otp string) string {
 			<!--[if mso | IE]><table role="presentation" border="0" cellpadding="0" cellspacing="0"><tr><td class="" style="vertical-align:top;width:600px;" ><![endif]-->
 			<div class="mj-column-per-100 mj-outlook-group-fix" style="font-size:0px;text-align:left;direction:ltr;display:inline-block;vertical-align:top;width:100%%;">
 				<table border="0" cellpadding="0" cellspacing="0" role="presentation" style="vertical-align:top;" width="100%%">
-					<tbody><tr><td align="left" style="font-size:0px;padding:10px 25px;word-break:break-word;"><div style="font-family:Inter, Helvetica, sans-serif;font-size:16px;line-height:1;text-align:left;color:#000000;">Hello %s,</div></td></tr>
-						<tr><td align="center" style="font-size:0px;padding:10px 25px;word-break:break-word;"><div style="font-family:Inter, Helvetica, sans-serif;font-size:24px;line-height:1;text-align:center;color:#000000;">Your OTP is %s</div></td></tr>
-						<tr><td align="left" style="font-size:0px;padding:10px 25px;word-break:break-word;"><div style="font-family:Inter, Helvetica, sans-serif;font-size:16px;line-height:1;text-align:left;color:#000000;">Please enter this OTP to verify your email address.</div></td></tr>
+					<tbody><tr><td align="left" style="font-size:0px;padding:10px 25px;word-break:break-word;"><div style="font-family:Inter, Helvetica, sans-serif;font-size:16px;line-height:1;text-align:left;color:#000000;">%s</div></td></tr>
+						<tr><td align="center" style="font-size:0px;padding:10px 25px;word-break:break-word;"><div style="font-family:Inter, Helvetica, sans-serif;font-size:24px;line-height:1;text-align:center;color:#000000;">%s</div></td></tr>
+						<tr><td align="left" style="font-size:0px;padding:10px 25px;word-break:break-word;"><div style="font-family:Inter, Helvetica, sans-serif;font-size:16px;line-height:1;text-align:left;color:#000000;">%s</div></td></tr>
 					</tbody>
 				</table>
 			</div><!--[if mso | IE]></td></tr></table><![endif]-->
 		</td></tr></tbody>
 	</table>
 </div>
-<!--[if mso | IE]></td></tr></table><![endif]-->`, escapeEmailHTML(recipientName), escapeEmailHTML(otp))
+<!--[if mso | IE]></td></tr></table><![endif]-->`,
+		tr(lang, "Hello {{.Name}},", map[string]interface{}{"Name": name}),
+		tr(lang, "Your OTP is {{.Otp}}", map[string]interface{}{"Otp": otp}),
+		tr(lang, "Please enter this OTP to verify your email address.", nil),
+	)
 }
 
-func rolesUpdateToUserPartial(recipientName, workspaceName string, roles []string) string {
+func rolesUpdateToUserPartial(lang, recipientName, workspaceName string, roles []string) string {
+	name := escapeEmailHTML(recipientName)
+	workspace := escapeEmailHTML(workspaceName)
+	roleList := escapeEmailHTML(strings.Join(roles, ", "))
 	return fmt.Sprintf(`<!--[if mso | IE]><table align="center" border="0" cellpadding="0" cellspacing="0" class="" role="presentation" style="width:600px;" width="600" bgcolor="#ffffff" ><tr><td style="line-height:0px;font-size:0px;mso-line-height-rule:exactly;"><![endif]-->
 <div style="background:#ffffff;background-color:#ffffff;margin:0px auto;max-width:600px;">
 	<table align="center" border="0" cellpadding="0" cellspacing="0" role="presentation" style="background:#ffffff;background-color:#ffffff;width:100%%;">
@@ -40,23 +53,29 @@ func rolesUpdateToUserPartial(recipientName, workspaceName string, roles []strin
 			<!--[if mso | IE]><table role="presentation" border="0" cellpadding="0" cellspacing="0"><tr><td class="" style="vertical-align:top;width:600px;" ><![endif]-->
 			<div class="mj-column-per-100 mj-outlook-group-fix" style="font-size:0px;text-align:left;direction:ltr;display:inline-block;vertical-align:top;width:100%%;">
 				<table border="0" cellpadding="0" cellspacing="0" role="presentation" style="vertical-align:top;" width="100%%"><tbody>
-					<tr><td align="left" style="font-size:0px;padding:10px 25px;word-break:break-word;"><div style="font-family:Inter, Helvetica, sans-serif;font-size:16px;line-height:1;text-align:left;color:#000000;">Hello %s,</div></td></tr>
-					<tr><td align="left" style="font-size:0px;padding:10px 25px;word-break:break-word;"><div style="font-family:Inter, Helvetica, sans-serif;font-size:16px;line-height:1;text-align:left;color:#000000;">Your roles have been updated in the workspace "%s" on Bizmate</div></td></tr>
-					<tr><td align="left" style="font-size:0px;padding:10px 25px;word-break:break-word;"><div style="font-family:Inter, Helvetica, sans-serif;font-size:16px;line-height:1;text-align:left;color:#000000;">Your new roles are: %s</div></td></tr>
+					<tr><td align="left" style="font-size:0px;padding:10px 25px;word-break:break-word;"><div style="font-family:Inter, Helvetica, sans-serif;font-size:16px;line-height:1;text-align:left;color:#000000;">%s</div></td></tr>
+					<tr><td align="left" style="font-size:0px;padding:10px 25px;word-break:break-word;"><div style="font-family:Inter, Helvetica, sans-serif;font-size:16px;line-height:1;text-align:left;color:#000000;">%s</div></td></tr>
+					<tr><td align="left" style="font-size:0px;padding:10px 25px;word-break:break-word;"><div style="font-family:Inter, Helvetica, sans-serif;font-size:16px;line-height:1;text-align:left;color:#000000;">%s</div></td></tr>
 				</tbody></table>
 			</div><!--[if mso | IE]></td></tr></table><![endif]-->
 		</td></tr></tbody>
 	</table>
 </div>
-<!--[if mso | IE]></td></tr></table><![endif]-->`, escapeEmailHTML(recipientName), escapeEmailHTML(workspaceName), escapeEmailHTML(strings.Join(roles, ", ")))
+<!--[if mso | IE]></td></tr></table><![endif]-->`,
+		tr(lang, "Hello {{.Name}},", map[string]interface{}{"Name": name}),
+		tr(lang, "Your roles have been updated in the workspace \"{{.Workspace}}\" on Bizmate", map[string]interface{}{"Workspace": workspace}),
+		tr(lang, "Your new roles are: {{.Roles}}", map[string]interface{}{"Roles": roleList}),
+	)
 }
 
-func permissionsUpdateToUserPartial(recipientName, workspaceName string, barePermissions []repository.BarePermission) string {
+func permissionsUpdateToUserPartial(lang, recipientName, workspaceName string, barePermissions []repository.BarePermission) string {
 	allPermissionsStr := make([]string, len(barePermissions))
 	for i, permission := range barePermissions {
-		allPermissionsStr[i] = string(permission.ObjectType) + " - " + fmt.Sprint(int32(permission.Level))
+		allPermissionsStr[i] = tr(lang, string(permission.ObjectType), nil) + " - " + fmt.Sprint(int32(permission.Level))
 	}
-	permissions := strings.Join(allPermissionsStr, ", ")
+	permissions := escapeEmailHTML(strings.Join(allPermissionsStr, ", "))
+	name := escapeEmailHTML(recipientName)
+	workspace := escapeEmailHTML(workspaceName)
 
 	return fmt.Sprintf(`<!--[if mso | IE]><table align="center" border="0" cellpadding="0" cellspacing="0" class="" role="presentation" style="width:600px;" width="600" bgcolor="#ffffff" ><tr><td style="line-height:0px;font-size:0px;mso-line-height-rule:exactly;"><![endif]-->
 <div style="background:#ffffff;background-color:#ffffff;margin:0px auto;max-width:600px;">
@@ -65,18 +84,26 @@ func permissionsUpdateToUserPartial(recipientName, workspaceName string, barePer
 			<!--[if mso | IE]><table role="presentation" border="0" cellpadding="0" cellspacing="0"><tr><td class="" style="vertical-align:top;width:600px;" ><![endif]-->
 			<div class="mj-column-per-100 mj-outlook-group-fix" style="font-size:0px;text-align:left;direction:ltr;display:inline-block;vertical-align:top;width:100%%;">
 				<table border="0" cellpadding="0" cellspacing="0" role="presentation" style="vertical-align:top;" width="100%%"><tbody>
-					<tr><td align="left" style="font-size:0px;padding:10px 25px;word-break:break-word;"><div style="font-family:Inter, Helvetica, sans-serif;font-size:16px;line-height:1;text-align:left;color:#000000;">Hello %s,</div></td></tr>
-					<tr><td align="left" style="font-size:0px;padding:10px 25px;word-break:break-word;"><div style="font-family:Inter, Helvetica, sans-serif;font-size:16px;line-height:1;text-align:left;color:#000000;">Your permissions have been updated in the workspace "%s" on Bizmate</div></td></tr>
-					<tr><td align="left" style="font-size:0px;padding:10px 25px;word-break:break-word;"><div style="font-family:Inter, Helvetica, sans-serif;font-size:16px;line-height:1;text-align:left;color:#000000;">Your new permissions are: %s</div></td></tr>
+					<tr><td align="left" style="font-size:0px;padding:10px 25px;word-break:break-word;"><div style="font-family:Inter, Helvetica, sans-serif;font-size:16px;line-height:1;text-align:left;color:#000000;">%s</div></td></tr>
+					<tr><td align="left" style="font-size:0px;padding:10px 25px;word-break:break-word;"><div style="font-family:Inter, Helvetica, sans-serif;font-size:16px;line-height:1;text-align:left;color:#000000;">%s</div></td></tr>
+					<tr><td align="left" style="font-size:0px;padding:10px 25px;word-break:break-word;"><div style="font-family:Inter, Helvetica, sans-serif;font-size:16px;line-height:1;text-align:left;color:#000000;">%s</div></td></tr>
 				</tbody></table>
 			</div><!--[if mso | IE]></td></tr></table><![endif]-->
 		</td></tr></tbody>
 	</table>
 </div>
-<!--[if mso | IE]></td></tr></table><![endif]-->`, escapeEmailHTML(recipientName), escapeEmailHTML(workspaceName), escapeEmailHTML(permissions))
+<!--[if mso | IE]></td></tr></table><![endif]-->`,
+		tr(lang, "Hello {{.Name}},", map[string]interface{}{"Name": name}),
+		tr(lang, "Your permissions have been updated in the workspace \"{{.Workspace}}\" on Bizmate", map[string]interface{}{"Workspace": workspace}),
+		tr(lang, "Your new permissions are: {{.Permissions}}", map[string]interface{}{"Permissions": permissions}),
+	)
 }
 
-func workspaceInvitationRequestToUserPartial(recipientName, ownerName, workspaceName string, invitationLink string) string {
+func workspaceInvitationRequestToUserPartial(lang, recipientName, ownerName, workspaceName, invitationLink string) string {
+	name := escapeEmailHTML(recipientName)
+	owner := escapeEmailHTML(ownerName)
+	workspace := escapeEmailHTML(workspaceName)
+	link := escapeEmailHTML(invitationLink)
 	return fmt.Sprintf(`<!--[if mso | IE]><table align="center" border="0" cellpadding="0" cellspacing="0" class="" role="presentation" style="width:600px;" width="600" bgcolor="#ffffff" ><tr><td style="line-height:0px;font-size:0px;mso-line-height-rule:exactly;"><![endif]-->
 <div style="background:#ffffff;background-color:#ffffff;margin:0px auto;max-width:600px;">
 	<table align="center" border="0" cellpadding="0" cellspacing="0" role="presentation" style="background:#ffffff;background-color:#ffffff;width:100%%;">
@@ -85,14 +112,14 @@ func workspaceInvitationRequestToUserPartial(recipientName, ownerName, workspace
 			<div class="mj-column-per-100 mj-outlook-group-fix" style="font-size:0px;text-align:left;direction:ltr;display:inline-block;vertical-align:top;width:100%%;">
 				<table border="0" cellpadding="0" cellspacing="0" role="presentation" style="vertical-align:top;" width="100%%">
 					<tbody>
-						<tr><td align="left" style="font-size:0px;padding:10px 25px;word-break:break-word;"><div style="font-family:Inter, Helvetica, sans-serif;font-size:16px;line-height:1;text-align:left;color:#000000;">Hello %s</div></td></tr>
-						<tr><td align="left" style="font-size:0px;padding:10px 25px;word-break:break-word;"><div style="font-family:Inter, Helvetica, sans-serif;font-size:16px;line-height:1;text-align:left;color:#000000;">Hope you are doing well.</div></td></tr>
-						<tr><td align="left" style="font-size:0px;padding:10px 25px;word-break:break-word;"><div style="font-family:Inter, Helvetica, sans-serif;font-size:16px;line-height:1;text-align:left;color:#000000;">%s has invited you to join their workspace "%s" on Bizmate</div></td></tr>
-						<tr><td align="left" style="font-size:0px;padding:10px 25px;word-break:break-word;"><div style="font-family:Inter, Helvetica, sans-serif;font-size:16px;line-height:1;text-align:left;color:#000000;">To accept this invitation and join the workspace, please click the button below:</div></td></tr>
+						<tr><td align="left" style="font-size:0px;padding:10px 25px;word-break:break-word;"><div style="font-family:Inter, Helvetica, sans-serif;font-size:16px;line-height:1;text-align:left;color:#000000;">%s</div></td></tr>
+						<tr><td align="left" style="font-size:0px;padding:10px 25px;word-break:break-word;"><div style="font-family:Inter, Helvetica, sans-serif;font-size:16px;line-height:1;text-align:left;color:#000000;">%s</div></td></tr>
+						<tr><td align="left" style="font-size:0px;padding:10px 25px;word-break:break-word;"><div style="font-family:Inter, Helvetica, sans-serif;font-size:16px;line-height:1;text-align:left;color:#000000;">%s</div></td></tr>
+						<tr><td align="left" style="font-size:0px;padding:10px 25px;word-break:break-word;"><div style="font-family:Inter, Helvetica, sans-serif;font-size:16px;line-height:1;text-align:left;color:#000000;">%s</div></td></tr>
 						<tr><td align="center" style="font-size:0px;padding:10px 25px;word-break:break-word;">
 							<table border="0" cellpadding="0" cellspacing="0" role="presentation" style="border-collapse:separate;line-height:100%%;"><tbody><tr>
 								<td align="center" bgcolor="#007bff" role="presentation" style="border:none;border-radius:3px;cursor:auto;mso-padding-alt:10px 25px;background:#007bff;" valign="middle">
-									<a href="%s" style="display:inline-block;background:#007bff;color:white;font-family:Inter, Helvetica, sans-serif;font-size:13px;font-weight:normal;line-height:120%%;margin:0;text-decoration:none;text-transform:none;padding:10px 25px;mso-padding-alt:0px;border-radius:3px;" target="_blank"> Accept Invitation </a>
+									<a href="%s" style="display:inline-block;background:#007bff;color:white;font-family:Inter, Helvetica, sans-serif;font-size:13px;font-weight:normal;line-height:120%%;margin:0;text-decoration:none;text-transform:none;padding:10px 25px;mso-padding-alt:0px;border-radius:3px;" target="_blank"> %s </a>
 								</td></tr></tbody></table>
 							</td></tr></tbody>
 						</table>
@@ -102,21 +129,27 @@ func workspaceInvitationRequestToUserPartial(recipientName, ownerName, workspace
 		</tbody>
 	</table>
 </div>
-<!--[if mso | IE]></td></tr></table><![endif]-->`, escapeEmailHTML(recipientName), escapeEmailHTML(ownerName), escapeEmailHTML(workspaceName), escapeEmailHTML(invitationLink))
+<!--[if mso | IE]></td></tr></table><![endif]-->`,
+		tr(lang, "Hello {{.Name}},", map[string]interface{}{"Name": name}),
+		tr(lang, "Hope you are doing well.", nil),
+		tr(lang, "{{.Owner}} has invited you to join their workspace \"{{.Workspace}}\" on Bizmate", map[string]interface{}{"Owner": owner, "Workspace": workspace}),
+		tr(lang, "To accept this invitation and join the workspace, please click the button below:", nil),
+		link,
+		tr(lang, "Accept Invitation", nil),
+	)
 }
 
-func workspaceInvitationStatusUpdateToAdminPartial(ownerName, recipientName, workspaceName string, accepted bool) string {
-	statusText := utils.Ternary(
-		accepted,
-		fmt.Sprintf("Good news! %s has accepted your invitation and joined your workspace.", recipientName),
-		fmt.Sprintf("We regret to inform you that %s has declined the invitation to join your workspace.", recipientName),
-	)
-
-	furtherText := utils.Ternary(
-		accepted,
-		fmt.Sprintf("You can now collaborate with %s in your workspace.", recipientName),
-		fmt.Sprintf("If you'd like to extend another invitation with %s in the future, you can do so from your workspace settings.", recipientName),
-	)
+func workspaceInvitationStatusUpdateToAdminPartial(lang, ownerName, recipientName, workspaceName string, accepted bool) string {
+	name := escapeEmailHTML(recipientName)
+	owner := escapeEmailHTML(ownerName)
+	workspace := escapeEmailHTML(workspaceName)
+	statusKey := "We regret to inform you that {{.Name}} has declined the invitation to join your workspace."
+	furtherKey := "If you'd like to extend another invitation with {{.Name}} in the future, you can do so from your workspace settings."
+	if accepted {
+		statusKey = "Good news! {{.Name}} has accepted your invitation and joined your workspace."
+		furtherKey = "You can now collaborate with {{.Name}} in your workspace."
+	}
+	data := map[string]interface{}{"Name": name}
 
 	return fmt.Sprintf(`<!--[if mso | IE]><table align="center" border="0" cellpadding="0" cellspacing="0" class="" role="presentation" style="width:600px;" width="600" bgcolor="#ffffff" ><tr><td style="line-height:0px;font-size:0px;mso-line-height-rule:exactly;"><![endif]-->
 <div style="background:#ffffff;background-color:#ffffff;margin:0px auto;max-width:600px;">
@@ -125,8 +158,8 @@ func workspaceInvitationStatusUpdateToAdminPartial(ownerName, recipientName, wor
 			<!--[if mso | IE]><table role="presentation" border="0" cellpadding="0" cellspacing="0"><tr><td class="" style="vertical-align:top;width:600px;" ><![endif]-->
 			<div class="mj-column-per-100 mj-outlook-group-fix" style="font-size:0px;text-align:left;direction:ltr;display:inline-block;vertical-align:top;width:100%%;">
 				<table border="0" cellpadding="0" cellspacing="0" role="presentation" style="vertical-align:top;" width="100%%"><tbody>
-					<tr><td align="left" style="font-size:0px;padding:10px 25px;word-break:break-word;"><div style="font-family:Inter, Helvetica, sans-serif;font-size:16px;line-height:1;text-align:left;color:#000000;">Hello %s,</div></td></tr>
-					<tr><td align="left" style="font-size:0px;padding:10px 25px;word-break:break-word;"><div style="font-family:Inter, Helvetica, sans-serif;font-size:16px;line-height:1;text-align:left;color:#000000;">We wanted to inform you about the status of your invitation to %s for your workspace "%s".</div></td></tr>
+					<tr><td align="left" style="font-size:0px;padding:10px 25px;word-break:break-word;"><div style="font-family:Inter, Helvetica, sans-serif;font-size:16px;line-height:1;text-align:left;color:#000000;">%s</div></td></tr>
+					<tr><td align="left" style="font-size:0px;padding:10px 25px;word-break:break-word;"><div style="font-family:Inter, Helvetica, sans-serif;font-size:16px;line-height:1;text-align:left;color:#000000;">%s</div></td></tr>
 					<tr><td align="left" style="font-size:0px;padding:10px 25px;word-break:break-word;"><div style="font-family:Inter, Helvetica, sans-serif;font-size:16px;line-height:1;text-align:left;color:#000000;">%s</div></td></tr>
 					<tr><td align="left" style="font-size:0px;padding:10px 25px;word-break:break-word;"><div style="font-family:Inter, Helvetica, sans-serif;font-size:16px;line-height:1;text-align:left;color:#000000;">%s</div></td></tr>
 				</tbody></table>
@@ -135,10 +168,17 @@ func workspaceInvitationStatusUpdateToAdminPartial(ownerName, recipientName, wor
 		</td></tr></tbody>
 	</table>
 </div>
-<!--[if mso | IE]></td></tr></table><![endif]-->`, escapeEmailHTML(ownerName), escapeEmailHTML(recipientName), escapeEmailHTML(workspaceName), escapeEmailHTML(statusText), escapeEmailHTML(furtherText))
+<!--[if mso | IE]></td></tr></table><![endif]-->`,
+		tr(lang, "Hello {{.Name}},", map[string]interface{}{"Name": owner}),
+		tr(lang, "We wanted to inform you about the status of your invitation to {{.Name}} for your workspace \"{{.Workspace}}\".", map[string]interface{}{"Name": name, "Workspace": workspace}),
+		tr(lang, statusKey, data),
+		tr(lang, furtherKey, data),
+	)
 }
 
-func removedFromWorkspaceStatusUpdateToUserPartial(recipientName, workspaceName string) string {
+func removedFromWorkspaceStatusUpdateToUserPartial(lang, recipientName, workspaceName string) string {
+	name := escapeEmailHTML(recipientName)
+	workspace := escapeEmailHTML(workspaceName)
 	return fmt.Sprintf(`<!--[if mso | IE]><table align="center" border="0" cellpadding="0" cellspacing="0" class="" role="presentation" style="width:600px;" width="600" bgcolor="#ffffff" ><tr><td style="line-height:0px;font-size:0px;mso-line-height-rule:exactly;"><![endif]-->
 <div style="background:#ffffff;background-color:#ffffff;margin:0px auto;max-width:600px;">
 	<table align="center" border="0" cellpadding="0" cellspacing="0" role="presentation" style="background:#ffffff;background-color:#ffffff;width:100%%;">
@@ -146,18 +186,23 @@ func removedFromWorkspaceStatusUpdateToUserPartial(recipientName, workspaceName 
 			<!--[if mso | IE]><table role="presentation" border="0" cellpadding="0" cellspacing="0"><tr><td class="" style="vertical-align:top;width:600px;" ><![endif]-->
 			<div class="mj-column-per-100 mj-outlook-group-fix" style="font-size:0px;text-align:left;direction:ltr;display:inline-block;vertical-align:top;width:100%%;">
 				<table border="0" cellpadding="0" cellspacing="0" role="presentation" style="vertical-align:top;" width="100%%"><tbody>
-					<tr><td align="left" style="font-size:0px;padding:10px 25px;word-break:break-word;"><div style="font-family:Inter, Helvetica, sans-serif;font-size:16px;line-height:1;text-align:left;color:#000000;">Hello %s,</div></td></tr>
-					<tr><td align="left" style="font-size:0px;padding:10px 25px;word-break:break-word;"><div style="font-family:Inter, Helvetica, sans-serif;font-size:16px;line-height:1;text-align:left;color:#000000;">You have been removed from the workspace "%s" on Bizmate</div></td></tr>
+					<tr><td align="left" style="font-size:0px;padding:10px 25px;word-break:break-word;"><div style="font-family:Inter, Helvetica, sans-serif;font-size:16px;line-height:1;text-align:left;color:#000000;">%s</div></td></tr>
+					<tr><td align="left" style="font-size:0px;padding:10px 25px;word-break:break-word;"><div style="font-family:Inter, Helvetica, sans-serif;font-size:16px;line-height:1;text-align:left;color:#000000;">%s</div></td></tr>
 				</tbody></table>
 			</div>
 			<!--[if mso | IE]></td></tr></table><![endif]-->
 		</td></tr></tbody>
 	</table>
 </div>
-<!--[if mso | IE]></td></tr></table><![endif]-->`, escapeEmailHTML(recipientName), escapeEmailHTML(workspaceName))
+<!--[if mso | IE]></td></tr></table><![endif]-->`,
+		tr(lang, "Hello {{.Name}},", map[string]interface{}{"Name": name}),
+		tr(lang, "You have been removed from the workspace \"{{.Workspace}}\" on Bizmate", map[string]interface{}{"Workspace": workspace}),
+	)
 }
 
-func passwordResetToUserPartial(recipientName, resetLink string) string {
+func passwordResetToUserPartial(lang, recipientName, resetLink string) string {
+	name := escapeEmailHTML(recipientName)
+	link := escapeEmailHTML(resetLink)
 	return fmt.Sprintf(`<!--[if mso | IE]><table align="center" border="0" cellpadding="0" cellspacing="0" class="" role="presentation" style="width:600px;" width="600" bgcolor="#ffffff" ><tr><td style="line-height:0px;font-size:0px;mso-line-height-rule:exactly;"><![endif]-->
 <div style="background:#ffffff;background-color:#ffffff;margin:0px auto;max-width:600px;">
 	<table align="center" border="0" cellpadding="0" cellspacing="0" role="presentation" style="background:#ffffff;background-color:#ffffff;width:100%%;">
@@ -166,21 +211,28 @@ func passwordResetToUserPartial(recipientName, resetLink string) string {
 			<div class="mj-column-per-100 mj-outlook-group-fix" style="font-size:0px;text-align:left;direction:ltr;display:inline-block;vertical-align:top;width:100%%;">
 				<table border="0" cellpadding="0" cellspacing="0" role="presentation" style="vertical-align:top;" width="100%%">
 					<tbody>
-						<tr><td align="left" style="font-size:0px;padding:10px 25px;word-break:break-word;"><div style="font-family:Inter, Helvetica, sans-serif;font-size:16px;line-height:1;text-align:left;color:#000000;">Hello %s,</div></td></tr>
-						<tr><td align="left" style="font-size:0px;padding:10px 25px;word-break:break-word;"><div style="font-family:Inter, Helvetica, sans-serif;font-size:16px;line-height:1;text-align:left;color:#000000;">We received a request to reset the password for your Bizmate account.</div></td></tr>
-						<tr><td align="left" style="font-size:0px;padding:10px 25px;word-break:break-word;"><div style="font-family:Inter, Helvetica, sans-serif;font-size:16px;line-height:1;text-align:left;color:#000000;">Click the button below to choose a new password. This link expires in 30 minutes and can be used only once.</div></td></tr>
+						<tr><td align="left" style="font-size:0px;padding:10px 25px;word-break:break-word;"><div style="font-family:Inter, Helvetica, sans-serif;font-size:16px;line-height:1;text-align:left;color:#000000;">%s</div></td></tr>
+						<tr><td align="left" style="font-size:0px;padding:10px 25px;word-break:break-word;"><div style="font-family:Inter, Helvetica, sans-serif;font-size:16px;line-height:1;text-align:left;color:#000000;">%s</div></td></tr>
+						<tr><td align="left" style="font-size:0px;padding:10px 25px;word-break:break-word;"><div style="font-family:Inter, Helvetica, sans-serif;font-size:16px;line-height:1;text-align:left;color:#000000;">%s</div></td></tr>
 						<tr><td align="center" style="font-size:0px;padding:10px 25px;word-break:break-word;">
 							<table border="0" cellpadding="0" cellspacing="0" role="presentation" style="border-collapse:separate;line-height:100%%;"><tbody><tr>
 								<td align="center" bgcolor="#007bff" role="presentation" style="border:none;border-radius:3px;cursor:auto;mso-padding-alt:10px 25px;background:#007bff;" valign="middle">
-									<a href="%s" style="display:inline-block;background:#007bff;color:white;font-family:Inter, Helvetica, sans-serif;font-size:13px;font-weight:normal;line-height:120%%;margin:0;text-decoration:none;text-transform:none;padding:10px 25px;mso-padding-alt:0px;border-radius:3px;" target="_blank"> Reset Password </a>
+									<a href="%s" style="display:inline-block;background:#007bff;color:white;font-family:Inter, Helvetica, sans-serif;font-size:13px;font-weight:normal;line-height:120%%;margin:0;text-decoration:none;text-transform:none;padding:10px 25px;mso-padding-alt:0px;border-radius:3px;" target="_blank"> %s </a>
 								</td></tr></tbody></table>
 							</td></tr>
-						<tr><td align="left" style="font-size:0px;padding:10px 25px;word-break:break-word;"><div style="font-family:Inter, Helvetica, sans-serif;font-size:14px;line-height:1;text-align:left;color:#000000;">If you did not request a password reset, you can safely ignore this email.</div></td></tr>
+						<tr><td align="left" style="font-size:0px;padding:10px 25px;word-break:break-word;"><div style="font-family:Inter, Helvetica, sans-serif;font-size:14px;line-height:1;text-align:left;color:#000000;">%s</div></td></tr>
 					</tbody>
 				</table>
 			</div><!--[if mso | IE]></td></tr></table><![endif]-->
 		</td></tr></tbody>
 	</table>
 </div>
-<!--[if mso | IE]></td></tr></table><![endif]-->`, escapeEmailHTML(recipientName), escapeEmailHTML(resetLink))
+<!--[if mso | IE]></td></tr></table><![endif]-->`,
+		tr(lang, "Hello {{.Name}},", map[string]interface{}{"Name": name}),
+		tr(lang, "We received a request to reset the password for your Bizmate account.", nil),
+		tr(lang, "Click the button below to choose a new password. This link expires in 30 minutes and can be used only once.", nil),
+		link,
+		tr(lang, "Reset Password", nil),
+		tr(lang, "If you did not request a password reset, you can safely ignore this email.", nil),
+	)
 }

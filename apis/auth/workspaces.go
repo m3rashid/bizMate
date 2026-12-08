@@ -253,9 +253,18 @@ func removeUserFromWorkspace(ctx *fiber.Ctx) error {
 			return
 		}
 		if err := mailer.EmailRemovedFromWorkspaceStatusUpdateToUser(
-			removedUser.Email, removedUser.Name, workspace.Name,
+			removedUser.Locale,
+			removedUser.Email,
+			removedUser.Name,
+			workspace.Name,
 		).Send(); err != nil {
-			utils.LogError(remove_user_from_workspace, userEmail, workspaceId, repository.WorkspaceObjectType, repository.LogData{"error": err.Error()})
+			utils.LogError(
+				remove_user_from_workspace,
+				userEmail,
+				workspaceId,
+				repository.WorkspaceObjectType,
+				repository.LogData{"error": err.Error()},
+			)
 		}
 	}()
 	return ctx.Status(fiber.StatusOK).JSON(

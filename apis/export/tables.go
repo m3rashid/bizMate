@@ -1,6 +1,7 @@
 package export
 
 import (
+	"bizMate/i18n"
 	"bizMate/repository"
 	"bizMate/utils"
 
@@ -50,7 +51,7 @@ func jsonModelFields(schema map[string]repository.JsonFieldType) func(ctx *fiber
 	return func(ctx *fiber.Ctx, reqBody exportTableFieldsReqBody, workspaceId uuid.UUID) ([]exportField, error) {
 		fields := []exportField{}
 		for key := range schema {
-			fields = append(fields, exportField{Name: key, Label: utils.CamelCaseToSentenceCase(key)})
+			fields = append(fields, exportField{Name: key, Label: i18n.ToLocalString(ctx, utils.CamelCaseToSentenceCase(key))})
 		}
 		return fields, nil
 	}
@@ -60,7 +61,7 @@ func jsonModelFields(schema map[string]repository.JsonFieldType) func(ctx *fiber
 func formResponseFields(ctx *fiber.Ctx, reqBody exportTableFieldsReqBody, workspaceId uuid.UUID) ([]exportField, error) {
 	formUid, err := utils.StringToUuid(reqBody.FormId)
 	if err != nil || formUid == uuid.Nil {
-		return nil, fiber.NewError(fiber.StatusBadRequest, "formId is required for this export")
+		return nil, fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "formId is required for this export"))
 	}
 
 	pgConn, err := utils.GetPostgresDB()
@@ -71,12 +72,12 @@ func formResponseFields(ctx *fiber.Ctx, reqBody exportTableFieldsReqBody, worksp
 
 	form, err := queries.GetFormById(ctx.Context(), repository.GetFormByIdParams{ID: formUid, WorkspaceID: workspaceId})
 	if err != nil {
-		return nil, fiber.NewError(fiber.StatusNotFound, "form not found")
+		return nil, fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "form not found"))
 	}
 
 	fields := []exportField{}
 	for _, name := range exportMetadataFields {
-		fields = append(fields, exportField{Name: name, Label: utils.CamelCaseToSentenceCase(name)})
+		fields = append(fields, exportField{Name: name, Label: i18n.ToLocalString(ctx, utils.CamelCaseToSentenceCase(name))})
 	}
 
 	seen := map[string]bool{}

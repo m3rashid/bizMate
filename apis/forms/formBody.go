@@ -60,7 +60,7 @@ func updateFormBody(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Form not found"))
 	}
 
-	validationErrors := repository.ValidateFormBodyMeta(reqBody.FormBody)
+	validationErrors := repository.ValidateFormBodyMeta(i18n.LangFromCtx(ctx), reqBody.FormBody)
 	if len(validationErrors) > 0 {
 		jsonStr, err := json.Marshal(validationErrors)
 		go utils.LogError(
@@ -89,7 +89,7 @@ func updateFormBody(ctx *fiber.Ctx) error {
 			repository.FormObjectType,
 			repository.LogData{"error": err.Error(), "formId": form.ID.String()},
 		)
-		return fiber.NewError(fiber.StatusInternalServerError, err.Error())
+		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
 	go utils.LogInfo(

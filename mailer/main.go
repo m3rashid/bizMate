@@ -2,14 +2,12 @@ package mailer
 
 import (
 	"bizMate/repository"
-	"bizMate/utils"
-	"fmt"
 )
 
-func EmailVerificationWithOtpToUser(recipientEmail, recipientName, otp string) Mail {
-	emailSubject := "Your OTP for email verification on Bizmate"
-	emailBody := emailVerificationWithOtpToUserPartial(recipientName, otp)
-	emailHtml := generateTransactionalMailBody(recipientEmail, emailBody)
+func EmailVerificationWithOtpToUser(lang, recipientEmail, recipientName, otp string) Mail {
+	emailSubject := tr(lang, "Your OTP for email verification on Bizmate", nil)
+	emailBody := emailVerificationWithOtpToUserPartial(lang, recipientName, otp)
+	emailHtml := generateTransactionalMailBody(lang, recipientEmail, emailBody)
 	return Mail{
 		To:       []string{recipientEmail},
 		Subject:  emailSubject,
@@ -19,14 +17,15 @@ func EmailVerificationWithOtpToUser(recipientEmail, recipientName, otp string) M
 }
 
 func EmailRolesUpdateToUser(
+	lang string,
 	recipientEmail string,
 	recipientName string,
 	workspaceName string,
 	newRoles []string,
 ) Mail {
-	emailSubject := fmt.Sprintf("Your roles on %s have been updated", workspaceName)
-	emailBody := rolesUpdateToUserPartial(recipientName, workspaceName, newRoles)
-	emailHtml := generateTransactionalMailBody(recipientEmail, emailBody)
+	emailSubject := tr(lang, "Your roles on {{.Workspace}} have been updated", map[string]interface{}{"Workspace": workspaceName})
+	emailBody := rolesUpdateToUserPartial(lang, recipientName, workspaceName, newRoles)
+	emailHtml := generateTransactionalMailBody(lang, recipientEmail, emailBody)
 	return Mail{
 		To:       []string{recipientEmail},
 		Subject:  emailSubject,
@@ -36,14 +35,15 @@ func EmailRolesUpdateToUser(
 }
 
 func EmailPermissionsUpdateToUser(
+	lang string,
 	recipientEmail string,
 	recipientName string,
 	workspaceName string,
 	barePermissions []repository.BarePermission,
 ) Mail {
-	emailSubject := fmt.Sprintf("Your permissions on %s have been updated", workspaceName)
-	emailBody := permissionsUpdateToUserPartial(recipientName, workspaceName, barePermissions)
-	emailHtml := generateTransactionalMailBody(recipientEmail, emailBody)
+	emailSubject := tr(lang, "Your permissions on {{.Workspace}} have been updated", map[string]interface{}{"Workspace": workspaceName})
+	emailBody := permissionsUpdateToUserPartial(lang, recipientName, workspaceName, barePermissions)
+	emailHtml := generateTransactionalMailBody(lang, recipientEmail, emailBody)
 	return Mail{
 		To:       []string{recipientEmail},
 		Subject:  emailSubject,
@@ -53,14 +53,15 @@ func EmailPermissionsUpdateToUser(
 }
 
 func EmailWorkspaceInvitationRequestToUser(
+	lang string,
 	recipientEmail string,
 	ownerName string,
 	workspaceName string,
 	invitationLink string,
 ) Mail {
-	emailSubject := "You have been invited to a new workspace on Bizmate"
-	emailBody := workspaceInvitationRequestToUserPartial(recipientEmail, ownerName, workspaceName, invitationLink)
-	emailHtml := generateTransactionalMailBody(recipientEmail, emailBody)
+	emailSubject := tr(lang, "You have been invited to a new workspace on Bizmate", nil)
+	emailBody := workspaceInvitationRequestToUserPartial(lang, recipientEmail, ownerName, workspaceName, invitationLink)
+	emailHtml := generateTransactionalMailBody(lang, recipientEmail, emailBody)
 	return Mail{
 		To:       []string{recipientEmail},
 		Subject:  emailSubject,
@@ -70,20 +71,20 @@ func EmailWorkspaceInvitationRequestToUser(
 }
 
 func EmailWorkspaceInvitationStatusUpdateToAdmin(
+	lang string,
 	recipientEmail string,
 	recipientName string,
 	ownerName string,
 	workspaceName string,
 	accepted bool,
 ) Mail {
-	emailSubject := fmt.Sprintf(
-		"%s %s your invitation to %s workspace",
-		recipientName,
-		utils.Ternary(accepted, "accepted", "rejected"),
-		workspaceName,
-	)
-	emailBody := workspaceInvitationStatusUpdateToAdminPartial(ownerName, recipientName, workspaceName, accepted)
-	emailHtml := generateTransactionalMailBody(recipientEmail, emailBody)
+	subjectKey := "{{.Name}} rejected your invitation to {{.Workspace}} workspace"
+	if accepted {
+		subjectKey = "{{.Name}} accepted your invitation to {{.Workspace}} workspace"
+	}
+	emailSubject := tr(lang, subjectKey, map[string]interface{}{"Name": recipientName, "Workspace": workspaceName})
+	emailBody := workspaceInvitationStatusUpdateToAdminPartial(lang, ownerName, recipientName, workspaceName, accepted)
+	emailHtml := generateTransactionalMailBody(lang, recipientEmail, emailBody)
 	return Mail{
 		To:       []string{recipientEmail},
 		Subject:  emailSubject,
@@ -92,10 +93,10 @@ func EmailWorkspaceInvitationStatusUpdateToAdmin(
 	}
 }
 
-func EmailRemovedFromWorkspaceStatusUpdateToUser(recipientEmail, recipientName, workspaceName string) Mail {
-	emailSubject := fmt.Sprintf("You have been removed from %s", workspaceName)
-	emailBody := removedFromWorkspaceStatusUpdateToUserPartial(recipientName, workspaceName)
-	emailHtml := generateTransactionalMailBody(recipientEmail, emailBody)
+func EmailRemovedFromWorkspaceStatusUpdateToUser(lang, recipientEmail, recipientName, workspaceName string) Mail {
+	emailSubject := tr(lang, "You have been removed from {{.Workspace}}", map[string]interface{}{"Workspace": workspaceName})
+	emailBody := removedFromWorkspaceStatusUpdateToUserPartial(lang, recipientName, workspaceName)
+	emailHtml := generateTransactionalMailBody(lang, recipientEmail, emailBody)
 	return Mail{
 		To:       []string{recipientEmail},
 		Subject:  emailSubject,
@@ -104,10 +105,10 @@ func EmailRemovedFromWorkspaceStatusUpdateToUser(recipientEmail, recipientName, 
 	}
 }
 
-func EmailPasswordResetToUser(recipientEmail, recipientName, resetLink string) Mail {
-	emailSubject := "Reset your Bizmate password"
-	emailBody := passwordResetToUserPartial(recipientName, resetLink)
-	emailHtml := generateTransactionalMailBody(recipientEmail, emailBody)
+func EmailPasswordResetToUser(lang, recipientEmail, recipientName, resetLink string) Mail {
+	emailSubject := tr(lang, "Reset your Bizmate password", nil)
+	emailBody := passwordResetToUserPartial(lang, recipientName, resetLink)
+	emailHtml := generateTransactionalMailBody(lang, recipientEmail, emailBody)
 	return Mail{
 		To:       []string{recipientEmail},
 		Subject:  emailSubject,

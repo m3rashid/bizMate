@@ -60,11 +60,12 @@ func main() {
 
 	app.Use(recover.New())
 	app.Use(cors.New(server.CorsConfig))
+	// before auth/CSRF/limiter so their errors can be localized too
+	app.Use(fiberi18n.New(&server.I18nConfig))
 	app.Use(utils.CheckCSRFForCookieAuth)
 	app.Static("/public", server.PublicFolderConfig.Path, server.PublicFolderConfig.Config)
 	app.Use(favicon.New(server.FaviconConfig))
 	app.Use(limiter.New(server.RateLimitConfig))
-	app.Use(fiberi18n.New(&server.I18nConfig))
 	app.Use(logger.New())
 
 	utils.InitLogsLocalPubSub()
