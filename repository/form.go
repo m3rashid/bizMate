@@ -188,8 +188,6 @@ func (el FormElementType) validateFormElementInstance(lang string) []string {
 			errorArr = append(errorArr, i18n.ToLocalStringInLang(lang, "invalid data type for {{.Prop}}", map[string]interface{}{"Prop": propName}))
 		} else if propValueType == formBoolean && reflect.TypeOf(elementProps[propName]) != reflect.TypeOf(true) {
 			errorArr = append(errorArr, i18n.ToLocalStringInLang(lang, "invalid data type for {{.Prop}}", map[string]interface{}{"Prop": propName}))
-			// } else if propValueType == _FORM_CHILDREN {
-			// this will be formElement instance
 		} else if propValueType == formStringArray && reflect.TypeOf(elementProps[propName]) != reflect.TypeOf([]interface{}{}) {
 			fmt.Println(propValueType, reflect.TypeOf(elementProps[propName]))
 			errorArr = append(errorArr, i18n.ToLocalStringInLang(lang, "invalid data type for {{.Prop}}", map[string]interface{}{"Prop": propName}))

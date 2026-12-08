@@ -20,7 +20,6 @@ export type AddEditFormProps = {
 
 type EditFormBody = Array<[keyof Form, string | boolean, string, SupportedWidgetName, boolean?, Record<string, any>?]>;
 function editFormBody(form: EditFormBody, t: (key: string) => string) {
-	// Array<[name, value, descriptionText, type, required]>
 	const formBody: FormElementInstance[] = [];
 	for (let i = 0; i < form.length; i++) {
 		formBody.push({

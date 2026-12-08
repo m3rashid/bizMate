@@ -315,7 +315,6 @@ func buildDataset(scale int, seed int64, now time.Time, password, passwordHash s
 		})
 	}
 
-	// forms
 	formTitles := []string{"Customer feedback", "Bug report", "Onboarding survey", "Event RSVP", "Team offsite", "NPS survey"}
 	for i := 0; i < baseForms*scale; i++ {
 		workspace := ds.Workspaces[i%totalWorkspaces]

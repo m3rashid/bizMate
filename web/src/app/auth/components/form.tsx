@@ -1,11 +1,11 @@
 'use client';
 
 import { baseUrl } from '@/api/config';
-import { getCookieLanguage } from '@/translations/locale';
 import { Button } from '@/components/lib/button';
 import { Input } from '@/components/lib/input';
 import { PingLoader } from '@/components/lib/loaders';
 import { PhoneNumberInput } from '@/components/lib/phoneNumberInput';
+import { getCookieLanguage } from '@/translations/locale';
 import LockClosedIcon from '@heroicons/react/20/solid/LockClosedIcon';
 import { Link } from 'next-view-transitions';
 import { useRouter } from 'next/navigation';
@@ -43,14 +43,12 @@ export function CredentialsAuthForm(props: CredentialsAuthFormProps) {
 			if (data && data.success && data.data) {
 				toast.success(props.type === 'login' ? t('Successfully Logged in') : t('Successfully Created account'));
 				router.refresh();
-				// router.replace('/auth/choose-workspace');
 			} else if (data && data.success) {
 				// no account was created and no session was set: the email may already
 				// be registered, so show the server's generic message instead of
 				// confirming it, with the login link below
 				setRegisterError(data.message);
 			} else throw new Error(data.message || t(props.type === 'login' ? 'Failed to login' : 'Failed to create account'));
-			// TODO: handle redirects
 		} catch (err: any) {
 			console.log('catch err: ', err);
 			toast.error(err.message || t(props.type === 'login' ? 'Login failed' : 'Create account failed'));

@@ -53,12 +53,6 @@ function propsToFormBody({ _props, values, t }: PropsToFormBodyProps): FormEleme
 					defaultChecked: values[key] ? values[key] === 'on' : false,
 				},
 			});
-			// } else if (value === 'richText') {
-			// 	formBody.push({
-			// 		id,
-			// 		name: 'richTextInput',
-			// 		props: { required, name: key, defaultValue: values[key], descriptionText: t(description), label: t(camelCaseToSentenceCase(key)) },
-			// 	});
 		} else if (Array.isArray(value)) {
 			formBody.push({
 				id,

@@ -25,8 +25,6 @@ async function checkIfWorkspaceIdIsValid(fullPath: string, language: string) {
 	const pathParams = fullPath.split('/app')[1];
 	if (!pathParams) {
 		return true;
-		//
-		// it is the /app route
 	} else {
 		const workspaceId = pathParams.split('/')[1];
 		if (!isUuid(workspaceId)) return false;
@@ -38,7 +36,7 @@ async function checkIfWorkspaceIdIsValid(fullPath: string, language: string) {
 async function checkSession(sessionCookie: string, language: string) {
 	try {
 		const res = await fetch(`${process.env.NEXT_PUBLIC_BACKEND_API}/auth/user`, {
-			headers: { Authorization: sessionCookie, 'Accept-Language': language }
+			headers: { Authorization: sessionCookie, 'Accept-Language': language },
 		});
 
 		if (res.ok) return null;
@@ -124,13 +122,11 @@ export const config = {
 		'/about',
 		'/changelogs',
 		'/support',
-		//
 		'/auth/login',
 		'/auth/register',
 		'/auth/forgot-password',
 		'/auth/reset-password',
 		'/auth/verify-email',
-		//
 		'/app',
 		'/app/:workspaceId*',
 	],

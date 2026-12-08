@@ -122,13 +122,6 @@ func requireCanGrant(ctx *fiber.Ctx, callerId uuid.UUID, workspaceId uuid.UUID, 
 	return nil
 }
 
-/* type SingleRolePermission struct {
-	ObjectType ObjectType      `json:"object_type" validate:"required"`
-	ObjectID   uuid.UUID       `json:"object_id"`
-	UserID     uuid.UUID       `json:"user_id"`
-	Level      PermissionLevel `json:"level" validate:"required"`
-} */
-
 // localizedRole carries the stored role untouched plus display-only labels.
 // The stored name is what default-role matching and the role editor use, so a
 // locale must never replace it.

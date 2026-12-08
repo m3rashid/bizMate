@@ -132,9 +132,6 @@ export function AddEditRole(props: AddEditRoleProps) {
 							options={permissionObjectTypes.map((value) => ({ label: t(value), value }))}
 						/>
 
-						{/* TODO: also take objectID into account */}
-						{/* <Input name='object_id' label='Object ID' defaultValue={editPermissionRow?.object_id} /> */}
-
 						<SingleSelectInput
 							required
 							name='level'

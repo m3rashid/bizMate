@@ -13,9 +13,5 @@ func getStripeConfig(ctx *fiber.Ctx) error {
 }
 
 func createStripePaymentIntent(ctx *fiber.Ctx) error {
-	// intentBody := struct {
-	// 	Amount int `json:"amount" validate:"required"`
-	// }{}
-
 	return ctx.SendString("createStripePaymentIntent")
 }

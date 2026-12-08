@@ -54,11 +54,9 @@ test.describe('multi-user scenarios', () => {
 		]);
 		expect(acceptResponse.status()).toBe(200);
 
-		// the inviter's user list now contains the new member
 		await ownerPage.reload();
 		await expect(ownerPage.getByText(email).first()).toBeVisible();
 
-		// and the invitee can use the workspace they just joined
 		const forms = await (await apiAs(inviteeState)).get(`/api/${fixtures.workspace.id}/forms/all?page=1&limit=15`);
 		expect(forms.status()).toBe(200);
 

@@ -200,7 +200,6 @@ func streamFormResponseRows(
 	})
 }
 
-// fetchUserRows exports only this workspace's members.
 func fetchUserRows(ctx *fiber.Ctx, reqBody exportTableReqBodyType, workspaceId uuid.UUID) ([]map[string]interface{}, error) {
 	allowed := map[string]bool{}
 	for key := range repository.UserJsonModel.Fields {
@@ -240,7 +239,6 @@ func fetchUserRows(ctx *fiber.Ctx, reqBody exportTableReqBodyType, workspaceId u
 	return rows, nil
 }
 
-// fetchFormRows exports only this workspace's forms.
 func fetchFormRows(ctx *fiber.Ctx, reqBody exportTableReqBodyType, workspaceId uuid.UUID) ([]map[string]interface{}, error) {
 	allowed := map[string]bool{}
 	for key := range repository.FormJsonModel.Fields {
@@ -315,7 +313,6 @@ var (
 	userExportSlots      = exportSlotCounts{counts: map[uuid.UUID]int{}}
 )
 
-// acquire counts a slot for id unless it already holds max.
 func (slots *exportSlotCounts) acquire(id uuid.UUID, max int) bool {
 	slots.mu.Lock()
 	defer slots.mu.Unlock()
@@ -357,8 +354,6 @@ func (slot *exportSlot) release() {
 	userExportSlots.release(slot.userId)
 }
 
-// acquireExportSlot claims a per-user and a per-workspace slot, then a global
-// one, giving the earlier slots back when a later claim fails.
 func acquireExportSlot(userId, workspaceId uuid.UUID) *exportSlot {
 	if !userExportSlots.acquire(userId, maxExportsPerUser) {
 		return nil

@@ -2,7 +2,6 @@ import { getUserFromCookie, logout } from '@/actions/auth';
 import { AppDrawer } from '@/components/home/appDrawer';
 import { LanguageSwitcher } from '@/components/home/languageSwitcher';
 import { Logout } from '@/components/home/logout';
-// import { Search } from '@/components/home/search';
 import { BrandLogo } from '@/components/lib/brandLogo';
 import { PopoverMenu } from '@/components/lib/popoverMenu';
 import { TranslatedText } from '@/translations/translatedText';
@@ -28,7 +27,6 @@ export async function Header(props: { workspaceId?: string }) {
 				<LanguageSwitcher />
 				{!!props.workspaceId && !!user ? (
 					<>
-						{/* <Search /> */}
 						<PopoverMenu position='left' trigger={<TranslatedText text='Actions' />} popoverPanelClassName='min-w-56 p-2'>
 							<div className='cursor-not-allowed p-2 text-disabled'>{user.email}</div>
 							<Logout handleClick={logout} />

@@ -43,7 +43,6 @@ test.describe('workspace chooser', () => {
 				.toBeTruthy();
 		}).toPass({ timeout: 60_000 });
 
-		// and the chooser lists it, then opens it
 		await page.goto('/app');
 		const card = page.getByRole('button', { name });
 		await expect(card).toBeVisible();

@@ -262,8 +262,6 @@ func parseTokenToClaims(tokenString string) (*Claims, error) {
 		return &Claims{}, err
 	}
 
-	// check if the token has not expired
-
 	claims, ok := token.Claims.(*Claims)
 	if !ok {
 		return &Claims{}, err

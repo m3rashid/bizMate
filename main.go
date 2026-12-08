@@ -31,7 +31,7 @@ import (
 
 func init() {
 	isTestEnvironment := strings.HasSuffix(os.Args[0], ".test")
-	if isTestEnvironment { // we are in a testing environment
+	if isTestEnvironment {
 		return
 	}
 

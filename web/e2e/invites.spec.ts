@@ -24,7 +24,6 @@ test('@core an invited user accepts from the emailed link and joins with the Mem
 	await inviteePage.getByRole('button', { name: 'Accept', exact: true }).click();
 	await expect(inviteePage.getByText('Invite accepted successfully')).toBeVisible();
 
-	// joined: the workspace is now in their chooser and the dashboard opens
 	await expect(inviteePage.getByRole('button', { name: fixtures.workspace.name })).toBeVisible();
 	await inviteePage.goto(`/app/${fixtures.workspace.id}`);
 	await expect(inviteePage.getByRole('heading', { name: 'People', exact: true })).toBeVisible();

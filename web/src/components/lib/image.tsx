@@ -9,7 +9,7 @@ type ImageProps = {
 
 export function Image(props: ImageProps) {
 	function addDefaultSource(e: SyntheticEvent<HTMLImageElement, Event>) {
-		(e.target as any).src = props.defaultImgUrl || '/logo.png'; // TODO: give a better default placeholder image here
+		(e.target as any).src = props.defaultImgUrl || '/logo.png';
 	}
 
 	// eslint-disable-next-line jsx-a11y/alt-text, @next/next/no-img-element

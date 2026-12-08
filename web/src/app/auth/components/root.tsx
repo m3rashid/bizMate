@@ -38,11 +38,6 @@ export function AuthRoot(props: AuthRootProps) {
 				>
 					{props.type === 'login' ? t("Don't have an account? Register Instead") : t('Already have an account? Login Instead')}
 				</Link>
-
-				{/* <div className='flex w-full flex-col'>
-					<p className='mb-1 text-center text-sm text-gray-500'>Login in with a different method</p>
-					<LoginWithGoogle />
-				</div> */}
 			</div>
 		</div>
 	);

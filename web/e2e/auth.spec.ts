@@ -130,7 +130,6 @@ test.describe('password recovery', () => {
 		await expect(page.getByText('Password reset successfully')).toBeVisible();
 		await page.waitForURL(/\/auth\/login/);
 
-		// prove the new password is the one that works now
 		await page.getByLabel(/^Email/).fill(email);
 		await page.getByLabel(/^Password/).fill(newPassword);
 		await page.getByRole('button', { name: 'Login', exact: true }).click();
