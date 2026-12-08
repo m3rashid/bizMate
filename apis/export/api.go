@@ -49,12 +49,13 @@ func exportTable(ctx *fiber.Ctx) error {
 	}
 
 	// every export holds a generated file in memory (xlsx buffers the whole
-	// workbook); cap concurrent exports globally and per workspace so parallel
-	// requests cannot stack RAM and one workspace cannot hold every slot
-	if !acquireExportSlot(workspaceId) {
+	// workbook); cap concurrent exports globally, per user and per workspace so
+	// parallel requests cannot stack RAM and one user or workspace cannot hold
+	// every slot
+	if !acquireExportSlot(userId, workspaceId) {
 		return fiber.NewError(fiber.StatusTooManyRequests, i18n.ToLocalString(ctx, "Too many exports are already running — try again shortly"))
 	}
-	defer releaseExportSlot(workspaceId)
+	defer releaseExportSlot(userId, workspaceId)
 
 	if table.stream != nil && reqBody.Format == excelFormat {
 		if err := refuseOversizedExcelExport(ctx, reqBody, workspaceId); err != nil {
@@ -297,50 +298,68 @@ func validateFields(ctx *fiber.Ctx, requested []string, allowed map[string]bool)
 const (
 	maxConcurrentExports   = 2
 	maxExportsPerWorkspace = 1
+	maxExportsPerUser      = 1
 )
 
 var exportSlots = make(chan struct{}, maxConcurrentExports)
 
+type exportSlotCounts struct {
+	mu     sync.Mutex
+	counts map[uuid.UUID]int
+}
+
 var (
-	workspaceExportSlotsMu sync.Mutex
-	workspaceExportSlots   = map[uuid.UUID]int{}
+	workspaceExportSlots = exportSlotCounts{counts: map[uuid.UUID]int{}}
+	userExportSlots      = exportSlotCounts{counts: map[uuid.UUID]int{}}
 )
 
-// acquireExportSlot claims a per-workspace slot, then a global one, giving the
-// workspace slot back when the global pool is full.
-func acquireExportSlot(workspaceId uuid.UUID) bool {
-	workspaceExportSlotsMu.Lock()
-	if workspaceExportSlots[workspaceId] >= maxExportsPerWorkspace {
-		workspaceExportSlotsMu.Unlock()
+// acquire counts a slot for id unless it already holds max.
+func (slots *exportSlotCounts) acquire(id uuid.UUID, max int) bool {
+	slots.mu.Lock()
+	defer slots.mu.Unlock()
+	if slots.counts[id] >= max {
 		return false
 	}
-	workspaceExportSlots[workspaceId]++
-	workspaceExportSlotsMu.Unlock()
+	slots.counts[id]++
+	return true
+}
+
+// release drops the entry at zero so the map does not grow forever.
+func (slots *exportSlotCounts) release(id uuid.UUID) {
+	slots.mu.Lock()
+	defer slots.mu.Unlock()
+	if slots.counts[id] <= 1 {
+		delete(slots.counts, id)
+		return
+	}
+	slots.counts[id]--
+}
+
+// acquireExportSlot claims a per-user and a per-workspace slot, then a global
+// one, giving the earlier slots back when a later claim fails.
+func acquireExportSlot(userId, workspaceId uuid.UUID) bool {
+	if !userExportSlots.acquire(userId, maxExportsPerUser) {
+		return false
+	}
+	if !workspaceExportSlots.acquire(workspaceId, maxExportsPerWorkspace) {
+		userExportSlots.release(userId)
+		return false
+	}
 
 	select {
 	case exportSlots <- struct{}{}:
 		return true
 	default:
-		releaseWorkspaceExportSlot(workspaceId)
+		workspaceExportSlots.release(workspaceId)
+		userExportSlots.release(userId)
 		return false
 	}
 }
 
-func releaseExportSlot(workspaceId uuid.UUID) {
+func releaseExportSlot(userId, workspaceId uuid.UUID) {
 	<-exportSlots
-	releaseWorkspaceExportSlot(workspaceId)
-}
-
-// releaseWorkspaceExportSlot drops the workspace's entry at zero so the map
-// does not grow forever.
-func releaseWorkspaceExportSlot(workspaceId uuid.UUID) {
-	workspaceExportSlotsMu.Lock()
-	defer workspaceExportSlotsMu.Unlock()
-	if workspaceExportSlots[workspaceId] <= 1 {
-		delete(workspaceExportSlots, workspaceId)
-		return
-	}
-	workspaceExportSlots[workspaceId]--
+	workspaceExportSlots.release(workspaceId)
+	userExportSlots.release(userId)
 }
 
 // Excel caps a sheet at 1,048,576 rows; refuse oversized xlsx exports up
