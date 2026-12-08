@@ -41,6 +41,29 @@ func getWorkspaceDashboard(ctx *fiber.Ctx) error {
 	}
 	dashboardResponse.Users = usersCount
 
+	onboardingCounts, err := queries.GetWorkspaceOnboardingCounts(ctx.Context(), workspaceId)
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+
+	mongoConn, err := utils.GetMongoDB()
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	responseStats, err := repository.GetWorkspaceResponseStats(ctx.Context(), mongoConn, workspaceId)
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+
+	dashboardResponse.Activation = ActivationResponse{
+		Members:         onboardingCounts.Members,
+		PendingInvites:  onboardingCounts.PendingInvites,
+		Forms:           onboardingCounts.Forms,
+		Responses:       responseStats.Count,
+		Activated:       responseStats.FirstAt != nil,
+		FirstResponseAt: responseStats.FirstAt,
+	}
+
 	go addDashboardToLocalCache(workspaceId.String(), dashboardResponse)
 
 	return ctx.Status(fiber.StatusOK).JSON(

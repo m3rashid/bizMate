@@ -6,6 +6,14 @@ import { QueryClient } from '@tanstack/react-query';
 export type GetWorkspaceDashboardDataResponse = ApiResponse<{
 	form: { active: number; inactive: number };
 	users: number;
+	activation: {
+		members: number;
+		pendingInvites: number;
+		forms: number;
+		responses: number;
+		activated: boolean;
+		firstResponseAt: string | null;
+	};
 }>;
 
 export function getWorkspaceDashboardData(workspaceId: string, sessionCookie: string) {

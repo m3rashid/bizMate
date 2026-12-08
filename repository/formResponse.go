@@ -212,3 +212,40 @@ func DeleteFormResponsesByFormId(ctx context.Context, db *mongo.Database, params
 	})
 	return err
 }
+
+type WorkspaceResponseStats struct {
+	Count   int64
+	FirstAt *time.Time
+}
+
+// GetWorkspaceResponseStats returns the workspace's response count and the
+// first response time, which is the activation event of the onboarding funnel.
+func GetWorkspaceResponseStats(
+	ctx context.Context,
+	db *mongo.Database,
+	workspaceID uuid.UUID,
+) (WorkspaceResponseStats, error) {
+	filter := bson.D{
+		{Key: "workspace_id", Value: workspaceID.String()},
+		{Key: "deleted", Value: false},
+	}
+
+	count, err := db.Collection(FORM_RESPONSES_COLLECTION_NAME).CountDocuments(ctx, filter)
+	if err != nil {
+		return WorkspaceResponseStats{}, err
+	}
+	if count == 0 {
+		return WorkspaceResponseStats{Count: 0}, nil
+	}
+
+	var first FormResponse
+	if err := db.Collection(FORM_RESPONSES_COLLECTION_NAME).FindOne(
+		ctx,
+		filter,
+		options.FindOne().SetSort(bson.D{{Key: "created_at", Value: 1}}),
+	).Decode(&first); err != nil {
+		return WorkspaceResponseStats{}, err
+	}
+
+	return WorkspaceResponseStats{Count: count, FirstAt: &first.CreatedAt}, nil
+}
