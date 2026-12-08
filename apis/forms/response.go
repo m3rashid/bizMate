@@ -153,6 +153,8 @@ func submitFormResponse(ctx *fiber.Ctx) error {
 			}
 			return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Unknown form"))
 		}
+		// The response is already saved: a failed re-check must not turn a
+		// successful save into an error the user retries into a duplicate.
 		go utils.LogError(
 			create_form_response,
 			userEmail,
@@ -160,7 +162,6 @@ func submitFormResponse(ctx *fiber.Ctx) error {
 			repository.FormResponsesObjectType,
 			repository.LogData{"error": "could not re-check form after saving response: " + err.Error(), "form_id": form.ID.String()},
 		)
-		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
 	// live analytics: a fresh response must not be served from the cached analysis
