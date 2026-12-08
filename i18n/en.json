@@ -26,6 +26,7 @@
   "If an account with that email exists, a password reset link has been sent": "If an account with that email exists, a password reset link has been sent",
   "Invalid or expired reset link": "Invalid or expired reset link",
   "Password reset successfully": "Password reset successfully",
+  "Registration is unavailable because email is not configured on this server": "Registration is unavailable because email is not configured on this server",
   "Incorrect Parameters": "Incorrect Parameters",
   "Users workspaces fetched successfully": "Users workspaces fetched successfully",
   "Valid Workspace": "Valid Workspace",

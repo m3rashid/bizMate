@@ -201,6 +201,22 @@ func credentialsRegister(ctx *fiber.Ctx) error {
 		)
 	}
 
+	// signup needs a working mailer: without a sender the verification email is
+	// skipped and the account can never be verified, logged into or recovered
+	if utils.Env.MailerEmail == "" {
+		go utils.LogError(
+			user_register,
+			reqBody.Email,
+			uuid.Nil,
+			repository.UserObjectType,
+			repository.LogData{"error": "MAILER_EMAIL is not configured"},
+		)
+		return fiber.NewError(
+			fiber.StatusServiceUnavailable,
+			i18n.ToLocalString(ctx, "Registration is unavailable because email is not configured on this server"),
+		)
+	}
+
 	password, err := hashPassword(reqBody.Password)
 	if err != nil {
 		go utils.LogError(

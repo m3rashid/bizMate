@@ -139,6 +139,15 @@ func SetupEnv() {
 		}
 		log.Println("WARNING: TRUSTED_PROXIES is empty — if the server runs behind a reverse proxy, all clients share one rate-limit bucket. Set TRUSTED_PROXIES to the proxy's IP or CIDR.")
 	}
+
+	// signup verification and password recovery depend on email; without a
+	// sender those flows silently do nothing
+	if Env.MailerEmail == "" {
+		if isProduction {
+			log.Fatal("MAILER_EMAIL must be set in production: without it signup verification and password recovery emails are never sent")
+		}
+		log.Println("WARNING: MAILER_EMAIL is empty — verification and password recovery emails will not be sent, and registration is refused")
+	}
 }
 
 func frontendOriginFromURL(rawURL string) (string, error) {

@@ -52,6 +52,8 @@ cd bizMate
 # Copy the sample env file and generate a session secret for JWT signing
 cp .env.sample .env.local
 # then set SESSION_SECRET in .env.local, e.g. output of: openssl rand -base64 32
+# and set MAILER_EMAIL to a verified SES sender: signup verification and
+# password recovery emails need it, and registration is refused without it
 ```
 
 4. Setup tools
