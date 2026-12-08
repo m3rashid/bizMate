@@ -509,5 +509,23 @@ func TestTenantIsolation(t *testing.T) {
 				t.Fatalf("expected one insert and one duplicate rejection; got %d and %d", created, duplicates)
 			}
 		})
+
+		t.Run("form response purge is scoped and retry-safe", func(t *testing.T) {
+			params := GetAllFormResponsesParams{FormID: formID, WorkspaceID: workspaceA.ID}
+			if err := DeleteFormResponsesByFormId(ctx, mongoDb, params); err != nil {
+				t.Fatalf("purge responses: %v", err)
+			}
+			// the purge runs before the form row is deleted, so a failed delete
+			// request may run it again: a retry must succeed and be harmless
+			if err := DeleteFormResponsesByFormId(ctx, mongoDb, params); err != nil {
+				t.Fatalf("retry purge responses: %v", err)
+			}
+			if count, err := GetFormResponsesCount(ctx, mongoDb, GetFormResponsesCountParams{FormID: formID, WorkspaceID: workspaceA.ID}); err != nil || count != 0 {
+				t.Fatalf("target form responses should be gone, got %d, %v", count, err)
+			}
+			if count, err := GetFormResponsesCount(ctx, mongoDb, GetFormResponsesCountParams{FormID: formBID, WorkspaceID: workspaceB.ID}); err != nil || count != 1 {
+				t.Fatalf("other workspace responses must survive, got %d, %v", count, err)
+			}
+		})
 	})
 }

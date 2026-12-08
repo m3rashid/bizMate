@@ -249,6 +249,29 @@ func deleteFormById(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
+	// cascade: purge the form's Mongo responses before the Postgres row is
+	// marked deleted. A failed purge fails the request and the form stays
+	// visible, so the delete (and the purge, which is idempotent) can simply
+	// be retried. The reverse order would hide the form while its (mostly
+	// anonymous) submissions remain stored with no retry path.
+	mongoDb, err := utils.GetMongoDB()
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	if err := repository.DeleteFormResponsesByFormId(ctx.Context(), mongoDb, repository.GetAllFormResponsesParams{
+		FormID:      formId,
+		WorkspaceID: workspaceId,
+	}); err != nil {
+		go utils.LogError(
+			delete_form,
+			userEmail,
+			workspaceId,
+			repository.FormObjectType,
+			repository.LogData{"error": "cascade delete of responses failed: " + err.Error(), "formId": formId.String()},
+		)
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+
 	queries := repository.New(pgConn)
 	if err = queries.DeleteForm(ctx.Context(), repository.DeleteFormParams{
 		ID:          formId,
@@ -262,23 +285,6 @@ func deleteFormById(ctx *fiber.Ctx) error {
 			repository.LogData{"error": err.Error(), "formId": formId.String()},
 		)
 		return fiber.NewError(fiber.StatusInternalServerError)
-	}
-
-	// cascade: purge the form's Mongo responses — anonymous submissions must
-	// not outlive their form (this is the only purge path they will ever get)
-	if mongoDb, err := utils.GetMongoDB(); err == nil {
-		if err := repository.DeleteFormResponsesByFormId(ctx.Context(), mongoDb, repository.GetAllFormResponsesParams{
-			FormID:      formId,
-			WorkspaceID: workspaceId,
-		}); err != nil {
-			go utils.LogError(
-				delete_form,
-				userEmail,
-				workspaceId,
-				repository.FormObjectType,
-				repository.LogData{"error": "cascade delete of responses failed: " + err.Error(), "formId": formId.String()},
-			)
-		}
 	}
 
 	go utils.LogInfo(delete_form,
