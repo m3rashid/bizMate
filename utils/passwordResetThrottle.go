@@ -6,7 +6,8 @@ import (
 	"time"
 )
 
-// shortcut: in-memory per-instance cooldown, resets on restart; move to redis when the app scales past one instance
+// shortcut: in-memory per-instance cooldown with a hard cap (one entry is
+// evicted when full) and reset on restart; move to redis when the app scales past one instance
 const (
 	passwordResetCooldown = time.Minute
 	passwordResetMapLimit = 10_000
@@ -25,20 +26,24 @@ func AllowPasswordResetEmail(email string) bool {
 	defer passwordResetSends.Unlock()
 
 	now := time.Now()
+	key := strings.ToLower(email)
 
-	// opportunistic sweep so attacker-spammed keys cannot grow the map unbounded
-	if len(passwordResetSends.m) >= passwordResetMapLimit {
-		for k, sentAt := range passwordResetSends.m {
-			if now.After(sentAt.Add(passwordResetCooldown)) {
+	sentAt, tracked := passwordResetSends.m[key]
+	if tracked && now.Before(sentAt.Add(passwordResetCooldown)) {
+		return false
+	}
+
+	// hard cap: evict one entry instead of scanning the whole map. The
+	// evicted key only loses its cooldown, so the worst case is one extra email.
+	if !tracked {
+		for len(passwordResetSends.m) >= passwordResetMapLimit {
+			for k := range passwordResetSends.m {
 				delete(passwordResetSends.m, k)
+				break
 			}
 		}
 	}
 
-	key := strings.ToLower(email)
-	if sentAt, ok := passwordResetSends.m[key]; ok && now.Before(sentAt.Add(passwordResetCooldown)) {
-		return false
-	}
 	passwordResetSends.m[key] = now
 	return true
 }
