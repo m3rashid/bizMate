@@ -245,10 +245,7 @@ func credentialsRegister(ctx *fiber.Ctx) error {
 			repository.LogData{"error": err.Error()},
 		)
 		if isUniqueViolation(err) {
-			return fiber.NewError(
-				fiber.StatusConflict,
-				i18n.ToLocalString(ctx, "An account with this email already exists. Log in instead."),
-			)
+			return sendRegistrationEmailTaken(ctx)
 		}
 		return fiber.NewError(
 			fiber.StatusInternalServerError,
@@ -276,6 +273,19 @@ func credentialsRegister(ctx *fiber.Ctx) error {
 		utils.SendResponse(
 			toPartialUser(user),
 			i18n.ToLocalString(ctx, "User account created successfully"),
+		),
+	)
+}
+
+// sendRegistrationEmailTaken answers a duplicate signup without confirming that
+// the email already has an account: a distinct 409 lets anyone enumerate users
+// for phishing. The absent session cookie still gives it away; fully closing
+// that needs email verification.
+func sendRegistrationEmailTaken(ctx *fiber.Ctx) error {
+	return ctx.Status(fiber.StatusOK).JSON(
+		utils.SendResponse(
+			nil,
+			i18n.ToLocalString(ctx, "If an account with that email exists, log in or reset your password"),
 		),
 	)
 }

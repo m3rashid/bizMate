@@ -40,12 +40,15 @@ export function CredentialsAuthForm(props: CredentialsAuthFormProps) {
 			});
 
 			const data = await res.json();
-			if (data && data.success) {
+			if (data && data.success && data.data) {
 				toast.success(props.type === 'login' ? t('Successfully Logged in') : t('Successfully Created account'));
 				router.refresh();
 				// router.replace('/auth/choose-workspace');
-			} else if (res.status === 409) {
-				setRegisterError(t('An account with this email already exists.'));
+			} else if (data && data.success) {
+				// no account was created and no session was set: the email may already
+				// be registered, so show the server's generic message instead of
+				// confirming it, with the login link below
+				setRegisterError(data.message);
 			} else throw new Error(data.message || t(props.type === 'login' ? 'Failed to login' : 'Failed to create account'));
 			// TODO: handle redirects
 		} catch (err: any) {

@@ -21,7 +21,7 @@
   "User logged in successfully": "User logged in successfully",
   "User account creation failed": "User account creation failed",
   "User account created successfully": "User account created successfully",
-  "An account with this email already exists. Log in instead.": "An account with this email already exists. Log in instead.",
+  "If an account with that email exists, log in or reset your password": "If an account with that email exists, log in or reset your password",
   "Password must be at most 72 characters": "Password must be at most 72 characters",
   "If an account with that email exists, a password reset link has been sent": "If an account with that email exists, a password reset link has been sent",
   "Invalid or expired reset link": "Invalid or expired reset link",
