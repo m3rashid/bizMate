@@ -489,5 +489,10 @@
 	"Deactivated": "निष्क्रिय किया गया",
 	"Avatar": "अवतार",
 	"Role ID": "भूमिका आईडी",
-	"Role name": "भूमिका का नाम"
+	"Role name": "भूमिका का नाम",
+	"Verifying your email address...": "आपका ईमेल पता सत्यापित किया जा रहा है...",
+	"Your email address has been verified. You can now log in.": "आपका ईमेल पता सत्यापित हो गया है। अब आप लॉगिन कर सकते हैं।",
+	"This verification link is invalid or has expired.": "यह सत्यापन लिंक अमान्य है या समाप्त हो गया है।",
+	"Resend verification email": "सत्यापन ईमेल फिर से भेजें",
+	"If an account with that email exists, a verification link has been sent.": "यदि उस ईमेल वाला खाता मौजूद है, तो सत्यापन लिंक भेजा गया है।"
 }

@@ -96,7 +96,7 @@ export function CredentialsAuthForm(props: CredentialsAuthFormProps) {
 			</form>
 
 			{registerError ? (
-				<p className='text-sm text-danger'>
+				<p className='text-sm text-gray-700'>
 					{registerError}{' '}
 					<Link href={loginHref} className='cursor-pointer text-primary hover:text-danger'>
 						{t('Log in instead')}

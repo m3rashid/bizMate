@@ -218,5 +218,15 @@
   "This email was sent to {{.Email}}. If you are not the intended recipient, please ignore this email.": "यह ईमेल {{.Email}} को भेजा गया है। यदि आप इच्छित प्राप्तकर्ता नहीं हैं, तो कृपया इस ईमेल को अनदेखा करें।",
   "© {{.Year}} Bizmate. All rights reserved.": "© {{.Year}} Bizmate. सर्वाधिकार सुरक्षित।",
   "Member": "सदस्य",
-  "Default role for invited workspace members": "आमंत्रित कार्यक्षेत्र सदस्यों के लिए डिफ़ॉल्ट भूमिका"
+  "Default role for invited workspace members": "आमंत्रित कार्यक्षेत्र सदस्यों के लिए डिफ़ॉल्ट भूमिका",
+  "Verify your Bizmate email": "अपना Bizmate ईमेल सत्यापित करें",
+  "Please verify that this email address belongs to you.": "कृपया सत्यापित करें कि यह ईमेल पता आपका है।",
+  "Click the button below to verify your email. This link expires in 24 hours and can be used only once.": "अपना ईमेल सत्यापित करने के लिए नीचे दिए गए बटन पर क्लिक करें। यह लिंक 24 घंटे में समाप्त हो जाएगा और केवल एक बार उपयोग किया जा सकता है।",
+  "Verify Email": "ईमेल सत्यापित करें",
+  "If you did not create a Bizmate account, you can safely ignore this email.": "यदि आपने Bizmate खाता नहीं बनाया है, तो आप इस ईमेल को अनदेखा कर सकते हैं।",
+  "Email verified successfully": "ईमेल सफलतापूर्वक सत्यापित हो गया",
+  "Invalid or expired verification link": "सत्यापन लिंक अमान्य या समाप्त हो गया है",
+  "If an account with that email exists, a verification link has been sent": "यदि उस ईमेल वाला खाता मौजूद है, तो सत्यापन लिंक भेजा गया है",
+  "Please verify your email address before logging in. Check your inbox for the verification link.": "लॉगिन करने से पहले कृपया अपना ईमेल पता सत्यापित करें। सत्यापन लिंक के लिए अपना इनबॉक्स देखें।",
+  "Account created. Check your email to verify your address before logging in": "खाता बन गया। लॉगिन करने से पहले अपना पता सत्यापित करने के लिए अपना ईमेल देखें"
 }

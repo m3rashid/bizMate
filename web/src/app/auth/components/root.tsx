@@ -27,6 +27,11 @@ export function AuthRoot(props: AuthRootProps) {
 				<Link href='/auth/forgot-password' className='cursor-pointer text-center text-sm text-primary hover:text-danger'>
 					{t('Forgot password?')}
 				</Link>
+				{props.type === 'login' ? (
+					<Link href='/auth/verify-email' className='cursor-pointer text-center text-sm text-primary hover:text-danger'>
+						{t('Resend verification email')}
+					</Link>
+				) : null}
 				<Link
 					href={(props.type === 'login' ? '/auth/register' : '/auth/login') + next}
 					className='mb-1 cursor-pointer text-center text-sm text-primary hover:text-danger'

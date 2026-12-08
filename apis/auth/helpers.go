@@ -20,6 +20,8 @@ const user_logout = "user_logout"
 const user_register = "user_register"
 const forgot_password = "forgot_password"
 const reset_password = "reset_password"
+const verify_email = "verify_email"
+const resend_verification_email = "resend_verification_email"
 const create_workspace = "create_workspace"
 const send_workspace_invite = "send_workspace_invite"
 const reject_workspace_invite = "reject_workspace_invite"
@@ -90,6 +92,14 @@ type forgotPasswordReq struct {
 type resetPasswordReq struct {
 	Token    string `json:"token"`
 	Password string `json:"password" validate:"required,min=8,max=72"`
+}
+
+type verifyEmailReq struct {
+	Token string `json:"token"`
+}
+
+type resendVerificationReq struct {
+	Email string `json:"email" validate:"required,email,min=5,max=50"`
 }
 
 type createWorkspaceReq struct {

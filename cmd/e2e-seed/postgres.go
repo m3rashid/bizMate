@@ -24,13 +24,14 @@ func seedPostgres(ctx context.Context, pool *pgxpool.Pool, ds *dataset) error {
 
 	for _, user := range ds.ActorUsers {
 		if _, err := queries.CreateUser(ctx, repository.CreateUserParams{
-			ID:       user.ID,
-			Email:    user.Email,
-			Password: ds.PasswordHash,
-			Name:     user.Name,
-			Provider: repository.PROVIDER_CREDENTIALS,
-			Phone:    user.Phone,
-			Locale:   "en",
+			ID:            user.ID,
+			Email:         user.Email,
+			Password:      ds.PasswordHash,
+			Name:          user.Name,
+			Provider:      repository.PROVIDER_CREDENTIALS,
+			Phone:         user.Phone,
+			Locale:        "en",
+			EmailVerified: true,
 		}); err != nil {
 			return fmt.Errorf("create actor %s: %w", user.Email, err)
 		}

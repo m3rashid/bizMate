@@ -143,6 +143,21 @@ func credentialsLogin(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusUnauthorized, i18n.ToLocalString(ctx, "Invalid credentials"))
 	}
 
+	// only revealed after a correct password, so it cannot be used to enumerate
+	if !user.EmailVerified {
+		go utils.LogError(
+			user_login,
+			user.Email,
+			uuid.Nil,
+			repository.UserObjectType,
+			repository.LogData{"error": "unverified email"},
+		)
+		return fiber.NewError(
+			fiber.StatusForbidden,
+			i18n.ToLocalString(ctx, "Please verify your email address before logging in. Check your inbox for the verification link."),
+		)
+	}
+
 	token, err := utils.GenerateJWT(user.ID, user.Email, user.Avatar, user.TokenVersion)
 	if err != nil {
 		utils.LogError(
@@ -227,6 +242,8 @@ func credentialsRegister(ctx *fiber.Ctx) error {
 		Avatar:       "",
 		RefreshToken: "",
 		Locale:       i18n.LangFromCtx(ctx),
+		// the address is not proven yet: no session until it is verified
+		EmailVerified: false,
 	}
 
 	pgConn, err := utils.GetPostgresDB()
@@ -255,8 +272,10 @@ func credentialsRegister(ctx *fiber.Ctx) error {
 
 	go addUserToCache(user)
 
-	token, err := utils.GenerateJWT(user.ID, newUser.Email, newUser.Avatar, user.TokenVersion)
-	if err != nil {
+	// a password signup has not proven it owns the address yet, so it gets no
+	// session: only the verification link sent to the address. Google signups
+	// arrive already verified from Google.
+	if token, err := generateEmailVerificationToken(user.ID, user.Password); err != nil {
 		go utils.LogError(
 			user_register,
 			user.Email,
@@ -264,15 +283,15 @@ func credentialsRegister(ctx *fiber.Ctx) error {
 			repository.UserObjectType,
 			repository.LogData{"error": err.Error()},
 		)
-		return fiber.NewError(fiber.StatusInternalServerError)
+	} else {
+		sendEmailVerification(user, token, user_register)
 	}
 
 	go utils.LogInfo(user_register, user.Email, uuid.Nil, repository.UserObjectType)
-	setTokenCookie(ctx, token)
 	return ctx.Status(fiber.StatusOK).JSON(
 		utils.SendResponse(
-			toPartialUser(user),
-			i18n.ToLocalString(ctx, "User account created successfully"),
+			nil,
+			i18n.ToLocalString(ctx, "Account created. Check your email to verify your address before logging in"),
 		),
 	)
 }

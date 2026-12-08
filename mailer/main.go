@@ -116,3 +116,15 @@ func EmailPasswordResetToUser(lang, recipientEmail, recipientName, resetLink str
 		BodyHtml: emailHtml,
 	}
 }
+
+func EmailVerifyEmailToUser(lang, recipientEmail, recipientName, verifyLink string) Mail {
+	emailSubject := tr(lang, "Verify your Bizmate email", nil)
+	emailBody := emailVerificationToUserPartial(lang, recipientName, verifyLink)
+	emailHtml := generateTransactionalMailBody(lang, recipientEmail, emailBody)
+	return Mail{
+		To:       []string{recipientEmail},
+		Subject:  emailSubject,
+		BodyText: emailSubject,
+		BodyHtml: emailHtml,
+	}
+}

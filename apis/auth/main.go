@@ -42,6 +42,8 @@ func Setup(initialRoute string, app *fiber.App) {
 	app.Post(initialRoute+"/register", credentialsRegister)
 	app.Post(initialRoute+"/forgot-password", forgotPassword)
 	app.Post(initialRoute+"/reset-password", resetPassword)
+	app.Post(initialRoute+"/verify-email", verifyEmail)
+	app.Post(initialRoute+"/resend-verification", resendVerificationEmail)
 
 	app.Get(initialRoute+"/workspaces", utils.CheckAuthMiddlewareWithoutWorkspace, getWorkspaces)
 	app.Get(initialRoute+"/:workspaceId/check-workspace", checkWorkspace)

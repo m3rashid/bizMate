@@ -489,5 +489,10 @@
 	"Deactivated": "Deactivated",
 	"Avatar": "Avatar",
 	"Role ID": "Role ID",
-	"Role name": "Role name"
+	"Role name": "Role name",
+	"Verifying your email address...": "Verifying your email address...",
+	"Your email address has been verified. You can now log in.": "Your email address has been verified. You can now log in.",
+	"This verification link is invalid or has expired.": "This verification link is invalid or has expired.",
+	"Resend verification email": "Resend verification email",
+	"If an account with that email exists, a verification link has been sent.": "If an account with that email exists, a verification link has been sent."
 }

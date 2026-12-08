@@ -88,19 +88,20 @@ type RolesUsersRelation struct {
 }
 
 type User struct {
-	ID           uuid.UUID          `json:"id"`
-	Deleted      *bool              `json:"deleted"`
-	CreatedAt    pgtype.Timestamptz `json:"created_at"`
-	Name         string             `json:"name"`
-	Email        string             `json:"email"`
-	Phone        string             `json:"phone"`
-	Avatar       string             `json:"avatar"`
-	Deactivated  *bool              `json:"deactivated"`
-	Provider     string             `json:"provider"`
-	Password     string             `json:"password"`
-	RefreshToken string             `json:"refresh_token"`
-	Locale       string             `json:"locale"`
-	TokenVersion int64              `json:"token_version"`
+	ID            uuid.UUID          `json:"id"`
+	Deleted       *bool              `json:"deleted"`
+	CreatedAt     pgtype.Timestamptz `json:"created_at"`
+	Name          string             `json:"name"`
+	Email         string             `json:"email"`
+	Phone         string             `json:"phone"`
+	Avatar        string             `json:"avatar"`
+	Deactivated   *bool              `json:"deactivated"`
+	Provider      string             `json:"provider"`
+	Password      string             `json:"password"`
+	RefreshToken  string             `json:"refresh_token"`
+	Locale        string             `json:"locale"`
+	TokenVersion  int64              `json:"token_version"`
+	EmailVerified bool               `json:"email_verified"`
 }
 
 type UsersWorkspacesRelation struct {

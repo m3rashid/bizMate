@@ -68,7 +68,7 @@ export async function middleware(request: NextRequest) {
 	const sessionCookie = request.cookies.get('token')?.value || null;
 	const isUserLoggedIn = !!sessionCookie && !sessionTokenExpired(sessionCookie);
 
-	const recoveryPaths = ['/auth/forgot-password', '/auth/reset-password'];
+	const recoveryPaths = ['/auth/forgot-password', '/auth/reset-password', '/auth/verify-email'];
 	const loggedOutPaths = ['/auth/login', '/auth/register', ...recoveryPaths];
 	const publicPaths = ['/', '/about', '/changelogs', '/support'];
 
@@ -129,6 +129,7 @@ export const config = {
 		'/auth/register',
 		'/auth/forgot-password',
 		'/auth/reset-password',
+		'/auth/verify-email',
 		//
 		'/app',
 		'/app/:workspaceId*',

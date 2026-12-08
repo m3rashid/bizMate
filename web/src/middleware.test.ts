@@ -109,7 +109,7 @@ describe('auth middleware gate', () => {
 	it('lets logged-out users reach the password recovery pages', async () => {
 		const fetchSpy = vi.fn();
 		vi.stubGlobal('fetch', fetchSpy);
-		for (const path of ['/auth/forgot-password', '/auth/reset-password?token=abc']) {
+		for (const path of ['/auth/forgot-password', '/auth/reset-password?token=abc', '/auth/verify-email?token=abc']) {
 			const res = await middleware(new NextRequest(`http://localhost:3000${path}`));
 			expect(res?.status).toBe(200);
 		}
@@ -121,7 +121,7 @@ describe('auth middleware gate', () => {
 			'fetch',
 			vi.fn(async () => new Response(null, { status: 200 }))
 		);
-		for (const path of ['/auth/forgot-password', '/auth/reset-password?token=abc']) {
+		for (const path of ['/auth/forgot-password', '/auth/reset-password?token=abc', '/auth/verify-email?token=abc']) {
 			const res = await middleware(requestTo(path));
 			expect(res?.status).toBe(200);
 			expect(res?.headers.get('location')).toBeNull();

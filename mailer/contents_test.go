@@ -33,6 +33,17 @@ func TestPasswordResetEmailContainsTheResetLink(t *testing.T) {
 	}
 }
 
+func TestVerificationEmailContainsTheVerificationLink(t *testing.T) {
+	link := "https://app.example/auth/verify-email?token=abc.def"
+	email := EmailVerifyEmailToUser("en", "alice@company.com", "Alice", link)
+	if len(email.To) != 1 || email.To[0] != "alice@company.com" {
+		t.Fatalf("verification email recipients = %v", email.To)
+	}
+	if !strings.Contains(email.BodyHtml, link) {
+		t.Fatal("verification email does not contain the verification link")
+	}
+}
+
 func TestEmailsUseRecipientLanguage(t *testing.T) {
 	email := EmailPasswordResetToUser("hi", "alice@company.com", "Alice", "https://app.example/reset")
 	if email.Subject != "अपना Bizmate पासवर्ड रीसेट करें" {

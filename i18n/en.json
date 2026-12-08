@@ -218,5 +218,15 @@
   "This email was sent to {{.Email}}. If you are not the intended recipient, please ignore this email.": "This email was sent to {{.Email}}. If you are not the intended recipient, please ignore this email.",
   "© {{.Year}} Bizmate. All rights reserved.": "© {{.Year}} Bizmate. All rights reserved.",
   "Member": "Member",
-  "Default role for invited workspace members": "Default role for invited workspace members"
+  "Default role for invited workspace members": "Default role for invited workspace members",
+  "Verify your Bizmate email": "Verify your Bizmate email",
+  "Please verify that this email address belongs to you.": "Please verify that this email address belongs to you.",
+  "Click the button below to verify your email. This link expires in 24 hours and can be used only once.": "Click the button below to verify your email. This link expires in 24 hours and can be used only once.",
+  "Verify Email": "Verify Email",
+  "If you did not create a Bizmate account, you can safely ignore this email.": "If you did not create a Bizmate account, you can safely ignore this email.",
+  "Email verified successfully": "Email verified successfully",
+  "Invalid or expired verification link": "Invalid or expired verification link",
+  "If an account with that email exists, a verification link has been sent": "If an account with that email exists, a verification link has been sent",
+  "Please verify your email address before logging in. Check your inbox for the verification link.": "Please verify your email address before logging in. Check your inbox for the verification link.",
+  "Account created. Check your email to verify your address before logging in": "Account created. Check your email to verify your address before logging in"
 }

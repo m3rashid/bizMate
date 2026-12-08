@@ -123,13 +123,13 @@ func TestTenantIsolation(t *testing.T) {
 	userB := mustUuidV7(t)
 	if _, err := queries.CreateUser(ctx, CreateUserParams{
 		ID: userA, Email: "a-tenancy@test.local", Password: "x", Name: "User A",
-		Provider: "credentials", RefreshToken: "", Phone: "000", Avatar: "",
+		Provider: "credentials", RefreshToken: "", Phone: "000", Avatar: "", EmailVerified: true,
 	}); err != nil {
 		t.Fatalf("seed user A: %v", err)
 	}
 	if _, err := queries.CreateUser(ctx, CreateUserParams{
 		ID: userB, Email: "b-tenancy@test.local", Password: "x", Name: "User B",
-		Provider: "credentials", RefreshToken: "", Phone: "000", Avatar: "",
+		Provider: "credentials", RefreshToken: "", Phone: "000", Avatar: "", EmailVerified: true,
 	}); err != nil {
 		t.Fatalf("seed user B: %v", err)
 	}
@@ -233,7 +233,7 @@ func TestTenantIsolation(t *testing.T) {
 		userID := mustUuidV7(t)
 		if _, err := queries.CreateUser(ctx, CreateUserParams{
 			ID: userID, Email: "reset-replay@test.local", Password: "old-hash", Name: "Reset Replay",
-			Provider: "credentials", RefreshToken: "", Phone: "000", Avatar: "",
+			Provider: "credentials", RefreshToken: "", Phone: "000", Avatar: "", EmailVerified: true,
 		}); err != nil {
 			t.Fatalf("seed user: %v", err)
 		}

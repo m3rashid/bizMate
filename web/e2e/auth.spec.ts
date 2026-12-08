@@ -18,11 +18,25 @@ test.describe('registration', () => {
 		await page.getByLabel(/^Name/).fill(`E2E Register ${suffix}`);
 		await page.getByLabel(/^Email/).fill(email);
 		await page.getByLabel(/^Password/).fill(fixtures.password);
-		// retried while there is no session cookie: a click can be lost while the
-		// page hydrates. Once the cookie exists the retry stops, so the same
-		// account is never registered twice.
+		// retried while the form has not answered: a click can be lost while the
+		// page hydrates. A retried submit only gets the generic duplicate message,
+		// which still means the first attempt created the account.
 		await expect(async () => {
-			if (!(await hasSessionCookie(page))) await page.getByRole('button', { name: 'Register', exact: true }).click({ timeout: 5_000 });
+			await page.getByRole('button', { name: 'Register', exact: true }).click({ timeout: 5_000 });
+			await expect(page.getByText(/Account created|If an account with that email exists/)).toBeVisible({ timeout: 5_000 });
+		}).toPass({ timeout: 30_000 });
+
+		// registration opens no session: the address must be verified first
+		expect(await hasSessionCookie(page)).toBe(false);
+		const token = await tokenFromMailbox(email, /verify-email\?token=([^"&\s]+)/);
+		await page.goto(`/auth/verify-email?token=${encodeURIComponent(token)}`);
+		await expect(page.getByText('Your email address has been verified. You can now log in.')).toBeVisible();
+
+		await page.goto('/auth/login');
+		await page.getByLabel(/^Email/).fill(email);
+		await page.getByLabel(/^Password/).fill(fixtures.password);
+		await expect(async () => {
+			if (!(await hasSessionCookie(page))) await page.getByRole('button', { name: 'Login', exact: true }).click({ timeout: 5_000 });
 			await expect.poll(() => hasSessionCookie(page), { timeout: 5_000 }).toBe(true);
 		}).toPass({ timeout: 30_000 });
 

@@ -79,6 +79,8 @@ func authCallback(ctx *fiber.Ctx) error {
 			Phone:        "",
 			Avatar:       authCallbackUser.AvatarURL,
 			Locale:       i18n.LangFromCtx(ctx),
+			// Google already proved the user owns this address
+			EmailVerified: true,
 		}
 
 		newUser, err := queries.CreateUser(ctx.Context(), _newUser)

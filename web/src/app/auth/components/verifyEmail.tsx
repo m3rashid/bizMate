@@ -1,0 +1,109 @@
+'use client';
+
+import { baseUrl } from '@/api/config';
+import { getCookieLanguage } from '@/translations/locale';
+import { BrandLogo } from '@/components/lib/brandLogo';
+import { Button } from '@/components/lib/button';
+import { Input } from '@/components/lib/input';
+import { PingLoader } from '@/components/lib/loaders';
+import { Link } from 'next-view-transitions';
+import { FormEvent, useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+
+type VerificationState = 'verifying' | 'verified' | 'invalid';
+
+export function VerifyEmailForm(props: { token?: string }) {
+	const { t } = useTranslation();
+	const [state, setState] = useState<VerificationState>(props.token ? 'verifying' : 'invalid');
+	const [loading, setLoading] = useState(false);
+	const [resent, setResent] = useState(false);
+	// dev strict mode runs effects twice; the second verify would report the
+	// (already consumed) token as invalid and hide the success
+	const requested = useRef(false);
+
+	useEffect(() => {
+		if (!props.token || requested.current) return;
+		requested.current = true;
+		let active = true;
+		(async () => {
+			try {
+				const res = await fetch(baseUrl + '/auth/verify-email', {
+					method: 'POST',
+					credentials: 'include',
+					body: JSON.stringify({ token: props.token }),
+					headers: { 'Content-Type': 'application/json', 'Accept-Language': getCookieLanguage(document.cookie) ?? 'en' }
+				});
+				const data = await res.json();
+				if (active) setState(data?.success ? 'verified' : 'invalid');
+			} catch {
+				if (active) setState('invalid');
+			}
+		})();
+		return () => {
+			active = false;
+		};
+	}, [props.token]);
+
+	async function onResend(e: FormEvent<HTMLFormElement>) {
+		e.preventDefault();
+		e.stopPropagation();
+		setLoading(true);
+		try {
+			const formData = Object.fromEntries(new FormData(e.currentTarget).entries());
+			await fetch(baseUrl + '/auth/resend-verification', {
+				method: 'POST',
+				credentials: 'include',
+				body: JSON.stringify(formData),
+				headers: { 'Content-Type': 'application/json', 'Accept-Language': getCookieLanguage(document.cookie) ?? 'en' }
+			});
+		} catch {
+			// deliberately ignored: the response must not reveal whether the account exists
+		} finally {
+			setLoading(false);
+			setResent(true);
+		}
+	}
+
+	return (
+		<div className='flex h-full items-center justify-center bg-pageBg'>
+			<div className='relative flex w-full max-w-96 flex-col gap-4 rounded-lg bg-white px-6 pb-12 pt-[90px] shadow-lg'>
+				<BrandLogo className='absolute -top-6 left-6' />
+				<h2 className='absolute left-[132px] top-6 text-xl font-semibold'>{t('Verify your email')}</h2>
+
+				{state === 'verifying' ? (
+					<div className='flex items-center gap-2 text-sm text-gray-700'>
+						<PingLoader />
+						{t('Verifying your email address...')}
+					</div>
+				) : null}
+
+				{state === 'verified' ? (
+					<p className='text-sm text-gray-700'>{t('Your email address has been verified. You can now log in.')}</p>
+				) : null}
+
+				{state === 'invalid' ? (
+					<div className='flex flex-col gap-3'>
+						{props.token ? <p className='text-sm text-gray-700'>{t('This verification link is invalid or has expired.')}</p> : null}
+						{resent ? (
+							<p className='text-sm text-gray-700'>{t('If an account with that email exists, a verification link has been sent.')}</p>
+						) : (
+							<form className='flex w-full flex-col gap-4' onSubmit={onResend}>
+								<Input name='email' type='email' label={t('Email')} placeholder={t('rashid@bizmate.com')} required />
+								<Button
+									type='submit'
+									className='mt-2'
+									{...(loading ? { RightIcon: <PingLoader /> } : {})}
+									label={t('Resend verification email')}
+								/>
+							</form>
+						)}
+					</div>
+				) : null}
+
+				<Link href='/auth/login' className='mb-1 cursor-pointer text-center text-sm text-primary hover:text-danger'>
+					{t('Back to login')}
+				</Link>
+			</div>
+		</div>
+	);
+}
