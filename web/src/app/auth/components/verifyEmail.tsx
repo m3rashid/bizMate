@@ -24,7 +24,9 @@ export function VerifyEmailForm(props: { token?: string }) {
 	useEffect(() => {
 		if (!props.token || requested.current) return;
 		requested.current = true;
-		let active = true;
+		// no cancellation flag: strict mode's cleanup would discard the only
+		// request's answer and leave the page loading forever. Setting state
+		// after unmount is a no-op in React 18.
 		(async () => {
 			try {
 				const res = await fetch(baseUrl + '/auth/verify-email', {
@@ -34,14 +36,11 @@ export function VerifyEmailForm(props: { token?: string }) {
 					headers: { 'Content-Type': 'application/json', 'Accept-Language': getCookieLanguage(document.cookie) ?? 'en' }
 				});
 				const data = await res.json();
-				if (active) setState(data?.success ? 'verified' : 'invalid');
+				setState(data?.success ? 'verified' : 'invalid');
 			} catch {
-				if (active) setState('invalid');
+				setState('invalid');
 			}
 		})();
-		return () => {
-			active = false;
-		};
 	}, [props.token]);
 
 	async function onResend(e: FormEvent<HTMLFormElement>) {
