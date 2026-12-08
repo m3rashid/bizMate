@@ -77,3 +77,8 @@ audit.md
 
 .vercel
 .env
+
+# Playwright
+web/e2e/.auth
+web/test-results
+web/playwright-report

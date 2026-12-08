@@ -157,8 +157,10 @@ services:
       - 'bizmate.test:172.28.0.10'
     volumes:
       - caddy_data:/caddy-ca:ro
-    # the CA is generated when Caddy first starts; wait for it before Node boots
-    command: ['sh', '-c', 'until [ -f "$$NODE_EXTRA_CA_CERTS" ]; do sleep 1; done; pnpm start']
+    # the CA is generated when Caddy first starts; wait for it before Node boots.
+    # pnpm 12 re-installs when it cannot verify the shipped node_modules, so the
+    # check is turned off: the image already contains the frozen install.
+    command: ['sh', '-c', 'until [ -f "$$NODE_EXTRA_CA_CERTS" ]; do sleep 1; done; pnpm --config.verify-deps-before-run=false start']
     depends_on:
       caddy:
         condition: service_healthy
