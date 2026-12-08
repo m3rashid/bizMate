@@ -6,6 +6,7 @@ import (
 	"bizMate/repository"
 	"bizMate/utils"
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 
@@ -114,6 +115,9 @@ func acceptOrRejectWorkspaceInvite(ctx *fiber.Ctx) error {
 				repository.LogData{"error": err.Error(), "invite_id": invite.ID.String()},
 			)
 			tx.Rollback(ctx.Context())
+			if errors.Is(err, errInviteRoleNotGrantable) {
+				return fiber.NewError(fiber.StatusForbidden, i18n.ToLocalString(ctx, "You can only grant permissions you hold yourself"))
+			}
 			return fiber.NewError(fiber.StatusInternalServerError)
 		}
 
@@ -269,6 +273,22 @@ func sendWorkspaceInvite(ctx *fiber.Ctx) error {
 	}
 
 	queries := repository.New(pgConn)
+	// acceptance hands out the Member role, so the inviter must be able to
+	// grant it: invite-create alone must not confer powers they lack
+	if _, err := ensureMemberRole(ctx.Context(), queries, workspaceId, userId); err != nil {
+		go utils.LogError(
+			send_workspace_invite,
+			userEmail,
+			workspaceId,
+			repository.WorkspaceInviteObjectType,
+			repository.LogData{"error": err.Error()},
+		)
+		if errors.Is(err, errInviteRoleNotGrantable) {
+			return fiber.NewError(fiber.StatusForbidden, i18n.ToLocalString(ctx, "You can only grant permissions you hold yourself"))
+		}
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+
 	if err := queries.CreateWorkspaceInvite(ctx.Context(), repository.CreateWorkspaceInviteParams{
 		ID:          uuidv7,
 		WorkspaceID: workspaceId,

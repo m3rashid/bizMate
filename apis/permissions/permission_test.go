@@ -40,7 +40,7 @@ func TestCanGrantPermissions(t *testing.T) {
 		ObjectID:   uuid.Nil,
 		Level:      repository.PermissionLevelCreate,
 	}}
-	if canGrantPermissions(permissionCreatorOnly, repository.RolePermissions{{
+	if CanGrantPermissions(permissionCreatorOnly, repository.RolePermissions{{
 		ObjectType: repository.WorkspaceObjectType,
 		ObjectID:   uuid.Nil,
 		Level:      repository.PermissionLevelAdmin,
@@ -49,7 +49,7 @@ func TestCanGrantPermissions(t *testing.T) {
 	}
 
 	// delegation within held powers is allowed
-	if !canGrantPermissions(permissionCreatorOnly, repository.RolePermissions{{
+	if !CanGrantPermissions(permissionCreatorOnly, repository.RolePermissions{{
 		ObjectType: repository.PermissionObjectType,
 		ObjectID:   uuid.Nil,
 		Level:      repository.PermissionLevelCreate,
@@ -63,7 +63,7 @@ func TestCanGrantPermissions(t *testing.T) {
 		ObjectID:   uuid.Nil,
 		Level:      repository.PermissionLevelCreate,
 	}}
-	if canGrantPermissions(formCreatorOnly, repository.RolePermissions{{
+	if CanGrantPermissions(formCreatorOnly, repository.RolePermissions{{
 		ObjectType: repository.FormObjectType,
 		ObjectID:   uuid.Nil,
 		Level:      repository.PermissionLevelCreate | repository.PermissionLevelUpdate,
@@ -77,7 +77,7 @@ func TestCanGrantPermissions(t *testing.T) {
 		ObjectID:   uuid.Nil,
 		Level:      repository.PermissionLevelAdmin,
 	})
-	if !canGrantPermissions(workspaceAdmin, repository.RolePermissions{{
+	if !CanGrantPermissions(workspaceAdmin, repository.RolePermissions{{
 		ObjectType: repository.CalendarEventObjectType,
 		ObjectID:   uuid.Nil,
 		Level:      repository.PermissionLevelAll,
@@ -86,7 +86,7 @@ func TestCanGrantPermissions(t *testing.T) {
 	}
 
 	// object-scoped requests are refused outright
-	if canGrantPermissions(workspaceAdmin, repository.RolePermissions{{ObjectID: uuid.New()}}) {
+	if CanGrantPermissions(workspaceAdmin, repository.RolePermissions{{ObjectID: uuid.New()}}) {
 		t.Fatal("object-scoped grants are not supported and must be refused")
 	}
 }

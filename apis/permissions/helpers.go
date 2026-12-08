@@ -66,11 +66,11 @@ var grantableLevels = []repository.PermissionLevel{
 	repository.PermissionLevelAdmin,
 }
 
-// canGrantPermissions reports whether every requested permission is covered by
+// CanGrantPermissions reports whether every requested permission is covered by
 // the grantor's own held permissions — nobody may mint a grant they do not
 // hold themselves. A workspace-admin grant covers everything, mirroring the
 // middleware bypass in middleware.go.
-func canGrantPermissions(held, requested repository.RolePermissions) bool {
+func CanGrantPermissions(held, requested repository.RolePermissions) bool {
 	workspaceAdmin := false
 	for _, permission := range held {
 		if permission.ObjectID == uuid.Nil &&
@@ -116,7 +116,7 @@ func requireCanGrant(ctx *fiber.Ctx, callerId uuid.UUID, workspaceId uuid.UUID, 
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
-	if !canGrantPermissions(held, requested) {
+	if !CanGrantPermissions(held, requested) {
 		return fiber.NewError(fiber.StatusForbidden, i18n.ToLocalString(ctx, "You can only grant permissions you hold yourself"))
 	}
 	return nil
