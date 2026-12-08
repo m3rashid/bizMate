@@ -4,6 +4,7 @@ import {
 	test as base,
 	type APIRequestContext,
 	type BrowserContext,
+	type Locator,
 	type Page,
 	type TestInfo,
 } from '@playwright/test';
@@ -80,7 +81,24 @@ const runId = `${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toStr
 // role names are limited to 50 characters in Postgres.
 export function uniqueSuffix(testInfo: TestInfo): string {
 	const project = testInfo.project.name.replace(/[^a-zA-Z0-9]+/g, '').slice(0, 4);
-	return `${project}-${testInfo.workerIndex}-${testInfo.testId.slice(0, 8)}-${runId}`;
+	// a retry must not collide with the rows its previous attempt created
+	const retry = testInfo.retry ? `r${testInfo.retry}` : '';
+	return `${project}-${testInfo.workerIndex}-${testInfo.testId.slice(0, 8)}-${runId}${retry}`;
+}
+
+// HeadlessUI dialogs animate in. Clicking a control while the panel is still
+// moving can land on the backdrop and dismiss the dialog instead, so specs wait
+// until the panel's bounding box stops changing before interacting with it.
+export async function waitForSettled(locator: Locator) {
+	await expect(locator).toBeVisible();
+	let previous: Awaited<ReturnType<Locator['boundingBox']>> = null;
+	await expect(async () => {
+		const current = await locator.boundingBox();
+		const last = previous;
+		// update before asserting: a thrown matcher must not freeze the sample
+		previous = current;
+		expect(current, 'panel keeps moving').toEqual(last);
+	}).toPass({ timeout: 10_000, intervals: [250] });
 }
 
 type HarnessFixtures = {

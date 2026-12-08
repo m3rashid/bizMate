@@ -1,0 +1,143 @@
+import { registerUser } from './accounts';
+import { authFile, expect, test, uniqueSuffix } from './fixtures';
+import { tokenFromMailbox } from './mailbox';
+import type { Page } from '@playwright/test';
+
+async function hasSessionCookie(page: Page): Promise<boolean> {
+	return (await page.context().cookies()).some((cookie) => cookie.name === 'token');
+}
+
+// Auth flows start logged out: the default page fixture has no storage state.
+test.describe('registration', () => {
+	test('@core a new user registers through the form', async ({ page, fixtures }, testInfo) => {
+		const suffix = uniqueSuffix(testInfo);
+		const email = `e2e-register-${suffix}@bizmate.test`;
+
+		await page.goto('/auth/register');
+		await expect(page.getByRole('heading', { name: 'Register to get Started' })).toBeVisible();
+		await page.getByLabel(/^Name/).fill(`E2E Register ${suffix}`);
+		await page.getByLabel(/^Email/).fill(email);
+		await page.getByLabel(/^Password/).fill(fixtures.password);
+		// retried while there is no session cookie: a click can be lost while the
+		// page hydrates. Once the cookie exists the retry stops, so the same
+		// account is never registered twice.
+		await expect(async () => {
+			if (!(await hasSessionCookie(page))) await page.getByRole('button', { name: 'Register', exact: true }).click({ timeout: 5_000 });
+			await expect.poll(() => hasSessionCookie(page), { timeout: 5_000 }).toBe(true);
+		}).toPass({ timeout: 30_000 });
+
+		await page.goto('/app');
+		await expect(page.getByRole('heading', { name: 'Choose Workspace' })).toBeVisible();
+	});
+
+	test('registering an existing email does not confirm the account exists', async ({ page, fixtures }) => {
+		await page.goto('/auth/register');
+		await page.getByLabel(/^Name/).fill('E2E Duplicate');
+		await page.getByLabel(/^Email/).fill(fixtures.users.owner.email);
+		await page.getByLabel(/^Password/).fill(fixtures.password);
+		await page.getByRole('button', { name: 'Register', exact: true }).click();
+
+		await expect(page.getByText('If an account with that email exists, log in or reset your password')).toBeVisible();
+		await expect(page.getByRole('link', { name: 'Log in instead' })).toBeVisible();
+	});
+});
+
+test.describe('login', () => {
+	test('@core a seeded user logs in through the form', async ({ page, fixtures }) => {
+		await page.goto('/auth/login');
+		await page.getByLabel(/^Email/).fill(fixtures.users.owner.email);
+		await page.getByLabel(/^Password/).fill(fixtures.password);
+		// retried while there is no session cookie: a click can be lost while the
+		// page hydrates
+		await expect(async () => {
+			if (!(await hasSessionCookie(page))) await page.getByRole('button', { name: 'Login', exact: true }).click({ timeout: 5_000 });
+			await expect.poll(() => hasSessionCookie(page), { timeout: 5_000 }).toBe(true);
+		}).toPass({ timeout: 30_000 });
+
+		await page.goto('/app');
+		await expect(page.getByRole('heading', { name: 'Choose Workspace' })).toBeVisible();
+		await expect(page.getByRole('button', { name: fixtures.workspace.name })).toBeVisible();
+	});
+
+	test('a wrong password is rejected', async ({ page }, testInfo) => {
+		// a throwaway address: a wrong password here can never lock a seeded actor
+		const email = `e2e-wrong-password-${uniqueSuffix(testInfo)}@bizmate.test`;
+		await page.goto('/auth/login');
+		await page.getByLabel(/^Email/).fill(email);
+		await page.getByLabel(/^Password/).fill('definitely-not-the-password');
+		await page.getByRole('button', { name: 'Login', exact: true }).click();
+
+		// the 401 error toast is cleared by the global 401 interceptor reload, so
+		// assert the durable outcome: still on login, no session cookie
+		await expect(page.getByRole('heading', { name: 'Login to Continue' })).toBeVisible();
+		await expect.poll(async () => (await page.context().cookies()).some((cookie) => cookie.name === 'token')).toBe(false);
+	});
+});
+
+test.describe('logout', () => {
+	test.use({ storageState: authFile('owner') });
+
+	// NOTE: the header logout calls the API (which expires the cookie) and then
+	// a server action for the redirect. With the cookie already gone the action
+	// POST is bounced by the middleware, so the client shows "Failed to logout".
+	// This spec pins the behavior that matters: the session is really cleared.
+	test('@core logging out clears the session', async ({ page, fixtures }) => {
+		await page.goto(`/app/${fixtures.workspace.id}`);
+		await page.getByRole('button', { name: 'Actions' }).click();
+		await page.getByRole('button', { name: 'Logout' }).click();
+
+		await expect.poll(async () => (await page.context().cookies()).some((cookie) => cookie.name === 'token')).toBe(false);
+
+		await page.goto('/app');
+		await expect(page).toHaveURL(/\/auth\/login/);
+		await expect(page.getByRole('heading', { name: 'Login to Continue' })).toBeVisible();
+	});
+});
+
+test.describe('password recovery', () => {
+	test('@core the reset email link sets a new password', async ({ page, fixtures, baseURL }, testInfo) => {
+		const suffix = uniqueSuffix(testInfo);
+		const email = `e2e-reset-${suffix}@bizmate.test`;
+		const newPassword = `Reset-${suffix}`;
+		await registerUser(baseURL, { name: `E2E Reset ${suffix}`, email, password: fixtures.password });
+
+		await page.goto('/auth/forgot-password');
+		await page.getByLabel(/^Email/).fill(email);
+		await page.getByRole('button', { name: 'Send reset link' }).click();
+		await expect(page.getByText('If an account with that email exists, a password reset link has been sent.')).toBeVisible();
+
+		// the real SES email is caught by LocalStack: read the link from it
+		const token = await tokenFromMailbox(email, /reset-password\?token=([^"&\s]+)/);
+		await page.goto(`/auth/reset-password?token=${encodeURIComponent(token)}`);
+		await page.getByLabel(/^New password/).fill(newPassword);
+		await page.getByLabel(/^Confirm new password/).fill(newPassword);
+		await page.getByRole('button', { name: 'Reset password' }).click();
+
+		await expect(page.getByText('Password reset successfully')).toBeVisible();
+		await page.waitForURL(/\/auth\/login/);
+
+		// prove the new password is the one that works now
+		await page.getByLabel(/^Email/).fill(email);
+		await page.getByLabel(/^Password/).fill(newPassword);
+		await page.getByRole('button', { name: 'Login', exact: true }).click();
+		await expect(page.getByText('Successfully Logged in')).toBeVisible();
+	});
+
+	test('an invalid reset token shows the expired-link state', async ({ page }) => {
+		await page.goto('/auth/reset-password?token=not-a-real-token');
+		await page.getByLabel(/^New password/).fill('some-password');
+		await page.getByLabel(/^Confirm new password/).fill('some-password');
+		await page.getByRole('button', { name: 'Reset password' }).click();
+
+		await expect(page.getByText('This password reset link is invalid or has expired.')).toBeVisible();
+	});
+});
+
+test.describe('route protection', () => {
+	test('opening an app page while logged out redirects to login with a next path', async ({ page, fixtures }) => {
+		await page.goto(`/app/${fixtures.workspace.id}/forms?page=1`);
+
+		await expect(page).toHaveURL(/\/auth\/login\?next=/);
+		await expect(page.getByRole('heading', { name: 'Login to Continue' })).toBeVisible();
+	});
+});

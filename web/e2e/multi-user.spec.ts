@@ -1,4 +1,5 @@
 import { expect, test, uniqueSuffix, type StorageState } from './fixtures';
+import { tokenFromMailbox } from './mailbox';
 import { request as playwrightRequest } from '@playwright/test';
 
 // Both scenarios mutate workspace state (invite acceptance, role assignment),
@@ -34,7 +35,7 @@ test.describe('multi-user scenarios', () => {
 		const owner = await apiAs('owner');
 		const sent = await owner.post(`/api/auth/${fixtures.workspace.id}/invites/send`, { data: { email } });
 		expect(sent.status()).toBe(200);
-		const token = await inviteTokenFromMailbox(email);
+		const token = await tokenFromMailbox(email, /inviteToken=([^"&\s]+)/);
 
 		const ownerPage = await pageAs('owner');
 		const inviteePage = await pageAs(inviteeState);
@@ -113,32 +114,3 @@ test.describe('multi-user scenarios', () => {
 		}
 	});
 });
-
-// The E2E stack catches SES mail in LocalStack. Reading the invite link from
-// the delivered email keeps the flow black-box (no test-only token minting).
-// Delivery is asynchronous, so the mailbox is polled. Plain fetch is used
-// because LocalStack rejects the browser Origin header the API context sends.
-async function inviteTokenFromMailbox(email: string): Promise<string> {
-	type Mail = {
-		Destination?: { ToAddresses?: string[] };
-		Body?: { html_part?: string; text_part?: string };
-	};
-
-	let token: string | undefined;
-	await expect
-		.poll(
-			async () => {
-				const mailbox = await fetch('http://localstack:4566/_aws/ses');
-				if (!mailbox.ok) return undefined;
-				const messages = ((await mailbox.json()).messages ?? []) as Mail[];
-				const mail = [...messages].reverse().find((message) => (message.Destination?.ToAddresses ?? []).includes(email));
-				const html = mail?.Body?.html_part ?? mail?.Body?.text_part ?? '';
-				token = html.match(/inviteToken=([^"&\s]+)/)?.[1];
-				return token;
-			},
-			{ timeout: 30_000, message: `no invite email delivered to ${email}` }
-		)
-		.toBeTruthy();
-
-	return decodeURIComponent(token!);
-}
