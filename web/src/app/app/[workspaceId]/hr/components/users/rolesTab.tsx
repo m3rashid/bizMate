@@ -73,7 +73,7 @@ export function UserRoles(props: { userId: string; workspaceId: string }) {
 
 			{acceptedRoles.map((role) => (
 				<div key={role.id} className='flex items-center justify-between px-2 py-2'>
-					<div className='font-semibold'>{role.name}</div>
+					<div className='font-semibold'>{role.display_name ?? role.name}</div>
 
 					<div className='flex items-center justify-center gap-4'>
 						<div

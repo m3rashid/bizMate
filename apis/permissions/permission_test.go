@@ -2,9 +2,14 @@ package permissions
 
 import (
 	"bizMate/repository"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 
+	"github.com/gofiber/contrib/fiberi18n/v2"
+	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
+	"golang.org/x/text/language"
 )
 
 func TestPermissionMatchesRequiresWorkspaceWideGrant(t *testing.T) {
@@ -88,5 +93,44 @@ func TestCanGrantPermissions(t *testing.T) {
 	// object-scoped requests are refused outright
 	if CanGrantPermissions(workspaceAdmin, repository.RolePermissions{{ObjectID: uuid.New()}}) {
 		t.Fatal("object-scoped grants are not supported and must be refused")
+	}
+}
+
+func TestLocalizeDefaultRoleKeepsStoredName(t *testing.T) {
+	app := fiber.New()
+	app.Use(fiberi18n.New(&fiberi18n.Config{
+		FormatBundleFile: "json",
+		RootPath:         "../../i18n",
+		DefaultLanguage:  language.English,
+		AcceptLanguages:  []language.Tag{language.English, language.Hindi},
+	}))
+
+	description := "Default role for invited workspace members"
+	stored := repository.Role{ID: uuid.New(), Name: "Member", Description: &description}
+
+	var got localizedRole
+	app.Get("/", func(ctx *fiber.Ctx) error {
+		got = localizeDefaultRole(ctx, stored)
+		return nil
+	})
+
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req.Header.Set("Accept-Language", "hi")
+	if _, err := app.Test(req); err != nil {
+		t.Fatal(err)
+	}
+
+	// the editor round-trips these fields, so a Hindi read must not rewrite them
+	if got.Name != "Member" {
+		t.Fatalf("stored role name was rewritten to %q", got.Name)
+	}
+	if got.Description == nil || *got.Description != description {
+		t.Fatalf("stored role description was rewritten to %v", got.Description)
+	}
+	if got.DisplayName != "सदस्य" {
+		t.Fatalf("display name = %q, want the Hindi label", got.DisplayName)
+	}
+	if got.DisplayDescription == nil || *got.DisplayDescription != "आमंत्रित कार्यक्षेत्र सदस्यों के लिए डिफ़ॉल्ट भूमिका" {
+		t.Fatalf("display description = %v, want the Hindi label", got.DisplayDescription)
 	}
 }

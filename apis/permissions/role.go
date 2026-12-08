@@ -121,7 +121,7 @@ func getRoleById(ctx *fiber.Ctx) error {
 func getAllRolesByWorkspaceId(ctx *fiber.Ctx) error {
 	_, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 
-	paginationRes := utils.PaginationResponse[repository.Role]{}
+	paginationRes := utils.PaginationResponse[localizedRole]{}
 	if err := paginationRes.ParseQuery(ctx, 50); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Incorrect Parameters"))
 	}
@@ -137,10 +137,11 @@ func getAllRolesByWorkspaceId(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
+	localizedRoles := make([]localizedRole, len(roles))
 	for i := range roles {
-		roles[i] = localizeDefaultRole(ctx, roles[i])
+		localizedRoles[i] = localizeDefaultRole(ctx, roles[i])
 	}
-	paginationRes.Docs = roles
+	paginationRes.Docs = localizedRoles
 	rolesCount, err := queries.GetRolesByWorkspaceIdCount(ctx.Context(), workspaceId)
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
@@ -705,11 +706,12 @@ func getUserRoles(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
+	localizedRoles := make([]localizedRole, len(roles))
 	for i := range roles {
-		roles[i] = localizeDefaultRole(ctx, roles[i])
+		localizedRoles[i] = localizeDefaultRole(ctx, roles[i])
 	}
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(roles, i18n.ToLocalString(ctx, "Roles found successfully")),
+		utils.SendResponse(localizedRoles, i18n.ToLocalString(ctx, "Roles found successfully")),
 	)
 }
 

@@ -129,15 +129,25 @@ func requireCanGrant(ctx *fiber.Ctx, callerId uuid.UUID, workspaceId uuid.UUID, 
 	Level      PermissionLevel `json:"level" validate:"required"`
 } */
 
-// localizeDefaultRole translates the stored default member role for display.
-// User-created role names are workspace content and stay as authored.
-func localizeDefaultRole(ctx *fiber.Ctx, role repository.Role) repository.Role {
+// localizedRole carries the stored role untouched plus display-only labels.
+// The stored name is what default-role matching and the role editor use, so a
+// locale must never replace it.
+type localizedRole struct {
+	repository.Role
+	DisplayName        string  `json:"display_name"`
+	DisplayDescription *string `json:"display_description,omitempty"`
+}
+
+// localizeDefaultRole adds translated display labels for the stored default
+// member role. User-created role names are workspace content and stay as authored.
+func localizeDefaultRole(ctx *fiber.Ctx, role repository.Role) localizedRole {
+	localized := localizedRole{Role: role, DisplayName: role.Name}
 	if role.Name == "Member" {
-		role.Name = i18n.ToLocalString(ctx, "Member")
+		localized.DisplayName = i18n.ToLocalString(ctx, "Member")
 	}
 	if role.Description != nil && *role.Description == "Default role for invited workspace members" {
-		description := i18n.ToLocalString(ctx, "Default role for invited workspace members")
-		role.Description = &description
+		description := i18n.ToLocalString(ctx, *role.Description)
+		localized.DisplayDescription = &description
 	}
-	return role
+	return localized
 }
