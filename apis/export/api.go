@@ -1,6 +1,8 @@
 package export
 
 import (
+	"sync"
+
 	"bizMate/apis/permissions"
 	"bizMate/i18n"
 	"bizMate/repository"
@@ -47,11 +49,12 @@ func exportTable(ctx *fiber.Ctx) error {
 	}
 
 	// every export holds a generated file in memory (xlsx buffers the whole
-	// workbook); cap concurrent exports so parallel requests cannot stack RAM
-	if !acquireExportSlot() {
+	// workbook); cap concurrent exports globally and per workspace so parallel
+	// requests cannot stack RAM and one workspace cannot hold every slot
+	if !acquireExportSlot(workspaceId) {
 		return fiber.NewError(fiber.StatusTooManyRequests, i18n.ToLocalString(ctx, "Too many exports are already running — try again shortly"))
 	}
-	defer releaseExportSlot()
+	defer releaseExportSlot(workspaceId)
 
 	if table.stream != nil && reqBody.Format == excelFormat {
 		if err := refuseOversizedExcelExport(ctx, reqBody, workspaceId); err != nil {
@@ -290,19 +293,55 @@ func validateFields(ctx *fiber.Ctx, requested []string, allowed map[string]bool)
 	return nil
 }
 
-// shortcut: global cap, not per-user — revisit if multi-tenant load needs finer limits
-var exportSlots = make(chan struct{}, 2)
+// shortcut: fixed caps, revisit if multi-tenant load needs configurable limits
+const (
+	maxConcurrentExports   = 2
+	maxExportsPerWorkspace = 1
+)
 
-func acquireExportSlot() bool {
+var exportSlots = make(chan struct{}, maxConcurrentExports)
+
+var (
+	workspaceExportSlotsMu sync.Mutex
+	workspaceExportSlots   = map[uuid.UUID]int{}
+)
+
+// acquireExportSlot claims a per-workspace slot, then a global one, giving the
+// workspace slot back when the global pool is full.
+func acquireExportSlot(workspaceId uuid.UUID) bool {
+	workspaceExportSlotsMu.Lock()
+	if workspaceExportSlots[workspaceId] >= maxExportsPerWorkspace {
+		workspaceExportSlotsMu.Unlock()
+		return false
+	}
+	workspaceExportSlots[workspaceId]++
+	workspaceExportSlotsMu.Unlock()
+
 	select {
 	case exportSlots <- struct{}{}:
 		return true
 	default:
+		releaseWorkspaceExportSlot(workspaceId)
 		return false
 	}
 }
 
-func releaseExportSlot() { <-exportSlots }
+func releaseExportSlot(workspaceId uuid.UUID) {
+	<-exportSlots
+	releaseWorkspaceExportSlot(workspaceId)
+}
+
+// releaseWorkspaceExportSlot drops the workspace's entry at zero so the map
+// does not grow forever.
+func releaseWorkspaceExportSlot(workspaceId uuid.UUID) {
+	workspaceExportSlotsMu.Lock()
+	defer workspaceExportSlotsMu.Unlock()
+	if workspaceExportSlots[workspaceId] <= 1 {
+		delete(workspaceExportSlots, workspaceId)
+		return
+	}
+	workspaceExportSlots[workspaceId]--
+}
 
 // Excel caps a sheet at 1,048,576 rows; refuse oversized xlsx exports up
 // front instead of failing mid-stream — csv handles any size.
