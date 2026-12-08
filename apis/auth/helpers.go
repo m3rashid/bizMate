@@ -153,7 +153,7 @@ func setTokenCookie(ctx *fiber.Ctx, token string) {
 		Secure:   *utils.Env.IsProduction,
 		Domain:   utils.Ternary(*utils.Env.IsProduction, utils.Env.CookieDomain, "localhost"),
 		Path:     "/",
-		SameSite: utils.Ternary(*utils.Env.IsProduction, "None", "Lax"),
+		SameSite: "Lax",
 		MaxAge:   24 * 60 * 60,
 	})
 }

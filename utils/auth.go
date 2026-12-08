@@ -85,7 +85,7 @@ func ExpireTokenCookie(ctx *fiber.Ctx) {
 		Secure:   *Env.IsProduction,
 		Domain:   Ternary(*Env.IsProduction, Env.CookieDomain, "localhost"),
 		Path:     "/",
-		SameSite: Ternary(*Env.IsProduction, "None", "Lax"),
+		SameSite: "Lax",
 		MaxAge:   -1,
 		Expires:  time.Now().Add(-time.Hour),
 	})
