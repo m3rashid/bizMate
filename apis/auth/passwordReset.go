@@ -22,6 +22,12 @@ func forgotPassword(ctx *fiber.Ctx) error {
 	email := normalizeEmail(reqBody.Email)
 	genericMessage := i18n.ToLocalString(ctx, "If an account with that email exists, a password reset link has been sent")
 
+	// same generic response while cooling down, and checked before the lookup,
+	// so the throttle cannot be used to enumerate accounts
+	if !utils.AllowPasswordResetEmail(email) {
+		return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(nil, genericMessage))
+	}
+
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
