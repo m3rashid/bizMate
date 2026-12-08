@@ -64,6 +64,12 @@ func acceptOrRejectWorkspaceInvite(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusUnauthorized)
 	}
 
+	// login already requires a verified address; keep the invariant local to the
+	// invite path so an unverified account can never consume an invite
+	if !user.EmailVerified {
+		return fiber.NewError(fiber.StatusForbidden, i18n.ToLocalString(ctx, "Please verify your email address first"))
+	}
+
 	if *reqBody.Accepted {
 		tx, err := pgConn.Begin(ctx.Context())
 		if err != nil {

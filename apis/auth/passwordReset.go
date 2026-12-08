@@ -49,7 +49,7 @@ func forgotPassword(ctx *fiber.Ctx) error {
 		return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(nil, genericMessage))
 	}
 
-	if user.Provider != repository.PROVIDER_CREDENTIALS {
+	if !canRecoverAccount(user) {
 		return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(nil, genericMessage))
 	}
 
@@ -165,4 +165,11 @@ func sendInvalidPasswordResetLink(ctx *fiber.Ctx) error {
 		"success": false,
 		"message": i18n.ToLocalString(ctx, "Invalid or expired reset link"),
 	})
+}
+
+// canRecoverAccount reports whether a reset link may be sent: only a
+// credentials account whose address was proven may recover, otherwise a
+// mistyped signup address could hand the account to a stranger.
+func canRecoverAccount(user repository.User) bool {
+	return user.Provider == repository.PROVIDER_CREDENTIALS && user.EmailVerified
 }

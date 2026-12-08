@@ -229,5 +229,6 @@
   "Invalid or expired verification link": "Invalid or expired verification link",
   "If an account with that email exists, a verification link has been sent": "If an account with that email exists, a verification link has been sent",
   "Please verify your email address before logging in. Check your inbox for the verification link.": "Please verify your email address before logging in. Check your inbox for the verification link.",
-  "Account created. Check your email to verify your address before logging in": "Account created. Check your email to verify your address before logging in"
+  "Account created. Check your email to verify your address before logging in": "Account created. Check your email to verify your address before logging in",
+  "Please verify your email address first": "Please verify your email address first"
 }
