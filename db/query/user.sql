@@ -4,8 +4,8 @@ select * from users where deleted = false and id = $1;
 -- name: GetUserByEmail :one
 select * from users where deleted = false and email = $1;
 
--- name: UpdateUserPassword :exec
-update users set password = $2 where deleted = false and id = $1;
+-- name: UpdateUserPassword :execrows
+update users set password = $2 where deleted = false and id = $1 and password = sqlc.arg(old_password);
 
 -- name: UpdateUserLocale :exec
 update users set locale = $2 where deleted = false and id = $1;

@@ -218,16 +218,20 @@ func (q *Queries) UpdateUserLocale(ctx context.Context, arg UpdateUserLocalePara
 	return err
 }
 
-const updateUserPassword = `-- name: UpdateUserPassword :exec
-update users set password = $2 where deleted = false and id = $1
+const updateUserPassword = `-- name: UpdateUserPassword :execrows
+update users set password = $2 where deleted = false and id = $1 and password = $3
 `
 
 type UpdateUserPasswordParams struct {
-	ID       uuid.UUID `json:"id"`
-	Password string    `json:"password"`
+	ID          uuid.UUID `json:"id"`
+	Password    string    `json:"password"`
+	OldPassword string    `json:"old_password"`
 }
 
-func (q *Queries) UpdateUserPassword(ctx context.Context, arg UpdateUserPasswordParams) error {
-	_, err := q.db.Exec(ctx, updateUserPassword, arg.ID, arg.Password)
-	return err
+func (q *Queries) UpdateUserPassword(ctx context.Context, arg UpdateUserPasswordParams) (int64, error) {
+	result, err := q.db.Exec(ctx, updateUserPassword, arg.ID, arg.Password, arg.OldPassword)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }

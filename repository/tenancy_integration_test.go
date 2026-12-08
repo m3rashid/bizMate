@@ -229,6 +229,46 @@ func TestTenantIsolation(t *testing.T) {
 		}
 	})
 
+	t.Run("password reset is single-use", func(t *testing.T) {
+		userID := mustUuidV7(t)
+		if _, err := queries.CreateUser(ctx, CreateUserParams{
+			ID: userID, Email: "reset-replay@test.local", Password: "old-hash", Name: "Reset Replay",
+			Provider: "credentials", RefreshToken: "", Phone: "000", Avatar: "",
+		}); err != nil {
+			t.Fatalf("seed user: %v", err)
+		}
+
+		// two concurrent resets verified against the same old hash must not both win
+		type result struct {
+			rows int64
+			err  error
+		}
+		start := make(chan struct{})
+		results := make(chan result, 2)
+		for i := 0; i < 2; i++ {
+			go func(newHash string) {
+				<-start
+				rows, err := queries.UpdateUserPassword(ctx, UpdateUserPasswordParams{
+					ID: userID, Password: newHash, OldPassword: "old-hash",
+				})
+				results <- result{rows, err}
+			}([]string{"new-hash-a", "new-hash-b"}[i])
+		}
+		close(start)
+
+		var updated int64
+		for i := 0; i < 2; i++ {
+			if r := <-results; r.err != nil {
+				t.Fatalf("password update: %v", r.err)
+			} else {
+				updated += r.rows
+			}
+		}
+		if updated != 1 {
+			t.Fatalf("exactly one of two concurrent resets must update the row, got %d", updated)
+		}
+	})
+
 	active, anonymous, multiple := true, true, false
 	formID := mustUuidV7(t)
 	if err := queries.CreateForm(ctx, CreateFormParams{

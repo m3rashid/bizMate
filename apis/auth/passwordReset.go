@@ -123,10 +123,12 @@ func resetPassword(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
-	if err := queries.UpdateUserPassword(ctx.Context(), repository.UpdateUserPasswordParams{
-		ID:       user.ID,
-		Password: password,
-	}); err != nil {
+	rows, err := queries.UpdateUserPassword(ctx.Context(), repository.UpdateUserPasswordParams{
+		ID:          user.ID,
+		Password:    password,
+		OldPassword: user.Password,
+	})
+	if err != nil {
 		go utils.LogError(
 			reset_password,
 			user.Email,
@@ -135,6 +137,11 @@ func resetPassword(ctx *fiber.Ctx) error {
 			repository.LogData{"error": err.Error()},
 		)
 		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	// another request already used this link (or the password changed) between
+	// the read and the update: the hash no longer matched, so nothing was written
+	if rows == 0 {
+		return sendInvalidPasswordResetLink(ctx)
 	}
 
 	utils.RecordLoginSuccess(user.Email)
