@@ -17,7 +17,6 @@ export const useCalendarSearchParams = () => {
 
 		if (urlSearchParams.has('year')) params.year = safeParseNumber(urlSearchParams.get('year')!, initialParams.year);
 		if (urlSearchParams.has('month')) params.month = safeParseNumber(urlSearchParams.get('month')!, initialParams.month);
-		if (urlSearchParams.has('week')) params.week = safeParseNumber(urlSearchParams.get('week')!, initialParams.week);
 		if (urlSearchParams.has('day')) params.day = safeParseNumber(urlSearchParams.get('day')!, initialParams.day);
 		if (urlSearchParams.has('view')) {
 			const view = urlSearchParams.get('view');

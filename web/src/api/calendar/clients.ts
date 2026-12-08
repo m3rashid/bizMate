@@ -16,7 +16,6 @@ export function useGetCalendarEventsQuery(workspaceId: string) {
 		view: calendar.view,
 		year: calendar.year,
 		month: calendar.month,
-		week: calendar.week,
 		day: calendar.day,
 	} as CalendarParams);
 
