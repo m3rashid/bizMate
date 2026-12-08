@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -234,8 +235,12 @@ func getFaviconConfig(exeDir string) favicon.Config {
 }
 
 func getRateLimitConfig() limiter.Config {
+	max, err := strconv.Atoi(getEnv("RATE_LIMIT_MAX", "100"))
+	if err != nil || max <= 0 {
+		max = 100
+	}
 	return limiter.Config{
-		Max:               100,
+		Max:               max,
 		Expiration:        1 * time.Minute,
 		LimiterMiddleware: limiter.SlidingWindow{},
 	}

@@ -28,6 +28,21 @@ func TestFiberTrustsOnlyConfiguredProxyAddresses(t *testing.T) {
 	}
 }
 
+func TestRateLimitMaxFromEnv(t *testing.T) {
+	t.Setenv("RATE_LIMIT_MAX", "")
+	if got := getRateLimitConfig().Max; got != 100 {
+		t.Fatalf("default max: got %d, want 100", got)
+	}
+	t.Setenv("RATE_LIMIT_MAX", "100000")
+	if got := getRateLimitConfig().Max; got != 100000 {
+		t.Fatalf("override max: got %d, want 100000", got)
+	}
+	t.Setenv("RATE_LIMIT_MAX", "not-a-number")
+	if got := getRateLimitConfig().Max; got != 100 {
+		t.Fatalf("invalid max: got %d, want fallback 100", got)
+	}
+}
+
 func TestCorsUsesConfiguredFrontendOrigin(t *testing.T) {
 	Env.FrontendOrigin = "https://app.example.com"
 	config := getCorsConfig()

@@ -1,0 +1,169 @@
+# Full-app E2E stack: production builds behind Caddy with TLS, SES in LocalStack,
+# and Playwright running all browsers inside the network. No host ports.
+# Run: docker compose -f docker-compose.test.yml up --build --exit-code-from playwright
+name: bizmate-test
+
+networks:
+  default:
+    name: bizmate-test
+    ipam:
+      config:
+        - subnet: 172.28.0.0/16
+
+volumes:
+  postgres_data:
+  mongo_data:
+  caddy_data:
+  caddy_config:
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg18
+    environment:
+      POSTGRES_USER: genos
+      POSTGRES_PASSWORD: genos
+      POSTGRES_DB: bizmatedb
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U genos -d bizmatedb']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  mongo:
+    image: mongo
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: genos
+      MONGO_INITDB_ROOT_PASSWORD: genos
+      MONGO_INITDB_DATABASE: bizmatedb
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      test: ['CMD', 'mongosh', '--quiet', '--eval', "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # SES mail catcher: sent mail is listed at http://localstack:4566/_aws/ses
+  localstack:
+    image: localstack/localstack:4
+    environment:
+      SERVICES: ses
+      AWS_DEFAULT_REGION: us-east-1
+    volumes:
+      - ./test/localstack-init.sh:/etc/localstack/init/ready.d/init.sh:ro
+
+  seed:
+    build:
+      context: .
+      dockerfile: test/seed.Dockerfile
+    # `up --exit-code-from` aborts when any container exits, so the seed
+    # migrates, marks itself ready, and idles until the stack is torn down
+    entrypoint: ['sh', '-c']
+    command:
+      - goose -dir /migrations postgres postgres://genos:genos@postgres:5432/bizmatedb up && touch /tmp/migrated && exec tail -f /dev/null
+    volumes:
+      - ./db/migrations:/migrations:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD-SHELL', 'test -f /tmp/migrated']
+      interval: 2s
+      timeout: 2s
+      retries: 30
+
+  backend:
+    build:
+      context: .
+      dockerfile: prod.Dockerfile
+    environment:
+      SERVER_MODE: production
+      PORT: '4000'
+      POSTGRES_URI: postgres://genos:genos@postgres:5432/bizmatedb
+      MONGO_URI: mongodb://genos:genos@mongo:27017/bizmatedb?ssl=false&authSource=admin
+      MONGO_DATABASE_NAME: bizmatedb
+      SESSION_SECRET: test-session-secret-0123456789abcdef
+      SEED_DEFAULT_PASSWORD: password123
+      FRONTEND_URL: https://bizmate.test
+      TRUSTED_PROXIES: 172.28.0.10
+      COOKIE_DOMAIN: ''
+      RATE_LIMIT_MAX: '100000'
+      AWS_REGION: us-east-1
+      AWS_ENDPOINT_URL: http://localstack:4566
+      AWS_ACCESS_KEY_ID: test
+      AWS_SECRET_ACCESS_KEY: test
+      MAILER_EMAIL: no-reply@bizmate.test
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mongo:
+        condition: service_healthy
+      seed:
+        condition: service_healthy
+      localstack:
+        condition: service_started
+
+  # The only entrypoint: https://bizmate.test, with Caddy's internal CA.
+  # The CA root lives in the caddy_data volume so the frontend can trust it.
+  caddy:
+    image: caddy:2-alpine
+    networks:
+      default:
+        ipv4_address: 172.28.0.10
+    volumes:
+      - ./test/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD-SHELL', '[ -f /data/caddy/pki/authorities/local/root.crt ]']
+      interval: 2s
+      timeout: 2s
+      retries: 30
+
+  frontend:
+    build:
+      context: ./web
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_BACKEND_API: https://bizmate.test/api
+    environment:
+      NODE_ENV: production
+      NEXT_PUBLIC_BACKEND_API: https://bizmate.test/api
+      # server-side (middleware) fetches go through Caddy, so trust its CA
+      NODE_EXTRA_CA_CERTS: /caddy-ca/caddy/pki/authorities/local/root.crt
+    extra_hosts:
+      - 'bizmate.test:172.28.0.10'
+    volumes:
+      - caddy_data:/caddy-ca:ro
+    # the CA is generated when Caddy first starts; wait for it before Node boots
+    command: ['sh', '-c', 'until [ -f "$$NODE_EXTRA_CA_CERTS" ]; do sleep 1; done; pnpm start']
+    depends_on:
+      caddy:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -qO- http://127.0.0.1:3000/ > /dev/null || exit 1']
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 30s
+
+  playwright:
+    build:
+      context: ./web
+      dockerfile: e2e.Dockerfile
+      args:
+        PLAYWRIGHT_VERSION: '1.65.2'
+    extra_hosts:
+      - 'bizmate.test:172.28.0.10'
+    environment:
+      CI: 'true'
+    depends_on:
+      caddy:
+        condition: service_healthy
+      frontend:
+        condition: service_healthy
