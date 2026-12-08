@@ -48,7 +48,7 @@ func checkAuth(ctx *fiber.Ctx) error {
 		}
 	}
 
-	token, err := utils.GenerateJWT(user.ID, user.Email, user.Avatar)
+	token, err := utils.GenerateJWT(user.ID, user.Email, user.Avatar, utils.GetUserTokenVersionFromCtx(ctx))
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
@@ -143,7 +143,7 @@ func credentialsLogin(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusUnauthorized, i18n.ToLocalString(ctx, "Invalid credentials"))
 	}
 
-	token, err := utils.GenerateJWT(user.ID, user.Email, user.Avatar)
+	token, err := utils.GenerateJWT(user.ID, user.Email, user.Avatar, user.TokenVersion)
 	if err != nil {
 		utils.LogError(
 			user_login,
@@ -258,7 +258,7 @@ func credentialsRegister(ctx *fiber.Ctx) error {
 
 	go addUserToCache(user)
 
-	token, err := utils.GenerateJWT(user.ID, newUser.Email, newUser.Avatar)
+	token, err := utils.GenerateJWT(user.ID, newUser.Email, newUser.Avatar, user.TokenVersion)
 	if err != nil {
 		go utils.LogError(
 			user_register,

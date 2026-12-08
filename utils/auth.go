@@ -1,6 +1,7 @@
 package utils
 
 import (
+	"context"
 	"strings"
 	"time"
 
@@ -29,9 +30,10 @@ func CheckCSRFForCookieAuth(ctx *fiber.Ctx) error {
 }
 
 type Claims struct {
-	Email  string `json:"email"`
-	UserID string `json:"userId"`
-	Avatar string `json:"avatar"`
+	Email        string `json:"email"`
+	UserID       string `json:"userId"`
+	Avatar       string `json:"avatar"`
+	TokenVersion int64  `json:"tokenVersion"`
 	jwt.RegisteredClaims
 }
 
@@ -43,16 +45,24 @@ func GetUserEmailFromCtx(ctx *fiber.Ctx) string {
 	return email.(string)
 }
 
+// GetUserTokenVersionFromCtx returns the session version validated by the auth
+// middleware, so re-issued tokens always carry the current version.
+func GetUserTokenVersionFromCtx(ctx *fiber.Ctx) int64 {
+	version, _ := ctx.Locals("tokenVersion").(int64)
+	return version
+}
+
 func GetUserAndWorkspaceIdsOrZero(ctx *fiber.Ctx) (userId uuid.UUID, workspaceId uuid.UUID) {
 	return getId("userId", ctx), getId("workspaceId", ctx)
 }
 
-func GenerateJWT(userId uuid.UUID, email string, avatar string) (string, error) {
+func GenerateJWT(userId uuid.UUID, email string, avatar string, tokenVersion int64) (string, error) {
 	expirationTime := time.Now().Add(24 * time.Hour)
 	claims := &Claims{
-		Email:  email,
-		Avatar: avatar,
-		UserID: userId.String(),
+		Email:        email,
+		Avatar:       avatar,
+		UserID:       userId.String(),
+		TokenVersion: tokenVersion,
 		RegisteredClaims: jwt.RegisteredClaims{
 			ExpiresAt: jwt.NewNumericDate(expirationTime),
 			IssuedAt:  jwt.NewNumericDate(time.Now()),
@@ -178,6 +188,30 @@ func setAuthLocals(
 	ctx.Locals("authorized", authorized)
 }
 
+// fetchUserTokenVersion is a var so unit tests can run without a database.
+var fetchUserTokenVersion = func(ctx context.Context, userID uuid.UUID) (int64, error) {
+	pgConn, err := GetPostgresDB()
+	if err != nil {
+		return 0, err
+	}
+	return repository.New(pgConn).GetUserTokenVersion(ctx, userID)
+}
+
+// tokenVersionMatches rejects sessions minted before a password change: the
+// stored version is bumped in the same update that changes the password.
+// Tokens without the claim decode as 0, so they die on the first bump.
+func tokenVersionMatches(ctx *fiber.Ctx, claims *Claims) bool {
+	userId, err := uuid.Parse(claims.UserID)
+	if err != nil || userId == uuid.Nil {
+		return false
+	}
+	version, err := fetchUserTokenVersion(ctx.Context(), userId)
+	if err != nil {
+		return false
+	}
+	return version == claims.TokenVersion
+}
+
 func getClaims(ctx *fiber.Ctx) *Claims {
 	token := ""
 	tokenFromCookie := ctx.Cookies("token", "")
@@ -195,6 +229,10 @@ func getClaims(ctx *fiber.Ctx) *Claims {
 	if err != nil {
 		return nil
 	}
+	if !tokenVersionMatches(ctx, claims) {
+		return nil
+	}
+	ctx.Locals("tokenVersion", claims.TokenVersion)
 	return claims
 }
 

@@ -100,6 +100,7 @@ type User struct {
 	Password     string             `json:"password"`
 	RefreshToken string             `json:"refresh_token"`
 	Locale       string             `json:"locale"`
+	TokenVersion int64              `json:"token_version"`
 }
 
 type UsersWorkspacesRelation struct {

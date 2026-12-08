@@ -5,7 +5,10 @@ select * from users where deleted = false and id = $1;
 select * from users where deleted = false and email = $1;
 
 -- name: UpdateUserPassword :execrows
-update users set password = $2 where deleted = false and id = $1 and password = sqlc.arg(old_password);
+update users set password = $2, token_version = token_version + 1 where deleted = false and id = $1 and password = sqlc.arg(old_password);
+
+-- name: GetUserTokenVersion :one
+select token_version from users where deleted = false and id = $1;
 
 -- name: UpdateUserLocale :exec
 update users set locale = $2 where deleted = false and id = $1;

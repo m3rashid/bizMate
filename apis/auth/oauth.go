@@ -104,7 +104,7 @@ func authCallback(ctx *fiber.Ctx) error {
 
 	go addUserToCache(dbUser)
 	updateUserLocale(ctx, queries, &dbUser)
-	jwtToken, err := utils.GenerateJWT(dbUser.ID, dbUser.Email, dbUser.Avatar)
+	jwtToken, err := utils.GenerateJWT(dbUser.ID, dbUser.Email, dbUser.Avatar, dbUser.TokenVersion)
 	if err != nil {
 		return ctx.Redirect(getRedirectUrl(false, "error=no_token"))
 	}

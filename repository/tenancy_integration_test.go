@@ -267,6 +267,18 @@ func TestTenantIsolation(t *testing.T) {
 		if updated != 1 {
 			t.Fatalf("exactly one of two concurrent resets must update the row, got %d", updated)
 		}
+
+		if version, err := queries.GetUserTokenVersion(ctx, userID); err != nil || version != 1 {
+			t.Fatalf("a successful password change must bump the session version, got %d, %v", version, err)
+		}
+		if rows, err := queries.UpdateUserPassword(ctx, UpdateUserPasswordParams{
+			ID: userID, Password: "rejected-hash", OldPassword: "old-hash",
+		}); err != nil || rows != 0 {
+			t.Fatalf("a stale old password must not update, got %d, %v", rows, err)
+		}
+		if version, err := queries.GetUserTokenVersion(ctx, userID); err != nil || version != 1 {
+			t.Fatalf("a rejected password change must not bump the session version, got %d, %v", version, err)
+		}
 	})
 
 	active, anonymous, multiple := true, true, false

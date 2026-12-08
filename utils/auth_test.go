@@ -1,12 +1,14 @@
 package utils
 
 import (
+	"context"
 	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/gofiber/fiber/v2"
+	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
 )
 
@@ -27,8 +29,19 @@ func setAuthTestEnv() {
 	}
 }
 
+// stubTokenVersion replaces the database lookup so the middleware can be tested
+// without Postgres; tests bump *version to simulate a password change.
+func stubTokenVersion(t *testing.T, version *int64) {
+	t.Helper()
+	original := fetchUserTokenVersion
+	fetchUserTokenVersion = func(context.Context, uuid.UUID) (int64, error) { return *version, nil }
+	t.Cleanup(func() { fetchUserTokenVersion = original })
+}
+
 func TestInvalidSessionExpiresTokenCookie(t *testing.T) {
 	setAuthTestEnv()
+	currentVersion := int64(0)
+	stubTokenVersion(t, &currentVersion)
 	app := authTestApp()
 
 	resp, err := app.Test(httptest.NewRequest(fiber.MethodGet, "/user", nil))
@@ -63,7 +76,7 @@ func TestInvalidSessionExpiresTokenCookie(t *testing.T) {
 		t.Fatalf("deletion expires %q is not in the past", expiresAt)
 	}
 
-	token, err := GenerateJWT(uuid.New(), "x@example.com", "")
+	token, err := GenerateJWT(uuid.New(), "x@example.com", "", currentVersion)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -78,5 +91,61 @@ func TestInvalidSessionExpiresTokenCookie(t *testing.T) {
 	}
 	if setCookie := resp.Header.Get("Set-Cookie"); strings.Contains(setCookie, "token") {
 		t.Fatalf("valid session must not expire the cookie, got %q", setCookie)
+	}
+}
+
+func TestSessionTokenDiesWhenTokenVersionIsBumped(t *testing.T) {
+	setAuthTestEnv()
+	currentVersion := int64(0)
+	stubTokenVersion(t, &currentVersion)
+	app := authTestApp()
+	userID := uuid.New()
+
+	status := func(token string) int {
+		t.Helper()
+		req := httptest.NewRequest(fiber.MethodGet, "/user", nil)
+		req.Header.Set("Cookie", "token=Bearer "+token)
+		resp, err := app.Test(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return resp.StatusCode
+	}
+
+	stolen, err := GenerateJWT(userID, "x@example.com", "", currentVersion)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := status(stolen); got != fiber.StatusOK {
+		t.Fatalf("token minted with the current version: got %d, want 200", got)
+	}
+
+	// a token from before this change has no version claim at all
+	legacy, err := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
+		"userId": userID.String(),
+		"exp":    time.Now().Add(time.Hour).Unix(),
+	}).SignedString([]byte(Env.SessionSecret))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := status(legacy); got != fiber.StatusOK {
+		t.Fatalf("legacy token without a version claim must count as version 0: got %d, want 200", got)
+	}
+
+	// a password reset bumps users.token_version; tokens without the claim
+	// decode as version 0, so pre-existing sessions die here too
+	currentVersion++
+	for name, token := range map[string]string{"versioned": stolen, "legacy": legacy} {
+		if got := status(token); got != fiber.StatusUnauthorized {
+			t.Fatalf("%s token from before the password change: got %d, want 401", name, got)
+		}
+	}
+
+	fresh, err := GenerateJWT(userID, "x@example.com", "", currentVersion)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := status(fresh); got != fiber.StatusOK {
+		t.Fatalf("token minted after the password change: got %d, want 200", got)
 	}
 }
