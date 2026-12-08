@@ -60,6 +60,12 @@ services:
     build:
       context: .
       dockerfile: test/seed.Dockerfile
+      # GHA layer cache, per service scope. Opt-in via GHA_CACHE (set in
+      # .github/workflows/e2e.yml) so local builds are unaffected.
+      cache_from:
+        - ${GHA_CACHE:+type=gha,scope=seed}
+      cache_to:
+        - ${GHA_CACHE:+type=gha,scope=seed,mode=max}
     # `up --exit-code-from` aborts when any container exits, so the seed
     # migrates, seeds, marks itself ready, and idles until the stack is torn down
     entrypoint: ['sh', '-c']
@@ -95,6 +101,10 @@ services:
     build:
       context: .
       dockerfile: prod.Dockerfile
+      cache_from:
+        - ${GHA_CACHE:+type=gha,scope=backend}
+      cache_to:
+        - ${GHA_CACHE:+type=gha,scope=backend,mode=max}
     environment:
       SERVER_MODE: production
       PORT: '4000'
@@ -148,6 +158,10 @@ services:
       dockerfile: Dockerfile
       args:
         NEXT_PUBLIC_BACKEND_API: https://bizmate.test/api
+      cache_from:
+        - ${GHA_CACHE:+type=gha,scope=frontend}
+      cache_to:
+        - ${GHA_CACHE:+type=gha,scope=frontend,mode=max}
     environment:
       NODE_ENV: production
       NEXT_PUBLIC_BACKEND_API: https://bizmate.test/api
@@ -177,6 +191,10 @@ services:
       dockerfile: e2e.Dockerfile
       args:
         PLAYWRIGHT_VERSION: '1.65.2'
+      cache_from:
+        - ${GHA_CACHE:+type=gha,scope=playwright}
+      cache_to:
+        - ${GHA_CACHE:+type=gha,scope=playwright,mode=max}
     extra_hosts:
       - 'bizmate.test:172.28.0.10'
     environment:
@@ -184,6 +202,9 @@ services:
       E2E_FIXTURES_PATH: /fixtures/fixtures.json
     volumes:
       - fixtures_data:/fixtures:ro
+      # reports land on the host so CI can upload them as artifacts
+      - ./web/playwright-report:/tests/playwright-report
+      - ./web/test-results:/tests/test-results
     depends_on:
       caddy:
         condition: service_healthy

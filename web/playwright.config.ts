@@ -10,7 +10,7 @@ export default defineConfig({
 	// three browser engines share one stack; a lost click under load is retried
 	retries: process.env.CI ? 1 : 0,
 	workers: process.env.PLAYWRIGHT_WORKERS ? Number(process.env.PLAYWRIGHT_WORKERS) : process.env.CI ? 4 : undefined,
-	reporter: 'list',
+	reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
 	timeout: 90_000,
 	// three browser engines share one backend and database: allow for slow renders
 	expect: { timeout: 30_000 },
