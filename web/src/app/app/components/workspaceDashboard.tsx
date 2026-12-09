@@ -40,14 +40,13 @@ export function WorkspaceDashboard(props: { workspaceId: string }) {
 					<div className='text-center text-4xl font-semibold'>{data.data.users}</div>
 				</DataCard>
 
-				<DataCard title={t('Activation')} description={t('Onboarding funnel: members, invites, forms and first response')}>
+				<DataCard title={t('Activation')} description={t('How your workspace is progressing')}>
 					<div className='flex items-center justify-between gap-4'>
 						<FunnelStep label={t('Members')} value={data.data.activation.members} />
 						<FunnelStep label={t('Pending invites')} value={data.data.activation.pendingInvites} />
 						<FunnelStep label={t('Forms')} value={data.data.activation.forms} />
 						<FunnelStep label={t('Responses')} value={data.data.activation.responses} />
 					</div>
-					<p className='mt-3 text-sm font-medium'>{data.data.activation.activated ? t('Activated: first response received') : t('Not activated yet: waiting for the first response')}</p>
 				</DataCard>
 			</div>
 		</div>
