@@ -11,7 +11,7 @@ import { SimpleTable } from '@/components/lib/simpleTable';
 import { SingleSelectInput } from '@/components/lib/singleSelectInput';
 import { usePermission } from '@/hooks/permission';
 import { PERMISSION_READ } from '@/utils/constants';
-import { useGetWorkspaceMembersQuery } from '@/api/workspaces/client';
+import { useGetWorkspaceMembersQuery, workspaceMemberOptions } from '@/api/workspaces/client';
 import ChartBarIcon from '@heroicons/react/24/outline/ChartBarIcon';
 import Link from 'next/link';
 import { FormEvent, useEffect, useState } from 'react';
@@ -135,7 +135,7 @@ export function FormResponsesTable(props: FormResponseTableProps) {
 					options={[
 						{ label: t('Anyone'), value: '' },
 						{ label: t('Unassigned'), value: 'unassigned' },
-						...(workspaceMembers?.data ?? []).map((user) => ({ label: user.name, value: user.id })),
+						...workspaceMemberOptions(workspaceMembers?.data ?? []),
 					]}
 				/>
 			</form>

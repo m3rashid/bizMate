@@ -9,7 +9,7 @@ import {
 	useGetSingleFormResponseQuery,
 	useUpdateFormResponseMutation,
 } from '@/api/forms/formResponses';
-import { useGetWorkspaceMembersQuery } from '@/api/workspaces/client';
+import { useGetWorkspaceMembersQuery, workspaceMemberOptions } from '@/api/workspaces/client';
 import { AlertDialog } from '@/components/lib/alertDialog';
 import { Button } from '@/components/lib/button';
 import { Drawer } from '@/components/lib/drawer';
@@ -167,7 +167,7 @@ export function FormResponseDetail(props: FormResponseDetailProps) {
 									onChange={(value) => updateResponse.mutate({ assignee_id: value })}
 									options={[
 										{ label: t('Unassigned'), value: '' },
-										...(workspaceMembers?.data ?? []).map((user) => ({ label: user.name, value: user.id })),
+										...workspaceMemberOptions(workspaceMembers?.data ?? []),
 									]}
 								/>
 							</section>
