@@ -84,6 +84,9 @@ export type Form = BaseModel &
 		primary_color: string;
 		thank_you_message: string;
 		redirect_url: string;
+		max_responses: number;
+		closes_at: string | null;
+		one_response_per_email: boolean;
 	};
 
 export type FormResponseNote = {

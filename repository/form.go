@@ -30,6 +30,9 @@ var inputProps = Props{
 	"required":        formBoolean,
 	"labelClassName":  formString,
 	"descriptionText": formString,
+	"minLength":       formNumber,
+	"maxLength":       formNumber,
+	"pattern":         formString,
 }
 
 var textareaInputProps = Props{
@@ -38,6 +41,18 @@ var textareaInputProps = Props{
 	"required":        formBoolean,
 	"labelClassName":  formString,
 	"descriptionText": formString,
+	"minLength":       formNumber,
+	"maxLength":       formNumber,
+	"pattern":         formString,
+}
+
+var dateInputProps = Props{
+	"name":            formString,
+	"label":           formString,
+	"required":        formBoolean,
+	"descriptionText": formString,
+	"minDate":         formString,
+	"maxDate":         formString,
 }
 
 var paragraphProps = Props{
@@ -108,6 +123,8 @@ var multiSelectInputProps = Props{
 	"required":        formBoolean,
 	"descriptionText": formString,
 	"options":         formStringArray,
+	"minSelections":   formNumber,
+	"maxSelections":   formNumber,
 }
 
 var numberInputProps = Props{
@@ -198,6 +215,7 @@ const (
 	SectionHeading    FormElementName = "sectionHeading"
 	Divider           FormElementName = "divider"
 	PageBreak         FormElementName = "pageBreak"
+	DateInput         FormElementName = "dateInput"
 )
 
 var ElementPropsMap = map[FormElementName]Props{
@@ -221,6 +239,7 @@ var ElementPropsMap = map[FormElementName]Props{
 	SectionHeading:    sectionHeadingProps,
 	Divider:           dividerProps,
 	PageBreak:         pageBreakProps,
+	DateInput:         dateInputProps,
 }
 
 type FormElementType struct {
@@ -232,7 +251,7 @@ type FormElementType struct {
 
 var inputElements = []FormElementName{
 	Input, TextareaInput, PhoneNumberInput, RichTextInput, TogglerInput, SingleSelectInput, RadioInput,
-	MultiSelectInput, NumberInput, RatingInput, FileUploadInput, HiddenInput,
+	MultiSelectInput, NumberInput, RatingInput, FileUploadInput, HiddenInput, DateInput,
 }
 
 func (elName FormElementName) IsFormInputElement() bool {

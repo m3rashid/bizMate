@@ -21,6 +21,8 @@ export type CreateFormOptions = {
 	primaryColor?: string;
 	thankYouMessage?: string;
 	redirectUrl?: string;
+	maxResponses?: number;
+	oneResponsePerEmail?: boolean;
 };
 
 // Creates a form through the API and gives it a body. Specs then drive the
@@ -42,6 +44,8 @@ export async function createForm(api: APIRequestContext, workspaceId: string, op
 			...(options.primaryColor ? { primary_color: options.primaryColor } : {}),
 			...(options.thankYouMessage ? { thank_you_message: options.thankYouMessage } : {}),
 			...(options.redirectUrl ? { redirect_url: options.redirectUrl } : {}),
+			...(options.maxResponses !== undefined ? { max_responses: options.maxResponses } : {}),
+			...(options.oneResponsePerEmail ? { one_response_per_email: options.oneResponsePerEmail } : {}),
 		},
 	});
 	expect(response.status(), `create form ${options.title}`).toBe(200);

@@ -8,6 +8,7 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 func createNewForm(ctx *fiber.Ctx) error {
@@ -34,6 +35,11 @@ func createNewForm(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Title")+i18n.ToLocalString(ctx, "is required"))
 	}
 	reqBody.Title = title
+
+	closesAt := pgtype.Timestamptz{}
+	if reqBody.ClosesAt != nil {
+		closesAt = pgtype.Timestamptz{Time: *reqBody.ClosesAt, Valid: true}
+	}
 
 	if validationErrors := repository.ValidateFormBodyMeta(i18n.LangFromCtx(ctx), reqBody.FormBody); len(validationErrors) > 0 {
 		jsonStr, err := json.Marshal(validationErrors)
@@ -71,6 +77,9 @@ func createNewForm(ctx *fiber.Ctx) error {
 		PrimaryColor:            reqBody.PrimaryColor,
 		ThankYouMessage:         reqBody.ThankYouMessage,
 		RedirectUrl:             reqBody.RedirectUrl,
+		MaxResponses:            reqBody.MaxResponses,
+		ClosesAt:                closesAt,
+		OneResponsePerEmail:     reqBody.OneResponsePerEmail,
 	}); err != nil {
 		go utils.LogError(
 			create_form,
@@ -213,6 +222,11 @@ func updateFormById(ctx *fiber.Ctx) error {
 	}
 	reqBody.Title = title
 
+	closesAt := pgtype.Timestamptz{}
+	if reqBody.ClosesAt != nil {
+		closesAt = pgtype.Timestamptz{Time: *reqBody.ClosesAt, Valid: true}
+	}
+
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
@@ -234,6 +248,9 @@ func updateFormById(ctx *fiber.Ctx) error {
 		PrimaryColor:            reqBody.PrimaryColor,
 		ThankYouMessage:         reqBody.ThankYouMessage,
 		RedirectUrl:             reqBody.RedirectUrl,
+		MaxResponses:            reqBody.MaxResponses,
+		ClosesAt:                closesAt,
+		OneResponsePerEmail:     reqBody.OneResponsePerEmail,
 	}); err != nil {
 		go utils.LogError(
 			update_form,

@@ -4,8 +4,10 @@ import (
 	"bizMate/apis/permissions"
 	"bizMate/repository"
 	"bizMate/utils"
+	"time"
 
 	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v2/middleware/limiter"
 )
 
 func Setup(initialRoute string, app *fiber.App) {
@@ -56,6 +58,15 @@ func Setup(initialRoute string, app *fiber.App) {
 	app.Post(
 		initialRoute+"/response/:formId/submit",
 		utils.CheckAuthMiddlewareButAllowUnauthorized,
+		// one bucket per form: a flood against a form cannot lock the whole API,
+		// and the global limiter still caps each client
+		limiter.New(limiter.Config{
+			Max:        60,
+			Expiration: time.Minute,
+			KeyGenerator: func(ctx *fiber.Ctx) string {
+				return "form-submit:" + ctx.Params("formId")
+			},
+		}),
 		submitFormResponse,
 	)
 

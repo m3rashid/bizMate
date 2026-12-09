@@ -108,6 +108,9 @@ export function FormView(props: FormViewProps) {
 			ref={formRef}
 			{...(props.type === 'fill' ? { onSubmit: props.onSubmitClick } : {})}
 		>
+			{props.type === 'fill' ? (
+				<input type='text' name='_hp' tabIndex={-1} autoComplete='off' aria-hidden='true' className='hidden' />
+			) : null}
 			{isMultiPage ? (
 				<div className='flex flex-col gap-1'>
 					<div className='h-2 w-full overflow-hidden rounded-full bg-gray-200'>

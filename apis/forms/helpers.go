@@ -2,6 +2,7 @@ package forms
 
 import (
 	"bizMate/repository"
+	"net/mail"
 	"strings"
 	"time"
 
@@ -38,6 +39,32 @@ func formFieldNames(formBody repository.FormBody) []string {
 	return names
 }
 
+// findResponseEmail returns the normalized email answer used for
+// one-response-per-email, from the field named email or an email-typed input.
+func findResponseEmail(formBody repository.FormBody, responses map[string]interface{}) string {
+	email := ""
+	var walk func(elements repository.FormBody)
+	walk = func(elements repository.FormBody) {
+		for _, element := range elements {
+			if email != "" {
+				return
+			}
+			name, _ := element.Props["name"].(string)
+			isEmailField := name == "email" || (element.Name == repository.Input && element.Props["type"] == "email")
+			if isEmailField {
+				if value, ok := responses[name].(string); ok {
+					if address, err := mail.ParseAddress(value); err == nil {
+						email = strings.ToLower(address.Address)
+					}
+				}
+			}
+			walk(element.Children)
+		}
+	}
+	walk(formBody)
+	return email
+}
+
 // parseResponseFilterTime accepts RFC3339 or YYYY-MM-DD; a date-only upper
 // bound covers the whole day instead of just midnight.
 func parseResponseFilterTime(raw string, isUpperBound bool) (*time.Time, error) {
@@ -58,18 +85,21 @@ func parseResponseFilterTime(raw string, isUpperBound bool) (*time.Time, error) 
 }
 
 type CreateFormReqBody struct {
-	Title                   string `json:"title" validate:"required,min=5,max=50"`
-	Description             string `json:"description" validate:"max=50"`
-	Active                  *bool  `json:"active"`
-	SendResponseEmail       *bool  `json:"send_response_email"`
-	AllowAnonymousResponses *bool  `json:"allow_anonymous_responses"`
-	SubmitText              string `json:"submit_text" validate:"min=5,max=50"`
-	CancelText              string `json:"cancel_text" validate:"min=5,max=50"`
-	AllowMultipleResponses  *bool  `json:"allow_multiple_responses"`
-	LogoUrl                 string `json:"logo_url" validate:"omitempty,url,max=500"`
-	PrimaryColor            string `json:"primary_color" validate:"max=20"`
-	ThankYouMessage         string `json:"thank_you_message" validate:"max=500"`
-	RedirectUrl             string `json:"redirect_url" validate:"omitempty,url,max=500"`
+	Title                   string     `json:"title" validate:"required,min=5,max=50"`
+	Description             string     `json:"description" validate:"max=50"`
+	Active                  *bool      `json:"active"`
+	SendResponseEmail       *bool      `json:"send_response_email"`
+	AllowAnonymousResponses *bool      `json:"allow_anonymous_responses"`
+	SubmitText              string     `json:"submit_text" validate:"min=5,max=50"`
+	CancelText              string     `json:"cancel_text" validate:"min=5,max=50"`
+	AllowMultipleResponses  *bool      `json:"allow_multiple_responses"`
+	LogoUrl                 string     `json:"logo_url" validate:"omitempty,url,max=500"`
+	PrimaryColor            string     `json:"primary_color" validate:"max=20"`
+	ThankYouMessage         string     `json:"thank_you_message" validate:"max=500"`
+	RedirectUrl             string     `json:"redirect_url" validate:"omitempty,url,max=500"`
+	MaxResponses            int32      `json:"max_responses" validate:"gte=0,lte=1000000"`
+	ClosesAt                *time.Time `json:"closes_at"`
+	OneResponsePerEmail     bool       `json:"one_response_per_email"`
 }
 
 // A new form must start with at least one element
@@ -91,6 +121,7 @@ type UpdateFormReqBody struct {
 
 type formResponseReqBody struct {
 	Responses map[string]interface{} `json:"response" validate:"required"`
+	Honeypot  string                 `json:"_hp"`
 }
 
 type FormBodyReqBody struct {

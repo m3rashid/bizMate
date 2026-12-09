@@ -164,7 +164,8 @@ export const DatePicker = (props: DatePickerProps) => {
 
 	return (
 		<div className='flex items-end gap-1'>
-			<Listbox name={props.name} value={state.selectedDate}>
+			<input type='hidden' name={props.name} value={state.selectedDate.toISOString()} />
+			<Listbox value={state.selectedDate}>
 				{({ open }) => (
 					<div className={props.className}>
 						{props.label ? (

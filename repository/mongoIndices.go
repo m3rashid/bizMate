@@ -34,6 +34,20 @@ func CreateMongoCollectionIndices(ctx context.Context, db *mongo.Database) error
 					{Key: "single_response_user_id", Value: bson.D{{Key: "$exists", Value: true}}},
 				}),
 		},
+		{
+			Keys: bson.D{
+				{Key: "form_id", Value: 1},
+				{Key: "workspace_id", Value: 1},
+				{Key: "single_response_email", Value: 1},
+			},
+			Options: options.Index().
+				SetName("one_response_per_email").
+				SetUnique(true).
+				SetPartialFilterExpression(bson.D{
+					{Key: "deleted", Value: false},
+					{Key: "single_response_email", Value: bson.D{{Key: "$exists", Value: true}}},
+				}),
+		},
 	})
 	if err != nil {
 		return err

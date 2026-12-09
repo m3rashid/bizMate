@@ -28,6 +28,7 @@ type FormResponse struct {
 	CreatedByID          string                 `json:"created_by_id" bson:"created_by_id"`
 	DeviceIp             *string                `json:"device_ip" bson:"device_ip"`
 	SingleResponseUserID *string                `json:"-" bson:"single_response_user_id,omitempty"`
+	SingleResponseEmail  *string                `json:"-" bson:"single_response_email,omitempty"`
 	Status               string                 `json:"status" bson:"status,omitempty"`
 	AssigneeID           *string                `json:"assignee_id" bson:"assignee_id,omitempty"`
 	Notes                []FormResponseNote     `json:"notes" bson:"notes,omitempty"`
@@ -40,6 +41,7 @@ type CreateFormResponseParams struct {
 	CreatedByID          uuid.UUID
 	DeviceIp             *string
 	SingleResponseUserID *string
+	SingleResponseEmail  *string
 	Response             map[string]interface{}
 }
 
@@ -58,6 +60,7 @@ func CreateFormResponse(
 		CreatedByID:          params.CreatedByID.String(),
 		DeviceIp:             params.DeviceIp,
 		SingleResponseUserID: params.SingleResponseUserID,
+		SingleResponseEmail:  params.SingleResponseEmail,
 		Response:             params.Response,
 	})
 	if err != nil {

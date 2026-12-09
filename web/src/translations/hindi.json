@@ -703,5 +703,8 @@
   "QR code": "QR कोड",
   "Embed this form": "इस फ़ॉर्म को एम्बेड करें",
   "Embed code copied": "एम्बेड कोड कॉपी हुआ",
-  "Copy embed code": "एम्बेड कोड कॉपी करें"
+  "Copy embed code": "एम्बेड कोड कॉपी करें",
+  "Maximum responses (0 = unlimited)": "अधिकतम उत्तर (0 = असीमित)",
+  "Closes at": "बंद होने की तिथि",
+  "One response per email": "प्रति ईमेल एक उत्तर"
 }

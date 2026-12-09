@@ -321,5 +321,20 @@
   "LogoUrl": "लोगो",
   "PrimaryColor": "प्राथमिक रंग",
   "ThankYouMessage": "धन्यवाद संदेश",
-  "RedirectUrl": "रीडायरेक्ट URL"
+  "RedirectUrl": "रीडायरेक्ट URL",
+  "This form is closed": "यह फ़ॉर्म बंद है",
+  "This form is no longer accepting responses": "यह फ़ॉर्म अब उत्तर नहीं ले रहा है",
+  "Invalid submission": "अमान्य सबमिशन",
+  "An email answer is required for this form": "इस फ़ॉर्म के लिए ईमेल उत्तर आवश्यक है",
+  "field \"{{.Name}}\" must be at least {{.Min}} characters": "फ़ील्ड \"{{.Name}}\" कम से कम {{.Min}} अक्षरों का होना चाहिए",
+  "field \"{{.Name}}\" must be at most {{.Max}} characters": "फ़ील्ड \"{{.Name}}\" अधिकतम {{.Max}} अक्षरों का होना चाहिए",
+  "field \"{{.Name}}\" does not match the expected format": "फ़ील्ड \"{{.Name}}\" अपेक्षित प्रारूप से मेल नहीं खाता",
+  "field \"{{.Name}}\" must be a valid date": "फ़ील्ड \"{{.Name}}\" एक मान्य तिथि होनी चाहिए",
+  "field \"{{.Name}}\" must be on or after {{.Min}}": "फ़ील्ड \"{{.Name}}\" {{.Min}} को या उसके बाद होना चाहिए",
+  "field \"{{.Name}}\" must be on or before {{.Max}}": "फ़ील्ड \"{{.Name}}\" {{.Max}} को या उससे पहले होना चाहिए",
+  "field \"{{.Name}}\" needs at least {{.Min}} selections": "फ़ील्ड \"{{.Name}}\" में कम से कम {{.Min}} चयन चाहिए",
+  "field \"{{.Name}}\" allows at most {{.Max}} selections": "फ़ील्ड \"{{.Name}}\" में अधिकतम {{.Max}} चयन अनुमत हैं",
+  "MaxResponses": "अधिकतम उत्तर",
+  "ClosesAt": "बंद होने की तिथि",
+  "OneResponsePerEmail": "प्रति ईमेल एक उत्तर"
 }

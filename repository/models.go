@@ -74,6 +74,9 @@ type Form struct {
 	PrimaryColor            string             `json:"primary_color"`
 	ThankYouMessage         string             `json:"thank_you_message"`
 	RedirectUrl             string             `json:"redirect_url"`
+	MaxResponses            int32              `json:"max_responses"`
+	ClosesAt                pgtype.Timestamptz `json:"closes_at"`
+	OneResponsePerEmail     bool               `json:"one_response_per_email"`
 }
 
 type Notification struct {

@@ -20,7 +20,7 @@ export type AddEditFormProps = {
 	form?: Form;
 };
 
-type EditFormBody = Array<[keyof Form, string | boolean, string, SupportedWidgetName, boolean?, Record<string, any>?]>;
+type EditFormBody = Array<[keyof Form, string | boolean | number, string, SupportedWidgetName, boolean?, Record<string, any>?]>;
 function editFormBody(form: EditFormBody, t: (key: string) => string) {
 	const formBody: FormElementInstance[] = [];
 	for (let i = 0; i < form.length; i++) {
@@ -64,6 +64,23 @@ function AddEditForm(props: AddEditFormProps) {
 			['primary_color', props.form?.primary_color || '', t('Primary color (hex, e.g. #4f46e5)'), 'input'],
 			['thank_you_message', props.form?.thank_you_message || '', t('Thank-you message'), 'textareaInput'],
 			['redirect_url', props.form?.redirect_url || '', t('Redirect after submit URL'), 'input'],
+			['max_responses', props.form?.max_responses || '', t('Maximum responses (0 = unlimited)'), 'input', false, { type: 'number', min: 0 }],
+			[
+				'closes_at',
+				props.form?.closes_at ? new Date(props.form.closes_at).toISOString().slice(0, 16) : '',
+				t('Closes at'),
+				'input',
+				false,
+				{ type: 'datetime-local' },
+			],
+			[
+				'one_response_per_email',
+				props.form?.one_response_per_email ? 'on' : 'off',
+				t('One response per email'),
+				'togglerInput',
+				false,
+				{ defaultChecked: props.form?.one_response_per_email },
+			],
 			[
 				'allow_anonymous_responses',
 				props.form?.allow_anonymous_responses ? 'on' : 'off',
@@ -112,6 +129,9 @@ function AddEditForm(props: AddEditFormProps) {
 		const form: Partial<Form> = {
 			...(props.form ? { ...props.form, id: props.form.id } : { form_body: getDefaultFormBody(t) }),
 			...formData,
+			max_responses: Number(formData.max_responses || 0),
+			closes_at: formData.closes_at ? new Date(formData.closes_at).toISOString() : null,
+			one_response_per_email: handleStringBoolean(formData.one_response_per_email),
 			allow_anonymous_responses: handleStringBoolean(formData.allow_anonymous_responses),
 			allow_multiple_responses: handleStringBoolean(formData.allow_multiple_responses),
 			active: handleStringBoolean(formData.active),

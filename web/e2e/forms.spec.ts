@@ -501,6 +501,78 @@ test.describe('public form experience', () => {
 	});
 });
 
+test.describe('validation and abuse control', () => {
+	test('@core enforces constraints, caps responses and blocks honeypot submissions', async ({ page, fixtures, apiAs }, testInfo) => {
+		const suffix = uniqueSuffix(testInfo);
+		const owner = await apiAs('owner');
+		const formId = await createForm(owner, fixtures.workspace.id, {
+			title: `E2E Limits ${suffix}`,
+			maxResponses: 1,
+			body: [
+				{ id: 'e2e-email', name: 'input', props: { name: 'email', label: 'Email', type: 'email' } },
+				{ id: 'e2e-code', name: 'input', props: { name: 'code', label: 'Code', minLength: 3, pattern: '^[A-Z]+$' } },
+				{ id: 'e2e-due', name: 'dateInput', props: { name: 'due', label: 'Due date' } },
+			],
+		});
+
+		try {
+			// backend constraints: the pattern mismatch is rejected even by a direct API call
+			const invalid = await owner.post(`/api/${fixtures.workspace.id}/forms/response/${formId}/submit`, {
+				data: { response: { code: 'abc' } },
+			});
+			expect(invalid.status()).toBe(400);
+
+			// the honeypot is rejected before anything is stored
+			const bot = await owner.post(`/api/${fixtures.workspace.id}/forms/response/${formId}/submit`, {
+				data: { response: { code: 'ABC' }, _hp: 'filled by a bot' },
+			});
+			expect(bot.status()).toBe(400);
+
+			// a real submission through the UI, including the date widget's value
+			await page.goto(`/app/${fixtures.workspace.id}/forms/${formId}`);
+			await page.getByLabel('Email').fill(`limits-${suffix}@example.com`);
+			await page.getByLabel('Code').fill('ABC');
+			await page.getByRole('button', { name: 'Send response' }).click();
+			await expect(page.getByText('Your response was recorded')).toBeVisible();
+
+			const responses = await (await owner.get(`/api/${fixtures.workspace.id}/forms/response/${formId}/all`)).json();
+			const answer = responses.data.docs[0].response;
+			expect(answer.code).toBe('ABC');
+			expect(typeof answer.due).toBe('string');
+			expect(Number.isNaN(new Date(answer.due).getTime())).toBe(false);
+
+			// the response cap closes the form
+			const capped = await owner.post(`/api/${fixtures.workspace.id}/forms/response/${formId}/submit`, {
+				data: { response: { code: 'ABC' } },
+			});
+			expect(capped.status()).toBe(410);
+		} finally {
+			await deleteForm(owner, fixtures.workspace.id, formId);
+		}
+	});
+
+	test('@core blocks a second response from the same email when enabled', async ({ fixtures, apiAs }, testInfo) => {
+		const suffix = uniqueSuffix(testInfo);
+		const owner = await apiAs('owner');
+		const formId = await createForm(owner, fixtures.workspace.id, {
+			title: `E2E Email Once ${suffix}`,
+			oneResponsePerEmail: true,
+			body: [{ id: 'e2e-email', name: 'input', props: { name: 'email', label: 'Email', type: 'email' } }],
+		});
+
+		try {
+			const submit = (data: Record<string, unknown>) =>
+				owner.post(`/api/${fixtures.workspace.id}/forms/response/${formId}/submit`, { data: { response: data } });
+
+			expect((await submit({ email: 'once@example.com' })).status()).toBe(201);
+			expect((await submit({ email: 'once@example.com' })).status()).toBe(409);
+			expect((await submit({})) .status()).toBe(400);
+		} finally {
+			await deleteForm(owner, fixtures.workspace.id, formId);
+		}
+	});
+});
+
 test.describe('response triage', () => {
 	test('@core triages a response: status, assignee and scheduling from a date answer', async ({ page, fixtures, apiAs }, testInfo) => {
 		const suffix = uniqueSuffix(testInfo);

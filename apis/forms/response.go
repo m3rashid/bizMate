@@ -44,6 +44,12 @@ func submitFormResponse(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
 
+	// a hidden field real people never see: only bots fill it
+	if reqBody.Honeypot != "" {
+		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid submission"))
+	}
+	delete(reqBody.Responses, "_hp")
+
 	deviceIp := utils.GetDeviceIP(ctx)
 
 	pgConn, err := utils.GetPostgresDB()
@@ -78,6 +84,10 @@ func submitFormResponse(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusTooEarly, i18n.ToLocalString(ctx, "Form is not active"))
 	}
 
+	if form.ClosesAt.Valid && time.Now().After(form.ClosesAt.Time) {
+		return fiber.NewError(fiber.StatusGone, i18n.ToLocalString(ctx, "This form is closed"))
+	}
+
 	if !*form.AllowAnonymousResponses && userId == uuid.Nil {
 		return fiber.NewError(fiber.StatusUnauthorized, i18n.ToLocalString(ctx, "Unauthorized"))
 	}
@@ -85,6 +95,21 @@ func submitFormResponse(ctx *fiber.Ctx) error {
 	mongoDb, err := utils.GetMongoDB()
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+
+	// shortcut: the cap is checked before insert, so two simultaneous
+	// submissions can both pass it by one; revisit with an atomic counter.
+	if form.MaxResponses > 0 {
+		existingResponses, err := repository.GetFormResponsesCount(ctx.Context(), mongoDb, repository.GetFormResponsesCountParams{
+			FormID:      form.ID,
+			WorkspaceID: form.WorkspaceID,
+		})
+		if err != nil {
+			return fiber.NewError(fiber.StatusInternalServerError)
+		}
+		if existingResponses >= int64(form.MaxResponses) {
+			return fiber.NewError(fiber.StatusGone, i18n.ToLocalString(ctx, "This form is no longer accepting responses"))
+		}
 	}
 
 	if validationErrors := validateFormResponses(i18n.LangFromCtx(ctx), form.FormBody, reqBody.Responses); len(validationErrors) > 0 {
@@ -108,12 +133,22 @@ func submitFormResponse(ctx *fiber.Ctx) error {
 		singleResponseUserID = &userID
 	}
 
+	var singleResponseEmail *string
+	if form.OneResponsePerEmail {
+		email := findResponseEmail(form.FormBody, reqBody.Responses)
+		if email == "" {
+			return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "An email answer is required for this form"))
+		}
+		singleResponseEmail = &email
+	}
+
 	formResponse := repository.CreateFormResponseParams{
 		FormID:               form.ID,
 		WorkspaceID:          form.WorkspaceID,
 		CreatedByID:          userId,
 		DeviceIp:             &deviceIp,
 		SingleResponseUserID: singleResponseUserID,
+		SingleResponseEmail:  singleResponseEmail,
 		Response:             reqBody.Responses,
 	}
 

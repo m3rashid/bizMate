@@ -14,6 +14,9 @@ export const inputProps: Props = {
 	type: [true, 'Type of the input field', ['text', 'color', 'email', 'number', 'password', 'tel', 'url']],
 	required: [false, 'It is required by the user to fill this field', 'boolean'],
 	descriptionText: [false, 'Describe more about this field', 'string'],
+	minLength: [false, 'Minimum number of characters', 'number'],
+	maxLength: [false, 'Maximum number of characters', 'number'],
+	pattern: [false, 'Regular expression the answer must match', 'string'],
 };
 
 export const textAreaInputProps: Props = {
@@ -21,6 +24,9 @@ export const textAreaInputProps: Props = {
 	label: [true, 'Label of this field', 'string'],
 	required: [false, 'It is required by the user to fill this field', 'boolean'],
 	descriptionText: [false, 'Describe more about this field', 'string'],
+	minLength: [false, 'Minimum number of characters', 'number'],
+	maxLength: [false, 'Maximum number of characters', 'number'],
+	pattern: [false, 'Regular expression the answer must match', 'string'],
 };
 
 export const selectInputProps: Props = {
@@ -46,6 +52,8 @@ export const dateInputProps: Props = {
 	label: [true, 'Label of this field', 'string'],
 	required: [false, 'It is required by the user to fill this field', 'boolean'],
 	descriptionText: [false, 'Describe more about this field', 'string'],
+	minDate: [false, 'Earliest accepted date (YYYY-MM-DD)', 'string'],
+	maxDate: [false, 'Latest accepted date (YYYY-MM-DD)', 'string'],
 };
 
 export const multiSelectInputProps: Props = {
@@ -55,6 +63,8 @@ export const multiSelectInputProps: Props = {
 	required: [false, 'It is required by the user to fill this field', 'boolean'],
 	descriptionText: [false, 'Describe more about this field', 'string'],
 	options: [false, 'Options for this select field', 'selectOptions'],
+	minSelections: [false, 'Minimum number of selected options', 'number'],
+	maxSelections: [false, 'Maximum number of selected options', 'number'],
 };
 
 export const numberInputProps: Props = {

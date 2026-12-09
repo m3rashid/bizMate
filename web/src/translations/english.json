@@ -703,5 +703,8 @@
   "QR code": "QR code",
   "Embed this form": "Embed this form",
   "Embed code copied": "Embed code copied",
-  "Copy embed code": "Copy embed code"
+  "Copy embed code": "Copy embed code",
+  "Maximum responses (0 = unlimited)": "Maximum responses (0 = unlimited)",
+  "Closes at": "Closes at",
+  "One response per email": "One response per email"
 }

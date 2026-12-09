@@ -5,6 +5,8 @@ import (
 	"bizMate/repository"
 	"fmt"
 	"math"
+	"regexp"
+	"time"
 )
 
 // collectFormElements flattens the form body (including children) into a map
@@ -155,6 +157,34 @@ func validateWidgetValue(lang, name string, value interface{}) string {
 	return validateScalarValue(lang, name, value)
 }
 
+// validateTextConstraints enforces the designer's length and pattern rules.
+func validateTextConstraints(lang, name string, element repository.FormElementType, text string) []string {
+	errorArr := []string{}
+	length := float64(len([]rune(text)))
+	if minLength, ok := numberProp(element.Props["minLength"]); ok && length < minLength {
+		errorArr = append(errorArr, i18n.ToLocalStringInLang(lang, "field \"{{.Name}}\" must be at least {{.Min}} characters", map[string]interface{}{"Name": name, "Min": minLength}))
+	}
+	if maxLength, ok := numberProp(element.Props["maxLength"]); ok && length > maxLength {
+		errorArr = append(errorArr, i18n.ToLocalStringInLang(lang, "field \"{{.Name}}\" must be at most {{.Max}} characters", map[string]interface{}{"Name": name, "Max": maxLength}))
+	}
+	if pattern, ok := element.Props["pattern"].(string); ok && pattern != "" {
+		// Go's regexp is RE2: a hostile pattern cannot backtrack forever
+		if compiled, err := regexp.Compile(pattern); err == nil && !compiled.MatchString(text) {
+			errorArr = append(errorArr, i18n.ToLocalStringInLang(lang, "field \"{{.Name}}\" does not match the expected format", map[string]interface{}{"Name": name}))
+		}
+	}
+	return errorArr
+}
+
+func parseFormDate(value string) (time.Time, error) {
+	for _, layout := range []string{time.RFC3339, "2006-01-02", "2006-01-02T15:04"} {
+		if parsed, err := time.Parse(layout, value); err == nil {
+			return parsed, nil
+		}
+	}
+	return time.Time{}, fmt.Errorf("invalid date %q", value)
+}
+
 // validateFormResponses checks a submission against the form definition:
 // unknown fields are rejected, required fields must be present and non-empty,
 // and values must match their element type (booleans for togglers, a valid
@@ -208,6 +238,12 @@ func validateFormResponses(lang string, formBody repository.FormBody, responses 
 					break
 				}
 			}
+			if minSelections, ok := numberProp(element.Props["minSelections"]); ok && float64(len(selected)) < minSelections {
+				validationErrors = append(validationErrors, i18n.ToLocalStringInLang(lang, "field \"{{.Name}}\" needs at least {{.Min}} selections", map[string]interface{}{"Name": name, "Min": minSelections}))
+			}
+			if maxSelections, ok := numberProp(element.Props["maxSelections"]); ok && float64(len(selected)) > maxSelections {
+				validationErrors = append(validationErrors, i18n.ToLocalStringInLang(lang, "field \"{{.Name}}\" allows at most {{.Max}} selections", map[string]interface{}{"Name": name, "Max": maxSelections}))
+			}
 		case repository.NumberInput:
 			number, isNumber := value.(float64)
 			if !isNumber {
@@ -241,12 +277,40 @@ func validateFormResponses(lang string, formBody repository.FormBody, responses 
 				validationErrors = append(validationErrors, i18n.ToLocalStringInLang(lang, "field \"{{.Name}}\" must be a string", map[string]interface{}{"Name": name}))
 			}
 		case repository.Input, repository.TextareaInput, repository.PhoneNumberInput, repository.RichTextInput:
-			if _, isString := value.(string); !isString {
+			text, isString := value.(string)
+			if !isString {
 				validationErrors = append(validationErrors, i18n.ToLocalStringInLang(lang, "field \"{{.Name}}\" must be a string", map[string]interface{}{"Name": name}))
 				continue
 			}
 			if err := validateScalarValue(lang, name, value); err != "" {
 				validationErrors = append(validationErrors, err)
+			}
+			if element.Name == repository.Input || element.Name == repository.TextareaInput {
+				validationErrors = append(validationErrors, validateTextConstraints(lang, name, element, text)...)
+			}
+		case repository.DateInput:
+			dateText, isString := value.(string)
+			if !isString {
+				validationErrors = append(validationErrors, i18n.ToLocalStringInLang(lang, "field \"{{.Name}}\" must be a string", map[string]interface{}{"Name": name}))
+				continue
+			}
+			if dateText == "" {
+				break
+			}
+			date, err := parseFormDate(dateText)
+			if err != nil {
+				validationErrors = append(validationErrors, i18n.ToLocalStringInLang(lang, "field \"{{.Name}}\" must be a valid date", map[string]interface{}{"Name": name}))
+				continue
+			}
+			if minText, ok := element.Props["minDate"].(string); ok && minText != "" {
+				if min, err := parseFormDate(minText); err == nil && date.Before(min) {
+					validationErrors = append(validationErrors, i18n.ToLocalStringInLang(lang, "field \"{{.Name}}\" must be on or after {{.Min}}", map[string]interface{}{"Name": name, "Min": minText}))
+				}
+			}
+			if maxText, ok := element.Props["maxDate"].(string); ok && maxText != "" {
+				if max, err := parseFormDate(maxText); err == nil && date.After(max) {
+					validationErrors = append(validationErrors, i18n.ToLocalStringInLang(lang, "field \"{{.Name}}\" must be on or before {{.Max}}", map[string]interface{}{"Name": name, "Max": maxText}))
+				}
 			}
 		default:
 			// widgets outside the backend element model (dateInput, selectListInput):
