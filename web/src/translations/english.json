@@ -803,5 +803,6 @@
   "Urgent": "Urgent",
   "Write a comment": "Write a comment",
   "Manage tasks and projects": "Manage tasks and projects",
-  "task": "task"
+  "task": "task",
+  "project": "project"
 }

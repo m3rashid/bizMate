@@ -16,6 +16,7 @@ export const permissionObjectTypes = [
 	'activity',
 	'calendar_event',
 	'task',
+	'project',
 ] as const;
 
 export const PERMISSION_NONE = 1;
