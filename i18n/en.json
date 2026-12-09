@@ -273,5 +273,7 @@
   "CurrentPassword": "Current Password",
   "SessionId": "Session",
   "Locale": "Locale",
-  "Avatar": "Avatar"
+  "Avatar": "Avatar",
+  "Invalid date, use RFC3339 or YYYY-MM-DD": "Invalid date, use RFC3339 or YYYY-MM-DD",
+  "Invalid log level": "Invalid log level"
 }

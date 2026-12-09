@@ -273,5 +273,7 @@
   "CurrentPassword": "वर्तमान पासवर्ड",
   "SessionId": "सत्र",
   "Locale": "भाषा",
-  "Avatar": "अवतार"
+  "Avatar": "अवतार",
+  "Invalid date, use RFC3339 or YYYY-MM-DD": "अमान्य तिथि, RFC3339 या YYYY-MM-DD का उपयोग करें",
+  "Invalid log level": "अमान्य लॉग स्तर"
 }

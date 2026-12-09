@@ -22,7 +22,7 @@ type activityFilterQuery struct {
 	To         string `query:"to"`
 }
 
-func parseActivityTime(raw string) (*time.Time, error) {
+func parseActivityTime(ctx *fiber.Ctx, raw string) (*time.Time, error) {
 	if raw == "" {
 		return nil, nil
 	}
@@ -31,7 +31,7 @@ func parseActivityTime(raw string) (*time.Time, error) {
 			return &parsed, nil
 		}
 	}
-	return nil, fiber.NewError(fiber.StatusBadRequest, "Invalid date, use RFC3339 or YYYY-MM-DD")
+	return nil, fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid date, use RFC3339 or YYYY-MM-DD"))
 }
 
 func parseActivityFilters(ctx *fiber.Ctx) (repository.ActivityFilters, error) {
@@ -44,16 +44,16 @@ func parseActivityFilters(ctx *fiber.Ctx) (repository.ActivityFilters, error) {
 	if query.LogLevel != nil {
 		level := repository.LogLevel(*query.LogLevel)
 		if level < repository.LogLevelInfo || level > repository.LogLevelError {
-			return repository.ActivityFilters{}, fiber.NewError(fiber.StatusBadRequest, "Invalid log level")
+			return repository.ActivityFilters{}, fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid log level"))
 		}
 		filters.LogLevel = &level
 	}
 
-	from, err := parseActivityTime(query.From)
+	from, err := parseActivityTime(ctx, query.From)
 	if err != nil {
 		return repository.ActivityFilters{}, err
 	}
-	to, err := parseActivityTime(query.To)
+	to, err := parseActivityTime(ctx, query.To)
 	if err != nil {
 		return repository.ActivityFilters{}, err
 	}
