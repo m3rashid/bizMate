@@ -1,6 +1,11 @@
 package activity
 
 import (
+	"bytes"
+	"encoding/csv"
+	"encoding/json"
+	"time"
+
 	"bizMate/i18n"
 	"bizMate/repository"
 	"bizMate/utils"
@@ -8,6 +13,58 @@ import (
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 )
+
+type activityFilterQuery struct {
+	UserEmail  string `query:"userEmail"`
+	ObjectType string `query:"objectType"`
+	LogLevel   *int   `query:"logLevel"`
+	From       string `query:"from"`
+	To         string `query:"to"`
+}
+
+func parseActivityTime(raw string) (*time.Time, error) {
+	if raw == "" {
+		return nil, nil
+	}
+	for _, layout := range []string{time.RFC3339, "2006-01-02"} {
+		if parsed, err := time.Parse(layout, raw); err == nil {
+			return &parsed, nil
+		}
+	}
+	return nil, fiber.NewError(fiber.StatusBadRequest, "Invalid date, use RFC3339 or YYYY-MM-DD")
+}
+
+func parseActivityFilters(ctx *fiber.Ctx) (repository.ActivityFilters, error) {
+	query := activityFilterQuery{}
+	if err := ctx.QueryParser(&query); err != nil {
+		return repository.ActivityFilters{}, fiber.NewError(fiber.StatusBadRequest)
+	}
+
+	filters := repository.ActivityFilters{UserEmail: query.UserEmail, ObjectType: query.ObjectType}
+	if query.LogLevel != nil {
+		level := repository.LogLevel(*query.LogLevel)
+		if level < repository.LogLevelInfo || level > repository.LogLevelError {
+			return repository.ActivityFilters{}, fiber.NewError(fiber.StatusBadRequest, "Invalid log level")
+		}
+		filters.LogLevel = &level
+	}
+
+	from, err := parseActivityTime(query.From)
+	if err != nil {
+		return repository.ActivityFilters{}, err
+	}
+	to, err := parseActivityTime(query.To)
+	if err != nil {
+		return repository.ActivityFilters{}, err
+	}
+	if to != nil && query.To == to.Format("2006-01-02") {
+		endOfDay := to.Add(24*time.Hour - time.Nanosecond)
+		to = &endOfDay
+	}
+	filters.From = from
+	filters.To = to
+	return filters, nil
+}
 
 func paginateWorkspaceActivity(ctx *fiber.Ctx) error {
 	_, workspaceid := utils.GetUserAndWorkspaceIdsOrZero(ctx)
@@ -18,6 +75,11 @@ func paginateWorkspaceActivity(ctx *fiber.Ctx) error {
 	paginationRes := utils.PaginationResponse[repository.Log]{}
 	if err := paginationRes.ParseQuery(ctx, 50); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Incorrect Parameters"))
+	}
+
+	filters, err := parseActivityFilters(ctx)
+	if err != nil {
+		return err
 	}
 
 	mongoConn, err := utils.GetMongoDB()
@@ -31,6 +93,7 @@ func paginateWorkspaceActivity(ctx *fiber.Ctx) error {
 			Limit:       int64(paginationRes.Limit),
 			Offset:      int64(paginationRes.CurrentPage-1) * int64(paginationRes.Limit),
 			WorkspaceID: workspaceid,
+			Filters:     filters,
 		},
 	)
 	if err != nil {
@@ -38,7 +101,7 @@ func paginateWorkspaceActivity(ctx *fiber.Ctx) error {
 	}
 
 	paginationRes.Docs = logs
-	logsCount, err := repository.GetWorkspaceActivityCount(ctx.Context(), mongoConn, workspaceid)
+	logsCount, err := repository.GetWorkspaceActivityCount(ctx.Context(), mongoConn, workspaceid, filters)
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
@@ -97,4 +160,56 @@ func paginateSingleUserActivity(ctx *fiber.Ctx) error {
 	return ctx.Status(fiber.StatusOK).JSON(
 		utils.SendResponse(paginationRes, i18n.ToLocalString(ctx, "User activity fetched successfully")),
 	)
+}
+
+func logLevelName(level repository.LogLevel) string {
+	switch level {
+	case repository.LogLevelWarning:
+		return "warning"
+	case repository.LogLevelError:
+		return "error"
+	default:
+		return "info"
+	}
+}
+
+func exportWorkspaceActivity(ctx *fiber.Ctx) error {
+	_, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+	if workspaceId == uuid.Nil {
+		return fiber.NewError(fiber.StatusBadRequest)
+	}
+
+	filters, err := parseActivityFilters(ctx)
+	if err != nil {
+		return err
+	}
+
+	mongoConn, err := utils.GetMongoDB()
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	logs, err := repository.ExportWorkspaceActivity(ctx.Context(), mongoConn, workspaceId, filters, 10000)
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+
+	buffer := &bytes.Buffer{}
+	writer := csv.NewWriter(buffer)
+	_ = writer.Write([]string{"time", "user", "level", "objectType", "code", "data"})
+	for _, log := range logs {
+		data, _ := json.Marshal(log.Data)
+		_ = writer.Write([]string{
+			log.Time.Format(time.RFC3339),
+			log.UserEmail,
+			logLevelName(log.LogLevel),
+			log.ObjectType,
+			log.Code,
+			string(data),
+		})
+	}
+	writer.Flush()
+
+	ctx.Set(fiber.HeaderContentType, "text/csv; charset=utf-8")
+	ctx.Set(fiber.HeaderContentDisposition, `attachment; filename="activity.csv"`)
+	return ctx.Send(buffer.Bytes())
 }

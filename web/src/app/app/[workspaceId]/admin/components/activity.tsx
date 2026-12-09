@@ -1,70 +1,161 @@
 'use client';
 
-import { queryKeys } from '@/api/queryKeys';
+import { ActivityFilters, activityQueryString, useGetWorkspaceActivityQuery } from '@/api/activity';
+import { baseUrl } from '@/api/config';
+import { Button } from '@/components/lib/button';
+import { Chip } from '@/components/lib/chip';
+import { Input } from '@/components/lib/input';
+import { PingLoader } from '@/components/lib/loaders';
 import { UnAuthorizedPage } from '@/components/lib/notFound';
-import { Table, TableColumn } from '@/components/lib/table';
-import { Tooltip } from '@/components/lib/tooltip';
+import { Pagination } from '@/components/lib/pagination';
+import { SingleSelectInput } from '@/components/lib/singleSelectInput';
 import { usePermission } from '@/hooks/permission';
-import { PERMISSION_READ } from '@/utils/constants';
-import { cn } from '@/utils/helpers';
+import { activityDetail, activityTarget, humanizeActivityCode } from '@/utils/activity';
+import { PERMISSION_READ, permissionObjectTypes } from '@/utils/constants';
 import { Activity } from '@/utils/types';
 import { format } from 'date-fns';
+import { Link } from 'next-view-transitions';
+import { FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+
+const levelStyles = ['bg-cyan-500', 'bg-orange-500', 'bg-red-500'];
+const levelNames = ['Info', 'Warning', 'Error'];
 
 export function ActivityTab(props: { workspaceId: string }) {
 	const { t } = useTranslation();
 	const { hasPermission } = usePermission();
-
-	const colulmns: TableColumn<Activity>[] = [
-		{
-			dataKey: 'logLevel',
-			title: t('Level'),
-			render: ({ row }) => (
-				<Tooltip position='right' label={t(row.logLevel === 0 ? 'Info' : row.logLevel === 1 ? 'Warning' : 'Error')}>
-					<div className={cn('m-2 h-4 w-4 rounded-full', row.logLevel === 0 ? 'bg-cyan-500' : row.logLevel === 1 ? 'bg-orange-500' : 'bg-red-500')} />
-				</Tooltip>
-			),
-		},
-		{
-			dataKey: 'time',
-			title: t('Time'),
-			render: ({ row }) => format(new Date(row.time), 'dd MMM, yyyy - hh:mm aa'),
-		},
-		{ dataKey: 'userEmail', title: t('User') },
-		{ dataKey: 'objectType', title: t('Object Type') },
-		{ dataKey: 'code', title: t('Code') },
-		{
-			dataKey: 'data',
-			title: t('Data'),
-			render: ({ row }) =>
-				row.data ? (
-					<table className='border-spacing-x-8'>
-						<tbody>
-							{Object.entries(row.data).map(([key, value]) => (
-								<tr key={key}>
-									<td className='pr-1 font-semibold'>{key}</td>
-									<td className='pl-1'>{value}</td>
-								</tr>
-							))}
-						</tbody>
-					</table>
-				) : (
-					'-'
-				),
-		},
-	];
+	const [filters, setFilters] = useState<ActivityFilters>({});
+	const [page, setPage] = useState(1);
+	const { data, isPending, isFetching } = useGetWorkspaceActivityQuery(props.workspaceId, page, 15, filters);
 
 	if (!hasPermission('activity', PERMISSION_READ)) return <UnAuthorizedPage />;
+
+	function applyFilters(e: FormEvent<HTMLFormElement>) {
+		e.preventDefault();
+		const formData = Object.fromEntries(new FormData(e.currentTarget).entries()) as Record<string, string>;
+		setFilters({
+			userEmail: formData.userEmail,
+			objectType: formData.objectType,
+			logLevel: formData.logLevel,
+			from: formData.from,
+			to: formData.to,
+		});
+		setPage(1);
+	}
+
+	const pagination = data?.data;
+
 	return (
-		<Table<Activity>
-			title={t('Workspace Activity')}
-			description={t('All the activities in the workspace')}
-			defaultEmptyStateName='activity'
-			pageSize={15}
-			columns={colulmns}
-			paginateUrl={`/${props.workspaceId}/activity/all`}
-			queryKeys={[queryKeys.workspaceActivity]}
-			workspaceId={props.workspaceId}
-		/>
+		<div className='flex flex-col gap-4'>
+			<div className='flex flex-wrap items-center justify-between gap-2'>
+				<div>
+					<h1 className='text-2xl font-semibold leading-6 text-gray-900'>{t('Workspace Activity')}</h1>
+					<p className='mt-2 text-sm text-gray-700'>{t('Who changed what and when, across the workspace')}</p>
+				</div>
+				<a
+					href={`${baseUrl}/${props.workspaceId}/activity/export?${activityQueryString(filters)}`}
+					className='inline-flex items-center justify-center rounded-md bg-success px-3 py-1.5 text-sm font-semibold text-white shadow-sm hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-success'
+				>
+					{t('Export')}
+				</a>
+			</div>
+
+			<form onSubmit={applyFilters} className='grid grid-cols-1 items-end gap-3 rounded-lg p-3 ring-2 ring-gray-100 sm:grid-cols-2 lg:grid-cols-6'>
+				<Input name='userEmail' label={t('User email')} placeholder='user@example.com' />
+				<SingleSelectInput
+					name='objectType'
+					label={t('Object type')}
+					options={[{ label: t('All object types'), value: '' }, ...permissionObjectTypes.map((value) => ({ label: t(value), value }))]}
+				/>
+				<SingleSelectInput
+					name='logLevel'
+					label={t('Level')}
+					options={[
+						{ label: t('All levels'), value: '' },
+						{ label: t('Info'), value: '0' },
+						{ label: t('Warning'), value: '1' },
+						{ label: t('Error'), value: '2' },
+					]}
+				/>
+				<Input name='from' type='date' label={t('From')} />
+				<Input name='to' type='date' label={t('To')} />
+				<Button type='submit' label={t('Apply filters')} />
+			</form>
+
+			{isPending || isFetching ? (
+				<div className='flex h-72 items-center justify-center'>
+					<PingLoader className='h-12 w-12 border-8' />
+				</div>
+			) : !pagination || pagination.docs.length === 0 ? (
+				<div className='flex h-72 flex-col items-center justify-center gap-4 rounded-md border-2 border-gray-200'>
+					<h3 className='text-lg font-semibold text-gray-800'>{t('No activity found')}</h3>
+					<p className='text-sm text-gray-500'>{t('Try clearing the filters')}</p>
+				</div>
+			) : (
+				<div className='overflow-x-auto'>
+					<table className='w-full'>
+						<thead>
+							<tr className='bg-pageBg'>
+								{['Time', 'User', 'Action', 'Target', 'Level'].map((column) => (
+									<th key={column} scope='col' className='p-3 text-left text-sm font-semibold'>
+										{t(column)}
+									</th>
+								))}
+							</tr>
+						</thead>
+						<tbody>
+							{pagination.docs.map((activity: Activity) => {
+								const target = activityTarget(activity, props.workspaceId);
+								const detail = activityDetail(activity);
+								return (
+									<tr key={activity.id} className='border-t border-borderColor align-top'>
+										<td className='whitespace-nowrap px-3 py-2 text-sm'>{format(new Date(activity.time), 'dd MMM, yyyy - hh:mm aa')}</td>
+										<td className='whitespace-nowrap px-3 py-2 text-sm'>{activity.userEmail || '-'}</td>
+										<td className='px-3 py-2 text-sm'>
+											<div className='font-medium'>{humanizeActivityCode(activity.code)}</div>
+											{detail ? <div className='text-xs text-disabled'>{detail}</div> : null}
+											{activity.data ? (
+												<details className='mt-1 text-xs text-disabled'>
+													<summary className='cursor-pointer'>{t('Details')}</summary>
+													<pre className='mt-1 max-w-md overflow-x-auto rounded bg-gray-50 p-2'>{JSON.stringify(activity.data, null, 2)}</pre>
+												</details>
+											) : null}
+										</td>
+										<td className='whitespace-nowrap px-3 py-2 text-sm'>
+											{target ? (
+												<Link href={target.href} className='text-primary hover:text-danger'>
+													{t(target.label)}
+												</Link>
+											) : (
+												'-'
+											)}
+										</td>
+										<td className='whitespace-nowrap px-3 py-2 text-sm'>
+											<Chip size='small' className='inline-flex items-center gap-1'>
+												<span className={`h-2 w-2 rounded-full ${levelStyles[activity.logLevel] ?? 'bg-gray-400'}`} />
+												{t(levelNames[activity.logLevel] ?? 'Info')}
+											</Chip>
+										</td>
+									</tr>
+								);
+							})}
+						</tbody>
+					</table>
+
+					<Pagination
+						{...{
+							count: pagination.count,
+							hasNextPage: pagination.hasNextPage,
+							hasPreviousPage: pagination.hasPreviousPage,
+							limit: pagination.limit,
+							page: pagination.page,
+							totalDocs: pagination.totalDocs,
+							onNextClick: () => setPage((prev) => prev + 1),
+							onPreviousClick: () => setPage((prev) => Math.max(prev - 1, 1)),
+						}}
+					/>
+				</div>
+			)}
+		</div>
 	);
 }

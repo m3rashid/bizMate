@@ -22,7 +22,7 @@ test.describe('workspace activity', () => {
 
 		await expect(page.getByRole('heading', { name: 'Workspace Activity', exact: true })).toBeVisible();
 		await expect(page.getByRole('columnheader', { name: 'User', exact: true })).toBeVisible();
-		await expect(page.getByRole('columnheader', { name: 'Code', exact: true })).toBeVisible();
+		await expect(page.getByRole('columnheader', { name: 'Action', exact: true })).toBeVisible();
 
 		const next = page.getByRole('button', { name: 'Next' });
 		await expect(async () => {
