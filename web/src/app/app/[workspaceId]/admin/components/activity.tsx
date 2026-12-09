@@ -124,7 +124,7 @@ export function ActivityTab(props: { workspaceId: string }) {
 											<td className='whitespace-nowrap px-3 py-2 text-sm'>{format(new Date(activity.time), 'dd MMM, yyyy - hh:mm aa')}</td>
 											<td className='whitespace-nowrap px-3 py-2 text-sm'>{activity.userEmail || '-'}</td>
 											<td className='px-3 py-2 text-sm'>
-												<div className='font-medium'>{humanizeActivityCode(activity.code)}</div>
+												<div className='font-medium'>{t(humanizeActivityCode(activity.code))}</div>
 												{detail ? <div className='text-xs text-disabled'>{detail}</div> : null}
 												{activity.data ? (
 													<button
