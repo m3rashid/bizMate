@@ -1,5 +1,13 @@
 import { FormElementType } from '@/components/apps/forms/renderer/types';
-import { answerMatches, groupIntoPages, isElementRequired, isElementVisible, nextPageIndex, previousPageIndex } from './logic';
+import {
+	answerMatches,
+	groupIntoPages,
+	isElementRequired,
+	isElementVisible,
+	nextPageIndex,
+	previousPageIndex,
+	validateFormBody,
+} from './logic';
 import { describe, expect, it } from 'vitest';
 
 function element(name: string, props: Record<string, unknown>): FormElementType {
@@ -70,5 +78,15 @@ describe('conditional form logic', () => {
 	it('never lands on an empty trailing page', () => {
 		const pages = groupIntoPages([element('input', { name: 'a' }), element('pageBreak', {})], {});
 		expect(nextPageIndex(pages, 0, {})).toBe(0);
+	});
+
+	it('validates the designer body before saving', () => {
+		const t = (key: string) => key;
+		expect(validateFormBody([element('input', { name: 'a' })], t)).toBeNull();
+		expect(validateFormBody([element('input', { name: 'a' }), element('input', { name: 'a' })], t)).toContain('unique');
+		expect(validateFormBody([element('input', { label: 'x' })], t)).toBe('Every input needs a name');
+		expect(validateFormBody([element('singleSelectInput', { name: 's', options: [] })], t)).toContain('option');
+		expect(validateFormBody([element('input', { name: 'a', showIfField: 'missing' })], t)).toContain('condition');
+		expect(validateFormBody([element('input', { name: 'a' }), element('pageBreak', { jumpIfField: 'missing' })], t)).toContain('page jump');
 	});
 });

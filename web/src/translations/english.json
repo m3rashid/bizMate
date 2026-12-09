@@ -742,5 +742,16 @@
   "Customer intake": "Customer intake",
   "Qualify a new customer request.": "Qualify a new customer request.",
   "Event registration": "Event registration",
-  "Sign people up for an event.": "Sign people up for an event."
+  "Sign people up for an event.": "Sign people up for an event.",
+  "Undo": "Undo",
+  "Redo": "Redo",
+  "Duplicate element": "Duplicate element",
+  "Restored the unsaved draft": "Restored the unsaved draft",
+  "Field names must be unique: {{name}}": "Field names must be unique: {{name}}",
+  "Every input needs a name": "Every input needs a name",
+  "{{label}} needs at least one option": "{{label}} needs at least one option",
+  "A condition references a field that no longer exists": "A condition references a field that no longer exists",
+  "A page jump references a field that no longer exists": "A page jump references a field that no longer exists",
+  "Duplicate": "Duplicate",
+  "Remove element": "Remove element"
 }

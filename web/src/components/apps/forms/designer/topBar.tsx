@@ -1,6 +1,7 @@
 'use client';
 
 import { useUpdateFormBodyMutation } from '@/api/forms/client';
+import { validateFormBody } from '@/components/apps/forms/designer/logic';
 import { FormElementType } from '@/components/apps/forms/renderer/types';
 import { Button } from '@/components/lib/button';
 import { Tooltip } from '@/components/lib/tooltip';
@@ -10,6 +11,7 @@ import { PERMISSION_UPDATE } from '@/utils/constants';
 import { StringBoolean } from '@/utils/types';
 import InformationCircleIcon from '@heroicons/react/24/outline/InformationCircleIcon';
 import { useRouter } from 'next/navigation';
+import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 
@@ -22,11 +24,25 @@ export function FormDesignerTopBar(props: FormDesignerTopBarProps) {
 	const router = useRouter();
 	const { t } = useTranslation();
 	const { hasPermission } = usePermission();
-	const { viewType, changeViewType, formBody } = useFormDesigner();
+	const { viewType, changeViewType, formBody, undo, redo, canUndo, canRedo } = useFormDesigner();
 
 	const { isPending, mutate: saveForm } = useUpdateFormBodyMutation(props.workspaceId, props.formId, {
-		onSuccess: () => router.push(`/app/${props.workspaceId}/forms/${props.formId}/preview?page=1`),
+		onSuccess: () => {
+			window.localStorage.removeItem(`bizmate-form-designer-${props.formId}`);
+			router.push(`/app/${props.workspaceId}/forms/${props.formId}/preview?page=1`);
+		},
 	});
+
+	useEffect(() => {
+		function onKeyDown(e: KeyboardEvent) {
+			if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== 'z') return;
+			e.preventDefault();
+			if (e.shiftKey) redo();
+			else undo();
+		}
+		window.addEventListener('keydown', onKeyDown);
+		return () => window.removeEventListener('keydown', onKeyDown);
+	}, [undo, redo]);
 
 	function handleSaveForm() {
 		if (!hasPermission('form', PERMISSION_UPDATE)) {
@@ -39,6 +55,12 @@ export function FormDesignerTopBar(props: FormDesignerTopBarProps) {
 			return;
 		}
 
+		const problem = validateFormBody(formBody, t);
+		if (problem) {
+			toast.error(problem);
+			return;
+		}
+
 		const checkCondition = (val?: StringBoolean | undefined) => (val && val === 'on' ? true : false);
 		const form_body: FormElementType[] = formBody.map((el) => ({
 			...el,
@@ -48,14 +70,27 @@ export function FormDesignerTopBar(props: FormDesignerTopBarProps) {
 	}
 
 	return (
-		<div className='mb-2 flex w-full items-center justify-between rounded-md border border-gray-200 bg-gray-100 px-3 py-2 shadow-sm'>
-			<Button
-				size='small'
-				variant='simple'
-				disabled={isPending}
-				onClick={() => changeViewType()}
-				label={t(viewType === 'build' ? 'Show Preview' : 'Designer View')}
-			/>
+		<div className='mb-2 flex w-full flex-wrap items-center justify-between gap-2 rounded-md border border-gray-200 bg-gray-100 px-3 py-2 shadow-sm'>
+			<div className='flex items-center gap-2'>
+				<Button
+					size='small'
+					variant='simple'
+					disabled={isPending}
+					onClick={() => changeViewType()}
+					label={t(viewType === 'build' ? 'Show Preview' : 'Designer View')}
+				/>
+
+				<Tooltip label={t('Undo')}>
+					<Button size='small' variant='simple' aria-label={t('Undo')} disabled={!canUndo} onClick={undo}>
+						↶
+					</Button>
+				</Tooltip>
+				<Tooltip label={t('Redo')}>
+					<Button size='small' variant='simple' aria-label={t('Redo')} disabled={!canRedo} onClick={redo}>
+						↷
+					</Button>
+				</Tooltip>
+			</div>
 
 			<div className='flex items-center gap-4'>
 				<Button

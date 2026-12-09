@@ -95,6 +95,50 @@ export function prefillProps(element: FormElementType, initial: unknown): Record
 	return { defaultValue: initial };
 }
 
+// elements that carry no answer and therefore need no name
+const layoutElements = new Set(['text', 'sectionHeading', 'divider', 'pageBreak', 'image', 'link', 'code', 'paragraph']);
+
+// validateFormBody catches the mistakes that would otherwise only surface as
+// a backend error after a save round-trip.
+export function validateFormBody(formBody: FormElementType[], t: (key: string, options?: Record<string, unknown>) => string): string | null {
+	const elements = flattenFormBody(formBody);
+	const counts = new Map<string, number>();
+	for (const element of elements) {
+		const name = element.props?.name as string | undefined;
+		if (name) counts.set(name, (counts.get(name) ?? 0) + 1);
+	}
+
+	for (const [name, count] of counts) {
+		if (count > 1) return t('Field names must be unique: {{name}}', { name });
+	}
+
+	for (const element of elements) {
+		if (layoutElements.has(element.name)) continue;
+		const name = element.props?.name as string | undefined;
+		if (!name) return t('Every input needs a name');
+
+		if (['singleSelectInput', 'radioInput', 'multiSelectInput'].includes(element.name)) {
+			const options = element.props?.options;
+			if (!Array.isArray(options) || options.length === 0) {
+				return t('{{label}} needs at least one option', { label: (element.props?.label as string) || name });
+			}
+		}
+
+		for (const key of ['showIfField', 'requiredIfField']) {
+			const field = element.props?.[key] as string | undefined;
+			if (field && !counts.has(field)) return t('A condition references a field that no longer exists');
+		}
+	}
+
+	for (const element of elements) {
+		if (element.name !== 'pageBreak') continue;
+		const field = element.props?.jumpIfField as string | undefined;
+		if (field && !counts.has(field)) return t('A page jump references a field that no longer exists');
+	}
+
+	return null;
+}
+
 // readAnswers normalizes the form's raw FormData into comparable answers.
 export function readAnswers(form: HTMLFormElement, formBody: FormElementType[]): FormAnswers {
 	const answers = Object.fromEntries(new FormData(form).entries()) as FormAnswers;

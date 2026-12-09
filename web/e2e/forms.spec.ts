@@ -717,6 +717,44 @@ test.describe('form templates', () => {
 	});
 });
 
+test.describe('form designer UX', () => {
+	test('@core duplicates an element, undoes/redoes and restores the autosaved draft', async ({ page, fixtures, apiAs }, testInfo) => {
+		const suffix = uniqueSuffix(testInfo);
+		const owner = await apiAs('owner');
+		const formId = await createForm(owner, fixtures.workspace.id, {
+			title: `E2E Designer UX ${suffix}`,
+			body: [{ id: 'e2e-name', name: 'input', props: { name: 'fullName', label: 'Full name' } }],
+		});
+
+		try {
+			await page.goto(`/app/${fixtures.workspace.id}/forms/${formId}/designer`);
+			const fields = page.locator('input[name="fullName"]');
+			await expect(fields).toHaveCount(1);
+
+			// selecting the element exposes the sidebar actions
+			await fields.first().click();
+			await page.getByRole('button', { name: 'Duplicate', exact: true }).click();
+			await expect(fields).toHaveCount(2);
+
+			await page.getByRole('button', { name: 'Undo' }).click();
+			await expect(fields).toHaveCount(1);
+
+			await page.getByRole('button', { name: 'Redo' }).click();
+			await expect(fields).toHaveCount(2);
+
+			// the autosaved draft survives a reload
+			await expect
+				.poll(() => page.evaluate((key) => window.localStorage.getItem(key), `bizmate-form-designer-${formId}`))
+				.toBeTruthy();
+			await page.reload();
+			await expect(page.getByText('Restored the unsaved draft')).toBeVisible();
+			await expect(page.locator('input[name="fullName"]')).toHaveCount(2);
+		} finally {
+			await deleteForm(owner, fixtures.workspace.id, formId);
+		}
+	});
+});
+
 test.describe('response triage', () => {
 	test('@core triages a response: status, assignee and scheduling from a date answer', async ({ page, fixtures, apiAs }, testInfo) => {
 		const suffix = uniqueSuffix(testInfo);

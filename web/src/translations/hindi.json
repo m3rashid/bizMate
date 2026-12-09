@@ -742,5 +742,16 @@
   "Customer intake": "ग्राहक जानकारी",
   "Qualify a new customer request.": "नई ग्राहक माँग को समझें।",
   "Event registration": "कार्यक्रम पंजीकरण",
-  "Sign people up for an event.": "लोगों को कार्यक्रम के लिए पंजीकृत करें।"
+  "Sign people up for an event.": "लोगों को कार्यक्रम के लिए पंजीकृत करें।",
+  "Undo": "पूर्ववत करें",
+  "Redo": "फिर से करें",
+  "Duplicate element": "एलिमेंट की प्रतिलिपि बनाएँ",
+  "Restored the unsaved draft": "बिना सहेजा ड्राफ़्ट बहाल हुआ",
+  "Field names must be unique: {{name}}": "फ़ील्ड नाम अद्वितीय होने चाहिए: {{name}}",
+  "Every input needs a name": "हर इनपुट का नाम आवश्यक है",
+  "{{label}} needs at least one option": "{{label}} में कम से कम एक विकल्प चाहिए",
+  "A condition references a field that no longer exists": "एक शर्त ऐसे फ़ील्ड का संदर्भ देती है जो अब मौजूद नहीं",
+  "A page jump references a field that no longer exists": "एक पेज जंप ऐसे फ़ील्ड का संदर्भ देता है जो अब मौजूद नहीं",
+  "Duplicate": "प्रतिलिपि बनाएँ",
+  "Remove element": "एलिमेंट हटाएँ"
 }

@@ -77,7 +77,7 @@ function propsToFormBody({ _props, values, t }: PropsToFormBodyProps): FormEleme
 
 export function RightSidebar() {
 	const { t } = useTranslation();
-	const { selectedNode, getSelectedNodeProps, updateNode, setFormDesigner, formBody: designerFormBody } = useFormDesigner();
+	const { selectedNode, getSelectedNodeProps, updateNode, setFormDesigner, duplicateNode, formBody: designerFormBody } = useFormDesigner();
 
 	const formRef = useRef<HTMLFormElement>(null);
 
@@ -195,11 +195,16 @@ export function RightSidebar() {
 	}
 
 	return (
-		<div className='w-full min-w-80 max-w-96 bg-gray-100 shadow-sm'>
+		<div className='w-full shrink-0 bg-gray-100 shadow-sm lg:min-w-80 lg:max-w-96'>
 			<form ref={formRef} className='flex h-full flex-col' onSubmit={handleSave}>
 				<div className='flex items-center justify-between gap-2 border-b-2 border-b-gray-200 px-4 py-2.5'>
 					<h2 className='text-lg font-semibold'>{selectedNode ? t('Element settings') : t('Form Settings')}</h2>
 					<div className='flex items-center gap-2'>
+						{selectedNode ? (
+							<Button size='small' type='button' variant='simple' className='py-1' onClick={() => duplicateNode(selectedNode.id)}>
+								{t('Duplicate')}
+							</Button>
+						) : null}
 						<Button size='small' type='submit' className='py-1'>
 							{t('Save')}
 						</Button>

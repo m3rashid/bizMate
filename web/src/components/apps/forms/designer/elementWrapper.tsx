@@ -4,6 +4,7 @@ import { useFormDesigner } from '@/hooks/formDesigner';
 import { cn } from '@/utils/helpers';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
+import DocumentDuplicateIcon from '@heroicons/react/24/outline/DocumentDuplicateIcon';
 import XMarkIcon from '@heroicons/react/20/solid/XMarkIcon';
 import { PropsWithChildren } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -14,7 +15,7 @@ export type ElementWrapperProps = PropsWithChildren & {
 
 export function ElementWrapper(props: ElementWrapperProps) {
 	const { t } = useTranslation();
-	const { removeNode, setFormDesigner, selectedNode } = useFormDesigner();
+	const { removeNode, duplicateNode, setFormDesigner, selectedNode } = useFormDesigner();
 	const { attributes, setNodeRef, listeners, transform, transition, isDragging } = useSortable({ id: props.item.id });
 
 	return (
@@ -31,16 +32,37 @@ export function ElementWrapper(props: ElementWrapperProps) {
 			style={{ transition, transform: CSS.Transform.toString(transform), viewTransitionName: `form-wrapper-${props.item.id}` }}
 		>
 			{props.children}
-			<div
-				className='absolute -right-3 -top-3 z-10 rounded-full border border-borderColor bg-white p-1 hover:border-0 hover:bg-danger hover:text-white'
-				onClick={(e) => {
-					e.stopPropagation();
-					e.preventDefault();
-					removeNode(props.item.id);
-				}}
-			>
+			<div className='absolute -right-3 -top-3 z-10 flex gap-1'>
+				<Tooltip position='right' label={t('Duplicate element')}>
+					<button
+						type='button'
+						aria-label={t('Duplicate element')}
+						className='rounded-full border border-borderColor bg-white p-1 hover:border-0 hover:bg-primary hover:text-white'
+						onPointerDown={(e) => e.stopPropagation()}
+						onClick={(e) => {
+							e.stopPropagation();
+							e.preventDefault();
+							duplicateNode(props.item.id);
+						}}
+					>
+						<DocumentDuplicateIcon className='-mr-0.5 h-6 w-6' />
+					</button>
+				</Tooltip>
+
 				<Tooltip position='right' label={t('Double Click to remove')}>
-					<XMarkIcon className='-mr-0.5 h-6 w-6' />
+					<button
+						type='button'
+						aria-label={t('Remove element')}
+						className='rounded-full border border-borderColor bg-white p-1 hover:border-0 hover:bg-danger hover:text-white'
+						onPointerDown={(e) => e.stopPropagation()}
+						onClick={(e) => {
+							e.stopPropagation();
+							e.preventDefault();
+							removeNode(props.item.id);
+						}}
+					>
+						<XMarkIcon className='-mr-0.5 h-6 w-6' />
+					</button>
 				</Tooltip>
 			</div>
 		</div>
