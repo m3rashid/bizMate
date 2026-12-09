@@ -65,6 +65,21 @@ func Setup(initialRoute string, app *fiber.App) {
 		recordFormView,
 	)
 
+	// file answers: upload is public like submitting a response, download is
+	// workspace-scoped because only members can read responses
+	app.Post(
+		initialRoute+"/upload",
+		utils.CheckAuthMiddlewareButAllowUnauthorized,
+		uploadFormFile,
+	)
+
+	app.Get(
+		initialRoute+"/file/:fileId",
+		utils.CheckAuthMiddlewareWithWorkspace,
+		permissions.CheckPermissionMiddleware(repository.FormResponsesObjectType, repository.PermissionLevelRead),
+		downloadFormFile,
+	)
+
 	app.Get(
 		initialRoute+"/response/:formId/count",
 		utils.CheckAuthMiddlewareWithWorkspace,

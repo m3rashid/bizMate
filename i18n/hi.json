@@ -305,5 +305,15 @@
   "Assignee is not a member of this workspace": "नियुक्त व्यक्ति इस कार्यक्षेत्र का सदस्य नहीं है",
   "Form response updated successfully": "फ़ॉर्म उत्तर सफलतापूर्वक अपडेट किया गया",
   "Status": "स्थिति",
-  "Workspace members fetched successfully": "कार्यक्षेत्र सदस्य सफलतापूर्वक प्राप्त किए गए"
+  "Workspace members fetched successfully": "कार्यक्षेत्र सदस्य सफलतापूर्वक प्राप्त किए गए",
+  "File is required": "फ़ाइल आवश्यक है",
+  "File is too large": "फ़ाइल बहुत बड़ी है",
+  "File uploaded successfully": "फ़ाइल सफलतापूर्वक अपलोड हुई",
+  "Invalid file id": "अमान्य फ़ाइल आईडी",
+  "Unknown file": "अज्ञात फ़ाइल",
+  "field \"{{.Name}}\" must be a list": "फ़ील्ड \"{{.Name}}\" सूची होनी चाहिए",
+  "field \"{{.Name}}\" must be a number": "फ़ील्ड \"{{.Name}}\" संख्या होनी चाहिए",
+  "field \"{{.Name}}\" must be at least {{.Min}}": "फ़ील्ड \"{{.Name}}\" कम से कम {{.Min}} होना चाहिए",
+  "field \"{{.Name}}\" must be at most {{.Max}}": "फ़ील्ड \"{{.Name}}\" अधिकतम {{.Max}} होना चाहिए",
+  "field \"{{.Name}}\" must be a rating from 1 to {{.Max}}": "फ़ील्ड \"{{.Name}}\" 1 से {{.Max}} तक रेटिंग होनी चाहिए"
 }

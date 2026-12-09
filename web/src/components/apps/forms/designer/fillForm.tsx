@@ -2,7 +2,7 @@
 
 import { FormView } from './singleFormView';
 import { apiClient } from '@/api/config';
-import { useGetSingleFormById, useSubmitFormResponseMutation } from '@/api/forms/client';
+import { uploadFormFile, useGetSingleFormById, useSubmitFormResponseMutation } from '@/api/forms/client';
 import { PageLoader } from '@/components/lib/loaders';
 import FaceFrownIcon from '@heroicons/react/24/outline/FaceFrownIcon';
 import HandThumbUpIcon from '@heroicons/react/24/outline/HandThumbUpIcon';
@@ -35,9 +35,36 @@ export const FormFillup = (props: FormFillupProps) => {
 
 	function handleSubmit(e: FormEvent<HTMLFormElement>) {
 		e.preventDefault();
+		void submitResponse(e);
+	}
+
+	async function submitResponse(e: FormEvent<HTMLFormElement>) {
 		try {
 			const formData = Object.fromEntries(new FormData(e.target as HTMLFormElement).entries()) as any;
 			const currentFormMeta = formRes?.data.form_body || [];
+
+			// normalize widget values into the shapes the API validates: select
+			// lists submit JSON, numbers/ratings submit strings, files must be
+			// uploaded before the response can be sent
+			for (let i = 0; i < currentFormMeta.length; i++) {
+				const element = currentFormMeta[i];
+				const name = element.props.name as string;
+				if (!name) continue;
+				const value = formData[name];
+				if (element.name === 'multiSelectInput' && typeof value === 'string') {
+					try {
+						formData[name] = JSON.parse(value);
+					} catch {
+						formData[name] = [];
+					}
+				} else if ((element.name === 'numberInput' || element.name === 'ratingInput') && value !== undefined && value !== '') {
+					formData[name] = Number(value);
+				} else if (element.name === 'fileUploadInput' && value instanceof File) {
+					if (value.size === 0) delete formData[name];
+					else formData[name] = await uploadFormFile(props.workspaceId, props.formId, value);
+				}
+			}
+
 			const toggleInputNames = currentFormMeta.reduce<string[]>((acc, el) => (el.name === 'togglerInput' ? [...acc, el.props.name] : acc), []);
 			for (let i = 0; i < toggleInputNames.length; i++)
 				formData[toggleInputNames[i]] = formData[toggleInputNames[i]] && formData[toggleInputNames[i]] === 'on' ? true : false;

@@ -1,6 +1,7 @@
 'use client';
 
 import { useCreateCalendarEventMutation } from '@/api/calendar/clients';
+import { baseUrl } from '@/api/config';
 import {
 	useAddFormResponseNoteMutation,
 	useDeleteFormResponseMutation,
@@ -54,6 +55,18 @@ function dateFieldNames(elements: FormElementType[]): Set<string> {
 	return names;
 }
 
+function fileFieldNames(elements: FormElementType[]): Set<string> {
+	const names = new Set<string>();
+	const walk = (items: FormElementType[]) => {
+		for (const element of items) {
+			if (element.name === 'fileUploadInput' && element.props?.name) names.add(element.props.name as string);
+			if (element.children?.length) walk(element.children);
+		}
+	};
+	walk(elements);
+	return names;
+}
+
 function toDateTimeLocal(date: Date): string {
 	const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
 	return local.toISOString().slice(0, 16);
@@ -83,6 +96,7 @@ export function FormResponseDetail(props: FormResponseDetailProps) {
 
 	const formFields = useMemo(() => parseFormFields(props.form.form_body), [props.form.form_body]);
 	const dateFields = useMemo(() => dateFieldNames(props.form.form_body), [props.form.form_body]);
+	const fileFields = useMemo(() => fileFieldNames(props.form.form_body), [props.form.form_body]);
 	const response = data?.data;
 	const status = response?.status || 'new';
 	const canUpdate = hasPermission('form_responses', PERMISSION_UPDATE);
@@ -189,6 +203,16 @@ export function FormResponseDetail(props: FormResponseDetailProps) {
 												<Button size='small' variant='simple' className='mt-2' onClick={() => setSchedule({ label, start: new Date(value as string) })}>
 													{t('Schedule to calendar')}
 												</Button>
+											) : null}
+											{fileFields.has(name) && typeof value === 'string' && value ? (
+												<a
+													className='mt-2 inline-block text-sm font-medium text-primary hover:underline'
+													href={`${baseUrl}/${props.workspaceId}/forms/file/${value}`}
+													target='_blank'
+													rel='noreferrer'
+												>
+													{t('Download file')}
+												</a>
 											) : null}
 										</div>
 									);

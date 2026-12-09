@@ -10,6 +10,13 @@ import {
 	textAreaInputProps,
 	phoneNumberInputProps,
 	dateInputProps,
+	multiSelectInputProps,
+	numberInputProps,
+	ratingInputProps,
+	fileUploadInputProps,
+	hiddenInputProps,
+	sectionHeadingProps,
+	dividerProps,
 } from '@/components/apps/forms/renderer/exposedProps';
 import { Option } from '@/utils/types';
 import { FC, PropsWithChildren, SVGProps } from 'react';
@@ -27,6 +34,13 @@ export type SupportedWidget =
 	| { name: 'singleSelectInput'; props: GetProps<typeof selectInputProps> }
 	| { name: 'radioInput'; props: GetProps<typeof radioInputProps> }
 	| { name: 'dateInput'; props: GetProps<typeof dateInputProps> }
+	| { name: 'multiSelectInput'; props: GetProps<typeof multiSelectInputProps> }
+	| { name: 'numberInput'; props: GetProps<typeof numberInputProps> }
+	| { name: 'ratingInput'; props: GetProps<typeof ratingInputProps> }
+	| { name: 'fileUploadInput'; props: GetProps<typeof fileUploadInputProps> }
+	| { name: 'hiddenInput'; props: GetProps<typeof hiddenInputProps> }
+	| { name: 'sectionHeading'; props: GetProps<typeof sectionHeadingProps> }
+	| { name: 'divider'; props: GetProps<typeof dividerProps> }
 	// these items are not for showing in left sidebar, just helper components
 	| { name: 'selectListInput'; props: any };
 

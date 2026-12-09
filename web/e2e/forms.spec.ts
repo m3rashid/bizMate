@@ -237,6 +237,79 @@ test.describe('form responses and analytics', () => {
 	});
 });
 
+test.describe('rich field types', () => {
+	test('@core fills multi-select, number, rating, hidden and file fields and reads them back', async ({ page, fixtures, apiAs }, testInfo) => {
+		const suffix = uniqueSuffix(testInfo);
+		const owner = await apiAs('owner');
+		const formId = await createForm(owner, fixtures.workspace.id, {
+			title: `E2E Fields ${suffix}`,
+			body: [
+				{ id: 'e2e-section', name: 'sectionHeading', props: { text: `About you ${suffix}`, description: 'Tell us more' } },
+				{ id: 'e2e-divider', name: 'divider', props: {} },
+				{
+					id: 'e2e-skills',
+					name: 'multiSelectInput',
+					props: {
+						name: 'skills',
+						label: 'Skills',
+						options: [
+							{ name: 'options', value: 'go', label: 'Go' },
+							{ name: 'options', value: 'ts', label: 'TypeScript' },
+						],
+					},
+				},
+				{ id: 'e2e-age', name: 'numberInput', props: { name: 'age', label: 'Age', min: 18, max: 99 } },
+				{ id: 'e2e-rating', name: 'ratingInput', props: { name: 'rating', label: 'Rating', max: 5 } },
+				{ id: 'e2e-hidden', name: 'hiddenInput', props: { name: 'source', value: 'e2e' } },
+				{ id: 'e2e-file', name: 'fileUploadInput', props: { name: 'resume', label: 'Resume' } },
+			],
+		});
+
+		try {
+			await page.goto(`/app/${fixtures.workspace.id}/forms/${formId}`);
+			await expect(page.getByText(`About you ${suffix}`)).toBeVisible();
+			await expect(page.getByText('Tell us more')).toBeVisible();
+
+			const multiSelect = page.locator('form button[aria-haspopup="listbox"]');
+			for (const optionName of ['Go', 'TypeScript']) {
+				await expect(async () => {
+					if (!(await page.getByRole('option', { name: optionName }).isVisible())) await multiSelect.click();
+					await page.getByRole('option', { name: optionName }).click({ timeout: 2_000 });
+				}).toPass({ timeout: 30_000 });
+			}
+			// the multiple listbox stays open after a pick and would keep focus
+			await page.keyboard.press('Escape');
+
+			await page.getByLabel('Age').fill('30');
+			await page.getByRole('radio', { name: '4' }).check({ force: true });
+			await page
+				.getByLabel('Resume')
+				.setInputFiles({ name: 'resume.txt', mimeType: 'text/plain', buffer: Buffer.from('hello from e2e') });
+
+			await page.getByRole('button', { name: 'Send response' }).click();
+			await expect(page.getByText('Your response was recorded')).toBeVisible();
+
+			const responses = await (await owner.get(`/api/${fixtures.workspace.id}/forms/response/${formId}/all`)).json();
+			const answer = responses.data.docs[0].response;
+			expect(answer.skills).toEqual(['go', 'ts']);
+			expect(answer.age).toBe(30);
+			expect(answer.rating).toBe(4);
+			expect(answer.source).toBe('e2e');
+			expect(answer.resume).toHaveLength(24);
+
+			// the uploaded file is downloadable from the response detail
+			await page.goto(`/app/${fixtures.workspace.id}/forms/${formId}/responses`);
+			await page.getByRole('button', { name: 'View' }).first().click();
+			const downloadPromise = page.waitForEvent('download');
+			await page.getByRole('link', { name: 'Download file' }).click();
+			const download = await downloadPromise;
+			expect(download.suggestedFilename()).toBe('resume.txt');
+		} finally {
+			await deleteForm(owner, fixtures.workspace.id, formId);
+		}
+	});
+});
+
 test.describe('response triage', () => {
 	test('@core triages a response: status, assignee and scheduling from a date answer', async ({ page, fixtures, apiAs }, testInfo) => {
 		const suffix = uniqueSuffix(testInfo);

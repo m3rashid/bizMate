@@ -92,7 +92,7 @@ export function useFormDesigner() {
 
 	function insertNewNode(newNode: Omit<FormElementType, 'id'>) {
 		const node: FormElementType = { ...newNode, props: {}, id: generateRandomString() };
-		if (newNode.name === 'singleSelectInput' || newNode.name === 'radioInput') node.props = { options: [] };
+		if (newNode.name === 'singleSelectInput' || newNode.name === 'radioInput' || newNode.name === 'multiSelectInput') node.props = { options: [] };
 		setFormDesigner((prev) => ({ ...prev, selectedNode: node, formBody: [...prev.formBody, node] }));
 	}
 

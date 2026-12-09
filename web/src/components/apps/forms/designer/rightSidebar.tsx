@@ -96,14 +96,16 @@ export function RightSidebar() {
 		e.stopPropagation();
 
 		const formData = Object.fromEntries(new FormData(e.target as HTMLFormElement).entries()) as any;
-		// native checkboxes submit 'on' — convert every toggler-generated key back to a boolean
+		// native checkboxes submit 'on' and native numbers submit strings: convert
+		// every designer prop back to the type the form body stores
 		const { _props } = getSelectedNodeProps();
 		for (const [key, [, , valueType]] of Object.entries(_props || {})) {
 			if (valueType === 'boolean') formData[key] = formData[key] === 'on';
+			if (valueType === 'number' && formData[key] !== '' && formData[key] !== undefined) formData[key] = Number(formData[key]);
 		}
 		if (selectedNode) {
 			let options: string[] = [];
-			if (selectedNode.name === 'singleSelectInput' || selectedNode.name === 'radioInput') {
+			if (selectedNode.name === 'singleSelectInput' || selectedNode.name === 'radioInput' || selectedNode.name === 'multiSelectInput') {
 				try {
 					options = JSON.parse(formData.options);
 				} catch (err) {

@@ -3,6 +3,7 @@ package forms
 import (
 	"bizMate/i18n"
 	"bizMate/repository"
+	"math"
 )
 
 // collectFormElements flattens the form body (including children) into a map
@@ -57,6 +58,11 @@ const (
 	maxResponseValueLength = 100000
 	maxResponseListLength  = 1000
 )
+
+func numberProp(value interface{}) (float64, bool) {
+	number, ok := value.(float64)
+	return number, ok
+}
 
 // validateScalarValue accepts the scalar shapes a response value may take and
 // caps string sizes. Empty string means valid, matching the file's style.
@@ -121,6 +127,56 @@ func validateFormResponses(lang string, formBody repository.FormBody, responses 
 			}
 			if !optionValues(element.Props["options"])[option] {
 				validationErrors = append(validationErrors, i18n.ToLocalStringInLang(lang, "field \"{{.Name}}\": \"{{.Option}}\" is not one of its options", map[string]interface{}{"Name": name, "Option": option}))
+			}
+		case repository.MultiSelectInput:
+			selected, isList := value.([]interface{})
+			if !isList {
+				validationErrors = append(validationErrors, i18n.ToLocalStringInLang(lang, "field \"{{.Name}}\" must be a list", map[string]interface{}{"Name": name}))
+				continue
+			}
+			if len(selected) > maxResponseListLength {
+				validationErrors = append(validationErrors, i18n.ToLocalStringInLang(lang, "field \"{{.Name}}\" exceeds the maximum of {{.Max}} list items", map[string]interface{}{"Name": name, "Max": maxResponseListLength}))
+				continue
+			}
+			options := optionValues(element.Props["options"])
+			for _, item := range selected {
+				option, isString := item.(string)
+				if !isString || !options[option] {
+					validationErrors = append(validationErrors, i18n.ToLocalStringInLang(lang, "field \"{{.Name}}\": \"{{.Option}}\" is not one of its options", map[string]interface{}{"Name": name, "Option": item}))
+					break
+				}
+			}
+		case repository.NumberInput:
+			number, isNumber := value.(float64)
+			if !isNumber {
+				validationErrors = append(validationErrors, i18n.ToLocalStringInLang(lang, "field \"{{.Name}}\" must be a number", map[string]interface{}{"Name": name}))
+				continue
+			}
+			if min, ok := numberProp(element.Props["min"]); ok && number < min {
+				validationErrors = append(validationErrors, i18n.ToLocalStringInLang(lang, "field \"{{.Name}}\" must be at least {{.Min}}", map[string]interface{}{"Name": name, "Min": min}))
+			}
+			if max, ok := numberProp(element.Props["max"]); ok && number > max {
+				validationErrors = append(validationErrors, i18n.ToLocalStringInLang(lang, "field \"{{.Name}}\" must be at most {{.Max}}", map[string]interface{}{"Name": name, "Max": max}))
+			}
+		case repository.RatingInput:
+			number, isNumber := value.(float64)
+			max := 5.0
+			if configured, ok := numberProp(element.Props["max"]); ok && configured >= 1 {
+				max = configured
+			}
+			if !isNumber || number != math.Trunc(number) || number < 1 || number > max {
+				validationErrors = append(validationErrors, i18n.ToLocalStringInLang(lang, "field \"{{.Name}}\" must be a rating from 1 to {{.Max}}", map[string]interface{}{"Name": name, "Max": max}))
+			}
+		case repository.FileUploadInput:
+			fileId, isString := value.(string)
+			if !isString {
+				validationErrors = append(validationErrors, i18n.ToLocalStringInLang(lang, "field \"{{.Name}}\" must be a string", map[string]interface{}{"Name": name}))
+			} else if len(fileId) > maxResponseValueLength {
+				validationErrors = append(validationErrors, i18n.ToLocalStringInLang(lang, "field \"{{.Name}}\" exceeds the maximum length of {{.Max}} characters", map[string]interface{}{"Name": name, "Max": maxResponseValueLength}))
+			}
+		case repository.HiddenInput:
+			if _, isString := value.(string); !isString {
+				validationErrors = append(validationErrors, i18n.ToLocalStringInLang(lang, "field \"{{.Name}}\" must be a string", map[string]interface{}{"Name": name}))
 			}
 		case repository.Input, repository.TextareaInput, repository.PhoneNumberInput, repository.RichTextInput:
 			if _, isString := value.(string); !isString {

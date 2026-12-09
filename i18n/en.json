@@ -305,5 +305,15 @@
   "Assignee is not a member of this workspace": "Assignee is not a member of this workspace",
   "Form response updated successfully": "Form response updated successfully",
   "Status": "Status",
-  "Workspace members fetched successfully": "Workspace members fetched successfully"
+  "Workspace members fetched successfully": "Workspace members fetched successfully",
+  "File is required": "File is required",
+  "File is too large": "File is too large",
+  "File uploaded successfully": "File uploaded successfully",
+  "Invalid file id": "Invalid file id",
+  "Unknown file": "Unknown file",
+  "field \"{{.Name}}\" must be a list": "field \"{{.Name}}\" must be a list",
+  "field \"{{.Name}}\" must be a number": "field \"{{.Name}}\" must be a number",
+  "field \"{{.Name}}\" must be at least {{.Min}}": "field \"{{.Name}}\" must be at least {{.Min}}",
+  "field \"{{.Name}}\" must be at most {{.Max}}": "field \"{{.Name}}\" must be at most {{.Max}}",
+  "field \"{{.Name}}\" must be a rating from 1 to {{.Max}}": "field \"{{.Name}}\" must be a rating from 1 to {{.Max}}"
 }

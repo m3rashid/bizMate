@@ -6,8 +6,8 @@ import ChevronUpDownIcon from '@heroicons/react/24/outline/ChevronUpDownIcon';
 import { FC, Fragment, useMemo, useState } from 'react';
 
 export type MultiSelectInputProps = {
-	default: string[];
-	options: Option[];
+	default?: string[];
+	options: Array<string | Option>;
 	name?: string;
 	label?: string;
 	value?: string[];
@@ -23,16 +23,23 @@ export type MultiSelectInputProps = {
 };
 
 export function MultiSelectInput(props: MultiSelectInputProps) {
-	const [selectedOptionsValues, setSelectedOptionsValues] = useState<string[]>(props.value || props.default);
+	const [selectedOptionsValues, setSelectedOptionsValues] = useState<string[]>(props.value || props.default || []);
+
+	const options = useMemo<Option[]>(() => {
+		if (props.options.length === 0) return [];
+		if (typeof props.options[0] === 'string' || typeof props.options[0] === 'number') {
+			return props.options.map((op) => ({ label: op as string, value: op as string }));
+		}
+		return props.options as Option[];
+	}, [props.options]);
 
 	const selectedValuesOptions = useMemo(() => {
 		const _options: Option[] = [];
-		for (let i = 0; i < props.options.length; i++) {
-			if (selectedOptionsValues.includes(props.options[i].value)) _options.push(props.options[i]);
+		for (let i = 0; i < options.length; i++) {
+			if (selectedOptionsValues.includes(options[i].value)) _options.push(options[i]);
 		}
 		return _options;
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [selectedOptionsValues]);
+	}, [selectedOptionsValues, options]);
 
 	function onListboxChange(_selectedValues: string[]) {
 		const values: string[] = Array.from(new Set((_selectedValues || []).map((t: any) => (typeof t === 'string' ? t : t.value))));
@@ -88,7 +95,7 @@ export function MultiSelectInput(props: MultiSelectInputProps) {
 								anchor='bottom'
 								className='absolute z-20 mt-1 max-h-60 w-full overflow-hidden rounded-md bg-white py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 hover:overflow-auto focus:outline-none sm:text-sm'
 							>
-								{props.options.map((option) => (
+								{options.map((option) => (
 									<ListboxOption
 										value={option}
 										key={option.value}

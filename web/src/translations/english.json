@@ -678,5 +678,7 @@
   "How responses flow back to you": "How responses flow back to you",
   "Viewed within 24h": "Viewed within 24h",
   "Time to first response": "Time to first response",
-  "Acted on": "Acted on"
+  "Acted on": "Acted on",
+  "Download file": "Download file",
+  "File is larger than {{max}} MB": "File is larger than {{max}} MB"
 }

@@ -140,3 +140,51 @@ func TestValidateFormResponses(t *testing.T) {
 		}
 	})
 }
+
+func TestValidateFormResponsesForNewFieldTypes(t *testing.T) {
+	formBody := repository.FormBody{
+		{ID: "el-1", Name: repository.MultiSelectInput, Props: map[string]interface{}{"name": "skills", "label": "Skills", "options": []interface{}{"go", "ts"}}},
+		{ID: "el-2", Name: repository.NumberInput, Props: map[string]interface{}{"name": "age", "label": "Age", "min": float64(18), "max": float64(99)}},
+		{ID: "el-3", Name: repository.RatingInput, Props: map[string]interface{}{"name": "nps", "label": "NPS", "max": float64(10)}},
+		{ID: "el-4", Name: repository.FileUploadInput, Props: map[string]interface{}{"name": "resume", "label": "Resume"}},
+		{ID: "el-5", Name: repository.HiddenInput, Props: map[string]interface{}{"name": "source", "value": "web"}},
+	}
+
+	valid := map[string]interface{}{
+		"skills": []interface{}{"go", "ts"},
+		"age":    float64(30),
+		"nps":    float64(9),
+		"resume": "65f000000000000000000000",
+		"source": "web",
+	}
+	if errs := validateFormResponses("en", formBody, valid); len(errs) != 0 {
+		t.Fatalf("expected no errors, got %v", errs)
+	}
+
+	for name, tc := range map[string]struct {
+		field string
+		value interface{}
+	}{
+		"multi-select must be a list":    {"skills", "go"},
+		"multi-select option must exist": {"skills", []interface{}{"rust"}},
+		"number must be a number":        {"age", "30"},
+		"number below min":               {"age", float64(17)},
+		"number above max":               {"age", float64(100)},
+		"rating below one":               {"nps", float64(0)},
+		"rating above max":               {"nps", float64(11)},
+		"rating must be whole":           {"nps", float64(9.5)},
+		"file answer must be a string":   {"resume", float64(1)},
+		"hidden answer must be a string": {"source", true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			responses := map[string]interface{}{}
+			for k, v := range valid {
+				responses[k] = v
+			}
+			responses[tc.field] = tc.value
+			if errs := validateFormResponses("en", formBody, responses); len(errs) == 0 {
+				t.Fatalf("expected an error for %v", tc.value)
+			}
+		})
+	}
+}

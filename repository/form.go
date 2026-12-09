@@ -101,6 +101,53 @@ var radioInputProps = Props{
 	"options":         formStringArray,
 }
 
+var multiSelectInputProps = Props{
+	"name":            formString,
+	"label":           formString,
+	"shuffle":         formBoolean,
+	"required":        formBoolean,
+	"descriptionText": formString,
+	"options":         formStringArray,
+}
+
+var numberInputProps = Props{
+	"name":            formString,
+	"label":           formString,
+	"required":        formBoolean,
+	"descriptionText": formString,
+	"min":             formNumber,
+	"max":             formNumber,
+}
+
+var ratingInputProps = Props{
+	"name":            formString,
+	"label":           formString,
+	"required":        formBoolean,
+	"descriptionText": formString,
+	"max":             formNumber,
+}
+
+var fileUploadInputProps = Props{
+	"name":            formString,
+	"label":           formString,
+	"required":        formBoolean,
+	"descriptionText": formString,
+	"accept":          formString,
+	"maxSizeMb":       formNumber,
+}
+
+var hiddenInputProps = Props{
+	"name":  formString,
+	"value": formString,
+}
+
+var sectionHeadingProps = Props{
+	"text":        formString,
+	"description": formString,
+}
+
+var dividerProps = Props{}
+
 type FormElementName string
 
 const (
@@ -116,6 +163,13 @@ const (
 	TogglerInput      FormElementName = "togglerInput"
 	SingleSelectInput FormElementName = "singleSelectInput"
 	RadioInput        FormElementName = "radioInput"
+	MultiSelectInput  FormElementName = "multiSelectInput"
+	NumberInput       FormElementName = "numberInput"
+	RatingInput       FormElementName = "ratingInput"
+	FileUploadInput   FormElementName = "fileUploadInput"
+	HiddenInput       FormElementName = "hiddenInput"
+	SectionHeading    FormElementName = "sectionHeading"
+	Divider           FormElementName = "divider"
 )
 
 var ElementPropsMap = map[FormElementName]Props{
@@ -131,6 +185,13 @@ var ElementPropsMap = map[FormElementName]Props{
 	TogglerInput:      togglerInputProps,
 	SingleSelectInput: singleSelectInputProps,
 	RadioInput:        radioInputProps,
+	MultiSelectInput:  multiSelectInputProps,
+	NumberInput:       numberInputProps,
+	RatingInput:       ratingInputProps,
+	FileUploadInput:   fileUploadInputProps,
+	HiddenInput:       hiddenInputProps,
+	SectionHeading:    sectionHeadingProps,
+	Divider:           dividerProps,
 }
 
 type FormElementType struct {
@@ -142,6 +203,7 @@ type FormElementType struct {
 
 var inputElements = []FormElementName{
 	Input, TextareaInput, PhoneNumberInput, RichTextInput, TogglerInput, SingleSelectInput, RadioInput,
+	MultiSelectInput, NumberInput, RatingInput, FileUploadInput, HiddenInput,
 }
 
 func (elName FormElementName) IsFormInputElement() bool {
@@ -160,6 +222,14 @@ func (elName FormElementName) GetSupportedProps() Props {
 		return Props{}
 	}
 	return val
+}
+
+func isNumberProp(value interface{}) bool {
+	switch value.(type) {
+	case int, int32, int64, float32, float64:
+		return true
+	}
+	return false
 }
 
 func (el FormElementType) validateFormElementInstance(lang string) []string {
@@ -184,7 +254,7 @@ func (el FormElementType) validateFormElementInstance(lang string) []string {
 
 		if (propValueType == formString || propValueType == formTextarea) && reflect.TypeOf(elementProps[propName]) != reflect.TypeOf("") {
 			errorArr = append(errorArr, i18n.ToLocalStringInLang(lang, "invalid data type for {{.Prop}}", map[string]interface{}{"Prop": propName}))
-		} else if propValueType == formNumber && reflect.TypeOf(elementProps[propName]) != reflect.TypeOf(1) {
+		} else if propValueType == formNumber && !isNumberProp(elementProps[propName]) {
 			errorArr = append(errorArr, i18n.ToLocalStringInLang(lang, "invalid data type for {{.Prop}}", map[string]interface{}{"Prop": propName}))
 		} else if propValueType == formBoolean && reflect.TypeOf(elementProps[propName]) != reflect.TypeOf(true) {
 			errorArr = append(errorArr, i18n.ToLocalStringInLang(lang, "invalid data type for {{.Prop}}", map[string]interface{}{"Prop": propName}))
@@ -194,7 +264,7 @@ func (el FormElementType) validateFormElementInstance(lang string) []string {
 		}
 	}
 
-	if el.Name == SingleSelectInput || el.Name == RadioInput {
+	if el.Name == SingleSelectInput || el.Name == RadioInput || el.Name == MultiSelectInput {
 		options, ok := elementProps["options"].([]interface{})
 		if !ok || len(options) == 0 {
 			errorArr = append(errorArr, i18n.ToLocalStringInLang(lang, "options are required for {{.Element}}", map[string]interface{}{"Element": el.ID + "_" + string(el.Name)}))

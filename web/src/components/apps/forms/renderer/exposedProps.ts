@@ -48,6 +48,53 @@ export const dateInputProps: Props = {
 	descriptionText: [false, 'Describe more about this field', 'string'],
 };
 
+export const multiSelectInputProps: Props = {
+	name: [true, 'Name of the input field', 'string'],
+	label: [true, 'Label of this field', 'string'],
+	shuffle: [false, 'Shuffle the options for each form', 'boolean'],
+	required: [false, 'It is required by the user to fill this field', 'boolean'],
+	descriptionText: [false, 'Describe more about this field', 'string'],
+	options: [false, 'Options for this select field', 'selectOptions'],
+};
+
+export const numberInputProps: Props = {
+	name: [true, 'Name of the input field', 'string'],
+	label: [true, 'Label of this field', 'string'],
+	required: [false, 'It is required by the user to fill this field', 'boolean'],
+	descriptionText: [false, 'Describe more about this field', 'string'],
+	min: [false, 'Minimum accepted value', 'number'],
+	max: [false, 'Maximum accepted value', 'number'],
+};
+
+export const ratingInputProps: Props = {
+	name: [true, 'Name of the input field', 'string'],
+	label: [true, 'Label of this field', 'string'],
+	required: [false, 'It is required by the user to fill this field', 'boolean'],
+	descriptionText: [false, 'Describe more about this field', 'string'],
+	max: [false, 'Number of stars (defaults to 5)', 'number'],
+};
+
+export const fileUploadInputProps: Props = {
+	name: [true, 'Name of the input field', 'string'],
+	label: [true, 'Label of this field', 'string'],
+	required: [false, 'It is required by the user to fill this field', 'boolean'],
+	descriptionText: [false, 'Describe more about this field', 'string'],
+	accept: [false, 'Accepted file types, e.g. image/*,.pdf', 'string'],
+	maxSizeMb: [false, 'Maximum file size in MB (defaults to 10)', 'number'],
+};
+
+export const hiddenInputProps: Props = {
+	name: [true, 'Name of the hidden field', 'string'],
+	value: [false, 'Value submitted with the form', 'string'],
+};
+
+export const sectionHeadingProps: Props = {
+	text: [true, 'Heading text', 'string'],
+	description: [false, 'Supporting text under the heading', 'string'],
+};
+
+export const dividerProps: Props = {};
+
 export const imageProps: Props = {
 	src: [true, 'URL of the image you want to show', 'string'],
 };

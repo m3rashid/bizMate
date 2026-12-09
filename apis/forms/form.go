@@ -312,6 +312,21 @@ func deleteFormById(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
+	// uploaded files are as sensitive as the responses that reference them
+	if err := repository.DeleteFormFilesByFormId(ctx.Context(), mongoDb, repository.GetAllFormResponsesParams{
+		FormID:      formId,
+		WorkspaceID: workspaceId,
+	}); err != nil {
+		go utils.LogError(
+			delete_form,
+			userEmail,
+			workspaceId,
+			repository.FormObjectType,
+			repository.LogData{"error": "cascade delete of files failed: " + err.Error(), "formId": formId.String()},
+		)
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+
 	go utils.LogInfo(delete_form,
 		userEmail,
 		workspaceId,

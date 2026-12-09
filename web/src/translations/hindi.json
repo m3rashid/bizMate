@@ -678,5 +678,7 @@
   "How responses flow back to you": "उत्तर आप तक कैसे पहुँचते हैं",
   "Viewed within 24h": "24 घंटे में देखा गया",
   "Time to first response": "पहले उत्तर तक का समय",
-  "Acted on": "कार्रवाई की गई"
+  "Acted on": "कार्रवाई की गई",
+  "Download file": "फ़ाइल डाउनलोड करें",
+  "File is larger than {{max}} MB": "फ़ाइल {{max}} MB से बड़ी है"
 }

@@ -17,6 +17,20 @@ export function useGetSingleFormById(workspaceId: string, formId: string) {
 	});
 }
 
+// uploads one answer file and resolves to the stored file id used in the response
+export async function uploadFormFile(workspaceId: string, formId: string, file: File): Promise<string> {
+	const data = new FormData();
+	data.append('form_id', formId);
+	data.append('file', file);
+	const res = await apiClient<ApiResponse<string>>(`/${workspaceId}/forms/upload`, {
+		method: 'POST',
+		data,
+		headers: { 'Content-Type': 'multipart/form-data' },
+	});
+	if (!res?.success || !res.data) throw new Error(res?.message || 'File upload failed');
+	return res.data;
+}
+
 export function useSubmitFormResponseMutation(workspaceId: string, formId: string, formRef: RefObject<HTMLFormElement>) {
 	const { t } = useTranslation();
 	return useMutation({
