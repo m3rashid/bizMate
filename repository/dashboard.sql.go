@@ -9,6 +9,7 @@ import (
 	"context"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const countFormsInWorkspace = `-- name: CountFormsInWorkspace :many
@@ -69,4 +70,33 @@ func (q *Queries) GetWorkspaceOnboardingCounts(ctx context.Context, workspaceID 
 	var i GetWorkspaceOnboardingCountsRow
 	err := row.Scan(&i.Members, &i.PendingInvites, &i.Forms)
 	return i, err
+}
+
+const listWorkspaceFormTimes = `-- name: ListWorkspaceFormTimes :many
+select id, created_at from forms where workspace_id = $1 and deleted = false
+`
+
+type ListWorkspaceFormTimesRow struct {
+	ID        uuid.UUID          `json:"id"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+}
+
+func (q *Queries) ListWorkspaceFormTimes(ctx context.Context, workspaceID uuid.UUID) ([]ListWorkspaceFormTimesRow, error) {
+	rows, err := q.db.Query(ctx, listWorkspaceFormTimes, workspaceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListWorkspaceFormTimesRow
+	for rows.Next() {
+		var i ListWorkspaceFormTimesRow
+		if err := rows.Scan(&i.ID, &i.CreatedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

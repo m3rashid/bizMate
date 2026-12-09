@@ -58,6 +58,24 @@ func getWorkspaceDashboard(ctx *fiber.Ctx) error {
 		FirstResponseAt: responseStats.FirstAt,
 	}
 
+	formTimes, err := queries.ListWorkspaceFormTimes(ctx.Context(), workspaceId)
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	firstViews, err := repository.GetFormFirstViews(ctx.Context(), mongoConn, workspaceId)
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	firstResponses, err := repository.GetFormFirstResponses(ctx.Context(), mongoConn, workspaceId)
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	triageStats, err := repository.GetFormResponseTriageStats(ctx.Context(), mongoConn, workspaceId)
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	dashboardResponse.Loop = buildLoopHealth(formTimes, firstViews, firstResponses, triageStats)
+
 	return ctx.Status(fiber.StatusOK).JSON(
 		utils.SendResponse(dashboardResponse, i18n.ToLocalString(ctx, "Dashboard data fetched successfully")),
 	)

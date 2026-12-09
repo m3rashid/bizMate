@@ -59,6 +59,12 @@ func Setup(initialRoute string, app *fiber.App) {
 		submitFormResponse,
 	)
 
+	app.Post(
+		initialRoute+"/:formId/viewed",
+		utils.CheckAuthMiddlewareButAllowUnauthorized,
+		recordFormView,
+	)
+
 	app.Get(
 		initialRoute+"/response/:formId/count",
 		utils.CheckAuthMiddlewareWithWorkspace,

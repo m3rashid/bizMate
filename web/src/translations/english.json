@@ -673,5 +673,10 @@
   "Event name": "Event name",
   "End time must be after start time": "End time must be after start time",
   "Could not update the response": "Could not update the response",
-  "Form response updated successfully": "Form response updated successfully"
+  "Form response updated successfully": "Form response updated successfully",
+  "Loop health": "Loop health",
+  "How responses flow back to you": "How responses flow back to you",
+  "Viewed within 24h": "Viewed within 24h",
+  "Time to first response": "Time to first response",
+  "Acted on": "Acted on"
 }

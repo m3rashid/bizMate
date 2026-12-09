@@ -673,5 +673,10 @@
   "Event name": "ईवेंट का नाम",
   "End time must be after start time": "समाप्ति समय प्रारंभ समय के बाद होना चाहिए",
   "Could not update the response": "उत्तर अपडेट नहीं किया जा सका",
-  "Form response updated successfully": "फ़ॉर्म उत्तर सफलतापूर्वक अपडेट किया गया"
+  "Form response updated successfully": "फ़ॉर्म उत्तर सफलतापूर्वक अपडेट किया गया",
+  "Loop health": "लूप स्वास्थ्य",
+  "How responses flow back to you": "उत्तर आप तक कैसे पहुँचते हैं",
+  "Viewed within 24h": "24 घंटे में देखा गया",
+  "Time to first response": "पहले उत्तर तक का समय",
+  "Acted on": "कार्रवाई की गई"
 }

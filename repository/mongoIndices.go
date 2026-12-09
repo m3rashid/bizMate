@@ -39,6 +39,18 @@ func CreateMongoCollectionIndices(ctx context.Context, db *mongo.Database) error
 		return err
 	}
 
+	_, err = db.Collection(FORM_VIEWS_COLLECTION_NAME).Indexes().CreateOne(ctx, mongo.IndexModel{
+		Keys: bson.D{
+			{Key: "form_id", Value: 1},
+			{Key: "workspace_id", Value: 1},
+			{Key: "viewed_at", Value: 1},
+		},
+		Options: options.Index().SetName("form_workspace_viewed"),
+	})
+	if err != nil {
+		return err
+	}
+
 	// activity logs grow with every request (anonymous form submits included):
 	// Mongo's TTL index deletes rows older than the retention window.
 	// shortcut: fixed 90-day retention, no per-workspace control yet

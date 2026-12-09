@@ -14,6 +14,15 @@ export type GetWorkspaceDashboardDataResponse = ApiResponse<{
 		activated: boolean;
 		firstResponseAt: string | null;
 	};
+	loop: {
+		formsShared: number;
+		formsViewedWithin24h: number;
+		viewRate: number;
+		avgTimeToFirstResponseSeconds: number | null;
+		responses: number;
+		responsesActedOn: number;
+		actedOnRate: number;
+	};
 }>;
 
 export function getWorkspaceDashboardData(workspaceId: string, sessionCookie: string) {
