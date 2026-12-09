@@ -14,6 +14,7 @@ import {
 } from '@/api/account';
 import { AlertDialog } from '@/components/lib/alertDialog';
 import { Button } from '@/components/lib/button';
+import { Card } from '@/components/lib/card';
 import { Chip } from '@/components/lib/chip';
 import { Input } from '@/components/lib/input';
 import { PingLoader } from '@/components/lib/loaders';
@@ -22,18 +23,6 @@ import { format } from 'date-fns';
 import { useRouter } from 'next/navigation';
 import { FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-
-function Section(props: { title: string; description: string; children: React.ReactNode }) {
-	return (
-		<section className='flex flex-col gap-4 rounded-lg p-4 shadow-lg ring-2 ring-gray-100'>
-			<div>
-				<h2 className='text-lg font-semibold'>{props.title}</h2>
-				<p className='text-sm text-disabled'>{props.description}</p>
-			</div>
-			{props.children}
-		</section>
-	);
-}
 
 export function Account() {
 	const { t } = useTranslation();
@@ -105,13 +94,13 @@ export function Account() {
 	}
 
 	return (
-		<div className='mx-auto flex max-w-2xl flex-col gap-8 p-2 sm:p-4'>
+		<div className='flex max-w-2xl flex-col gap-8 p-2 sm:p-4'>
 			<div>
 				<h1 className='text-2xl font-bold'>{t('Account Settings')}</h1>
 				<p className='text-sm text-disabled'>{t('Manage your profile, security and sessions')}</p>
 			</div>
 
-			<Section title={t('Profile')} description={t('Your name, contact details and language')}>
+			<Card title={t('Profile')} description={t('Your name, contact details and language')}>
 				<form className='flex flex-col gap-4' onSubmit={onUpdateProfile}>
 					<Input name='name' label={t('Name')} defaultValue={account.name} required minLength={1} maxLength={50} />
 					<Input name='phone' label={t('Phone')} defaultValue={account.phone} maxLength={15} />
@@ -127,29 +116,29 @@ export function Account() {
 					/>
 					<Button type='submit' className='self-start' label={t('Save changes')} />
 				</form>
-			</Section>
+			</Card>
 
 			{account.provider === 'credentials' ? (
 				<>
-					<Section title={t('Password')} description={t('Change the password used to log in')}>
+					<Card title={t('Password')} description={t('Change the password used to log in')}>
 						<form className='flex flex-col gap-4' onSubmit={onChangePassword}>
 							<Input name='currentPassword' type='password' label={t('Current password')} required minLength={8} maxLength={72} />
 							<Input name='newPassword' type='password' label={t('New password')} required minLength={8} maxLength={72} />
 							<Button type='submit' variant='simple' className='self-start' label={t('Change password')} />
 						</form>
-					</Section>
+					</Card>
 
-					<Section title={t('Email')} description={t('Changing your email logs you out and requires verifying the new address')}>
+					<Card title={t('Email')} description={t('Changing your email logs you out and requires verifying the new address')}>
 						<form className='flex flex-col gap-4' onSubmit={onChangeEmail}>
 							<Input name='email' type='email' label={t('New email')} required minLength={5} maxLength={50} />
 							<Input name='password' type='password' label={t('Password')} required />
 							<Button type='submit' variant='simple' className='self-start' label={t('Change email')} />
 						</form>
-					</Section>
+					</Card>
 				</>
 			) : null}
 
-			<Section title={t('Two-factor authentication')} description={t('Require a code from your authenticator app when logging in')}>
+			<Card title={t('Two-factor authentication')} description={t('Require a code from your authenticator app when logging in')}>
 				{account.twoFactorEnabled ? (
 					<>
 						<Chip className='self-start bg-success/10 text-success' size='small'>
@@ -188,9 +177,9 @@ export function Account() {
 						</div>
 					</div>
 				) : null}
-			</Section>
+			</Card>
 
-			<Section title={t('Active sessions')} description={t('Devices currently logged in to your account')}>
+			<Card title={t('Active sessions')} description={t('Devices currently logged in to your account')}>
 				<div className='flex flex-col gap-2'>
 					{(sessions?.data ?? []).map((session) => (
 						<div key={session.id} className='flex items-center justify-between gap-3 rounded-md border border-gray-100 p-3'>
@@ -211,9 +200,9 @@ export function Account() {
 						</div>
 					))}
 				</div>
-			</Section>
+			</Card>
 
-			<Section title={t('Danger zone')} description={t('Delete your account permanently. This cannot be undone.')}>
+			<Card title={t('Danger zone')} description={t('Delete your account permanently. This cannot be undone.')}>
 				<div className='flex flex-col gap-4'>
 					<Input name='deletePassword' type='password' label={t('Password')} value={deletePassword} onChange={(e) => setDeletePassword(e.target.value)} />
 					<AlertDialog
@@ -225,7 +214,7 @@ export function Account() {
 						<Button type='button' variant='danger' className='self-start' label={t('Delete account')} />
 					</AlertDialog>
 				</div>
-			</Section>
+			</Card>
 		</div>
 	);
 }
