@@ -215,7 +215,7 @@ export function Account() {
 
 			<Section title={t('Danger zone')} description={t('Delete your account permanently. This cannot be undone.')}>
 				<div className='flex flex-col gap-4'>
-					<Input name='password' type='password' label={t('Password')} value={deletePassword} onChange={(e) => setDeletePassword(e.target.value)} />
+					<Input name='deletePassword' type='password' label={t('Password')} value={deletePassword} onChange={(e) => setDeletePassword(e.target.value)} />
 					<AlertDialog
 						title={t('Delete account')}
 						description={t('Your account and sessions are deleted. Workspaces you own must be transferred or deleted first.')}

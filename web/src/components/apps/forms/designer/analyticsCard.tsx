@@ -34,7 +34,12 @@ export function AnalyticsCard(props: AnalyticsCardProps) {
 
 				<div className={props.position === 'card' ? 'flex items-center gap-2' : 'absolute right-0'}>
 					<Tooltip label={t(chartType === 'pie' ? 'Switch to bar chart' : 'Switch to pie chart')}>
-						<Button variant='simple' size='small' onClick={() => setChartType((prev) => (prev === 'bar' ? 'pie' : 'bar'))}>
+						<Button
+							variant='simple'
+							size='small'
+							aria-label={t(chartType === 'pie' ? 'Switch to bar chart' : 'Switch to pie chart')}
+							onClick={() => setChartType((prev) => (prev === 'bar' ? 'pie' : 'bar'))}
+						>
 							{chartType === 'pie' ? <ChartBarIcon className='h-5 w-5' /> : <ChartPieIcon className='h-5 w-5' />}
 						</Button>
 					</Tooltip>
@@ -44,6 +49,7 @@ export function AnalyticsCard(props: AnalyticsCardProps) {
 							<Button
 								size='small'
 								variant='simple'
+								aria-label={t('Maximize')}
 								onClick={() => props.maximize(chartType)}
 								LeftIcon={<ArrowsPointingOutIcon className='h-5 w-5' />}
 							/>

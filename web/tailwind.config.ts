@@ -19,7 +19,7 @@ const config: Config = {
 				secondary: '#22d3ee', // cyan-400
 				secondaryLight: '#a5f3fc', // cyan-200
 
-				disabled: '#9ca3af', // gray-400
+				disabled: '#6b7280', // gray-500: 4.83:1 on white, AA for normal text
 				disabledLight: '#e5e7eb', // gray-200
 
 				success: '#4ade80', // green-400

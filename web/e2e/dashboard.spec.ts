@@ -30,5 +30,9 @@ test.describe('workspace activity', () => {
 			await expect(page).toHaveURL(/page=2/, { timeout: 3_000 });
 		}).toPass({ timeout: 30_000 });
 		await expect(page.getByText(/Showing\s*16/)).toBeVisible();
+
+		const download = page.waitForEvent('download');
+		await page.getByRole('link', { name: 'Export', exact: true }).click();
+		expect((await download).suggestedFilename()).toBe('activity.csv');
 	});
 });

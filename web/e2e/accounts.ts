@@ -1,6 +1,7 @@
 import { originOf, type StorageState } from './fixtures';
 import { tokenFromMailbox } from './mailbox';
 import { request as playwrightRequest } from '@playwright/test';
+import { createHmac } from 'node:crypto';
 
 export type RegisteredUser = {
 	id: string;
@@ -35,4 +36,31 @@ export async function registerUser(baseURL: string | undefined, data: { name: st
 	} finally {
 		await context.dispose();
 	}
+}
+
+function base32Decode(input: string): Buffer {
+	const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+	let bits = 0;
+	let value = 0;
+	const out: number[] = [];
+	for (const char of input.replace(/=+$/, '').toUpperCase()) {
+		value = (value << 5) | alphabet.indexOf(char);
+		bits += 5;
+		if (bits >= 8) {
+			out.push((value >>> (bits - 8)) & 255);
+			bits -= 8;
+		}
+	}
+	return Buffer.from(out);
+}
+
+// RFC 6238 TOTP, matching the Go implementation the API uses.
+export function totpCode(secret: string, at = Date.now()): string {
+	const counter = Math.floor(at / 1000 / 30);
+	const buffer = Buffer.alloc(8);
+	buffer.writeBigUInt64BE(BigInt(counter));
+	const digest = createHmac('sha1', base32Decode(secret)).update(buffer).digest();
+	const offset = digest[digest.length - 1] & 0xf;
+	const code = (digest.readUInt32BE(offset) & 0x7fffffff) % 1_000_000;
+	return String(code).padStart(6, '0');
 }

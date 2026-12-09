@@ -1,5 +1,5 @@
-import { registerUser } from './accounts';
-import { authFile, expect, test, uniqueSuffix } from './fixtures';
+import { registerUser, totpCode } from './accounts';
+import { authFile, expect, originOf, test, uniqueSuffix } from './fixtures';
 import { tokenFromMailbox } from './mailbox';
 import { request as playwrightRequest, type Page } from '@playwright/test';
 
@@ -183,5 +183,49 @@ test.describe('account settings', () => {
 				return account.data?.name;
 			})
 			.toBe(renamed);
+	});
+});
+
+test.describe('two-factor login', () => {
+	test('a two-factor user completes the second login step', async ({ page, baseURL }, testInfo) => {
+		const suffix = uniqueSuffix(testInfo);
+		const user = await registerUser(baseURL, {
+			name: `E2E Two Factor ${suffix}`,
+			email: `e2e-2fa-${suffix}@bizmate.test`,
+			password: `TwoFactor-${suffix}`,
+		});
+
+		let secret = '';
+		const api = await playwrightRequest.newContext({
+			baseURL,
+			ignoreHTTPSErrors: true,
+			storageState: user.state,
+			extraHTTPHeaders: { Origin: originOf(baseURL) },
+		});
+		try {
+			const setup = await api.post('/api/auth/account/2fa/setup', { data: { password: user.password } });
+			expect(setup.ok()).toBeTruthy();
+			secret = (await setup.json()).data.secret as string;
+			const enable = await api.post('/api/auth/account/2fa/enable', { data: { code: totpCode(secret) } });
+			expect(enable.ok()).toBeTruthy();
+
+			// start the browser logged out: revoke the setup session
+			const sessions = (await (await api.get('/api/auth/account/sessions')).json()).data as Array<{ id: string }>;
+			for (const session of sessions) {
+				await api.post('/api/auth/account/sessions/revoke', { data: { sessionId: session.id } });
+			}
+		} finally {
+			await api.dispose();
+		}
+
+		await page.goto('/auth/login');
+		await page.getByLabel(/^Email/).fill(user.email);
+		await page.getByLabel(/^Password/).fill(user.password);
+		await page.getByRole('button', { name: 'Login', exact: true }).click();
+
+		await page.getByLabel(/^Two-factor code/).fill(totpCode(secret));
+		await page.getByRole('button', { name: 'Verify', exact: true }).click();
+
+		await expect.poll(async () => (await page.context().cookies()).some((cookie) => cookie.name === 'token')).toBe(true);
 	});
 });

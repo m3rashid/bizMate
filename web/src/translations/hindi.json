@@ -619,5 +619,6 @@
   "Started two-factor setup": "दो-चरणीय सेटअप शुरू किया",
   "Enabled two-factor authentication": "दो-चरणीय प्रमाणीकरण सक्षम किया",
   "Disabled two-factor authentication": "दो-चरणीय प्रमाणीकरण अक्षम किया",
-  "Failed a two-factor login": "दो-चरणीय लॉगिन विफल हुआ"
+  "Failed a two-factor login": "दो-चरणीय लॉगिन विफल हुआ",
+  "Refresh": "रीफ़्रेश करें"
 }
