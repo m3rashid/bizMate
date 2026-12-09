@@ -13,7 +13,7 @@ const config: Config = {
 				primaryDark: '#6d28d9', // violet-700
 				primaryLight: '#ddd6fe', // violet-200
 
-				danger: '#fb7185', // rose-400
+				danger: '#e11d48', // rose-600: 4.7:1 on white, AA for normal text
 				dangerLight: '#fecdd3', // rose-200
 
 				secondary: '#22d3ee', // cyan-400
@@ -22,7 +22,7 @@ const config: Config = {
 				disabled: '#6b7280', // gray-500: 4.83:1 on white, AA for normal text
 				disabledLight: '#e5e7eb', // gray-200
 
-				success: '#4ade80', // green-400
+				success: '#15803d', // green-700: 5:1 on white, AA for normal text
 				successLight: '#bbf7d0', // green-200
 
 				pageBg: '#e5e7eb', // gray-200

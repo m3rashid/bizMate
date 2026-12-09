@@ -74,7 +74,7 @@ export function SingleMonthCalendar(props: SingleMonthCalendarProps) {
 										e.stopPropagation();
 										setEditEvent(event);
 									}}
-									className='cursor-pointer truncate rounded bg-blue-400 px-2 py-1 text-xs text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary'
+									className='cursor-pointer truncate rounded bg-blue-600 px-2 py-1 text-xs text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary'
 									title={event.name}
 								>
 									{event.name}

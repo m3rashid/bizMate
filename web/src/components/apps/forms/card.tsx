@@ -71,17 +71,19 @@ export function FormCard(props: Form & { onEdit: () => void; workspaceId: string
 
 			<div className='mt-4 flex w-full flex-wrap gap-2'>
 				<Tooltip label={t('Copy Form URL')} position='right'>
-					<ClipboardIcon
-						className='h-7 w-7 cursor-pointer rounded-lg bg-secondary p-1.5 text-white'
+					<IconButton
+						label={t('Copy Form URL')}
+						className='h-7 w-7 rounded-lg bg-secondary p-1.5 text-white hover:bg-secondary hover:text-white'
 						onClick={() => {
 							navigator.clipboard.writeText(`${window.location.host}/app/${props.workspaceId}/forms/${props.id}`);
 							toast.success(t('Copied Form URL to clipboard'));
 						}}
+						icon={<ClipboardIcon className='h-4 w-4' />}
 					/>
 				</Tooltip>
 
 				<Tooltip label={t('Show Form preview')} position='right'>
-					<Link href={`/app/${props.workspaceId}/forms/${props.id}/preview`}>
+					<Link aria-label={t('Show Form preview')} href={`/app/${props.workspaceId}/forms/${props.id}/preview`}>
 						<Chip>
 							<EyeIcon className='h-4 w-4' />
 						</Chip>

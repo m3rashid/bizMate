@@ -117,7 +117,7 @@ export function SingleWeekCalendar(props: SingleWeekCalendarProps) {
 						e.stopPropagation();
 						setEditEvent(rawEvents.find((ev) => ev.id === event.id)!);
 					}}
-					className='absolute cursor-pointer overflow-hidden rounded bg-blue-400 p-2 text-white'
+					className='absolute cursor-pointer overflow-hidden rounded bg-blue-600 p-2 text-white'
 					style={getEventStyles(event)}
 				>
 					{event.title}

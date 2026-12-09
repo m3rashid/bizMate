@@ -66,7 +66,7 @@ export function SingleDayCalendar(props: SingleDayCalendarProps) {
 							e.stopPropagation();
 							setEditEvent(event);
 						}}
-						className='absolute cursor-pointer overflow-hidden rounded bg-blue-400 p-2 text-white'
+						className='absolute cursor-pointer overflow-hidden rounded bg-blue-600 p-2 text-white'
 						style={{
 							top: `${top}px`,
 							height: `${Math.max(hourHeight * durationHours, 18)}px`,
