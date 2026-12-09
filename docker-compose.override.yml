@@ -1,4 +1,0 @@
-services:
-  webserver:
-    environment:
-      FRONTEND_URL: http://localhost:3010
