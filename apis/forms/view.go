@@ -59,7 +59,7 @@ func recordFormView(ctx *fiber.Ctx) error {
 			return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Unknown form"))
 		}
 	}
-	if form.AllowAnonymousResponses != nil && !*form.AllowAnonymousResponses && userId == uuid.Nil {
+	if (form.AllowAnonymousResponses == nil || !*form.AllowAnonymousResponses) && userId == uuid.Nil {
 		// login-only forms are open to any signed-in visitor, not just members
 		return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Unknown form"))
 	}
