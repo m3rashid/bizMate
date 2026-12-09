@@ -42,6 +42,7 @@ export const FormFillup = (props: FormFillupProps) => {
 	const [draftToken, setDraftToken] = useState('');
 	const [draftSaved, setDraftSaved] = useState(false);
 	const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+	const submittedRef = useRef(false);
 
 	const { data: formRes, isLoading } = useGetSingleFormById(props.workspaceId, props.formId);
 	const { mutate, isSuccess: formResponseSubmitted } = useSubmitFormResponseMutation(props.workspaceId, props.formId, formRef);
@@ -67,9 +68,13 @@ export const FormFillup = (props: FormFillupProps) => {
 		if (formResponseSubmitted && redirectUrl) window.location.replace(redirectUrl);
 	}, [formResponseSubmitted, redirectUrl]);
 
-	// the submitted draft is no longer needed
+	// the submitted draft is no longer needed, and a pending save must not
+	// recreate it after the thank-you screen
 	useEffect(() => {
-		if (!formResponseSubmitted || !draftToken) return;
+		if (!formResponseSubmitted) return;
+		submittedRef.current = true;
+		if (saveTimer.current) clearTimeout(saveTimer.current);
+		if (!draftToken) return;
 		void deleteFormDraft(props.workspaceId, props.formId, draftToken).catch(() => {});
 	}, [formResponseSubmitted, draftToken, props.workspaceId, props.formId]);
 
@@ -86,6 +91,7 @@ export const FormFillup = (props: FormFillupProps) => {
 			if (!hasValue) return;
 			if (saveTimer.current) clearTimeout(saveTimer.current);
 			saveTimer.current = setTimeout(() => {
+				if (submittedRef.current) return;
 				saveFormDraft(props.workspaceId, props.formId, draftToken, answers)
 					.then(() => setDraftSaved(true))
 					.catch(() => {});
@@ -113,6 +119,8 @@ export const FormFillup = (props: FormFillupProps) => {
 		try {
 			const formData = Object.fromEntries(new FormData(e.target as HTMLFormElement).entries()) as any;
 			const currentFormMeta = formRes?.data.form_body || [];
+			// the honeypot value must reach the server, which checks it before storing
+			const honeypot = typeof formData._hp === 'string' ? formData._hp : '';
 
 			// normalize widget values into the shapes the API validates: select
 			// lists submit JSON, numbers/ratings submit strings, files must be
@@ -131,11 +139,18 @@ export const FormFillup = (props: FormFillupProps) => {
 					} catch {
 						formData[name] = [];
 					}
-				} else if ((element.name === 'numberInput' || element.name === 'ratingInput') && value !== undefined && value !== '') {
-					formData[name] = Number(value);
+				} else if (element.name === 'numberInput' || element.name === 'ratingInput') {
+					if (value === undefined || value === '') delete formData[name];
+					else formData[name] = Number(value);
 				} else if (element.name === 'fileUploadInput' && value instanceof File) {
-					if (value.size === 0) delete formData[name];
-					else formData[name] = await uploadFormFile(props.workspaceId, props.formId, value);
+					if (value.size > 0) {
+						formData[name] = await uploadFormFile(props.workspaceId, props.formId, value);
+					} else {
+						// keep an earlier attachment when no replacement was chosen
+						const existing = initialAnswers?.[name];
+						if (typeof existing === 'string' && existing) formData[name] = existing;
+						else delete formData[name];
+					}
 				}
 
 				// the free-text "Other" choice replaces the placeholder option
@@ -155,16 +170,26 @@ export const FormFillup = (props: FormFillupProps) => {
 				if (name && !isElementVisible(currentFormMeta[i], formData)) delete formData[name];
 			}
 
+			const target = e.target as HTMLFormElement;
 			for (let i = 0; i < currentFormMeta.length; i++) {
 				const name = currentFormMeta[i].props.name as string;
 				if (!name || typeof formData[name] === 'boolean') continue;
-				if (isElementRequired(currentFormMeta[i], formData) && !formData[name]) {
+				// fields on a page the branch skipped are never asked
+				const named = target.elements.namedItem(name);
+				const control = (named instanceof Element ? named : (named?.[0] as HTMLElement | undefined)) ?? null;
+				if (control?.closest('[data-form-inactive="true"]')) continue;
+				const missing =
+					formData[name] === undefined ||
+					formData[name] === null ||
+					formData[name] === '' ||
+					(Array.isArray(formData[name]) && formData[name].length === 0);
+				if (isElementRequired(currentFormMeta[i], formData) && missing) {
 					toast.error(t('"{{label}}" is a required field, it must have a value', { label: currentFormMeta[i].props.label }));
 					return;
 				}
 			}
 			delete formData._hp;
-			mutate({ response: formData, draft_token: draftToken });
+			mutate({ response: formData, _hp: honeypot, draft_token: draftToken });
 		} catch (err: any) {
 			toast.error(err.message || t('Unable to submit response, please try again'));
 		}

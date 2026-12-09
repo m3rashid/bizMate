@@ -287,3 +287,20 @@ func TestValidateFormResponsesForConstraints(t *testing.T) {
 		})
 	}
 }
+
+func TestValidateFormResponsesSkipsUnvisitedPages(t *testing.T) {
+	formBody := repository.FormBody{
+		{ID: "p1", Name: repository.Input, Props: map[string]interface{}{"name": "kind", "label": "Kind"}},
+		{ID: "b1", Name: repository.PageBreak, Props: map[string]interface{}{"jumpIfField": "kind", "jumpIfValue": "business", "jumpToPage": float64(3)}},
+		{ID: "p2", Name: repository.Input, Props: map[string]interface{}{"name": "personal", "label": "Personal", "required": true}},
+		{ID: "b2", Name: repository.PageBreak, Props: map[string]interface{}{}},
+		{ID: "p3", Name: repository.Input, Props: map[string]interface{}{"name": "company", "label": "Company"}},
+	}
+
+	if errs := validateFormResponses("en", formBody, map[string]interface{}{"kind": "business"}); len(errs) != 0 {
+		t.Fatalf("a skipped page must not require its fields, got %v", errs)
+	}
+	if errs := validateFormResponses("en", formBody, map[string]interface{}{"kind": "personal"}); len(errs) != 1 {
+		t.Fatalf("a visited page must require its fields, got %v", errs)
+	}
+}

@@ -80,7 +80,7 @@ export function FormView(props: FormViewProps) {
 			decorated.push({
 				id: `${element.id}-section`,
 				name: 'pageSection',
-				props: { hidden: !(isElementVisible(element, answers) && onCurrentPage) },
+				props: { hidden: !(isElementVisible(element, answers) && onCurrentPage), inactive: !(isElementVisible(element, answers) && onCurrentPage) },
 				children: [
 					{
 						...element,
@@ -98,9 +98,26 @@ export function FormView(props: FormViewProps) {
 		return decorated;
 	}
 
+	// native validation checks every mounted control, including the ones on
+	// hidden pages and conditionally hidden fields: validate only the active ones
+	function validateActiveControls(): boolean {
+		const form = formRef.current;
+		if (!form) return true;
+		for (const item of Array.from(form.elements)) {
+			const control = item as HTMLInputElement;
+			if (typeof control.checkValidity !== 'function') continue;
+			if (control.closest('[data-form-inactive="true"]')) continue;
+			if (!control.checkValidity()) {
+				control.reportValidity();
+				return false;
+			}
+		}
+		return true;
+	}
+
 	function handleNext(e: MouseEvent<HTMLButtonElement>) {
 		e.preventDefault();
-		if (props.type === 'fill' && formRef.current && !formRef.current.reportValidity()) return;
+		if (props.type === 'fill' && !validateActiveControls()) return;
 		const freshAnswers = formRef.current ? readAnswers(formRef.current, formBody) : answers;
 		setAnswers(freshAnswers);
 		setCurrentPage(nextPageIndex(groupIntoPages(formBody, freshAnswers), page, freshAnswers));
@@ -115,7 +132,16 @@ export function FormView(props: FormViewProps) {
 		<form
 			className='mb-8 flex w-full min-w-80 max-w-[650px] flex-col gap-4'
 			ref={formRef}
-			{...(props.type === 'fill' ? { onSubmit: props.onSubmitClick } : {})}
+			noValidate
+			{...(props.type === 'fill'
+				? {
+						onSubmit: (e: FormEvent<HTMLFormElement>) => {
+							e.preventDefault();
+							if (!validateActiveControls()) return;
+							props.onSubmitClick(e);
+						},
+					}
+				: {})}
 		>
 			{props.type === 'fill' ? (
 				<input type='text' name='_hp' tabIndex={-1} autoComplete='off' aria-hidden='true' className='hidden' />

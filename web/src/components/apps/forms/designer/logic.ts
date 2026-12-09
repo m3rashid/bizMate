@@ -92,6 +92,7 @@ export function prefillProps(element: FormElementType, initial: unknown): Record
 	if (element.name === 'dateInput') return { defaultValue: new Date(initial as string) };
 	if (element.name === 'singleSelectInput' || element.name === 'multiSelectInput') return { default: initial };
 	if (element.name === 'togglerInput') return { defaultChecked: !!initial };
+	if (element.name === 'ratingInput') return { defaultValue: Number(initial) };
 	return { defaultValue: initial };
 }
 
@@ -146,12 +147,21 @@ export function readAnswers(form: HTMLFormElement, formBody: FormElementType[]):
 		const name = element.props?.name as string | undefined;
 		if (!name) continue;
 		if (element.name === 'togglerInput') answers[name] = answers[name] === 'on';
+		if (element.name === 'ratingInput' && answers[name] !== '' && answers[name] !== undefined) answers[name] = Number(answers[name]);
 		if (element.name === 'multiSelectInput' && typeof answers[name] === 'string') {
+			let values: string[] = [];
 			try {
-				answers[name] = JSON.parse(answers[name] as string);
+				values = JSON.parse(answers[name] as string);
 			} catch {
-				answers[name] = [];
+				values = [];
 			}
+			// live conditions must see the same answer the submission stores
+			if (element.props?.allowOther) {
+				values = values
+					.map((item) => (item === '__other__' ? String(answers[`${name}__other`] ?? '') : item))
+					.filter(Boolean);
+			}
+			answers[name] = values;
 		}
 	}
 	return answers;

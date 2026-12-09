@@ -185,6 +185,61 @@ func parseFormDate(value string) (time.Time, error) {
 	return time.Time{}, fmt.Errorf("invalid date %q", value)
 }
 
+type logicPage struct {
+	elements  []repository.FormElementType
+	pageBreak *repository.FormElementType
+}
+
+// reachableFieldNames follows the page flow, including jumps, from the
+// submitted answers and returns the fields on the pages that were visited.
+// It returns nil for a form without page breaks, where everything is asked.
+func reachableFieldNames(formBody repository.FormBody, responses map[string]interface{}) map[string]bool {
+	pages := []logicPage{{}}
+	for index := range formBody {
+		element := formBody[index]
+		if element.Name == repository.PageBreak {
+			pages[len(pages)-1].pageBreak = &formBody[index]
+			pages = append(pages, logicPage{})
+			continue
+		}
+		pages[len(pages)-1].elements = append(pages[len(pages)-1].elements, element)
+	}
+	if len(pages) == 1 {
+		return nil
+	}
+
+	reachable := map[string]bool{}
+	var collect func(elements []repository.FormElementType)
+	collect = func(elements []repository.FormElementType) {
+		for _, element := range elements {
+			if name, ok := element.Props["name"].(string); ok && name != "" {
+				reachable[name] = true
+			}
+			collect(element.Children)
+		}
+	}
+
+	visited := map[int]bool{}
+	for page := 0; page >= 0 && page < len(pages) && !visited[page]; {
+		visited[page] = true
+		collect(pages[page].elements)
+
+		target := page + 1
+		if pageBreak := pages[page].pageBreak; pageBreak != nil {
+			if field, ok := pageBreak.Props["jumpIfField"].(string); ok && field != "" {
+				expected, _ := pageBreak.Props["jumpIfValue"].(string)
+				if value, answered := responses[field]; answered && !isEmptyResponse(value) && matchesExpected(value, expected) {
+					if jump, ok := numberProp(pageBreak.Props["jumpToPage"]); ok && int(jump) > page+1 {
+						target = int(jump) - 1
+					}
+				}
+			}
+		}
+		page = target
+	}
+	return reachable
+}
+
 // validateFormResponses checks a submission against the form definition:
 // unknown fields are rejected, required fields must be present and non-empty,
 // and values must match their element type (booleans for togglers, a valid
@@ -194,11 +249,16 @@ func validateFormResponses(lang string, formBody repository.FormBody, responses 
 	collectFormElements(formBody, elements)
 
 	validationErrors := []string{}
+	// fields on a page the branch skipped are never asked
+	reachable := reachableFieldNames(formBody, responses)
 
 	for name, value := range responses {
 		element, known := elements[name]
 		if !known {
 			validationErrors = append(validationErrors, i18n.ToLocalStringInLang(lang, "unknown field: {{.Name}}", map[string]interface{}{"Name": name}))
+			continue
+		}
+		if reachable != nil && !reachable[name] {
 			continue
 		}
 		// hidden fields are not asked for: a stale answer must not fail the form
@@ -245,6 +305,9 @@ func validateFormResponses(lang string, formBody repository.FormBody, responses 
 				validationErrors = append(validationErrors, i18n.ToLocalStringInLang(lang, "field \"{{.Name}}\" allows at most {{.Max}} selections", map[string]interface{}{"Name": name, "Max": maxSelections}))
 			}
 		case repository.NumberInput:
+			if text, ok := value.(string); ok && text == "" {
+				continue
+			}
 			number, isNumber := value.(float64)
 			if !isNumber {
 				validationErrors = append(validationErrors, i18n.ToLocalStringInLang(lang, "field \"{{.Name}}\" must be a number", map[string]interface{}{"Name": name}))
@@ -257,6 +320,9 @@ func validateFormResponses(lang string, formBody repository.FormBody, responses 
 				validationErrors = append(validationErrors, i18n.ToLocalStringInLang(lang, "field \"{{.Name}}\" must be at most {{.Max}}", map[string]interface{}{"Name": name, "Max": max}))
 			}
 		case repository.RatingInput:
+			if text, ok := value.(string); ok && text == "" {
+				continue
+			}
 			number, isNumber := value.(float64)
 			max := 5.0
 			if configured, ok := numberProp(element.Props["max"]); ok && configured >= 1 {
@@ -308,8 +374,14 @@ func validateFormResponses(lang string, formBody repository.FormBody, responses 
 				}
 			}
 			if maxText, ok := element.Props["maxDate"].(string); ok && maxText != "" {
-				if max, err := parseFormDate(maxText); err == nil && date.After(max) {
-					validationErrors = append(validationErrors, i18n.ToLocalStringInLang(lang, "field \"{{.Name}}\" must be on or before {{.Max}}", map[string]interface{}{"Name": name, "Max": maxText}))
+				if max, err := parseFormDate(maxText); err == nil {
+					// a date-only bound means the whole day, and the picker submits a timestamp
+					if len(maxText) == 10 {
+						max = max.Add(24*time.Hour - time.Nanosecond)
+					}
+					if date.After(max) {
+						validationErrors = append(validationErrors, i18n.ToLocalStringInLang(lang, "field \"{{.Name}}\" must be on or before {{.Max}}", map[string]interface{}{"Name": name, "Max": maxText}))
+					}
 				}
 			}
 		default:
@@ -323,6 +395,9 @@ func validateFormResponses(lang string, formBody repository.FormBody, responses 
 	}
 
 	for name, element := range elements {
+		if reachable != nil && !reachable[name] {
+			continue
+		}
 		// any element can be marked required by the designer, including widgets
 		// outside the backend element model; a condition can make it required
 		// only when another answer matches, and hidden fields are never required

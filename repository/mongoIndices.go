@@ -106,5 +106,17 @@ func CreateMongoCollectionIndices(ctx context.Context, db *mongo.Database) error
 			Options: options.Index().SetName("log_ttl").SetExpireAfterSeconds(int32((90 * 24 * time.Hour).Seconds())),
 		},
 	})
+	if err != nil {
+		return err
+	}
+
+	// unattached uploads expire; attaching to a response or draft clears or
+	// extends the expiry, so junk cannot grow storage without bound
+	_, err = db.Collection(FORM_FILES_COLLECTION_NAME).Indexes().CreateMany(ctx, []mongo.IndexModel{
+		{
+			Keys:    bson.D{{Key: "expires_at", Value: 1}},
+			Options: options.Index().SetName("form_file_ttl").SetExpireAfterSeconds(0),
+		},
+	})
 	return err
 }

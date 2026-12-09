@@ -61,9 +61,9 @@ function propsToFormBody({ _props, values, t }: PropsToFormBodyProps): FormEleme
 				props: {
 					required,
 					name: key,
-					defaultValue: values[key],
 					descriptionText: t(description),
 					label: t(camelCaseToSentenceCase(key)),
+					default: values[key],
 					options: value.map((t) => (typeof t === 'string' ? { name: key, value: t, label: camelCaseToSentenceCase(t) } : t)),
 				},
 			});
@@ -99,7 +99,7 @@ export function RightSidebar() {
 				{
 					id: id('jumpIfField'),
 					name: 'singleSelectInput',
-					props: { name: 'jumpIfField', label: t('Jump to page when field'), options: fieldOptions, defaultValue: selectedNode.props.jumpIfField },
+					props: { name: 'jumpIfField', label: t('Jump to page when field'), options: fieldOptions, default: selectedNode.props.jumpIfField },
 				},
 				{ id: id('jumpIfValue'), name: 'input', props: { name: 'jumpIfValue', label: t('Jump to page when value'), defaultValue: selectedNode.props.jumpIfValue } },
 				{
@@ -115,13 +115,13 @@ export function RightSidebar() {
 			{
 				id: id('showIfField'),
 				name: 'singleSelectInput',
-				props: { name: 'showIfField', label: t('Show only when field'), options: fieldOptions, defaultValue: selectedNode.props.showIfField },
+				props: { name: 'showIfField', label: t('Show only when field'), options: fieldOptions, default: selectedNode.props.showIfField },
 			},
 			{ id: id('showIfValue'), name: 'input', props: { name: 'showIfValue', label: t('Show only when value'), defaultValue: selectedNode.props.showIfValue } },
 			{
 				id: id('requiredIfField'),
 				name: 'singleSelectInput',
-				props: { name: 'requiredIfField', label: t('Required when field'), options: fieldOptions, defaultValue: selectedNode.props.requiredIfField },
+				props: { name: 'requiredIfField', label: t('Required when field'), options: fieldOptions, default: selectedNode.props.requiredIfField },
 			},
 			{ id: id('requiredIfValue'), name: 'input', props: { name: 'requiredIfValue', label: t('Required when value'), defaultValue: selectedNode.props.requiredIfValue } }
 		);

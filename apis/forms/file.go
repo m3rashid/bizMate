@@ -13,7 +13,6 @@ import (
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"go.mongodb.org/mongo-driver/bson/primitive"
 	"go.mongodb.org/mongo-driver/mongo"
 )
 
@@ -21,9 +20,6 @@ import (
 // single Mongo document, which must stay well below the 16MB BSON limit. It
 // matches Fiber's default 4MB request body limit, which the app does not raise.
 const maxFormFileSize = 4 * 1024 * 1024
-
-// maxFormFilesPerForm bounds retained uploads; deleting the form purges them.
-const maxFormFilesPerForm = 200
 
 // activeFormFromRequest resolves the workspace from the URL and the form id
 // from the multipart body, and refuses forms that no longer accept responses.
@@ -61,7 +57,6 @@ func uploadFormFile(ctx *fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	scope := repository.GetAllFormResponsesParams{FormID: form.ID, WorkspaceID: form.WorkspaceID}
 
 	file, err := ctx.FormFile("file")
 	if err != nil {
@@ -95,24 +90,26 @@ func uploadFormFile(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
-	// uploaded files are retained until their form is deleted: cap how many one
-	// form can accumulate so anonymous uploads cannot grow storage without bound
-	fileCount, err := repository.CountFormFilesByFormId(ctx.Context(), mongoDb, scope)
-	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
-	}
-	if fileCount >= maxFormFilesPerForm {
-		// reclaim uploads no response references (junk an attacker posted):
-		// otherwise 200 throwaway uploads would block real file answers forever
-		if err := purgeOrphanFormFiles(ctx, mongoDb, form, scope); err != nil {
-			return fiber.NewError(fiber.StatusInternalServerError)
+	// an upload is only useful for a form that would accept a response
+	userId, _ := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+	if form.AllowAnonymousResponses == nil || !*form.AllowAnonymousResponses {
+		if userId == uuid.Nil {
+			return fiber.NewError(fiber.StatusUnauthorized, i18n.ToLocalString(ctx, "Unauthorized"))
 		}
-		fileCount, err = repository.CountFormFilesByFormId(ctx.Context(), mongoDb, scope)
+	}
+	if form.ClosesAt.Valid && time.Now().After(form.ClosesAt.Time) {
+		return fiber.NewError(fiber.StatusGone, i18n.ToLocalString(ctx, "This form is closed"))
+	}
+	if form.MaxResponses > 0 {
+		existingResponses, err := repository.GetFormResponsesCount(ctx.Context(), mongoDb, repository.GetFormResponsesCountParams{
+			FormID:      form.ID,
+			WorkspaceID: form.WorkspaceID,
+		})
 		if err != nil {
 			return fiber.NewError(fiber.StatusInternalServerError)
 		}
-		if fileCount >= maxFormFilesPerForm {
-			return fiber.NewError(fiber.StatusTooManyRequests, i18n.ToLocalString(ctx, "This form has reached its upload limit"))
+		if existingResponses >= int64(form.MaxResponses) {
+			return fiber.NewError(fiber.StatusGone, i18n.ToLocalString(ctx, "This form is no longer accepting responses"))
 		}
 	}
 
@@ -177,19 +174,4 @@ func safeFileName(name string) string {
 		return "file"
 	}
 	return name
-}
-
-// purgeOrphanFormFiles deletes uploads no live response references, so junk
-// uploads cannot permanently consume the per-form quota.
-func purgeOrphanFormFiles(ctx *fiber.Ctx, mongoDb *mongo.Database, form repository.Form, scope repository.GetAllFormResponsesParams) error {
-	referenced := map[primitive.ObjectID]bool{}
-	if err := repository.ForEachFormResponse(ctx.Context(), mongoDb, scope, func(response repository.FormResponse) error {
-		for _, id := range responseFileIds(form.FormBody, response.Response) {
-			referenced[id] = true
-		}
-		return nil
-	}); err != nil {
-		return err
-	}
-	return repository.DeleteUnreferencedFormFiles(ctx.Context(), mongoDb, scope, referenced, time.Now().Add(-time.Hour))
 }

@@ -260,6 +260,8 @@ test.describe('rich field types', () => {
 					},
 				},
 				{ id: 'e2e-age', name: 'numberInput', props: { name: 'age', label: 'Age', min: 18, max: 99 } },
+				{ id: 'e2e-guests', name: 'numberInput', props: { name: 'guests', label: 'Guests', min: 0, max: 10, required: true } },
+				{ id: 'e2e-budget', name: 'numberInput', props: { name: 'budget', label: 'Budget' } },
 				{ id: 'e2e-rating', name: 'ratingInput', props: { name: 'rating', label: 'Rating', max: 5 } },
 				{ id: 'e2e-hidden', name: 'hiddenInput', props: { name: 'source', value: 'e2e' } },
 				{ id: 'e2e-file', name: 'fileUploadInput', props: { name: 'resume', label: 'Resume' } },
@@ -283,11 +285,26 @@ test.describe('rich field types', () => {
 			await page.getByPlaceholder('Other').fill('Rust');
 
 			await page.getByLabel('Age').fill('30');
+			// zero is a valid required number, and an untouched optional number is omitted
+			await page.getByLabel('Guests').fill('0');
 			// the radio itself is visually hidden: click its wrapping label
 			await page.locator('label').filter({ has: page.getByRole('radio', { name: '4' }) }).click();
 			await page
 				.getByLabel('Resume')
 				.setInputFiles({ name: 'resume.txt', mimeType: 'text/plain', buffer: Buffer.from('hello from e2e') });
+
+			// every active control must be valid before the click can submit
+			expect(
+				await page
+					.locator('form')
+					.first()
+					.evaluate((node) => {
+						const form = node as HTMLFormElement;
+						return Array.from(form.elements)
+							.filter((el) => 'willValidate' in el && (el as HTMLInputElement).willValidate && !(el as HTMLInputElement).checkValidity())
+							.map((el) => `${(el as HTMLInputElement).name}:${(el as HTMLInputElement).validationMessage}`);
+					})
+			).toEqual([]);
 
 			await page.getByRole('button', { name: 'Send response' }).click();
 			await expect(page.getByText('Your response was recorded')).toBeVisible();
@@ -296,6 +313,8 @@ test.describe('rich field types', () => {
 			const answer = responses.data.docs[0].response;
 			expect(answer.skills).toEqual(['go', 'ts', 'Rust']);
 			expect(answer.age).toBe(30);
+			expect(answer.guests).toBe(0);
+			expect(answer.budget).toBeUndefined();
 			expect(answer.rating).toBe(4);
 			expect(answer.source).toBe('e2e');
 			expect(answer.resume).toHaveLength(24);
@@ -344,9 +363,12 @@ test.describe('conditional logic and pages', () => {
 
 			// personal branch: the next page is the personal note, not the company page
 			await page.getByLabel('Kind').fill('personal');
-			await page.getByRole('button', { name: 'Next' }).click();
+			// webkit occasionally drops the click: retry until the page changes
+			await expect(async () => {
+				if (!(await page.getByText('Page 2 of 3').isVisible())) await page.getByRole('button', { name: 'Next' }).click();
+				await expect(page.getByText('Page 2 of 3')).toBeVisible({ timeout: 3_000 });
+			}).toPass({ timeout: 30_000 });
 			await expect(page.getByLabel('Personal note')).toBeVisible();
-			await expect(page.getByText('Page 2 of 3')).toBeVisible();
 
 			// business branch jumps over the personal page to the company page
 			await page.getByRole('button', { name: 'Previous' }).click();

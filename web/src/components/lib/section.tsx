@@ -32,6 +32,10 @@ export function PageBreak({ title }: PageBreakProps) {
 	);
 }
 
-export function PageSection({ hidden, children }: { hidden?: boolean; children?: React.ReactNode }) {
-	return <div className={hidden ? 'hidden' : ''}>{children}</div>;
+export function PageSection({ hidden, inactive, children }: { hidden?: boolean; inactive?: boolean; children?: React.ReactNode }) {
+	return (
+		<div className={hidden ? 'hidden' : ''} data-form-inactive={inactive ? 'true' : undefined}>
+			{children}
+		</div>
+	);
 }

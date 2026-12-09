@@ -60,6 +60,7 @@ export function SingleSelectInput(props: SingleSelectInputProps) {
 	const accessibleName = props.label ? `${props.label}: ${visibleValue}` : undefined;
 
 	useEffect(() => {
+		if (props.value === undefined) return;
 		setSelectedOptionValue(options.find((option) => option.value === props.value)?.value || '');
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [props.value]);

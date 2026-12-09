@@ -61,7 +61,7 @@ export function useSubmitFormResponseMutation(workspaceId: string, formId: strin
 	const { t } = useTranslation();
 	return useMutation({
 		mutationKey: ['sumitFormResponse'],
-		mutationFn: (data: { response: Record<string, any>; draft_token?: string }) =>
+		mutationFn: (data: { response: Record<string, any>; draft_token?: string; _hp?: string }) =>
 			apiClient(`/${workspaceId}/forms/response/${formId}/submit`, { method: 'POST', data: data }),
 		onSuccess: (data) => {
 			if (data && data.success) {

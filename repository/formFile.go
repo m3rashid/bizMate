@@ -10,6 +10,13 @@ import (
 	"go.mongodb.org/mongo-driver/mongo"
 )
 
+// An upload nobody references expires quickly; a draft extends it to the
+// draft window, and attaching it to a response removes the expiry entirely.
+const (
+	FormFileUnattachedTTL = 24 * time.Hour
+	FormFileDraftTTL      = 30 * 24 * time.Hour
+)
+
 // FormFile is an uploaded file answer. The bytes live beside the response so
 // the response document stays small and listings never load the payload.
 type FormFile struct {
@@ -20,6 +27,8 @@ type FormFile struct {
 	ContentType string             `json:"content_type" bson:"content_type"`
 	Size        int64              `json:"size" bson:"size"`
 	CreatedAt   time.Time          `json:"created_at" bson:"created_at"`
+	ExpiresAt   *time.Time         `json:"-" bson:"expires_at,omitempty"`
+	ResponseID  *string            `json:"-" bson:"response_id,omitempty"`
 	Data        []byte             `json:"-" bson:"data"`
 }
 
@@ -34,6 +43,7 @@ type CreateFormFileParams struct {
 
 func CreateFormFile(ctx context.Context, db *mongo.Database, params CreateFormFileParams) (primitive.ObjectID, error) {
 	id := primitive.NewObjectID()
+	expiresAt := time.Now().Add(FormFileUnattachedTTL)
 	_, err := db.Collection(FORM_FILES_COLLECTION_NAME).InsertOne(ctx, FormFile{
 		ID:          id,
 		WorkspaceID: params.WorkspaceID.String(),
@@ -42,6 +52,7 @@ func CreateFormFile(ctx context.Context, db *mongo.Database, params CreateFormFi
 		ContentType: params.ContentType,
 		Size:        params.Size,
 		CreatedAt:   time.Now(),
+		ExpiresAt:   &expiresAt,
 		Data:        params.Data,
 	})
 	if err != nil {
@@ -62,6 +73,35 @@ func GetFormFile(ctx context.Context, db *mongo.Database, workspaceID uuid.UUID,
 	return file, nil
 }
 
+// MarkFormFilesAttached pins uploaded files to a saved response: they are no
+// longer garbage-collected and follow the response's lifetime.
+func MarkFormFilesAttached(ctx context.Context, db *mongo.Database, workspaceID uuid.UUID, ids []primitive.ObjectID, responseID primitive.ObjectID) error {
+	if len(ids) == 0 {
+		return nil
+	}
+	_, err := db.Collection(FORM_FILES_COLLECTION_NAME).UpdateMany(ctx, bson.D{
+		{Key: "workspace_id", Value: workspaceID.String()},
+		{Key: "_id", Value: bson.D{{Key: "$in", Value: ids}}},
+	}, bson.D{
+		{Key: "$set", Value: bson.D{{Key: "response_id", Value: responseID.Hex()}}},
+		{Key: "$unset", Value: bson.D{{Key: "expires_at", Value: ""}}},
+	})
+	return err
+}
+
+// ExtendFormFilesExpiry keeps files referenced by a saved draft alive for the
+// draft window instead of the short unattached one.
+func ExtendFormFilesExpiry(ctx context.Context, db *mongo.Database, workspaceID uuid.UUID, ids []primitive.ObjectID, expiresAt time.Time) error {
+	if len(ids) == 0 {
+		return nil
+	}
+	_, err := db.Collection(FORM_FILES_COLLECTION_NAME).UpdateMany(ctx, bson.D{
+		{Key: "workspace_id", Value: workspaceID.String()},
+		{Key: "_id", Value: bson.D{{Key: "$in", Value: ids}}},
+	}, bson.D{{Key: "$set", Value: bson.D{{Key: "expires_at", Value: expiresAt}}}})
+	return err
+}
+
 // DeleteFormFilesByFormId removes the uploaded files of a deleted form, so an
 // anonymous upload cannot outlive the form that accepted it.
 func DeleteFormFilesByFormId(ctx context.Context, db *mongo.Database, params GetAllFormResponsesParams) error {
@@ -72,13 +112,6 @@ func DeleteFormFilesByFormId(ctx context.Context, db *mongo.Database, params Get
 	return err
 }
 
-func CountFormFilesByFormId(ctx context.Context, db *mongo.Database, params GetAllFormResponsesParams) (int64, error) {
-	return db.Collection(FORM_FILES_COLLECTION_NAME).CountDocuments(ctx, bson.D{
-		{Key: "form_id", Value: params.FormID.String()},
-		{Key: "workspace_id", Value: params.WorkspaceID.String()},
-	})
-}
-
 // DeleteFormFilesByIds removes files that belonged to one deleted response.
 func DeleteFormFilesByIds(ctx context.Context, db *mongo.Database, workspaceID uuid.UUID, ids []primitive.ObjectID) error {
 	if len(ids) == 0 {
@@ -87,29 +120,6 @@ func DeleteFormFilesByIds(ctx context.Context, db *mongo.Database, workspaceID u
 	_, err := db.Collection(FORM_FILES_COLLECTION_NAME).DeleteMany(ctx, bson.D{
 		{Key: "workspace_id", Value: workspaceID.String()},
 		{Key: "_id", Value: bson.D{{Key: "$in", Value: ids}}},
-	})
-	return err
-}
-
-// DeleteUnreferencedFormFiles removes a form's uploads that no live response
-// references and that are older than the grace period (a responder may still
-// be filling the form).
-func DeleteUnreferencedFormFiles(
-	ctx context.Context,
-	db *mongo.Database,
-	params GetAllFormResponsesParams,
-	referenced map[primitive.ObjectID]bool,
-	olderThan time.Time,
-) error {
-	ids := make([]primitive.ObjectID, 0, len(referenced))
-	for id := range referenced {
-		ids = append(ids, id)
-	}
-	_, err := db.Collection(FORM_FILES_COLLECTION_NAME).DeleteMany(ctx, bson.D{
-		{Key: "form_id", Value: params.FormID.String()},
-		{Key: "workspace_id", Value: params.WorkspaceID.String()},
-		{Key: "created_at", Value: bson.D{{Key: "$lt", Value: olderThan}}},
-		{Key: "_id", Value: bson.D{{Key: "$nin", Value: ids}}},
 	})
 	return err
 }

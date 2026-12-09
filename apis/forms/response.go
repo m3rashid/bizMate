@@ -97,21 +97,6 @@ func submitFormResponse(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
-	// shortcut: the cap is checked before insert, so two simultaneous
-	// submissions can both pass it by one; revisit with an atomic counter.
-	if form.MaxResponses > 0 {
-		existingResponses, err := repository.GetFormResponsesCount(ctx.Context(), mongoDb, repository.GetFormResponsesCountParams{
-			FormID:      form.ID,
-			WorkspaceID: form.WorkspaceID,
-		})
-		if err != nil {
-			return fiber.NewError(fiber.StatusInternalServerError)
-		}
-		if existingResponses >= int64(form.MaxResponses) {
-			return fiber.NewError(fiber.StatusGone, i18n.ToLocalString(ctx, "This form is no longer accepting responses"))
-		}
-	}
-
 	if validationErrors := validateFormResponses(i18n.LangFromCtx(ctx), form.FormBody, reqBody.Responses); len(validationErrors) > 0 {
 		return fiber.NewError(fiber.StatusBadRequest, strings.Join(validationErrors, "; "))
 	}
@@ -161,6 +146,12 @@ func submitFormResponse(ctx *fiber.Ctx) error {
 			if !updated {
 				return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Unknown response"))
 			}
+			if fileIds := responseFileIds(form.FormBody, reqBody.Responses); len(fileIds) > 0 {
+				if err := repository.MarkFormFilesAttached(ctx.Context(), mongoDb, form.WorkspaceID, fileIds, existing.ID); err != nil {
+					go utils.LogError(create_form_response, userEmail, form.WorkspaceID, repository.FormResponsesObjectType,
+						repository.LogData{"error": "could not attach files to the edited response: " + err.Error()})
+				}
+			}
 			clearDraft(ctx, form, reqBody.DraftToken)
 			go invalidateFormAnalyticsCache(form.ID)
 			return ctx.Status(fiber.StatusOK).JSON(
@@ -169,6 +160,22 @@ func submitFormResponse(ctx *fiber.Ctx) error {
 		}
 		if !errors.Is(err, mongo.ErrNoDocuments) {
 			return fiber.NewError(fiber.StatusInternalServerError)
+		}
+	}
+
+	// cap only new responses: an edit adds none
+	// shortcut: the cap is checked before insert, so two simultaneous
+	// submissions can both pass it by one; revisit with an atomic counter.
+	if form.MaxResponses > 0 {
+		existingResponses, err := repository.GetFormResponsesCount(ctx.Context(), mongoDb, repository.GetFormResponsesCountParams{
+			FormID:      form.ID,
+			WorkspaceID: form.WorkspaceID,
+		})
+		if err != nil {
+			return fiber.NewError(fiber.StatusInternalServerError)
+		}
+		if existingResponses >= int64(form.MaxResponses) {
+			return fiber.NewError(fiber.StatusGone, i18n.ToLocalString(ctx, "This form is no longer accepting responses"))
 		}
 	}
 
@@ -235,6 +242,16 @@ func submitFormResponse(ctx *fiber.Ctx) error {
 	}
 
 	clearDraft(ctx, form, reqBody.DraftToken)
+
+	// pin the uploaded files to the stored response: they now live and die with it
+	if responseID, ok := createResponseRes.InsertedID.(primitive.ObjectID); ok {
+		if fileIds := responseFileIds(form.FormBody, reqBody.Responses); len(fileIds) > 0 {
+			if err := repository.MarkFormFilesAttached(ctx.Context(), mongoDb, form.WorkspaceID, fileIds, responseID); err != nil {
+				go utils.LogError(create_form_response, userEmail, form.WorkspaceID, repository.FormResponsesObjectType,
+					repository.LogData{"error": "could not attach files to the response: " + err.Error(), "form_id": form.ID.String()})
+			}
+		}
+	}
 
 	// The form can be deleted while this response is being saved: deleteFormById
 	// hides the form before purging responses, so the purge can miss an insert

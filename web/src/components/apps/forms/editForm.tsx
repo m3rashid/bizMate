@@ -21,6 +21,12 @@ export type AddEditFormProps = {
 };
 
 type EditFormBody = Array<[keyof Form, string | boolean | number, string, SupportedWidgetName, boolean?, Record<string, any>?]>;
+
+// datetime-local shows local time; the stored instant is UTC
+function toLocalDateTime(iso: string): string {
+	const date = new Date(iso);
+	return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+}
 function editFormBody(form: EditFormBody, t: (key: string) => string) {
 	const formBody: FormElementInstance[] = [];
 	for (let i = 0; i < form.length; i++) {
@@ -67,7 +73,7 @@ function AddEditForm(props: AddEditFormProps) {
 			['max_responses', props.form?.max_responses || '', t('Maximum responses (0 = unlimited)'), 'input', false, { type: 'number', min: 0 }],
 			[
 				'closes_at',
-				props.form?.closes_at ? new Date(props.form.closes_at).toISOString().slice(0, 16) : '',
+				props.form?.closes_at ? toLocalDateTime(props.form.closes_at) : '',
 				t('Closes at'),
 				'input',
 				false,
