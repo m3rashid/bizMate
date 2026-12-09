@@ -148,6 +148,33 @@ var sectionHeadingProps = Props{
 
 var dividerProps = Props{}
 
+var pageBreakProps = Props{
+	"title":        formString,
+	"nextText":     formString,
+	"previousText": formString,
+	"jumpIfField":  formString,
+	"jumpIfValue":  formString,
+	"jumpToPage":   formNumber,
+}
+
+// conditionalProps are valid on every input element: they drive show/hide,
+// required-if and the free-text "Other" choice without a per-type schema.
+var conditionalProps = Props{
+	"showIfField":     formString,
+	"showIfValue":     formString,
+	"requiredIfField": formString,
+	"requiredIfValue": formString,
+	"allowOther":      formBoolean,
+}
+
+func init() {
+	for _, elementName := range inputElements {
+		for key, value := range conditionalProps {
+			ElementPropsMap[elementName][key] = value
+		}
+	}
+}
+
 type FormElementName string
 
 const (
@@ -170,6 +197,7 @@ const (
 	HiddenInput       FormElementName = "hiddenInput"
 	SectionHeading    FormElementName = "sectionHeading"
 	Divider           FormElementName = "divider"
+	PageBreak         FormElementName = "pageBreak"
 )
 
 var ElementPropsMap = map[FormElementName]Props{
@@ -192,6 +220,7 @@ var ElementPropsMap = map[FormElementName]Props{
 	HiddenInput:       hiddenInputProps,
 	SectionHeading:    sectionHeadingProps,
 	Divider:           dividerProps,
+	PageBreak:         pageBreakProps,
 }
 
 type FormElementType struct {
@@ -287,10 +316,47 @@ func (el FormElementType) validateFormElementInstance(lang string) []string {
 	return errorArr
 }
 
+func collectElementNames(els []FormElementType, names map[string]bool) {
+	for _, el := range els {
+		if name, ok := el.Props["name"].(string); ok && name != "" {
+			names[name] = true
+		}
+		collectElementNames(el.Children, names)
+	}
+}
+
+// validateLogicReferences rejects conditions that point at a field the form
+// does not contain: they would silently never match.
+func (el FormElementType) validateLogicReferences(lang string, names map[string]bool) []string {
+	errorArr := []string{}
+	for _, key := range []string{"showIfField", "requiredIfField", "jumpIfField"} {
+		field, ok := el.Props[key].(string)
+		if !ok || field == "" {
+			continue
+		}
+		if !names[field] {
+			errorArr = append(errorArr, i18n.ToLocalStringInLang(lang, "{{.Condition}} references unknown field {{.Field}}",
+				map[string]interface{}{"Condition": key, "Field": field}))
+		}
+	}
+	if target, ok := el.Props["jumpToPage"].(float64); ok && target < 1 {
+		errorArr = append(errorArr, i18n.ToLocalStringInLang(lang, "jumpToPage must be a page number starting at 1", nil))
+	}
+	for _, formElement := range el.Children {
+		errorArr = append(errorArr, formElement.validateLogicReferences(lang, names)...)
+	}
+	return errorArr
+}
+
 func ValidateFormBodyMeta(lang string, els []FormElementType) [][]string {
 	validationErrors := [][]string{}
+
+	names := map[string]bool{}
+	collectElementNames(els, names)
+
 	for _, elementInstance := range els {
 		validErr := elementInstance.validateFormElementInstance(lang)
+		validErr = append(validErr, elementInstance.validateLogicReferences(lang, names)...)
 		if len(validErr) > 0 {
 			validationErrors = append(validationErrors, validErr)
 		}

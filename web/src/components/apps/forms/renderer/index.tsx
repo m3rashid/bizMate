@@ -10,7 +10,7 @@ import { NumberInput } from '@/components/lib/numberInput';
 import { PhoneNumberInput } from '@/components/lib/phoneNumberInput';
 import { RadioInput } from '@/components/lib/radioInput';
 import { RatingInput } from '@/components/lib/ratingInput';
-import { Divider, SectionHeading } from '@/components/lib/section';
+import { Divider, PageBreak, PageSection, SectionHeading } from '@/components/lib/section';
 import { SelectListInput } from '@/components/lib/selectListInput';
 import { SingleSelectInput } from '@/components/lib/singleSelectInput';
 import { TextAreaInput } from '@/components/lib/textAreaInput';
@@ -37,6 +37,8 @@ export const widgetMap: Record<ExplicitAndAll<string, SupportedWidgetName>, { wi
 	hiddenInput: { widget: HiddenInput },
 	sectionHeading: { widget: SectionHeading },
 	divider: { widget: Divider },
+	pageBreak: { widget: PageBreak },
+	pageSection: { widget: PageSection },
 	dateInput: { widget: DatePicker },
 };
 

@@ -315,5 +315,7 @@
   "field \"{{.Name}}\" must be a number": "field \"{{.Name}}\" must be a number",
   "field \"{{.Name}}\" must be at least {{.Min}}": "field \"{{.Name}}\" must be at least {{.Min}}",
   "field \"{{.Name}}\" must be at most {{.Max}}": "field \"{{.Name}}\" must be at most {{.Max}}",
-  "field \"{{.Name}}\" must be a rating from 1 to {{.Max}}": "field \"{{.Name}}\" must be a rating from 1 to {{.Max}}"
+  "field \"{{.Name}}\" must be a rating from 1 to {{.Max}}": "field \"{{.Name}}\" must be a rating from 1 to {{.Max}}",
+  "{{.Condition}} references unknown field {{.Field}}": "{{.Condition}} references unknown field {{.Field}}",
+  "jumpToPage must be a page number starting at 1": "jumpToPage must be a page number starting at 1"
 }

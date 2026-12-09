@@ -3,6 +3,7 @@ package forms
 import (
 	"bizMate/i18n"
 	"bizMate/repository"
+	"fmt"
 	"math"
 )
 
@@ -30,6 +31,63 @@ func isEmptyResponse(value interface{}) bool {
 	default:
 		return false
 	}
+}
+
+// matchesExpected compares one answer with the value a condition expects.
+// Lists match when they contain the expected value; an empty expectation only
+// asks that the field was answered.
+func matchesExpected(value interface{}, expected string) bool {
+	switch typed := value.(type) {
+	case []interface{}:
+		if expected == "" {
+			return len(typed) > 0
+		}
+		for _, item := range typed {
+			if fmt.Sprint(item) == expected {
+				return true
+			}
+		}
+		return false
+	default:
+		return expected == "" || fmt.Sprint(typed) == expected
+	}
+}
+
+func elementIsVisible(element repository.FormElementType, responses map[string]interface{}) bool {
+	field, _ := element.Props["showIfField"].(string)
+	if field == "" {
+		return true
+	}
+	value, answered := responses[field]
+	if !answered || isEmptyResponse(value) {
+		return false
+	}
+	expected, _ := element.Props["showIfValue"].(string)
+	return matchesExpected(value, expected)
+}
+
+func elementIsRequired(element repository.FormElementType, responses map[string]interface{}) bool {
+	if !elementIsVisible(element, responses) {
+		return false
+	}
+	if required, ok := element.Props["required"].(bool); ok && required {
+		return true
+	}
+	field, _ := element.Props["requiredIfField"].(string)
+	if field == "" {
+		return false
+	}
+	value, answered := responses[field]
+	if !answered || isEmptyResponse(value) {
+		return false
+	}
+	expected, _ := element.Props["requiredIfValue"].(string)
+	return matchesExpected(value, expected)
+}
+
+func elementAllowsOther(element repository.FormElementType) bool {
+	allowOther, ok := element.Props["allowOther"].(bool)
+	return ok && allowOther
 }
 
 // optionValues normalizes an options prop: entries are either plain strings
@@ -113,6 +171,10 @@ func validateFormResponses(lang string, formBody repository.FormBody, responses 
 			validationErrors = append(validationErrors, i18n.ToLocalStringInLang(lang, "unknown field: {{.Name}}", map[string]interface{}{"Name": name}))
 			continue
 		}
+		// hidden fields are not asked for: a stale answer must not fail the form
+		if !elementIsVisible(element, responses) {
+			continue
+		}
 
 		switch element.Name {
 		case repository.TogglerInput:
@@ -125,7 +187,7 @@ func validateFormResponses(lang string, formBody repository.FormBody, responses 
 				validationErrors = append(validationErrors, i18n.ToLocalStringInLang(lang, "field \"{{.Name}}\" must be a non-empty string", map[string]interface{}{"Name": name}))
 				continue
 			}
-			if !optionValues(element.Props["options"])[option] {
+			if !optionValues(element.Props["options"])[option] && !elementAllowsOther(element) {
 				validationErrors = append(validationErrors, i18n.ToLocalStringInLang(lang, "field \"{{.Name}}\": \"{{.Option}}\" is not one of its options", map[string]interface{}{"Name": name, "Option": option}))
 			}
 		case repository.MultiSelectInput:
@@ -141,7 +203,7 @@ func validateFormResponses(lang string, formBody repository.FormBody, responses 
 			options := optionValues(element.Props["options"])
 			for _, item := range selected {
 				option, isString := item.(string)
-				if !isString || !options[option] {
+				if !isString || (!options[option] && !elementAllowsOther(element)) {
 					validationErrors = append(validationErrors, i18n.ToLocalStringInLang(lang, "field \"{{.Name}}\": \"{{.Option}}\" is not one of its options", map[string]interface{}{"Name": name, "Option": item}))
 					break
 				}
@@ -198,8 +260,9 @@ func validateFormResponses(lang string, formBody repository.FormBody, responses 
 
 	for name, element := range elements {
 		// any element can be marked required by the designer, including widgets
-		// outside the backend element model
-		if required, isRequired := element.Props["required"].(bool); isRequired && required {
+		// outside the backend element model; a condition can make it required
+		// only when another answer matches, and hidden fields are never required
+		if elementIsRequired(element, responses) {
 			if value, responded := responses[name]; !responded || isEmptyResponse(value) {
 				validationErrors = append(validationErrors, i18n.ToLocalStringInLang(lang, "missing required field: {{.Name}}", map[string]interface{}{"Name": name}))
 			}

@@ -310,6 +310,78 @@ test.describe('rich field types', () => {
 	});
 });
 
+test.describe('conditional logic and pages', () => {
+	test('@core branches pages and shows, requires and submits fields conditionally', async ({ page, fixtures, apiAs }, testInfo) => {
+		const suffix = uniqueSuffix(testInfo);
+		const owner = await apiAs('owner');
+		const formId = await createForm(owner, fixtures.workspace.id, {
+			title: `E2E Logic ${suffix}`,
+			body: [
+				{ id: 'e2e-kind', name: 'input', props: { name: 'kind', label: 'Kind', required: true } },
+				{
+					id: 'e2e-p1',
+					name: 'pageBreak',
+					props: { title: 'Step two', jumpIfField: 'kind', jumpIfValue: 'business', jumpToPage: 3 },
+				},
+				{ id: 'e2e-personal', name: 'input', props: { name: 'personalNote', label: 'Personal note' } },
+				{ id: 'e2e-p2', name: 'pageBreak', props: {} },
+				{ id: 'e2e-company', name: 'input', props: { name: 'company', label: 'Company', required: true, showIfField: 'kind', showIfValue: 'business' } },
+				{ id: 'e2e-reason', name: 'input', props: { name: 'reason', label: 'Reason', requiredIfField: 'kind', requiredIfValue: 'business' } },
+				{
+					id: 'e2e-source',
+					name: 'singleSelectInput',
+					props: { name: 'source', label: 'Source', allowOther: true, options: [{ name: 'options', value: 'friend', label: 'Friend' }] },
+				},
+			],
+		});
+
+		try {
+			await page.goto(`/app/${fixtures.workspace.id}/forms/${formId}`);
+			await expect(page.getByText('Page 1 of 3')).toBeVisible();
+
+			// personal branch: the next page is the personal note, not the company page
+			await page.getByLabel('Kind').fill('personal');
+			await page.getByRole('button', { name: 'Next' }).click();
+			await expect(page.getByLabel('Personal note')).toBeVisible();
+			await expect(page.getByText('Page 2 of 3')).toBeVisible();
+
+			// business branch jumps over the personal page to the company page
+			await page.getByRole('button', { name: 'Previous' }).click();
+			await page.getByLabel('Kind').fill('business');
+			await page.getByRole('button', { name: 'Next' }).click();
+			await expect(page.getByLabel('Company')).toBeVisible();
+			await expect(page.getByLabel('Personal note')).toBeHidden();
+			await expect(page.getByText('Page 3 of 3')).toBeVisible();
+
+			// conditional required fields block the submit
+			await page.getByRole('button', { name: 'Send response' }).click();
+			expect(await page.getByLabel('Company').evaluate((el: HTMLInputElement) => el.validity.valueMissing)).toBe(true);
+			await page.getByLabel('Company').fill(`Acme ${suffix}`);
+			await page.getByRole('button', { name: 'Send response' }).click();
+			await expect(page.getByText('"Reason" is a required field, it must have a value')).toBeVisible();
+			await page.getByLabel('Reason').fill('expanding');
+
+			// the Other option stores its free text as the answer
+			const source = page.locator('form button[aria-haspopup="listbox"]');
+			await source.click();
+			await page.getByRole('option', { name: 'Other' }).click();
+			await page.getByPlaceholder('Other').fill('a podcast');
+
+			await page.getByRole('button', { name: 'Send response' }).click();
+			await expect(page.getByText('Your response was recorded')).toBeVisible();
+
+			const responses = await (await owner.get(`/api/${fixtures.workspace.id}/forms/response/${formId}/all`)).json();
+			const answer = responses.data.docs[0].response;
+			expect(answer.kind).toBe('business');
+			expect(answer.company).toBe(`Acme ${suffix}`);
+			expect(answer.reason).toBe('expanding');
+			expect(answer.source).toBe('a podcast');
+		} finally {
+			await deleteForm(owner, fixtures.workspace.id, formId);
+		}
+	});
+});
+
 test.describe('response triage', () => {
 	test('@core triages a response: status, assignee and scheduling from a date answer', async ({ page, fixtures, apiAs }, testInfo) => {
 		const suffix = uniqueSuffix(testInfo);

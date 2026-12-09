@@ -17,6 +17,7 @@ import {
 	hiddenInputProps,
 	sectionHeadingProps,
 	dividerProps,
+	pageBreakProps,
 } from '@/components/apps/forms/renderer/exposedProps';
 import { Option } from '@/utils/types';
 import { FC, PropsWithChildren, SVGProps } from 'react';
@@ -41,8 +42,10 @@ export type SupportedWidget =
 	| { name: 'hiddenInput'; props: GetProps<typeof hiddenInputProps> }
 	| { name: 'sectionHeading'; props: GetProps<typeof sectionHeadingProps> }
 	| { name: 'divider'; props: GetProps<typeof dividerProps> }
+	| { name: 'pageBreak'; props: GetProps<typeof pageBreakProps> }
 	// these items are not for showing in left sidebar, just helper components
-	| { name: 'selectListInput'; props: any };
+	| { name: 'selectListInput'; props: any }
+	| { name: 'pageSection'; props: any };
 
 export type SupportedWidgetName = SupportedWidget['name'];
 

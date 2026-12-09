@@ -1,6 +1,7 @@
 'use client';
 
 import { FormView } from './singleFormView';
+import { isElementRequired, isElementVisible } from './logic';
 import { apiClient } from '@/api/config';
 import { uploadFormFile, useGetSingleFormById, useSubmitFormResponseMutation } from '@/api/forms/client';
 import { PageLoader } from '@/components/lib/loaders';
@@ -51,7 +52,10 @@ export const FormFillup = (props: FormFillupProps) => {
 				const name = element.props.name as string;
 				if (!name) continue;
 				const value = formData[name];
-				if (element.name === 'multiSelectInput' && typeof value === 'string') {
+
+				if (element.name === 'togglerInput') {
+					formData[name] = value === 'on';
+				} else if (element.name === 'multiSelectInput' && typeof value === 'string') {
 					try {
 						formData[name] = JSON.parse(value);
 					} catch {
@@ -63,15 +67,28 @@ export const FormFillup = (props: FormFillupProps) => {
 					if (value.size === 0) delete formData[name];
 					else formData[name] = await uploadFormFile(props.workspaceId, props.formId, value);
 				}
+
+				// the free-text "Other" choice replaces the placeholder option
+				if (element.props.allowOther) {
+					if (formData[name] === '__other__') {
+						formData[name] = formData[`${name}__other`] ?? '';
+					} else if (Array.isArray(formData[name]) && formData[name].includes('__other__')) {
+						formData[name] = formData[name].map((item: string) => (item === '__other__' ? formData[`${name}__other`] ?? '' : item)).filter(Boolean);
+					}
+					delete formData[`${name}__other`];
+				}
 			}
 
-			const toggleInputNames = currentFormMeta.reduce<string[]>((acc, el) => (el.name === 'togglerInput' ? [...acc, el.props.name] : acc), []);
-			for (let i = 0; i < toggleInputNames.length; i++)
-				formData[toggleInputNames[i]] = formData[toggleInputNames[i]] && formData[toggleInputNames[i]] === 'on' ? true : false;
+			// an answer to a hidden question is stale: do not store or validate it
+			for (let i = 0; i < currentFormMeta.length; i++) {
+				const name = currentFormMeta[i].props.name as string;
+				if (name && !isElementVisible(currentFormMeta[i], formData)) delete formData[name];
+			}
 
 			for (let i = 0; i < currentFormMeta.length; i++) {
-				if (typeof formData[currentFormMeta[i].props.name] === 'boolean') continue;
-				if (currentFormMeta[i].props.required && !formData[currentFormMeta[i].props.name]) {
+				const name = currentFormMeta[i].props.name as string;
+				if (!name || typeof formData[name] === 'boolean') continue;
+				if (isElementRequired(currentFormMeta[i], formData) && !formData[name]) {
 					toast.error(t('"{{label}}" is a required field, it must have a value', { label: currentFormMeta[i].props.label }));
 					return;
 				}

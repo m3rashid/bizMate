@@ -15,3 +15,23 @@ export function SectionHeading({ text, description }: SectionHeadingProps) {
 export function Divider() {
 	return <hr className='my-2 w-full border-gray-200' />;
 }
+
+export type PageBreakProps = {
+	title?: string;
+	nextText?: string;
+	previousText?: string;
+};
+
+export function PageBreak({ title }: PageBreakProps) {
+	return (
+		<div className='my-2 flex w-full items-center gap-2 text-xs text-gray-500'>
+			<hr className='flex-1 border-dashed border-gray-300' />
+			<span className='font-medium uppercase tracking-wide'>{title || 'Page break'}</span>
+			<hr className='flex-1 border-dashed border-gray-300' />
+		</div>
+	);
+}
+
+export function PageSection({ hidden, children }: { hidden?: boolean; children?: React.ReactNode }) {
+	return <div className={hidden ? 'hidden' : ''}>{children}</div>;
+}

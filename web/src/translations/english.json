@@ -680,5 +680,16 @@
   "Time to first response": "Time to first response",
   "Acted on": "Acted on",
   "Download file": "Download file",
-  "File is larger than {{max}} MB": "File is larger than {{max}} MB"
+  "File is larger than {{max}} MB": "File is larger than {{max}} MB",
+  "Always": "Always",
+  "Jump to page when field": "Jump to page when field",
+  "Jump to page when value": "Jump to page when value",
+  "Jump to page number": "Jump to page number",
+  "Show only when field": "Show only when field",
+  "Show only when value": "Show only when value",
+  "Required when field": "Required when field",
+  "Required when value": "Required when value",
+  "Allow \"Other\" option with free text": "Allow \"Other\" option with free text",
+  "Page {{current}} of {{total}}": "Page {{current}} of {{total}}",
+  "Other": "Other"
 }

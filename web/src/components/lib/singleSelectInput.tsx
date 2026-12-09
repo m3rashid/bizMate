@@ -23,6 +23,7 @@ export type SingleSelectInputProps = {
 	errorText?: string;
 	required?: boolean;
 	disabled?: boolean;
+	allowOther?: boolean;
 	labelClassName?: string;
 	descriptionText?: string;
 	buttonClassName?: string;
@@ -46,9 +47,16 @@ export function SingleSelectInput(props: SingleSelectInputProps) {
 
 	const [selectedOptionValue, setSelectedOptionValue] = useState<string>(props.value || props.default || options[0]?.value || '');
 
+	// the "Other" choice is not a designer option: it is appended at render time
+	const allOptions: Option[] = useMemo(
+		() => (props.allowOther ? [...options, { label: t('Other'), value: '__other__' }] : options),
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+		[options, props.allowOther]
+	);
+
 	// WCAG 2.5.3: the accessible name must contain the visible text, so the
 	// label is prefixed to the current value instead of replacing it.
-	const visibleValue = options.find((option) => option.value === (props.value || selectedOptionValue))?.label || props.default || '';
+	const visibleValue = allOptions.find((option) => option.value === (props.value || selectedOptionValue))?.label || props.default || '';
 	const accessibleName = props.label ? `${props.label}: ${visibleValue}` : undefined;
 
 	useEffect(() => {
@@ -91,10 +99,10 @@ export function SingleSelectInput(props: SingleSelectInputProps) {
 								<props.render
 									focus={false}
 									selected={false}
-									option={options.find((option) => option.value === (props.value ? props.value : selectedOptionValue))!}
+									option={allOptions.find((option) => option.value === (props.value ? props.value : selectedOptionValue))!}
 								/>
 							) : (
-								<div className='w-full'>{options.find((option) => option.value === selectedOptionValue)?.label || props.default}</div>
+								<div className='w-full'>{allOptions.find((option) => option.value === selectedOptionValue)?.label || props.default}</div>
 							)}
 
 							{!props.noIcon ? (
@@ -106,7 +114,7 @@ export function SingleSelectInput(props: SingleSelectInputProps) {
 
 						<Transition show={open} as={Fragment} leave='transition ease-in duration-100' leaveFrom='opacity-100' leaveTo='opacity-0'>
 							<ListboxOptions className='absolute z-20 mt-1 max-h-60 w-full min-w-[100px] overflow-hidden rounded-md bg-white py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 hover:overflow-auto focus:outline-none sm:text-sm'>
-								{options.map((option) => (
+								{allOptions.map((option) => (
 									<ListboxOption
 										key={option.value}
 										value={option}
@@ -128,6 +136,16 @@ export function SingleSelectInput(props: SingleSelectInputProps) {
 							</ListboxOptions>
 						</Transition>
 					</div>
+
+					{props.allowOther && selectedOptionValue === '__other__' ? (
+						<input
+							type='text'
+							name={`${props.name}__other`}
+							required={props.required}
+							placeholder={t('Other')}
+							className='mt-1 block w-full rounded-md border-0 px-3 py-1.5 text-gray-900 ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 sm:text-sm sm:leading-6'
+						/>
+					) : null}
 
 					{props.descriptionText ? <p className='mt-1 text-sm text-gray-500'>{props.descriptionText}</p> : null}
 				</div>

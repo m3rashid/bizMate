@@ -680,5 +680,16 @@
   "Time to first response": "पहले उत्तर तक का समय",
   "Acted on": "कार्रवाई की गई",
   "Download file": "फ़ाइल डाउनलोड करें",
-  "File is larger than {{max}} MB": "फ़ाइल {{max}} MB से बड़ी है"
+  "File is larger than {{max}} MB": "फ़ाइल {{max}} MB से बड़ी है",
+  "Always": "हमेशा",
+  "Jump to page when field": "पेज पर जाएँ जब फ़ील्ड",
+  "Jump to page when value": "पेज पर जाएँ जब मान",
+  "Jump to page number": "पेज नंबर पर जाएँ",
+  "Show only when field": "केवल तब दिखाएँ जब फ़ील्ड",
+  "Show only when value": "केवल तब दिखाएँ जब मान",
+  "Required when field": "आवश्यक जब फ़ील्ड",
+  "Required when value": "आवश्यक जब मान",
+  "Allow \"Other\" option with free text": "\"अन्य\" विकल्प मुफ़्त टेक्स्ट के साथ अनुमति दें",
+  "Page {{current}} of {{total}}": "पेज {{current}} / {{total}}",
+  "Other": "अन्य"
 }

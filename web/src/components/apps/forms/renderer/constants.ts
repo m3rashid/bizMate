@@ -17,6 +17,7 @@ import {
 	hiddenInputProps,
 	sectionHeadingProps,
 	dividerProps,
+	pageBreakProps,
 } from '@/components/apps/forms/renderer/exposedProps';
 import { SupportedWidgetsArray } from '@/components/apps/forms/renderer/types';
 import AdjustmentsVerticalIcon from '@heroicons/react/24/outline/AdjustmentsVerticalIcon';
@@ -31,6 +32,7 @@ import HashtagIcon from '@heroicons/react/24/outline/HashtagIcon';
 import LinkIcon from '@heroicons/react/24/outline/LinkIcon';
 import ListBulletIcon from '@heroicons/react/24/outline/ListBulletIcon';
 import MinusIcon from '@heroicons/react/24/outline/MinusIcon';
+import ArrowsRightLeftIcon from '@heroicons/react/24/outline/ArrowsRightLeftIcon';
 import PhoneIcon from '@heroicons/react/24/outline/PhoneIcon';
 import PhotoIcon from '@heroicons/react/24/outline/PhotoIcon';
 import StarIcon from '@heroicons/react/24/outline/StarIcon';
@@ -54,4 +56,5 @@ export const supportedWidgets: SupportedWidgetsArray = [
 	{ name: 'ratingInput', props: ratingInputProps, label: 'Rating Input', icon: StarIcon },
 	{ name: 'fileUploadInput', props: fileUploadInputProps, label: 'File Upload', icon: ArrowUpTrayIcon },
 	{ name: 'hiddenInput', props: hiddenInputProps, label: 'Hidden Field', icon: EyeSlashIcon },
+	{ name: 'pageBreak', props: pageBreakProps, label: 'Page Break', icon: ArrowsRightLeftIcon },
 ];

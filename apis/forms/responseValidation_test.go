@@ -188,3 +188,62 @@ func TestValidateFormResponsesForNewFieldTypes(t *testing.T) {
 		})
 	}
 }
+
+func TestValidateFormResponsesWithLogic(t *testing.T) {
+	formBody := repository.FormBody{
+		{ID: "el-1", Name: repository.RadioInput, Props: map[string]interface{}{
+			"name": "kind", "label": "Kind", "options": []interface{}{"personal", "business"},
+		}},
+		{ID: "el-2", Name: repository.Input, Props: map[string]interface{}{
+			"name": "company", "label": "Company", "required": true,
+			"showIfField": "kind", "showIfValue": "business",
+		}},
+		{ID: "el-3", Name: repository.Input, Props: map[string]interface{}{
+			"name": "reason", "label": "Reason",
+			"requiredIfField": "kind", "requiredIfValue": "business",
+		}},
+		{ID: "el-4", Name: repository.SingleSelectInput, Props: map[string]interface{}{
+			"name": "source", "label": "Source", "allowOther": true,
+			"options": []interface{}{"friend"},
+		}},
+	}
+
+	t.Run("a hidden required field is not required", func(t *testing.T) {
+		errs := validateFormResponses("en", formBody, map[string]interface{}{"kind": "personal"})
+		if len(errs) != 0 {
+			t.Fatalf("hidden required field must not fail, got %v", errs)
+		}
+	})
+
+	t.Run("the conditional required field is required when shown", func(t *testing.T) {
+		errs := validateFormResponses("en", formBody, map[string]interface{}{"kind": "business"})
+		if len(errs) != 2 { // company required, reason required-if
+			t.Fatalf("expected company and reason to be required, got %v", errs)
+		}
+	})
+
+	t.Run("stale answers to hidden fields are ignored", func(t *testing.T) {
+		errs := validateFormResponses("en", formBody, map[string]interface{}{
+			"kind": "personal", "company": 42,
+		})
+		if len(errs) != 0 {
+			t.Fatalf("hidden field value must not be validated, got %v", errs)
+		}
+	})
+
+	t.Run("the Other option accepts free text", func(t *testing.T) {
+		errs := validateFormResponses("en", formBody, map[string]interface{}{"kind": "personal", "source": "a podcast"})
+		if len(errs) != 0 {
+			t.Fatalf("free text for Other must pass, got %v", errs)
+		}
+	})
+}
+
+func TestValidateFormBodyMetaRejectsUnknownLogicField(t *testing.T) {
+	body := repository.FormBody{
+		{ID: "el-1", Name: repository.Input, Props: map[string]interface{}{"name": "company", "label": "Company", "showIfField": "missing"}},
+	}
+	if errs := repository.ValidateFormBodyMeta("en", body); len(errs) == 0 {
+		t.Fatal("a condition referencing a missing field must be rejected")
+	}
+}

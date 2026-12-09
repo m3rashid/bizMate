@@ -1,5 +1,6 @@
 import FormRenderer from '@/components/apps/forms/renderer';
 import { FormElementType, Props } from '@/components/apps/forms/renderer/types';
+import { flattenFormBody } from '@/components/apps/forms/designer/logic';
 import { Button } from '@/components/lib/button';
 import { useFormDesigner } from '@/hooks/formDesigner';
 import { camelCaseToSentenceCase, generateRandomString } from '@/utils/helpers';
@@ -76,12 +77,65 @@ function propsToFormBody({ _props, values, t }: PropsToFormBodyProps): FormEleme
 
 export function RightSidebar() {
 	const { t } = useTranslation();
-	const { selectedNode, getSelectedNodeProps, updateNode, setFormDesigner } = useFormDesigner();
+	const { selectedNode, getSelectedNodeProps, updateNode, setFormDesigner, formBody: designerFormBody } = useFormDesigner();
 
 	const formRef = useRef<HTMLFormElement>(null);
 
 	// eslint-disable-next-line react-hooks/exhaustive-deps
-	const formBody = useMemo(() => propsToFormBody({ ...getSelectedNodeProps(), t }), [selectedNode, t]);
+	const formBody = useMemo(() => {
+		const body = propsToFormBody({ ...getSelectedNodeProps(), t });
+		if (!selectedNode) return body;
+
+		const id = (key: string) => `logic-${key}`;
+		const fieldOptions = [
+			{ label: t('Always'), value: '' },
+			...flattenFormBody(designerFormBody)
+				.filter((element) => element.props?.name && element.id !== selectedNode.id)
+				.map((element) => ({ label: String(element.props.label || element.props.name), value: String(element.props.name) })),
+		];
+
+		if (selectedNode.name === 'pageBreak') {
+			body.push(
+				{
+					id: id('jumpIfField'),
+					name: 'singleSelectInput',
+					props: { name: 'jumpIfField', label: t('Jump to page when field'), options: fieldOptions, defaultValue: selectedNode.props.jumpIfField },
+				},
+				{ id: id('jumpIfValue'), name: 'input', props: { name: 'jumpIfValue', label: t('Jump to page when value'), defaultValue: selectedNode.props.jumpIfValue } },
+				{
+					id: id('jumpToPage'),
+					name: 'input',
+					props: { name: 'jumpToPage', label: t('Jump to page number'), type: 'number', min: 1, defaultValue: selectedNode.props.jumpToPage },
+				}
+			);
+			return body;
+		}
+
+		body.push(
+			{
+				id: id('showIfField'),
+				name: 'singleSelectInput',
+				props: { name: 'showIfField', label: t('Show only when field'), options: fieldOptions, defaultValue: selectedNode.props.showIfField },
+			},
+			{ id: id('showIfValue'), name: 'input', props: { name: 'showIfValue', label: t('Show only when value'), defaultValue: selectedNode.props.showIfValue } },
+			{
+				id: id('requiredIfField'),
+				name: 'singleSelectInput',
+				props: { name: 'requiredIfField', label: t('Required when field'), options: fieldOptions, defaultValue: selectedNode.props.requiredIfField },
+			},
+			{ id: id('requiredIfValue'), name: 'input', props: { name: 'requiredIfValue', label: t('Required when value'), defaultValue: selectedNode.props.requiredIfValue } }
+		);
+
+		if (['singleSelectInput', 'radioInput', 'multiSelectInput'].includes(selectedNode.name)) {
+			body.push({
+				id: id('allowOther'),
+				name: 'togglerInput',
+				props: { name: 'allowOther', label: t('Allow "Other" option with free text'), defaultChecked: !!selectedNode.props.allowOther },
+			});
+		}
+		return body;
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [selectedNode, t, designerFormBody]);
 
 	function handleReset(e: MouseEvent<HTMLButtonElement>) {
 		e.stopPropagation();
@@ -113,6 +167,13 @@ export function RightSidebar() {
 				}
 				formData.options = options;
 			}
+
+			// logic props are rendered outside the widget prop schema
+			for (const key of ['showIfField', 'showIfValue', 'requiredIfField', 'requiredIfValue', 'jumpIfField', 'jumpIfValue', 'jumpToPage']) {
+				if (formData[key] === '' || formData[key] === undefined) delete formData[key];
+			}
+			if (formData.jumpToPage !== undefined) formData.jumpToPage = Number(formData.jumpToPage);
+			if (formData.allowOther !== undefined) formData.allowOther = formData.allowOther === 'on';
 
 			updateNode(selectedNode.id, formData);
 		} else {

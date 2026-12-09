@@ -5,13 +5,14 @@ import { shuffleArray } from '@/utils/helpers';
 import { Option } from '@/utils/types';
 import { Radio, RadioGroup } from '@headlessui/react';
 import CheckCircleIcon from '@heroicons/react/24/solid/CheckCircleIcon';
-import { InputHTMLAttributes, useMemo } from 'react';
+import { InputHTMLAttributes, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 export type SimpleRadioProps = InputHTMLAttributes<HTMLInputElement> & {
 	options: Array<string | Option>;
 	label?: string;
 	shuffle?: boolean;
+	allowOther?: boolean;
 	errorText?: string;
 	labelClassName?: string;
 	descriptionText?: string;
@@ -22,6 +23,10 @@ export type SimpleRadioProps = InputHTMLAttributes<HTMLInputElement> & {
 
 export function RadioInput(props: SimpleRadioProps) {
 	const { t } = useTranslation();
+	const [selected, setSelected] = useState<string | undefined>((props.value ?? props.defaultValue) as string | undefined);
+	useEffect(() => {
+		if (props.value !== undefined) setSelected(props.value as string);
+	}, [props.value]);
 	const options = useMemo(() => {
 		if (props.options.length === 0) return [{ label: t('No options available'), value: '' }];
 		if (props.shuffle) shuffleArray(props.options);
@@ -45,11 +50,15 @@ export function RadioInput(props: SimpleRadioProps) {
 
 			<RadioGroup
 				name={props.name}
+				value={selected}
+				onChange={(value: string) => {
+					setSelected(value);
+					if (props.onChange) props.onChange(value);
+				}}
 				className={cn(
 					'block w-full rounded-md py-1.5 text-gray-900 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-indigo-600 sm:text-sm sm:leading-6',
 					props.radioGroupClassName
 				)}
-				{...(props.value ? { value: props.value, onChange: props.onChange ? props.onChange : () => {} } : {})}
 			>
 				{options.map((option) => (
 					<Radio
@@ -70,6 +79,32 @@ export function RadioInput(props: SimpleRadioProps) {
 						)}
 					</Radio>
 				))}
+
+				{props.allowOther ? (
+					<>
+						<Radio value='__other__' className='relative flex cursor-pointer p-[2px]'>
+							{({ checked }) => (
+								<div className='flex w-full gap-2'>
+									{checked ? (
+										<CheckCircleIcon className='h-5 w-5 text-primary' />
+									) : (
+										<div className='h-5 w-5 rounded-full border-2 border-primaryLight' />
+									)}
+									{t('Other')}
+								</div>
+							)}
+						</Radio>
+						{selected === '__other__' ? (
+							<input
+								type='text'
+								name={`${props.name}__other`}
+								required={props.required}
+								placeholder={t('Other')}
+								className='mt-1 block w-full rounded-md border-0 px-3 py-1.5 text-gray-900 ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 sm:text-sm sm:leading-6'
+							/>
+						) : null}
+					</>
+				) : null}
 			</RadioGroup>
 		</fieldset>
 	);

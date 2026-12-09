@@ -95,6 +95,12 @@ export const sectionHeadingProps: Props = {
 
 export const dividerProps: Props = {};
 
+export const pageBreakProps: Props = {
+	title: [false, 'Title of this page', 'string'],
+	nextText: [false, 'Text on the next button', 'string'],
+	previousText: [false, 'Text on the previous button', 'string'],
+};
+
 export const imageProps: Props = {
 	src: [true, 'URL of the image you want to show', 'string'],
 };
