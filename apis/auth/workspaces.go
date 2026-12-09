@@ -354,7 +354,16 @@ func deleteWorkspace(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusUnauthorized, i18n.ToLocalString(ctx, "Password is incorrect"))
 	}
 
-	rows, err := queries.SoftDeleteWorkspace(ctx.Context(), workspaceId)
+	// the soft delete and the access cleanup must commit together: a deleted
+	// workspace whose members still have access would be unrecoverable
+	tx, err := pgConn.Begin(ctx.Context())
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	defer tx.Rollback(ctx.Context())
+	txQueries := queries.WithTx(tx)
+
+	rows, err := txQueries.SoftDeleteWorkspace(ctx.Context(), workspaceId)
 	if err != nil {
 		go utils.LogError(delete_workspace, userEmail, workspaceId, repository.WorkspaceObjectType, repository.LogData{"error": err.Error()})
 		return fiber.NewError(fiber.StatusInternalServerError)
@@ -365,11 +374,17 @@ func deleteWorkspace(ctx *fiber.Ctx) error {
 
 	// a soft delete alone would leave members and invites able to reach the
 	// workspace through the membership check, so drop both in the same request
-	if err := queries.RemoveAllUsersFromWorkspace(ctx.Context(), workspaceId); err != nil {
+	if err := txQueries.RemoveAllUsersFromWorkspace(ctx.Context(), workspaceId); err != nil {
 		go utils.LogError(delete_workspace, userEmail, workspaceId, repository.WorkspaceObjectType, repository.LogData{"error": err.Error()})
+		return fiber.NewError(fiber.StatusInternalServerError)
 	}
-	if err := queries.DeleteWorkspaceInvites(ctx.Context(), workspaceId); err != nil {
+	if err := txQueries.DeleteWorkspaceInvites(ctx.Context(), workspaceId); err != nil {
 		go utils.LogError(delete_workspace, userEmail, workspaceId, repository.WorkspaceObjectType, repository.LogData{"error": err.Error()})
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	if err := tx.Commit(ctx.Context()); err != nil {
+		go utils.LogError(delete_workspace, userEmail, workspaceId, repository.WorkspaceObjectType, repository.LogData{"error": err.Error()})
+		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
 	go removeWorkSpaceFromCache(workspaceId)
