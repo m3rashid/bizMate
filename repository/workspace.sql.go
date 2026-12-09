@@ -80,6 +80,15 @@ func (q *Queries) CreateWorkspace(ctx context.Context, arg CreateWorkspaceParams
 	return i, err
 }
 
+const deleteWorkspaceInvites = `-- name: DeleteWorkspaceInvites :exec
+delete from workspace_invites where workspace_id = $1
+`
+
+func (q *Queries) DeleteWorkspaceInvites(ctx context.Context, workspaceID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteWorkspaceInvites, workspaceID)
+	return err
+}
+
 const getCurrentUserWorkspaces = `-- name: GetCurrentUserWorkspaces :many
 select id, name, description, deleted, color, created_at, created_by_id from workspaces 
 	where deleted = false and 
@@ -153,6 +162,15 @@ func (q *Queries) IsUserWorkspaceMember(ctx context.Context, arg IsUserWorkspace
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err
+}
+
+const removeAllUsersFromWorkspace = `-- name: RemoveAllUsersFromWorkspace :exec
+update users_workspaces_relation set deleted = true where workspace_id = $1
+`
+
+func (q *Queries) RemoveAllUsersFromWorkspace(ctx context.Context, workspaceID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, removeAllUsersFromWorkspace, workspaceID)
+	return err
 }
 
 const removeUserFromWorkspace = `-- name: RemoveUserFromWorkspace :exec

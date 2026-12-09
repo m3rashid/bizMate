@@ -49,3 +49,9 @@ update workspaces set created_by_id = $2 where id = $1 and deleted = false;
 
 -- name: CountWorkspacesOwnedByUser :one
 select count(*) from workspaces where created_by_id = $1 and deleted = false;
+
+-- name: RemoveAllUsersFromWorkspace :exec
+update users_workspaces_relation set deleted = true where workspace_id = $1;
+
+-- name: DeleteWorkspaceInvites :exec
+delete from workspace_invites where workspace_id = $1;

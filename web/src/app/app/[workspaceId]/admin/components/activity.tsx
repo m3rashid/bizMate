@@ -10,6 +10,7 @@ import { UnAuthorizedPage } from '@/components/lib/notFound';
 import { Pagination } from '@/components/lib/pagination';
 import { SingleSelectInput } from '@/components/lib/singleSelectInput';
 import { usePermission } from '@/hooks/permission';
+import { useSearchParamsState } from '@/hooks/helpers';
 import { activityDetail, activityTarget, humanizeActivityCode } from '@/utils/activity';
 import { PERMISSION_READ, permissionObjectTypes } from '@/utils/constants';
 import { Activity } from '@/utils/types';
@@ -25,7 +26,9 @@ export function ActivityTab(props: { workspaceId: string }) {
 	const { t } = useTranslation();
 	const { hasPermission } = usePermission();
 	const [filters, setFilters] = useState<ActivityFilters>({});
-	const [page, setPage] = useState(1);
+	const [pageParam, setPageParam] = useSearchParamsState('page', '1');
+	const page = Math.max(parseInt(pageParam) || 1, 1);
+	const setPage = (next: number) => setPageParam(String(Math.max(next, 1)));
 	const { data, isPending, isFetching } = useGetWorkspaceActivityQuery(props.workspaceId, page, 15, filters);
 
 	if (!hasPermission('activity', PERMISSION_READ)) return <UnAuthorizedPage />;
@@ -150,8 +153,8 @@ export function ActivityTab(props: { workspaceId: string }) {
 							limit: pagination.limit,
 							page: pagination.page,
 							totalDocs: pagination.totalDocs,
-							onNextClick: () => setPage((prev) => prev + 1),
-							onPreviousClick: () => setPage((prev) => Math.max(prev - 1, 1)),
+							onNextClick: () => setPage(page + 1),
+							onPreviousClick: () => setPage(page - 1),
 						}}
 					/>
 				</div>

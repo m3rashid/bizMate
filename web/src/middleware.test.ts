@@ -161,3 +161,15 @@ describe('auth middleware gate', () => {
 		expect(escaped.headers.get('location')).toBe('http://localhost:3000/app');
 	});
 });
+
+describe('user-level app pages', () => {
+	it('does not treat /app/account as a workspace id', async () => {
+		const fetchMock = vi.fn(async () => new Response(null, { status: 200 }));
+		vi.stubGlobal('fetch', fetchMock);
+
+		const res = await middleware(requestTo('/app/account'));
+		expect(res.status).toBe(200);
+		// only the session check; there is no workspace to look up
+		expect(fetchMock).toHaveBeenCalledTimes(1);
+	});
+});

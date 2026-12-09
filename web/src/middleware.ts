@@ -27,6 +27,8 @@ async function checkIfWorkspaceIdIsValid(fullPath: string, language: string) {
 		return true;
 	} else {
 		const workspaceId = pathParams.split('/')[1];
+		// user-level pages under /app are not workspace-scoped
+		if (workspaceId === 'account') return true;
 		if (!isUuid(workspaceId)) return false;
 		const res = await checkWorkspace(workspaceId, language);
 		return !!res;
