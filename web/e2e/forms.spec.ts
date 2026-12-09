@@ -433,6 +433,74 @@ test.describe('multi-page forms', () => {
 	});
 });
 
+test.describe('public form experience', () => {
+	test('@core brands the public form and shows the custom thank-you message', async ({ page, fixtures, apiAs }, testInfo) => {
+		const suffix = uniqueSuffix(testInfo);
+		const owner = await apiAs('owner');
+		const logoUrl = 'https://bizmate.test/public/logo.png';
+		const formId = await createForm(owner, fixtures.workspace.id, {
+			title: `E2E Brand ${suffix}`,
+			logoUrl,
+			primaryColor: '#123456',
+			thankYouMessage: `Thanks ${suffix}`,
+		});
+
+		try {
+			await page.goto(`/app/${fixtures.workspace.id}/forms/${formId}`);
+			await expect(page.locator(`img[src="${logoUrl}"]`)).toBeVisible();
+			await expect(page.getByRole('button', { name: 'Send response' })).toHaveCSS('background-color', 'rgb(18, 52, 86)');
+
+			await page.getByLabel('Full name').fill('Branded');
+			await page.getByRole('button', { name: 'Send response' }).click();
+			await expect(page.getByText(`Thanks ${suffix}`)).toBeVisible();
+		} finally {
+			await deleteForm(owner, fixtures.workspace.id, formId);
+		}
+	});
+
+	test('redirects to the configured URL after submit', async ({ page, fixtures, apiAs, baseURL }, testInfo) => {
+		const suffix = uniqueSuffix(testInfo);
+		const owner = await apiAs('owner');
+		const redirect = `${baseURL}/app/${fixtures.workspace.id}/forms?page=1`;
+		const formId = await createForm(owner, fixtures.workspace.id, {
+			title: `E2E Redirect ${suffix}`,
+			redirectUrl: redirect,
+			thankYouMessage: 'this message must not show',
+		});
+
+		try {
+			await page.goto(`/app/${fixtures.workspace.id}/forms/${formId}`);
+			await page.getByLabel('Full name').fill('Redirect me');
+			await page.getByRole('button', { name: 'Send response' }).click();
+			await page.waitForURL(redirect);
+			await expect(page.getByText('this message must not show')).toHaveCount(0);
+		} finally {
+			await deleteForm(owner, fixtures.workspace.id, formId);
+		}
+	});
+
+	test('shares the form with a correct link, QR code and embed snippet', async ({ page, fixtures, apiAs, baseURL }, testInfo) => {
+		const suffix = uniqueSuffix(testInfo);
+		const owner = await apiAs('owner');
+		const title = `E2E Share ${suffix}`;
+		const formId = await createForm(owner, fixtures.workspace.id, { title });
+
+		try {
+			await page.goto(`/app/${fixtures.workspace.id}/forms?page=1`);
+			const card = page.locator('div.relative.h-min', { hasText: title }).first();
+			await card.getByRole('button', { name: 'Share Form' }).click();
+
+			const dialog = page.getByRole('dialog');
+			const url = `${baseURL}/app/${fixtures.workspace.id}/forms/${formId}`;
+			await expect(dialog.locator('code')).toHaveText(url);
+			await expect(dialog.locator('svg').first()).toBeVisible();
+			await expect(dialog.locator('textarea')).toHaveValue(new RegExp(`<iframe src="${url}"`));
+		} finally {
+			await deleteForm(owner, fixtures.workspace.id, formId);
+		}
+	});
+});
+
 test.describe('response triage', () => {
 	test('@core triages a response: status, assignee and scheduling from a date answer', async ({ page, fixtures, apiAs }, testInfo) => {
 		const suffix = uniqueSuffix(testInfo);

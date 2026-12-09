@@ -25,8 +25,12 @@ insert into forms (
 	allow_multiple_responses,
 	submit_text,
 	cancel_text,
-	form_body
-) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+	form_body,
+	logo_url,
+	primary_color,
+	thank_you_message,
+	redirect_url
+) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
 `
 
 type CreateFormParams struct {
@@ -42,6 +46,10 @@ type CreateFormParams struct {
 	SubmitText              *string   `json:"submit_text"`
 	CancelText              *string   `json:"cancel_text"`
 	FormBody                FormBody  `json:"form_body"`
+	LogoUrl                 string    `json:"logo_url"`
+	PrimaryColor            string    `json:"primary_color"`
+	ThankYouMessage         string    `json:"thank_you_message"`
+	RedirectUrl             string    `json:"redirect_url"`
 }
 
 func (q *Queries) CreateForm(ctx context.Context, arg CreateFormParams) error {
@@ -58,6 +66,10 @@ func (q *Queries) CreateForm(ctx context.Context, arg CreateFormParams) error {
 		arg.SubmitText,
 		arg.CancelText,
 		arg.FormBody,
+		arg.LogoUrl,
+		arg.PrimaryColor,
+		arg.ThankYouMessage,
+		arg.RedirectUrl,
 	)
 	return err
 }
@@ -86,7 +98,7 @@ func (q *Queries) DeleteWorkspaceForms(ctx context.Context, workspaceID uuid.UUI
 }
 
 const getFormById = `-- name: GetFormById :one
-select id, deleted, created_at, workspace_id, created_by_id, title, description, form_body, active, submit_text, cancel_text, send_response_email, allow_anonymous_responses, allow_multiple_responses, first_viewed_at from forms where id = $1 and workspace_id = $2 and deleted = false
+select id, deleted, created_at, workspace_id, created_by_id, title, description, form_body, active, submit_text, cancel_text, send_response_email, allow_anonymous_responses, allow_multiple_responses, first_viewed_at, logo_url, primary_color, thank_you_message, redirect_url from forms where id = $1 and workspace_id = $2 and deleted = false
 `
 
 type GetFormByIdParams struct {
@@ -113,6 +125,10 @@ func (q *Queries) GetFormById(ctx context.Context, arg GetFormByIdParams) (Form,
 		&i.AllowAnonymousResponses,
 		&i.AllowMultipleResponses,
 		&i.FirstViewedAt,
+		&i.LogoUrl,
+		&i.PrimaryColor,
+		&i.ThankYouMessage,
+		&i.RedirectUrl,
 	)
 	return i, err
 }
@@ -141,7 +157,11 @@ select
 	allow_anonymous_responses,
 	allow_multiple_responses,
 	submit_text,
-	cancel_text
+	cancel_text,
+	logo_url,
+	primary_color,
+	thank_you_message,
+	redirect_url
 from forms where workspace_id = $1 and deleted = false order by id desc limit $2 offset $3
 `
 
@@ -164,6 +184,10 @@ type PaginateFormsRow struct {
 	AllowMultipleResponses  *bool              `json:"allow_multiple_responses"`
 	SubmitText              *string            `json:"submit_text"`
 	CancelText              *string            `json:"cancel_text"`
+	LogoUrl                 string             `json:"logo_url"`
+	PrimaryColor            string             `json:"primary_color"`
+	ThankYouMessage         string             `json:"thank_you_message"`
+	RedirectUrl             string             `json:"redirect_url"`
 }
 
 func (q *Queries) PaginateForms(ctx context.Context, arg PaginateFormsParams) ([]PaginateFormsRow, error) {
@@ -188,6 +212,10 @@ func (q *Queries) PaginateForms(ctx context.Context, arg PaginateFormsParams) ([
 			&i.AllowMultipleResponses,
 			&i.SubmitText,
 			&i.CancelText,
+			&i.LogoUrl,
+			&i.PrimaryColor,
+			&i.ThankYouMessage,
+			&i.RedirectUrl,
 		); err != nil {
 			return nil, err
 		}
@@ -223,7 +251,11 @@ update forms set
 	allow_anonymous_responses = $7,
 	allow_multiple_responses = $8,
 	submit_text = $9,
-	cancel_text = $10
+	cancel_text = $10,
+	logo_url = $11,
+	primary_color = $12,
+	thank_you_message = $13,
+	redirect_url = $14
 where id = $1 and workspace_id = $2 and deleted = false
 `
 
@@ -238,6 +270,10 @@ type UpdateFormParams struct {
 	AllowMultipleResponses  *bool     `json:"allow_multiple_responses"`
 	SubmitText              *string   `json:"submit_text"`
 	CancelText              *string   `json:"cancel_text"`
+	LogoUrl                 string    `json:"logo_url"`
+	PrimaryColor            string    `json:"primary_color"`
+	ThankYouMessage         string    `json:"thank_you_message"`
+	RedirectUrl             string    `json:"redirect_url"`
 }
 
 func (q *Queries) UpdateForm(ctx context.Context, arg UpdateFormParams) error {
@@ -252,6 +288,10 @@ func (q *Queries) UpdateForm(ctx context.Context, arg UpdateFormParams) error {
 		arg.AllowMultipleResponses,
 		arg.SubmitText,
 		arg.CancelText,
+		arg.LogoUrl,
+		arg.PrimaryColor,
+		arg.ThankYouMessage,
+		arg.RedirectUrl,
 	)
 	return err
 }

@@ -80,6 +80,10 @@ export type Form = BaseModel &
 		send_response_email: boolean;
 		allow_anonymous_responses: boolean;
 		allow_multiple_responses: boolean;
+		logo_url: string;
+		primary_color: string;
+		thank_you_message: string;
+		redirect_url: string;
 	};
 
 export type FormResponseNote = {

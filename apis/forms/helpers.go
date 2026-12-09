@@ -66,6 +66,10 @@ type CreateFormReqBody struct {
 	SubmitText              string `json:"submit_text" validate:"min=5,max=50"`
 	CancelText              string `json:"cancel_text" validate:"min=5,max=50"`
 	AllowMultipleResponses  *bool  `json:"allow_multiple_responses"`
+	LogoUrl                 string `json:"logo_url" validate:"omitempty,url,max=500"`
+	PrimaryColor            string `json:"primary_color" validate:"max=20"`
+	ThankYouMessage         string `json:"thank_you_message" validate:"max=500"`
+	RedirectUrl             string `json:"redirect_url" validate:"omitempty,url,max=500"`
 }
 
 // A new form must start with at least one element

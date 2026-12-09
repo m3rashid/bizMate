@@ -24,6 +24,15 @@ export const FormFillup = (props: FormFillupProps) => {
 	const { data: formRes, isLoading } = useGetSingleFormById(props.workspaceId, props.formId);
 	const { mutate, isSuccess: formResponseSubmitted } = useSubmitFormResponseMutation(props.workspaceId, props.formId, formRef);
 
+	const form = formRes?.data;
+	const primaryColor = form?.primary_color && /^#[0-9a-fA-F]{3,8}$/.test(form.primary_color) ? form.primary_color : undefined;
+	const redirectUrl = form?.redirect_url && /^https?:\/\//i.test(form.redirect_url) ? form.redirect_url : undefined;
+
+	// a form can hand the responder to its own page after a successful submit
+	useEffect(() => {
+		if (formResponseSubmitted && redirectUrl) window.location.replace(redirectUrl);
+	}, [formResponseSubmitted, redirectUrl]);
+
 	// one view per page load, only once the form actually renders (the same
 	// checks as below); a failure never blocks the form
 	const canDisplayForm = !!formRes?.data && !!formRes.data.active && (props.loggedIn || !!formRes.data.allow_anonymous_responses);
@@ -125,12 +134,29 @@ export const FormFillup = (props: FormFillupProps) => {
 
 	return formResponseSubmitted ? (
 		<div className='flex h-[calc(100vh-48px)] items-center justify-center'>
-			<div className='flex items-center gap-4 rounded-lg bg-successLight p-4 px-16'>
-				<HandThumbUpIcon className='h-8 w-8 animate-bounce' />
-				<h1>{t('Your response was recorded')}</h1>
-			</div>
+			{redirectUrl ? (
+				<PageLoader />
+			) : (
+				<div className='flex items-center gap-4 rounded-lg bg-successLight p-4 px-16'>
+					<HandThumbUpIcon className='h-8 w-8 animate-bounce' />
+					<h1>{form?.thank_you_message || t('Your response was recorded')}</h1>
+				</div>
+			)}
 		</div>
 	) : (
-		<FormView formRef={formRef} type='fill' form={formRes.data} onSubmitClick={handleSubmit} onCancelClick={handleCancel} />
+		<div className='flex w-full flex-col items-center gap-4'>
+			{form?.logo_url ? (
+				// eslint-disable-next-line @next/next/no-img-element
+				<img src={form.logo_url} alt={form.title} className='max-h-16 max-w-[650px] object-contain' />
+			) : null}
+			<FormView
+				formRef={formRef}
+				type='fill'
+				form={form!}
+				primaryColor={primaryColor}
+				onSubmitClick={handleSubmit}
+				onCancelClick={handleCancel}
+			/>
+		</div>
 	);
 };

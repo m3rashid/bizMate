@@ -67,6 +67,10 @@ func createNewForm(ctx *fiber.Ctx) error {
 		SubmitText:              &reqBody.SubmitText,
 		CancelText:              &reqBody.CancelText,
 		FormBody:                reqBody.FormBody,
+		LogoUrl:                 reqBody.LogoUrl,
+		PrimaryColor:            reqBody.PrimaryColor,
+		ThankYouMessage:         reqBody.ThankYouMessage,
+		RedirectUrl:             reqBody.RedirectUrl,
 	}); err != nil {
 		go utils.LogError(
 			create_form,
@@ -226,6 +230,10 @@ func updateFormById(ctx *fiber.Ctx) error {
 		AllowMultipleResponses:  reqBody.AllowMultipleResponses,
 		SubmitText:              &reqBody.SubmitText,
 		CancelText:              &reqBody.CancelText,
+		LogoUrl:                 reqBody.LogoUrl,
+		PrimaryColor:            reqBody.PrimaryColor,
+		ThankYouMessage:         reqBody.ThankYouMessage,
+		RedirectUrl:             reqBody.RedirectUrl,
 	}); err != nil {
 		go utils.LogError(
 			update_form,

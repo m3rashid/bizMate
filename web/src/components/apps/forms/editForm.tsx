@@ -60,6 +60,10 @@ function AddEditForm(props: AddEditFormProps) {
 			['description', props.form?.description || '', t('Form description'), 'textareaInput'],
 			['submit_text', props.form?.submit_text || t('Submit'), t('Text on the submit button'), 'input', false],
 			['cancel_text', props.form?.cancel_text || t('Cancel'), t('Text on the cancel button'), 'input', false],
+			['logo_url', props.form?.logo_url || '', t('Logo URL'), 'input'],
+			['primary_color', props.form?.primary_color || '', t('Primary color (hex, e.g. #4f46e5)'), 'input'],
+			['thank_you_message', props.form?.thank_you_message || '', t('Thank-you message'), 'textareaInput'],
+			['redirect_url', props.form?.redirect_url || '', t('Redirect after submit URL'), 'input'],
 			[
 				'allow_anonymous_responses',
 				props.form?.allow_anonymous_responses ? 'on' : 'off',

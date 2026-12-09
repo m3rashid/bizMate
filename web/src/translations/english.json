@@ -691,5 +691,17 @@
   "Required when value": "Required when value",
   "Allow \"Other\" option with free text": "Allow \"Other\" option with free text",
   "Page {{current}} of {{total}}": "Page {{current}} of {{total}}",
-  "Other": "Other"
+  "Other": "Other",
+  "Share Form": "Share Form",
+  "Logo URL": "Logo URL",
+  "Primary color (hex, e.g. #4f46e5)": "Primary color (hex, e.g. #4f46e5)",
+  "Thank-you message": "Thank-you message",
+  "Redirect after submit URL": "Redirect after submit URL",
+  "Share form": "Share form",
+  "Form link": "Form link",
+  "Copy": "Copy",
+  "QR code": "QR code",
+  "Embed this form": "Embed this form",
+  "Embed code copied": "Embed code copied",
+  "Copy embed code": "Copy embed code"
 }

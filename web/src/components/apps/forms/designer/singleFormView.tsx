@@ -10,6 +10,7 @@ import { FormAnswers, groupIntoPages, isElementRequired, isElementVisible, nextP
 
 export type FormViewProps = {
 	form?: Form;
+	primaryColor?: string;
 } & (
 	| { type: 'preview' }
 	| {
@@ -110,7 +111,10 @@ export function FormView(props: FormViewProps) {
 			{isMultiPage ? (
 				<div className='flex flex-col gap-1'>
 					<div className='h-2 w-full overflow-hidden rounded-full bg-gray-200'>
-						<div className='h-2 rounded-full bg-primary transition-all' style={{ width: `${((page + 1) / pages.length) * 100}%` }} />
+						<div
+							className='h-2 rounded-full bg-primary transition-all'
+							style={{ width: `${((page + 1) / pages.length) * 100}%`, ...(props.primaryColor ? { backgroundColor: props.primaryColor } : {}) }}
+						/>
 					</div>
 					<p className='text-center text-xs text-gray-500'>{t('Page {{current}} of {{total}}', { current: page + 1, total: pages.length })}</p>
 				</div>
@@ -132,9 +136,21 @@ export function FormView(props: FormViewProps) {
 				)}
 
 				{isMultiPage && !isLastPage ? (
-					<Button type='button' variant='primary' label={(pages[page].pageBreak?.props?.nextText as string) || t('Next')} onClick={handleNext} />
+					<Button
+						type='button'
+						variant='primary'
+						label={(pages[page].pageBreak?.props?.nextText as string) || t('Next')}
+						style={props.primaryColor ? { backgroundColor: props.primaryColor } : undefined}
+						onClick={handleNext}
+					/>
 				) : (
-					<Button type='submit' variant='primary' label={props.form.submit_text} {...(props.type === 'preview' ? { disabled: true } : {})} />
+					<Button
+						type='submit'
+						variant='primary'
+						label={props.form.submit_text}
+						style={props.primaryColor ? { backgroundColor: props.primaryColor } : undefined}
+						{...(props.type === 'preview' ? { disabled: true } : {})}
+					/>
 				)}
 			</div>
 		</form>

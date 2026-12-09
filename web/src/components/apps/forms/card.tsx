@@ -1,6 +1,7 @@
 'use client';
 
 import { useDeleteFormMutation } from '@/api/forms/client';
+import { ShareFormModal } from '@/components/apps/forms/shareForm';
 import { AlertDialog } from '@/components/lib/alertDialog';
 import { Chip } from '@/components/lib/chip';
 import { Tooltip } from '@/components/lib/tooltip';
@@ -13,18 +14,22 @@ import ClipboardIcon from '@heroicons/react/24/outline/ClipboardIcon';
 import InformationCircleIcon from '@heroicons/react/24/outline/InformationCircleIcon';
 import LockOpenIcon from '@heroicons/react/24/outline/LockOpenIcon';
 import PencilSquareIcon from '@heroicons/react/24/outline/PencilSquareIcon';
+import ShareIcon from '@heroicons/react/24/outline/ShareIcon';
 import TrashIcon from '@heroicons/react/24/outline/TrashIcon';
 import { format } from 'date-fns';
 import Link from 'next/link';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 
 export function FormCard(props: Form & { onEdit: () => void; workspaceId: string }) {
 	const { t } = useTranslation();
 	const { mutate: deleteForm } = useDeleteFormMutation(props.id, props.workspaceId);
+	const [shareOpen, setShareOpen] = useState(false);
 
 	return (
 		<div className='relative h-min select-none rounded-lg p-2.5 shadow-lg ring-2 ring-gray-100 hover:ring-primary'>
+			<ShareFormModal form={props} workspaceId={props.workspaceId} open={shareOpen} setOpen={setShareOpen} />
 			<div className='flex flex-grow gap-2'>
 				<Link
 					href={`/app/${props.workspaceId}/forms/${props.id}/preview`}
@@ -75,10 +80,19 @@ export function FormCard(props: Form & { onEdit: () => void; workspaceId: string
 						label={t('Copy Form URL')}
 						className='h-7 w-7 rounded-lg bg-secondary p-1.5 text-white hover:bg-secondary hover:text-white'
 						onClick={() => {
-							navigator.clipboard.writeText(`${window.location.host}/app/${props.workspaceId}/forms/${props.id}`);
+							navigator.clipboard.writeText(`${window.location.origin}/app/${props.workspaceId}/forms/${props.id}`);
 							toast.success(t('Copied Form URL to clipboard'));
 						}}
 						icon={<ClipboardIcon className='h-4 w-4' />}
+					/>
+				</Tooltip>
+
+				<Tooltip label={t('Share Form')} position='right'>
+					<IconButton
+						label={t('Share Form')}
+						className='h-7 w-7 rounded-lg bg-primary p-1.5 text-white hover:bg-primary hover:text-white'
+						onClick={() => setShareOpen(true)}
+						icon={<ShareIcon className='h-4 w-4' />}
 					/>
 				</Tooltip>
 

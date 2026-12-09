@@ -317,5 +317,9 @@
   "field \"{{.Name}}\" must be at most {{.Max}}": "फ़ील्ड \"{{.Name}}\" अधिकतम {{.Max}} होना चाहिए",
   "field \"{{.Name}}\" must be a rating from 1 to {{.Max}}": "फ़ील्ड \"{{.Name}}\" 1 से {{.Max}} तक रेटिंग होनी चाहिए",
   "{{.Condition}} references unknown field {{.Field}}": "{{.Condition}} अज्ञात फ़ील्ड {{.Field}} का संदर्भ देता है",
-  "jumpToPage must be a page number starting at 1": "jumpToPage को 1 से शुरू होने वाला पेज नंबर होना चाहिए"
+  "jumpToPage must be a page number starting at 1": "jumpToPage को 1 से शुरू होने वाला पेज नंबर होना चाहिए",
+  "LogoUrl": "लोगो",
+  "PrimaryColor": "प्राथमिक रंग",
+  "ThankYouMessage": "धन्यवाद संदेश",
+  "RedirectUrl": "रीडायरेक्ट URL"
 }

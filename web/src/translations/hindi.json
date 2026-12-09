@@ -691,5 +691,17 @@
   "Required when value": "आवश्यक जब मान",
   "Allow \"Other\" option with free text": "\"अन्य\" विकल्प मुफ़्त टेक्स्ट के साथ अनुमति दें",
   "Page {{current}} of {{total}}": "पेज {{current}} / {{total}}",
-  "Other": "अन्य"
+  "Other": "अन्य",
+  "Share Form": "फ़ॉर्म साझा करें",
+  "Logo URL": "लोगो URL",
+  "Primary color (hex, e.g. #4f46e5)": "प्राथमिक रंग (हेक्स, जैसे #4f46e5)",
+  "Thank-you message": "धन्यवाद संदेश",
+  "Redirect after submit URL": "सबमिट के बाद रीडायरेक्ट URL",
+  "Share form": "फ़ॉर्म साझा करें",
+  "Form link": "फ़ॉर्म लिंक",
+  "Copy": "कॉपी करें",
+  "QR code": "QR कोड",
+  "Embed this form": "इस फ़ॉर्म को एम्बेड करें",
+  "Embed code copied": "एम्बेड कोड कॉपी हुआ",
+  "Copy embed code": "एम्बेड कोड कॉपी करें"
 }
