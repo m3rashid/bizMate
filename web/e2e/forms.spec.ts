@@ -695,6 +695,28 @@ test.describe('form analytics summary', () => {
 	});
 });
 
+test.describe('form templates', () => {
+	test('@core creates a form from a template', async ({ page, fixtures, apiAs }) => {
+		const owner = await apiAs('owner');
+		await page.goto(`/app/${fixtures.workspace.id}/forms?page=1`);
+		await page.getByRole('button', { name: 'Templates' }).click();
+
+		const dialog = page.getByRole('dialog');
+		await expect(dialog.getByRole('heading', { name: 'Start from a template' })).toBeVisible();
+		await dialog.getByRole('button', { name: /Job application/ }).click();
+		await page.waitForURL(/\/forms\/[0-9a-f-]+\/designer/);
+		const formId = page.url().match(/forms\/([0-9a-f-]+)\/designer/)![1];
+
+		try {
+			const form = await (await owner.get(`/api/${fixtures.workspace.id}/forms/one/${formId}`)).json();
+			expect(form.data.title).toBe('Job application');
+			expect(form.data.form_body.some((el: { name: string }) => el.name === 'fileUploadInput')).toBe(true);
+		} finally {
+			await deleteForm(owner, fixtures.workspace.id, formId);
+		}
+	});
+});
+
 test.describe('response triage', () => {
 	test('@core triages a response: status, assignee and scheduling from a date answer', async ({ page, fixtures, apiAs }, testInfo) => {
 		const suffix = uniqueSuffix(testInfo);
