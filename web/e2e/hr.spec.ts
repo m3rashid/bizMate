@@ -1,5 +1,5 @@
 import { registerUser } from './accounts';
-import { authFile, expect, test, uniqueSuffix, waitForSettled } from './fixtures';
+import { authFile, expect, findUserPage, test, uniqueSuffix, waitForSettled } from './fixtures';
 import { tokenFromMailbox } from './mailbox';
 import type { Page } from '@playwright/test';
 
@@ -167,10 +167,19 @@ test.describe('hr as a workspace admin', () => {
 
 		await page.goto(`/app/${fixtures.workspace.id}/hr?tab=users&page=1`);
 		const dialog = page.getByRole('dialog');
+		let userPage = 1;
 		await expect(async () => {
-			await page.getByRole('button', { name: newUser.name, exact: true }).click();
-			await expect(dialog.getByText('User Details').last()).toBeVisible({ timeout: 3_000 });
+			userPage = await findUserPage(owner, fixtures.workspace.id, email);
 		}).toPass({ timeout: 30_000 });
+		await page.goto(`/app/${fixtures.workspace.id}/hr?tab=users&page=${userPage}`);
+		// retry only the opening click: once the dialog is open the row is
+		// covered by its overlay, so a blind re-click can never succeed
+		await expect(async () => {
+			if (!(await dialog.isVisible())) {
+				await page.getByRole('button', { name: newUser.name, exact: true }).click({ timeout: 3_000 });
+			}
+			await expect(dialog.getByText('User Details').last()).toBeVisible({ timeout: 5_000 });
+		}).toPass({ timeout: 60_000 });
 		await waitForSettled(dialog.getByText('User Details').last());
 		await dialog.getByText('Bare Permissions').last().click();
 		await expect(dialog.getByText('Assign new permission')).toBeVisible();

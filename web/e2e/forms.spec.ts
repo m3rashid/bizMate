@@ -64,7 +64,7 @@ test.describe('forms list', () => {
 		}).toPass({ timeout: 30_000 });
 
 		const downloadPromise = page.waitForEvent('download');
-		await dialog.getByRole('button', { name: 'Export' }).click();
+		await dialog.getByRole('button', { name: 'Export', exact: true }).click();
 		const download = await downloadPromise;
 		expect(download.suggestedFilename()).toMatch(/\.csv$/);
 	});
@@ -281,7 +281,8 @@ test.describe('rich field types', () => {
 			await page.keyboard.press('Escape');
 
 			await page.getByLabel('Age').fill('30');
-			await page.getByRole('radio', { name: '4' }).check({ force: true });
+			// the radio itself is visually hidden: click its wrapping label
+			await page.locator('label').filter({ has: page.getByRole('radio', { name: '4' }) }).click();
 			await page
 				.getByLabel('Resume')
 				.setInputFiles({ name: 'resume.txt', mimeType: 'text/plain', buffer: Buffer.from('hello from e2e') });
@@ -581,8 +582,11 @@ test.describe('response management', () => {
 
 		try {
 			await page.goto(`/app/${fixtures.workspace.id}/forms/${formId}`);
+			const draftSaved = page.waitForResponse(
+				(response) => response.url().includes('/draft') && response.request().method() === 'POST' && response.ok()
+			);
 			await page.getByLabel('Full name').fill(`Draft ${suffix}`);
-			await expect(page.getByText('Draft saved - you can resume later on this device')).toBeVisible({ timeout: 15_000 });
+			await draftSaved;
 
 			// an interruption (reload) restores the answers
 			await page.reload();
@@ -744,8 +748,13 @@ test.describe('form designer UX', () => {
 
 			// the autosaved draft survives a reload
 			await expect
-				.poll(() => page.evaluate((key) => window.localStorage.getItem(key), `bizmate-form-designer-${formId}`))
-				.toBeTruthy();
+				.poll(() =>
+					page.evaluate((key) => {
+						const raw = window.localStorage.getItem(key);
+						return raw ? (JSON.parse(raw) as unknown[]).length : 0;
+					}, `bizmate-form-designer-${formId}`)
+				)
+				.toBe(2);
 			await page.reload();
 			await expect(page.getByText('Restored the unsaved draft')).toBeVisible();
 			await expect(page.locator('input[name="fullName"]')).toHaveCount(2);

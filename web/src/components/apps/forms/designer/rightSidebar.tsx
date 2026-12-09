@@ -155,7 +155,11 @@ export function RightSidebar() {
 		const { _props } = getSelectedNodeProps();
 		for (const [key, [, , valueType]] of Object.entries(_props || {})) {
 			if (valueType === 'boolean') formData[key] = formData[key] === 'on';
-			if (valueType === 'number' && formData[key] !== '' && formData[key] !== undefined) formData[key] = Number(formData[key]);
+			if (valueType === 'number') {
+				// an untouched number field must not be saved as an empty string
+				if (formData[key] === '' || formData[key] === undefined) delete formData[key];
+				else formData[key] = Number(formData[key]);
+			}
 		}
 		if (selectedNode) {
 			let options: string[] = [];
