@@ -23,6 +23,10 @@ const reset_password = "reset_password"
 const verify_email = "verify_email"
 const resend_verification_email = "resend_verification_email"
 const create_workspace = "create_workspace"
+const update_workspace = "update_workspace"
+const delete_workspace = "delete_workspace"
+const transfer_workspace_ownership = "transfer_workspace_ownership"
+const leave_workspace = "leave_workspace"
 const send_workspace_invite = "send_workspace_invite"
 const reject_workspace_invite = "reject_workspace_invite"
 const accept_workspace_invite = "accept_workspace_invite"
@@ -177,4 +181,14 @@ func hashPassword(password string) (string, error) {
 	}
 
 	return string(bytes), nil
+}
+
+type updateWorkspaceReq struct {
+	Name        string `json:"name" validate:"required,min=3,max=50"`
+	Color       string `json:"color" validate:"required"`
+	Description string `json:"description" validate:"max=500"`
+}
+
+type transferWorkspaceOwnershipReq struct {
+	UserID uuid.UUID `json:"userId" validate:"required"`
 }

@@ -230,5 +230,18 @@
   "If an account with that email exists, a verification link has been sent": "If an account with that email exists, a verification link has been sent",
   "Please verify your email address before logging in. Check your inbox for the verification link.": "Please verify your email address before logging in. Check your inbox for the verification link.",
   "Account created. Check your email to verify your address before logging in": "Account created. Check your email to verify your address before logging in",
-  "Please verify your email address first": "Please verify your email address first"
+  "Please verify your email address first": "Please verify your email address first",
+  "Only the workspace owner can delete it": "Only the workspace owner can delete it",
+  "Workspace deleted successfully": "Workspace deleted successfully",
+  "You already own this workspace": "You already own this workspace",
+  "Only the workspace owner can transfer ownership": "Only the workspace owner can transfer ownership",
+  "The new owner must be a member of the workspace": "The new owner must be a member of the workspace",
+  "Workspace ownership transferred successfully": "Workspace ownership transferred successfully",
+  "Transfer workspace ownership before leaving": "Transfer workspace ownership before leaving",
+  "You left the workspace": "You left the workspace",
+  "Transfer workspace ownership before removing the owner": "Transfer workspace ownership before removing the owner",
+  "Workspace updated successfully": "Workspace updated successfully",
+  "Owner": "Owner",
+  "Admin": "Admin",
+  "Viewer": "Viewer"
 }

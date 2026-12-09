@@ -37,3 +37,7 @@ func addUserToCache(user repository.User) {
 func getUserFromCache(userID uuid.UUID) (repository.User, bool) {
 	return localUsersCache.Get(userID.String())
 }
+
+func removeWorkSpaceFromCache(workspaceID uuid.UUID) {
+	localWorkspacesCache.Delete(workspaceID.String())
+}

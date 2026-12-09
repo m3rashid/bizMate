@@ -230,5 +230,18 @@
   "If an account with that email exists, a verification link has been sent": "यदि उस ईमेल वाला खाता मौजूद है, तो सत्यापन लिंक भेजा गया है",
   "Please verify your email address before logging in. Check your inbox for the verification link.": "लॉगिन करने से पहले कृपया अपना ईमेल पता सत्यापित करें। सत्यापन लिंक के लिए अपना इनबॉक्स देखें।",
   "Account created. Check your email to verify your address before logging in": "खाता बन गया। लॉगिन करने से पहले अपना पता सत्यापित करने के लिए अपना ईमेल देखें",
-  "Please verify your email address first": "कृपया पहले अपना ईमेल पता सत्यापित करें"
+  "Please verify your email address first": "कृपया पहले अपना ईमेल पता सत्यापित करें",
+  "Only the workspace owner can delete it": "केवल वर्कस्पेस का स्वामी इसे हटा सकता है",
+  "Workspace deleted successfully": "वर्कस्पेस सफलतापूर्वक हटाया गया",
+  "You already own this workspace": "यह वर्कस्पेस पहले से आपका है",
+  "Only the workspace owner can transfer ownership": "केवल वर्कस्पेस का स्वामी स्वामित्व हस्तांतरित कर सकता है",
+  "The new owner must be a member of the workspace": "नया स्वामी वर्कस्पेस का सदस्य होना चाहिए",
+  "Workspace ownership transferred successfully": "वर्कस्पेस का स्वामित्व सफलतापूर्वक हस्तांतरित हुआ",
+  "Transfer workspace ownership before leaving": "छोड़ने से पहले वर्कस्पेस का स्वामित्व हस्तांतरित करें",
+  "You left the workspace": "आपने वर्कस्पेस छोड़ दिया",
+  "Transfer workspace ownership before removing the owner": "स्वामी को हटाने से पहले स्वामित्व हस्तांतरित करें",
+  "Workspace updated successfully": "वर्कस्पेस सफलतापूर्वक अपडेट हुआ",
+  "Owner": "स्वामी",
+  "Admin": "एडमिन",
+  "Viewer": "दर्शक"
 }

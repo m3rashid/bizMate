@@ -1,6 +1,7 @@
 'use client';
 
 import { ActivityTab } from './activity';
+import { WorkspaceSettingsTab } from './workspaceSettings';
 import { Tab, Tabs } from '@/components/lib/tabs';
 import { useSearchParamsState } from '@/hooks/helpers';
 import { useSearchParams } from 'next/navigation';
@@ -18,6 +19,12 @@ export function AdminTabs(props: { currentUserId: string; workspaceId: string })
 				label: t('Workspace Activity'),
 				Component: ActivityTab,
 				componentProps: { workspaceId: props.workspaceId },
+			},
+			{
+				id: 'workspace',
+				label: t('Workspace Settings'),
+				Component: WorkspaceSettingsTab,
+				componentProps: { workspaceId: props.workspaceId, currentUserId: props.currentUserId },
 			},
 		],
 		// eslint-disable-next-line react-hooks/exhaustive-deps

@@ -55,6 +55,36 @@ test.describe('workspace chooser', () => {
 	});
 });
 
+test.describe('workspace settings', () => {
+	test.use({ storageState: authFile('owner') });
+
+	test('renames a workspace', async ({ page, apiAs }, testInfo) => {
+		const owner = await apiAs('owner');
+		const suffix = uniqueSuffix(testInfo);
+		const name = `E2E Rename ${suffix}`;
+		const created = await owner.post('/api/auth/workspaces/create', { data: { name, color: '#123456', description: 'rename me' } });
+		expect(created.ok()).toBeTruthy();
+		const workspaceId = (await created.json()).data.id as string;
+
+		await page.goto(`/app/${workspaceId}/admin?tab=workspace`);
+		await expect(page.getByRole('heading', { name: 'Workspace settings' })).toBeVisible();
+
+		const renamed = `${name} renamed`;
+		await page.getByLabel('Name', { exact: true }).fill(renamed);
+		await page.getByRole('button', { name: 'Save changes' }).click();
+
+		await expect
+			.poll(
+				async () => {
+					const list = (await (await owner.get('/api/auth/workspaces')).json()).data as Array<{ id: string; name: string }>;
+					return list.find((workspace) => workspace.id === workspaceId)?.name;
+				},
+				{ timeout: 15_000 }
+			)
+			.toBe(renamed);
+	});
+});
+
 test.describe('workspace routing', () => {
 	test.use({ storageState: authFile('member') });
 

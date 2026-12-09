@@ -92,3 +92,67 @@ export function useRespondToWorkspaceInviteMutation() {
 		onError: (err) => toast.error(getApiErrorMessage(err, t('Failed to respond to this invite'))),
 	});
 }
+
+export function useUpdateWorkspaceMutation(workspaceId: string) {
+	const { t } = useTranslation();
+	return useMutation({
+		mutationKey: [queryKeys.workspaces],
+		mutationFn: (data: { name: string; color: string; description: string }) =>
+			apiClient(`/auth/${workspaceId}/workspace/update`, { method: 'POST', data }),
+		onSuccess: (data) => {
+			if (data && data.success) {
+				toast.success(data.message || t('Workspace updated successfully'));
+				getQueryClient().invalidateQueries({ queryKey: [queryKeys.workspaces] });
+			} else toast.error(data.message || t('Failed to update workspace'));
+		},
+		onError: (err) => toast.error(getApiErrorMessage(err, t('Failed to update workspace'))),
+	});
+}
+
+export function useDeleteWorkspaceMutation(workspaceId: string, props: { onSuccess: () => void }) {
+	const { t } = useTranslation();
+	return useMutation({
+		mutationKey: [queryKeys.workspaces],
+		mutationFn: () => apiClient(`/auth/${workspaceId}/workspace/delete`, { method: 'POST' }),
+		onSuccess: (data) => {
+			if (data && data.success) {
+				toast.success(data.message || t('Workspace deleted successfully'));
+				getQueryClient().invalidateQueries({ queryKey: [queryKeys.workspaces] });
+				props.onSuccess();
+			} else toast.error(data.message || t('Failed to delete workspace'));
+		},
+		onError: (err) => toast.error(getApiErrorMessage(err, t('Failed to delete workspace'))),
+	});
+}
+
+export function useTransferWorkspaceOwnershipMutation(workspaceId: string) {
+	const { t } = useTranslation();
+	return useMutation({
+		mutationKey: [queryKeys.workspaces],
+		mutationFn: (data: { userId: string }) =>
+			apiClient(`/auth/${workspaceId}/workspace/transfer-ownership`, { method: 'POST', data }),
+		onSuccess: (data) => {
+			if (data && data.success) {
+				toast.success(data.message || t('Workspace ownership transferred successfully'));
+				getQueryClient().invalidateQueries({ queryKey: [queryKeys.workspaces] });
+			} else toast.error(data.message || t('Failed to transfer workspace ownership'));
+		},
+		onError: (err) => toast.error(getApiErrorMessage(err, t('Failed to transfer workspace ownership'))),
+	});
+}
+
+export function useLeaveWorkspaceMutation(workspaceId: string, props: { onSuccess: () => void }) {
+	const { t } = useTranslation();
+	return useMutation({
+		mutationKey: [queryKeys.workspaces],
+		mutationFn: () => apiClient(`/auth/${workspaceId}/workspace/leave`, { method: 'POST' }),
+		onSuccess: (data) => {
+			if (data && data.success) {
+				toast.success(data.message || t('You left the workspace'));
+				getQueryClient().invalidateQueries({ queryKey: [queryKeys.workspaces] });
+				props.onSuccess();
+			} else toast.error(data.message || t('Failed to leave workspace'));
+		},
+		onError: (err) => toast.error(getApiErrorMessage(err, t('Failed to leave workspace'))),
+	});
+}

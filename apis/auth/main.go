@@ -55,6 +55,33 @@ func Setup(initialRoute string, app *fiber.App) {
 	app.Post(initialRoute+"/invites/respond", utils.CheckAuthMiddlewareWithoutWorkspace, acceptOrRejectWorkspaceInvite)
 
 	app.Post(
+		initialRoute+"/:workspaceId/workspace/update",
+		utils.CheckAuthMiddlewareWithWorkspace,
+		permissions.CheckPermissionMiddleware(repository.WorkspaceObjectType, repository.PermissionLevelUpdate),
+		updateWorkspace,
+	)
+
+	app.Post(
+		initialRoute+"/:workspaceId/workspace/delete",
+		utils.CheckAuthMiddlewareWithWorkspace,
+		permissions.CheckPermissionMiddleware(repository.WorkspaceObjectType, repository.PermissionLevelDelete),
+		deleteWorkspace,
+	)
+
+	app.Post(
+		initialRoute+"/:workspaceId/workspace/transfer-ownership",
+		utils.CheckAuthMiddlewareWithWorkspace,
+		permissions.CheckPermissionMiddleware(repository.WorkspaceObjectType, repository.PermissionLevelAdmin),
+		transferWorkspaceOwnership,
+	)
+
+	app.Post(
+		initialRoute+"/:workspaceId/workspace/leave",
+		utils.CheckAuthMiddlewareWithWorkspace,
+		leaveWorkspace,
+	)
+
+	app.Post(
 		initialRoute+"/:workspaceId/remove-user",
 		utils.CheckAuthMiddlewareWithWorkspace,
 		permissions.CheckPermissionMiddleware(repository.UserObjectType, repository.PermissionLevelDelete),

@@ -36,3 +36,13 @@ select exists(
 	select 1 from users_workspaces_relation
 	where user_id = $1 and workspace_id = $2 and deleted = false
 );
+
+-- name: UpdateWorkspace :one
+update workspaces set name = $2, color = $3, description = $4
+where id = $1 and deleted = false returning *;
+
+-- name: SoftDeleteWorkspace :execrows
+update workspaces set deleted = true where id = $1 and deleted = false;
+
+-- name: TransferWorkspaceOwnership :execrows
+update workspaces set created_by_id = $2 where id = $1 and deleted = false;
