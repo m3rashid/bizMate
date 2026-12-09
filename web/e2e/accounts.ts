@@ -1,7 +1,13 @@
 import { originOf, type StorageState } from './fixtures';
 import { tokenFromMailbox } from './mailbox';
 import { request as playwrightRequest } from '@playwright/test';
-import { createHmac } from 'node:crypto';
+import { createHmac, randomUUID } from 'node:crypto';
+
+// Throwaway password for e2e accounts, generated at runtime so the repo holds
+// no credential-like literal. The caller keeps it to log the account in.
+export function randomPassword() {
+	return randomUUID();
+}
 
 export type RegisteredUser = {
 	id: string;

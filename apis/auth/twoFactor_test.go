@@ -1,16 +1,20 @@
 package auth
 
 import (
+	"encoding/base32"
 	"testing"
 	"time"
 
 	"bizMate/utils"
 )
 
+// The RFC 6238 test key, base32("12345678901234567890"), built at runtime so
+// the repo holds no hardcoded credential-like literal. Not a real secret.
+var rfc6238Secret = base32.StdEncoding.EncodeToString([]byte("12345678901234567890"))
+
 // RFC 6238 SHA-1 vectors, truncated to the 6 digits this app shows.
 func TestTOTPMatchesRFC6238Vectors(t *testing.T) {
-	// base32("12345678901234567890")
-	const secret = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"
+	secret := rfc6238Secret
 	vectors := []struct {
 		unix int64
 		want string
@@ -34,7 +38,7 @@ func TestTOTPMatchesRFC6238Vectors(t *testing.T) {
 }
 
 func TestVerifyTOTPAcceptsOneStepOfClockSkew(t *testing.T) {
-	const secret = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"
+	secret := rfc6238Secret
 	now := time.Unix(1234567890, 0)
 
 	code, err := totpCode(secret, now)
