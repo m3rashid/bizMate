@@ -655,6 +655,36 @@ test.describe('response management', () => {
 			await deleteForm(owner, fixtures.workspace.id, formId);
 		}
 	});
+
+	test('@core keeps one-response-per-email honest when a response is edited', async ({ fixtures, apiAs }, testInfo) => {
+		const suffix = uniqueSuffix(testInfo);
+		const owner = await apiAs('owner');
+		const member = await apiAs('member');
+		const formId = await createForm(owner, fixtures.workspace.id, {
+			title: `E2E Edit Email ${suffix}`,
+			allowResponseUpdate: true,
+			oneResponsePerEmail: true,
+			body: [{ id: 'e2e-email', name: 'input', props: { name: 'email', label: 'Email', type: 'email' } }],
+		});
+
+		try {
+			const submit = (api: typeof owner, email: string) =>
+				api.post(`/api/${fixtures.workspace.id}/forms/response/${formId}/submit`, { data: { response: { email } } });
+
+			expect((await submit(member, 'taken@example.com')).status()).toBe(201);
+			expect((await submit(owner, 'owner@example.com')).status()).toBe(201);
+
+			// editing the owner's response to the member's email must be refused
+			expect((await submit(owner, 'taken@example.com')).status()).toBe(409);
+			// a free email still updates the same response
+			expect((await submit(owner, 'new@example.com')).status()).toBe(200);
+
+			const responses = await (await owner.get(`/api/${fixtures.workspace.id}/forms/response/${formId}/all`)).json();
+			expect(responses.data.docs).toHaveLength(2);
+		} finally {
+			await deleteForm(owner, fixtures.workspace.id, formId);
+		}
+	});
 });
 
 test.describe('form analytics summary', () => {

@@ -124,10 +124,21 @@ func submitFormResponse(ctx *fiber.Ctx) error {
 	if form.AllowResponseUpdate && userId != uuid.Nil {
 		existing, err := repository.FindLatestUserFormResponse(ctx.Context(), mongoDb, responseScope, userId)
 		if err == nil {
+			var updatedEmail *string
+			if form.OneResponsePerEmail {
+				email := findResponseEmail(form.FormBody, reqBody.Responses)
+				if email == "" {
+					return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "An email answer is required for this form"))
+				}
+				updatedEmail = &email
+			}
 			updated, err := repository.UpdateFormResponseAnswers(ctx.Context(), mongoDb, repository.FormResponseRefParams{
 				ResponseID: existing.ID, FormID: form.ID, WorkspaceID: form.WorkspaceID,
-			}, reqBody.Responses, answersHash)
+			}, reqBody.Responses, answersHash, updatedEmail)
 			if err != nil {
+				if mongo.IsDuplicateKeyError(err) {
+					return fiber.NewError(fiber.StatusConflict, i18n.ToLocalString(ctx, "You have already responded to this form"))
+				}
 				return fiber.NewError(fiber.StatusInternalServerError)
 			}
 			if !updated {
@@ -517,6 +528,23 @@ func deleteFormResponse(ctx *fiber.Ctx) error {
 	mongoDb, err := utils.GetMongoDB()
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+
+	// files uploaded with this response would otherwise be retained forever
+	pgConn, err := utils.GetPostgresDB()
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	form, err := repository.New(pgConn).GetFormById(ctx.Context(), repository.GetFormByIdParams{ID: ref.FormID, WorkspaceID: ref.WorkspaceID})
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	if response, err := repository.GetFormResponseById(ctx.Context(), mongoDb, ref); err == nil {
+		if fileIds := responseFileIds(form.FormBody, response.Response); len(fileIds) > 0 {
+			if err := repository.DeleteFormFilesByIds(ctx.Context(), mongoDb, ref.WorkspaceID, fileIds); err != nil {
+				return fiber.NewError(fiber.StatusInternalServerError)
+			}
+		}
 	}
 
 	deleted, err := repository.DeleteFormResponse(ctx.Context(), mongoDb, ref)

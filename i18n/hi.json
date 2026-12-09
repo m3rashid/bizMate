@@ -345,5 +345,6 @@
   "Draft deleted successfully": "ड्राफ़्ट सफलतापूर्वक हटाया गया",
   "Response fetched successfully": "उत्तर सफलतापूर्वक प्राप्त हुआ",
   "Response updated successfully": "उत्तर सफलतापूर्वक अपडेट हुआ",
-  "AllowResponseUpdate": "उत्तरदाताओं को अपना उत्तर अपडेट करने दें"
+  "AllowResponseUpdate": "उत्तरदाताओं को अपना उत्तर अपडेट करने दें",
+  "This form has reached its upload limit": "इस फ़ॉर्म की अपलोड सीमा पूरी हो गई है"
 }

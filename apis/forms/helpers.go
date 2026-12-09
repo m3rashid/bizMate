@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"go.mongodb.org/mongo-driver/bson/primitive"
 )
 
 const create_form = "create_form"
@@ -40,6 +41,33 @@ func formFieldNames(formBody repository.FormBody) []string {
 	}
 	walk(formBody)
 	return names
+}
+
+// responseFileIds returns the uploaded file ids referenced by one response.
+func responseFileIds(formBody repository.FormBody, response map[string]interface{}) []primitive.ObjectID {
+	fileFields := map[string]bool{}
+	var walk func(elements repository.FormBody)
+	walk = func(elements repository.FormBody) {
+		for _, element := range elements {
+			if element.Name == repository.FileUploadInput {
+				if name, ok := element.Props["name"].(string); ok {
+					fileFields[name] = true
+				}
+			}
+			walk(element.Children)
+		}
+	}
+	walk(formBody)
+
+	ids := []primitive.ObjectID{}
+	for name := range fileFields {
+		if value, ok := response[name].(string); ok {
+			if id, err := primitive.ObjectIDFromHex(value); err == nil {
+				ids = append(ids, id)
+			}
+		}
+	}
+	return ids
 }
 
 // responseAnswersHash fingerprints one answer set: encoding/json sorts map

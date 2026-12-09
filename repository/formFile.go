@@ -71,3 +71,22 @@ func DeleteFormFilesByFormId(ctx context.Context, db *mongo.Database, params Get
 	})
 	return err
 }
+
+func CountFormFilesByFormId(ctx context.Context, db *mongo.Database, params GetAllFormResponsesParams) (int64, error) {
+	return db.Collection(FORM_FILES_COLLECTION_NAME).CountDocuments(ctx, bson.D{
+		{Key: "form_id", Value: params.FormID.String()},
+		{Key: "workspace_id", Value: params.WorkspaceID.String()},
+	})
+}
+
+// DeleteFormFilesByIds removes files that belonged to one deleted response.
+func DeleteFormFilesByIds(ctx context.Context, db *mongo.Database, workspaceID uuid.UUID, ids []primitive.ObjectID) error {
+	if len(ids) == 0 {
+		return nil
+	}
+	_, err := db.Collection(FORM_FILES_COLLECTION_NAME).DeleteMany(ctx, bson.D{
+		{Key: "workspace_id", Value: workspaceID.String()},
+		{Key: "_id", Value: bson.D{{Key: "$in", Value: ids}}},
+	})
+	return err
+}

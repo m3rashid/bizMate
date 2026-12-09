@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io"
 	"path/filepath"
+	"strings"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
@@ -18,6 +19,9 @@ import (
 // single Mongo document, which must stay well below the 16MB BSON limit. It
 // matches Fiber's default 4MB request body limit, which the app does not raise.
 const maxFormFileSize = 4 * 1024 * 1024
+
+// maxFormFilesPerForm bounds retained uploads; deleting the form purges them.
+const maxFormFilesPerForm = 200
 
 // activeFormFromRequest resolves the workspace from the URL and the form id
 // from the multipart body, and refuses forms that no longer accept responses.
@@ -87,10 +91,23 @@ func uploadFormFile(ctx *fiber.Ctx) error {
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
+
+	// uploaded files are retained until their form is deleted: cap how many one
+	// form can accumulate so anonymous uploads cannot grow storage without bound
+	fileCount, err := repository.CountFormFilesByFormId(ctx.Context(), mongoDb, repository.GetAllFormResponsesParams{
+		FormID: formId, WorkspaceID: workspaceId,
+	})
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	if fileCount >= maxFormFilesPerForm {
+		return fiber.NewError(fiber.StatusTooManyRequests, i18n.ToLocalString(ctx, "This form has reached its upload limit"))
+	}
+
 	fileId, err := repository.CreateFormFile(ctx.Context(), mongoDb, repository.CreateFormFileParams{
 		WorkspaceID: workspaceId,
 		FormID:      formId,
-		Name:        filepath.Base(file.Filename),
+		Name:        safeFileName(file.Filename),
 		ContentType: contentType,
 		Size:        int64(len(data)),
 		Data:        data,
@@ -127,7 +144,25 @@ func downloadFormFile(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
-	ctx.Set(fiber.HeaderContentType, file.ContentType)
-	ctx.Set(fiber.HeaderContentDisposition, `attachment; filename="`+filepath.Base(file.Name)+`"`)
+	ctx.Set(fiber.HeaderContentType, "application/octet-stream")
+	ctx.Set(fiber.HeaderContentDisposition, `attachment; filename="`+safeFileName(file.Name)+`"`)
+	// never let a browser sniff the uploaded bytes into HTML
+	ctx.Set("X-Content-Type-Options", "nosniff")
 	return ctx.Send(file.Data)
+}
+
+// safeFileName keeps a stored name from splitting response headers: CR, LF,
+// quotes, backslashes and control characters are dropped.
+func safeFileName(name string) string {
+	name = strings.Map(func(r rune) rune {
+		if r == '"' || r == '\\' || r < 32 || r == 127 {
+			return -1
+		}
+		return r
+	}, filepath.Base(name))
+	name = strings.TrimSpace(name)
+	if name == "" || name == "." || name == ".." {
+		return "file"
+	}
+	return name
 }

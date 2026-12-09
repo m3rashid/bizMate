@@ -58,13 +58,13 @@ func Setup(initialRoute string, app *fiber.App) {
 	app.Post(
 		initialRoute+"/response/:formId/submit",
 		utils.CheckAuthMiddlewareButAllowUnauthorized,
-		// one bucket per form: a flood against a form cannot lock the whole API,
-		// and the global limiter still caps each client
+		// one bucket per form and client: a flood from one visitor cannot lock
+		// submissions for everyone, and the global limiter still caps each IP
 		limiter.New(limiter.Config{
 			Max:        60,
 			Expiration: time.Minute,
 			KeyGenerator: func(ctx *fiber.Ctx) string {
-				return "form-submit:" + ctx.Params("formId")
+				return "form-submit:" + ctx.Params("formId") + ":" + ctx.IP()
 			},
 		}),
 		submitFormResponse,
@@ -81,6 +81,13 @@ func Setup(initialRoute string, app *fiber.App) {
 	app.Post(
 		initialRoute+"/upload",
 		utils.CheckAuthMiddlewareButAllowUnauthorized,
+		limiter.New(limiter.Config{
+			Max:        20,
+			Expiration: time.Minute,
+			KeyGenerator: func(ctx *fiber.Ctx) string {
+				return "form-upload:" + ctx.Params("workspaceId") + ":" + ctx.IP()
+			},
+		}),
 		uploadFormFile,
 	)
 

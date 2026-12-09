@@ -407,14 +407,26 @@ func FindLatestUserFormResponse(ctx context.Context, db *mongo.Database, params 
 }
 
 // UpdateFormResponseAnswers replaces the answers of an existing response.
-func UpdateFormResponseAnswers(ctx context.Context, db *mongo.Database, ref FormResponseRefParams, response map[string]interface{}, answersHash string) (bool, error) {
-	res, err := db.Collection(FORM_RESPONSES_COLLECTION_NAME).UpdateOne(ctx, ref.filter(), bson.D{
-		{Key: "$set", Value: bson.D{
-			{Key: "response", Value: response},
-			{Key: "answers_hash", Value: answersHash},
-			{Key: "updated_at", Value: time.Now()},
-		}},
-	})
+// singleResponseEmail, when set, keeps the per-email uniqueness honest after
+// an edit (a stale value would let two responses share one email).
+func UpdateFormResponseAnswers(
+	ctx context.Context,
+	db *mongo.Database,
+	ref FormResponseRefParams,
+	response map[string]interface{},
+	answersHash string,
+	singleResponseEmail *string,
+) (bool, error) {
+	set := bson.D{
+		{Key: "response", Value: response},
+		{Key: "answers_hash", Value: answersHash},
+		{Key: "updated_at", Value: time.Now()},
+	}
+	if singleResponseEmail != nil {
+		set = append(set, bson.E{Key: "single_response_email", Value: *singleResponseEmail})
+	}
+
+	res, err := db.Collection(FORM_RESPONSES_COLLECTION_NAME).UpdateOne(ctx, ref.filter(), bson.D{{Key: "$set", Value: set}})
 	if err != nil {
 		return false, err
 	}

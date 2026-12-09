@@ -345,5 +345,6 @@
   "Draft deleted successfully": "Draft deleted successfully",
   "Response fetched successfully": "Response fetched successfully",
   "Response updated successfully": "Response updated successfully",
-  "AllowResponseUpdate": "Allow responders to update their response"
+  "AllowResponseUpdate": "Allow responders to update their response",
+  "This form has reached its upload limit": "This form has reached its upload limit"
 }
