@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"bizMate/repository"
+
 	"github.com/gofiber/fiber/v2"
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
@@ -36,6 +38,17 @@ func stubTokenVersion(t *testing.T, version *int64) {
 	original := fetchUserTokenVersion
 	fetchUserTokenVersion = func(context.Context, uuid.UUID) (int64, error) { return *version, nil }
 	t.Cleanup(func() { fetchUserTokenVersion = original })
+}
+
+// stubSession replaces the database lookup so the middleware can be tested
+// without Postgres; tests set *revoked to simulate "revoke this device".
+func stubSession(t *testing.T, userID uuid.UUID, revoked *bool) {
+	t.Helper()
+	original := fetchUserSession
+	fetchUserSession = func(_ context.Context, sessionID uuid.UUID) (repository.UserSession, error) {
+		return repository.UserSession{ID: sessionID, UserID: userID, Revoked: *revoked}, nil
+	}
+	t.Cleanup(func() { fetchUserSession = original })
 }
 
 func TestInvalidSessionExpiresTokenCookie(t *testing.T) {
@@ -76,7 +89,10 @@ func TestInvalidSessionExpiresTokenCookie(t *testing.T) {
 		t.Fatalf("deletion expires %q is not in the past", expiresAt)
 	}
 
-	token, err := GenerateJWT(uuid.New(), "x@example.com", "", currentVersion)
+	userID := uuid.New()
+	revoked := false
+	stubSession(t, userID, &revoked)
+	token, err := GenerateJWT(userID, "x@example.com", "", currentVersion, uuid.New())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -100,6 +116,8 @@ func TestSessionTokenDiesWhenTokenVersionIsBumped(t *testing.T) {
 	stubTokenVersion(t, &currentVersion)
 	app := authTestApp()
 	userID := uuid.New()
+	revoked := false
+	stubSession(t, userID, &revoked)
 
 	status := func(token string) int {
 		t.Helper()
@@ -112,7 +130,7 @@ func TestSessionTokenDiesWhenTokenVersionIsBumped(t *testing.T) {
 		return resp.StatusCode
 	}
 
-	stolen, err := GenerateJWT(userID, "x@example.com", "", currentVersion)
+	stolen, err := GenerateJWT(userID, "x@example.com", "", currentVersion, uuid.New())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -128,8 +146,8 @@ func TestSessionTokenDiesWhenTokenVersionIsBumped(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := status(legacy); got != fiber.StatusOK {
-		t.Fatalf("legacy token without a version claim must count as version 0: got %d, want 200", got)
+	if got := status(legacy); got != fiber.StatusUnauthorized {
+		t.Fatalf("legacy token without a session claim must be rejected: got %d, want 401", got)
 	}
 
 	// a password reset bumps users.token_version; tokens without the claim
@@ -141,11 +159,17 @@ func TestSessionTokenDiesWhenTokenVersionIsBumped(t *testing.T) {
 		}
 	}
 
-	fresh, err := GenerateJWT(userID, "x@example.com", "", currentVersion)
+	fresh, err := GenerateJWT(userID, "x@example.com", "", currentVersion, uuid.New())
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got := status(fresh); got != fiber.StatusOK {
 		t.Fatalf("token minted after the password change: got %d, want 200", got)
+	}
+
+	// revoking the device row kills the token even with a current version
+	revoked = true
+	if got := status(fresh); got != fiber.StatusUnauthorized {
+		t.Fatalf("token of a revoked session: got %d, want 401", got)
 	}
 }

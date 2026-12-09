@@ -48,7 +48,8 @@ func checkAuth(ctx *fiber.Ctx) error {
 		}
 	}
 
-	token, err := utils.GenerateJWT(user.ID, user.Email, user.Avatar, utils.GetUserTokenVersionFromCtx(ctx))
+	sessionId := utils.GetSessionIdFromCtx(ctx)
+	token, err := utils.GenerateJWT(user.ID, user.Email, user.Avatar, utils.GetUserTokenVersionFromCtx(ctx), sessionId)
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
@@ -158,8 +159,20 @@ func credentialsLogin(ctx *fiber.Ctx) error {
 		)
 	}
 
-	token, err := utils.GenerateJWT(user.ID, user.Email, user.Avatar, user.TokenVersion)
-	if err != nil {
+	if user.TwoFactorEnabled {
+		challenge, err := generateTwoFactorChallenge(user)
+		if err != nil {
+			return fiber.NewError(fiber.StatusInternalServerError)
+		}
+		return ctx.Status(fiber.StatusOK).JSON(
+			utils.SendResponse(
+				fiber.Map{"twoFactorRequired": true, "challenge": challenge},
+				i18n.ToLocalString(ctx, "Two-factor authentication required"),
+			),
+		)
+	}
+
+	if err := startSession(ctx, queries, user); err != nil {
 		utils.LogError(
 			user_login,
 			user.Email,
@@ -169,8 +182,6 @@ func credentialsLogin(ctx *fiber.Ctx) error {
 		)
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
-
-	setTokenCookie(ctx, token)
 	utils.RecordLoginSuccess(reqBody.Email)
 	updateUserLocale(ctx, queries, &user)
 	go utils.LogInfo(user_login, user.Email, uuid.Nil, repository.UserObjectType)

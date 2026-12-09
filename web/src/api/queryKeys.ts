@@ -14,4 +14,6 @@ export const queryKeys = {
 	workspaceActivity: 'workspaceActivity',
 	calendarEvents: 'calendarEvents',
 	workspaceDashboard: 'workspaceDashboard',
+	account: 'account',
+	accountSessions: 'accountSessions',
 } as const;

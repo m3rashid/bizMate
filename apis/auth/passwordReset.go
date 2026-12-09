@@ -150,6 +150,12 @@ func resetPassword(ctx *fiber.Ctx) error {
 		return sendInvalidPasswordResetLink(ctx)
 	}
 
+	// the version bump already invalidates old tokens; revoke the rows too so
+	// the account page does not keep listing them as active devices
+	if err := queries.RevokeAllUserSessions(ctx.Context(), user.ID); err != nil {
+		go utils.LogError(reset_password, user.Email, uuid.Nil, repository.UserObjectType, repository.LogData{"error": err.Error()})
+	}
+
 	utils.RecordLoginSuccess(user.Email)
 	go utils.LogInfo(reset_password, user.Email, uuid.Nil, repository.UserObjectType)
 	return ctx.Status(fiber.StatusOK).JSON(

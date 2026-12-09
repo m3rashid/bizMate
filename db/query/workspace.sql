@@ -46,3 +46,6 @@ update workspaces set deleted = true where id = $1 and deleted = false;
 
 -- name: TransferWorkspaceOwnership :execrows
 update workspaces set created_by_id = $2 where id = $1 and deleted = false;
+
+-- name: CountWorkspacesOwnedByUser :one
+select count(*) from workspaces where created_by_id = $1 and deleted = false;

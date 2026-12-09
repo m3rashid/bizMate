@@ -29,6 +29,9 @@ export async function Header(props: { workspaceId?: string }) {
 					<>
 						<PopoverMenu position='left' trigger={<TranslatedText text='Actions' />} popoverPanelClassName='min-w-56 p-2'>
 							<div className='cursor-not-allowed p-2 text-disabled'>{user.email}</div>
+							<Link href='/app/account' className='m-0 block cursor-pointer rounded-lg px-2 py-1 hover:bg-gray-100 hover:font-semibold'>
+								<TranslatedText text='Account Settings' />
+							</Link>
 							<Logout handleClick={logout} />
 							<Link href='/app' className='m-0 block cursor-pointer rounded-lg px-2 py-1 hover:bg-gray-100 hover:font-semibold'>
 								<TranslatedText text='Change Workspace' />

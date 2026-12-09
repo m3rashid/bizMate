@@ -81,7 +81,7 @@ func TestPasswordResetTokenRejectsExpiredTamperedAndForeignTokens(t *testing.T) 
 		t.Fatal("a tampered reset token must be rejected")
 	}
 
-	sessionToken, err := utils.GenerateJWT(user.ID, user.Email, "", 0)
+	sessionToken, err := utils.GenerateJWT(user.ID, user.Email, "", 0, uuid.New())
 	if err != nil {
 		t.Fatal(err)
 	}

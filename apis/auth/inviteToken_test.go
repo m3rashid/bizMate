@@ -89,7 +89,7 @@ func TestWorkspaceInviteTokenRejectsExpiredTamperedAndForeignTokens(t *testing.T
 		t.Fatal("a tampered invite token must not accept the invite")
 	}
 
-	sessionToken, err := utils.GenerateJWT(uuid.New(), invite.Email, "", 0)
+	sessionToken, err := utils.GenerateJWT(uuid.New(), invite.Email, "", 0, uuid.New())
 	if err != nil {
 		t.Fatal(err)
 	}

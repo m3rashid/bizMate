@@ -70,7 +70,7 @@ test.describe('workspace settings', () => {
 		await expect(page.getByRole('heading', { name: 'Workspace settings' })).toBeVisible();
 
 		const renamed = `${name} renamed`;
-		await page.getByLabel('Name', { exact: true }).fill(renamed);
+		await page.getByRole('textbox', { name: /^Name/ }).fill(renamed);
 		await page.getByRole('button', { name: 'Save changes' }).click();
 
 		await expect

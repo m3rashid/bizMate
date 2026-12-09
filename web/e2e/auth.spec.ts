@@ -154,3 +154,30 @@ test.describe('route protection', () => {
 		await expect(page.getByRole('heading', { name: 'Login to Continue' })).toBeVisible();
 	});
 });
+
+test.describe('account settings', () => {
+	test('a user updates their profile and sees their session', async ({ pageAs, baseURL }, testInfo) => {
+		const suffix = uniqueSuffix(testInfo);
+		const user = await registerUser(baseURL, {
+			name: `E2E Account ${suffix}`,
+			email: `e2e-account-${suffix}@bizmate.test`,
+			password: `Account-${suffix}`,
+		});
+		const page = await pageAs(user.state);
+
+		await page.goto('/app/account');
+		await expect(page.getByRole('heading', { name: 'Account Settings' })).toBeVisible();
+		await expect(page.getByText('Active sessions')).toBeVisible();
+
+		const renamed = `Renamed ${suffix}`;
+		await page.getByLabel(/^Name/).fill(renamed);
+		await page.getByRole('button', { name: 'Save changes' }).click();
+
+		await expect
+			.poll(async () => {
+				const account = await (await page.request.get('/api/auth/account')).json();
+				return account.data?.name;
+			})
+			.toBe(renamed);
+	});
+});

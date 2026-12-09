@@ -30,6 +30,17 @@ func (q *Queries) AddUserToWorkspace(ctx context.Context, arg AddUserToWorkspace
 	return err
 }
 
+const countWorkspacesOwnedByUser = `-- name: CountWorkspacesOwnedByUser :one
+select count(*) from workspaces where created_by_id = $1 and deleted = false
+`
+
+func (q *Queries) CountWorkspacesOwnedByUser(ctx context.Context, createdByID uuid.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, countWorkspacesOwnedByUser, createdByID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const createWorkspace = `-- name: CreateWorkspace :one
 insert into workspaces (
 	id,

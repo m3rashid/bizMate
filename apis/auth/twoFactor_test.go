@@ -1,0 +1,90 @@
+package auth
+
+import (
+	"testing"
+	"time"
+
+	"bizMate/utils"
+)
+
+// RFC 6238 SHA-1 vectors, truncated to the 6 digits this app shows.
+func TestTOTPMatchesRFC6238Vectors(t *testing.T) {
+	// base32("12345678901234567890")
+	const secret = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"
+	vectors := []struct {
+		unix int64
+		want string
+	}{
+		{59, "287082"},
+		{1111111109, "081804"},
+		{1111111111, "050471"},
+		{1234567890, "005924"},
+		{2000000000, "279037"},
+		{20000000000, "353130"},
+	}
+	for _, vector := range vectors {
+		got, err := totpCode(secret, time.Unix(vector.unix, 0))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got != vector.want {
+			t.Errorf("totpCode(%d) = %s, want %s", vector.unix, got, vector.want)
+		}
+	}
+}
+
+func TestVerifyTOTPAcceptsOneStepOfClockSkew(t *testing.T) {
+	const secret = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"
+	now := time.Unix(1234567890, 0)
+
+	code, err := totpCode(secret, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !verifyTOTP(secret, code, now) {
+		t.Fatal("current code must verify")
+	}
+	if !verifyTOTP(secret, code, now.Add(totpPeriod*time.Second)) {
+		t.Fatal("code from the previous step must verify")
+	}
+	if verifyTOTP(secret, code, now.Add(3*totpPeriod*time.Second)) {
+		t.Fatal("code older than the window must not verify")
+	}
+	if verifyTOTP(secret, "000000", now) {
+		t.Fatal("wrong code must not verify")
+	}
+}
+
+func TestTwoFactorSecretIsEncryptedAtRest(t *testing.T) {
+	prevEnv := utils.Env
+	t.Cleanup(func() { utils.Env = prevEnv })
+	utils.Env = utils.Environment{SessionSecret: "0123456789abcdef0123456789abcdef"}
+
+	secret, err := generateTwoFactorSecret()
+	if err != nil {
+		t.Fatal(err)
+	}
+	encrypted, err := encryptTwoFactorSecret(secret)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if encrypted == secret {
+		t.Fatal("secret must not be stored in plaintext")
+	}
+	decrypted, err := decryptTwoFactorSecret(encrypted)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if decrypted != secret {
+		t.Fatalf("decrypt(encrypt(secret)) = %q, want %q", decrypted, secret)
+	}
+}
+
+func TestRecoveryCodeHashIgnoresCaseAndDashes(t *testing.T) {
+	if hashRecoveryCode("AB12-CD34") != hashRecoveryCode("ab12cd34") {
+		t.Fatal("recovery codes must hash the same regardless of case and dashes")
+	}
+	if hashRecoveryCode("ab12-cd34") == hashRecoveryCode("ab12-cd35") {
+		t.Fatal("different recovery codes must not share a hash")
+	}
+}

@@ -76,7 +76,7 @@ func TestEmailVerificationTokenRejectsExpiredTamperedAndForeignTokens(t *testing
 		t.Fatal("a tampered verification token must be rejected")
 	}
 
-	sessionToken, err := utils.GenerateJWT(user.ID, user.Email, "", 0)
+	sessionToken, err := utils.GenerateJWT(user.ID, user.Email, "", 0, uuid.New())
 	if err != nil {
 		t.Fatal(err)
 	}

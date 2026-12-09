@@ -88,20 +88,39 @@ type RolesUsersRelation struct {
 }
 
 type User struct {
-	ID            uuid.UUID          `json:"id"`
-	Deleted       *bool              `json:"deleted"`
-	CreatedAt     pgtype.Timestamptz `json:"created_at"`
-	Name          string             `json:"name"`
-	Email         string             `json:"email"`
-	Phone         string             `json:"phone"`
-	Avatar        string             `json:"avatar"`
-	Deactivated   *bool              `json:"deactivated"`
-	Provider      string             `json:"provider"`
-	Password      string             `json:"password"`
-	RefreshToken  string             `json:"refresh_token"`
-	Locale        string             `json:"locale"`
-	TokenVersion  int64              `json:"token_version"`
-	EmailVerified bool               `json:"email_verified"`
+	ID               uuid.UUID          `json:"id"`
+	Deleted          *bool              `json:"deleted"`
+	CreatedAt        pgtype.Timestamptz `json:"created_at"`
+	Name             string             `json:"name"`
+	Email            string             `json:"email"`
+	Phone            string             `json:"phone"`
+	Avatar           string             `json:"avatar"`
+	Deactivated      *bool              `json:"deactivated"`
+	Provider         string             `json:"provider"`
+	Password         string             `json:"password"`
+	RefreshToken     string             `json:"refresh_token"`
+	Locale           string             `json:"locale"`
+	TokenVersion     int64              `json:"token_version"`
+	EmailVerified    bool               `json:"email_verified"`
+	TwoFactorSecret  *string            `json:"two_factor_secret"`
+	TwoFactorEnabled bool               `json:"two_factor_enabled"`
+}
+
+type UserRecoveryCode struct {
+	UserID    uuid.UUID          `json:"user_id"`
+	CodeHash  string             `json:"code_hash"`
+	Used      bool               `json:"used"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+}
+
+type UserSession struct {
+	ID         uuid.UUID          `json:"id"`
+	UserID     uuid.UUID          `json:"user_id"`
+	UserAgent  string             `json:"user_agent"`
+	Ip         string             `json:"ip"`
+	CreatedAt  pgtype.Timestamptz `json:"created_at"`
+	LastSeenAt pgtype.Timestamptz `json:"last_seen_at"`
+	Revoked    bool               `json:"revoked"`
 }
 
 type UsersWorkspacesRelation struct {
