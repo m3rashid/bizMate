@@ -1,6 +1,6 @@
 'use client';
 
-import { useCreateProjectMutation, useUpdateProjectMutation } from '@/api/projects/client';
+import { useCreateProjectMutation, useGetProject, useUpdateProjectMutation } from '@/api/projects/client';
 import { useGetTaskMembers } from '@/api/tasks/client';
 import { Button } from '@/components/lib/button';
 import { Input } from '@/components/lib/input';
@@ -51,6 +51,7 @@ export function ProjectFormModal(props: {
 	const [form, setForm] = useState<ProjectFormState>(emptyForm);
 	const statusOptions = useProjectStatusOptions();
 	const { data: members } = useGetTaskMembers(props.workspaceId);
+	const { data: projectDetail } = useGetProject(props.workspaceId, props.project?.id);
 
 	useEffect(() => {
 		if (!props.open) return;
@@ -62,6 +63,12 @@ export function ProjectFormModal(props: {
 			members: [],
 		});
 	}, [props.open, props.project]);
+
+	// the list item has no members: load them before an edit can replace them
+	useEffect(() => {
+		if (!props.open || !projectDetail?.data) return;
+		setForm((prev) => ({ ...prev, members: projectDetail.data.members.map((member) => member.id) }));
+	}, [props.open, projectDetail?.data]);
 
 	const { mutate: createProject, isPending: creating } = useCreateProjectMutation(props.workspaceId, {
 		onSuccess: () => {

@@ -176,6 +176,27 @@ func (q *Queries) CountOpenTasksAssignedToUser(ctx context.Context, arg CountOpe
 	return count, err
 }
 
+const countOverdueTasksAssignedToUser = `-- name: CountOverdueTasksAssignedToUser :one
+select count(*) from tasks t
+join task_assignees ta on ta.task_id = t.id
+where t.workspace_id = $1 and ta.user_id = $2 and t.deleted = false
+	and t.status not in ('done', 'canceled')
+	and t.due_date is not null and t.due_date < $3
+`
+
+type CountOverdueTasksAssignedToUserParams struct {
+	WorkspaceID uuid.UUID          `json:"workspace_id"`
+	UserID      uuid.UUID          `json:"user_id"`
+	DueDate     pgtype.Timestamptz `json:"due_date"`
+}
+
+func (q *Queries) CountOverdueTasksAssignedToUser(ctx context.Context, arg CountOverdueTasksAssignedToUserParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countOverdueTasksAssignedToUser, arg.WorkspaceID, arg.UserID, arg.DueDate)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const countTasks = `-- name: CountTasks :one
 select count(*) from tasks
 where tasks.workspace_id = $1::uuid

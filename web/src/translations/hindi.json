@@ -849,5 +849,16 @@
   "Tasks updated successfully": "कार्य सफलतापूर्वक अपडेट किए गए",
   "View name": "व्यू नाम",
   "selected": "चयनित",
-  "tasks": "कार्य"
+  "tasks": "कार्य",
+  "Choose a CSV file": "CSV फ़ाइल चुनें",
+  "Could not import the tasks": "कार्य आयात नहीं किए जा सके",
+  "Create task": "कार्य बनाएं",
+  "Due this week": "इस सप्ताह देय",
+  "Import": "आयात करें",
+  "Import tasks": "कार्य आयात करें",
+  "Open": "खुले",
+  "Overdue": "अतिदेय",
+  "Response": "प्रतिक्रिया",
+  "Task created from response": "प्रतिक्रिया से कार्य बनाया गया",
+  "Your work this week": "इस सप्ताह आपका काम"
 }

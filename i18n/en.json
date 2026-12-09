@@ -403,5 +403,11 @@
   "Tasks updated successfully": "Tasks updated successfully",
   "Unknown bulk action": "Unknown bulk action",
   "Action": "Action",
-  "IDs": "IDs"
+  "IDs": "IDs",
+  "Invalid CSV file": "Invalid CSV file",
+  "The CSV file has no rows": "The CSV file has no rows",
+  "Too many rows to import": "Too many rows to import",
+  "The CSV needs a title column": "The CSV needs a title column",
+  "Imported {{.Imported}} tasks, skipped {{.Skipped}}": "Imported {{.Imported}} tasks, skipped {{.Skipped}}",
+  "CSV": "CSV"
 }

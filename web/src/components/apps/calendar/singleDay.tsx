@@ -1,10 +1,12 @@
 'use client';
 
 import { useGetCalendarEventsQuery } from '@/api/calendar/clients';
+import { useGetTasks } from '@/api/tasks/client';
 import { useCalendar } from '@/hooks/calendar';
 import { activateOnKey } from '@/utils/helpers';
-import { format, isSameDay } from 'date-fns';
+import { endOfDay, format, isSameDay, startOfDay } from 'date-fns';
 import { MouseEvent } from 'react';
+import Link from 'next/link';
 import { useParams } from 'next/navigation';
 
 export type SingleDayCalendarProps = {};
@@ -20,6 +22,12 @@ export function SingleDayCalendar(props: SingleDayCalendarProps) {
 
 	const activeDate = getActiveDate();
 	const dayEvents = rawEvents.filter((event) => isSameDay(new Date(event.start_time), activeDate));
+	const { data: tasksRes } = useGetTasks(params.workspaceId as string, {
+		dueFrom: startOfDay(activeDate).toISOString(),
+		dueTo: endOfDay(activeDate).toISOString(),
+		limit: 100,
+	});
+	const dayTasks = tasksRes?.data.docs || [];
 
 	function openAddEvent(hour: number) {
 		setCalendar((prev) => ({ ...prev, hour, minute: 0, addEditModalOpen: true }));
@@ -36,6 +44,20 @@ export function SingleDayCalendar(props: SingleDayCalendarProps) {
 				<div className='flex h-7 w-7 items-center justify-center rounded-full bg-primary text-white'>{format(activeDate, 'd')}</div>
 				<h3 className='font-semibold'>{format(activeDate, 'EEEE, dd MMMM yyyy')}</h3>
 			</div>
+
+			{dayTasks.length > 0 ? (
+				<div className='mb-2 flex flex-col gap-1'>
+					{dayTasks.map((task) => (
+						<Link
+							key={task.id}
+							href={`/app/${params.workspaceId}/tasks?task=${task.id}`}
+							className='truncate rounded bg-green-600 px-2 py-1 text-xs text-white'
+						>
+							{task.title}
+						</Link>
+					))}
+				</div>
+			) : null}
 
 			{[...Array(24)].map((_, hour) => (
 				<div

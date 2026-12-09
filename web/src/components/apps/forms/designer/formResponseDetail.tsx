@@ -10,6 +10,7 @@ import {
 	useGetSingleFormResponseQuery,
 	useUpdateFormResponseMutation,
 } from '@/api/forms/formResponses';
+import { useCreateTaskMutation } from '@/api/tasks/client';
 import { useGetWorkspaceMembersQuery, workspaceMemberOptions } from '@/api/workspaces/client';
 import { AlertDialog } from '@/components/lib/alertDialog';
 import { Button } from '@/components/lib/button';
@@ -22,7 +23,7 @@ import { TextAreaInput } from '@/components/lib/textAreaInput';
 import { FormElementType } from '@/components/apps/forms/renderer/types';
 import { usePermission } from '@/hooks/permission';
 import { cn } from '@/utils/helpers';
-import { PERMISSION_DELETE, PERMISSION_EXPORT, PERMISSION_UPDATE } from '@/utils/constants';
+import { PERMISSION_CREATE, PERMISSION_DELETE, PERMISSION_EXPORT, PERMISSION_UPDATE } from '@/utils/constants';
 import { Form } from '@/utils/types';
 import { format } from 'date-fns';
 import dynamic from 'next/dynamic';
@@ -41,6 +42,18 @@ function renderAnswer(value: unknown, t: (key: string) => string): string {
 	if (Array.isArray(value)) return value.map((item) => (typeof item === 'object' ? JSON.stringify(item) : String(item))).join(', ');
 	if (typeof value === 'object') return JSON.stringify(value);
 	return String(value);
+}
+
+function parseResponseAnswers(value: string | Record<string, unknown> | undefined): Record<string, unknown> | undefined {
+	if (!value) return undefined;
+	if (typeof value === 'string') {
+		try {
+			return JSON.parse(value) as Record<string, unknown>;
+		} catch {
+			return undefined;
+		}
+	}
+	return value;
 }
 
 function dateFieldNames(elements: FormElementType[]): Set<string> {
@@ -91,6 +104,7 @@ export function FormResponseDetail(props: FormResponseDetailProps) {
 	const deleteResponse = useDeleteFormResponseMutation(props.workspaceId, props.formId);
 	const updateResponse = useUpdateFormResponseMutation(props.workspaceId, props.formId, props.responseId ?? '');
 	const createEvent = useCreateCalendarEventMutation(props.workspaceId);
+	const createTask = useCreateTaskMutation(props.workspaceId, { onSuccess: () => toast.success(t('Task created from response')) });
 	const [note, setNote] = useState('');
 	const [schedule, setSchedule] = useState<{ label: string; start: Date } | null>(null);
 
@@ -102,6 +116,7 @@ export function FormResponseDetail(props: FormResponseDetailProps) {
 	const canUpdate = hasPermission('form_responses', PERMISSION_UPDATE);
 	const canDelete = hasPermission('form_responses', PERMISSION_DELETE);
 	const canExport = hasPermission('form_responses', PERMISSION_EXPORT);
+	const canCreateTask = hasPermission('task', PERMISSION_CREATE);
 
 	const exportFields = ['id', 'form_id', 'created_at', 'device_ip', ...Object.keys(formFields)];
 	const exportResponse = useExportFormResponseMutation(props.workspaceId, props.formId, props.responseId ?? '', exportFields);
@@ -266,6 +281,29 @@ export function FormResponseDetail(props: FormResponseDetailProps) {
 						</div>
 
 						<div className='mt-auto flex items-center justify-end gap-2 border-t border-borderColor p-4'>
+							{canCreateTask && response ? (
+								<Button
+									size='small'
+									variant='simple'
+									onClick={() => {
+										const answers = parseResponseAnswers(response.response);
+										const description = Object.entries(formFields)
+											.map(([name, [label]]) => `${label}: ${renderAnswer(answers?.[name], t)}`)
+											.join('\n');
+										createTask.mutate({
+											title: `${props.form.title} - ${t('Response')}`,
+											description,
+											status: 'todo',
+											priority: 0,
+											assignees: response.assignee_id ? [response.assignee_id] : [],
+											source_type: 'form_response',
+											source_id: props.responseId || undefined,
+										});
+									}}
+								>
+									{t('Create task')}
+								</Button>
+							) : null}
 							{canExport ? (
 								<Button size='small' variant='simple' onClick={() => exportResponse.mutate()} disabled={exportResponse.isPending}>
 									{t('Export response')}

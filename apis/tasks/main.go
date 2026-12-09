@@ -78,6 +78,20 @@ func Setup(initialRoute string, app *fiber.App) {
 		bulkDeleteTasks,
 	)
 
+	app.Get(
+		initialRoute+"/export",
+		utils.CheckAuthMiddlewareWithWorkspace,
+		permissions.CheckPermissionMiddleware(repository.TaskObjectType, repository.PermissionLevelExport),
+		exportTasks,
+	)
+
+	app.Post(
+		initialRoute+"/import",
+		utils.CheckAuthMiddlewareWithWorkspace,
+		permissions.CheckPermissionMiddleware(repository.TaskObjectType, repository.PermissionLevelCreate),
+		importTasks,
+	)
+
 	app.Post(
 		initialRoute+"/create",
 		utils.CheckAuthMiddlewareWithWorkspace,

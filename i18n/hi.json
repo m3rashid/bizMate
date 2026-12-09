@@ -403,5 +403,11 @@
   "Tasks updated successfully": "कार्य सफलतापूर्वक अपडेट किए गए",
   "Unknown bulk action": "अज्ञात बल्क क्रिया",
   "Action": "क्रिया",
-  "IDs": "आईडी"
+  "IDs": "आईडी",
+  "Invalid CSV file": "अमान्य CSV फ़ाइल",
+  "The CSV file has no rows": "CSV फ़ाइल में कोई पंक्ति नहीं है",
+  "Too many rows to import": "आयात करने के लिए बहुत अधिक पंक्तियाँ",
+  "The CSV needs a title column": "CSV में title कॉलम आवश्यक है",
+  "Imported {{.Imported}} tasks, skipped {{.Skipped}}": "{{.Imported}} कार्य आयात किए गए, {{.Skipped}} छोड़े गए",
+  "CSV": "CSV"
 }

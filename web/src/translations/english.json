@@ -849,5 +849,16 @@
   "Tasks updated successfully": "Tasks updated successfully",
   "View name": "View name",
   "selected": "selected",
-  "tasks": "tasks"
+  "tasks": "tasks",
+  "Choose a CSV file": "Choose a CSV file",
+  "Could not import the tasks": "Could not import the tasks",
+  "Create task": "Create task",
+  "Due this week": "Due this week",
+  "Import": "Import",
+  "Import tasks": "Import tasks",
+  "Open": "Open",
+  "Overdue": "Overdue",
+  "Response": "Response",
+  "Task created from response": "Task created from response",
+  "Your work this week": "Your work this week"
 }

@@ -256,3 +256,10 @@ where id = any($1::uuid[]) and workspace_id = $2 and deleted = false;
 -- name: BulkDeleteTasks :execrows
 update tasks set deleted = true, updated_at = CURRENT_TIMESTAMP
 where id = any($1::uuid[]) and workspace_id = $2 and deleted = false;
+
+-- name: CountOverdueTasksAssignedToUser :one
+select count(*) from tasks t
+join task_assignees ta on ta.task_id = t.id
+where t.workspace_id = $1 and ta.user_id = $2 and t.deleted = false
+	and t.status not in ('done', 'canceled')
+	and t.due_date is not null and t.due_date < $3;

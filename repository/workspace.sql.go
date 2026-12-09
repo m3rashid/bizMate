@@ -145,6 +145,27 @@ func (q *Queries) GetWorkspaceById(ctx context.Context, id uuid.UUID) (Workspace
 	return i, err
 }
 
+const getWorkspaceMemberByEmail = `-- name: GetWorkspaceMemberByEmail :one
+select users.id from users
+	inner join users_workspaces_relation on users.id = users_workspaces_relation.user_id
+where lower(users.email) = lower($1)
+	and users_workspaces_relation.workspace_id = $2
+	and users_workspaces_relation.deleted = false
+	and users.deleted = false
+`
+
+type GetWorkspaceMemberByEmailParams struct {
+	Lower       string    `json:"lower"`
+	WorkspaceID uuid.UUID `json:"workspace_id"`
+}
+
+func (q *Queries) GetWorkspaceMemberByEmail(ctx context.Context, arg GetWorkspaceMemberByEmailParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, getWorkspaceMemberByEmail, arg.Lower, arg.WorkspaceID)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
 const isUserWorkspaceMember = `-- name: IsUserWorkspaceMember :one
 select exists(
 	select 1 from users_workspaces_relation

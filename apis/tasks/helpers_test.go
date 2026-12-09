@@ -95,3 +95,13 @@ func TestNormalizeSavedViewFilters(t *testing.T) {
 		t.Fatal("overlong filters must be rejected")
 	}
 }
+
+func TestSplitCsvList(t *testing.T) {
+	got := splitCsvList(" a@x.com; ;b@x.com ")
+	if len(got) != 2 || got[0] != "a@x.com" || got[1] != "b@x.com" {
+		t.Fatalf("split = %v, want [a@x.com b@x.com]", got)
+	}
+	if len(splitCsvList("")) != 0 {
+		t.Fatal("empty input must produce no values")
+	}
+}

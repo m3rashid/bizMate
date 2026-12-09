@@ -14,6 +14,8 @@ import {
 	useGetTaskMembers,
 	useGetTaskSavedViews,
 	useGetTasks,
+	useImportTasksMutation,
+	exportTasksCsv,
 } from '@/api/tasks/client';
 import { TaskBoard } from '@/components/apps/tasks/taskBoard';
 import { TaskCard } from '@/components/apps/tasks/taskCard';
@@ -87,6 +89,8 @@ export function ListTasks(props: { workspaceId: string }) {
 	const [labelsOpen, setLabelsOpen] = useState(false);
 	const [saveViewOpen, setSaveViewOpen] = useState(false);
 	const [viewName, setViewName] = useState('');
+	const [importOpen, setImportOpen] = useState(false);
+	const [importCsv, setImportCsv] = useState('');
 
 	const [filters, setFilters] = useState<TaskFilters>({});
 	const [boardView, setBoardView] = useState(false);
@@ -105,6 +109,12 @@ export function ListTasks(props: { workspaceId: string }) {
 	const { mutate: bulkDelete } = useBulkDeleteTasksMutation(props.workspaceId);
 	const { mutate: createSavedView } = useCreateTaskSavedViewMutation(props.workspaceId);
 	const { mutate: deleteSavedView } = useDeleteTaskSavedViewMutation(props.workspaceId);
+	const { mutate: importTasks, isPending: importing } = useImportTasksMutation(props.workspaceId, {
+		onSuccess: () => {
+			setImportOpen(false);
+			setImportCsv('');
+		},
+	});
 
 	const tasks = data?.data.docs ?? [];
 
@@ -187,6 +197,29 @@ export function ListTasks(props: { workspaceId: string }) {
 			/>
 			<LabelsModal open={labelsOpen} setOpen={setLabelsOpen} workspaceId={props.workspaceId} />
 
+			<Modal open={importOpen} setOpen={setImportOpen} title={t('Import tasks')}>
+				<form
+					className='flex flex-col gap-3 p-4'
+					onSubmit={(e) => {
+						e.preventDefault();
+						if (importCsv.trim()) importTasks(importCsv);
+					}}
+				>
+					<label className='flex cursor-pointer flex-col gap-1 text-sm'>
+						<span className='font-medium'>{t('Choose a CSV file')}</span>
+						<input
+							type='file'
+							accept='.csv,text/csv'
+							onChange={async (e) => setImportCsv(await (e.target.files?.[0]?.text() ?? Promise.resolve('')))}
+						/>
+					</label>
+					{importCsv ? <pre className='max-h-40 overflow-auto rounded bg-pageBg p-2 text-xs text-disabled'>{importCsv.slice(0, 800)}</pre> : null}
+					<Button type='submit' size='small' className='self-end' disabled={!importCsv.trim() || importing}>
+						{t('Import')}
+					</Button>
+				</form>
+			</Modal>
+
 			<Modal open={saveViewOpen} setOpen={setSaveViewOpen} title={t('Save view')}>
 				<form className='flex flex-col gap-3 p-4' onSubmit={submitSavedView}>
 					<Input name='view_name' label={t('View name')} required value={viewName} onChange={(e) => setViewName(e.target.value)} />
@@ -202,7 +235,13 @@ export function ListTasks(props: { workspaceId: string }) {
 						<h1 className='text-2xl font-bold'>{t('Tasks')}</h1>
 						<p className='text-sm text-disabled'>{t('Plan, track and finish the work of your team')}</p>
 					</div>
-					<div className='flex items-center gap-2'>
+					<div className='flex flex-wrap items-center gap-2'>
+						<Button size='small' variant='simple' onClick={() => exportTasksCsv(props.workspaceId)}>
+							{t('Export')}
+						</Button>
+						<Button size='small' variant='simple' onClick={() => setImportOpen(true)}>
+							{t('Import')}
+						</Button>
 						<Button size='small' variant='simple' onClick={() => setLabelsOpen(true)}>
 							{t('Labels')}
 						</Button>

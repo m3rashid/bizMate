@@ -43,6 +43,8 @@ export type TaskWriteBody = {
 	project_id?: string | null;
 	assignees?: string[];
 	label_ids?: string[];
+	source_type?: string;
+	source_id?: string;
 };
 
 export function useGetTasks(workspaceId: string, filters: TaskFilters) {
@@ -290,6 +292,25 @@ export function useBulkDeleteTasksMutation(workspaceId: string) {
 				toast.success(data.message || t('Tasks deleted successfully'));
 				getQueryClient().invalidateQueries({ queryKey: [queryKeys.tasks] });
 			} else toast.error(data?.message || t('Could not delete the tasks'));
+		},
+	});
+}
+
+export async function exportTasksCsv(workspaceId: string) {
+	return apiClient(`/${workspaceId}/tasks/export`, undefined, { downloadableContent: { fileName: 'tasks.csv' } });
+}
+
+export function useImportTasksMutation(workspaceId: string, props: { onSuccess: () => void }) {
+	const { t } = useTranslation();
+	return useMutation({
+		mutationFn: (csv: string) =>
+			apiClient<ApiResponse<{ imported: number; skipped: number }>>(`/${workspaceId}/tasks/import`, { method: 'POST', data: { csv } }),
+		onSuccess: (data) => {
+			if (data?.success) {
+				toast.success(data.message);
+				getQueryClient().invalidateQueries({ queryKey: [queryKeys.tasks] });
+				props.onSuccess();
+			} else toast.error(data?.message || t('Could not import the tasks'));
 		},
 	});
 }
