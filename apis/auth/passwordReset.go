@@ -53,7 +53,7 @@ func forgotPassword(ctx *fiber.Ctx) error {
 		return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(nil, genericMessage))
 	}
 
-	token, err := generatePasswordResetToken(user.ID, user.Password)
+	token, err := generatePasswordResetToken(user.ID, user.Email, user.Password)
 	if err != nil {
 		go utils.LogError(
 			forgot_password,

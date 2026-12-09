@@ -28,22 +28,22 @@ type emailVerificationTokenClaims struct {
 	jwt.RegisteredClaims
 }
 
-// emailVerificationFingerprint binds the link to the stored password hash, so
-// it dies if the account's password changes. Reuse is stopped by
-// MarkUserEmailVerified only updating a still-unverified row.
-func emailVerificationFingerprint(passwordHash string) string {
-	sum := sha256.Sum256([]byte(passwordHash))
+// emailVerificationFingerprint binds the link to the stored email and password
+// hash, so it dies if either changes. Reuse is stopped by MarkUserEmailVerified
+// only updating a still-unverified row.
+func emailVerificationFingerprint(email string, passwordHash string) string {
+	sum := sha256.Sum256([]byte(normalizeEmail(email) + ":" + passwordHash))
 	return hex.EncodeToString(sum[:])
 }
 
-func generateEmailVerificationToken(userID uuid.UUID, passwordHash string) (string, error) {
-	return SignEmailVerificationToken(userID, passwordHash, time.Now().Add(emailVerificationTokenTTL))
+func generateEmailVerificationToken(userID uuid.UUID, email string, passwordHash string) (string, error) {
+	return SignEmailVerificationToken(userID, email, passwordHash, time.Now().Add(emailVerificationTokenTTL))
 }
 
-func SignEmailVerificationToken(userID uuid.UUID, passwordHash string, expiresAt time.Time) (string, error) {
+func SignEmailVerificationToken(userID uuid.UUID, email string, passwordHash string, expiresAt time.Time) (string, error) {
 	claims := emailVerificationTokenClaims{
 		Purpose:     emailVerificationTokenPurpose,
-		Fingerprint: emailVerificationFingerprint(passwordHash),
+		Fingerprint: emailVerificationFingerprint(email, passwordHash),
 		RegisteredClaims: jwt.RegisteredClaims{
 			Issuer:    emailVerificationTokenIssuer,
 			Subject:   userID.String(),
@@ -90,7 +90,7 @@ func (claims *emailVerificationTokenClaims) userID() uuid.UUID {
 }
 
 func (claims *emailVerificationTokenClaims) matchesUser(user repository.User) bool {
-	return claims.userID() == user.ID && claims.Fingerprint == emailVerificationFingerprint(user.Password)
+	return claims.userID() == user.ID && claims.Fingerprint == emailVerificationFingerprint(user.Email, user.Password)
 }
 
 func emailVerificationLink(token string) string {

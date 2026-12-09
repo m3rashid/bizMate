@@ -288,7 +288,7 @@ func credentialsRegister(ctx *fiber.Ctx) error {
 	// a password signup has not proven it owns the address yet, so it gets no
 	// session: only the verification link sent to the address. Google signups
 	// arrive already verified from Google.
-	if token, err := generateEmailVerificationToken(user.ID, user.Password); err != nil {
+	if token, err := generateEmailVerificationToken(user.ID, user.Email, user.Password); err != nil {
 		go utils.LogError(
 			user_register,
 			user.Email,

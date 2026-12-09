@@ -106,7 +106,7 @@ func resendVerificationEmail(ctx *fiber.Ctx) error {
 		return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(nil, genericMessage))
 	}
 
-	token, err := generateEmailVerificationToken(user.ID, user.Password)
+	token, err := generateEmailVerificationToken(user.ID, user.Email, user.Password)
 	if err != nil {
 		go utils.LogError(
 			resend_verification_email,

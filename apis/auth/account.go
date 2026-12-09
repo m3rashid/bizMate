@@ -242,7 +242,7 @@ func changeEmail(ctx *fiber.Ctx) error {
 	updated, err := queries.GetUserById(ctx.Context(), userId)
 	if err == nil {
 		go addUserToCache(updated)
-		if token, err := generateEmailVerificationToken(updated.ID, updated.Password); err == nil {
+		if token, err := generateEmailVerificationToken(updated.ID, updated.Email, updated.Password); err == nil {
 			sendEmailVerification(updated, token, change_email)
 		}
 	}

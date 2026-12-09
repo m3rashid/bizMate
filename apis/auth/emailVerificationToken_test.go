@@ -28,7 +28,7 @@ func TestEmailVerificationTokenRoundTrip(t *testing.T) {
 	setPasswordResetTestEnv()
 	user := testEmailVerificationUser("$2a$14$original-hash")
 
-	token, err := generateEmailVerificationToken(user.ID, user.Password)
+	token, err := generateEmailVerificationToken(user.ID, user.Email, user.Password)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,7 +52,7 @@ func TestEmailVerificationTokenRejectsExpiredTamperedAndForeignTokens(t *testing
 	setPasswordResetTestEnv()
 	user := testEmailVerificationUser("$2a$14$original-hash")
 
-	expired, err := SignEmailVerificationToken(user.ID, user.Password, time.Now().Add(-time.Minute))
+	expired, err := SignEmailVerificationToken(user.ID, user.Email, user.Password, time.Now().Add(-time.Minute))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,7 +60,7 @@ func TestEmailVerificationTokenRejectsExpiredTamperedAndForeignTokens(t *testing
 		t.Fatal("an expired verification token must be rejected")
 	}
 
-	token, err := generateEmailVerificationToken(user.ID, user.Password)
+	token, err := generateEmailVerificationToken(user.ID, user.Email, user.Password)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,7 +84,7 @@ func TestEmailVerificationTokenRejectsExpiredTamperedAndForeignTokens(t *testing
 		t.Fatal("a session JWT must not be usable as a verification token")
 	}
 
-	resetToken, err := generatePasswordResetToken(user.ID, user.Password)
+	resetToken, err := generatePasswordResetToken(user.ID, user.Email, user.Password)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -94,7 +94,7 @@ func TestEmailVerificationTokenRejectsExpiredTamperedAndForeignTokens(t *testing
 
 	unsigned, err := jwt.NewWithClaims(jwt.SigningMethodNone, emailVerificationTokenClaims{
 		Purpose:     emailVerificationTokenPurpose,
-		Fingerprint: emailVerificationFingerprint(user.Password),
+		Fingerprint: emailVerificationFingerprint(user.Email, user.Password),
 		RegisteredClaims: jwt.RegisteredClaims{
 			Issuer:    emailVerificationTokenIssuer,
 			Subject:   user.ID.String(),
@@ -113,7 +113,7 @@ func TestEmailVerificationTokenIsInvalidatedByAPasswordChange(t *testing.T) {
 	setPasswordResetTestEnv()
 	user := testEmailVerificationUser("$2a$14$original-hash")
 
-	token, err := generateEmailVerificationToken(user.ID, user.Password)
+	token, err := generateEmailVerificationToken(user.ID, user.Email, user.Password)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -128,6 +128,12 @@ func TestEmailVerificationTokenIsInvalidatedByAPasswordChange(t *testing.T) {
 		t.Fatal("a verification token must die once the stored password hash changes")
 	}
 
+	changedEmail := user
+	changedEmail.Email = "mallory@company.com"
+	if claims.matchesUser(changedEmail) {
+		t.Fatal("a verification token must die once the stored email changes")
+	}
+
 	other := testEmailVerificationUser(user.Password)
 	if claims.matchesUser(other) {
 		t.Fatal("a verification token must not match a different user")
@@ -137,7 +143,7 @@ func TestEmailVerificationTokenIsInvalidatedByAPasswordChange(t *testing.T) {
 func TestEmailVerificationLinkCarriesTheToken(t *testing.T) {
 	setPasswordResetTestEnv()
 	user := testEmailVerificationUser("$2a$14$original-hash")
-	token, err := generateEmailVerificationToken(user.ID, user.Password)
+	token, err := generateEmailVerificationToken(user.ID, user.Email, user.Password)
 	if err != nil {
 		t.Fatal(err)
 	}
