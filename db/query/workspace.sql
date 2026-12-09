@@ -38,7 +38,7 @@ select exists(
 );
 
 -- name: ListWorkspaceMembers :many
-select distinct users.id, users.name, users.email
+select distinct users.id, users.name
 from users
 	inner join users_workspaces_relation on users.id = users_workspaces_relation.user_id
 where users_workspaces_relation.workspace_id = $1

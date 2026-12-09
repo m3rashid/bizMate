@@ -167,7 +167,7 @@ export function FormResponseDetail(props: FormResponseDetailProps) {
 									onChange={(value) => updateResponse.mutate({ assignee_id: value })}
 									options={[
 										{ label: t('Unassigned'), value: '' },
-										...(workspaceMembers?.data ?? []).map((user) => ({ label: `${user.name} (${user.email})`, value: user.id })),
+										...(workspaceMembers?.data ?? []).map((user) => ({ label: user.name, value: user.id })),
 									]}
 								/>
 							</section>

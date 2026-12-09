@@ -9,7 +9,7 @@ import { RefObject } from 'react';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
 
-export type WorkspaceMember = { id: string; name: string; email: string };
+export type WorkspaceMember = { id: string; name: string };
 
 // Member lookup for pickers: only requires workspace membership, unlike the
 // paginated users list which needs user-management permission.

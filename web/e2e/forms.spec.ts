@@ -260,7 +260,7 @@ test.describe('response triage', () => {
 
 			await detail.getByRole('button', { name: 'Reviewed' }).click();
 			await detail.getByRole('button', { name: /Assignee/ }).click();
-			await page.getByRole('option', { name: `${fixtures.users.owner.name} (${fixtures.users.owner.email})`, exact: true }).click();
+			await page.getByRole('option', { name: fixtures.users.owner.name, exact: true }).click();
 
 			// the date answer can be scheduled into the calendar
 			await detail.getByRole('button', { name: 'Schedule to calendar' }).click();

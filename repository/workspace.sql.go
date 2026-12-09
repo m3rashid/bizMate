@@ -165,7 +165,7 @@ func (q *Queries) IsUserWorkspaceMember(ctx context.Context, arg IsUserWorkspace
 }
 
 const listWorkspaceMembers = `-- name: ListWorkspaceMembers :many
-select distinct users.id, users.name, users.email
+select distinct users.id, users.name
 from users
 	inner join users_workspaces_relation on users.id = users_workspaces_relation.user_id
 where users_workspaces_relation.workspace_id = $1
@@ -175,9 +175,8 @@ order by users.name, users.id
 `
 
 type ListWorkspaceMembersRow struct {
-	ID    uuid.UUID `json:"id"`
-	Name  string    `json:"name"`
-	Email string    `json:"email"`
+	ID   uuid.UUID `json:"id"`
+	Name string    `json:"name"`
 }
 
 func (q *Queries) ListWorkspaceMembers(ctx context.Context, workspaceID uuid.UUID) ([]ListWorkspaceMembersRow, error) {
@@ -189,7 +188,7 @@ func (q *Queries) ListWorkspaceMembers(ctx context.Context, workspaceID uuid.UUI
 	var items []ListWorkspaceMembersRow
 	for rows.Next() {
 		var i ListWorkspaceMembersRow
-		if err := rows.Scan(&i.ID, &i.Name, &i.Email); err != nil {
+		if err := rows.Scan(&i.ID, &i.Name); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
