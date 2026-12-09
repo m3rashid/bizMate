@@ -8,22 +8,44 @@ import (
 	"go.mongodb.org/mongo-driver/bson"
 	"go.mongodb.org/mongo-driver/bson/primitive"
 	"go.mongodb.org/mongo-driver/mongo"
+	"go.mongodb.org/mongo-driver/mongo/options"
 )
 
+// FormView keeps one document per form and viewer: a repeat viewer updates
+// last_viewed_at instead of appending rows, so anonymous traffic cannot grow
+// the collection without bound. first_viewed_at feeds the loop metric.
 type FormView struct {
-	ID          primitive.ObjectID `bson:"_id"`
-	FormID      string             `bson:"form_id"`
-	WorkspaceID string             `bson:"workspace_id"`
-	ViewedAt    time.Time          `bson:"viewed_at"`
+	ID            primitive.ObjectID `bson:"_id"`
+	FormID        string             `bson:"form_id"`
+	WorkspaceID   string             `bson:"workspace_id"`
+	ViewerKey     string             `bson:"viewer_key"`
+	FirstViewedAt time.Time          `bson:"first_viewed_at"`
+	LastViewedAt  time.Time          `bson:"last_viewed_at"`
 }
 
-func CreateFormView(ctx context.Context, db *mongo.Database, formId, workspaceId uuid.UUID) error {
-	_, err := db.Collection(FORM_VIEWS_COLLECTION_NAME).InsertOne(ctx, FormView{
-		ID:          primitive.NewObjectID(),
-		FormID:      formId.String(),
-		WorkspaceID: workspaceId.String(),
-		ViewedAt:    time.Now(),
-	})
+func CreateFormView(ctx context.Context, db *mongo.Database, formId, workspaceId uuid.UUID, viewerKey string) error {
+	now := time.Now()
+	_, err := db.Collection(FORM_VIEWS_COLLECTION_NAME).UpdateOne(ctx,
+		bson.D{
+			{Key: "form_id", Value: formId.String()},
+			{Key: "viewer_key", Value: viewerKey},
+		},
+		bson.D{
+			{Key: "$set", Value: bson.D{
+				{Key: "workspace_id", Value: workspaceId.String()},
+				{Key: "last_viewed_at", Value: now},
+			}},
+			{Key: "$setOnInsert", Value: bson.D{
+				{Key: "_id", Value: primitive.NewObjectID()},
+				{Key: "first_viewed_at", Value: now},
+			}},
+		},
+		options.Update().SetUpsert(true),
+	)
+	// two first views racing on the unique key: the other one won, nothing to do
+	if mongo.IsDuplicateKeyError(err) {
+		return nil
+	}
 	return err
 }
 
@@ -63,7 +85,7 @@ func firstEventsByForm(
 }
 
 func GetFormFirstViews(ctx context.Context, db *mongo.Database, workspaceId uuid.UUID) ([]FirstFormEvent, error) {
-	return firstEventsByForm(ctx, db, FORM_VIEWS_COLLECTION_NAME, workspaceId, "viewed_at", bson.D{})
+	return firstEventsByForm(ctx, db, FORM_VIEWS_COLLECTION_NAME, workspaceId, "first_viewed_at", bson.D{})
 }
 
 func GetFormFirstResponses(ctx context.Context, db *mongo.Database, workspaceId uuid.UUID) ([]FirstFormEvent, error) {

@@ -58,3 +58,13 @@ select distinct user_id, workspace_id from notifications where emailed_at is nul
 
 -- name: MarkNotificationsEmailed :exec
 update notifications set emailed_at = CURRENT_TIMESTAMP where id = any(sqlc.arg('ids')::uuid[]);
+
+-- name: CountRecentFormResponseNotifications :one
+select count(*) from notifications
+where user_id = $1 and workspace_id = $2 and entity_id = $3 and category = $4 and created_at >= $5;
+
+-- name: DeleteNotificationsForUserInWorkspace :exec
+delete from notifications where user_id = $1 and workspace_id = $2;
+
+-- name: DeleteNotificationPreferencesForUserInWorkspace :exec
+delete from notification_preferences where user_id = $1 and workspace_id = $2;

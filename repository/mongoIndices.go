@@ -39,13 +39,21 @@ func CreateMongoCollectionIndices(ctx context.Context, db *mongo.Database) error
 		return err
 	}
 
-	_, err = db.Collection(FORM_VIEWS_COLLECTION_NAME).Indexes().CreateOne(ctx, mongo.IndexModel{
-		Keys: bson.D{
-			{Key: "form_id", Value: 1},
-			{Key: "workspace_id", Value: 1},
-			{Key: "viewed_at", Value: 1},
+	_, err = db.Collection(FORM_VIEWS_COLLECTION_NAME).Indexes().CreateMany(ctx, []mongo.IndexModel{
+		{
+			// one view document per form and viewer: anonymous traffic cannot grow the collection
+			Keys:    bson.D{{Key: "form_id", Value: 1}, {Key: "viewer_key", Value: 1}},
+			Options: options.Index().SetName("form_viewer_unique").SetUnique(true),
 		},
-		Options: options.Index().SetName("form_workspace_viewed"),
+		{
+			Keys:    bson.D{{Key: "workspace_id", Value: 1}, {Key: "form_id", Value: 1}, {Key: "first_viewed_at", Value: 1}},
+			Options: options.Index().SetName("form_workspace_first_viewed"),
+		},
+		{
+			// retention: shortcut fixed 180-day window, no per-workspace control yet
+			Keys:    bson.D{{Key: "last_viewed_at", Value: 1}},
+			Options: options.Index().SetName("form_view_ttl").SetExpireAfterSeconds(int32((180 * 24 * time.Hour).Seconds())),
+		},
 	})
 	if err != nil {
 		return err

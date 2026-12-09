@@ -31,6 +31,32 @@ func (q *Queries) CountNotifications(ctx context.Context, arg CountNotifications
 	return count, err
 }
 
+const countRecentFormResponseNotifications = `-- name: CountRecentFormResponseNotifications :one
+select count(*) from notifications
+where user_id = $1 and workspace_id = $2 and entity_id = $3 and category = $4 and created_at >= $5
+`
+
+type CountRecentFormResponseNotificationsParams struct {
+	UserID      uuid.UUID          `json:"user_id"`
+	WorkspaceID uuid.UUID          `json:"workspace_id"`
+	EntityID    pgtype.UUID        `json:"entity_id"`
+	Category    string             `json:"category"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+}
+
+func (q *Queries) CountRecentFormResponseNotifications(ctx context.Context, arg CountRecentFormResponseNotificationsParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countRecentFormResponseNotifications,
+		arg.UserID,
+		arg.WorkspaceID,
+		arg.EntityID,
+		arg.Category,
+		arg.CreatedAt,
+	)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const countUnreadNotifications = `-- name: CountUnreadNotifications :one
 select count(*) from notifications
 where user_id = $1 and workspace_id = $2 and in_app = true and read_at is null
@@ -112,6 +138,34 @@ func (q *Queries) CreateNotification(ctx context.Context, arg CreateNotification
 		&i.CreatedAt,
 	)
 	return i, err
+}
+
+const deleteNotificationPreferencesForUserInWorkspace = `-- name: DeleteNotificationPreferencesForUserInWorkspace :exec
+delete from notification_preferences where user_id = $1 and workspace_id = $2
+`
+
+type DeleteNotificationPreferencesForUserInWorkspaceParams struct {
+	UserID      uuid.UUID `json:"user_id"`
+	WorkspaceID uuid.UUID `json:"workspace_id"`
+}
+
+func (q *Queries) DeleteNotificationPreferencesForUserInWorkspace(ctx context.Context, arg DeleteNotificationPreferencesForUserInWorkspaceParams) error {
+	_, err := q.db.Exec(ctx, deleteNotificationPreferencesForUserInWorkspace, arg.UserID, arg.WorkspaceID)
+	return err
+}
+
+const deleteNotificationsForUserInWorkspace = `-- name: DeleteNotificationsForUserInWorkspace :exec
+delete from notifications where user_id = $1 and workspace_id = $2
+`
+
+type DeleteNotificationsForUserInWorkspaceParams struct {
+	UserID      uuid.UUID `json:"user_id"`
+	WorkspaceID uuid.UUID `json:"workspace_id"`
+}
+
+func (q *Queries) DeleteNotificationsForUserInWorkspace(ctx context.Context, arg DeleteNotificationsForUserInWorkspaceParams) error {
+	_, err := q.db.Exec(ctx, deleteNotificationsForUserInWorkspace, arg.UserID, arg.WorkspaceID)
+	return err
 }
 
 const getNotificationPreferences = `-- name: GetNotificationPreferences :many

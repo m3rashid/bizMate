@@ -54,10 +54,6 @@ func FlushPendingEmails(ctx context.Context, queries *repository.Queries) {
 		if err != nil {
 			continue
 		}
-		workspace, err := queries.GetWorkspaceById(ctx, recipient.WorkspaceID)
-		if err != nil {
-			continue
-		}
 
 		items := make([]mailer.NotificationDigestItem, 0, len(pending))
 		ids := make([]uuid.UUID, 0, len(pending))
@@ -67,6 +63,24 @@ func FlushPendingEmails(ctx context.Context, queries *repository.Queries) {
 				Link:  utils.Env.FrontendUrl + notification.Link,
 			})
 			ids = append(ids, notification.ID)
+		}
+
+		// a member removed after the notification was queued is discarded, not emailed
+		member, err := queries.IsUserWorkspaceMember(ctx, repository.IsUserWorkspaceMemberParams{
+			UserID:      recipient.UserID,
+			WorkspaceID: recipient.WorkspaceID,
+		})
+		if err != nil {
+			continue
+		}
+		if !member {
+			_ = queries.MarkNotificationsEmailed(ctx, ids)
+			continue
+		}
+
+		workspace, err := queries.GetWorkspaceById(ctx, recipient.WorkspaceID)
+		if err != nil {
+			continue
 		}
 
 		if err := mailer.NotificationDigestToUser(user.Locale, user.Email, user.Name, workspace.Name, items).Send(); err != nil {

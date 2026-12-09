@@ -19,6 +19,7 @@ CREATE TABLE IF NOT EXISTS notifications (
 ALTER TABLE ONLY notifications ADD CONSTRAINT fk_notifications_workspace FOREIGN KEY (workspace_id) REFERENCES workspaces(id) ON UPDATE CASCADE ON DELETE CASCADE;
 ALTER TABLE ONLY notifications ADD CONSTRAINT fk_notifications_user FOREIGN KEY (user_id) REFERENCES users(id) ON UPDATE CASCADE ON DELETE CASCADE;
 CREATE INDEX IF NOT EXISTS idx_notifications_user_workspace_created ON notifications (user_id, workspace_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_notifications_user_entity_created ON notifications (user_id, entity_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_notifications_pending_email ON notifications (user_id, workspace_id) WHERE emailed_at IS NULL;
 
 CREATE TABLE IF NOT EXISTS notification_preferences (
