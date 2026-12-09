@@ -190,6 +190,23 @@ type logicPage struct {
 	pageBreak *repository.FormElementType
 }
 
+// visibleElementCount matches the browser's page grouping, which drops
+// elements hidden by their conditions before deciding a page is empty.
+func visibleElementCount(elements []repository.FormElementType, responses map[string]interface{}) int {
+	count := 0
+	var walk func(items []repository.FormElementType)
+	walk = func(items []repository.FormElementType) {
+		for _, element := range items {
+			if elementIsVisible(element, responses) {
+				count++
+			}
+			walk(element.Children)
+		}
+	}
+	walk(elements)
+	return count
+}
+
 // reachableFieldNames follows the page flow, including jumps, from the
 // submitted answers and returns the fields on the pages that were visited.
 // It returns nil for a form without page breaks, where everything is asked.
@@ -248,14 +265,14 @@ func reachableFieldNames(formBody repository.FormBody, responses map[string]inte
 		}
 		next := page
 		for index := clamped; index < len(pages); index++ {
-			if len(pages[index].elements) > 0 {
+			if visibleElementCount(pages[index].elements, responses) > 0 {
 				next = index
 				break
 			}
 		}
 		if next == page {
 			for index := clamped - 1; index > page; index-- {
-				if len(pages[index].elements) > 0 {
+				if visibleElementCount(pages[index].elements, responses) > 0 {
 					next = index
 					break
 				}

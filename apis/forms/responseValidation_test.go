@@ -337,3 +337,19 @@ func TestReachableFieldsClampsOutOfRangeJump(t *testing.T) {
 		t.Fatalf("an out-of-range jump must land on the last page, got %v", reachable)
 	}
 }
+
+func TestPruneKeepsAnswersOnThePageTheBrowserShows(t *testing.T) {
+	formBody := repository.FormBody{
+		{ID: "p1", Name: repository.Input, Props: map[string]interface{}{"name": "kind"}},
+		{ID: "b1", Name: repository.PageBreak, Props: map[string]interface{}{"jumpIfField": "kind", "jumpIfValue": "x", "jumpToPage": float64(3)}},
+		{ID: "p2", Name: repository.Input, Props: map[string]interface{}{"name": "personal"}},
+		{ID: "b2", Name: repository.PageBreak, Props: map[string]interface{}{}},
+		{ID: "p3", Name: repository.Input, Props: map[string]interface{}{"name": "company", "showIfField": "kind", "showIfValue": "never"}},
+	}
+
+	responses := map[string]interface{}{"kind": "x", "personal": "keep me"}
+	pruneUnreachableResponses(formBody, responses)
+	if responses["personal"] != "keep me" {
+		t.Fatal("an answer on the page the browser actually shows must not be pruned")
+	}
+}
