@@ -290,5 +290,13 @@
   "Notification preference updated successfully": "Notification preference updated successfully",
   "Unknown notification category": "Unknown notification category",
   "InApp": "In-app",
-  "Category": "Category"
+  "Category": "Category",
+  "Invalid response id": "Invalid response id",
+  "Unknown response": "Unknown response",
+  "Form response fetched successfully": "Form response fetched successfully",
+  "Form response deleted successfully": "Form response deleted successfully",
+  "Note added successfully": "Note added successfully",
+  "Note deleted successfully": "Note deleted successfully",
+  "Unknown note": "Unknown note",
+  "Note": "Note"
 }

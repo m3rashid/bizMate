@@ -290,5 +290,13 @@
   "Notification preference updated successfully": "सूचना प्राथमिकता सफलतापूर्वक अपडेट की गई",
   "Unknown notification category": "अज्ञात सूचना श्रेणी",
   "InApp": "इन-ऐप",
-  "Category": "श्रेणी"
+  "Category": "श्रेणी",
+  "Invalid response id": "अमान्य उत्तर आईडी",
+  "Unknown response": "अज्ञात उत्तर",
+  "Form response fetched successfully": "फ़ॉर्म उत्तर सफलतापूर्वक प्राप्त किया गया",
+  "Form response deleted successfully": "फ़ॉर्म उत्तर सफलतापूर्वक हटाया गया",
+  "Note added successfully": "टिप्पणी सफलतापूर्वक जोड़ी गई",
+  "Note deleted successfully": "टिप्पणी सफलतापूर्वक हटाई गई",
+  "Unknown note": "अज्ञात टिप्पणी",
+  "Note": "टिप्पणी"
 }

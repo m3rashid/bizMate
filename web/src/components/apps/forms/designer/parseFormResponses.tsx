@@ -52,7 +52,7 @@ export function parseFormResponses(
 				responses.push({
 					...formRes,
 					id: data.docs[i].id,
-					deviceIp: data.docs[i].deviceIp,
+					device_ip: data.docs[i].device_ip,
 					createdAt: data.docs[i].created_at,
 					...(!form.allow_anonymous_responses ? { createdByUser: data.docs[i].created_by_id } : {}),
 				});

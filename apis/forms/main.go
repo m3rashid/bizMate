@@ -72,4 +72,33 @@ func Setup(initialRoute string, app *fiber.App) {
 		permissions.CheckPermissionMiddleware(repository.FormResponsesObjectType, repository.PermissionLevelRead),
 		paginateFormResponses,
 	)
+
+	// registered after /count and /all so those literal segments win over :responseId
+	app.Get(
+		initialRoute+"/response/:formId/:responseId",
+		utils.CheckAuthMiddlewareWithWorkspace,
+		permissions.CheckPermissionMiddleware(repository.FormResponsesObjectType, repository.PermissionLevelRead),
+		getFormResponse,
+	)
+
+	app.Post(
+		initialRoute+"/response/:formId/:responseId/delete",
+		utils.CheckAuthMiddlewareWithWorkspace,
+		permissions.CheckPermissionMiddleware(repository.FormResponsesObjectType, repository.PermissionLevelDelete),
+		deleteFormResponse,
+	)
+
+	app.Post(
+		initialRoute+"/response/:formId/:responseId/notes",
+		utils.CheckAuthMiddlewareWithWorkspace,
+		permissions.CheckPermissionMiddleware(repository.FormResponsesObjectType, repository.PermissionLevelUpdate),
+		addFormResponseNote,
+	)
+
+	app.Post(
+		initialRoute+"/response/:formId/:responseId/notes/:noteId/delete",
+		utils.CheckAuthMiddlewareWithWorkspace,
+		permissions.CheckPermissionMiddleware(repository.FormResponsesObjectType, repository.PermissionLevelUpdate),
+		deleteFormResponseNote,
+	)
 }

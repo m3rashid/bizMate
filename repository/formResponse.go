@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"regexp"
 	"time"
 
 	"github.com/google/uuid"
@@ -10,6 +11,13 @@ import (
 	"go.mongodb.org/mongo-driver/mongo"
 	"go.mongodb.org/mongo-driver/mongo/options"
 )
+
+type FormResponseNote struct {
+	ID          string    `json:"id" bson:"id"`
+	Body        string    `json:"body" bson:"body"`
+	CreatedByID string    `json:"created_by_id" bson:"created_by_id"`
+	CreatedAt   time.Time `json:"created_at" bson:"created_at"`
+}
 
 type FormResponse struct {
 	ID                   primitive.ObjectID     `json:"id" bson:"_id"`
@@ -20,6 +28,7 @@ type FormResponse struct {
 	CreatedByID          string                 `json:"created_by_id" bson:"created_by_id"`
 	DeviceIp             *string                `json:"device_ip" bson:"device_ip"`
 	SingleResponseUserID *string                `json:"-" bson:"single_response_user_id,omitempty"`
+	Notes                []FormResponseNote     `json:"notes" bson:"notes,omitempty"`
 	Response             map[string]interface{} `json:"response" bson:"response"`
 }
 
@@ -56,10 +65,26 @@ func CreateFormResponse(
 	return res, nil
 }
 
-func GetFormResponseById(ctx context.Context, db *mongo.Database, formId uuid.UUID) (FormResponse, error) {
+// FormResponseRefParams identifies one response inside a workspace and form:
+// every read or write is scoped by all three so a forged id cannot cross tenants.
+type FormResponseRefParams struct {
+	ResponseID  primitive.ObjectID
+	FormID      uuid.UUID
+	WorkspaceID uuid.UUID
+}
+
+func (params FormResponseRefParams) filter() bson.D {
+	return bson.D{
+		{Key: "_id", Value: params.ResponseID},
+		{Key: "form_id", Value: params.FormID.String()},
+		{Key: "workspace_id", Value: params.WorkspaceID.String()},
+		{Key: "deleted", Value: false},
+	}
+}
+
+func GetFormResponseById(ctx context.Context, db *mongo.Database, params FormResponseRefParams) (FormResponse, error) {
 	var formResponse FormResponse
-	filter := bson.D{{Key: "form_id", Value: formId.String()}}
-	err := db.Collection(FORM_RESPONSES_COLLECTION_NAME).FindOne(ctx, filter).Decode(&formResponse)
+	err := db.Collection(FORM_RESPONSES_COLLECTION_NAME).FindOne(ctx, params.filter()).Decode(&formResponse)
 	if err != nil {
 		return FormResponse{}, err
 	}
@@ -67,22 +92,86 @@ func GetFormResponseById(ctx context.Context, db *mongo.Database, formId uuid.UU
 	return formResponse, nil
 }
 
-func DeleteFormResponse(ctx context.Context, db *mongo.Database, formResponseId primitive.ObjectID) error {
-	deleted := true
-	if res := db.Collection(FORM_RESPONSES_COLLECTION_NAME).FindOneAndUpdate(ctx,
-		bson.D{{Key: "_id", Value: formResponseId}},
-		FormResponse{Deleted: &deleted},
-	); res.Err() != nil {
-		return res.Err()
+// DeleteFormResponse soft-deletes one scoped response and reports whether it
+// existed, so the handler can answer 404 instead of pretending success.
+func DeleteFormResponse(ctx context.Context, db *mongo.Database, params FormResponseRefParams) (bool, error) {
+	res, err := db.Collection(FORM_RESPONSES_COLLECTION_NAME).UpdateOne(ctx,
+		params.filter(),
+		bson.D{{Key: "$set", Value: bson.D{{Key: "deleted", Value: true}}}},
+	)
+	if err != nil {
+		return false, err
 	}
-	return nil
+	return res.MatchedCount > 0, nil
+}
+
+func AddFormResponseNote(ctx context.Context, db *mongo.Database, params FormResponseRefParams, note FormResponseNote) (bool, error) {
+	res, err := db.Collection(FORM_RESPONSES_COLLECTION_NAME).UpdateOne(ctx,
+		params.filter(),
+		bson.D{{Key: "$push", Value: bson.D{{Key: "notes", Value: note}}}},
+	)
+	if err != nil {
+		return false, err
+	}
+	return res.MatchedCount > 0, nil
+}
+
+func DeleteFormResponseNote(ctx context.Context, db *mongo.Database, params FormResponseRefParams, noteId string) (bool, error) {
+	res, err := db.Collection(FORM_RESPONSES_COLLECTION_NAME).UpdateOne(ctx,
+		params.filter(),
+		bson.D{{Key: "$pull", Value: bson.D{{Key: "notes", Value: bson.D{{Key: "id", Value: noteId}}}}}},
+	)
+	if err != nil {
+		return false, err
+	}
+	return res.ModifiedCount > 0, nil
+}
+
+type FormResponsesFilter struct {
+	FormID       uuid.UUID
+	WorkspaceID  uuid.UUID
+	Search       string
+	SearchFields []string
+	From         *time.Time
+	To           *time.Time
+}
+
+func (filter FormResponsesFilter) bsonFilter() bson.D {
+	conditions := bson.D{
+		{Key: "form_id", Value: filter.FormID.String()},
+		{Key: "workspace_id", Value: filter.WorkspaceID.String()},
+		{Key: "deleted", Value: false},
+	}
+
+	if filter.From != nil || filter.To != nil {
+		createdAt := bson.D{}
+		if filter.From != nil {
+			createdAt = append(createdAt, bson.E{Key: "$gte", Value: *filter.From})
+		}
+		if filter.To != nil {
+			createdAt = append(createdAt, bson.E{Key: "$lte", Value: *filter.To})
+		}
+		conditions = append(conditions, bson.E{Key: "created_at", Value: createdAt})
+	}
+
+	if filter.Search != "" && len(filter.SearchFields) > 0 {
+		searches := bson.A{}
+		for _, field := range filter.SearchFields {
+			searches = append(searches, bson.D{{Key: "response." + field, Value: bson.D{
+				{Key: "$regex", Value: regexp.QuoteMeta(filter.Search)},
+				{Key: "$options", Value: "i"},
+			}}})
+		}
+		conditions = append(conditions, bson.E{Key: "$or", Value: searches})
+	}
+
+	return conditions
 }
 
 type PaginateFormResponsesParams struct {
-	Limit       int64
-	Offset      int64
-	FormID      uuid.UUID
-	WorkspaceID uuid.UUID
+	Limit  int64
+	Offset int64
+	Filter FormResponsesFilter
 }
 
 func PaginateFormResponses(
@@ -91,12 +180,12 @@ func PaginateFormResponses(
 	params PaginateFormResponsesParams,
 ) ([]FormResponse, error) {
 	cursor, err := db.Collection(FORM_RESPONSES_COLLECTION_NAME).Find(ctx,
-		bson.D{
-			{Key: "form_id", Value: params.FormID.String()},
-			{Key: "workspace_id", Value: params.WorkspaceID.String()},
-			{Key: "deleted", Value: false},
-		},
-		&options.FindOptions{Limit: &params.Limit, Skip: &params.Offset})
+		params.Filter.bsonFilter(),
+		&options.FindOptions{
+			Limit: &params.Limit,
+			Skip:  &params.Offset,
+			Sort:  bson.D{{Key: "created_at", Value: -1}},
+		})
 	if err != nil {
 		return nil, err
 	}
@@ -111,6 +200,10 @@ func PaginateFormResponses(
 	}
 
 	return formResponses, nil
+}
+
+func CountFormResponses(ctx context.Context, db *mongo.Database, filter FormResponsesFilter) (int64, error) {
+	return db.Collection(FORM_RESPONSES_COLLECTION_NAME).CountDocuments(ctx, filter.bsonFilter())
 }
 
 type GetFormResponsesCountParams struct {

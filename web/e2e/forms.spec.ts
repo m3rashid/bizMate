@@ -183,6 +183,25 @@ test.describe('form responses and analytics', () => {
 			await page.goto(`/app/${fixtures.workspace.id}/forms/${formId}/analytics`);
 			await expect(page.getByRole('heading', { name: /Form Analytics/ })).toBeVisible();
 			await expect(page.locator('canvas').first()).toBeVisible();
+
+			// the inbox detail shows the whole submission, takes notes, exports and deletes it
+			await page.goto(`/app/${fixtures.workspace.id}/forms/${formId}/responses`);
+			await page.getByRole('button', { name: 'View' }).first().click();
+			const detail = page.getByRole('dialog');
+			await expect(detail.getByRole('heading', { name: 'Response details' })).toBeVisible();
+			await expect(detail.getByText(`E2E Filled ${suffix}`)).toBeVisible();
+			await detail.getByLabel('Add note').fill('triaged by e2e');
+			await detail.getByRole('button', { name: 'Add note' }).click();
+			await expect(detail.getByText('triaged by e2e')).toBeVisible();
+
+			const downloadPromise = page.waitForEvent('download');
+			await detail.getByRole('button', { name: 'Export response' }).click();
+			const download = await downloadPromise;
+			expect(download.suggestedFilename()).toMatch(/\.csv$/);
+
+			await detail.getByRole('button', { name: 'Delete response' }).first().click();
+			await page.getByRole('dialog').last().getByRole('button', { name: 'Delete response' }).click();
+			await expect(page.getByText('No responses')).toBeVisible();
 		} finally {
 			await deleteForm(owner, fixtures.workspace.id, formId);
 		}

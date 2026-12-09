@@ -82,12 +82,20 @@ export type Form = BaseModel &
 		allow_multiple_responses: boolean;
 	};
 
+export type FormResponseNote = {
+	id: ID;
+	body: string;
+	created_by_id: ID;
+	created_at: string;
+};
+
 export type FormResponse = BaseModel &
 	CreatedBy &
 	UpdatedBy & {
 		formId: ID;
 		response: string | Record<string, string>;
-		deviceIp?: string;
+		device_ip?: string;
+		notes?: FormResponseNote[];
 	};
 
 export type WorkspaceInvite = {

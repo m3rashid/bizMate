@@ -3,6 +3,7 @@ package forms
 import (
 	"bizMate/repository"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 )
@@ -16,6 +17,44 @@ const create_form_response = "create_form_response"
 func normalizeFormTitle(title string) (string, bool) {
 	title = strings.TrimSpace(title)
 	return title, title != ""
+}
+
+// formFieldNames flattens the form body into response field names, mirroring
+// the keys responses are submitted under.
+func formFieldNames(formBody repository.FormBody) []string {
+	names := []string{}
+	var walk func(elements repository.FormBody)
+	walk = func(elements repository.FormBody) {
+		for _, element := range elements {
+			if name, ok := element.Props["name"].(string); ok && name != "" {
+				names = append(names, name)
+			}
+			if len(element.Children) > 0 {
+				walk(element.Children)
+			}
+		}
+	}
+	walk(formBody)
+	return names
+}
+
+// parseResponseFilterTime accepts RFC3339 or YYYY-MM-DD; a date-only upper
+// bound covers the whole day instead of just midnight.
+func parseResponseFilterTime(raw string, isUpperBound bool) (*time.Time, error) {
+	if raw == "" {
+		return nil, nil
+	}
+	if parsed, err := time.Parse(time.RFC3339, raw); err == nil {
+		return &parsed, nil
+	}
+	parsed, err := time.Parse("2006-01-02", raw)
+	if err != nil {
+		return nil, err
+	}
+	if isUpperBound {
+		parsed = parsed.Add(24*time.Hour - time.Nanosecond)
+	}
+	return &parsed, nil
 }
 
 type CreateFormReqBody struct {

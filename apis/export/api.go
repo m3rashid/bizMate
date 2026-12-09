@@ -1,6 +1,7 @@
 package export
 
 import (
+	"errors"
 	"sync"
 
 	"bizMate/apis/permissions"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
+	"go.mongodb.org/mongo-driver/mongo"
 )
 
 type ExportFormat string
@@ -183,10 +185,8 @@ func streamFormResponseRows(
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
-	return repository.ForEachFormResponse(ctx.Context(), mongoDb, repository.GetAllFormResponsesParams{
-		FormID:      form.ID,
-		WorkspaceID: form.WorkspaceID,
-	}, func(response repository.FormResponse) error {
+
+	writeResponseRow := func(response repository.FormResponse) error {
 		row := map[string]interface{}{
 			"id":         response.ID,
 			"form_id":    response.FormID,
@@ -197,7 +197,33 @@ func streamFormResponseRows(
 			row[key] = value
 		}
 		return writeRow(row)
-	})
+	}
+
+	// a single-response export reuses the table pipeline: same permission,
+	// slot caps, column whitelist and CSV formula escaping
+	if reqBody.ResponseId != "" {
+		responseId, err := utils.StringToObjectID(reqBody.ResponseId)
+		if err != nil {
+			return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid response id"))
+		}
+		response, err := repository.GetFormResponseById(ctx.Context(), mongoDb, repository.FormResponseRefParams{
+			ResponseID:  responseId,
+			FormID:      form.ID,
+			WorkspaceID: form.WorkspaceID,
+		})
+		if err != nil {
+			if errors.Is(err, mongo.ErrNoDocuments) {
+				return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Unknown response"))
+			}
+			return fiber.NewError(fiber.StatusInternalServerError)
+		}
+		return writeResponseRow(response)
+	}
+
+	return repository.ForEachFormResponse(ctx.Context(), mongoDb, repository.GetAllFormResponsesParams{
+		FormID:      form.ID,
+		WorkspaceID: form.WorkspaceID,
+	}, writeResponseRow)
 }
 
 func fetchUserRows(ctx *fiber.Ctx, reqBody exportTableReqBodyType, workspaceId uuid.UUID) ([]map[string]interface{}, error) {
