@@ -252,6 +252,7 @@ test.describe('rich field types', () => {
 					props: {
 						name: 'skills',
 						label: 'Skills',
+						allowOther: true,
 						options: [
 							{ name: 'options', value: 'go', label: 'Go' },
 							{ name: 'options', value: 'ts', label: 'TypeScript' },
@@ -271,7 +272,7 @@ test.describe('rich field types', () => {
 			await expect(page.getByText('Tell us more')).toBeVisible();
 
 			const multiSelect = page.locator('form button[aria-haspopup="listbox"]');
-			for (const optionName of ['Go', 'TypeScript']) {
+			for (const optionName of ['Go', 'TypeScript', 'Other']) {
 				await expect(async () => {
 					if (!(await page.getByRole('option', { name: optionName }).isVisible())) await multiSelect.click();
 					await page.getByRole('option', { name: optionName }).click({ timeout: 2_000 });
@@ -279,6 +280,7 @@ test.describe('rich field types', () => {
 			}
 			// the multiple listbox stays open after a pick and would keep focus
 			await page.keyboard.press('Escape');
+			await page.getByPlaceholder('Other').fill('Rust');
 
 			await page.getByLabel('Age').fill('30');
 			// the radio itself is visually hidden: click its wrapping label
@@ -292,7 +294,7 @@ test.describe('rich field types', () => {
 
 			const responses = await (await owner.get(`/api/${fixtures.workspace.id}/forms/response/${formId}/all`)).json();
 			const answer = responses.data.docs[0].response;
-			expect(answer.skills).toEqual(['go', 'ts']);
+			expect(answer.skills).toEqual(['go', 'ts', 'Rust']);
 			expect(answer.age).toBe(30);
 			expect(answer.rating).toBe(4);
 			expect(answer.source).toBe('e2e');

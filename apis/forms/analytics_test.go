@@ -3,6 +3,8 @@ package forms
 import (
 	"bizMate/repository"
 	"testing"
+
+	"go.mongodb.org/mongo-driver/bson/primitive"
 )
 
 func TestAnalyticsIncludesNestedFieldsAndIgnoresMalformedOptions(t *testing.T) {
@@ -103,4 +105,19 @@ func indexOfField(fields []Analysis, name string) int {
 		}
 	}
 	return -1
+}
+
+func TestResponseFieldAnsweredHandlesMongoArrays(t *testing.T) {
+	if responseFieldAnswered(primitive.A{}) {
+		t.Fatal("an empty selection is not an answer")
+	}
+	if !responseFieldAnswered(primitive.A{"go"}) {
+		t.Fatal("a non-empty selection is an answer")
+	}
+	if responseFieldAnswered("") || !responseFieldAnswered("text") {
+		t.Fatal("string answers")
+	}
+	if responseFieldAnswered(nil) || !responseFieldAnswered(float64(0)) {
+		t.Fatal("scalar answers")
+	}
 }

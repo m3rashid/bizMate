@@ -103,13 +103,15 @@ func newAnalysisCounters() *analysisCounters {
 }
 
 func responseFieldAnswered(value interface{}) bool {
+	// Mongo decodes stored arrays into primitive.A, not []interface{}
+	if list, ok := responseList(value); ok {
+		return len(list) > 0
+	}
 	switch typed := value.(type) {
 	case nil:
 		return false
 	case string:
 		return typed != ""
-	case []interface{}:
-		return len(typed) > 0
 	default:
 		return true
 	}
@@ -125,19 +127,25 @@ func (counters *analysisCounters) add(response repository.FormResponse, fields [
 	}
 }
 
+// completionRate is responses over views, rounded to one decimal.
+func completionRate(responses int64, views int64) float64 {
+	if views <= 0 {
+		return 0
+	}
+	return math.Round(float64(responses)/float64(views)*1000) / 10
+}
+
 // summary turns the counters into completion rate, responses over time and
 // per-question drop-off (people who reached a question but did not answer).
 func (counters *analysisCounters) summary(views int64, sources, devices map[string]int, fields []Analysis) FormAnalysisSummary {
 	summary := FormAnalysisSummary{
 		Views:             views,
 		Responses:         counters.responses,
+		CompletionRate:    completionRate(counters.responses, views),
 		ResponsesOverTime: []TimeBucket{},
 		Sources:           sources,
 		Devices:           devices,
 		DropOff:           []FieldDropOff{},
-	}
-	if views > 0 {
-		summary.CompletionRate = math.Round(float64(counters.responses)/float64(views)*1000) / 10
 	}
 
 	for date, count := range counters.overTime {

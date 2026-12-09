@@ -347,6 +347,7 @@ func getFormResponseAnalysis(ctx *fiber.Ctx) error {
 		formAnalysisResponse.Summary.Views = views
 		formAnalysisResponse.Summary.Sources = sources
 		formAnalysisResponse.Summary.Devices = devices
+		formAnalysisResponse.Summary.CompletionRate = completionRate(formAnalysisResponse.Summary.Responses, views)
 		return ctx.Status(fiber.StatusOK).JSON(
 			utils.SendResponse(formAnalysisResponse, i18n.ToLocalString(ctx, "Form analysis fetched successfully")),
 		)
