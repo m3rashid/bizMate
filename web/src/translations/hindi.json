@@ -711,5 +711,15 @@
   "Update response": "उत्तर अपडेट करें",
   "You are editing your earlier response": "आप अपना पिछला उत्तर संपादित कर रहे हैं",
   "Draft saved - you can resume later on this device": "ड्राफ़्ट सहेजा गया - आप बाद में इस डिवाइस पर जारी रख सकते हैं",
-  "Duplicate of": "इसका डुप्लिकेट"
+  "Duplicate of": "इसका डुप्लिकेट",
+  "Views": "व्यूज़",
+  "Completion rate": "पूर्णता दर",
+  "Responses over time": "समय के साथ उत्तर",
+  "Sources": "स्रोत",
+  "No views yet": "अभी कोई व्यू नहीं",
+  "Devices": "डिवाइस",
+  "Drop-off per question": "प्रति प्रश्न ड्रॉप-ऑफ़",
+  "Question": "प्रश्न",
+  "Answered": "उत्तर दिया",
+  "Dropped": "छोड़ा"
 }

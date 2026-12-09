@@ -653,6 +653,48 @@ test.describe('response management', () => {
 	});
 });
 
+test.describe('form analytics summary', () => {
+	test('@core shows the summary numbers and per-question charts for responses', async ({ page, fixtures, apiAs }, testInfo) => {
+		const suffix = uniqueSuffix(testInfo);
+		const owner = await apiAs('owner');
+		const formId = await createForm(owner, fixtures.workspace.id, {
+			title: `E2E Analytics ${suffix}`,
+			body: [
+				{ id: 'e2e-name', name: 'input', props: { name: 'fullName', label: 'Full name' } },
+				{ id: 'e2e-rating', name: 'ratingInput', props: { name: 'rating', label: 'Rating', max: 5 } },
+				{ id: 'e2e-skills', name: 'multiSelectInput', props: { name: 'skills', label: 'Skills', options: ['go', 'ts'] } },
+			],
+		});
+
+		try {
+			for (const answer of [
+				{ fullName: 'first', rating: 4, skills: ['go'] },
+				{ fullName: 'second', rating: 5, skills: ['go', 'ts'] },
+			]) {
+				const submit = await owner.post(`/api/${fixtures.workspace.id}/forms/response/${formId}/submit`, { data: { response: answer } });
+				expect(submit.status()).toBe(201);
+			}
+
+			const analysis = await (await owner.get(`/api/${fixtures.workspace.id}/forms/analysis/${formId}`)).json();
+			expect(analysis.data.summary.responses).toBe(2);
+			const skills = analysis.data.analysis.find((field: { name: string }) => field.name === 'skills');
+			expect(skills.counts.go).toBe(2);
+			expect(skills.counts.ts).toBe(1);
+			const rating = analysis.data.analysis.find((field: { name: string }) => field.name === 'rating');
+			expect(rating.counts['4']).toBe(1);
+			expect(rating.counts['5']).toBe(1);
+
+			await page.goto(`/app/${fixtures.workspace.id}/forms/${formId}/analytics`);
+			await expect(page.getByRole('heading', { name: /Form Analytics/ })).toBeVisible();
+			await expect(page.getByText('Completion rate')).toBeVisible();
+			await expect(page.getByText('Drop-off per question')).toBeVisible();
+			await expect(page.getByText('No views yet').first()).toBeVisible();
+		} finally {
+			await deleteForm(owner, fixtures.workspace.id, formId);
+		}
+	});
+});
+
 test.describe('response triage', () => {
 	test('@core triages a response: status, assignee and scheduling from a date answer', async ({ page, fixtures, apiAs }, testInfo) => {
 		const suffix = uniqueSuffix(testInfo);

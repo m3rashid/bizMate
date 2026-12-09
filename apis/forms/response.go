@@ -321,23 +321,34 @@ func getFormResponseAnalysis(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
-	if formAnalysisResponse, ok := getFormAnalyticsFromCache(formId); ok {
-		return ctx.Status(fiber.StatusOK).JSON(
-			utils.SendResponse(formAnalysisResponse, i18n.ToLocalString(ctx, "Form analysis fetched successfully")),
-		)
-	}
-
 	mongoDb, err := utils.GetMongoDB()
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
+	views, sources, devices, err := repository.GetFormViewStats(ctx.Context(), mongoDb, formId, workspaceId)
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+
+	if formAnalysisResponse, ok := getFormAnalyticsFromCache(formId); ok {
+		// views are cheap and always fresh; the rest of the summary rides the cache
+		formAnalysisResponse.Summary.Views = views
+		formAnalysisResponse.Summary.Sources = sources
+		formAnalysisResponse.Summary.Devices = devices
+		return ctx.Status(fiber.StatusOK).JSON(
+			utils.SendResponse(formAnalysisResponse, i18n.ToLocalString(ctx, "Form analysis fetched successfully")),
+		)
+	}
+
 	formAnalysis := newFormAnalysis(&form)
+	counters := newAnalysisCounters()
 	err = repository.ForEachFormResponse(ctx.Context(), mongoDb, repository.GetAllFormResponsesParams{
 		FormID:      formId,
 		WorkspaceID: form.WorkspaceID,
 	}, func(response repository.FormResponse) error {
 		addFormResponseToAnalysis(formAnalysis, response)
+		counters.add(response, formAnalysis)
 		return nil
 	})
 	if err != nil {
@@ -348,6 +359,7 @@ func getFormResponseAnalysis(ctx *fiber.Ctx) error {
 		Title:       form.Title,
 		Description: form.Description,
 		Analysis:    formAnalysis,
+		Summary:     counters.summary(views, sources, devices, formAnalysis),
 	}
 	go addFormAnalyticsToCache(formId, response)
 	return ctx.Status(fiber.StatusOK).JSON(

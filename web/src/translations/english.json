@@ -711,5 +711,15 @@
   "Update response": "Update response",
   "You are editing your earlier response": "You are editing your earlier response",
   "Draft saved - you can resume later on this device": "Draft saved - you can resume later on this device",
-  "Duplicate of": "Duplicate of"
+  "Duplicate of": "Duplicate of",
+  "Views": "Views",
+  "Completion rate": "Completion rate",
+  "Responses over time": "Responses over time",
+  "Sources": "Sources",
+  "No views yet": "No views yet",
+  "Devices": "Devices",
+  "Drop-off per question": "Drop-off per question",
+  "Question": "Question",
+  "Answered": "Answered",
+  "Dropped": "Dropped"
 }

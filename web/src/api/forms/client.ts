@@ -72,10 +72,23 @@ export function useSubmitFormResponseMutation(workspaceId: string, formId: strin
 	});
 }
 
+export type FormAnalyticsSummary = {
+	views: number;
+	responses: number;
+	completion_rate: number;
+	responses_over_time: { date: string; count: number }[];
+	sources: Record<string, number>;
+	devices: Record<string, number>;
+	drop_off: { name: string; label: string; answered: number; dropped: number }[];
+};
+
 export function useGetFormAnalyticsByFormId(workspaceId: string, formId: string) {
 	return useQuery({
 		queryKey: [queryKeys.formAnalytics, workspaceId, formId],
-		queryFn: () => apiClient<ApiResponse<{ title: string; description: string; analysis: Analysis[] }>>(`/${workspaceId}/forms/analysis/${formId}`),
+		queryFn: () =>
+			apiClient<ApiResponse<{ title: string; description: string; analysis: Analysis[]; summary: FormAnalyticsSummary }>>(
+				`/${workspaceId}/forms/analysis/${formId}`
+			),
 	});
 }
 

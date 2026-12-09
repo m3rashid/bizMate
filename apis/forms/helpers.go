@@ -124,9 +124,32 @@ type CreateFormWithBodyReqBody struct {
 }
 
 type FormAnalysisResponse struct {
-	Title       string     `json:"title"`
-	Description string     `json:"description"`
-	Analysis    []Analysis `json:"analysis"`
+	Title       string              `json:"title"`
+	Description string              `json:"description"`
+	Analysis    []Analysis          `json:"analysis"`
+	Summary     FormAnalysisSummary `json:"summary"`
+}
+
+type TimeBucket struct {
+	Date  string `json:"date"`
+	Count int    `json:"count"`
+}
+
+type FieldDropOff struct {
+	Name     string `json:"name"`
+	Label    string `json:"label"`
+	Answered int    `json:"answered"`
+	Dropped  int    `json:"dropped"`
+}
+
+type FormAnalysisSummary struct {
+	Views             int64          `json:"views"`
+	Responses         int64          `json:"responses"`
+	CompletionRate    float64        `json:"completion_rate"`
+	ResponsesOverTime []TimeBucket   `json:"responses_over_time"`
+	Sources           map[string]int `json:"sources"`
+	Devices           map[string]int `json:"devices"`
+	DropOff           []FieldDropOff `json:"drop_off"`
 }
 
 type UpdateFormReqBody struct {
@@ -150,6 +173,10 @@ const (
 	booleanField      AnalysisFieldType = "boolean"
 	singleSelectField AnalysisFieldType = "singleSelect"
 	multiSelectField  AnalysisFieldType = "multiSelect"
+	numberField       AnalysisFieldType = "number"
+	dateField         AnalysisFieldType = "date"
+	textField         AnalysisFieldType = "text"
+	fileField         AnalysisFieldType = "file"
 )
 
 type Field struct {
