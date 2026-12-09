@@ -449,15 +449,7 @@ func transferWorkspaceOwnership(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusNotFound)
 	}
 
-	// a soft delete alone would leave members and invites able to reach the
-	// workspace through the membership check, so drop both in the same request
-	if err := queries.RemoveAllUsersFromWorkspace(ctx.Context(), workspaceId); err != nil {
-		go utils.LogError(delete_workspace, userEmail, workspaceId, repository.WorkspaceObjectType, repository.LogData{"error": err.Error()})
-	}
-	if err := queries.DeleteWorkspaceInvites(ctx.Context(), workspaceId); err != nil {
-		go utils.LogError(delete_workspace, userEmail, workspaceId, repository.WorkspaceObjectType, repository.LogData{"error": err.Error()})
-	}
-
+	// the workspace stays active and every member keeps access: only the owner changes
 	go removeWorkSpaceFromCache(workspaceId)
 	go utils.LogInfo(transfer_workspace_ownership, userEmail, workspaceId, repository.WorkspaceObjectType, repository.LogData{"new_owner_id": reqBody.UserID.String()})
 	return ctx.Status(fiber.StatusOK).JSON(
