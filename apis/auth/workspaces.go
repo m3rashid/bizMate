@@ -325,6 +325,11 @@ func deleteWorkspace(ctx *fiber.Ctx) error {
 	userId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 	userEmail := utils.GetUserEmailFromCtx(ctx)
 
+	reqBody := deleteWorkspaceReq{}
+	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+	}
+
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
@@ -339,6 +344,14 @@ func deleteWorkspace(ctx *fiber.Ctx) error {
 	// only the owner may destroy the workspace, admins can manage it otherwise
 	if workspace.CreatedByID != userId {
 		return fiber.NewError(fiber.StatusForbidden, i18n.ToLocalString(ctx, "Only the workspace owner can delete it"))
+	}
+
+	user, err := queries.GetUserById(ctx.Context(), userId)
+	if err != nil {
+		return fiber.NewError(fiber.StatusNotFound)
+	}
+	if user.Provider == repository.PROVIDER_CREDENTIALS && !comparePasswords(user.Password, reqBody.Password) {
+		return fiber.NewError(fiber.StatusUnauthorized, i18n.ToLocalString(ctx, "Password is incorrect"))
 	}
 
 	rows, err := queries.SoftDeleteWorkspace(ctx.Context(), workspaceId)

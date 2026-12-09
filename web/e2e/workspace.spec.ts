@@ -85,6 +85,42 @@ test.describe('workspace settings', () => {
 	});
 });
 
+test.describe('workspace settings cards', () => {
+	test.use({ storageState: authFile('owner') });
+
+	test('@core deleting a workspace requires its password', async ({ page, apiAs, fixtures }, testInfo) => {
+		const owner = await apiAs('owner');
+		const name = `E2E Delete ${uniqueSuffix(testInfo)}`;
+		const created = await owner.post('/api/auth/workspaces/create', { data: { name, color: '#123456', description: 'delete me' } });
+		expect(created.ok()).toBeTruthy();
+		const workspaceId = (await created.json()).data.id as string;
+
+		await page.goto(`/app/${workspaceId}/admin?tab=workspace`);
+		const deleteCard = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Delete workspace' }) });
+		await expect(deleteCard).toBeVisible();
+		await expect(page.locator('section').filter({ has: page.getByRole('heading', { name: 'Transfer ownership' }) })).toBeVisible();
+		// the workspace has a single member, so there is nobody to transfer it to
+		await expect(page.getByRole('button', { name: /^New owner/ })).toBeDisabled();
+
+		const trigger = deleteCard.getByRole('button', { name: 'Delete workspace', exact: true });
+		await expect(trigger).toBeDisabled();
+
+		await deleteCard.getByLabel('Password').fill('not-the-password');
+		await trigger.click();
+		await page.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true }).click();
+		await expect(page.getByText('Password is incorrect').first()).toBeVisible();
+
+		const workspaces = async () => (await (await owner.get('/api/auth/workspaces')).json()).data as Array<{ id: string }>;
+		expect((await workspaces()).some((workspace) => workspace.id === workspaceId)).toBe(true);
+
+		await deleteCard.getByLabel('Password').fill(fixtures.password);
+		await trigger.click();
+		await page.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true }).click();
+		await expect(page).toHaveURL(/\/app$/);
+		await expect.poll(async () => (await workspaces()).some((workspace) => workspace.id === workspaceId)).toBe(false);
+	});
+});
+
 test.describe('workspace routing', () => {
 	test.use({ storageState: authFile('member') });
 

@@ -22,6 +22,7 @@ export type SingleSelectInputProps = {
 
 	errorText?: string;
 	required?: boolean;
+	disabled?: boolean;
 	labelClassName?: string;
 	descriptionText?: string;
 	buttonClassName?: string;
@@ -58,6 +59,7 @@ export function SingleSelectInput(props: SingleSelectInputProps) {
 	return (
 		<Listbox
 			name={props.name}
+			disabled={props.disabled}
 			value={selectedOptionValue}
 			onChange={(val) => {
 				setSelectedOptionValue((val as unknown as Option).value);
@@ -80,7 +82,7 @@ export function SingleSelectInput(props: SingleSelectInputProps) {
 							id={props.name}
 							aria-label={accessibleName}
 							className={cn(
-								'text-labelColor relative min-h-9 w-full cursor-default rounded-md bg-white py-1.5 pl-3 text-left shadow-sm ring-1 ring-inset ring-gray-300 focus:outline-none focus:ring-2 focus:ring-primary sm:text-sm sm:leading-6',
+								'text-labelColor relative min-h-9 w-full cursor-default rounded-md bg-white py-1.5 pl-3 text-left shadow-sm ring-1 ring-inset ring-gray-300 focus:outline-none focus:ring-2 focus:ring-primary disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm sm:leading-6',
 								!props.noIcon ? 'pr-10' : 'pr-3',
 								props.buttonClassName
 							)}

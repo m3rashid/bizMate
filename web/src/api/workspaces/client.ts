@@ -113,7 +113,7 @@ export function useDeleteWorkspaceMutation(workspaceId: string, props: { onSucce
 	const { t } = useTranslation();
 	return useMutation({
 		mutationKey: [queryKeys.workspaces],
-		mutationFn: () => apiClient(`/auth/${workspaceId}/workspace/delete`, { method: 'POST' }),
+		mutationFn: (data: { password: string }) => apiClient(`/auth/${workspaceId}/workspace/delete`, { method: 'POST', data }),
 		onSuccess: (data) => {
 			if (data && data.success) {
 				toast.success(data.message || t('Workspace deleted successfully'));

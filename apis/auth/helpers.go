@@ -192,3 +192,7 @@ type updateWorkspaceReq struct {
 type transferWorkspaceOwnershipReq struct {
 	UserID uuid.UUID `json:"userId" validate:"required"`
 }
+
+type deleteWorkspaceReq struct {
+	Password string `json:"password"`
+}
