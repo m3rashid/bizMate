@@ -101,4 +101,11 @@ func Setup(initialRoute string, app *fiber.App) {
 		permissions.CheckPermissionMiddleware(repository.FormResponsesObjectType, repository.PermissionLevelUpdate),
 		deleteFormResponseNote,
 	)
+
+	app.Post(
+		initialRoute+"/response/:formId/:responseId/update",
+		utils.CheckAuthMiddlewareWithWorkspace,
+		permissions.CheckPermissionMiddleware(repository.FormResponsesObjectType, repository.PermissionLevelUpdate),
+		updateFormResponse,
+	)
 }

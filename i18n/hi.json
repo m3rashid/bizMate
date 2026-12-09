@@ -298,5 +298,11 @@
   "Note added successfully": "टिप्पणी सफलतापूर्वक जोड़ी गई",
   "Note deleted successfully": "टिप्पणी सफलतापूर्वक हटाई गई",
   "Unknown note": "अज्ञात टिप्पणी",
-  "Note": "टिप्पणी"
+  "Note": "टिप्पणी",
+  "Invalid response status": "अमान्य उत्तर स्थिति",
+  "Invalid assignee": "अमान्य नियुक्त व्यक्ति",
+  "Nothing to update": "अपडेट करने के लिए कुछ नहीं",
+  "Assignee is not a member of this workspace": "नियुक्त व्यक्ति इस कार्यक्षेत्र का सदस्य नहीं है",
+  "Form response updated successfully": "फ़ॉर्म उत्तर सफलतापूर्वक अपडेट किया गया",
+  "Status": "स्थिति"
 }

@@ -46,3 +46,27 @@ func TestFormResponsesFilterSearchAndDates(t *testing.T) {
 		t.Fatalf("search regex = %v, want an escaped case-insensitive match", first)
 	}
 }
+
+func TestFormResponsesFilterStatusAndAssignee(t *testing.T) {
+	newStatus := "new"
+	unassigned := ""
+	filter := FormResponsesFilter{
+		FormID:      mustUuidV7(t),
+		WorkspaceID: mustUuidV7(t),
+		Status:      &newStatus,
+		AssigneeID:  &unassigned,
+	}.bsonFilter()
+	byKey := filter.Map()
+
+	// "new" must also match responses saved before the status field existed
+	status := byKey["status"].(bson.D).Map()
+	in, ok := status["$in"].(bson.A)
+	if !ok || len(in) != 2 || in[0] != "new" || in[1] != nil {
+		t.Fatalf("status filter = %v, want $in [new, nil]", status)
+	}
+
+	value, present := byKey["assignee_id"]
+	if !present || value != nil {
+		t.Fatalf("unassigned filter = %v (present %v), want a nil assignee match", value, present)
+	}
+}

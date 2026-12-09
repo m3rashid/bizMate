@@ -9,7 +9,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
 
-export type FormResponsesFilters = { search?: string; from?: string; to?: string };
+export type FormResponsesFilters = { search?: string; from?: string; to?: string; status?: string; assignee?: string };
 
 export function useGetFormResponseQuery(
 	workspaceId: string,
@@ -23,10 +23,22 @@ export function useGetFormResponseQuery(
 	if (filters.search) params.set('search', filters.search);
 	if (filters.from) params.set('from', filters.from);
 	if (filters.to) params.set('to', filters.to);
+	if (filters.status) params.set('status', filters.status);
+	if (filters.assignee) params.set('assignee', filters.assignee);
 
 	return useQuery({
 		enabled: !!formRes,
-		queryKey: [queryKeys.formResponses, workspaceId, formId, page, filters.search ?? '', filters.from ?? '', filters.to ?? ''],
+		queryKey: [
+			queryKeys.formResponses,
+			workspaceId,
+			formId,
+			page,
+			filters.search ?? '',
+			filters.from ?? '',
+			filters.to ?? '',
+			filters.status ?? '',
+			filters.assignee ?? '',
+		],
 		select: (data) => parseFormResponses(formRes?.data!, data.data, t),
 		queryFn: () => apiClient(`/${workspaceId}/forms/response/${formId}/all?${params.toString()}`),
 		staleTime: 0,
@@ -52,6 +64,20 @@ export function useDeleteFormResponseMutation(workspaceId: string, formId: strin
 				toast.success(data.message || t('Response deleted successfully'));
 				getQueryClient().invalidateQueries({ queryKey: [queryKeys.formResponses] });
 			} else toast.error(data.message || t('Could not delete the response'));
+		},
+	});
+}
+
+export function useUpdateFormResponseMutation(workspaceId: string, formId: string, responseId: string) {
+	const { t } = useTranslation();
+	return useMutation({
+		mutationFn: (data: { status?: string; assignee_id?: string }) =>
+			apiClient(`/${workspaceId}/forms/response/${formId}/${responseId}/update`, { method: 'POST', data }),
+		onSuccess: (data) => {
+			if (data && data.success) {
+				toast.success(data.message || t('Form response updated successfully'));
+				getQueryClient().invalidateQueries({ queryKey: [queryKeys.formResponses] });
+			} else toast.error(data.message || t('Could not update the response'));
 		},
 	});
 }

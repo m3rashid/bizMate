@@ -663,5 +663,15 @@
   "Notifications marked as read": "Notifications marked as read",
   "Could not mark notifications as read": "Could not mark notifications as read",
   "Notification preference updated successfully": "Notification preference updated successfully",
-  "Could not update notification preference": "Could not update notification preference"
+  "Could not update notification preference": "Could not update notification preference",
+  "Reviewed": "Reviewed",
+  "Archived": "Archived",
+  "Assignee": "Assignee",
+  "Anyone": "Anyone",
+  "Unassigned": "Unassigned",
+  "Schedule to calendar": "Schedule to calendar",
+  "Event name": "Event name",
+  "End time must be after start time": "End time must be after start time",
+  "Could not update the response": "Could not update the response",
+  "Form response updated successfully": "Form response updated successfully"
 }

@@ -8,8 +8,10 @@ import { PageLoader } from '@/components/lib/loaders';
 import { UnAuthorizedPage } from '@/components/lib/notFound';
 import { Pagination } from '@/components/lib/pagination';
 import { SimpleTable } from '@/components/lib/simpleTable';
+import { SingleSelectInput } from '@/components/lib/singleSelectInput';
 import { usePermission } from '@/hooks/permission';
 import { PERMISSION_READ } from '@/utils/constants';
+import { useGetWorkspaceUsersQuery } from '@/api/workspaces/client';
 import ChartBarIcon from '@heroicons/react/24/outline/ChartBarIcon';
 import Link from 'next/link';
 import { FormEvent, useState } from 'react';
@@ -25,17 +27,20 @@ export function FormResponsesTable(props: FormResponseTableProps) {
 	const [appliedSearch, setAppliedSearch] = useState('');
 	const [from, setFrom] = useState('');
 	const [to, setTo] = useState('');
+	const [status, setStatus] = useState('');
+	const [assignee, setAssignee] = useState('');
 	const [selectedResponseId, setSelectedResponseId] = useState<string | null>(null);
 	const [detailOpen, setDetailOpen] = useState(false);
 
 	const { data: formRes } = useGetSingleFormById(props.workspaceId, props.formId);
+	const { data: workspaceUsers } = useGetWorkspaceUsersQuery(props.workspaceId);
 	const { data: formResponses, isPending: isFormResponseFetchPending } = useGetFormResponseQuery(
 		props.workspaceId,
 		props.formId,
 		page,
 		formRes,
 		t,
-		{ search: appliedSearch, from, to }
+		{ search: appliedSearch, from, to, status, assignee }
 	);
 
 	if (!hasPermission('form_responses', PERMISSION_READ) || !formRes || !formResponses) return <UnAuthorizedPage />;
@@ -93,6 +98,37 @@ export function FormResponsesTable(props: FormResponseTableProps) {
 				<Button size='small' type='submit' variant='simple'>
 					{t('Search')}
 				</Button>
+				<SingleSelectInput
+					className='max-w-44'
+					name='status'
+					label={t('Status')}
+					value={status}
+					onChange={(value) => {
+						setPage(1);
+						setStatus(value);
+					}}
+					options={[
+						{ label: t('All'), value: '' },
+						{ label: t('New'), value: 'new' },
+						{ label: t('Reviewed'), value: 'reviewed' },
+						{ label: t('Archived'), value: 'archived' },
+					]}
+				/>
+				<SingleSelectInput
+					className='max-w-52'
+					name='assignee'
+					label={t('Assignee')}
+					value={assignee}
+					onChange={(value) => {
+						setPage(1);
+						setAssignee(value);
+					}}
+					options={[
+						{ label: t('Anyone'), value: '' },
+						{ label: t('Unassigned'), value: 'unassigned' },
+						...(workspaceUsers?.data.docs ?? []).map((user) => ({ label: user.name, value: user.id })),
+					]}
+				/>
 			</form>
 
 			<SimpleTable<any>

@@ -28,6 +28,8 @@ type FormResponse struct {
 	CreatedByID          string                 `json:"created_by_id" bson:"created_by_id"`
 	DeviceIp             *string                `json:"device_ip" bson:"device_ip"`
 	SingleResponseUserID *string                `json:"-" bson:"single_response_user_id,omitempty"`
+	Status               string                 `json:"status" bson:"status,omitempty"`
+	AssigneeID           *string                `json:"assignee_id" bson:"assignee_id,omitempty"`
 	Notes                []FormResponseNote     `json:"notes" bson:"notes,omitempty"`
 	Response             map[string]interface{} `json:"response" bson:"response"`
 }
@@ -127,6 +129,44 @@ func DeleteFormResponseNote(ctx context.Context, db *mongo.Database, params Form
 	return res.ModifiedCount > 0, nil
 }
 
+// UpdateFormResponseMetadata sets the triage fields; an empty assignee clears it.
+type UpdateFormResponseMetadataParams struct {
+	Status     *string
+	AssigneeID *string
+}
+
+func UpdateFormResponseMetadata(ctx context.Context, db *mongo.Database, params FormResponseRefParams, metadata UpdateFormResponseMetadataParams) (bool, error) {
+	set := bson.D{}
+	unset := bson.D{}
+	if metadata.Status != nil {
+		set = append(set, bson.E{Key: "status", Value: *metadata.Status})
+	}
+	if metadata.AssigneeID != nil {
+		if *metadata.AssigneeID == "" {
+			unset = append(unset, bson.E{Key: "assignee_id", Value: ""})
+		} else {
+			set = append(set, bson.E{Key: "assignee_id", Value: *metadata.AssigneeID})
+		}
+	}
+
+	update := bson.D{}
+	if len(set) > 0 {
+		update = append(update, bson.E{Key: "$set", Value: set})
+	}
+	if len(unset) > 0 {
+		update = append(update, bson.E{Key: "$unset", Value: unset})
+	}
+	if len(update) == 0 {
+		return true, nil
+	}
+
+	res, err := db.Collection(FORM_RESPONSES_COLLECTION_NAME).UpdateOne(ctx, params.filter(), update)
+	if err != nil {
+		return false, err
+	}
+	return res.MatchedCount > 0, nil
+}
+
 type FormResponsesFilter struct {
 	FormID       uuid.UUID
 	WorkspaceID  uuid.UUID
@@ -134,6 +174,8 @@ type FormResponsesFilter struct {
 	SearchFields []string
 	From         *time.Time
 	To           *time.Time
+	Status       *string
+	AssigneeID   *string
 }
 
 func (filter FormResponsesFilter) bsonFilter() bson.D {
@@ -163,6 +205,23 @@ func (filter FormResponsesFilter) bsonFilter() bson.D {
 			}}})
 		}
 		conditions = append(conditions, bson.E{Key: "$or", Value: searches})
+	}
+
+	if filter.Status != nil {
+		// "new" also matches documents saved before the status field existed
+		if *filter.Status == "new" {
+			conditions = append(conditions, bson.E{Key: "status", Value: bson.D{{Key: "$in", Value: bson.A{"new", nil}}}})
+		} else {
+			conditions = append(conditions, bson.E{Key: "status", Value: *filter.Status})
+		}
+	}
+
+	if filter.AssigneeID != nil {
+		if *filter.AssigneeID == "" {
+			conditions = append(conditions, bson.E{Key: "assignee_id", Value: nil})
+		} else {
+			conditions = append(conditions, bson.E{Key: "assignee_id", Value: *filter.AssigneeID})
+		}
 	}
 
 	return conditions

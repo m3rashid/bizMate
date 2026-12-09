@@ -1,27 +1,38 @@
 'use client';
 
+import { useCreateCalendarEventMutation } from '@/api/calendar/clients';
 import {
 	useAddFormResponseNoteMutation,
 	useDeleteFormResponseMutation,
 	useDeleteFormResponseNoteMutation,
 	useExportFormResponseMutation,
 	useGetSingleFormResponseQuery,
+	useUpdateFormResponseMutation,
 } from '@/api/forms/formResponses';
+import { useGetWorkspaceUsersQuery } from '@/api/workspaces/client';
 import { AlertDialog } from '@/components/lib/alertDialog';
 import { Button } from '@/components/lib/button';
 import { Drawer } from '@/components/lib/drawer';
+import { Input } from '@/components/lib/input';
 import { PageLoader } from '@/components/lib/loaders';
+import { Modal } from '@/components/lib/modal';
+import { SingleSelectInput } from '@/components/lib/singleSelectInput';
 import { TextAreaInput } from '@/components/lib/textAreaInput';
+import { FormElementType } from '@/components/apps/forms/renderer/types';
 import { usePermission } from '@/hooks/permission';
+import { cn } from '@/utils/helpers';
 import { PERMISSION_DELETE, PERMISSION_EXPORT, PERMISSION_UPDATE } from '@/utils/constants';
 import { Form } from '@/utils/types';
 import { format } from 'date-fns';
 import dynamic from 'next/dynamic';
 import { FormEvent, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { toast } from 'sonner';
 import { parseFormFields } from './parseFormResponseFields';
 
 const ShowRichText = dynamic(() => import('@/components/lib/showRichText').then((mod) => mod.ShowRichText), { ssr: false });
+
+const responseStatuses = ['new', 'reviewed', 'archived'];
 
 function renderAnswer(value: unknown, t: (key: string) => string): string {
 	if (value === null || value === undefined || value === '') return '-';
@@ -29,6 +40,23 @@ function renderAnswer(value: unknown, t: (key: string) => string): string {
 	if (Array.isArray(value)) return value.map((item) => (typeof item === 'object' ? JSON.stringify(item) : String(item))).join(', ');
 	if (typeof value === 'object') return JSON.stringify(value);
 	return String(value);
+}
+
+function dateFieldNames(elements: FormElementType[]): Set<string> {
+	const names = new Set<string>();
+	const walk = (items: FormElementType[]) => {
+		for (const element of items) {
+			if (element.name === 'dateInput' && element.props?.name) names.add(element.props.name as string);
+			if (element.children?.length) walk(element.children);
+		}
+	};
+	walk(elements);
+	return names;
+}
+
+function toDateTimeLocal(date: Date): string {
+	const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
+	return local.toISOString().slice(0, 16);
 }
 
 export type FormResponseDetailProps = {
@@ -44,13 +72,19 @@ export function FormResponseDetail(props: FormResponseDetailProps) {
 	const { t } = useTranslation();
 	const { hasPermission } = usePermission();
 	const { data, isPending } = useGetSingleFormResponseQuery(props.workspaceId, props.formId, props.responseId);
+	const { data: workspaceUsers } = useGetWorkspaceUsersQuery(props.workspaceId);
 	const addNote = useAddFormResponseNoteMutation(props.workspaceId, props.formId, props.responseId ?? '');
 	const deleteNote = useDeleteFormResponseNoteMutation(props.workspaceId, props.formId, props.responseId ?? '');
 	const deleteResponse = useDeleteFormResponseMutation(props.workspaceId, props.formId);
+	const updateResponse = useUpdateFormResponseMutation(props.workspaceId, props.formId, props.responseId ?? '');
+	const createEvent = useCreateCalendarEventMutation(props.workspaceId);
 	const [note, setNote] = useState('');
+	const [schedule, setSchedule] = useState<{ label: string; start: Date } | null>(null);
 
 	const formFields = useMemo(() => parseFormFields(props.form.form_body), [props.form.form_body]);
+	const dateFields = useMemo(() => dateFieldNames(props.form.form_body), [props.form.form_body]);
 	const response = data?.data;
+	const status = response?.status || 'new';
 	const canUpdate = hasPermission('form_responses', PERMISSION_UPDATE);
 	const canDelete = hasPermission('form_responses', PERMISSION_DELETE);
 	const canExport = hasPermission('form_responses', PERMISSION_EXPORT);
@@ -65,104 +99,195 @@ export function FormResponseDetail(props: FormResponseDetailProps) {
 		addNote.mutate(body, { onSuccess: () => setNote('') });
 	}
 
+	function onSchedule(e: FormEvent<HTMLFormElement>) {
+		e.preventDefault();
+		const formData = Object.fromEntries(new FormData(e.currentTarget).entries()) as Record<string, string>;
+		const start = new Date(formData.start_time);
+		const end = new Date(formData.end_time);
+		if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end <= start) {
+			toast.error(t('End time must be after start time'));
+			return;
+		}
+		createEvent.mutate(
+			{ name: formData.name, description: formData.description || '', is_private: false, start_time: start.toISOString(), end_time: end.toISOString() },
+			{ onSuccess: (created) => (created && created.success ? setSchedule(null) : undefined) }
+		);
+	}
+
 	return (
-		<Drawer open={props.open} setOpen={props.setOpen} from='right' title={t('Response details')} className='max-w-2xl'>
-			{isPending || !props.responseId ? (
-				<PageLoader />
-			) : !response ? (
-				<div className='p-4 text-sm text-disabled'>{t('Response not found')}</div>
-			) : (
-				<div className='flex h-[calc(100vh-53px)] flex-col overflow-y-auto'>
-					<div className='flex flex-col gap-6 p-4'>
-						<section className='flex flex-col gap-2'>
-							<h3 className='text-sm font-semibold uppercase text-disabled'>{t('Metadata')}</h3>
-							<dl className='grid grid-cols-1 gap-2 text-sm sm:grid-cols-2'>
-								<div>
-									<dt className='text-disabled'>{t('Submitted at')}</dt>
-									<dd>{format(new Date(response.created_at), 'dd MMM, yyyy - hh:mm aa')}</dd>
-								</div>
-								<div>
-									<dt className='text-disabled'>{t('Submitted by')}</dt>
-									<dd className='break-all'>{response.created_by_id || t('Anonymous')}</dd>
-								</div>
-								<div>
-									<dt className='text-disabled'>{t('Device IP')}</dt>
-									<dd>{response.device_ip || '-'}</dd>
-								</div>
-							</dl>
-						</section>
-
-						<section className='flex flex-col gap-3'>
-							<h3 className='text-sm font-semibold uppercase text-disabled'>{t('Answers')}</h3>
-							{Object.entries(formFields).map(([name, [label, , isRichTextField]]) => {
-								const value = (response.response as Record<string, unknown>)?.[name];
-								return (
-									<div key={name} className='rounded-md border border-borderColor p-3'>
-										<p className='text-xs font-semibold text-disabled'>{label}</p>
-										{isRichTextField && typeof value === 'string' ? (
-											<ShowRichText data={value} className='my-0 border-0 p-0 shadow-none' />
-										) : (
-											<p className='whitespace-pre-wrap break-words text-sm'>{renderAnswer(value, t)}</p>
-										)}
+		<>
+			<Drawer open={props.open} setOpen={props.setOpen} from='right' title={t('Response details')} className='max-w-2xl'>
+				{isPending || !props.responseId ? (
+					<PageLoader />
+				) : !response ? (
+					<div className='p-4 text-sm text-disabled'>{t('Response not found')}</div>
+				) : (
+					<div className='flex h-[calc(100vh-53px)] flex-col overflow-y-auto'>
+						<div className='flex flex-col gap-6 p-4'>
+							<section className='flex flex-col gap-2'>
+								<h3 className='text-sm font-semibold uppercase text-disabled'>{t('Metadata')}</h3>
+								<dl className='grid grid-cols-1 gap-2 text-sm sm:grid-cols-2'>
+									<div>
+										<dt className='text-disabled'>{t('Submitted at')}</dt>
+										<dd>{format(new Date(response.created_at), 'dd MMM, yyyy - hh:mm aa')}</dd>
 									</div>
-								);
-							})}
-						</section>
+									<div>
+										<dt className='text-disabled'>{t('Submitted by')}</dt>
+										<dd className='break-all'>{response.created_by_id || t('Anonymous')}</dd>
+									</div>
+									<div>
+										<dt className='text-disabled'>{t('Device IP')}</dt>
+										<dd>{response.device_ip || '-'}</dd>
+									</div>
+								</dl>
 
-						<section className='flex flex-col gap-3'>
-							<h3 className='text-sm font-semibold uppercase text-disabled'>{t('Internal notes')}</h3>
-							{(response.notes ?? []).length === 0 ? (
-								<p className='text-sm text-disabled'>{t('No notes yet')}</p>
-							) : (
-								(response.notes ?? []).map((item) => (
-									<div key={item.id} className='flex items-start justify-between gap-3 rounded-md bg-gray-50 p-3'>
-										<div className='min-w-0'>
-											<p className='whitespace-pre-wrap break-words text-sm'>{item.body}</p>
-											<p className='mt-1 text-xs text-disabled'>
-												{format(new Date(item.created_at), 'dd MMM, yyyy - hh:mm aa')} · {item.created_by_id}
-											</p>
+								<div className='mt-2 flex flex-wrap items-center gap-2'>
+									{responseStatuses.map((item) => (
+										<button
+											key={item}
+											type='button'
+											aria-pressed={status === item}
+											disabled={!canUpdate}
+											onClick={() => updateResponse.mutate({ status: item })}
+											className={cn(
+												'rounded-full px-3 py-1 text-sm font-medium capitalize disabled:cursor-not-allowed disabled:opacity-60',
+												status === item ? 'bg-primary text-white' : 'bg-gray-100 hover:bg-primaryLight'
+											)}
+										>
+											{t(item.charAt(0).toUpperCase() + item.slice(1))}
+										</button>
+									))}
+								</div>
+
+								<SingleSelectInput
+									name='assignee'
+									label={t('Assignee')}
+									disabled={!canUpdate}
+									value={response.assignee_id ?? ''}
+									onChange={(value) => updateResponse.mutate({ assignee_id: value })}
+									options={[
+										{ label: t('Unassigned'), value: '' },
+										...(workspaceUsers?.data.docs ?? []).map((user) => ({ label: `${user.name} (${user.email})`, value: user.id })),
+									]}
+								/>
+							</section>
+
+							<section className='flex flex-col gap-3'>
+								<h3 className='text-sm font-semibold uppercase text-disabled'>{t('Answers')}</h3>
+								{Object.entries(formFields).map(([name, [label, , isRichTextField]]) => {
+									const value = (response.response as Record<string, unknown>)?.[name];
+									const canSchedule = dateFields.has(name) && typeof value === 'string' && !Number.isNaN(new Date(value).getTime());
+									return (
+										<div key={name} className='rounded-md border border-borderColor p-3'>
+											<p className='text-xs font-semibold text-disabled'>{label}</p>
+											{isRichTextField && typeof value === 'string' ? (
+												<ShowRichText data={value} className='my-0 border-0 p-0 shadow-none' />
+											) : (
+												<p className='whitespace-pre-wrap break-words text-sm'>{renderAnswer(value, t)}</p>
+											)}
+											{canSchedule ? (
+												<Button size='small' variant='simple' className='mt-2' onClick={() => setSchedule({ label, start: new Date(value as string) })}>
+													{t('Schedule to calendar')}
+												</Button>
+											) : null}
 										</div>
-										{canUpdate ? (
-											<Button size='small' variant='simple' onClick={() => deleteNote.mutate(item.id)}>
-												{t('Delete')}
-											</Button>
-										) : null}
-									</div>
-								))
-							)}
+									);
+								})}
+							</section>
 
-							{canUpdate ? (
-								<form onSubmit={onAddNote} className='flex flex-col gap-2'>
-									<TextAreaInput name='note' aria-label={t('Add note')} placeholder={t('Add note')} value={note} onChange={(e) => setNote(e.target.value)} maxLength={2000} />
-									<Button type='submit' size='small' className='self-start' disabled={!note.trim()}>
-										{t('Add note')}
-									</Button>
-								</form>
-							) : null}
-						</section>
-					</div>
+							<section className='flex flex-col gap-3'>
+								<h3 className='text-sm font-semibold uppercase text-disabled'>{t('Internal notes')}</h3>
+								{(response.notes ?? []).length === 0 ? (
+									<p className='text-sm text-disabled'>{t('No notes yet')}</p>
+								) : (
+									(response.notes ?? []).map((item) => (
+										<div key={item.id} className='flex items-start justify-between gap-3 rounded-md bg-gray-50 p-3'>
+											<div className='min-w-0'>
+												<p className='whitespace-pre-wrap break-words text-sm'>{item.body}</p>
+												<p className='mt-1 text-xs text-disabled'>
+													{format(new Date(item.created_at), 'dd MMM, yyyy - hh:mm aa')} · {item.created_by_id}
+												</p>
+											</div>
+											{canUpdate ? (
+												<Button size='small' variant='simple' onClick={() => deleteNote.mutate(item.id)}>
+													{t('Delete')}
+												</Button>
+											) : null}
+										</div>
+									))
+								)}
 
-					<div className='mt-auto flex items-center justify-end gap-2 border-t border-borderColor p-4'>
-						{canExport ? (
-							<Button size='small' variant='simple' onClick={() => exportResponse.mutate()} disabled={exportResponse.isPending}>
-								{t('Export response')}
-							</Button>
-						) : null}
-						{canDelete ? (
-							<AlertDialog
-								title={t('Delete response')}
-								description={t('Delete this response? This cannot be undone.')}
-								confirmLabel={t('Delete response')}
-								confirmAction={() => deleteResponse.mutate(props.responseId!, { onSuccess: () => props.setOpen(false) })}
-							>
-								<Button size='small' variant='danger'>
-									{t('Delete response')}
+								{canUpdate ? (
+									<form onSubmit={onAddNote} className='flex flex-col gap-2'>
+										<TextAreaInput
+											name='note'
+											aria-label={t('Add note')}
+											placeholder={t('Add note')}
+											value={note}
+											onChange={(e) => setNote(e.target.value)}
+											maxLength={2000}
+										/>
+										<Button type='submit' size='small' className='self-start' disabled={!note.trim()}>
+											{t('Add note')}
+										</Button>
+									</form>
+								) : null}
+							</section>
+						</div>
+
+						<div className='mt-auto flex items-center justify-end gap-2 border-t border-borderColor p-4'>
+							{canExport ? (
+								<Button size='small' variant='simple' onClick={() => exportResponse.mutate()} disabled={exportResponse.isPending}>
+									{t('Export response')}
 								</Button>
-							</AlertDialog>
-						) : null}
+							) : null}
+							{canDelete ? (
+								<AlertDialog
+									title={t('Delete response')}
+									description={t('Delete this response? This cannot be undone.')}
+									confirmLabel={t('Delete response')}
+									confirmAction={() => deleteResponse.mutate(props.responseId!, { onSuccess: () => props.setOpen(false) })}
+								>
+									<Button size='small' variant='danger'>
+										{t('Delete response')}
+									</Button>
+								</AlertDialog>
+							) : null}
+						</div>
 					</div>
-				</div>
-			)}
-		</Drawer>
+				)}
+			</Drawer>
+
+			<Modal open={!!schedule} setOpen={() => setSchedule(null)} title={t('Schedule to calendar')}>
+				{schedule ? (
+					<form className='flex flex-col gap-3 p-4' onSubmit={onSchedule}>
+						<Input name='name' label={t('Event name')} defaultValue={`${props.form.title} - ${schedule.label}`} required maxLength={100} />
+						<Input
+							name='start_time'
+							type='datetime-local'
+							label={t('Start time')}
+							defaultValue={toDateTimeLocal(schedule.start)}
+							required
+						/>
+						<Input
+							name='end_time'
+							type='datetime-local'
+							label={t('End time')}
+							defaultValue={toDateTimeLocal(new Date(schedule.start.getTime() + 60 * 60 * 1000))}
+							required
+						/>
+						<TextAreaInput name='description' label={t('Description')} maxLength={2000} />
+						<div className='flex justify-end gap-2'>
+							<Button type='button' size='small' variant='simple' onClick={() => setSchedule(null)}>
+								{t('Cancel')}
+							</Button>
+							<Button type='submit' size='small'>
+								{t('Save')}
+							</Button>
+						</div>
+					</form>
+				) : null}
+			</Modal>
+		</>
 	);
 }

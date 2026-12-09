@@ -319,6 +319,23 @@ func paginateFormResponses(ctx *fiber.Ctx) error {
 	if filter.To, err = parseResponseFilterTime(ctx.Query("to"), true); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid date, use RFC3339 or YYYY-MM-DD"))
 	}
+	if status := ctx.Query("status"); status != "" {
+		if status != "new" && status != "reviewed" && status != "archived" {
+			return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid response status"))
+		}
+		filter.Status = &status
+	}
+	if assignee := ctx.Query("assignee"); assignee != "" {
+		if assignee == "unassigned" {
+			unassigned := ""
+			filter.AssigneeID = &unassigned
+		} else {
+			if _, err := uuid.Parse(assignee); err != nil {
+				return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid assignee"))
+			}
+			filter.AssigneeID = &assignee
+		}
+	}
 
 	mongoConn, err := utils.GetMongoDB()
 	if err != nil {
@@ -490,5 +507,66 @@ func deleteFormResponseNote(ctx *fiber.Ctx) error {
 
 	return ctx.Status(fiber.StatusOK).JSON(
 		utils.SendResponse(ctx.Params("noteId"), i18n.ToLocalString(ctx, "Note deleted successfully")),
+	)
+}
+
+type updateFormResponseReqBody struct {
+	Status     *string `json:"status" validate:"omitempty,oneof=new reviewed archived"`
+	AssigneeID *string `json:"assignee_id"`
+}
+
+func updateFormResponse(ctx *fiber.Ctx) error {
+	ref, err := formResponseRef(ctx)
+	if err != nil {
+		return err
+	}
+
+	reqBody := updateFormResponseReqBody{}
+	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+	}
+	if reqBody.Status == nil && reqBody.AssigneeID == nil {
+		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Nothing to update"))
+	}
+
+	pgConn, err := utils.GetPostgresDB()
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	queries := repository.New(pgConn)
+	if reqBody.AssigneeID != nil && *reqBody.AssigneeID != "" {
+		assigneeId, err := uuid.Parse(*reqBody.AssigneeID)
+		if err != nil {
+			return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid assignee"))
+		}
+		member, err := queries.IsUserWorkspaceMember(ctx.Context(), repository.IsUserWorkspaceMemberParams{
+			UserID:      assigneeId,
+			WorkspaceID: ref.WorkspaceID,
+		})
+		if err != nil {
+			return fiber.NewError(fiber.StatusInternalServerError)
+		}
+		if !member {
+			return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Assignee is not a member of this workspace"))
+		}
+	}
+
+	mongoDb, err := utils.GetMongoDB()
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	updated, err := repository.UpdateFormResponseMetadata(ctx.Context(), mongoDb, ref, repository.UpdateFormResponseMetadataParams{
+		Status:     reqBody.Status,
+		AssigneeID: reqBody.AssigneeID,
+	})
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	if !updated {
+		return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Unknown response"))
+	}
+
+	return ctx.Status(fiber.StatusOK).JSON(
+		utils.SendResponse(ref.ResponseID.Hex(), i18n.ToLocalString(ctx, "Form response updated successfully")),
 	)
 }

@@ -298,5 +298,11 @@
   "Note added successfully": "Note added successfully",
   "Note deleted successfully": "Note deleted successfully",
   "Unknown note": "Unknown note",
-  "Note": "Note"
+  "Note": "Note",
+  "Invalid response status": "Invalid response status",
+  "Invalid assignee": "Invalid assignee",
+  "Nothing to update": "Nothing to update",
+  "Assignee is not a member of this workspace": "Assignee is not a member of this workspace",
+  "Form response updated successfully": "Form response updated successfully",
+  "Status": "Status"
 }

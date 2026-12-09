@@ -1,5 +1,5 @@
 import { authFile, expect, test, uniqueSuffix } from './fixtures';
-import { createForm, deleteForm } from './formFactory';
+import { createForm, deleteForm, sampleFormBody } from './formFactory';
 
 test.use({ storageState: authFile('owner') });
 
@@ -225,5 +225,47 @@ test.describe('form responses and analytics', () => {
 			if ((await page.getByText(/Showing\s*11/).count()) === 0) await next.click();
 			await expect(page.getByText(/Showing\s*11/)).toBeVisible({ timeout: 3_000 });
 		}).toPass({ timeout: 30_000 });
+	});
+});
+
+test.describe('response triage', () => {
+	test('@core triages a response: status, assignee and scheduling from a date answer', async ({ page, fixtures, apiAs }, testInfo) => {
+		const suffix = uniqueSuffix(testInfo);
+		const owner = await apiAs('owner');
+		const formId = await createForm(owner, fixtures.workspace.id, {
+			title: `E2E Triage ${suffix}`,
+			body: [...sampleFormBody, { id: 'e2e-date', name: 'dateInput', props: { name: 'dueDate', label: 'Due date' } }],
+		});
+
+		try {
+			const submit = await owner.post(`/api/${fixtures.workspace.id}/forms/response/${formId}/submit`, {
+				data: { response: { fullName: 'Triage Me', feedback: 'needs follow-up', subscribe: false, dueDate: '2026-12-20T10:00:00Z' } },
+			});
+			expect(submit.status()).toBe(201);
+			const responseId = (await submit.json()).data as string;
+
+			await page.goto(`/app/${fixtures.workspace.id}/forms/${formId}/responses`);
+			await page.getByRole('button', { name: 'View' }).first().click();
+			const detail = page.getByRole('dialog');
+			await expect(detail.getByRole('heading', { name: 'Response details' })).toBeVisible();
+
+			await detail.getByRole('button', { name: 'Reviewed' }).click();
+			await detail.getByRole('button', { name: /Assignee/ }).click();
+			await page.getByRole('option', { name: `${fixtures.users.owner.name} (${fixtures.users.owner.email})`, exact: true }).click();
+
+			// the date answer can be scheduled into the calendar
+			await detail.getByRole('button', { name: 'Schedule to calendar' }).click();
+			const scheduleModal = page.getByRole('dialog').last();
+			await scheduleModal.getByRole('button', { name: 'Save' }).click();
+			await expect(page.getByText('Calendar event created successfully')).toBeVisible();
+
+			await expect(async () => {
+				const saved = await (await owner.get(`/api/${fixtures.workspace.id}/forms/response/${formId}/${responseId}`)).json();
+				expect(saved.data.status).toBe('reviewed');
+				expect(saved.data.assignee_id).toBe(fixtures.users.owner.id);
+			}).toPass({ timeout: 15_000 });
+		} finally {
+			await deleteForm(owner, fixtures.workspace.id, formId);
+		}
 	});
 });

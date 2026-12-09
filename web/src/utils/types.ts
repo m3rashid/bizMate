@@ -95,6 +95,8 @@ export type FormResponse = BaseModel &
 		formId: ID;
 		response: string | Record<string, string>;
 		device_ip?: string;
+		status?: string;
+		assignee_id?: string | null;
 		notes?: FormResponseNote[];
 	};
 

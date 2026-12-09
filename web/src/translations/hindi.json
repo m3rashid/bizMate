@@ -663,5 +663,15 @@
   "Notifications marked as read": "सूचनाएँ पढ़ी गई के रूप में चिह्नित की गईं",
   "Could not mark notifications as read": "सूचनाओं को पढ़ा हुआ चिह्नित नहीं किया जा सका",
   "Notification preference updated successfully": "सूचना प्राथमिकता सफलतापूर्वक अपडेट की गई",
-  "Could not update notification preference": "सूचना प्राथमिकता अपडेट नहीं की जा सकी"
+  "Could not update notification preference": "सूचना प्राथमिकता अपडेट नहीं की जा सकी",
+  "Reviewed": "समीक्षित",
+  "Archived": "संग्रहीत",
+  "Assignee": "नियुक्त व्यक्ति",
+  "Anyone": "कोई भी",
+  "Unassigned": "अनियुक्त",
+  "Schedule to calendar": "कैलेंडर में शेड्यूल करें",
+  "Event name": "ईवेंट का नाम",
+  "End time must be after start time": "समाप्ति समय प्रारंभ समय के बाद होना चाहिए",
+  "Could not update the response": "उत्तर अपडेट नहीं किया जा सका",
+  "Form response updated successfully": "फ़ॉर्म उत्तर सफलतापूर्वक अपडेट किया गया"
 }
