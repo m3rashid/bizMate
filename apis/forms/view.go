@@ -37,8 +37,26 @@ func recordFormView(ctx *fiber.Ctx) error {
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
-	if _, err := repository.New(pgConn).GetFormById(ctx.Context(), repository.GetFormByIdParams{ID: formId, WorkspaceID: workspaceId}); err != nil {
+	queries := repository.New(pgConn)
+	form, err := queries.GetFormById(ctx.Context(), repository.GetFormByIdParams{ID: formId, WorkspaceID: workspaceId})
+	if err != nil {
 		return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Unknown form"))
+	}
+
+	// mirror the page's display checks: a visitor who only sees "not accepting
+	// responses" or a login prompt must not count as a view
+	if form.Active == nil || !*form.Active || form.AllowAnonymousResponses == nil || !*form.AllowAnonymousResponses {
+		userId, _ := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+		member := false
+		if userId != uuid.Nil {
+			member, err = queries.IsUserWorkspaceMember(ctx.Context(), repository.IsUserWorkspaceMemberParams{
+				UserID:      userId,
+				WorkspaceID: workspaceId,
+			})
+		}
+		if err != nil || !member {
+			return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Unknown form"))
+		}
 	}
 
 	mongoDb, err := utils.GetMongoDB()
@@ -47,6 +65,12 @@ func recordFormView(ctx *fiber.Ctx) error {
 	}
 	viewerKey := formViewerKey(utils.Env.SessionSecret, ctx.IP(), ctx.Get(fiber.HeaderUserAgent))
 	if err := repository.CreateFormView(ctx.Context(), mongoDb, formId, workspaceId, viewerKey); err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+
+	// the lasting first-view record lives on the form row: expiring viewer
+	// documents must never erase the loop metric's history
+	if err := queries.RecordFormFirstView(ctx.Context(), repository.RecordFormFirstViewParams{ID: formId, WorkspaceID: workspaceId}); err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 

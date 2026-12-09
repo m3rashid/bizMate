@@ -77,6 +77,10 @@ export function isUuid(id: string) {
 	return regex.test(id);
 }
 
+export function isObjectId(id?: string) {
+	return !!id && /^[0-9a-fA-F]{24}$/.test(id);
+}
+
 export function getTailwindColor(name: string) {
 	const colors: any = tailwindConfig.theme?.extend?.colors;
 	return colors[name];

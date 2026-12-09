@@ -84,10 +84,6 @@ func firstEventsByForm(
 	return events, nil
 }
 
-func GetFormFirstViews(ctx context.Context, db *mongo.Database, workspaceId uuid.UUID) ([]FirstFormEvent, error) {
-	return firstEventsByForm(ctx, db, FORM_VIEWS_COLLECTION_NAME, workspaceId, "first_viewed_at", bson.D{})
-}
-
 func GetFormFirstResponses(ctx context.Context, db *mongo.Database, workspaceId uuid.UUID) ([]FirstFormEvent, error) {
 	return firstEventsByForm(ctx, db, FORM_RESPONSES_COLLECTION_NAME, workspaceId, "created_at",
 		bson.D{{Key: "deleted", Value: false}},

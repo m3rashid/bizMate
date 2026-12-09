@@ -304,5 +304,6 @@
   "Nothing to update": "Nothing to update",
   "Assignee is not a member of this workspace": "Assignee is not a member of this workspace",
   "Form response updated successfully": "Form response updated successfully",
-  "Status": "Status"
+  "Status": "Status",
+  "Workspace members fetched successfully": "Workspace members fetched successfully"
 }

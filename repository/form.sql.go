@@ -86,7 +86,7 @@ func (q *Queries) DeleteWorkspaceForms(ctx context.Context, workspaceID uuid.UUI
 }
 
 const getFormById = `-- name: GetFormById :one
-select id, deleted, created_at, workspace_id, created_by_id, title, description, form_body, active, submit_text, cancel_text, send_response_email, allow_anonymous_responses, allow_multiple_responses from forms where id = $1 and workspace_id = $2 and deleted = false
+select id, deleted, created_at, workspace_id, created_by_id, title, description, form_body, active, submit_text, cancel_text, send_response_email, allow_anonymous_responses, allow_multiple_responses, first_viewed_at from forms where id = $1 and workspace_id = $2 and deleted = false
 `
 
 type GetFormByIdParams struct {
@@ -112,6 +112,7 @@ func (q *Queries) GetFormById(ctx context.Context, arg GetFormByIdParams) (Form,
 		&i.SendResponseEmail,
 		&i.AllowAnonymousResponses,
 		&i.AllowMultipleResponses,
+		&i.FirstViewedAt,
 	)
 	return i, err
 }
@@ -196,6 +197,21 @@ func (q *Queries) PaginateForms(ctx context.Context, arg PaginateFormsParams) ([
 		return nil, err
 	}
 	return items, nil
+}
+
+const recordFormFirstView = `-- name: RecordFormFirstView :exec
+update forms set first_viewed_at = CURRENT_TIMESTAMP
+where id = $1 and workspace_id = $2 and first_viewed_at is null
+`
+
+type RecordFormFirstViewParams struct {
+	ID          uuid.UUID `json:"id"`
+	WorkspaceID uuid.UUID `json:"workspace_id"`
+}
+
+func (q *Queries) RecordFormFirstView(ctx context.Context, arg RecordFormFirstViewParams) error {
+	_, err := q.db.Exec(ctx, recordFormFirstView, arg.ID, arg.WorkspaceID)
+	return err
 }
 
 const updateForm = `-- name: UpdateForm :exec

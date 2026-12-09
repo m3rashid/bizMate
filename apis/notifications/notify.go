@@ -76,7 +76,7 @@ func NotifyFormResponse(ctx context.Context, queries *repository.Queries, form r
 		Category:     FormResponseCategory,
 		Title:        i18n.ToLocalStringInLang(owner.Locale, "New response to {{.Form}}", map[string]interface{}{"Form": form.Title}),
 		Body:         i18n.ToLocalStringInLang(owner.Locale, "You received a new response on your form.", nil),
-		Link:         fmt.Sprintf("/app/%s/forms/%s/responses", form.WorkspaceID, form.ID),
+		Link:         fmt.Sprintf("/app/%s/forms/%s/responses?response=%s", form.WorkspaceID, form.ID, responseID),
 		EntityID:     pgtype.UUID{Bytes: form.ID, Valid: true},
 		SubjectID:    &subjectID,
 		InApp:        inApp,

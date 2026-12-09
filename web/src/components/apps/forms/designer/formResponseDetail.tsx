@@ -9,7 +9,7 @@ import {
 	useGetSingleFormResponseQuery,
 	useUpdateFormResponseMutation,
 } from '@/api/forms/formResponses';
-import { useGetWorkspaceUsersQuery } from '@/api/workspaces/client';
+import { useGetWorkspaceMembersQuery } from '@/api/workspaces/client';
 import { AlertDialog } from '@/components/lib/alertDialog';
 import { Button } from '@/components/lib/button';
 import { Drawer } from '@/components/lib/drawer';
@@ -72,7 +72,7 @@ export function FormResponseDetail(props: FormResponseDetailProps) {
 	const { t } = useTranslation();
 	const { hasPermission } = usePermission();
 	const { data, isPending } = useGetSingleFormResponseQuery(props.workspaceId, props.formId, props.responseId);
-	const { data: workspaceUsers } = useGetWorkspaceUsersQuery(props.workspaceId);
+	const { data: workspaceMembers } = useGetWorkspaceMembersQuery(props.workspaceId);
 	const addNote = useAddFormResponseNoteMutation(props.workspaceId, props.formId, props.responseId ?? '');
 	const deleteNote = useDeleteFormResponseNoteMutation(props.workspaceId, props.formId, props.responseId ?? '');
 	const deleteResponse = useDeleteFormResponseMutation(props.workspaceId, props.formId);
@@ -167,7 +167,7 @@ export function FormResponseDetail(props: FormResponseDetailProps) {
 									onChange={(value) => updateResponse.mutate({ assignee_id: value })}
 									options={[
 										{ label: t('Unassigned'), value: '' },
-										...(workspaceUsers?.data.docs ?? []).map((user) => ({ label: `${user.name} (${user.email})`, value: user.id })),
+										...(workspaceMembers?.data ?? []).map((user) => ({ label: `${user.name} (${user.email})`, value: user.id })),
 									]}
 								/>
 							</section>

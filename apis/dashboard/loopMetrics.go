@@ -11,7 +11,6 @@ const shareViewedWindow = 24 * time.Hour
 
 func buildLoopHealth(
 	forms []repository.ListWorkspaceFormTimesRow,
-	views []repository.FirstFormEvent,
 	responses []repository.FirstFormEvent,
 	triage repository.FormResponseTriageStats,
 ) LoopHealthResponse {
@@ -21,10 +20,6 @@ func buildLoopHealth(
 		ResponsesActedOn: triage.Triaged,
 	}
 
-	firstView := make(map[string]time.Time, len(views))
-	for _, view := range views {
-		firstView[view.FormID] = view.FirstAt
-	}
 	firstResponse := make(map[string]time.Time, len(responses))
 	for _, response := range responses {
 		firstResponse[response.FormID] = response.FirstAt
@@ -34,7 +29,8 @@ func buildLoopHealth(
 	var respondedForms int
 	for _, form := range forms {
 		createdAt := form.CreatedAt.Time
-		if viewedAt, ok := firstView[form.ID.String()]; ok && !viewedAt.After(createdAt.Add(shareViewedWindow)) {
+		// first_viewed_at is the lasting record; viewer documents may expire
+		if form.FirstViewedAt.Valid && !form.FirstViewedAt.Time.After(createdAt.Add(shareViewedWindow)) {
 			loop.FormsViewedWithin24h++
 		}
 		if respondedAt, ok := firstResponse[form.ID.String()]; ok {

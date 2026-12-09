@@ -186,6 +186,14 @@ test.describe('form responses and analytics', () => {
 			await expect(page.getByText(`New response to E2E Fill ${suffix}`).first()).toBeVisible();
 			await expect(page.getByText('Notification settings')).toBeVisible();
 
+			// the notification deep-links to the response that caused it
+			await page.getByRole('link', { name: `New response to E2E Fill ${suffix}` }).first().click();
+			await expect(page).toHaveURL(new RegExp(`/forms/${formId}/responses\\?response=`));
+			const deepLinked = page.getByRole('dialog');
+			await expect(deepLinked.getByRole('heading', { name: 'Response details' })).toBeVisible();
+			await expect(deepLinked.getByText(`E2E Filled ${suffix}`)).toBeVisible();
+			await deepLinked.getByRole('button', { name: 'Close' }).click();
+
 			// the toggler field makes the analytics page chart the response
 			await page.goto(`/app/${fixtures.workspace.id}/forms/${formId}/analytics`);
 			await expect(page.getByRole('heading', { name: /Form Analytics/ })).toBeVisible();

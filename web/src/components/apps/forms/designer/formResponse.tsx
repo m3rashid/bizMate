@@ -11,14 +11,14 @@ import { SimpleTable } from '@/components/lib/simpleTable';
 import { SingleSelectInput } from '@/components/lib/singleSelectInput';
 import { usePermission } from '@/hooks/permission';
 import { PERMISSION_READ } from '@/utils/constants';
-import { useGetWorkspaceUsersQuery } from '@/api/workspaces/client';
+import { useGetWorkspaceMembersQuery } from '@/api/workspaces/client';
 import ChartBarIcon from '@heroicons/react/24/outline/ChartBarIcon';
 import Link from 'next/link';
-import { FormEvent, useState } from 'react';
+import { FormEvent, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FormResponseDetail } from './formResponseDetail';
 
-type FormResponseTableProps = { workspaceId: string; formId: string };
+type FormResponseTableProps = { workspaceId: string; formId: string; initialResponseId?: string };
 export function FormResponsesTable(props: FormResponseTableProps) {
 	const { t } = useTranslation();
 	const { hasPermission } = usePermission();
@@ -29,11 +29,20 @@ export function FormResponsesTable(props: FormResponseTableProps) {
 	const [to, setTo] = useState('');
 	const [status, setStatus] = useState('');
 	const [assignee, setAssignee] = useState('');
-	const [selectedResponseId, setSelectedResponseId] = useState<string | null>(null);
-	const [detailOpen, setDetailOpen] = useState(false);
+	// a notification deep links straight to its response
+	const [selectedResponseId, setSelectedResponseId] = useState<string | null>(props.initialResponseId ?? null);
+	const [detailOpen, setDetailOpen] = useState(!!props.initialResponseId);
+
+	// same-route navigation keeps the component mounted, so a deep link must
+	// re-open the detail when the response param changes
+	useEffect(() => {
+		if (!props.initialResponseId) return;
+		setSelectedResponseId(props.initialResponseId);
+		setDetailOpen(true);
+	}, [props.initialResponseId]);
 
 	const { data: formRes } = useGetSingleFormById(props.workspaceId, props.formId);
-	const { data: workspaceUsers } = useGetWorkspaceUsersQuery(props.workspaceId);
+	const { data: workspaceMembers } = useGetWorkspaceMembersQuery(props.workspaceId);
 	const { data: formResponses, isPending: isFormResponseFetchPending } = useGetFormResponseQuery(
 		props.workspaceId,
 		props.formId,
@@ -126,7 +135,7 @@ export function FormResponsesTable(props: FormResponseTableProps) {
 					options={[
 						{ label: t('Anyone'), value: '' },
 						{ label: t('Unassigned'), value: 'unassigned' },
-						...(workspaceUsers?.data.docs ?? []).map((user) => ({ label: user.name, value: user.id })),
+						...(workspaceMembers?.data ?? []).map((user) => ({ label: user.name, value: user.id })),
 					]}
 				/>
 			</form>

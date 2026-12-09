@@ -11,4 +11,4 @@ select
 	(select count(*) from forms where forms.workspace_id = $1 and forms.deleted = false) as forms;
 
 -- name: ListWorkspaceFormTimes :many
-select id, created_at from forms where workspace_id = $1 and deleted = false;
+select id, created_at, first_viewed_at from forms where workspace_id = $1 and deleted = false;

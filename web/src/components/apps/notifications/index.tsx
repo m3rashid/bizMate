@@ -1,6 +1,7 @@
 'use client';
 
 import {
+	NotificationPreference,
 	notificationCategories,
 	useGetNotificationPreferencesQuery,
 	useGetNotificationsQuery,
@@ -15,7 +16,7 @@ import { Pagination } from '@/components/lib/pagination';
 import { cn } from '@/utils/helpers';
 import { format } from 'date-fns';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 
 export function NotificationsCenter(props: { workspaceId: string }) {
@@ -28,6 +29,18 @@ export function NotificationsCenter(props: { workspaceId: string }) {
 	const markRead = useMarkNotificationReadMutation(props.workspaceId);
 	const markAllRead = useMarkAllNotificationsReadMutation(props.workspaceId);
 	const updatePreference = useUpdateNotificationPreferenceMutation(props.workspaceId);
+
+	// edits apply to a local copy first: two quick toggles must not each send
+	// the other switch's stale value from the last fetched row
+	const [localPreferences, setLocalPreferences] = useState<NotificationPreference[]>([]);
+	useEffect(() => {
+		if (preferences?.data) setLocalPreferences(preferences.data);
+	}, [preferences?.data]);
+
+	function savePreference(next: NotificationPreference) {
+		setLocalPreferences((current) => current.map((item) => (item.category === next.category ? next : item)));
+		updatePreference.mutate(next);
+	}
 
 	const docs = data?.data.docs ?? [];
 
@@ -105,7 +118,7 @@ export function NotificationsCenter(props: { workspaceId: string }) {
 
 			<Card title={t('Notification settings')} description={t('Choose what reaches you and how')}>
 				<div className='flex flex-col divide-y divide-borderColor'>
-					{(preferences?.data ?? []).map((preference) => (
+					{localPreferences.map((preference) => (
 						<div key={preference.category} className='flex flex-wrap items-center justify-between gap-3 py-3'>
 							<span className='text-sm font-medium'>
 								{t(notificationCategories.find((option) => option.value === preference.category)?.label ?? preference.category)}
@@ -115,7 +128,7 @@ export function NotificationsCenter(props: { workspaceId: string }) {
 									<input
 										type='checkbox'
 										checked={preference.in_app}
-										onChange={(e) => updatePreference.mutate({ ...preference, in_app: e.target.checked })}
+										onChange={(e) => savePreference({ ...preference, in_app: e.target.checked })}
 										className='h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary'
 									/>
 									{t('In-app')}
@@ -124,7 +137,7 @@ export function NotificationsCenter(props: { workspaceId: string }) {
 									<input
 										type='checkbox'
 										checked={preference.email}
-										onChange={(e) => updatePreference.mutate({ ...preference, email: e.target.checked })}
+										onChange={(e) => savePreference({ ...preference, email: e.target.checked })}
 										className='h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary'
 									/>
 									{t('Email')}

@@ -3,21 +3,20 @@
 import { queryKeys } from '../queryKeys';
 import { apiClient, getApiErrorMessage } from '@/api/config';
 import { getQueryClient } from '@/api/provider';
-import { ApiResponse, PaginationResponse, User, Workspace, WorkspaceInvite } from '@/utils/types';
+import { ApiResponse, Workspace, WorkspaceInvite } from '@/utils/types';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { RefObject } from 'react';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
 
-export function useGetWorkspaceUsersQuery(workspaceId: string) {
+export type WorkspaceMember = { id: string; name: string; email: string };
+
+// Member lookup for pickers: only requires workspace membership, unlike the
+// paginated users list which needs user-management permission.
+export function useGetWorkspaceMembersQuery(workspaceId: string) {
 	return useQuery({
-		queryKey: [queryKeys.users, workspaceId],
-		queryFn: () => apiClient<ApiResponse<PaginationResponse<User>>>(`/auth/${workspaceId}/users/all?page=1&limit=100`),
-		// the endpoint joins roles, so a member with several roles repeats: one option per user
-		select: (res) => ({
-			...res,
-			data: { ...res.data, docs: [...new Map(res.data.docs.map((user) => [user.id, user])).values()] },
-		}),
+		queryKey: [queryKeys.users, workspaceId, 'members'],
+		queryFn: () => apiClient<ApiResponse<WorkspaceMember[]>>(`/auth/${workspaceId}/members`),
 	});
 }
 

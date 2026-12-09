@@ -304,5 +304,6 @@
   "Nothing to update": "अपडेट करने के लिए कुछ नहीं",
   "Assignee is not a member of this workspace": "नियुक्त व्यक्ति इस कार्यक्षेत्र का सदस्य नहीं है",
   "Form response updated successfully": "फ़ॉर्म उत्तर सफलतापूर्वक अपडेट किया गया",
-  "Status": "स्थिति"
+  "Status": "स्थिति",
+  "Workspace members fetched successfully": "कार्यक्षेत्र सदस्य सफलतापूर्वक प्राप्त किए गए"
 }

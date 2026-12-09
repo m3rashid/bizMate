@@ -69,6 +69,7 @@ type Form struct {
 	SendResponseEmail       *bool              `json:"send_response_email"`
 	AllowAnonymousResponses *bool              `json:"allow_anonymous_responses"`
 	AllowMultipleResponses  *bool              `json:"allow_multiple_responses"`
+	FirstViewedAt           pgtype.Timestamptz `json:"first_viewed_at"`
 }
 
 type Notification struct {

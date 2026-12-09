@@ -46,11 +46,9 @@ func CreateMongoCollectionIndices(ctx context.Context, db *mongo.Database) error
 			Options: options.Index().SetName("form_viewer_unique").SetUnique(true),
 		},
 		{
-			Keys:    bson.D{{Key: "workspace_id", Value: 1}, {Key: "form_id", Value: 1}, {Key: "first_viewed_at", Value: 1}},
-			Options: options.Index().SetName("form_workspace_first_viewed"),
-		},
-		{
-			// retention: shortcut fixed 180-day window, no per-workspace control yet
+			// retention: shortcut fixed 180-day window, no per-workspace control yet.
+			// The lasting first view lives on forms.first_viewed_at, so expiring
+			// viewer documents never change the loop metric.
 			Keys:    bson.D{{Key: "last_viewed_at", Value: 1}},
 			Options: options.Index().SetName("form_view_ttl").SetExpireAfterSeconds(int32((180 * 24 * time.Hour).Seconds())),
 		},

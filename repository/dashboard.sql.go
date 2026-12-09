@@ -73,12 +73,13 @@ func (q *Queries) GetWorkspaceOnboardingCounts(ctx context.Context, workspaceID 
 }
 
 const listWorkspaceFormTimes = `-- name: ListWorkspaceFormTimes :many
-select id, created_at from forms where workspace_id = $1 and deleted = false
+select id, created_at, first_viewed_at from forms where workspace_id = $1 and deleted = false
 `
 
 type ListWorkspaceFormTimesRow struct {
-	ID        uuid.UUID          `json:"id"`
-	CreatedAt pgtype.Timestamptz `json:"created_at"`
+	ID            uuid.UUID          `json:"id"`
+	CreatedAt     pgtype.Timestamptz `json:"created_at"`
+	FirstViewedAt pgtype.Timestamptz `json:"first_viewed_at"`
 }
 
 func (q *Queries) ListWorkspaceFormTimes(ctx context.Context, workspaceID uuid.UUID) ([]ListWorkspaceFormTimesRow, error) {
@@ -90,7 +91,7 @@ func (q *Queries) ListWorkspaceFormTimes(ctx context.Context, workspaceID uuid.U
 	var items []ListWorkspaceFormTimesRow
 	for rows.Next() {
 		var i ListWorkspaceFormTimesRow
-		if err := rows.Scan(&i.ID, &i.CreatedAt); err != nil {
+		if err := rows.Scan(&i.ID, &i.CreatedAt, &i.FirstViewedAt); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

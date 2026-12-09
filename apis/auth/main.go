@@ -123,4 +123,12 @@ func Setup(initialRoute string, app *fiber.App) {
 		permissions.CheckPermissionMiddleware(repository.UserObjectType, repository.PermissionLevelRead),
 		paginateWorkspaceUsers,
 	)
+
+	// lightweight member lookup for pickers (assignee, recipients): any member
+	// can see names, without the user-management permission the list requires
+	app.Get(
+		initialRoute+"/:workspaceId/members",
+		utils.CheckAuthMiddlewareWithWorkspace,
+		listWorkspaceMembers,
+	)
 }

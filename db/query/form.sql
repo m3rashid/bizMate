@@ -56,3 +56,7 @@ update forms set deleted = true where id = $1 and workspace_id = $2;
 
 -- name: DeleteWorkspaceForms :exec
 update forms set deleted = true, active = false where workspace_id = $1 and deleted = false;
+
+-- name: RecordFormFirstView :exec
+update forms set first_viewed_at = CURRENT_TIMESTAMP
+where id = $1 and workspace_id = $2 and first_viewed_at is null;

@@ -23,13 +23,15 @@ export const FormFillup = (props: FormFillupProps) => {
 	const { data: formRes, isLoading } = useGetSingleFormById(props.workspaceId, props.formId);
 	const { mutate, isSuccess: formResponseSubmitted } = useSubmitFormResponseMutation(props.workspaceId, props.formId, formRef);
 
-	// one view per page load feeds the loop metrics; a failure never blocks the form
+	// one view per page load, only once the form actually renders (the same
+	// checks as below); a failure never blocks the form
+	const canDisplayForm = !!formRes?.data && !!formRes.data.active && (props.loggedIn || !!formRes.data.allow_anonymous_responses);
 	const recordedView = useRef(false);
 	useEffect(() => {
-		if (recordedView.current) return;
+		if (recordedView.current || !canDisplayForm) return;
 		recordedView.current = true;
 		apiClient(`/${props.workspaceId}/forms/${props.formId}/viewed`, { method: 'POST' }).catch(() => {});
-	}, [props.workspaceId, props.formId]);
+	}, [canDisplayForm, props.workspaceId, props.formId]);
 
 	function handleSubmit(e: FormEvent<HTMLFormElement>) {
 		e.preventDefault();

@@ -6,13 +6,13 @@ import (
 	"bizMate/repository"
 	"bizMate/utils"
 	"errors"
-	"fmt"
 	"strings"
 	"time"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"go.mongodb.org/mongo-driver/bson/primitive"
 	"go.mongodb.org/mongo-driver/mongo"
 )
 
@@ -171,7 +171,8 @@ func submitFormResponse(ctx *fiber.Ctx) error {
 	go invalidateFormAnalyticsCache(form.ID)
 
 	// notify the owner in-app and queue the digest email; never blocks the save
-	notifications.NotifyFormResponse(ctx.Context(), queries, form, fmt.Sprint(createResponseRes.InsertedID))
+	responseID, _ := createResponseRes.InsertedID.(primitive.ObjectID)
+	notifications.NotifyFormResponse(ctx.Context(), queries, form, responseID.Hex())
 
 	go utils.LogInfo(
 		create_form_response,
@@ -437,6 +438,9 @@ func deleteFormResponse(ctx *fiber.Ctx) error {
 	if !deleted {
 		return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Unknown response"))
 	}
+
+	// the analytics cache would otherwise serve the deleted answer for up to an hour
+	go invalidateFormAnalyticsCache(ref.FormID)
 
 	return ctx.Status(fiber.StatusOK).JSON(
 		utils.SendResponse(ref.ResponseID.Hex(), i18n.ToLocalString(ctx, "Form response deleted successfully")),
