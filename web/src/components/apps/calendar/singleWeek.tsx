@@ -2,7 +2,7 @@
 
 import { useGetCalendarEventsQuery } from '@/api/calendar/clients';
 import { useCalendar } from '@/hooks/calendar';
-import { cn } from '@/utils/helpers';
+import { activateOnKey, cn } from '@/utils/helpers';
 import { addDays, eachDayOfInterval, format, isSameDay, startOfWeek } from 'date-fns';
 import { useParams } from 'next/navigation';
 import { MouseEvent } from 'react';
@@ -56,6 +56,10 @@ export function SingleWeekCalendar(props: SingleWeekCalendarProps) {
 	const weekStart = startOfWeek(getActiveDate());
 	const daysInWeek = eachDayOfInterval({ start: weekStart, end: addDays(weekStart, 6) });
 
+	function openAddEvent(hour: number, day: Date) {
+		setCalendar((prev) => ({ ...prev, day: day.getDate(), hour: hour, minute: 0, addEditModalOpen: true }));
+	}
+
 	function handleClick(e: MouseEvent<HTMLDivElement>, hour: number) {
 		e.stopPropagation();
 		const target = e.target as HTMLDivElement;
@@ -63,8 +67,7 @@ export function SingleWeekCalendar(props: SingleWeekCalendarProps) {
 		const clickX = e.clientX - bounds.left;
 
 		const dayOfWeek = Math.floor(clickX / (bounds.width / 7));
-		const day = daysInWeek[dayOfWeek].getDate();
-		setCalendar((prev) => ({ ...prev, day: day, hour: hour, minute: 0, addEditModalOpen: true }));
+		openAddEvent(hour, daysInWeek[dayOfWeek]);
 	}
 
 	return (
@@ -72,10 +75,13 @@ export function SingleWeekCalendar(props: SingleWeekCalendarProps) {
 			{daysInWeek.map((day) => {
 				return (
 					<div key={day.toString()} className='col-span-1 flex flex-col items-center justify-center gap-1 pb-2 text-center'>
-						<h3 className='font-semibold' onClick={() => changeCalendarDay(day.getDate())}>
+						<button type='button' className='font-semibold' onClick={() => changeCalendarDay(day.getDate())}>
 							{format(day, 'EEE')}
-						</h3>
+						</button>
 						<div
+							role='button'
+							tabIndex={0}
+							onKeyDown={activateOnKey(() => changeCalendarDay(day.getDate()))}
 							onClick={() => changeCalendarDay(day.getDate())}
 							className={cn(
 								'flex h-8 w-8 cursor-pointer items-center justify-center rounded-full ring-1',
@@ -91,6 +97,9 @@ export function SingleWeekCalendar(props: SingleWeekCalendarProps) {
 			{[...Array(24)].map((_, hour) => (
 				<div
 					key={hour}
+					role='button'
+					tabIndex={0}
+					onKeyDown={activateOnKey(() => openAddEvent(hour, getActiveDate()))}
 					onClick={(e) => handleClick(e, hour)}
 					className='col-span-7 row-span-1 -ml-14 box-border border-t px-2 py-2.5 text-xs text-disabled'
 				>
@@ -101,6 +110,9 @@ export function SingleWeekCalendar(props: SingleWeekCalendarProps) {
 			{events.map((event) => (
 				<div
 					key={`${event.id}-${event.start.toISOString()}`}
+					role='button'
+					tabIndex={0}
+					onKeyDown={activateOnKey(() => setEditEvent(rawEvents.find((ev) => ev.id === event.id)!))}
 					onClick={(e) => {
 						e.stopPropagation();
 						setEditEvent(rawEvents.find((ev) => ev.id === event.id)!);

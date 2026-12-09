@@ -2,7 +2,7 @@
 
 import { useGetCalendarEventsQuery } from '@/api/calendar/clients';
 import { useCalendar } from '@/hooks/calendar';
-import { cn } from '@/utils/helpers';
+import { activateOnKey, cn } from '@/utils/helpers';
 import { addWeeks, eachDayOfInterval, endOfMonth, endOfWeek, format, isSameDay, isSameMonth, startOfMonth, startOfWeek } from 'date-fns';
 import { MouseEvent } from 'react';
 import { useParams } from 'next/navigation';
@@ -51,6 +51,10 @@ export function SingleMonthCalendar(props: SingleMonthCalendarProps) {
 				return (
 					<div
 						key={day.toString()}
+						role='button'
+						tabIndex={0}
+						aria-label={format(day, 'PPP')}
+						onKeyDown={activateOnKey(() => handleClick({ stopPropagation: () => {} } as MouseEvent<HTMLDivElement>, day))}
 						onClick={(e) => handleClick(e, day)}
 						className={cn(
 							'h-48 cursor-pointer select-none overflow-hidden rounded-md border-b border-r border-disabledLight',
@@ -63,11 +67,14 @@ export function SingleMonthCalendar(props: SingleMonthCalendarProps) {
 							{dayEvents.map((event) => (
 								<div
 									key={`${event.id}-${event.start_time}`}
+									role='button'
+									tabIndex={0}
+									onKeyDown={activateOnKey(() => setEditEvent(event))}
 									onClick={(e) => {
 										e.stopPropagation();
 										setEditEvent(event);
 									}}
-									className='cursor-pointer truncate rounded bg-blue-400 px-2 py-1 text-xs text-white'
+									className='cursor-pointer truncate rounded bg-blue-400 px-2 py-1 text-xs text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary'
 									title={event.name}
 								>
 									{event.name}

@@ -1,7 +1,7 @@
 import { registerUser } from './accounts';
 import { authFile, expect, test, uniqueSuffix } from './fixtures';
 import { tokenFromMailbox } from './mailbox';
-import type { Page } from '@playwright/test';
+import { request as playwrightRequest, type Page } from '@playwright/test';
 
 async function hasSessionCookie(page: Page): Promise<boolean> {
 	return (await page.context().cookies()).some((cookie) => cookie.name === 'token');
@@ -89,13 +89,17 @@ test.describe('login', () => {
 });
 
 test.describe('logout', () => {
-	test.use({ storageState: authFile('owner') });
+	// Deliberately not the shared storageState: logout revokes the session row,
+	// and every test reusing that token would be logged out too.
+	test('@core logging out clears the session', async ({ page, fixtures, baseURL }) => {
+		const api = await playwrightRequest.newContext({ baseURL, ignoreHTTPSErrors: true });
+		const login = await api.post('/api/auth/login', {
+			data: { email: fixtures.users.owner.email, password: fixtures.users.owner.password },
+		});
+		expect(login.ok()).toBeTruthy();
+		await page.context().addCookies((await api.storageState()).cookies);
+		await api.dispose();
 
-	// NOTE: the header logout calls the API (which expires the cookie) and then
-	// a server action for the redirect. With the cookie already gone the action
-	// POST is bounced by the middleware, so the client shows "Failed to logout".
-	// This spec pins the behavior that matters: the session is really cleared.
-	test('@core logging out clears the session', async ({ page, fixtures }) => {
 		await page.goto(`/app/${fixtures.workspace.id}`);
 		await page.getByRole('button', { name: 'Actions' }).click();
 		await page.getByRole('button', { name: 'Logout' }).click();

@@ -5,6 +5,7 @@ import { CardList } from '@/components/lib/cardList';
 import { Chip } from '@/components/lib/chip';
 import { UnAuthorizedPage } from '@/components/lib/notFound';
 import { Tooltip } from '@/components/lib/tooltip';
+import { IconButton } from '@/components/lib/iconButton';
 import { usePermission } from '@/hooks/permission';
 import { PERMISSION_READ, permissionLevelNumberToStringMap } from '@/utils/constants';
 import { Role } from '@/utils/types';
@@ -30,7 +31,7 @@ function RoleCard({ workspaceId, ...role }: Role & { workspaceId: string; onEdit
 			</div>
 			<div className='absolute right-1 top-1'>
 				<Tooltip label={t('Edit role')} position='left'>
-					<PencilSquareIcon className='h-8 w-8 rounded-md p-1.5 text-disabled hover:bg-primaryLight' onClick={role.onEdit} />
+					<IconButton label={t('Edit role')} onClick={role.onEdit} icon={<PencilSquareIcon className='h-8 w-8 p-1.5' />} />
 				</Tooltip>
 			</div>
 		</div>

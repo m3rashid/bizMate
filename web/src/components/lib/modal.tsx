@@ -2,6 +2,8 @@ import { cn } from '@/utils/helpers';
 import { Dialog, DialogPanel, DialogTitle, Transition, TransitionChild } from '@headlessui/react';
 import XMarkIcon from '@heroicons/react/20/solid/XMarkIcon';
 import { Fragment, PropsWithChildren, ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import { IconButton } from '@/components/lib/iconButton';
 
 export type ModalProps = PropsWithChildren & {
 	open: boolean;
@@ -12,6 +14,7 @@ export type ModalProps = PropsWithChildren & {
 };
 
 export function Modal(props: ModalProps) {
+	const { t } = useTranslation();
 	return (
 		<Transition show={props.open} as={Fragment}>
 			<Dialog onClose={props.setOpen} className='relative z-10'>
@@ -49,7 +52,7 @@ export function Modal(props: ModalProps) {
 										<DialogTitle as='h3' className={cn('text-base font-semibold leading-6 text-gray-900', props.titleClassName)}>
 											{props.title}
 										</DialogTitle>
-										<XMarkIcon className='h-6 w-6 cursor-pointer hover:text-gray-600' onClick={() => props.setOpen(false)} />
+										<IconButton label={t('Close')} onClick={() => props.setOpen(false)} icon={<XMarkIcon className='h-6 w-6' />} />
 									</div>
 								) : null}
 								{props.children}

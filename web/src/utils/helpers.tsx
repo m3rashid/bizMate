@@ -110,3 +110,13 @@ export function createDefaultMeta(_title: string, _description?: string): Metada
 		robots: 'index, follow',
 	};
 }
+
+// activateOnKey makes a clickable element operable with Enter and Space.
+export function activateOnKey(onActivate: () => void) {
+	return (e: React.KeyboardEvent<HTMLElement>) => {
+		if (e.key === 'Enter' || e.key === ' ') {
+			e.preventDefault();
+			onActivate();
+		}
+	};
+}

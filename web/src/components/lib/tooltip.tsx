@@ -23,15 +23,30 @@ export function Tooltip(props: TooltipProps) {
 		};
 	}
 
+	// focus/blur bubble from the trigger, so keyboard users get the same hint
+	// mouse users do without adding another tab stop.
 	return (
-		<div onMouseEnter={() => setShow(true)} onMouseLeave={() => setShow(false)} onClick={() => setShow(false)}>
+		<div
+			onMouseEnter={() => setShow(true)}
+			onMouseLeave={() => setShow(false)}
+			onFocus={() => setShow(true)}
+			onBlur={() => setShow(false)}
+			onClick={() => setShow(false)}
+			onKeyDown={(e) => {
+				if (e.key === 'Escape') setShow(false);
+			}}
+		>
 			<div ref={domRef} className='cursor-pointer'>
 				{props.children}
 			</div>
 
 			{createPortal(
 				show ? (
-					<div style={getTooltipStyles()} className='absolute z-30 rounded-md border border-gray-200 bg-white px-2 py-1 text-sm shadow-md'>
+					<div
+						role='tooltip'
+						style={getTooltipStyles()}
+						className='absolute z-30 rounded-md border border-gray-200 bg-white px-2 py-1 text-sm shadow-md'
+					>
 						{props.label}
 					</div>
 				) : null,

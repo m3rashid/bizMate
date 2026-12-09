@@ -4,6 +4,7 @@ import { useDeleteFormMutation } from '@/api/forms/client';
 import { AlertDialog } from '@/components/lib/alertDialog';
 import { Chip } from '@/components/lib/chip';
 import { Tooltip } from '@/components/lib/tooltip';
+import { IconButton } from '@/components/lib/iconButton';
 import { cn } from '@/utils/helpers';
 import { Form } from '@/utils/types';
 import EyeIcon from '@heroicons/react/20/solid/EyeIcon';
@@ -54,12 +55,16 @@ export function FormCard(props: Form & { onEdit: () => void; workspaceId: string
 
 			<div className='absolute right-1 top-1'>
 				<Tooltip label={t('Edit Form')} position='left'>
-					<PencilSquareIcon onClick={props.onEdit} className='h-8 w-8 rounded-md p-1.5 text-disabled hover:bg-primaryLight' />
+					<IconButton label={t('Edit Form')} onClick={props.onEdit} icon={<PencilSquareIcon className='h-8 w-8 p-1.5' />} />
 				</Tooltip>
 
 				<Tooltip label={t('Delete Form')} position='left'>
 					<AlertDialog title={t('Are you sure?')} confirmAction={deleteForm} description={t('Are you sure you want to delete this form?')}>
-						<TrashIcon className='h-8 w-8 rounded-md p-1.5 text-disabled hover:bg-dangerLight' />
+						<IconButton
+							label={t('Delete Form')}
+							className='hover:bg-dangerLight hover:text-danger'
+							icon={<TrashIcon className='h-8 w-8 p-1.5' />}
+						/>
 					</AlertDialog>
 				</Tooltip>
 			</div>
