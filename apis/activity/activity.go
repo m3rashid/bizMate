@@ -199,12 +199,12 @@ func exportWorkspaceActivity(ctx *fiber.Ctx) error {
 	for _, log := range logs {
 		data, _ := json.Marshal(log.Data)
 		_ = writer.Write([]string{
-			log.Time.Format(time.RFC3339),
-			log.UserEmail,
-			logLevelName(log.LogLevel),
-			log.ObjectType,
-			log.Code,
-			string(data),
+			utils.SafeCsvCell(log.Time.Format(time.RFC3339)),
+			utils.SafeCsvCell(log.UserEmail),
+			utils.SafeCsvCell(logLevelName(log.LogLevel)),
+			utils.SafeCsvCell(log.ObjectType),
+			utils.SafeCsvCell(log.Code),
+			utils.SafeCsvCell(string(data)),
 		})
 	}
 	writer.Flush()
