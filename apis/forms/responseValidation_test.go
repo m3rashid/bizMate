@@ -304,3 +304,36 @@ func TestValidateFormResponsesSkipsUnvisitedPages(t *testing.T) {
 		t.Fatalf("a visited page must require its fields, got %v", errs)
 	}
 }
+
+func TestPruneUnreachableResponses(t *testing.T) {
+	formBody := repository.FormBody{
+		{ID: "p1", Name: repository.Input, Props: map[string]interface{}{"name": "kind"}},
+		{ID: "b1", Name: repository.PageBreak, Props: map[string]interface{}{"jumpIfField": "kind", "jumpIfValue": "business", "jumpToPage": float64(3)}},
+		{ID: "p2", Name: repository.Input, Props: map[string]interface{}{"name": "personal"}},
+		{ID: "b2", Name: repository.PageBreak, Props: map[string]interface{}{}},
+		{ID: "p3", Name: repository.Input, Props: map[string]interface{}{"name": "company"}},
+	}
+
+	responses := map[string]interface{}{"kind": "business", "personal": map[string]interface{}{"junk": "x"}, "company": "Acme"}
+	pruneUnreachableResponses(formBody, responses)
+	if _, ok := responses["personal"]; ok {
+		t.Fatal("answers to a skipped page must be dropped before storing")
+	}
+	if responses["company"] != "Acme" || responses["kind"] != "business" {
+		t.Fatalf("reachable answers must stay: %v", responses)
+	}
+}
+
+func TestReachableFieldsClampsOutOfRangeJump(t *testing.T) {
+	formBody := repository.FormBody{
+		{ID: "p1", Name: repository.Input, Props: map[string]interface{}{"name": "kind"}},
+		{ID: "b1", Name: repository.PageBreak, Props: map[string]interface{}{"jumpIfField": "kind", "jumpIfValue": "x", "jumpToPage": float64(99)}},
+		{ID: "p2", Name: repository.Input, Props: map[string]interface{}{"name": "middle"}},
+		{ID: "b2", Name: repository.PageBreak, Props: map[string]interface{}{}},
+		{ID: "p3", Name: repository.Input, Props: map[string]interface{}{"name": "last"}},
+	}
+	reachable := reachableFieldNames(formBody, map[string]interface{}{"kind": "x"})
+	if reachable == nil || !reachable["last"] {
+		t.Fatalf("an out-of-range jump must land on the last page, got %v", reachable)
+	}
+}

@@ -235,9 +235,49 @@ func reachableFieldNames(formBody repository.FormBody, responses map[string]inte
 				}
 			}
 		}
-		page = target
+
+		// mirror the browser's page selection: clamp to a real page and skip
+		// pages without visible elements, so an outdated jump cannot hide the
+		// last page from validation
+		clamped := target
+		if clamped < page+1 {
+			clamped = page + 1
+		}
+		if clamped > len(pages)-1 {
+			clamped = len(pages) - 1
+		}
+		next := page
+		for index := clamped; index < len(pages); index++ {
+			if len(pages[index].elements) > 0 {
+				next = index
+				break
+			}
+		}
+		if next == page {
+			for index := clamped - 1; index > page; index-- {
+				if len(pages[index].elements) > 0 {
+					next = index
+					break
+				}
+			}
+		}
+		page = next
 	}
 	return reachable
+}
+
+// pruneUnreachableResponses drops answers to pages the branch skipped, so
+// values that never passed validation are not stored.
+func pruneUnreachableResponses(formBody repository.FormBody, responses map[string]interface{}) {
+	reachable := reachableFieldNames(formBody, responses)
+	if reachable == nil {
+		return
+	}
+	for name := range responses {
+		if !reachable[name] {
+			delete(responses, name)
+		}
+	}
 }
 
 // validateFormResponses checks a submission against the form definition:

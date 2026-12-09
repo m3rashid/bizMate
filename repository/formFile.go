@@ -98,6 +98,8 @@ func ExtendFormFilesExpiry(ctx context.Context, db *mongo.Database, workspaceID 
 	_, err := db.Collection(FORM_FILES_COLLECTION_NAME).UpdateMany(ctx, bson.D{
 		{Key: "workspace_id", Value: workspaceID.String()},
 		{Key: "_id", Value: bson.D{{Key: "$in", Value: ids}}},
+		// a file already saved with a response must never expire
+		{Key: "response_id", Value: bson.D{{Key: "$exists", Value: false}}},
 	}, bson.D{{Key: "$set", Value: bson.D{{Key: "expires_at", Value: expiresAt}}}})
 	return err
 }

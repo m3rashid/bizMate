@@ -346,7 +346,7 @@ func collectElementNames(els []FormElementType, names map[string]bool) {
 
 // validateLogicReferences rejects conditions that point at a field the form
 // does not contain: they would silently never match.
-func (el FormElementType) validateLogicReferences(lang string, names map[string]bool) []string {
+func (el FormElementType) validateLogicReferences(lang string, names map[string]bool, pageCount int) []string {
 	errorArr := []string{}
 	for _, key := range []string{"showIfField", "requiredIfField", "jumpIfField"} {
 		field, ok := el.Props[key].(string)
@@ -358,13 +358,32 @@ func (el FormElementType) validateLogicReferences(lang string, names map[string]
 				map[string]interface{}{"Condition": key, "Field": field}))
 		}
 	}
-	if target, ok := el.Props["jumpToPage"].(float64); ok && target < 1 {
-		errorArr = append(errorArr, i18n.ToLocalStringInLang(lang, "jumpToPage must be a page number starting at 1", nil))
+	if target, ok := el.Props["jumpToPage"].(float64); ok {
+		if target < 1 {
+			errorArr = append(errorArr, i18n.ToLocalStringInLang(lang, "jumpToPage must be a page number starting at 1", nil))
+		} else if int(target) > pageCount {
+			errorArr = append(errorArr, i18n.ToLocalStringInLang(lang, "jumpToPage must point at an existing page", nil))
+		}
 	}
 	for _, formElement := range el.Children {
-		errorArr = append(errorArr, formElement.validateLogicReferences(lang, names)...)
+		errorArr = append(errorArr, formElement.validateLogicReferences(lang, names, pageCount)...)
 	}
 	return errorArr
+}
+
+func countPages(els []FormElementType) int {
+	pages := 1
+	var walk func([]FormElementType)
+	walk = func(items []FormElementType) {
+		for _, el := range items {
+			if el.Name == PageBreak {
+				pages++
+			}
+			walk(el.Children)
+		}
+	}
+	walk(els)
+	return pages
 }
 
 func ValidateFormBodyMeta(lang string, els []FormElementType) [][]string {
@@ -372,10 +391,11 @@ func ValidateFormBodyMeta(lang string, els []FormElementType) [][]string {
 
 	names := map[string]bool{}
 	collectElementNames(els, names)
+	pageCount := countPages(els)
 
 	for _, elementInstance := range els {
 		validErr := elementInstance.validateFormElementInstance(lang)
-		validErr = append(validErr, elementInstance.validateLogicReferences(lang, names)...)
+		validErr = append(validErr, elementInstance.validateLogicReferences(lang, names, pageCount)...)
 		if len(validErr) > 0 {
 			validationErrors = append(validationErrors, validErr)
 		}

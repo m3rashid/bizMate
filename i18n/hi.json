@@ -346,5 +346,6 @@
   "Response fetched successfully": "उत्तर सफलतापूर्वक प्राप्त हुआ",
   "Response updated successfully": "उत्तर सफलतापूर्वक अपडेट हुआ",
   "AllowResponseUpdate": "उत्तरदाताओं को अपना उत्तर अपडेट करने दें",
-  "This form has reached its upload limit": "इस फ़ॉर्म की अपलोड सीमा पूरी हो गई है"
+  "This form has reached its upload limit": "इस फ़ॉर्म की अपलोड सीमा पूरी हो गई है",
+  "jumpToPage must point at an existing page": "jumpToPage को मौजूदा पेज की ओर इंगित करना चाहिए"
 }

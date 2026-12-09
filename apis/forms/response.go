@@ -101,6 +101,9 @@ func submitFormResponse(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, strings.Join(validationErrors, "; "))
 	}
 
+	// answers on a page the branch skipped are never stored: they saw no checks
+	pruneUnreachableResponses(form.FormBody, reqBody.Responses)
+
 	// a file answer must point at a file uploaded for this form: never another
 	// form's (or another response's) attachment
 	for _, name := range formFileFieldNames(form.FormBody) {
