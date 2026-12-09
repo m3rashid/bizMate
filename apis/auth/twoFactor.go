@@ -170,17 +170,19 @@ func verifyTwoFactor(ctx context.Context, queries *repository.Queries, user repo
 const twoFactorChallengePurpose = "2fa_login"
 
 type twoFactorChallengeClaims struct {
-	Purpose string `json:"purpose"`
-	UserID  string `json:"userId"`
-	Email   string `json:"email"`
+	Purpose      string `json:"purpose"`
+	UserID       string `json:"userId"`
+	Email        string `json:"email"`
+	TokenVersion int64  `json:"tokenVersion"`
 	jwt.RegisteredClaims
 }
 
 func generateTwoFactorChallenge(user repository.User) (string, error) {
 	claims := twoFactorChallengeClaims{
-		Purpose: twoFactorChallengePurpose,
-		UserID:  user.ID.String(),
-		Email:   user.Email,
+		Purpose:      twoFactorChallengePurpose,
+		UserID:       user.ID.String(),
+		Email:        user.Email,
+		TokenVersion: user.TokenVersion,
 		RegisteredClaims: jwt.RegisteredClaims{
 			ExpiresAt: jwt.NewNumericDate(time.Now().Add(5 * time.Minute)),
 			IssuedAt:  jwt.NewNumericDate(time.Now()),
@@ -190,17 +192,17 @@ func generateTwoFactorChallenge(user repository.User) (string, error) {
 	return token.SignedString([]byte(utils.Env.SessionSecret))
 }
 
-func parseTwoFactorChallenge(token string) (uuid.UUID, string, error) {
+func parseTwoFactorChallenge(token string) (uuid.UUID, string, int64, error) {
 	claims := &twoFactorChallengeClaims{}
 	parsed, err := jwt.ParseWithClaims(token, claims, func(token *jwt.Token) (interface{}, error) {
 		return []byte(utils.Env.SessionSecret), nil
 	})
 	if err != nil || !parsed.Valid || claims.Purpose != twoFactorChallengePurpose {
-		return uuid.Nil, "", fmt.Errorf("invalid two-factor challenge")
+		return uuid.Nil, "", 0, fmt.Errorf("invalid two-factor challenge")
 	}
 	userID, err := uuid.Parse(claims.UserID)
 	if err != nil || userID == uuid.Nil {
-		return uuid.Nil, "", fmt.Errorf("invalid two-factor challenge")
+		return uuid.Nil, "", 0, fmt.Errorf("invalid two-factor challenge")
 	}
-	return userID, claims.Email, nil
+	return userID, claims.Email, claims.TokenVersion, nil
 }

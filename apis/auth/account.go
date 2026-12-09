@@ -571,7 +571,7 @@ func twoFactorLogin(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
 
-	userID, email, err := parseTwoFactorChallenge(reqBody.Challenge)
+	userID, email, tokenVersion, err := parseTwoFactorChallenge(reqBody.Challenge)
 	if err != nil {
 		return fiber.NewError(fiber.StatusUnauthorized, i18n.ToLocalString(ctx, "Invalid or expired login challenge"))
 	}
@@ -593,6 +593,11 @@ func twoFactorLogin(ctx *fiber.Ctx) error {
 	}
 	if !user.TwoFactorEnabled {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Two-factor authentication is not enabled"))
+	}
+	// a challenge issued before an email or password change must not finish a
+	// login with the account's new state
+	if user.TokenVersion != tokenVersion || normalizeEmail(user.Email) != normalizeEmail(email) || !user.EmailVerified {
+		return fiber.NewError(fiber.StatusUnauthorized, i18n.ToLocalString(ctx, "Invalid or expired login challenge"))
 	}
 
 	if !verifyTwoFactor(ctx.Context(), queries, user, reqBody.Code) {
