@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next';
 export type AuthRootProps = {
 	type: CredentialsAuthFormProps['type'];
 	next?: string;
+	twoFactorChallenge?: string;
 };
 
 export function AuthRoot(props: AuthRootProps) {
@@ -23,7 +24,7 @@ export function AuthRoot(props: AuthRootProps) {
 					{props.type === 'login' ? t('Login to Continue') : t('Register to get Started')}
 				</h2>
 
-				<CredentialsAuthForm type={props.type} next={nextPath} />
+				<CredentialsAuthForm type={props.type} next={nextPath} twoFactorChallenge={props.twoFactorChallenge} />
 				<Link href='/auth/forgot-password' className='cursor-pointer text-center text-sm text-primary hover:text-danger'>
 					{t('Forgot password?')}
 				</Link>

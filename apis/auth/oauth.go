@@ -4,6 +4,7 @@ import (
 	"bizMate/i18n"
 	"bizMate/repository"
 	"bizMate/utils"
+	"net/url"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
@@ -106,6 +107,17 @@ func authCallback(ctx *fiber.Ctx) error {
 
 	go addUserToCache(dbUser)
 	updateUserLocale(ctx, queries, &dbUser)
+
+	// the OAuth provider proves who the user is, but an enabled second factor
+	// must still be asked for: hand the login page a challenge instead of a session
+	if dbUser.TwoFactorEnabled {
+		challenge, err := generateTwoFactorChallenge(dbUser)
+		if err != nil {
+			return ctx.Redirect(getRedirectUrl(false, "error=internal_server_error"))
+		}
+		return ctx.Redirect(getRedirectUrl(true, "twoFactorRequired=true", "challenge="+url.QueryEscape(challenge)))
+	}
+
 	if err := startSession(ctx, queries, dbUser); err != nil {
 		return ctx.Redirect(getRedirectUrl(false, "error=no_token"))
 	}

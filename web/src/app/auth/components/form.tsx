@@ -16,6 +16,7 @@ import { toast } from 'sonner';
 export type CredentialsAuthFormProps = {
 	type: 'login' | 'register';
 	next?: string;
+	twoFactorChallenge?: string;
 };
 
 export function CredentialsAuthForm(props: CredentialsAuthFormProps) {
@@ -23,7 +24,7 @@ export function CredentialsAuthForm(props: CredentialsAuthFormProps) {
 	const router = useRouter();
 	const [loading, setLoading] = useState(false);
 	const [registerError, setRegisterError] = useState('');
-	const [twoFactorChallenge, setTwoFactorChallenge] = useState('');
+	const [twoFactorChallenge, setTwoFactorChallenge] = useState(props.twoFactorChallenge ?? '');
 	const loginHref = `/auth/login${props.next ? `?next=${encodeURIComponent(props.next)}` : ''}`;
 
 	async function onSubmit(e: FormEvent<HTMLFormElement>) {
