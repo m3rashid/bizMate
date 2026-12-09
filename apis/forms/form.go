@@ -16,7 +16,7 @@ func createNewForm(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "User or Workspace not present"))
 	}
 
-	reqBody := CreateFormReqBody{}
+	reqBody := CreateFormWithBodyReqBody{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		go utils.LogError(
 			create_form,
@@ -27,6 +27,12 @@ func createNewForm(ctx *fiber.Ctx) error {
 		)
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
+
+	title, validTitle := normalizeFormTitle(reqBody.Title)
+	if !validTitle {
+		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Title")+i18n.ToLocalString(ctx, "is required"))
+	}
+	reqBody.Title = title
 
 	id, err := utils.GenerateUuidV7()
 	if err != nil {
@@ -51,6 +57,7 @@ func createNewForm(ctx *fiber.Ctx) error {
 		AllowMultipleResponses:  reqBody.AllowMultipleResponses,
 		SubmitText:              &reqBody.SubmitText,
 		CancelText:              &reqBody.CancelText,
+		FormBody:                reqBody.FormBody,
 	}); err != nil {
 		go utils.LogError(
 			create_form,
@@ -186,6 +193,12 @@ func updateFormById(ctx *fiber.Ctx) error {
 		)
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
+
+	title, validTitle := normalizeFormTitle(reqBody.Title)
+	if !validTitle {
+		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Title")+i18n.ToLocalString(ctx, "is required"))
+	}
+	reqBody.Title = title
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {

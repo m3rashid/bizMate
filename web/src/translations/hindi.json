@@ -192,6 +192,7 @@
   "Your response was recorded": "आपकी प्रतिक्रिया दर्ज कर ली गई है",
   "Unable to fetch form data": "फ़ॉर्म डेटा प्राप्त नहीं हो सका",
   "Form title": "फ़ॉर्म का शीर्षक",
+  "Form title is required": "फ़ॉर्म का शीर्षक आवश्यक है",
   "Form description": "फ़ॉर्म का विवरण",
   "Text on the submit button": "सबमिट बटन पर दिखने वाला टेक्स्ट",
   "Text on the cancel button": "रद्द करें बटन पर दिखने वाला टेक्स्ट",

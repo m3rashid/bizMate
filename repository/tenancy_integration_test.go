@@ -288,6 +288,7 @@ func TestTenantIsolation(t *testing.T) {
 		Title: "A private survey", Description: "cross-tenant probe",
 		Active: &active, SendResponseEmail: &active,
 		AllowAnonymousResponses: &anonymous, AllowMultipleResponses: &multiple,
+		FormBody: FormBody{},
 	}); err != nil {
 		t.Fatalf("seed form: %v", err)
 	}

@@ -2,6 +2,7 @@ package forms
 
 import (
 	"bizMate/repository"
+	"strings"
 
 	"github.com/google/uuid"
 )
@@ -12,6 +13,11 @@ const delete_form = "delete_form"
 const update_form_body = "update_form_body"
 const create_form_response = "create_form_response"
 
+func normalizeFormTitle(title string) (string, bool) {
+	title = strings.TrimSpace(title)
+	return title, title != ""
+}
+
 type CreateFormReqBody struct {
 	Title                   string `json:"title" validate:"required,min=5,max=50"`
 	Description             string `json:"description" validate:"max=50"`
@@ -21,6 +27,12 @@ type CreateFormReqBody struct {
 	SubmitText              string `json:"submit_text" validate:"min=5,max=50"`
 	CancelText              string `json:"cancel_text" validate:"min=5,max=50"`
 	AllowMultipleResponses  *bool  `json:"allow_multiple_responses"`
+}
+
+// A new form must start with at least one element
+type CreateFormWithBodyReqBody struct {
+	CreateFormReqBody
+	FormBody repository.FormBody `json:"form_body" validate:"required,min=1"`
 }
 
 type FormAnalysisResponse struct {

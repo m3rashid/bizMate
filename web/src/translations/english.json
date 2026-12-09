@@ -192,6 +192,7 @@
   "Your response was recorded": "Your response was recorded",
   "Unable to fetch form data": "Unable to fetch form data",
   "Form title": "Form title",
+  "Form title is required": "Form title is required",
   "Form description": "Form description",
   "Text on the submit button": "Text on the submit button",
   "Text on the cancel button": "Text on the cancel button",

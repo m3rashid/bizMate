@@ -10,8 +10,9 @@ insert into forms (
 	allow_anonymous_responses,
 	allow_multiple_responses,
 	submit_text,
-	cancel_text
-) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11);
+	cancel_text,
+	form_body
+) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12);
 
 -- name: GetFormById :one
 select * from forms where id = $1 and workspace_id = $2 and deleted = false;

@@ -69,6 +69,34 @@ test.describe('forms list', () => {
 	});
 });
 
+test.describe('form creation validation', () => {
+	test('rejects a form without any element', async ({ apiAs, fixtures }) => {
+		const owner = await apiAs('owner');
+		const response = await owner.post(`/api/${fixtures.workspace.id}/forms/create`, {
+			data: { title: 'Empty Form', submit_text: 'Submit', cancel_text: 'Cancel', form_body: [] },
+		});
+		expect(response.ok()).toBe(false);
+	});
+
+	test('a new form starts with one element so it is never empty', async ({ page, fixtures, apiAs }, testInfo) => {
+		const owner = await apiAs('owner');
+		await page.goto(`/app/${fixtures.workspace.id}/forms?page=1`);
+		await page.getByRole('button', { name: 'New Form' }).click();
+		const dialog = page.getByRole('dialog');
+		await dialog.getByLabel(/^Title/).fill(`E2E Non Empty ${uniqueSuffix(testInfo)}`);
+		await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+		await page.waitForURL(/\/forms\/[0-9a-f-]+\/designer/);
+		const formId = page.url().match(/forms\/([0-9a-f-]+)\/designer/)![1];
+
+		try {
+			const form = await (await owner.get(`/api/${fixtures.workspace.id}/forms/one/${formId}`)).json();
+			expect((form.data.form_body as unknown[]).length).toBeGreaterThan(0);
+		} finally {
+			await deleteForm(owner, fixtures.workspace.id, formId);
+		}
+	});
+});
+
 test.describe('form designer and preview', () => {
 	test('@core the designer adds and edits an element, then saves it to preview', async ({ page, fixtures, apiAs }, testInfo) => {
 		const suffix = uniqueSuffix(testInfo);
