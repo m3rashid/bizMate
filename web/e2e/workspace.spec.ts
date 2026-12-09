@@ -121,6 +121,36 @@ test.describe('workspace settings cards', () => {
 	});
 });
 
+test.describe('workspace activity', () => {
+	test.use({ storageState: authFile('owner') });
+
+	test('@core keeps the table columns stable when details expand', async ({ page, apiAs }, testInfo) => {
+		const owner = await apiAs('owner');
+		const suffix = uniqueSuffix(testInfo);
+		const name = `E2E Activity ${suffix}`;
+		const created = await owner.post('/api/auth/workspaces/create', { data: { name, color: '#123456', description: '' } });
+		expect(created.ok()).toBeTruthy();
+		const workspaceId = (await created.json()).data.id as string;
+		// an update writes an activity row with a Details payload
+		await owner.post(`/api/auth/${workspaceId}/workspace/update`, { data: { name: `${name} updated`, color: '#123456', description: '' } });
+
+		await page.goto(`/app/${workspaceId}/admin?tab=activity`);
+		await expect(page.getByRole('heading', { name: 'Workspace Activity' })).toBeVisible();
+
+		const headers = page.getByRole('table').locator('thead th');
+		await expect(headers.first()).toHaveText('Level');
+		const positions = async () => headers.evaluateAll((cells) => cells.map((cell) => Math.round(cell.getBoundingClientRect().x)));
+		const before = await positions();
+
+		await page.getByRole('button', { name: 'Details' }).first().click();
+		await expect(page.getByRole('button', { name: 'Close' }).first()).toBeVisible();
+
+		const after = await positions();
+		expect(after).toHaveLength(before.length);
+		after.forEach((x, index) => expect(Math.abs(x - before[index])).toBeLessThan(10));
+	});
+});
+
 test.describe('workspace routing', () => {
 	test.use({ storageState: authFile('member') });
 

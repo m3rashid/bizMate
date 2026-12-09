@@ -9,14 +9,14 @@ import { PingLoader } from '@/components/lib/loaders';
 import { UnAuthorizedPage } from '@/components/lib/notFound';
 import { Pagination } from '@/components/lib/pagination';
 import { SingleSelectInput } from '@/components/lib/singleSelectInput';
-import { usePermission } from '@/hooks/permission';
 import { useSearchParamsState } from '@/hooks/helpers';
+import { usePermission } from '@/hooks/permission';
 import { activityDetail, activityTarget, humanizeActivityCode } from '@/utils/activity';
 import { PERMISSION_READ, permissionObjectTypes } from '@/utils/constants';
 import { Activity } from '@/utils/types';
 import { format } from 'date-fns';
 import { Link } from 'next-view-transitions';
-import { FormEvent, useState } from 'react';
+import { FormEvent, Fragment, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 const levelStyles = ['bg-cyan-500', 'bg-orange-500', 'bg-red-500'];
@@ -26,6 +26,7 @@ export function ActivityTab(props: { workspaceId: string }) {
 	const { t } = useTranslation();
 	const { hasPermission } = usePermission();
 	const [filters, setFilters] = useState<ActivityFilters>({});
+	const [expandedActivity, setExpandedActivity] = useState<string | null>(null);
 	const [pageParam, setPageParam] = useSearchParamsState('page', '1');
 	const page = Math.max(parseInt(pageParam) || 1, 1);
 	const setPage = (next: number) => setPageParam(String(Math.max(next, 1)));
@@ -82,7 +83,7 @@ export function ActivityTab(props: { workspaceId: string }) {
 				/>
 				<Input name='from' type='date' label={t('From')} />
 				<Input name='to' type='date' label={t('To')} />
-				<Button type='submit' label={t('Apply filters')} />
+				<Button type='submit' size='small' className='justify-self-start' label={t('Apply filters')} />
 			</form>
 
 			{isPending || isFetching ? (
@@ -99,7 +100,7 @@ export function ActivityTab(props: { workspaceId: string }) {
 					<table className='w-full'>
 						<thead>
 							<tr className='bg-pageBg'>
-								{['Time', 'User', 'Action', 'Target', 'Level'].map((column) => (
+								{['Level', 'Time', 'User', 'Action', 'Target'].map((column) => (
 									<th key={column} scope='col' className='p-3 text-left text-sm font-semibold'>
 										{t(column)}
 									</th>
@@ -110,36 +111,50 @@ export function ActivityTab(props: { workspaceId: string }) {
 							{pagination.docs.map((activity: Activity) => {
 								const target = activityTarget(activity, props.workspaceId);
 								const detail = activityDetail(activity);
+								const expanded = expandedActivity === activity.id;
 								return (
-									<tr key={activity.id} className='border-t border-borderColor align-top'>
-										<td className='whitespace-nowrap px-3 py-2 text-sm'>{format(new Date(activity.time), 'dd MMM, yyyy - hh:mm aa')}</td>
-										<td className='whitespace-nowrap px-3 py-2 text-sm'>{activity.userEmail || '-'}</td>
-										<td className='px-3 py-2 text-sm'>
-											<div className='font-medium'>{humanizeActivityCode(activity.code)}</div>
-											{detail ? <div className='text-xs text-disabled'>{detail}</div> : null}
-											{activity.data ? (
-												<details className='mt-1 text-xs text-disabled'>
-													<summary className='cursor-pointer'>{t('Details')}</summary>
-													<pre className='mt-1 max-w-md overflow-x-auto rounded bg-gray-50 p-2'>{JSON.stringify(activity.data, null, 2)}</pre>
-												</details>
-											) : null}
-										</td>
-										<td className='whitespace-nowrap px-3 py-2 text-sm'>
-											{target ? (
-												<Link href={target.href} className='text-primary hover:text-danger'>
-													{t(target.label)}
-												</Link>
-											) : (
-												'-'
-											)}
-										</td>
-										<td className='whitespace-nowrap px-3 py-2 text-sm'>
-											<Chip size='small' className='inline-flex items-center gap-1'>
-												<span className={`h-2 w-2 rounded-full ${levelStyles[activity.logLevel] ?? 'bg-gray-400'}`} />
-												{t(levelNames[activity.logLevel] ?? 'Info')}
-											</Chip>
-										</td>
-									</tr>
+									<Fragment key={activity.id}>
+										<tr className='border-t border-borderColor align-top'>
+											<td className='whitespace-nowrap px-3 py-2 text-sm'>
+												<Chip size='small' className='inline-flex items-center gap-1'>
+													<span className={`h-2 w-2 rounded-full ${levelStyles[activity.logLevel] ?? 'bg-gray-400'}`} />
+													{t(levelNames[activity.logLevel] ?? 'Info')}
+												</Chip>
+											</td>
+											<td className='whitespace-nowrap px-3 py-2 text-sm'>{format(new Date(activity.time), 'dd MMM, yyyy - hh:mm aa')}</td>
+											<td className='whitespace-nowrap px-3 py-2 text-sm'>{activity.userEmail || '-'}</td>
+											<td className='px-3 py-2 text-sm'>
+												<div className='font-medium'>{humanizeActivityCode(activity.code)}</div>
+												{detail ? <div className='text-xs text-disabled'>{detail}</div> : null}
+												{activity.data ? (
+													<button
+														type='button'
+														aria-expanded={expanded}
+														className='mt-1 cursor-pointer text-xs text-disabled hover:text-gray-700'
+														onClick={() => setExpandedActivity(expanded ? null : activity.id)}
+													>
+														{t(expanded ? 'Close' : 'Details')}
+													</button>
+												) : null}
+											</td>
+											<td className='whitespace-nowrap px-3 py-2 text-sm'>
+												{target ? (
+													<Link href={target.href} className='text-primary hover:text-danger'>
+														{t(target.label)}
+													</Link>
+												) : (
+													'-'
+												)}
+											</td>
+										</tr>
+										{expanded && activity.data ? (
+											<tr className='border-t border-borderColor bg-gray-50'>
+												<td colSpan={5} className='px-3 py-2'>
+													<pre className='max-h-64 overflow-auto text-xs text-gray-700'>{JSON.stringify(activity.data, null, 2)}</pre>
+												</td>
+											</tr>
+										) : null}
+									</Fragment>
 								);
 							})}
 						</tbody>
