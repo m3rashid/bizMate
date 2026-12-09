@@ -45,8 +45,9 @@ func recordFormView(ctx *fiber.Ctx) error {
 
 	// mirror the page's display checks: a visitor who only sees "not accepting
 	// responses" or a login prompt must not count as a view
-	if form.Active == nil || !*form.Active || form.AllowAnonymousResponses == nil || !*form.AllowAnonymousResponses {
-		userId, _ := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+	userId, _ := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+	if form.Active == nil || !*form.Active {
+		// inactive forms are members-only, matching getOneForm
 		member := false
 		if userId != uuid.Nil {
 			member, err = queries.IsUserWorkspaceMember(ctx.Context(), repository.IsUserWorkspaceMemberParams{
@@ -57,6 +58,10 @@ func recordFormView(ctx *fiber.Ctx) error {
 		if err != nil || !member {
 			return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Unknown form"))
 		}
+	}
+	if (form.AllowAnonymousResponses == nil || !*form.AllowAnonymousResponses) && userId == uuid.Nil {
+		// login-only forms are open to any signed-in visitor, not just members
+		return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Unknown form"))
 	}
 
 	mongoDb, err := utils.GetMongoDB()
