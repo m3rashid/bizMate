@@ -128,3 +128,22 @@ func EmailVerifyEmailToUser(lang, recipientEmail, recipientName, verifyLink stri
 		BodyHtml: emailHtml,
 	}
 }
+
+type NotificationDigestItem struct {
+	Title string
+	Link  string
+}
+
+// NotificationDigestToUser batches every queued notification for one user into
+// a single email: the digest half of the notification throttle.
+func NotificationDigestToUser(lang, recipientEmail, recipientName, workspaceName string, items []NotificationDigestItem) Mail {
+	emailSubject := tr(lang, "New notifications in {{.Workspace}}", map[string]interface{}{"Workspace": workspaceName})
+	emailBody := notificationDigestToUserPartial(lang, recipientName, workspaceName, items)
+	emailHtml := generateTransactionalMailBody(lang, recipientEmail, emailBody)
+	return Mail{
+		To:       []string{recipientEmail},
+		Subject:  emailSubject,
+		BodyText: emailSubject,
+		BodyHtml: emailHtml,
+	}
+}

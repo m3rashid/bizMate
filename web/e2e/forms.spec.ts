@@ -175,6 +175,10 @@ test.describe('form responses and analytics', () => {
 			await expect(page.getByRole('table')).toBeVisible();
 			await expect(page.getByText(`E2E Filled ${suffix}`)).toBeVisible();
 
+			// the response notifies the form owner in-app (email is queued for the digest)
+			const notifications = await (await owner.get(`/api/${fixtures.workspace.id}/notifications/all?limit=100`)).json();
+			expect(notifications.data.docs.some((n: { link: string }) => n.link.includes(formId))).toBe(true);
+
 			// the toggler field makes the analytics page chart the response
 			await page.goto(`/app/${fixtures.workspace.id}/forms/${formId}/analytics`);
 			await expect(page.getByRole('heading', { name: /Form Analytics/ })).toBeVisible();

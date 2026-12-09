@@ -275,5 +275,20 @@
   "Locale": "Locale",
   "Avatar": "Avatar",
   "Invalid date, use RFC3339 or YYYY-MM-DD": "Invalid date, use RFC3339 or YYYY-MM-DD",
-  "Invalid log level": "Invalid log level"
+  "Invalid log level": "Invalid log level",
+  "New response to {{.Form}}": "New response to {{.Form}}",
+  "You received a new response on your form.": "You received a new response on your form.",
+  "New notifications in {{.Workspace}}": "New notifications in {{.Workspace}}",
+  "You have {{.Count}} new notification(s) in \"{{.Workspace}}\" on Bizmate.": "You have {{.Count}} new notification(s) in \"{{.Workspace}}\" on Bizmate.",
+  "Notifications fetched successfully": "Notifications fetched successfully",
+  "Unread notifications fetched successfully": "Unread notifications fetched successfully",
+  "Invalid notification id": "Invalid notification id",
+  "Notification not found": "Notification not found",
+  "Notification marked as read": "Notification marked as read",
+  "All notifications marked as read": "All notifications marked as read",
+  "Notification preferences fetched successfully": "Notification preferences fetched successfully",
+  "Notification preference updated successfully": "Notification preference updated successfully",
+  "Unknown notification category": "Unknown notification category",
+  "InApp": "In-app",
+  "Category": "Category"
 }

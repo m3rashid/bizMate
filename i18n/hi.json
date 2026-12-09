@@ -275,5 +275,20 @@
   "Locale": "भाषा",
   "Avatar": "अवतार",
   "Invalid date, use RFC3339 or YYYY-MM-DD": "अमान्य तिथि, RFC3339 या YYYY-MM-DD का उपयोग करें",
-  "Invalid log level": "अमान्य लॉग स्तर"
+  "Invalid log level": "अमान्य लॉग स्तर",
+  "New response to {{.Form}}": "{{.Form}} पर नया उत्तर",
+  "You received a new response on your form.": "आपके फ़ॉर्म पर एक नया उत्तर आया है।",
+  "New notifications in {{.Workspace}}": "{{.Workspace}} में नई सूचनाएँ",
+  "You have {{.Count}} new notification(s) in \"{{.Workspace}}\" on Bizmate.": "Bizmate पर \"{{.Workspace}}\" में आपकी {{.Count}} नई सूचना(एँ) हैं।",
+  "Notifications fetched successfully": "सूचनाएँ सफलतापूर्वक प्राप्त की गईं",
+  "Unread notifications fetched successfully": "अपठित सूचनाएँ सफलतापूर्वक प्राप्त की गईं",
+  "Invalid notification id": "अमान्य सूचना आईडी",
+  "Notification not found": "सूचना नहीं मिली",
+  "Notification marked as read": "सूचना पढ़ी गई के रूप में चिह्नित की गई",
+  "All notifications marked as read": "सभी सूचनाएँ पढ़ी गई के रूप में चिह्नित की गईं",
+  "Notification preferences fetched successfully": "सूचना प्राथमिकताएँ सफलतापूर्वक प्राप्त की गईं",
+  "Notification preference updated successfully": "सूचना प्राथमिकता सफलतापूर्वक अपडेट की गई",
+  "Unknown notification category": "अज्ञात सूचना श्रेणी",
+  "InApp": "इन-ऐप",
+  "Category": "श्रेणी"
 }

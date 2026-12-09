@@ -1,10 +1,12 @@
 package forms
 
 import (
+	"bizMate/apis/notifications"
 	"bizMate/i18n"
 	"bizMate/repository"
 	"bizMate/utils"
 	"errors"
+	"fmt"
 	"strings"
 
 	"github.com/gofiber/fiber/v2"
@@ -166,6 +168,9 @@ func submitFormResponse(ctx *fiber.Ctx) error {
 
 	// live analytics: a fresh response must not be served from the cached analysis
 	go invalidateFormAnalyticsCache(form.ID)
+
+	// notify the owner in-app and queue the digest email; never blocks the save
+	notifications.NotifyFormResponse(ctx.Context(), queries, form, fmt.Sprint(createResponseRes.InsertedID))
 
 	go utils.LogInfo(
 		create_form_response,
