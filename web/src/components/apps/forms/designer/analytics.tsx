@@ -1,13 +1,15 @@
 'use client';
 
 import type { Analysis, ChartType } from '@/components/apps/forms/designer/analyticsCard';
+import type { FormAnalyticsSummary } from '@/api/forms/client';
+import { FormAnalyticsSummaryCards } from '@/components/apps/forms/designer/analyticsSummary';
 import { Modal } from '@/components/lib/modal';
 import dynamic from 'next/dynamic';
 import { useState } from 'react';
 
 const AnalyticsCard = dynamic(() => import('@/components/apps/forms/designer/analyticsCard').then((mod) => mod.AnalyticsCard), { ssr: false, loading: () => <div className='h-96' /> });
 
-export function FormAnalyticsGraphs(props: { analysis: Analysis[] }) {
+export function FormAnalyticsGraphs(props: { analysis: Analysis[]; summary?: FormAnalyticsSummary }) {
 	const [detailAnalytic, setDetailAnalytic] = useState<{ analysis: Analysis; chartType: ChartType } | null>(null);
 
 	return (
@@ -19,6 +21,8 @@ export function FormAnalyticsGraphs(props: { analysis: Analysis[] }) {
 					) : null}
 				</div>
 			</Modal>
+
+			{props.summary ? <FormAnalyticsSummaryCards summary={props.summary} /> : null}
 
 			<div className='flex flex-wrap items-stretch gap-4'>
 				{props.analysis.map((dataPoint) => {

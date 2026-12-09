@@ -4,7 +4,7 @@ import { apiClient } from '../config';
 import { getQueryClient } from '../provider';
 import { queryKeys } from '@/api/queryKeys';
 import { Analysis } from '@/components/apps/forms/designer/analyticsCard';
-import { ApiResponse, Form } from '@/utils/types';
+import { ApiResponse, Form, FormResponse } from '@/utils/types';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { RefObject } from 'react';
 import { toast } from 'sonner';
@@ -17,11 +17,51 @@ export function useGetSingleFormById(workspaceId: string, formId: string) {
 	});
 }
 
+// uploads one answer file and resolves to the stored file id used in the response
+export async function uploadFormFile(workspaceId: string, formId: string, file: File): Promise<string> {
+	const data = new FormData();
+	data.append('form_id', formId);
+	data.append('file', file);
+	const res = await apiClient<ApiResponse<string>>(`/${workspaceId}/forms/upload`, {
+		method: 'POST',
+		data,
+		headers: { 'Content-Type': 'multipart/form-data' },
+	});
+	if (!res?.success || !res.data) throw new Error(res?.message || 'File upload failed');
+	return res.data;
+}
+
+export function useGetFormDraftQuery(workspaceId: string, formId: string, token: string) {
+	return useQuery({
+		queryKey: [queryKeys.formDraft, workspaceId, formId, token],
+		enabled: !!token,
+		staleTime: Infinity,
+		queryFn: () =>
+			apiClient<ApiResponse<Record<string, unknown> | null>>(`/${workspaceId}/forms/response/${formId}/draft?token=${encodeURIComponent(token)}`),
+	});
+}
+
+export function useGetMyFormResponseQuery(workspaceId: string, formId: string) {
+	return useQuery({
+		queryKey: [queryKeys.myFormResponse, workspaceId, formId],
+		staleTime: Infinity,
+		queryFn: () => apiClient<ApiResponse<FormResponse | null>>(`/${workspaceId}/forms/response/${formId}/mine`),
+	});
+}
+
+export async function saveFormDraft(workspaceId: string, formId: string, token: string, response: Record<string, unknown>) {
+	return apiClient(`/${workspaceId}/forms/response/${formId}/draft`, { method: 'POST', data: { token, response } });
+}
+
+export async function deleteFormDraft(workspaceId: string, formId: string, token: string) {
+	return apiClient(`/${workspaceId}/forms/response/${formId}/draft/delete?token=${encodeURIComponent(token)}`, { method: 'POST' });
+}
+
 export function useSubmitFormResponseMutation(workspaceId: string, formId: string, formRef: RefObject<HTMLFormElement>) {
 	const { t } = useTranslation();
 	return useMutation({
 		mutationKey: ['sumitFormResponse'],
-		mutationFn: (data: { response: Record<string, any> }) =>
+		mutationFn: (data: { response: Record<string, any>; draft_token?: string; _hp?: string }) =>
 			apiClient(`/${workspaceId}/forms/response/${formId}/submit`, { method: 'POST', data: data }),
 		onSuccess: (data) => {
 			if (data && data.success) {
@@ -32,10 +72,23 @@ export function useSubmitFormResponseMutation(workspaceId: string, formId: strin
 	});
 }
 
+export type FormAnalyticsSummary = {
+	views: number;
+	responses: number;
+	completion_rate: number;
+	responses_over_time: { date: string; count: number }[];
+	sources: Record<string, number>;
+	devices: Record<string, number>;
+	drop_off: { name: string; label: string; answered: number; dropped: number }[];
+};
+
 export function useGetFormAnalyticsByFormId(workspaceId: string, formId: string) {
 	return useQuery({
 		queryKey: [queryKeys.formAnalytics, workspaceId, formId],
-		queryFn: () => apiClient<ApiResponse<{ title: string; description: string; analysis: Analysis[] }>>(`/${workspaceId}/forms/analysis/${formId}`),
+		queryFn: () =>
+			apiClient<ApiResponse<{ title: string; description: string; analysis: Analysis[]; summary: FormAnalyticsSummary }>>(
+				`/${workspaceId}/forms/analysis/${formId}`
+			),
 	});
 }
 

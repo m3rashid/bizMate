@@ -73,6 +73,18 @@ export function originOf(baseURL?: string): string {
 	return (baseURL ?? 'https://bizmate.test').replace(/\/+$/, '');
 }
 
+// findUserPage scans the paginated users API for a member's email, so specs
+// never assume the new member landed on page 1.
+export async function findUserPage(api: APIRequestContext, workspaceId: string, email: string, limit = 15): Promise<number> {
+	for (let pageNo = 1; pageNo <= 100; pageNo++) {
+		const body = await (await api.get(`/api/auth/${workspaceId}/users/all?page=${pageNo}&limit=${limit}`)).json();
+		const docs = body.data.docs as Array<{ email: string }>;
+		if (docs.some((user) => user.email === email)) return pageNo;
+		if (!body.data.hasNextPage) break;
+	}
+	throw new Error(`user ${email} not found in the users list`);
+}
+
 // One id per worker process, so reruns on the same stack never reuse rows.
 const runId = `${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`.slice(0, 6);
 

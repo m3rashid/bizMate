@@ -11,8 +11,16 @@ insert into forms (
 	allow_multiple_responses,
 	submit_text,
 	cancel_text,
-	form_body
-) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12);
+	form_body,
+	logo_url,
+	primary_color,
+	thank_you_message,
+	redirect_url,
+	max_responses,
+	closes_at,
+	one_response_per_email,
+	allow_response_update
+) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20);
 
 -- name: GetFormById :one
 select * from forms where id = $1 and workspace_id = $2 and deleted = false;
@@ -30,7 +38,15 @@ select
 	allow_anonymous_responses,
 	allow_multiple_responses,
 	submit_text,
-	cancel_text
+	cancel_text,
+	logo_url,
+	primary_color,
+	thank_you_message,
+	redirect_url,
+	max_responses,
+	closes_at,
+	one_response_per_email,
+	allow_response_update
 from forms where workspace_id = $1 and deleted = false order by id desc limit $2 offset $3;
 
 -- name: GetFormsCount :one
@@ -45,7 +61,15 @@ update forms set
 	allow_anonymous_responses = $7,
 	allow_multiple_responses = $8,
 	submit_text = $9,
-	cancel_text = $10
+	cancel_text = $10,
+	logo_url = $11,
+	primary_color = $12,
+	thank_you_message = $13,
+	redirect_url = $14,
+	max_responses = $15,
+	closes_at = $16,
+	one_response_per_email = $17,
+	allow_response_update = $18
 where id = $1 and workspace_id = $2 and deleted = false;
 
 -- name: UpdateFormBody :exec

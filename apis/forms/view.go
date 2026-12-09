@@ -7,6 +7,8 @@ import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
+	"net/url"
+	"strings"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
@@ -18,6 +20,32 @@ func formViewerKey(secret, ip, userAgent string) string {
 	mac := hmac.New(sha256.New, []byte(secret))
 	mac.Write([]byte(ip + "|" + userAgent))
 	return hex.EncodeToString(mac.Sum(nil))
+}
+
+// viewSource names where a visitor came from, without keeping the full URL.
+func viewSource(referer string) string {
+	if referer == "" {
+		return "direct"
+	}
+	parsed, err := url.Parse(referer)
+	if err != nil || parsed.Hostname() == "" {
+		return "direct"
+	}
+	return parsed.Hostname()
+}
+
+// viewDevice classifies the user agent into the device families the analytics
+// page reports.
+func viewDevice(userAgent string) string {
+	ua := strings.ToLower(userAgent)
+	switch {
+	case strings.Contains(ua, "ipad") || strings.Contains(ua, "tablet") || (strings.Contains(ua, "android") && !strings.Contains(ua, "mobile")):
+		return "tablet"
+	case strings.Contains(ua, "mobi") || strings.Contains(ua, "android") || strings.Contains(ua, "iphone"):
+		return "mobile"
+	default:
+		return "desktop"
+	}
 }
 
 // recordFormView stores one public view of a form. Views feed the loop
@@ -69,7 +97,13 @@ func recordFormView(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 	viewerKey := formViewerKey(utils.Env.SessionSecret, ctx.IP(), ctx.Get(fiber.HeaderUserAgent))
-	if err := repository.CreateFormView(ctx.Context(), mongoDb, formId, workspaceId, viewerKey); err != nil {
+	if err := repository.CreateFormView(ctx.Context(), mongoDb, repository.CreateFormViewParams{
+		FormID:      formId,
+		WorkspaceID: workspaceId,
+		ViewerKey:   viewerKey,
+		Source:      viewSource(ctx.Get(fiber.HeaderReferer)),
+		Device:      viewDevice(ctx.Get(fiber.HeaderUserAgent)),
+	}); err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 

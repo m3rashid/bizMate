@@ -4,8 +4,10 @@ import (
 	"bizMate/apis/permissions"
 	"bizMate/repository"
 	"bizMate/utils"
+	"time"
 
 	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v2/middleware/limiter"
 )
 
 func Setup(initialRoute string, app *fiber.App) {
@@ -56,6 +58,15 @@ func Setup(initialRoute string, app *fiber.App) {
 	app.Post(
 		initialRoute+"/response/:formId/submit",
 		utils.CheckAuthMiddlewareButAllowUnauthorized,
+		// one bucket per form and client: a flood from one visitor cannot lock
+		// submissions for everyone, and the global limiter still caps each IP
+		limiter.New(limiter.Config{
+			Max:        60,
+			Expiration: time.Minute,
+			KeyGenerator: func(ctx *fiber.Ctx) string {
+				return "form-submit:" + ctx.Params("formId") + ":" + ctx.IP()
+			},
+		}),
 		submitFormResponse,
 	)
 
@@ -65,11 +76,59 @@ func Setup(initialRoute string, app *fiber.App) {
 		recordFormView,
 	)
 
+	// file answers: upload is public like submitting a response, download is
+	// workspace-scoped because only members can read responses
+	app.Post(
+		initialRoute+"/upload",
+		utils.CheckAuthMiddlewareButAllowUnauthorized,
+		limiter.New(limiter.Config{
+			Max:        20,
+			Expiration: time.Minute,
+			KeyGenerator: func(ctx *fiber.Ctx) string {
+				return "form-upload:" + ctx.Params("workspaceId") + ":" + ctx.IP()
+			},
+		}),
+		uploadFormFile,
+	)
+
+	app.Get(
+		initialRoute+"/file/:fileId",
+		utils.CheckAuthMiddlewareWithWorkspace,
+		permissions.CheckPermissionMiddleware(repository.FormResponsesObjectType, repository.PermissionLevelRead),
+		downloadFormFile,
+	)
+
 	app.Get(
 		initialRoute+"/response/:formId/count",
 		utils.CheckAuthMiddlewareWithWorkspace,
 		permissions.CheckPermissionMiddleware(repository.FormResponsesObjectType, repository.PermissionLevelRead),
 		getFormResponseCount,
+	)
+
+	// drafts and the responder's own response are registered before the
+	// :responseId routes so their literal segments win
+	app.Get(
+		initialRoute+"/response/:formId/draft",
+		utils.CheckAuthMiddlewareButAllowUnauthorized,
+		getFormDraft,
+	)
+
+	app.Post(
+		initialRoute+"/response/:formId/draft",
+		utils.CheckAuthMiddlewareButAllowUnauthorized,
+		saveFormDraft,
+	)
+
+	app.Post(
+		initialRoute+"/response/:formId/draft/delete",
+		utils.CheckAuthMiddlewareButAllowUnauthorized,
+		deleteFormDraft,
+	)
+
+	app.Get(
+		initialRoute+"/response/:formId/mine",
+		utils.CheckAuthMiddlewareButAllowUnauthorized,
+		getMyFormResponse,
 	)
 
 	app.Get(

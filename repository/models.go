@@ -70,6 +70,14 @@ type Form struct {
 	AllowAnonymousResponses *bool              `json:"allow_anonymous_responses"`
 	AllowMultipleResponses  *bool              `json:"allow_multiple_responses"`
 	FirstViewedAt           pgtype.Timestamptz `json:"first_viewed_at"`
+	LogoUrl                 string             `json:"logo_url"`
+	PrimaryColor            string             `json:"primary_color"`
+	ThankYouMessage         string             `json:"thank_you_message"`
+	RedirectUrl             string             `json:"redirect_url"`
+	MaxResponses            int32              `json:"max_responses"`
+	ClosesAt                pgtype.Timestamptz `json:"closes_at"`
+	OneResponsePerEmail     bool               `json:"one_response_per_email"`
+	AllowResponseUpdate     bool               `json:"allow_response_update"`
 }
 
 type Notification struct {

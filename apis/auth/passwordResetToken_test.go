@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"net/http/httptest"
 	"strings"
@@ -73,9 +74,20 @@ func TestPasswordResetTokenRejectsExpiredTamperedAndForeignTokens(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	tampered := token[:len(token)-1] + strings.ToUpper(token[len(token)-1:])
+	// flip a byte of the decoded signature: changing the last base64 character
+	// can leave the decoded bytes identical (unused bits)
+	parts := strings.Split(token, ".")
+	if len(parts) != 3 {
+		t.Fatalf("unexpected token shape: %q", token)
+	}
+	signature, err := base64.RawURLEncoding.DecodeString(parts[2])
+	if err != nil {
+		t.Fatal(err)
+	}
+	signature[0] ^= 0xff
+	tampered := parts[0] + "." + parts[1] + "." + base64.RawURLEncoding.EncodeToString(signature)
 	if tampered == token {
-		tampered = token[:len(token)-1] + "A"
+		t.Fatal("test bug: tampering must change the token")
 	}
 	if _, err := parsePasswordResetToken(tampered); err == nil {
 		t.Fatal("a tampered reset token must be rejected")

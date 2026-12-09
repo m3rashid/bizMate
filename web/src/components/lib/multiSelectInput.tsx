@@ -4,12 +4,14 @@ import { Listbox, ListboxButton, ListboxOption, ListboxOptions, Transition } fro
 import CheckIcon from '@heroicons/react/24/outline/CheckIcon';
 import ChevronUpDownIcon from '@heroicons/react/24/outline/ChevronUpDownIcon';
 import { FC, Fragment, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 export type MultiSelectInputProps = {
-	default: string[];
-	options: Option[];
+	default?: string[];
+	options: Array<string | Option>;
 	name?: string;
 	label?: string;
+	allowOther?: boolean;
 	value?: string[];
 	className?: string;
 	onChange?: (value: string[]) => void;
@@ -23,16 +25,31 @@ export type MultiSelectInputProps = {
 };
 
 export function MultiSelectInput(props: MultiSelectInputProps) {
-	const [selectedOptionsValues, setSelectedOptionsValues] = useState<string[]>(props.value || props.default);
+	const { t } = useTranslation();
+	const [selectedOptionsValues, setSelectedOptionsValues] = useState<string[]>(props.value || props.default || []);
+
+	const options = useMemo<Option[]>(() => {
+		if (props.options.length === 0) return [];
+		if (typeof props.options[0] === 'string' || typeof props.options[0] === 'number') {
+			return props.options.map((op) => ({ label: op as string, value: op as string }));
+		}
+		return props.options as Option[];
+	}, [props.options]);
+
+	// the free-text choice is appended at render time, not saved as an option
+	const allOptions = useMemo<Option[]>(
+		() => (props.allowOther ? [...options, { label: t('Other'), value: '__other__' }] : options),
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+		[options, props.allowOther]
+	);
 
 	const selectedValuesOptions = useMemo(() => {
 		const _options: Option[] = [];
-		for (let i = 0; i < props.options.length; i++) {
-			if (selectedOptionsValues.includes(props.options[i].value)) _options.push(props.options[i]);
+		for (let i = 0; i < allOptions.length; i++) {
+			if (selectedOptionsValues.includes(allOptions[i].value)) _options.push(allOptions[i]);
 		}
 		return _options;
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [selectedOptionsValues]);
+	}, [selectedOptionsValues, allOptions]);
 
 	function onListboxChange(_selectedValues: string[]) {
 		const values: string[] = Array.from(new Set((_selectedValues || []).map((t: any) => (typeof t === 'string' ? t : t.value))));
@@ -88,7 +105,7 @@ export function MultiSelectInput(props: MultiSelectInputProps) {
 								anchor='bottom'
 								className='absolute z-20 mt-1 max-h-60 w-full overflow-hidden rounded-md bg-white py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 hover:overflow-auto focus:outline-none sm:text-sm'
 							>
-								{props.options.map((option) => (
+								{allOptions.map((option) => (
 									<ListboxOption
 										value={option}
 										key={option.value}
@@ -120,6 +137,16 @@ export function MultiSelectInput(props: MultiSelectInputProps) {
 							</ListboxOptions>
 						</Transition>
 					</div>
+
+					{props.allowOther && selectedOptionsValues.includes('__other__') ? (
+						<input
+							type='text'
+							name={`${props.name}__other`}
+							required={props.required}
+							placeholder={t('Other')}
+							className='mt-1 block w-full rounded-md border-0 px-3 py-1.5 text-gray-900 ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 sm:text-sm sm:leading-6'
+						/>
+					) : null}
 
 					{props.descriptionText ? <p className='mt-1 text-sm text-gray-500'>{props.descriptionText}</p> : null}
 				</div>

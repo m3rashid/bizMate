@@ -43,7 +43,7 @@ export function AnalyticsList(props: AnalyticsListProps) {
 				title={t('Form Analytics ({{title}})', { title: result.data.title })}
 			/>
 
-			<FormAnalyticsGraphs analysis={result.data.analysis} />
+			<FormAnalyticsGraphs analysis={result.data.analysis} summary={result.data.summary} />
 		</>
 	);
 }

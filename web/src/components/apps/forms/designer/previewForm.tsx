@@ -16,5 +16,5 @@ export function PreviewForm(props: PreviewFormProps) {
 	if (!hasPermission('form', PERMISSION_READ)) return <UnAuthorizedPage />;
 	if (isPending) return <PageLoader />;
 
-	return <FormView type='preview' form={data?.data} />;
+	return <FormView type='preview' form={data?.data} primaryColor={data?.data.primary_color} />;
 }

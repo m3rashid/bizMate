@@ -4,6 +4,8 @@ export const queryKeys = {
 	forms: 'forms',
 	singleForm: 'singleForm',
 	formResponses: 'formResponses',
+	formDraft: 'formDraft',
+	myFormResponse: 'myFormResponse',
 	projects: 'projects',
 	formAnalytics: 'formAnalytics',
 	workspaceInvites: 'workspaceInvites',

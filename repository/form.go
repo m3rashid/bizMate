@@ -30,6 +30,9 @@ var inputProps = Props{
 	"required":        formBoolean,
 	"labelClassName":  formString,
 	"descriptionText": formString,
+	"minLength":       formNumber,
+	"maxLength":       formNumber,
+	"pattern":         formString,
 }
 
 var textareaInputProps = Props{
@@ -38,6 +41,18 @@ var textareaInputProps = Props{
 	"required":        formBoolean,
 	"labelClassName":  formString,
 	"descriptionText": formString,
+	"minLength":       formNumber,
+	"maxLength":       formNumber,
+	"pattern":         formString,
+}
+
+var dateInputProps = Props{
+	"name":            formString,
+	"label":           formString,
+	"required":        formBoolean,
+	"descriptionText": formString,
+	"minDate":         formString,
+	"maxDate":         formString,
 }
 
 var paragraphProps = Props{
@@ -101,6 +116,82 @@ var radioInputProps = Props{
 	"options":         formStringArray,
 }
 
+var multiSelectInputProps = Props{
+	"name":            formString,
+	"label":           formString,
+	"shuffle":         formBoolean,
+	"required":        formBoolean,
+	"descriptionText": formString,
+	"options":         formStringArray,
+	"minSelections":   formNumber,
+	"maxSelections":   formNumber,
+}
+
+var numberInputProps = Props{
+	"name":            formString,
+	"label":           formString,
+	"required":        formBoolean,
+	"descriptionText": formString,
+	"min":             formNumber,
+	"max":             formNumber,
+}
+
+var ratingInputProps = Props{
+	"name":            formString,
+	"label":           formString,
+	"required":        formBoolean,
+	"descriptionText": formString,
+	"max":             formNumber,
+}
+
+var fileUploadInputProps = Props{
+	"name":            formString,
+	"label":           formString,
+	"required":        formBoolean,
+	"descriptionText": formString,
+	"accept":          formString,
+	"maxSizeMb":       formNumber,
+}
+
+var hiddenInputProps = Props{
+	"name":  formString,
+	"value": formString,
+}
+
+var sectionHeadingProps = Props{
+	"text":        formString,
+	"description": formString,
+}
+
+var dividerProps = Props{}
+
+var pageBreakProps = Props{
+	"title":        formString,
+	"nextText":     formString,
+	"previousText": formString,
+	"jumpIfField":  formString,
+	"jumpIfValue":  formString,
+	"jumpToPage":   formNumber,
+}
+
+// conditionalProps are valid on every input element: they drive show/hide,
+// required-if and the free-text "Other" choice without a per-type schema.
+var conditionalProps = Props{
+	"showIfField":     formString,
+	"showIfValue":     formString,
+	"requiredIfField": formString,
+	"requiredIfValue": formString,
+	"allowOther":      formBoolean,
+}
+
+func init() {
+	for _, elementName := range inputElements {
+		for key, value := range conditionalProps {
+			ElementPropsMap[elementName][key] = value
+		}
+	}
+}
+
 type FormElementName string
 
 const (
@@ -116,6 +207,15 @@ const (
 	TogglerInput      FormElementName = "togglerInput"
 	SingleSelectInput FormElementName = "singleSelectInput"
 	RadioInput        FormElementName = "radioInput"
+	MultiSelectInput  FormElementName = "multiSelectInput"
+	NumberInput       FormElementName = "numberInput"
+	RatingInput       FormElementName = "ratingInput"
+	FileUploadInput   FormElementName = "fileUploadInput"
+	HiddenInput       FormElementName = "hiddenInput"
+	SectionHeading    FormElementName = "sectionHeading"
+	Divider           FormElementName = "divider"
+	PageBreak         FormElementName = "pageBreak"
+	DateInput         FormElementName = "dateInput"
 )
 
 var ElementPropsMap = map[FormElementName]Props{
@@ -131,6 +231,15 @@ var ElementPropsMap = map[FormElementName]Props{
 	TogglerInput:      togglerInputProps,
 	SingleSelectInput: singleSelectInputProps,
 	RadioInput:        radioInputProps,
+	MultiSelectInput:  multiSelectInputProps,
+	NumberInput:       numberInputProps,
+	RatingInput:       ratingInputProps,
+	FileUploadInput:   fileUploadInputProps,
+	HiddenInput:       hiddenInputProps,
+	SectionHeading:    sectionHeadingProps,
+	Divider:           dividerProps,
+	PageBreak:         pageBreakProps,
+	DateInput:         dateInputProps,
 }
 
 type FormElementType struct {
@@ -142,6 +251,7 @@ type FormElementType struct {
 
 var inputElements = []FormElementName{
 	Input, TextareaInput, PhoneNumberInput, RichTextInput, TogglerInput, SingleSelectInput, RadioInput,
+	MultiSelectInput, NumberInput, RatingInput, FileUploadInput, HiddenInput, DateInput,
 }
 
 func (elName FormElementName) IsFormInputElement() bool {
@@ -160,6 +270,14 @@ func (elName FormElementName) GetSupportedProps() Props {
 		return Props{}
 	}
 	return val
+}
+
+func isNumberProp(value interface{}) bool {
+	switch value.(type) {
+	case int, int32, int64, float32, float64:
+		return true
+	}
+	return false
 }
 
 func (el FormElementType) validateFormElementInstance(lang string) []string {
@@ -184,7 +302,7 @@ func (el FormElementType) validateFormElementInstance(lang string) []string {
 
 		if (propValueType == formString || propValueType == formTextarea) && reflect.TypeOf(elementProps[propName]) != reflect.TypeOf("") {
 			errorArr = append(errorArr, i18n.ToLocalStringInLang(lang, "invalid data type for {{.Prop}}", map[string]interface{}{"Prop": propName}))
-		} else if propValueType == formNumber && reflect.TypeOf(elementProps[propName]) != reflect.TypeOf(1) {
+		} else if propValueType == formNumber && !isNumberProp(elementProps[propName]) {
 			errorArr = append(errorArr, i18n.ToLocalStringInLang(lang, "invalid data type for {{.Prop}}", map[string]interface{}{"Prop": propName}))
 		} else if propValueType == formBoolean && reflect.TypeOf(elementProps[propName]) != reflect.TypeOf(true) {
 			errorArr = append(errorArr, i18n.ToLocalStringInLang(lang, "invalid data type for {{.Prop}}", map[string]interface{}{"Prop": propName}))
@@ -194,7 +312,7 @@ func (el FormElementType) validateFormElementInstance(lang string) []string {
 		}
 	}
 
-	if el.Name == SingleSelectInput || el.Name == RadioInput {
+	if el.Name == SingleSelectInput || el.Name == RadioInput || el.Name == MultiSelectInput {
 		options, ok := elementProps["options"].([]interface{})
 		if !ok || len(options) == 0 {
 			errorArr = append(errorArr, i18n.ToLocalStringInLang(lang, "options are required for {{.Element}}", map[string]interface{}{"Element": el.ID + "_" + string(el.Name)}))
@@ -217,10 +335,67 @@ func (el FormElementType) validateFormElementInstance(lang string) []string {
 	return errorArr
 }
 
+func collectElementNames(els []FormElementType, names map[string]bool) {
+	for _, el := range els {
+		if name, ok := el.Props["name"].(string); ok && name != "" {
+			names[name] = true
+		}
+		collectElementNames(el.Children, names)
+	}
+}
+
+// validateLogicReferences rejects conditions that point at a field the form
+// does not contain: they would silently never match.
+func (el FormElementType) validateLogicReferences(lang string, names map[string]bool, pageCount int) []string {
+	errorArr := []string{}
+	for _, key := range []string{"showIfField", "requiredIfField", "jumpIfField"} {
+		field, ok := el.Props[key].(string)
+		if !ok || field == "" {
+			continue
+		}
+		if !names[field] {
+			errorArr = append(errorArr, i18n.ToLocalStringInLang(lang, "{{.Condition}} references unknown field {{.Field}}",
+				map[string]interface{}{"Condition": key, "Field": field}))
+		}
+	}
+	if target, ok := el.Props["jumpToPage"].(float64); ok {
+		if target < 1 {
+			errorArr = append(errorArr, i18n.ToLocalStringInLang(lang, "jumpToPage must be a page number starting at 1", nil))
+		} else if int(target) > pageCount {
+			errorArr = append(errorArr, i18n.ToLocalStringInLang(lang, "jumpToPage must point at an existing page", nil))
+		}
+	}
+	for _, formElement := range el.Children {
+		errorArr = append(errorArr, formElement.validateLogicReferences(lang, names, pageCount)...)
+	}
+	return errorArr
+}
+
+func countPages(els []FormElementType) int {
+	pages := 1
+	var walk func([]FormElementType)
+	walk = func(items []FormElementType) {
+		for _, el := range items {
+			if el.Name == PageBreak {
+				pages++
+			}
+			walk(el.Children)
+		}
+	}
+	walk(els)
+	return pages
+}
+
 func ValidateFormBodyMeta(lang string, els []FormElementType) [][]string {
 	validationErrors := [][]string{}
+
+	names := map[string]bool{}
+	collectElementNames(els, names)
+	pageCount := countPages(els)
+
 	for _, elementInstance := range els {
 		validErr := elementInstance.validateFormElementInstance(lang)
+		validErr = append(validErr, elementInstance.validateLogicReferences(lang, names, pageCount)...)
 		if len(validErr) > 0 {
 			validationErrors = append(validationErrors, validErr)
 		}

@@ -1,4 +1,4 @@
-import { expect, test, uniqueSuffix, type StorageState } from './fixtures';
+import { expect, findUserPage, test, uniqueSuffix, type StorageState } from './fixtures';
 import { registerUser } from './accounts';
 import { tokenFromMailbox } from './mailbox';
 
@@ -39,8 +39,16 @@ test.describe('multi-user scenarios', () => {
 		]);
 		expect(acceptResponse.status()).toBe(200);
 
-		await ownerPage.reload();
-		await expect(ownerPage.getByText(email).first()).toBeVisible();
+		// the member list can lag the accepted invite and the new member may be
+		// on any page: find them through the API, then retry the page
+		let userPage = 1;
+		await expect(async () => {
+			userPage = await findUserPage(owner, fixtures.workspace.id, email);
+		}).toPass({ timeout: 30_000 });
+		await expect(async () => {
+			await ownerPage.goto(`/app/${fixtures.workspace.id}/hr?tab=users&page=${userPage}`);
+			await expect(ownerPage.getByText(email).first()).toBeVisible({ timeout: 5_000 });
+		}).toPass({ timeout: 60_000 });
 
 		const forms = await (await apiAs(inviteeState)).get(`/api/${fixtures.workspace.id}/forms/all?page=1&limit=15`);
 		expect(forms.status()).toBe(200);

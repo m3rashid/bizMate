@@ -105,7 +105,7 @@ test.describe('workspace settings cards', () => {
 		const trigger = deleteCard.getByRole('button', { name: 'Delete workspace', exact: true });
 		await expect(trigger).toBeDisabled();
 
-		await deleteCard.getByLabel('Password').fill('not-the-password');
+		await deleteCard.locator('#deleteWorkspacePassword').fill('not-the-password');
 		await trigger.click();
 		await page.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true }).click();
 		await expect(page.getByText('Password is incorrect').first()).toBeVisible();
@@ -113,7 +113,7 @@ test.describe('workspace settings cards', () => {
 		const workspaces = async () => (await (await owner.get('/api/auth/workspaces')).json()).data as Array<{ id: string }>;
 		expect((await workspaces()).some((workspace) => workspace.id === workspaceId)).toBe(true);
 
-		await deleteCard.getByLabel('Password').fill(fixtures.password);
+		await deleteCard.locator('#deleteWorkspacePassword').fill(fixtures.password);
 		await trigger.click();
 		await page.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true }).click();
 		await expect(page).toHaveURL(/\/app$/);
@@ -136,6 +136,13 @@ test.describe('workspace activity', () => {
 
 		await page.goto(`/app/${workspaceId}/admin?tab=activity`);
 		await expect(page.getByRole('heading', { name: 'Workspace Activity' })).toBeVisible();
+
+		// the activity row is written asynchronously: reload until the feed has
+		// a row with details instead of asserting on a stale empty page
+		await expect(async () => {
+			if ((await page.getByRole('button', { name: 'Details' }).count()) === 0) await page.reload();
+			await expect(page.getByRole('button', { name: 'Details' }).first()).toBeVisible({ timeout: 5_000 });
+		}).toPass({ timeout: 60_000 });
 
 		const headers = page.getByRole('table').locator('thead th');
 		await expect(headers.first()).toHaveText('Level');

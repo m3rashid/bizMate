@@ -1,12 +1,21 @@
 'use client';
 
 import { FormView } from './singleFormView';
+import { FormAnswers, isElementRequired, isElementVisible } from './logic';
 import { apiClient } from '@/api/config';
-import { useGetSingleFormById, useSubmitFormResponseMutation } from '@/api/forms/client';
+import {
+	deleteFormDraft,
+	saveFormDraft,
+	uploadFormFile,
+	useGetFormDraftQuery,
+	useGetMyFormResponseQuery,
+	useGetSingleFormById,
+	useSubmitFormResponseMutation,
+} from '@/api/forms/client';
 import { PageLoader } from '@/components/lib/loaders';
 import FaceFrownIcon from '@heroicons/react/24/outline/FaceFrownIcon';
 import HandThumbUpIcon from '@heroicons/react/24/outline/HandThumbUpIcon';
-import { FormEvent, MouseEvent, useEffect, useRef } from 'react';
+import { FormEvent, MouseEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 
@@ -16,12 +25,80 @@ type FormFillupProps = {
 	loggedIn: boolean;
 };
 
+// a stable per-form key lets an anonymous responder resume on this browser
+function getDraftToken(formId: string): string {
+	const key = `bizmate-form-draft-${formId}`;
+	let token = window.localStorage.getItem(key);
+	if (!token) {
+		token = crypto.randomUUID();
+		window.localStorage.setItem(key, token);
+	}
+	return token;
+}
+
 export const FormFillup = (props: FormFillupProps) => {
 	const { t } = useTranslation();
 	const formRef = useRef<HTMLFormElement>(null);
+	const [draftToken, setDraftToken] = useState('');
+	const [draftSaved, setDraftSaved] = useState(false);
+	const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+	const submittedRef = useRef(false);
 
 	const { data: formRes, isLoading } = useGetSingleFormById(props.workspaceId, props.formId);
 	const { mutate, isSuccess: formResponseSubmitted } = useSubmitFormResponseMutation(props.workspaceId, props.formId, formRef);
+
+	useEffect(() => {
+		setDraftToken(getDraftToken(props.formId));
+	}, [props.formId]);
+
+	const { data: draftRes, isPending: draftPending } = useGetFormDraftQuery(props.workspaceId, props.formId, draftToken);
+	const { data: mineRes, isPending: minePending } = useGetMyFormResponseQuery(props.workspaceId, props.formId);
+
+	const form = formRes?.data;
+	const primaryColor = form?.primary_color && /^#[0-9a-fA-F]{3,8}$/.test(form.primary_color) ? form.primary_color : undefined;
+	const redirectUrl = form?.redirect_url && /^https?:\/\//i.test(form.redirect_url) ? form.redirect_url : undefined;
+	const earlierResponse = mineRes?.data;
+	const initialAnswers = useMemo<FormAnswers | undefined>(() => {
+		if (earlierResponse?.response) return earlierResponse.response as FormAnswers;
+		return draftRes?.data ?? undefined;
+	}, [draftRes, earlierResponse]);
+
+	// a form can hand the responder to its own page after a successful submit
+	useEffect(() => {
+		if (formResponseSubmitted && redirectUrl) window.location.replace(redirectUrl);
+	}, [formResponseSubmitted, redirectUrl]);
+
+	// the submitted draft is no longer needed, and a pending save must not
+	// recreate it after the thank-you screen
+	useEffect(() => {
+		if (!formResponseSubmitted) return;
+		submittedRef.current = true;
+		if (saveTimer.current) clearTimeout(saveTimer.current);
+		if (!draftToken) return;
+		void deleteFormDraft(props.workspaceId, props.formId, draftToken).catch(() => {});
+	}, [formResponseSubmitted, draftToken, props.workspaceId, props.formId]);
+
+	useEffect(() => () => {
+		if (saveTimer.current) clearTimeout(saveTimer.current);
+	}, []);
+
+	const handleAnswersChange = useCallback(
+		(answers: FormAnswers) => {
+			if (!draftToken) return;
+			const hasValue = Object.values(answers).some(
+				(value) => value !== '' && value !== undefined && value !== null && !(Array.isArray(value) && value.length === 0)
+			);
+			if (!hasValue) return;
+			if (saveTimer.current) clearTimeout(saveTimer.current);
+			saveTimer.current = setTimeout(() => {
+				if (submittedRef.current) return;
+				saveFormDraft(props.workspaceId, props.formId, draftToken, answers)
+					.then(() => setDraftSaved(true))
+					.catch(() => {});
+			}, 1000);
+		},
+		[draftToken, props.workspaceId, props.formId]
+	);
 
 	// one view per page load, only once the form actually renders (the same
 	// checks as below); a failure never blocks the form
@@ -35,21 +112,84 @@ export const FormFillup = (props: FormFillupProps) => {
 
 	function handleSubmit(e: FormEvent<HTMLFormElement>) {
 		e.preventDefault();
+		void submitResponse(e);
+	}
+
+	async function submitResponse(e: FormEvent<HTMLFormElement>) {
 		try {
 			const formData = Object.fromEntries(new FormData(e.target as HTMLFormElement).entries()) as any;
 			const currentFormMeta = formRes?.data.form_body || [];
-			const toggleInputNames = currentFormMeta.reduce<string[]>((acc, el) => (el.name === 'togglerInput' ? [...acc, el.props.name] : acc), []);
-			for (let i = 0; i < toggleInputNames.length; i++)
-				formData[toggleInputNames[i]] = formData[toggleInputNames[i]] && formData[toggleInputNames[i]] === 'on' ? true : false;
+			// the honeypot value must reach the server, which checks it before storing
+			const honeypot = typeof formData._hp === 'string' ? formData._hp : '';
 
+			// normalize widget values into the shapes the API validates: select
+			// lists submit JSON, numbers/ratings submit strings, files must be
+			// uploaded before the response can be sent
 			for (let i = 0; i < currentFormMeta.length; i++) {
-				if (typeof formData[currentFormMeta[i].props.name] === 'boolean') continue;
-				if (currentFormMeta[i].props.required && !formData[currentFormMeta[i].props.name]) {
+				const element = currentFormMeta[i];
+				const name = element.props.name as string;
+				if (!name) continue;
+				const value = formData[name];
+
+				if (element.name === 'togglerInput') {
+					formData[name] = value === 'on';
+				} else if (element.name === 'multiSelectInput' && typeof value === 'string') {
+					try {
+						formData[name] = JSON.parse(value);
+					} catch {
+						formData[name] = [];
+					}
+				} else if (element.name === 'numberInput' || element.name === 'ratingInput') {
+					if (value === undefined || value === '') delete formData[name];
+					else formData[name] = Number(value);
+				} else if (element.name === 'fileUploadInput' && value instanceof File) {
+					if (value.size > 0) {
+						formData[name] = await uploadFormFile(props.workspaceId, props.formId, value);
+					} else {
+						// keep an earlier attachment when no replacement was chosen
+						const existing = initialAnswers?.[name];
+						if (typeof existing === 'string' && existing) formData[name] = existing;
+						else delete formData[name];
+					}
+				}
+
+				// the free-text "Other" choice replaces the placeholder option
+				if (element.props.allowOther) {
+					if (formData[name] === '__other__') {
+						formData[name] = formData[`${name}__other`] ?? '';
+					} else if (Array.isArray(formData[name]) && formData[name].includes('__other__')) {
+						formData[name] = formData[name].map((item: string) => (item === '__other__' ? formData[`${name}__other`] ?? '' : item)).filter(Boolean);
+					}
+					delete formData[`${name}__other`];
+				}
+			}
+
+			// an answer to a hidden question is stale: do not store or validate it
+			for (let i = 0; i < currentFormMeta.length; i++) {
+				const name = currentFormMeta[i].props.name as string;
+				if (name && !isElementVisible(currentFormMeta[i], formData)) delete formData[name];
+			}
+
+			const target = e.target as HTMLFormElement;
+			for (let i = 0; i < currentFormMeta.length; i++) {
+				const name = currentFormMeta[i].props.name as string;
+				if (!name || typeof formData[name] === 'boolean') continue;
+				// fields on a page the branch skipped are never asked
+				const named = target.elements.namedItem(name);
+				const control = (named instanceof Element ? named : (named?.[0] as HTMLElement | undefined)) ?? null;
+				if (control?.closest('[data-form-inactive="true"]')) continue;
+				const missing =
+					formData[name] === undefined ||
+					formData[name] === null ||
+					formData[name] === '' ||
+					(Array.isArray(formData[name]) && formData[name].length === 0);
+				if (isElementRequired(currentFormMeta[i], formData) && missing) {
 					toast.error(t('"{{label}}" is a required field, it must have a value', { label: currentFormMeta[i].props.label }));
 					return;
 				}
 			}
-			mutate({ response: formData });
+			delete formData._hp;
+			mutate({ response: formData, _hp: honeypot, draft_token: draftToken });
 		} catch (err: any) {
 			toast.error(err.message || t('Unable to submit response, please try again'));
 		}
@@ -60,7 +200,7 @@ export const FormFillup = (props: FormFillupProps) => {
 		formRef.current?.reset();
 	}
 
-	if (isLoading) return <PageLoader />;
+	if (isLoading || (draftToken && (draftPending || minePending))) return <PageLoader />;
 
 	if (!formRes || !formRes.data.active || (!props.loggedIn && !formRes.data.allow_anonymous_responses)) {
 		return (
@@ -81,12 +221,34 @@ export const FormFillup = (props: FormFillupProps) => {
 
 	return formResponseSubmitted ? (
 		<div className='flex h-[calc(100vh-48px)] items-center justify-center'>
-			<div className='flex items-center gap-4 rounded-lg bg-successLight p-4 px-16'>
-				<HandThumbUpIcon className='h-8 w-8 animate-bounce' />
-				<h1>{t('Your response was recorded')}</h1>
-			</div>
+			{redirectUrl ? (
+				<PageLoader />
+			) : (
+				<div className='flex items-center gap-4 rounded-lg bg-successLight p-4 px-16'>
+					<HandThumbUpIcon className='h-8 w-8 animate-bounce' />
+					<h1>{form?.thank_you_message || t('Your response was recorded')}</h1>
+				</div>
+			)}
 		</div>
 	) : (
-		<FormView formRef={formRef} type='fill' form={formRes.data} onSubmitClick={handleSubmit} onCancelClick={handleCancel} />
+		<div className='flex w-full flex-col items-center gap-2'>
+			{form?.logo_url ? (
+				// eslint-disable-next-line @next/next/no-img-element
+				<img src={form.logo_url} alt={form.title} className='max-h-16 max-w-[650px] object-contain' />
+			) : null}
+			{earlierResponse ? <p className='text-sm text-gray-500'>{t('You are editing your earlier response')}</p> : null}
+			{draftSaved && !earlierResponse ? <p className='text-xs text-gray-500'>{t('Draft saved - you can resume later on this device')}</p> : null}
+			<FormView
+				formRef={formRef}
+				type='fill'
+				form={form!}
+				primaryColor={primaryColor}
+				initialAnswers={initialAnswers}
+				onAnswersChange={handleAnswersChange}
+				editingResponse={!!earlierResponse}
+				onSubmitClick={handleSubmit}
+				onCancelClick={handleCancel}
+			/>
+		</div>
 	);
 };

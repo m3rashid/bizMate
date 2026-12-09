@@ -44,6 +44,12 @@ func submitFormResponse(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
 
+	// a hidden field real people never see: only bots fill it
+	if reqBody.Honeypot != "" {
+		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid submission"))
+	}
+	delete(reqBody.Responses, "_hp")
+
 	deviceIp := utils.GetDeviceIP(ctx)
 
 	pgConn, err := utils.GetPostgresDB()
@@ -78,6 +84,10 @@ func submitFormResponse(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusTooEarly, i18n.ToLocalString(ctx, "Form is not active"))
 	}
 
+	if form.ClosesAt.Valid && time.Now().After(form.ClosesAt.Time) {
+		return fiber.NewError(fiber.StatusGone, i18n.ToLocalString(ctx, "This form is closed"))
+	}
+
 	if !*form.AllowAnonymousResponses && userId == uuid.Nil {
 		return fiber.NewError(fiber.StatusUnauthorized, i18n.ToLocalString(ctx, "Unauthorized"))
 	}
@@ -89,6 +99,96 @@ func submitFormResponse(ctx *fiber.Ctx) error {
 
 	if validationErrors := validateFormResponses(i18n.LangFromCtx(ctx), form.FormBody, reqBody.Responses); len(validationErrors) > 0 {
 		return fiber.NewError(fiber.StatusBadRequest, strings.Join(validationErrors, "; "))
+	}
+
+	// answers on a page the branch skipped are never stored: they saw no checks
+	pruneUnreachableResponses(form.FormBody, reqBody.Responses)
+
+	// a file answer must point at a file uploaded for this form: never another
+	// form's (or another response's) attachment
+	for _, name := range formFileFieldNames(form.FormBody) {
+		fileId, ok := reqBody.Responses[name].(string)
+		if !ok || fileId == "" {
+			continue
+		}
+		objectId, err := primitive.ObjectIDFromHex(fileId)
+		if err != nil {
+			return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Unknown file"))
+		}
+		stored, err := repository.GetFormFile(ctx.Context(), mongoDb, form.WorkspaceID, objectId)
+		if err != nil || stored.FormID != form.ID.String() {
+			return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Unknown file"))
+		}
+	}
+
+	answersHash := responseAnswersHash(reqBody.Responses)
+	responseScope := repository.GetAllFormResponsesParams{FormID: form.ID, WorkspaceID: form.WorkspaceID}
+
+	// a form that allows edits updates the responder's earlier answer instead
+	// of piling up a second response
+	if form.AllowResponseUpdate && userId != uuid.Nil {
+		existing, err := repository.FindLatestUserFormResponse(ctx.Context(), mongoDb, responseScope, userId)
+		if err == nil {
+			var updatedEmail *string
+			if form.OneResponsePerEmail {
+				email := findResponseEmail(form.FormBody, reqBody.Responses)
+				if email == "" {
+					return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "An email answer is required for this form"))
+				}
+				updatedEmail = &email
+			}
+			updated, err := repository.UpdateFormResponseAnswers(ctx.Context(), mongoDb, repository.FormResponseRefParams{
+				ResponseID: existing.ID, FormID: form.ID, WorkspaceID: form.WorkspaceID,
+			}, reqBody.Responses, answersHash, updatedEmail)
+			if err != nil {
+				if mongo.IsDuplicateKeyError(err) {
+					return fiber.NewError(fiber.StatusConflict, i18n.ToLocalString(ctx, "You have already responded to this form"))
+				}
+				return fiber.NewError(fiber.StatusInternalServerError)
+			}
+			if !updated {
+				return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Unknown response"))
+			}
+			if fileIds := responseFileIds(form.FormBody, reqBody.Responses); len(fileIds) > 0 {
+				if err := repository.MarkFormFilesAttached(ctx.Context(), mongoDb, form.WorkspaceID, fileIds, existing.ID); err != nil {
+					go utils.LogError(create_form_response, userEmail, form.WorkspaceID, repository.FormResponsesObjectType,
+						repository.LogData{"error": "could not attach files to the edited response: " + err.Error()})
+				}
+			}
+			clearDraft(ctx, form, reqBody.DraftToken)
+			go invalidateFormAnalyticsCache(form.ID)
+			return ctx.Status(fiber.StatusOK).JSON(
+				utils.SendResponse(existing.ID.Hex(), i18n.ToLocalString(ctx, "Response updated successfully")),
+			)
+		}
+		if !errors.Is(err, mongo.ErrNoDocuments) {
+			return fiber.NewError(fiber.StatusInternalServerError)
+		}
+	}
+
+	// cap only new responses: an edit adds none
+	// shortcut: the cap is checked before insert, so two simultaneous
+	// submissions can both pass it by one; revisit with an atomic counter.
+	if form.MaxResponses > 0 {
+		existingResponses, err := repository.GetFormResponsesCount(ctx.Context(), mongoDb, repository.GetFormResponsesCountParams{
+			FormID:      form.ID,
+			WorkspaceID: form.WorkspaceID,
+		})
+		if err != nil {
+			return fiber.NewError(fiber.StatusInternalServerError)
+		}
+		if existingResponses >= int64(form.MaxResponses) {
+			return fiber.NewError(fiber.StatusGone, i18n.ToLocalString(ctx, "This form is no longer accepting responses"))
+		}
+	}
+
+	// flag an answer set that was already submitted, but keep the response
+	var duplicateOf *string
+	if existing, err := repository.FindFormResponseByAnswersHash(ctx.Context(), mongoDb, responseScope, answersHash); err == nil {
+		duplicate := existing.ID.Hex()
+		duplicateOf = &duplicate
+	} else if !errors.Is(err, mongo.ErrNoDocuments) {
+		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
 	// Keep the count check for historical responses; the unique MongoDB key closes the race.
@@ -108,12 +208,24 @@ func submitFormResponse(ctx *fiber.Ctx) error {
 		singleResponseUserID = &userID
 	}
 
+	var singleResponseEmail *string
+	if form.OneResponsePerEmail {
+		email := findResponseEmail(form.FormBody, reqBody.Responses)
+		if email == "" {
+			return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "An email answer is required for this form"))
+		}
+		singleResponseEmail = &email
+	}
+
 	formResponse := repository.CreateFormResponseParams{
 		FormID:               form.ID,
 		WorkspaceID:          form.WorkspaceID,
 		CreatedByID:          userId,
 		DeviceIp:             &deviceIp,
 		SingleResponseUserID: singleResponseUserID,
+		SingleResponseEmail:  singleResponseEmail,
+		AnswersHash:          answersHash,
+		DuplicateOf:          duplicateOf,
 		Response:             reqBody.Responses,
 	}
 
@@ -130,6 +242,18 @@ func submitFormResponse(ctx *fiber.Ctx) error {
 			repository.LogData{"error": err.Error(), "form_id": form.ID.String()},
 		)
 		return fiber.NewError(fiber.StatusInternalServerError, i18n.ToLocalString(ctx, "Could not save response"))
+	}
+
+	clearDraft(ctx, form, reqBody.DraftToken)
+
+	// pin the uploaded files to the stored response: they now live and die with it
+	if responseID, ok := createResponseRes.InsertedID.(primitive.ObjectID); ok {
+		if fileIds := responseFileIds(form.FormBody, reqBody.Responses); len(fileIds) > 0 {
+			if err := repository.MarkFormFilesAttached(ctx.Context(), mongoDb, form.WorkspaceID, fileIds, responseID); err != nil {
+				go utils.LogError(create_form_response, userEmail, form.WorkspaceID, repository.FormResponsesObjectType,
+					repository.LogData{"error": "could not attach files to the response: " + err.Error(), "form_id": form.ID.String()})
+			}
+		}
 	}
 
 	// The form can be deleted while this response is being saved: deleteFormById
@@ -245,23 +369,35 @@ func getFormResponseAnalysis(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
-	if formAnalysisResponse, ok := getFormAnalyticsFromCache(formId); ok {
-		return ctx.Status(fiber.StatusOK).JSON(
-			utils.SendResponse(formAnalysisResponse, i18n.ToLocalString(ctx, "Form analysis fetched successfully")),
-		)
-	}
-
 	mongoDb, err := utils.GetMongoDB()
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
+	views, sources, devices, err := repository.GetFormViewStats(ctx.Context(), mongoDb, formId, workspaceId)
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+
+	if formAnalysisResponse, ok := getFormAnalyticsFromCache(formId); ok {
+		// views are cheap and always fresh; the rest of the summary rides the cache
+		formAnalysisResponse.Summary.Views = views
+		formAnalysisResponse.Summary.Sources = sources
+		formAnalysisResponse.Summary.Devices = devices
+		formAnalysisResponse.Summary.CompletionRate = completionRate(formAnalysisResponse.Summary.Responses, views)
+		return ctx.Status(fiber.StatusOK).JSON(
+			utils.SendResponse(formAnalysisResponse, i18n.ToLocalString(ctx, "Form analysis fetched successfully")),
+		)
+	}
+
 	formAnalysis := newFormAnalysis(&form)
+	counters := newAnalysisCounters()
 	err = repository.ForEachFormResponse(ctx.Context(), mongoDb, repository.GetAllFormResponsesParams{
 		FormID:      formId,
 		WorkspaceID: form.WorkspaceID,
 	}, func(response repository.FormResponse) error {
 		addFormResponseToAnalysis(formAnalysis, response)
+		counters.add(response, formAnalysis)
 		return nil
 	})
 	if err != nil {
@@ -272,6 +408,7 @@ func getFormResponseAnalysis(ctx *fiber.Ctx) error {
 		Title:       form.Title,
 		Description: form.Description,
 		Analysis:    formAnalysis,
+		Summary:     counters.summary(views, sources, devices, formAnalysis),
 	}
 	go addFormAnalyticsToCache(formId, response)
 	return ctx.Status(fiber.StatusOK).JSON(
@@ -431,12 +568,52 @@ func deleteFormResponse(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
+	// collect the files this response references before it is hidden
+	pgConn, err := utils.GetPostgresDB()
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	form, err := repository.New(pgConn).GetFormById(ctx.Context(), repository.GetFormByIdParams{ID: ref.FormID, WorkspaceID: ref.WorkspaceID})
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	fileIds := []primitive.ObjectID{}
+	if response, err := repository.GetFormResponseById(ctx.Context(), mongoDb, ref); err == nil {
+		fileIds = responseFileIds(form.FormBody, response.Response)
+	}
+
 	deleted, err := repository.DeleteFormResponse(ctx.Context(), mongoDb, ref)
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 	if !deleted {
 		return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Unknown response"))
+	}
+
+	// remove an attachment only when no other live response still references
+	// it: a submitted answer can name a file that another response owns
+	if len(fileIds) > 0 {
+		referenced := map[primitive.ObjectID]bool{}
+		if err := repository.ForEachFormResponse(ctx.Context(), mongoDb, repository.GetAllFormResponsesParams{
+			FormID: ref.FormID, WorkspaceID: ref.WorkspaceID,
+		}, func(other repository.FormResponse) error {
+			for _, id := range responseFileIds(form.FormBody, other.Response) {
+				referenced[id] = true
+			}
+			return nil
+		}); err != nil {
+			return fiber.NewError(fiber.StatusInternalServerError)
+		}
+
+		removable := []primitive.ObjectID{}
+		for _, id := range fileIds {
+			if !referenced[id] {
+				removable = append(removable, id)
+			}
+		}
+		if err := repository.DeleteFormFilesByIds(ctx.Context(), mongoDb, ref.WorkspaceID, removable); err != nil {
+			return fiber.NewError(fiber.StatusInternalServerError)
+		}
 	}
 
 	// the analytics cache would otherwise serve the deleted answer for up to an hour

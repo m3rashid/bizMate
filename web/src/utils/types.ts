@@ -80,6 +80,14 @@ export type Form = BaseModel &
 		send_response_email: boolean;
 		allow_anonymous_responses: boolean;
 		allow_multiple_responses: boolean;
+		logo_url: string;
+		primary_color: string;
+		thank_you_message: string;
+		redirect_url: string;
+		max_responses: number;
+		closes_at: string | null;
+		one_response_per_email: boolean;
+		allow_response_update: boolean;
 	};
 
 export type FormResponseNote = {
@@ -98,6 +106,7 @@ export type FormResponse = BaseModel &
 		status?: string;
 		assignee_id?: string | null;
 		notes?: FormResponseNote[];
+		duplicate_of?: string;
 	};
 
 export type WorkspaceInvite = {

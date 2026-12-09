@@ -2,7 +2,42 @@ package forms
 
 import (
 	"bizMate/repository"
+	"math"
+	"sort"
+	"strconv"
+
+	"go.mongodb.org/mongo-driver/bson/primitive"
 )
+
+func responseList(value interface{}) ([]interface{}, bool) {
+	switch typed := value.(type) {
+	case []interface{}:
+		return typed, true
+	case primitive.A:
+		return []interface{}(typed), true
+	}
+	return nil, false
+}
+
+// optionCounts seeds one counter per option so untouched choices still chart.
+func optionCounts(rawOptions interface{}) map[string]int {
+	counts := map[string]int{}
+	options, ok := rawOptions.([]interface{})
+	if !ok {
+		return counts
+	}
+	for _, option := range options {
+		switch typed := option.(type) {
+		case string:
+			counts[typed] = 0
+		case map[string]interface{}:
+			if value, ok := typed["value"].(string); ok {
+				counts[value] = 0
+			}
+		}
+	}
+	return counts
+}
 
 func newFormAnalysis(form *repository.Form) []Analysis {
 	fields := []Analysis{}
@@ -12,30 +47,40 @@ func newFormAnalysis(form *repository.Form) []Analysis {
 			name, nameOK := element.Props["name"].(string)
 			label, labelOK := element.Props["label"].(string)
 			if nameOK && labelOK {
+				field := Field{Name: name, Label: label}
 				switch element.Name {
 				case repository.TogglerInput:
-					fields = append(fields, Analysis{
-						Field:  Field{Name: name, Label: label, Type: booleanField},
-						Counts: map[string]int{"True": 0, "False": 0},
-					})
+					field.Type = booleanField
+					fields = append(fields, Analysis{Field: field, Counts: map[string]int{"True": 0, "False": 0}})
 				case repository.RadioInput, repository.SingleSelectInput:
-					counts := map[string]int{}
-					if options, ok := element.Props["options"].([]interface{}); ok {
-						for _, option := range options {
-							switch typed := option.(type) {
-							case string:
-								counts[typed] = 0
-							case map[string]interface{}:
-								if value, ok := typed["value"].(string); ok {
-									counts[value] = 0
-								}
-							}
-						}
+					field.Type = singleSelectField
+					fields = append(fields, Analysis{Field: field, Counts: optionCounts(element.Props["options"])})
+				case repository.MultiSelectInput:
+					field.Type = multiSelectField
+					fields = append(fields, Analysis{Field: field, Counts: optionCounts(element.Props["options"])})
+				case repository.RatingInput:
+					field.Type = singleSelectField
+					max := 5
+					if configured, ok := element.Props["max"].(float64); ok && configured >= 1 {
+						max = int(configured)
 					}
-					fields = append(fields, Analysis{
-						Field:  Field{Name: name, Label: label, Type: singleSelectField},
-						Counts: counts,
-					})
+					counts := map[string]int{}
+					for star := 1; star <= max; star++ {
+						counts[strconv.Itoa(star)] = 0
+					}
+					fields = append(fields, Analysis{Field: field, Counts: counts})
+				case repository.NumberInput:
+					field.Type = numberField
+					fields = append(fields, Analysis{Field: field, Counts: map[string]int{}})
+				case repository.DateInput:
+					field.Type = dateField
+					fields = append(fields, Analysis{Field: field, Counts: map[string]int{}})
+				case repository.FileUploadInput:
+					field.Type = fileField
+					fields = append(fields, Analysis{Field: field, Counts: map[string]int{"Uploaded": 0, "Skipped": 0}})
+				case repository.Input, repository.TextareaInput, repository.PhoneNumberInput, repository.RichTextInput:
+					field.Type = textField
+					fields = append(fields, Analysis{Field: field, Counts: map[string]int{"Answered": 0, "Skipped": 0}})
 				}
 			}
 			walk(element.Children)
@@ -45,19 +90,129 @@ func newFormAnalysis(form *repository.Form) []Analysis {
 	return fields
 }
 
+// analysisCounters collects the overview numbers while the responses are
+// streamed once for the per-question analysis.
+type analysisCounters struct {
+	responses int64
+	overTime  map[string]int
+	answered  map[string]int
+}
+
+func newAnalysisCounters() *analysisCounters {
+	return &analysisCounters{overTime: map[string]int{}, answered: map[string]int{}}
+}
+
+func responseFieldAnswered(value interface{}) bool {
+	// Mongo decodes stored arrays into primitive.A, not []interface{}
+	if list, ok := responseList(value); ok {
+		return len(list) > 0
+	}
+	switch typed := value.(type) {
+	case nil:
+		return false
+	case string:
+		return typed != ""
+	default:
+		return true
+	}
+}
+
+func (counters *analysisCounters) add(response repository.FormResponse, fields []Analysis) {
+	counters.responses++
+	counters.overTime[response.CreatedAt.Format("2006-01-02")]++
+	for _, field := range fields {
+		if responseFieldAnswered(response.Response[field.Name]) {
+			counters.answered[field.Name]++
+		}
+	}
+}
+
+// completionRate is responses over views, rounded to one decimal.
+func completionRate(responses int64, views int64) float64 {
+	if views <= 0 {
+		return 0
+	}
+	return math.Round(float64(responses)/float64(views)*1000) / 10
+}
+
+// summary turns the counters into completion rate, responses over time and
+// per-question drop-off (people who reached a question but did not answer).
+func (counters *analysisCounters) summary(views int64, sources, devices map[string]int, fields []Analysis) FormAnalysisSummary {
+	summary := FormAnalysisSummary{
+		Views:             views,
+		Responses:         counters.responses,
+		CompletionRate:    completionRate(counters.responses, views),
+		ResponsesOverTime: []TimeBucket{},
+		Sources:           sources,
+		Devices:           devices,
+		DropOff:           []FieldDropOff{},
+	}
+
+	for date, count := range counters.overTime {
+		summary.ResponsesOverTime = append(summary.ResponsesOverTime, TimeBucket{Date: date, Count: count})
+	}
+	sort.Slice(summary.ResponsesOverTime, func(i, j int) bool { return summary.ResponsesOverTime[i].Date < summary.ResponsesOverTime[j].Date })
+
+	previous := int(counters.responses)
+	for _, field := range fields {
+		answered := counters.answered[field.Name]
+		dropped := previous - answered
+		if dropped < 0 {
+			dropped = 0
+		}
+		summary.DropOff = append(summary.DropOff, FieldDropOff{Name: field.Name, Label: field.Label, Answered: answered, Dropped: dropped})
+		previous = answered
+	}
+
+	return summary
+}
+
 func addFormResponseToAnalysis(fields []Analysis, response repository.FormResponse) {
 	for i := range fields {
+		value := response.Response[fields[i].Name]
 		switch fields[i].Type {
 		case booleanField:
-			if response.Response[fields[i].Name] == true {
+			if value == true {
 				fields[i].Counts["True"]++
 			} else {
 				fields[i].Counts["False"]++
 			}
 		case singleSelectField:
-			value, ok := response.Response[fields[i].Name].(string)
-			if ok {
-				fields[i].Counts[value]++
+			switch typed := value.(type) {
+			case string:
+				fields[i].Counts[typed]++
+			case float64:
+				// ratings submit a number but chart like a choice
+				fields[i].Counts[strconv.FormatFloat(typed, 'f', -1, 64)]++
+			}
+		case multiSelectField:
+			// Mongo decodes arrays into primitive.A, not []interface{}
+			if selected, ok := responseList(value); ok {
+				for _, item := range selected {
+					if option, ok := item.(string); ok {
+						fields[i].Counts[option]++
+					}
+				}
+			}
+		case numberField:
+			if number, ok := value.(float64); ok {
+				fields[i].Counts[strconv.FormatFloat(number, 'f', -1, 64)]++
+			}
+		case dateField:
+			if date, ok := value.(string); ok && date != "" {
+				fields[i].Counts[date]++
+			}
+		case textField:
+			if text, ok := value.(string); ok && text != "" {
+				fields[i].Counts["Answered"]++
+			} else {
+				fields[i].Counts["Skipped"]++
+			}
+		case fileField:
+			if file, ok := value.(string); ok && file != "" {
+				fields[i].Counts["Uploaded"]++
+			} else {
+				fields[i].Counts["Skipped"]++
 			}
 		}
 	}

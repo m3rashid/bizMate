@@ -64,7 +64,7 @@ test.describe('forms list', () => {
 		}).toPass({ timeout: 30_000 });
 
 		const downloadPromise = page.waitForEvent('download');
-		await dialog.getByRole('button', { name: 'Export' }).click();
+		await dialog.getByRole('button', { name: 'Export', exact: true }).click();
 		const download = await downloadPromise;
 		expect(download.suggestedFilename()).toMatch(/\.csv$/);
 	});
@@ -234,6 +234,625 @@ test.describe('form responses and analytics', () => {
 			if ((await page.getByText(/Showing\s*11/).count()) === 0) await next.click();
 			await expect(page.getByText(/Showing\s*11/)).toBeVisible({ timeout: 3_000 });
 		}).toPass({ timeout: 30_000 });
+	});
+});
+
+test.describe('rich field types', () => {
+	test('@core fills multi-select, number, rating, hidden and file fields and reads them back', async ({ page, fixtures, apiAs }, testInfo) => {
+		const suffix = uniqueSuffix(testInfo);
+		const owner = await apiAs('owner');
+		const formId = await createForm(owner, fixtures.workspace.id, {
+			title: `E2E Fields ${suffix}`,
+			body: [
+				{ id: 'e2e-section', name: 'sectionHeading', props: { text: `About you ${suffix}`, description: 'Tell us more' } },
+				{ id: 'e2e-divider', name: 'divider', props: {} },
+				{
+					id: 'e2e-skills',
+					name: 'multiSelectInput',
+					props: {
+						name: 'skills',
+						label: 'Skills',
+						allowOther: true,
+						options: [
+							{ name: 'options', value: 'go', label: 'Go' },
+							{ name: 'options', value: 'ts', label: 'TypeScript' },
+						],
+					},
+				},
+				{ id: 'e2e-age', name: 'numberInput', props: { name: 'age', label: 'Age', min: 18, max: 99 } },
+				{ id: 'e2e-guests', name: 'numberInput', props: { name: 'guests', label: 'Guests', min: 0, max: 10, required: true } },
+				{ id: 'e2e-budget', name: 'numberInput', props: { name: 'budget', label: 'Budget' } },
+				{ id: 'e2e-rating', name: 'ratingInput', props: { name: 'rating', label: 'Rating', max: 5 } },
+				{ id: 'e2e-hidden', name: 'hiddenInput', props: { name: 'source', value: 'e2e' } },
+				{ id: 'e2e-file', name: 'fileUploadInput', props: { name: 'resume', label: 'Resume' } },
+			],
+		});
+
+		try {
+			await page.goto(`/app/${fixtures.workspace.id}/forms/${formId}`);
+			await expect(page.getByText(`About you ${suffix}`)).toBeVisible();
+			await expect(page.getByText('Tell us more')).toBeVisible();
+
+			const multiSelect = page.locator('form button[aria-haspopup="listbox"]');
+			for (const optionName of ['Go', 'TypeScript', 'Other']) {
+				await expect(async () => {
+					if (!(await page.getByRole('option', { name: optionName }).isVisible())) await multiSelect.click();
+					await page.getByRole('option', { name: optionName }).click({ timeout: 2_000 });
+				}).toPass({ timeout: 30_000 });
+			}
+			// the multiple listbox stays open after a pick and would keep focus
+			await page.keyboard.press('Escape');
+			await page.getByPlaceholder('Other').fill('Rust');
+
+			await page.getByLabel('Age').fill('30');
+			// zero is a valid required number, and an untouched optional number is omitted
+			await page.getByLabel('Guests').fill('0');
+			// the radio itself is visually hidden: click its wrapping label
+			await page.locator('label').filter({ has: page.getByRole('radio', { name: '4' }) }).click();
+			await page
+				.getByLabel('Resume')
+				.setInputFiles({ name: 'resume.txt', mimeType: 'text/plain', buffer: Buffer.from('hello from e2e') });
+
+			// every active control must be valid before the click can submit
+			expect(
+				await page
+					.locator('form')
+					.first()
+					.evaluate((node) => {
+						const form = node as HTMLFormElement;
+						return Array.from(form.elements)
+							.filter((el) => 'willValidate' in el && (el as HTMLInputElement).willValidate && !(el as HTMLInputElement).checkValidity())
+							.map((el) => `${(el as HTMLInputElement).name}:${(el as HTMLInputElement).validationMessage}`);
+					})
+			).toEqual([]);
+
+			await page.getByRole('button', { name: 'Send response' }).click();
+			await expect(page.getByText('Your response was recorded')).toBeVisible();
+
+			const responses = await (await owner.get(`/api/${fixtures.workspace.id}/forms/response/${formId}/all`)).json();
+			const answer = responses.data.docs[0].response;
+			expect(answer.skills).toEqual(['go', 'ts', 'Rust']);
+			expect(answer.age).toBe(30);
+			expect(answer.guests).toBe(0);
+			expect(answer.budget).toBeUndefined();
+			expect(answer.rating).toBe(4);
+			expect(answer.source).toBe('e2e');
+			expect(answer.resume).toHaveLength(24);
+
+			// the uploaded file is downloadable from the response detail
+			await page.goto(`/app/${fixtures.workspace.id}/forms/${formId}/responses`);
+			await page.getByRole('button', { name: 'View' }).first().click();
+			const downloadPromise = page.waitForEvent('download');
+			await page.getByRole('link', { name: 'Download file' }).click();
+			const download = await downloadPromise;
+			expect(download.suggestedFilename()).toBe('resume.txt');
+		} finally {
+			await deleteForm(owner, fixtures.workspace.id, formId);
+		}
+	});
+});
+
+test.describe('conditional logic and pages', () => {
+	test('@core branches pages and shows, requires and submits fields conditionally', async ({ page, fixtures, apiAs }, testInfo) => {
+		const suffix = uniqueSuffix(testInfo);
+		const owner = await apiAs('owner');
+		const formId = await createForm(owner, fixtures.workspace.id, {
+			title: `E2E Logic ${suffix}`,
+			body: [
+				{ id: 'e2e-kind', name: 'input', props: { name: 'kind', label: 'Kind', required: true } },
+				{
+					id: 'e2e-p1',
+					name: 'pageBreak',
+					props: { title: 'Step two', jumpIfField: 'kind', jumpIfValue: 'business', jumpToPage: 3 },
+				},
+				{ id: 'e2e-personal', name: 'input', props: { name: 'personalNote', label: 'Personal note' } },
+				{ id: 'e2e-p2', name: 'pageBreak', props: {} },
+				{ id: 'e2e-company', name: 'input', props: { name: 'company', label: 'Company', required: true, showIfField: 'kind', showIfValue: 'business' } },
+				{ id: 'e2e-reason', name: 'input', props: { name: 'reason', label: 'Reason', requiredIfField: 'kind', requiredIfValue: 'business' } },
+				{
+					id: 'e2e-source',
+					name: 'singleSelectInput',
+					props: { name: 'source', label: 'Source', allowOther: true, options: [{ name: 'options', value: 'friend', label: 'Friend' }] },
+				},
+			],
+		});
+
+		try {
+			await page.goto(`/app/${fixtures.workspace.id}/forms/${formId}`);
+			await expect(page.getByText('Page 1 of 3')).toBeVisible();
+
+			// personal branch: the next page is the personal note, not the company page
+			await page.getByLabel('Kind').fill('personal');
+			// webkit occasionally drops the click: retry until the page changes
+			await expect(async () => {
+				if (!(await page.getByText('Page 2 of 3').isVisible())) await page.getByRole('button', { name: 'Next' }).click();
+				await expect(page.getByText('Page 2 of 3')).toBeVisible({ timeout: 3_000 });
+			}).toPass({ timeout: 30_000 });
+			await expect(page.getByLabel('Personal note')).toBeVisible();
+
+			// business branch jumps over the personal page to the company page
+			await page.getByRole('button', { name: 'Previous' }).click();
+			await page.getByLabel('Kind').fill('business');
+			await page.getByRole('button', { name: 'Next' }).click();
+			await expect(page.getByLabel('Company')).toBeVisible();
+			await expect(page.getByLabel('Personal note')).toBeHidden();
+			await expect(page.getByText('Page 3 of 3')).toBeVisible();
+
+			// conditional required fields block the submit
+			await page.getByRole('button', { name: 'Send response' }).click();
+			expect(await page.getByLabel('Company').evaluate((el: HTMLInputElement) => el.validity.valueMissing)).toBe(true);
+			await page.getByLabel('Company').fill(`Acme ${suffix}`);
+			await page.getByRole('button', { name: 'Send response' }).click();
+			await expect(page.getByText('"Reason" is a required field, it must have a value')).toBeVisible();
+			await page.getByLabel('Reason').fill('expanding');
+
+			// the Other option stores its free text as the answer
+			const source = page.locator('form button[aria-haspopup="listbox"]');
+			await source.click();
+			await page.getByRole('option', { name: 'Other' }).click();
+			await page.getByPlaceholder('Other').fill('a podcast');
+
+			await page.getByRole('button', { name: 'Send response' }).click();
+			await expect(page.getByText('Your response was recorded')).toBeVisible();
+
+			const responses = await (await owner.get(`/api/${fixtures.workspace.id}/forms/response/${formId}/all`)).json();
+			const answer = responses.data.docs[0].response;
+			expect(answer.kind).toBe('business');
+			expect(answer.company).toBe(`Acme ${suffix}`);
+			expect(answer.reason).toBe('expanding');
+			expect(answer.source).toBe('a podcast');
+		} finally {
+			await deleteForm(owner, fixtures.workspace.id, formId);
+		}
+	});
+});
+
+test.describe('multi-page forms', () => {
+	test('@core splits a long form into steps with progress and per-page navigation', async ({ page, fixtures, apiAs }, testInfo) => {
+		const suffix = uniqueSuffix(testInfo);
+		const owner = await apiAs('owner');
+		const formId = await createForm(owner, fixtures.workspace.id, {
+			title: `E2E Pages ${suffix}`,
+			body: [
+				{ id: 'e2e-first', name: 'input', props: { name: 'first', label: 'First page field', required: true } },
+				{ id: 'e2e-break-1', name: 'pageBreak', props: { title: 'Second step', nextText: 'Continue', previousText: 'Go back' } },
+				{ id: 'e2e-second', name: 'input', props: { name: 'second', label: 'Second page field' } },
+				{ id: 'e2e-break-2', name: 'pageBreak', props: { title: 'Third step' } },
+				{ id: 'e2e-third', name: 'textareaInput', props: { name: 'third', label: 'Third page field' } },
+			],
+		});
+
+		try {
+			await page.goto(`/app/${fixtures.workspace.id}/forms/${formId}`);
+			await expect(page.getByText('Page 1 of 3')).toBeVisible();
+
+			// a required field on the current page blocks advancing
+			await page.getByRole('button', { name: 'Continue' }).click();
+			expect(await page.getByLabel('First page field').evaluate((el: HTMLInputElement) => el.validity.valueMissing)).toBe(true);
+			await page.getByLabel('First page field').fill('one');
+			await page.getByRole('button', { name: 'Continue' }).click();
+
+			await expect(page.getByText('Page 2 of 3')).toBeVisible();
+			await expect(page.getByRole('heading', { name: 'Second step' })).toBeVisible();
+			await expect(page.getByLabel('Second page field')).toBeVisible();
+
+			// per-page previous text, and values survive navigation
+			await page.getByRole('button', { name: 'Go back' }).click();
+			await expect(page.getByText('Page 1 of 3')).toBeVisible();
+			await expect(page.getByLabel('First page field')).toHaveValue('one');
+
+			await page.getByRole('button', { name: 'Continue' }).click();
+			await page.getByRole('button', { name: 'Next' }).click();
+			await expect(page.getByText('Page 3 of 3')).toBeVisible();
+			await expect(page.getByRole('heading', { name: 'Third step' })).toBeVisible();
+
+			await page.getByLabel('Third page field').fill('three');
+			await page.getByRole('button', { name: 'Send response' }).click();
+			await expect(page.getByText('Your response was recorded')).toBeVisible();
+
+			const responses = await (await owner.get(`/api/${fixtures.workspace.id}/forms/response/${formId}/all`)).json();
+			expect(responses.data.docs[0].response).toMatchObject({ first: 'one', third: 'three' });
+		} finally {
+			await deleteForm(owner, fixtures.workspace.id, formId);
+		}
+	});
+});
+
+test.describe('public form experience', () => {
+	test('@core brands the public form and shows the custom thank-you message', async ({ page, fixtures, apiAs }, testInfo) => {
+		const suffix = uniqueSuffix(testInfo);
+		const owner = await apiAs('owner');
+		const logoUrl = 'https://bizmate.test/public/logo.png';
+		const formId = await createForm(owner, fixtures.workspace.id, {
+			title: `E2E Brand ${suffix}`,
+			logoUrl,
+			primaryColor: '#123456',
+			thankYouMessage: `Thanks ${suffix}`,
+		});
+
+		try {
+			await page.goto(`/app/${fixtures.workspace.id}/forms/${formId}`);
+			await expect(page.locator(`img[src="${logoUrl}"]`)).toBeVisible();
+			await expect(page.getByRole('button', { name: 'Send response' })).toHaveCSS('background-color', 'rgb(18, 52, 86)');
+
+			await page.getByLabel('Full name').fill('Branded');
+			await page.getByRole('button', { name: 'Send response' }).click();
+			await expect(page.getByText(`Thanks ${suffix}`)).toBeVisible();
+		} finally {
+			await deleteForm(owner, fixtures.workspace.id, formId);
+		}
+	});
+
+	test('redirects to the configured URL after submit', async ({ page, fixtures, apiAs, baseURL }, testInfo) => {
+		const suffix = uniqueSuffix(testInfo);
+		const owner = await apiAs('owner');
+		const redirect = `${baseURL}/app/${fixtures.workspace.id}/forms?page=1`;
+		const formId = await createForm(owner, fixtures.workspace.id, {
+			title: `E2E Redirect ${suffix}`,
+			redirectUrl: redirect,
+			thankYouMessage: 'this message must not show',
+		});
+
+		try {
+			await page.goto(`/app/${fixtures.workspace.id}/forms/${formId}`);
+			await page.getByLabel('Full name').fill('Redirect me');
+			await page.getByRole('button', { name: 'Send response' }).click();
+			await page.waitForURL(redirect);
+			await expect(page.getByText('this message must not show')).toHaveCount(0);
+		} finally {
+			await deleteForm(owner, fixtures.workspace.id, formId);
+		}
+	});
+
+	test('shares the form with a correct link, QR code and embed snippet', async ({ page, fixtures, apiAs, baseURL }, testInfo) => {
+		const suffix = uniqueSuffix(testInfo);
+		const owner = await apiAs('owner');
+		const title = `E2E Share ${suffix}`;
+		const formId = await createForm(owner, fixtures.workspace.id, { title });
+
+		try {
+			await page.goto(`/app/${fixtures.workspace.id}/forms?page=1`);
+			const card = page.locator('div.relative.h-min', { hasText: title }).first();
+			await card.getByRole('button', { name: 'Share Form' }).click();
+
+			const dialog = page.getByRole('dialog');
+			const url = `${baseURL}/app/${fixtures.workspace.id}/forms/${formId}`;
+			await expect(dialog.locator('code')).toHaveText(url);
+			await expect(dialog.locator('svg').first()).toBeVisible();
+			await expect(dialog.locator('textarea')).toHaveValue(new RegExp(`<iframe src="${url}"`));
+		} finally {
+			await deleteForm(owner, fixtures.workspace.id, formId);
+		}
+	});
+});
+
+test.describe('validation and abuse control', () => {
+	test('@core enforces constraints, caps responses and blocks honeypot submissions', async ({ page, fixtures, apiAs }, testInfo) => {
+		const suffix = uniqueSuffix(testInfo);
+		const owner = await apiAs('owner');
+		const formId = await createForm(owner, fixtures.workspace.id, {
+			title: `E2E Limits ${suffix}`,
+			maxResponses: 1,
+			body: [
+				{ id: 'e2e-email', name: 'input', props: { name: 'email', label: 'Email', type: 'email' } },
+				{ id: 'e2e-code', name: 'input', props: { name: 'code', label: 'Code', minLength: 3, pattern: '^[A-Z]+$' } },
+				{ id: 'e2e-due', name: 'dateInput', props: { name: 'due', label: 'Due date' } },
+			],
+		});
+
+		try {
+			// backend constraints: the pattern mismatch is rejected even by a direct API call
+			const invalid = await owner.post(`/api/${fixtures.workspace.id}/forms/response/${formId}/submit`, {
+				data: { response: { code: 'abc' } },
+			});
+			expect(invalid.status()).toBe(400);
+
+			// the honeypot is rejected before anything is stored
+			const bot = await owner.post(`/api/${fixtures.workspace.id}/forms/response/${formId}/submit`, {
+				data: { response: { code: 'ABC' }, _hp: 'filled by a bot' },
+			});
+			expect(bot.status()).toBe(400);
+
+			// a real submission through the UI, including the date widget's value
+			await page.goto(`/app/${fixtures.workspace.id}/forms/${formId}`);
+			await page.getByLabel('Email').fill(`limits-${suffix}@example.com`);
+			await page.getByLabel('Code').fill('ABC');
+			await page.getByRole('button', { name: 'Send response' }).click();
+			await expect(page.getByText('Your response was recorded')).toBeVisible();
+
+			const responses = await (await owner.get(`/api/${fixtures.workspace.id}/forms/response/${formId}/all`)).json();
+			const answer = responses.data.docs[0].response;
+			expect(answer.code).toBe('ABC');
+			expect(typeof answer.due).toBe('string');
+			expect(Number.isNaN(new Date(answer.due).getTime())).toBe(false);
+
+			// the response cap closes the form
+			const capped = await owner.post(`/api/${fixtures.workspace.id}/forms/response/${formId}/submit`, {
+				data: { response: { code: 'ABC' } },
+			});
+			expect(capped.status()).toBe(410);
+		} finally {
+			await deleteForm(owner, fixtures.workspace.id, formId);
+		}
+	});
+
+	test('@core blocks a second response from the same email when enabled', async ({ fixtures, apiAs }, testInfo) => {
+		const suffix = uniqueSuffix(testInfo);
+		const owner = await apiAs('owner');
+		const formId = await createForm(owner, fixtures.workspace.id, {
+			title: `E2E Email Once ${suffix}`,
+			oneResponsePerEmail: true,
+			body: [{ id: 'e2e-email', name: 'input', props: { name: 'email', label: 'Email', type: 'email' } }],
+		});
+
+		try {
+			const submit = (data: Record<string, unknown>) =>
+				owner.post(`/api/${fixtures.workspace.id}/forms/response/${formId}/submit`, { data: { response: data } });
+
+			expect((await submit({ email: 'once@example.com' })).status()).toBe(201);
+			expect((await submit({ email: 'once@example.com' })).status()).toBe(409);
+			expect((await submit({})) .status()).toBe(400);
+		} finally {
+			await deleteForm(owner, fixtures.workspace.id, formId);
+		}
+	});
+});
+
+test.describe('response management', () => {
+	test('@core resumes a saved draft after a reload and clears it on submit', async ({ page, fixtures, apiAs }, testInfo) => {
+		const suffix = uniqueSuffix(testInfo);
+		const owner = await apiAs('owner');
+		const formId = await createForm(owner, fixtures.workspace.id, { title: `E2E Draft ${suffix}` });
+
+		try {
+			await page.goto(`/app/${fixtures.workspace.id}/forms/${formId}`);
+			const draftSaved = page.waitForResponse(
+				(response) => response.url().includes('/draft') && response.request().method() === 'POST' && response.ok()
+			);
+			await page.getByLabel('Full name').fill(`Draft ${suffix}`);
+			await draftSaved;
+
+			// an interruption (reload) restores the answers
+			await page.reload();
+			await expect(page.getByLabel('Full name')).toHaveValue(`Draft ${suffix}`);
+
+			// submitting clears the draft, so the next visit starts empty
+			await page.getByRole('button', { name: 'Send response' }).click();
+			await expect(page.getByText('Your response was recorded')).toBeVisible();
+			await page.reload();
+			await expect(page.getByLabel('Full name')).toHaveValue('');
+		} finally {
+			await deleteForm(owner, fixtures.workspace.id, formId);
+		}
+	});
+
+	test('@core reopens and updates the earlier response when the form allows edits', async ({ page, fixtures, apiAs }, testInfo) => {
+		const suffix = uniqueSuffix(testInfo);
+		const owner = await apiAs('owner');
+		const formId = await createForm(owner, fixtures.workspace.id, {
+			title: `E2E Edit ${suffix}`,
+			allowResponseUpdate: true,
+			body: [{ id: 'e2e-name', name: 'input', props: { name: 'fullName', label: 'Full name' } }],
+		});
+
+		try {
+			const first = await owner.post(`/api/${fixtures.workspace.id}/forms/response/${formId}/submit`, {
+				data: { response: { fullName: 'first answer' } },
+			});
+			expect(first.status()).toBe(201);
+
+			await page.goto(`/app/${fixtures.workspace.id}/forms/${formId}`);
+			await expect(page.getByText('You are editing your earlier response')).toBeVisible();
+			await expect(page.getByLabel('Full name')).toHaveValue('first answer');
+
+			await page.getByLabel('Full name').fill('second answer');
+			await page.getByRole('button', { name: 'Update response' }).click();
+			await expect(page.getByText('Your response was recorded')).toBeVisible();
+
+			const responses = await (await owner.get(`/api/${fixtures.workspace.id}/forms/response/${formId}/all`)).json();
+			expect(responses.data.docs).toHaveLength(1);
+			expect(responses.data.docs[0].response.fullName).toBe('second answer');
+		} finally {
+			await deleteForm(owner, fixtures.workspace.id, formId);
+		}
+	});
+
+	test('@core flags a repeated answer set as a duplicate', async ({ fixtures, apiAs }, testInfo) => {
+		const suffix = uniqueSuffix(testInfo);
+		const owner = await apiAs('owner');
+		const formId = await createForm(owner, fixtures.workspace.id, {
+			title: `E2E Dupe ${suffix}`,
+			body: [{ id: 'e2e-name', name: 'input', props: { name: 'fullName', label: 'Full name' } }],
+		});
+
+		try {
+			const submit = () =>
+				owner.post(`/api/${fixtures.workspace.id}/forms/response/${formId}/submit`, { data: { response: { fullName: 'same answer' } } });
+			expect((await submit()).status()).toBe(201);
+			expect((await submit()).status()).toBe(201);
+
+			const responses = await (await owner.get(`/api/${fixtures.workspace.id}/forms/response/${formId}/all`)).json();
+			expect(responses.data.docs).toHaveLength(2);
+			// newest first: it points at the response it repeats
+			expect(responses.data.docs[0].duplicate_of).toBe(responses.data.docs[1].id);
+		} finally {
+			await deleteForm(owner, fixtures.workspace.id, formId);
+		}
+	});
+
+	test('@core keeps one-response-per-email honest when a response is edited', async ({ fixtures, apiAs }, testInfo) => {
+		const suffix = uniqueSuffix(testInfo);
+		const owner = await apiAs('owner');
+		const member = await apiAs('member');
+		const formId = await createForm(owner, fixtures.workspace.id, {
+			title: `E2E Edit Email ${suffix}`,
+			allowResponseUpdate: true,
+			oneResponsePerEmail: true,
+			body: [{ id: 'e2e-email', name: 'input', props: { name: 'email', label: 'Email', type: 'email' } }],
+		});
+
+		try {
+			const submit = (api: typeof owner, email: string) =>
+				api.post(`/api/${fixtures.workspace.id}/forms/response/${formId}/submit`, { data: { response: { email } } });
+
+			expect((await submit(member, 'taken@example.com')).status()).toBe(201);
+			expect((await submit(owner, 'owner@example.com')).status()).toBe(201);
+
+			// editing the owner's response to the member's email must be refused
+			expect((await submit(owner, 'taken@example.com')).status()).toBe(409);
+			// a free email still updates the same response
+			expect((await submit(owner, 'new@example.com')).status()).toBe(200);
+
+			const responses = await (await owner.get(`/api/${fixtures.workspace.id}/forms/response/${formId}/all`)).json();
+			expect(responses.data.docs).toHaveLength(2);
+		} finally {
+			await deleteForm(owner, fixtures.workspace.id, formId);
+		}
+	});
+});
+
+test.describe('form analytics summary', () => {
+	test('@core shows the summary numbers and per-question charts for responses', async ({ page, fixtures, apiAs }, testInfo) => {
+		const suffix = uniqueSuffix(testInfo);
+		const owner = await apiAs('owner');
+		const formId = await createForm(owner, fixtures.workspace.id, {
+			title: `E2E Analytics ${suffix}`,
+			body: [
+				{ id: 'e2e-name', name: 'input', props: { name: 'fullName', label: 'Full name' } },
+				{ id: 'e2e-rating', name: 'ratingInput', props: { name: 'rating', label: 'Rating', max: 5 } },
+				{ id: 'e2e-skills', name: 'multiSelectInput', props: { name: 'skills', label: 'Skills', options: ['go', 'ts'] } },
+			],
+		});
+
+		try {
+			for (const answer of [
+				{ fullName: 'first', rating: 4, skills: ['go'] },
+				{ fullName: 'second', rating: 5, skills: ['go', 'ts'] },
+			]) {
+				const submit = await owner.post(`/api/${fixtures.workspace.id}/forms/response/${formId}/submit`, { data: { response: answer } });
+				expect(submit.status()).toBe(201);
+			}
+
+			const analysis = await (await owner.get(`/api/${fixtures.workspace.id}/forms/analysis/${formId}`)).json();
+			expect(analysis.data.summary.responses).toBe(2);
+			const skills = analysis.data.analysis.find((field: { name: string }) => field.name === 'skills');
+			expect(skills.counts.go).toBe(2);
+			expect(skills.counts.ts).toBe(1);
+			const rating = analysis.data.analysis.find((field: { name: string }) => field.name === 'rating');
+			expect(rating.counts['4']).toBe(1);
+			expect(rating.counts['5']).toBe(1);
+
+			await page.goto(`/app/${fixtures.workspace.id}/forms/${formId}/analytics`);
+			await expect(page.getByRole('heading', { name: /Form Analytics/ })).toBeVisible();
+			await expect(page.getByText('Completion rate')).toBeVisible();
+			await expect(page.getByText('Drop-off per question')).toBeVisible();
+			await expect(page.getByText('No views yet').first()).toBeVisible();
+		} finally {
+			await deleteForm(owner, fixtures.workspace.id, formId);
+		}
+	});
+});
+
+test.describe('form templates', () => {
+	test('@core creates a form from a template', async ({ page, fixtures, apiAs }) => {
+		const owner = await apiAs('owner');
+		await page.goto(`/app/${fixtures.workspace.id}/forms?page=1`);
+		await page.getByRole('button', { name: 'Templates' }).click();
+
+		const dialog = page.getByRole('dialog');
+		await expect(dialog.getByRole('heading', { name: 'Start from a template' })).toBeVisible();
+		await dialog.getByRole('button', { name: /Job application/ }).click();
+		await page.waitForURL(/\/forms\/[0-9a-f-]+\/designer/);
+		const formId = page.url().match(/forms\/([0-9a-f-]+)\/designer/)![1];
+
+		try {
+			const form = await (await owner.get(`/api/${fixtures.workspace.id}/forms/one/${formId}`)).json();
+			expect(form.data.title).toBe('Job application');
+			expect(form.data.form_body.some((el: { name: string }) => el.name === 'fileUploadInput')).toBe(true);
+		} finally {
+			await deleteForm(owner, fixtures.workspace.id, formId);
+		}
+	});
+});
+
+test.describe('form designer UX', () => {
+	test('@core duplicates an element, undoes/redoes and restores the autosaved draft', async ({ page, fixtures, apiAs }, testInfo) => {
+		const suffix = uniqueSuffix(testInfo);
+		const owner = await apiAs('owner');
+		const formId = await createForm(owner, fixtures.workspace.id, {
+			title: `E2E Designer UX ${suffix}`,
+			body: [{ id: 'e2e-name', name: 'input', props: { name: 'fullName', label: 'Full name' } }],
+		});
+
+		try {
+			await page.goto(`/app/${fixtures.workspace.id}/forms/${formId}/designer`);
+			const fields = page.locator('input[name="fullName"]');
+			await expect(fields).toHaveCount(1);
+
+			// selecting the element exposes the sidebar actions
+			await fields.first().click();
+			await page.getByRole('button', { name: 'Duplicate', exact: true }).click();
+			await expect(fields).toHaveCount(2);
+
+			await page.getByRole('button', { name: 'Undo' }).click();
+			await expect(fields).toHaveCount(1);
+
+			await page.getByRole('button', { name: 'Redo' }).click();
+			await expect(fields).toHaveCount(2);
+
+			// the autosaved draft survives a reload
+			await expect
+				.poll(() =>
+					page.evaluate((key) => {
+						const raw = window.localStorage.getItem(key);
+						return raw ? (JSON.parse(raw) as unknown[]).length : 0;
+					}, `bizmate-form-designer-${formId}`)
+				)
+				.toBe(2);
+			await page.reload();
+			await expect(page.getByText('Restored the unsaved draft')).toBeVisible();
+			await expect(page.locator('input[name="fullName"]')).toHaveCount(2);
+		} finally {
+			await deleteForm(owner, fixtures.workspace.id, formId);
+		}
+	});
+});
+
+test.describe('file answer ownership', () => {
+	test('@core refuses a file answer from another form and purges it with its response', async ({ fixtures, apiAs }, testInfo) => {
+		const suffix = uniqueSuffix(testInfo);
+		const owner = await apiAs('owner');
+		const fileBody = [{ id: 'e2e-file', name: 'fileUploadInput', props: { name: 'resume', label: 'Resume' } }];
+		const formA = await createForm(owner, fixtures.workspace.id, { title: `E2E File A ${suffix}`, body: fileBody });
+		const formB = await createForm(owner, fixtures.workspace.id, { title: `E2E File B ${suffix}`, body: fileBody });
+
+		try {
+			const upload = await owner.post(`/api/${fixtures.workspace.id}/forms/upload`, {
+				multipart: { form_id: formA, file: { name: 'resume.txt', mimeType: 'text/plain', buffer: Buffer.from('hello') } },
+			});
+			expect(upload.status()).toBe(201);
+			const fileId = (await upload.json()).data as string;
+
+			// a file uploaded for A cannot be attached to B
+			const crossForm = await owner.post(`/api/${fixtures.workspace.id}/forms/response/${formB}/submit`, {
+				data: { response: { resume: fileId } },
+			});
+			expect(crossForm.status()).toBe(400);
+
+			const ownForm = await owner.post(`/api/${fixtures.workspace.id}/forms/response/${formA}/submit`, {
+				data: { response: { resume: fileId } },
+			});
+			expect(ownForm.status()).toBe(201);
+
+			// deleting the response removes its attachment
+			const responses = await (await owner.get(`/api/${fixtures.workspace.id}/forms/response/${formA}/all`)).json();
+			const responseId = responses.data.docs[0].id;
+			await owner.post(`/api/${fixtures.workspace.id}/forms/response/${formA}/${responseId}/delete`);
+			expect((await owner.get(`/api/${fixtures.workspace.id}/forms/file/${fileId}`)).status()).toBe(404);
+		} finally {
+			await deleteForm(owner, fixtures.workspace.id, formA);
+			await deleteForm(owner, fixtures.workspace.id, formB);
+		}
 	});
 });
 
