@@ -276,8 +276,8 @@ func deleteAccount(ctx *fiber.Ctx) error {
 	if err != nil {
 		return fiber.NewError(fiber.StatusNotFound)
 	}
-	if user.Provider == repository.PROVIDER_CREDENTIALS && !comparePasswords(user.Password, reqBody.Password) {
-		return fiber.NewError(fiber.StatusUnauthorized, i18n.ToLocalString(ctx, "Password is incorrect"))
+	if err := checkReauth(ctx, queries, user, reqBody.Password); err != nil {
+		return err
 	}
 
 	ownedWorkspaces, err := queries.CountWorkspacesOwnedByUser(ctx.Context(), userId)
@@ -394,6 +394,22 @@ func checkAccountPassword(ctx *fiber.Ctx, user repository.User, password string)
 	}
 	if !comparePasswords(user.Password, password) {
 		return fiber.NewError(fiber.StatusUnauthorized, i18n.ToLocalString(ctx, "Password is incorrect"))
+	}
+	return nil
+}
+
+// checkReauth proves the caller still controls the account before sensitive
+// changes: the password for credentials accounts, the second factor for OAuth
+// accounts that enabled one. OAuth accounts without 2FA have no local factor.
+func checkReauth(ctx *fiber.Ctx, queries *repository.Queries, user repository.User, proof string) error {
+	if user.Provider == repository.PROVIDER_CREDENTIALS {
+		if !comparePasswords(user.Password, proof) {
+			return fiber.NewError(fiber.StatusUnauthorized, i18n.ToLocalString(ctx, "Password is incorrect"))
+		}
+		return nil
+	}
+	if user.TwoFactorEnabled && !verifyTwoFactor(ctx.Context(), queries, user, proof) {
+		return fiber.NewError(fiber.StatusUnauthorized, i18n.ToLocalString(ctx, "Invalid two-factor code"))
 	}
 	return nil
 }
@@ -519,7 +535,7 @@ func disableTwoFactor(ctx *fiber.Ctx) error {
 	if err != nil {
 		return fiber.NewError(fiber.StatusNotFound)
 	}
-	if err := checkAccountPassword(ctx, user, reqBody.Password); err != nil {
+	if err := checkReauth(ctx, queries, user, reqBody.Password); err != nil {
 		return err
 	}
 	if !user.TwoFactorEnabled {

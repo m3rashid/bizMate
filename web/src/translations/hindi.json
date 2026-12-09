@@ -547,6 +547,7 @@
   "Delete account": "खाता हटाएं",
   "Your account and sessions are deleted. Workspaces you own must be transferred or deleted first.": "आपका खाता और सत्र हटा दिए जाएंगे। जिन वर्कस्पेस के आप स्वामी हैं उनका स्वामित्व हस्तांतरित या उन्हें पहले हटाएं।",
   "Two-factor code": "दो-चरणीय कोड",
+  "Two-factor or recovery code": "दो-चरणीय या रिकवरी कोड",
   "Verify": "सत्यापित करें",
   "Could not update profile": "प्रोफ़ाइल अपडेट नहीं हो सकी",
   "Could not change password": "पासवर्ड बदला नहीं जा सका",

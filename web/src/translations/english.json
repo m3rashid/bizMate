@@ -547,6 +547,7 @@
   "Delete account": "Delete account",
   "Your account and sessions are deleted. Workspaces you own must be transferred or deleted first.": "Your account and sessions are deleted. Workspaces you own must be transferred or deleted first.",
   "Two-factor code": "Two-factor code",
+  "Two-factor or recovery code": "Two-factor or recovery code",
   "Verify": "Verify",
   "Could not update profile": "Could not update profile",
   "Could not change password": "Could not change password",

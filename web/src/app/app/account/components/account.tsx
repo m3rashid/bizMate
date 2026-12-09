@@ -145,7 +145,11 @@ export function Account() {
 							{t('Enabled')}
 						</Chip>
 						<form className='flex flex-col gap-4' onSubmit={onDisableTwoFactor}>
-							<Input name='password' type='password' label={t('Password')} />
+							{account.provider === 'credentials' ? (
+								<Input name='password' type='password' label={t('Password')} />
+							) : (
+								<Input name='password' label={t('Two-factor or recovery code')} autoComplete='one-time-code' />
+							)}
 							<Button type='submit' variant='danger' className='self-start' label={t('Disable two-factor authentication')} />
 						</form>
 					</>
@@ -162,7 +166,7 @@ export function Account() {
 					</>
 				) : (
 					<form className='flex flex-col gap-4' onSubmit={onSetupTwoFactor}>
-						<Input name='password' type='password' label={t('Password')} />
+						{account.provider === 'credentials' ? <Input name='password' type='password' label={t('Password')} /> : null}
 						<Button type='submit' variant='simple' className='self-start' label={t('Set up two-factor authentication')} />
 					</form>
 				)}
@@ -204,7 +208,17 @@ export function Account() {
 
 			<Card title={t('Danger zone')} description={t('Delete your account permanently. This cannot be undone.')}>
 				<div className='flex flex-col gap-4'>
-					<Input name='deletePassword' type='password' label={t('Password')} value={deletePassword} onChange={(e) => setDeletePassword(e.target.value)} />
+					{account.provider === 'credentials' ? (
+						<Input name='deletePassword' type='password' label={t('Password')} value={deletePassword} onChange={(e) => setDeletePassword(e.target.value)} />
+					) : account.twoFactorEnabled ? (
+						<Input
+							name='deletePassword'
+							label={t('Two-factor or recovery code')}
+							autoComplete='one-time-code'
+							value={deletePassword}
+							onChange={(e) => setDeletePassword(e.target.value)}
+						/>
+					) : null}
 					<AlertDialog
 						title={t('Delete account')}
 						description={t('Your account and sessions are deleted. Workspaces you own must be transferred or deleted first.')}
