@@ -73,9 +73,9 @@ func TestPasswordResetTokenRejectsExpiredTamperedAndForeignTokens(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	tampered := token[:len(token)-1] + strings.ToUpper(token[len(token)-1:])
+	tampered := token[:len(token)-1] + string(tamperedByte(token[len(token)-1]))
 	if tampered == token {
-		tampered = token[:len(token)-1] + "A"
+		t.Fatal("test bug: tampering must change the token")
 	}
 	if _, err := parsePasswordResetToken(tampered); err == nil {
 		t.Fatal("a tampered reset token must be rejected")
@@ -230,4 +230,14 @@ func TestResetPasswordRejectsInvalidTokensWithoutLeakingData(t *testing.T) {
 			t.Fatalf("invalid token %q: unexpected response %+v", token, payload)
 		}
 	}
+}
+
+// tamperedByte returns a character that is guaranteed to differ from the
+// token's last one, so the tamper assertion never accidentally rebuilds the
+// same token (the old uppercase trick could).
+func tamperedByte(last byte) byte {
+	if last == 'A' {
+		return 'B'
+	}
+	return 'A'
 }
