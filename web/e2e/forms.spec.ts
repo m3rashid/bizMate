@@ -179,6 +179,12 @@ test.describe('form responses and analytics', () => {
 			const notifications = await (await owner.get(`/api/${fixtures.workspace.id}/notifications/all?limit=100`)).json();
 			expect(notifications.data.docs.some((n: { link: string }) => n.link.includes(formId))).toBe(true);
 
+			// the notification center lists it with the preferences card
+			await page.goto(`/app/${fixtures.workspace.id}/notifications`);
+			await expect(page.getByRole('heading', { name: 'Notifications', exact: true })).toBeVisible();
+			await expect(page.getByText(`New response to E2E Fill ${suffix}`).first()).toBeVisible();
+			await expect(page.getByText('Notification settings')).toBeVisible();
+
 			// the toggler field makes the analytics page chart the response
 			await page.goto(`/app/${fixtures.workspace.id}/forms/${formId}/analytics`);
 			await expect(page.getByRole('heading', { name: /Form Analytics/ })).toBeVisible();

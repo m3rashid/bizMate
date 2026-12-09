@@ -647,5 +647,21 @@
   "Could not add the note": "Could not add the note",
   "Note deleted successfully": "Note deleted successfully",
   "Could not delete the note": "Could not delete the note",
-  "Could not export the response": "Could not export the response"
+  "Could not export the response": "Could not export the response",
+  "Notifications": "Notifications",
+  "No notifications yet": "No notifications yet",
+  "Mark all read": "Mark all read",
+  "View all notifications": "View all notifications",
+  "Notification settings": "Notification settings",
+  "Choose what reaches you and how": "Choose what reaches you and how",
+  "In-app": "In-app",
+  "Form responses": "Form responses",
+  "Everything that happened while you were away": "Everything that happened while you were away",
+  "All": "All",
+  "Mark read": "Mark read",
+  "Could not mark the notification as read": "Could not mark the notification as read",
+  "Notifications marked as read": "Notifications marked as read",
+  "Could not mark notifications as read": "Could not mark notifications as read",
+  "Notification preference updated successfully": "Notification preference updated successfully",
+  "Could not update notification preference": "Could not update notification preference"
 }

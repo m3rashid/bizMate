@@ -1,6 +1,7 @@
 import { getUserFromCookie, logout } from '@/actions/auth';
 import { AppDrawer } from '@/components/home/appDrawer';
 import { LanguageSwitcher } from '@/components/home/languageSwitcher';
+import { NotificationBell } from '@/components/home/notificationBell';
 import { Logout } from '@/components/home/logout';
 import { BrandLogo } from '@/components/lib/brandLogo';
 import { PopoverMenu } from '@/components/lib/popoverMenu';
@@ -24,6 +25,7 @@ export async function Header(props: { workspaceId?: string }) {
 			</div>
 
 			<div className='flex items-center gap-2'>
+				{!!props.workspaceId && !!user ? <NotificationBell workspaceId={props.workspaceId} /> : null}
 				<LanguageSwitcher />
 				{!!props.workspaceId && !!user ? (
 					<>

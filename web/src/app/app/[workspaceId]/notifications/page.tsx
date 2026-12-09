@@ -1,0 +1,12 @@
+import { NotificationsCenter } from '@/components/apps/notifications';
+import { PageContainer } from '@/components/pageContainer';
+import { NextjsPageProps } from '@/utils/types';
+
+export default async function NotificationsPage(props: NextjsPageProps<{ workspaceId: string }>) {
+	const params = await props.params;
+	return (
+		<PageContainer workspaceId={params.workspaceId}>
+			<NotificationsCenter workspaceId={params.workspaceId} />
+		</PageContainer>
+	);
+}

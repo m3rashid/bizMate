@@ -647,5 +647,21 @@
   "Could not add the note": "टिप्पणी नहीं जोड़ी जा सकी",
   "Note deleted successfully": "टिप्पणी सफलतापूर्वक हटाई गई",
   "Could not delete the note": "टिप्पणी नहीं हटाई जा सकी",
-  "Could not export the response": "उत्तर निर्यात नहीं किया जा सका"
+  "Could not export the response": "उत्तर निर्यात नहीं किया जा सका",
+  "Notifications": "सूचनाएँ",
+  "No notifications yet": "अभी कोई सूचना नहीं",
+  "Mark all read": "सभी पढ़ी गई के रूप में चिह्नित करें",
+  "View all notifications": "सभी सूचनाएँ देखें",
+  "Notification settings": "सूचना सेटिंग्स",
+  "Choose what reaches you and how": "चुनें कि आपको क्या और कैसे मिले",
+  "In-app": "इन-ऐप",
+  "Form responses": "फ़ॉर्म उत्तर",
+  "Everything that happened while you were away": "आपके दूर रहने के दौरान हुई सभी गतिविधियाँ",
+  "All": "सभी",
+  "Mark read": "पढ़ा हुआ चिह्नित करें",
+  "Could not mark the notification as read": "सूचना को पढ़ा हुआ चिह्नित नहीं किया जा सका",
+  "Notifications marked as read": "सूचनाएँ पढ़ी गई के रूप में चिह्नित की गईं",
+  "Could not mark notifications as read": "सूचनाओं को पढ़ा हुआ चिह्नित नहीं किया जा सका",
+  "Notification preference updated successfully": "सूचना प्राथमिकता सफलतापूर्वक अपडेट की गई",
+  "Could not update notification preference": "सूचना प्राथमिकता अपडेट नहीं की जा सकी"
 }
