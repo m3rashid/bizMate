@@ -104,6 +104,26 @@ type NotificationPreference struct {
 	Email       bool      `json:"email"`
 }
 
+type Project struct {
+	ID          uuid.UUID          `json:"id"`
+	WorkspaceID uuid.UUID          `json:"workspace_id"`
+	Name        string             `json:"name"`
+	Description string             `json:"description"`
+	Status      string             `json:"status"`
+	TargetDate  pgtype.Timestamptz `json:"target_date"`
+	CreatedByID uuid.UUID          `json:"created_by_id"`
+	UpdatedByID pgtype.UUID        `json:"updated_by_id"`
+	Deleted     bool               `json:"deleted"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
+}
+
+type ProjectMember struct {
+	ProjectID   uuid.UUID `json:"project_id"`
+	UserID      uuid.UUID `json:"user_id"`
+	WorkspaceID uuid.UUID `json:"workspace_id"`
+}
+
 type Role struct {
 	ID          uuid.UUID          `json:"id"`
 	Name        string             `json:"name"`

@@ -384,5 +384,13 @@
   "{{.Task}} is due soon": "{{.Task}} जल्द देय है",
   "This task is due in the next 24 hours.": "यह कार्य अगले 24 घंटों में देय है।",
   "{{.Task}} is overdue": "{{.Task}} अतिदेय है",
-  "This task is past its due date.": "यह कार्य अपनी नियत तारीख से पार है।"
+  "This task is past its due date.": "यह कार्य अपनी नियत तारीख से पार है।",
+  "Invalid project name": "अमान्य प्रोजेक्ट नाम",
+  "Invalid project status": "अमान्य प्रोजेक्ट स्थिति",
+  "Project created successfully": "प्रोजेक्ट सफलतापूर्वक बनाया गया",
+  "Unknown project": "अज्ञात प्रोजेक्ट",
+  "Project updated successfully": "प्रोजेक्ट सफलतापूर्वक अपडेट किया गया",
+  "Project deleted successfully": "प्रोजेक्ट सफलतापूर्वक हटाया गया",
+  "Project fetched successfully": "प्रोजेक्ट सफलतापूर्वक प्राप्त किया गया",
+  "Projects fetched successfully": "प्रोजेक्ट सफलतापूर्वक प्राप्त किए गए"
 }

@@ -384,5 +384,13 @@
   "{{.Task}} is due soon": "{{.Task}} is due soon",
   "This task is due in the next 24 hours.": "This task is due in the next 24 hours.",
   "{{.Task}} is overdue": "{{.Task}} is overdue",
-  "This task is past its due date.": "This task is past its due date."
+  "This task is past its due date.": "This task is past its due date.",
+  "Invalid project name": "Invalid project name",
+  "Invalid project status": "Invalid project status",
+  "Project created successfully": "Project created successfully",
+  "Unknown project": "Unknown project",
+  "Project updated successfully": "Project updated successfully",
+  "Project deleted successfully": "Project deleted successfully",
+  "Project fetched successfully": "Project fetched successfully",
+  "Projects fetched successfully": "Projects fetched successfully"
 }

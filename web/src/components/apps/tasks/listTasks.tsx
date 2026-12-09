@@ -65,11 +65,14 @@ export function ListTasks(props: { workspaceId: string }) {
 	const [parentId, setParentId] = useState<string | null>(null);
 	const [detailTaskId, setDetailTaskId] = useState<string | null>(null);
 	const [labelsOpen, setLabelsOpen] = useState(false);
+	const [projectFilter, setProjectFilter] = useState('');
 
-	// deep links from notifications open the task after hydration
+	// deep links open the task / filter the list after hydration
 	useEffect(() => {
-		const taskParam = new URLSearchParams(window.location.search).get('task');
+		const params = new URLSearchParams(window.location.search);
+		const taskParam = params.get('task');
 		if (taskParam) setDetailTaskId(taskParam);
+		setProjectFilter(params.get('project') || '');
 	}, []);
 
 	function openCreate(parent?: string) {
@@ -99,8 +102,8 @@ export function ListTasks(props: { workspaceId: string }) {
 			<CardList<Task>
 				title={t('Tasks')}
 				description={t('Plan, track and finish the work of your team')}
-				paginateUrl={`/${props.workspaceId}/tasks/all`}
-				queryKeys={[queryKeys.tasks]}
+				paginateUrl={`/${props.workspaceId}/tasks/all${projectFilter ? `?project_id=${projectFilter}` : ''}`}
+				queryKeys={[queryKeys.tasks, projectFilter]}
 				workspaceId={props.workspaceId}
 				defaultEmptyStateName='tasks'
 				otherActions={

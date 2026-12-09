@@ -1,5 +1,6 @@
 'use client';
 
+import { useGetProjects } from '@/api/projects/client';
 import { useCreateTaskMutation, useGetTaskLabels, useGetTaskMembers, useUpdateTaskMutation } from '@/api/tasks/client';
 import { Button } from '@/components/lib/button';
 import { Input } from '@/components/lib/input';
@@ -27,11 +28,12 @@ type TaskFormState = {
 	status: string;
 	priority: string;
 	dueDate: string;
+	projectId: string;
 	assignees: string[];
 	labelIds: string[];
 };
 
-const emptyForm: TaskFormState = { title: '', description: '', status: 'todo', priority: '0', dueDate: '', assignees: [], labelIds: [] };
+const emptyForm: TaskFormState = { title: '', description: '', status: 'todo', priority: '0', dueDate: '', projectId: '', assignees: [], labelIds: [] };
 
 export function TaskFormModal(props: {
 	open: boolean;
@@ -47,6 +49,7 @@ export function TaskFormModal(props: {
 	const priorityOptions = useTaskPriorityOptions();
 	const { data: labels } = useGetTaskLabels(props.workspaceId);
 	const { data: members } = useGetTaskMembers(props.workspaceId);
+	const { data: projects } = useGetProjects(props.workspaceId, { limit: 100 });
 
 	useEffect(() => {
 		if (!props.open) return;
@@ -57,6 +60,7 @@ export function TaskFormModal(props: {
 			status: task?.status || 'todo',
 			priority: String(task?.priority ?? 0),
 			dueDate: toLocalDateTime(task?.due_date),
+			projectId: task?.project_id || '',
 			assignees: (task?.assignees || []).map((assignee) => assignee.id),
 			labelIds: (task?.labels || []).map((label) => label.id),
 		});
@@ -92,6 +96,7 @@ export function TaskFormModal(props: {
 			status: form.status,
 			priority: Number(form.priority),
 			due_date: form.dueDate ? new Date(form.dueDate).toISOString() : null,
+			project_id: form.projectId || null,
 			assignees: form.assignees,
 			label_ids: form.labelIds,
 		};
@@ -110,13 +115,22 @@ export function TaskFormModal(props: {
 					<SingleSelectInput label={t('Priority')} name='priority' value={form.priority} options={priorityOptions} onChange={(value) => set('priority', value)} />
 				</div>
 
-				<Input
-					name='due_date'
-					type='datetime-local'
-					label={t('Due date')}
-					value={form.dueDate}
-					onChange={(e) => set('dueDate', e.target.value)}
-				/>
+				<div className='grid grid-cols-1 gap-4 sm:grid-cols-2'>
+					<Input
+						name='due_date'
+						type='datetime-local'
+						label={t('Due date')}
+						value={form.dueDate}
+						onChange={(e) => set('dueDate', e.target.value)}
+					/>
+					<SingleSelectInput
+						label={t('Project')}
+						name='project_id'
+						value={form.projectId}
+						options={[{ value: '', label: t('No project') }, ...(projects?.data.docs || []).map((project) => ({ value: project.id, label: project.name }))]}
+						onChange={(value) => set('projectId', value)}
+					/>
+				</div>
 
 				<MultiSelectInput
 					name='assignees'

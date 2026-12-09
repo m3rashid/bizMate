@@ -10,6 +10,7 @@ import (
 	"bizMate/apis/notifications"
 	"bizMate/apis/payments"
 	"bizMate/apis/permissions"
+	"bizMate/apis/projects"
 	"bizMate/apis/tasks"
 	"bizMate/i18n"
 	"bizMate/repository"
@@ -88,6 +89,7 @@ func main() {
 	dashboard.Setup("/api/:workspaceId/dashboard", app)
 	notifications.Setup("/api/:workspaceId/notifications", app)
 	tasks.Setup("/api/:workspaceId/tasks", app)
+	projects.Setup("/api/:workspaceId/projects", app)
 
 	log.Println("Server is running in "+utils.Env.ServerMode+" mode on port:", utils.Env.Port)
 	go func() {

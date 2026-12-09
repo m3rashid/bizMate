@@ -1,0 +1,66 @@
+'use client';
+
+import { useDeleteProjectMutation } from '@/api/projects/client';
+import { AlertDialog } from '@/components/lib/alertDialog';
+import { Button } from '@/components/lib/button';
+import { Chip } from '@/components/lib/chip';
+import { Project } from '@/utils/types';
+import { format } from 'date-fns';
+import Link from 'next/link';
+import { useTranslation } from 'react-i18next';
+
+const statusVariants: Record<string, 'primary' | 'success' | 'disabled' | 'secondary'> = {
+	active: 'primary',
+	paused: 'secondary',
+	completed: 'success',
+	archived: 'disabled',
+};
+
+export function ProjectCard(props: Project & { workspaceId: string; onEdit: () => void }) {
+	const { t } = useTranslation();
+	const { mutate: deleteProject } = useDeleteProjectMutation(props.workspaceId);
+
+	return (
+		<div className='relative h-min select-none rounded-lg p-2.5 shadow-lg ring-2 ring-gray-100 hover:ring-primary'>
+			<div className='flex flex-wrap items-center gap-2'>
+				<Link href={`/app/${props.workspaceId}/tasks?project=${props.id}`} className='font-semibold underline'>
+					{props.name}
+				</Link>
+				<Chip size='small' variant={statusVariants[props.status] || 'primary'}>
+					{t(props.status)}
+				</Chip>
+			</div>
+
+			{props.description ? <p className='mt-1 line-clamp-2 text-sm text-disabled'>{props.description}</p> : null}
+
+			<div className='mt-3'>
+				<div className='flex items-center justify-between text-xs text-disabled'>
+					<span>{t('Progress')}</span>
+					<span>{`${props.progress?.done || 0}/${props.progress?.total || 0} · ${props.progress?.percent || 0}%`}</span>
+				</div>
+				<div className='mt-1 h-2 w-full overflow-hidden rounded-full bg-skeletonLight'>
+					<div className='h-full rounded-full bg-primary' style={{ width: `${props.progress?.percent || 0}%` }} />
+				</div>
+			</div>
+
+			{props.target_date ? (
+				<div className='mt-2 text-xs text-disabled'>{`${t('Target date')}: ${format(new Date(props.target_date), 'dd MMM yyyy, hh:mm aa')}`}</div>
+			) : null}
+
+			<div className='mt-3 flex items-center justify-end gap-1'>
+				<Button size='small' variant='simple' onClick={props.onEdit}>
+					{t('Edit')}
+				</Button>
+				<AlertDialog
+					title={t('Are you sure?')}
+					description={t('Are you sure you want to delete this project? Tasks in it are kept without a project.')}
+					confirmAction={() => deleteProject(props.id)}
+				>
+					<Button size='small' variant='danger'>
+						{t('Delete')}
+					</Button>
+				</AlertDialog>
+			</div>
+		</div>
+	);
+}

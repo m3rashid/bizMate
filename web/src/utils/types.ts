@@ -197,6 +197,37 @@ export type TaskDetail = Task & {
 	subtasks: Task[];
 };
 
+export type ProjectProgress = {
+	total: number;
+	done: number;
+	percent: number;
+};
+
+export type ProjectMember = {
+	id: ID;
+	name: string;
+	email: string;
+	avatar: string;
+};
+
+export type ProjectStatus = 'active' | 'paused' | 'completed' | 'archived';
+
+export type Project = BaseModel &
+	WorkspaceScope & {
+		name: string;
+		description: string;
+		status: ProjectStatus;
+		target_date: string | null;
+		created_by_id: ID;
+		updated_by_id: ID | null;
+		updated_at: string;
+		progress: ProjectProgress;
+	};
+
+export type ProjectDetail = Project & {
+	members: ProjectMember[];
+};
+
 export type PermissionObjectType = (typeof permissionObjectTypes)[number];
 export type PermissionLevel = (typeof permissionLevelNumbers)[number];
 
