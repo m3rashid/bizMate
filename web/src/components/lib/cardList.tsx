@@ -4,6 +4,7 @@ import { apiClient } from '@/api/config';
 import { Button, ButtonProps } from '@/components/lib/button';
 import { DataListHeader } from '@/components/lib/dataListHeader';
 import { SkeletonCardList } from '@/components/lib/loaders';
+import { MasonryGrid, MasonryGridProps } from '@/components/lib/masonry';
 import { Pagination } from '@/components/lib/pagination';
 import { TableExportProps } from '@/components/lib/tableExport';
 import { useSearchParamsState } from '@/hooks/helpers';
@@ -15,7 +16,6 @@ import { useRouter } from 'next/navigation';
 import qs from 'query-string';
 import { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import Masonry, { ResponsiveMasonry, ResponsiveMasonryProps } from 'react-responsive-masonry';
 
 export type CardListProps<T> = {
 	pageSize?: number;
@@ -33,7 +33,7 @@ export type CardListProps<T> = {
 	defaultEmptyStateName?: string;
 	otherActions?: ReactNode;
 	cardRenderer: (item: T) => ReactNode;
-	masonryProps?: { className?: string; columnsCountBreakPoints?: ResponsiveMasonryProps['columnsCountBreakPoints'] };
+	masonryProps?: Pick<MasonryGridProps, 'className' | 'columnsCountBreakPoints'>;
 };
 
 export function CardList<T extends DbRow>(props: CardListProps<T>) {
@@ -76,17 +76,15 @@ export function CardList<T extends DbRow>(props: CardListProps<T>) {
 				}}
 			/>
 
-			<ResponsiveMasonry
+			<MasonryGrid
 				columnsCountBreakPoints={{ 350: 1, 700: 2, 1050: 3, 1400: 4, 1750: 5 }}
 				{...props.masonryProps}
 				className={cn('col-span-1 md:col-span-2 lg:col-span-3', props.masonryProps?.className)}
+				gutter='1rem'
+				masonryClassName='mb-4'
 			>
 				{result && result.data.docs.length > 0 ? (
-					<Masonry gutter='1rem' className='mb-4'>
-						{result.data.docs.map((item) => (
-							<props.cardRenderer key={item.id} {...item} />
-						))}
-					</Masonry>
+					result.data.docs.map((item) => <props.cardRenderer key={item.id} {...item} />)
 				) : props.defaultEmptyStateName ? (
 					<div className='flex h-72 flex-col items-center justify-center gap-4 rounded-md border-2 border-gray-200'>
 						<div className='text-center'>
@@ -107,9 +105,9 @@ export function CardList<T extends DbRow>(props: CardListProps<T>) {
 				) : (
 					<div className='' />
 				)}
-			</ResponsiveMasonry>
+			</MasonryGrid>
 
-			{!!result ? (
+			{result ? (
 				<Pagination
 					{...{
 						page: result?.data.page,

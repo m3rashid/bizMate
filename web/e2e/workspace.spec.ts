@@ -151,6 +151,25 @@ test.describe('workspace activity', () => {
 	});
 });
 
+test.describe('workspace home hydration', () => {
+	test.use({ storageState: authFile('owner') });
+
+	test('@core reloading the workspace home logs no hydration error', async ({ page, fixtures }) => {
+		const errors: string[] = [];
+		page.on('pageerror', (error) => errors.push(error.message));
+		page.on('console', (message) => {
+			if (message.type() === 'error') errors.push(message.text());
+		});
+
+		await page.goto(`/app/${fixtures.workspace.id}`);
+		await expect(page.getByRole('heading', { name: 'Apps and Services' })).toBeVisible();
+		await page.reload();
+		await expect(page.getByRole('heading', { name: 'Apps and Services' })).toBeVisible();
+
+		expect(errors.filter((error) => /hydrat|Minified React error #(418|423|425)/i.test(error))).toEqual([]);
+	});
+});
+
 test.describe('workspace routing', () => {
 	test.use({ storageState: authFile('member') });
 
