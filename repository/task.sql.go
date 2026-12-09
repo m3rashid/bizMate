@@ -46,6 +46,99 @@ func (q *Queries) AddTaskLabel(ctx context.Context, arg AddTaskLabelParams) erro
 	return err
 }
 
+const bulkDeleteTasks = `-- name: BulkDeleteTasks :execrows
+update tasks set deleted = true, updated_at = CURRENT_TIMESTAMP
+where id = any($1::uuid[]) and workspace_id = $2 and deleted = false
+`
+
+type BulkDeleteTasksParams struct {
+	Column1     []uuid.UUID `json:"column_1"`
+	WorkspaceID uuid.UUID   `json:"workspace_id"`
+}
+
+func (q *Queries) BulkDeleteTasks(ctx context.Context, arg BulkDeleteTasksParams) (int64, error) {
+	result, err := q.db.Exec(ctx, bulkDeleteTasks, arg.Column1, arg.WorkspaceID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const bulkUpdateTaskPriority = `-- name: BulkUpdateTaskPriority :execrows
+update tasks set priority = $3, updated_by_id = $4, updated_at = CURRENT_TIMESTAMP
+where id = any($1::uuid[]) and workspace_id = $2 and deleted = false
+`
+
+type BulkUpdateTaskPriorityParams struct {
+	Column1     []uuid.UUID `json:"column_1"`
+	WorkspaceID uuid.UUID   `json:"workspace_id"`
+	Priority    int16       `json:"priority"`
+	UpdatedByID pgtype.UUID `json:"updated_by_id"`
+}
+
+func (q *Queries) BulkUpdateTaskPriority(ctx context.Context, arg BulkUpdateTaskPriorityParams) (int64, error) {
+	result, err := q.db.Exec(ctx, bulkUpdateTaskPriority,
+		arg.Column1,
+		arg.WorkspaceID,
+		arg.Priority,
+		arg.UpdatedByID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const bulkUpdateTaskProject = `-- name: BulkUpdateTaskProject :execrows
+update tasks set project_id = $3, updated_by_id = $4, updated_at = CURRENT_TIMESTAMP
+where id = any($1::uuid[]) and workspace_id = $2 and deleted = false
+`
+
+type BulkUpdateTaskProjectParams struct {
+	Column1     []uuid.UUID `json:"column_1"`
+	WorkspaceID uuid.UUID   `json:"workspace_id"`
+	ProjectID   pgtype.UUID `json:"project_id"`
+	UpdatedByID pgtype.UUID `json:"updated_by_id"`
+}
+
+func (q *Queries) BulkUpdateTaskProject(ctx context.Context, arg BulkUpdateTaskProjectParams) (int64, error) {
+	result, err := q.db.Exec(ctx, bulkUpdateTaskProject,
+		arg.Column1,
+		arg.WorkspaceID,
+		arg.ProjectID,
+		arg.UpdatedByID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const bulkUpdateTaskStatus = `-- name: BulkUpdateTaskStatus :execrows
+update tasks set status = $3, updated_by_id = $4, updated_at = CURRENT_TIMESTAMP
+where id = any($1::uuid[]) and workspace_id = $2 and deleted = false
+`
+
+type BulkUpdateTaskStatusParams struct {
+	Column1     []uuid.UUID `json:"column_1"`
+	WorkspaceID uuid.UUID   `json:"workspace_id"`
+	Status      string      `json:"status"`
+	UpdatedByID pgtype.UUID `json:"updated_by_id"`
+}
+
+func (q *Queries) BulkUpdateTaskStatus(ctx context.Context, arg BulkUpdateTaskStatusParams) (int64, error) {
+	result, err := q.db.Exec(ctx, bulkUpdateTaskStatus,
+		arg.Column1,
+		arg.WorkspaceID,
+		arg.Status,
+		arg.UpdatedByID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const claimTaskReminder = `-- name: ClaimTaskReminder :execrows
 insert into task_reminder_log (task_id, user_id, kind) values ($1, $2, $3)
 on conflict (task_id, user_id, kind) do nothing
@@ -381,6 +474,40 @@ func (q *Queries) CreateTaskLabel(ctx context.Context, arg CreateTaskLabelParams
 	return i, err
 }
 
+const createTaskSavedView = `-- name: CreateTaskSavedView :one
+insert into task_saved_views (id, workspace_id, user_id, name, filters)
+values ($1, $2, $3, $4, $5)
+returning id, workspace_id, user_id, name, filters, created_at
+`
+
+type CreateTaskSavedViewParams struct {
+	ID          uuid.UUID `json:"id"`
+	WorkspaceID uuid.UUID `json:"workspace_id"`
+	UserID      uuid.UUID `json:"user_id"`
+	Name        string    `json:"name"`
+	Filters     string    `json:"filters"`
+}
+
+func (q *Queries) CreateTaskSavedView(ctx context.Context, arg CreateTaskSavedViewParams) (TaskSavedView, error) {
+	row := q.db.QueryRow(ctx, createTaskSavedView,
+		arg.ID,
+		arg.WorkspaceID,
+		arg.UserID,
+		arg.Name,
+		arg.Filters,
+	)
+	var i TaskSavedView
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.UserID,
+		&i.Name,
+		&i.Filters,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const deleteTask = `-- name: DeleteTask :exec
 update tasks set deleted = true, updated_at = CURRENT_TIMESTAMP where id = $1 and workspace_id = $2 and deleted = false
 `
@@ -461,6 +588,21 @@ delete from task_reminder_log where task_id = $1
 
 func (q *Queries) DeleteTaskReminders(ctx context.Context, taskID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, deleteTaskReminders, taskID)
+	return err
+}
+
+const deleteTaskSavedView = `-- name: DeleteTaskSavedView :exec
+delete from task_saved_views where id = $1 and user_id = $2 and workspace_id = $3
+`
+
+type DeleteTaskSavedViewParams struct {
+	ID          uuid.UUID `json:"id"`
+	UserID      uuid.UUID `json:"user_id"`
+	WorkspaceID uuid.UUID `json:"workspace_id"`
+}
+
+func (q *Queries) DeleteTaskSavedView(ctx context.Context, arg DeleteTaskSavedViewParams) error {
+	_, err := q.db.Exec(ctx, deleteTaskSavedView, arg.ID, arg.UserID, arg.WorkspaceID)
 	return err
 }
 
@@ -889,6 +1031,42 @@ func (q *Queries) ListTaskLabelsForTask(ctx context.Context, arg ListTaskLabelsF
 			&i.WorkspaceID,
 			&i.Name,
 			&i.Color,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listTaskSavedViews = `-- name: ListTaskSavedViews :many
+select id, workspace_id, user_id, name, filters, created_at from task_saved_views where user_id = $1 and workspace_id = $2 order by created_at asc
+`
+
+type ListTaskSavedViewsParams struct {
+	UserID      uuid.UUID `json:"user_id"`
+	WorkspaceID uuid.UUID `json:"workspace_id"`
+}
+
+func (q *Queries) ListTaskSavedViews(ctx context.Context, arg ListTaskSavedViewsParams) ([]TaskSavedView, error) {
+	rows, err := q.db.Query(ctx, listTaskSavedViews, arg.UserID, arg.WorkspaceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []TaskSavedView
+	for rows.Next() {
+		var i TaskSavedView
+		if err := rows.Scan(
+			&i.ID,
+			&i.WorkspaceID,
+			&i.UserID,
+			&i.Name,
+			&i.Filters,
 			&i.CreatedAt,
 		); err != nil {
 			return nil, err

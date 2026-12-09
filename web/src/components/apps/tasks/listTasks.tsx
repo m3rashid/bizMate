@@ -1,14 +1,32 @@
 'use client';
 
-import { queryKeys } from '@/api/queryKeys';
-import { useCreateTaskLabelMutation, useDeleteTaskLabelMutation, useGetTaskLabels } from '@/api/tasks/client';
-import { TaskFormModal } from '@/components/apps/tasks/taskForm';
-import { TaskDetailDrawer } from '@/components/apps/tasks/taskDetail';
+import { useGetProjects } from '@/api/projects/client';
+import {
+	SavedTaskView,
+	TaskFilters,
+	useBulkDeleteTasksMutation,
+	useBulkUpdateTasksMutation,
+	useCreateTaskLabelMutation,
+	useCreateTaskSavedViewMutation,
+	useDeleteTaskLabelMutation,
+	useDeleteTaskSavedViewMutation,
+	useGetTaskLabels,
+	useGetTaskMembers,
+	useGetTaskSavedViews,
+	useGetTasks,
+} from '@/api/tasks/client';
+import { TaskBoard } from '@/components/apps/tasks/taskBoard';
 import { TaskCard } from '@/components/apps/tasks/taskCard';
+import { TaskDetailDrawer } from '@/components/apps/tasks/taskDetail';
+import { TaskFormModal } from '@/components/apps/tasks/taskForm';
+import { useTaskStatusOptions } from '@/components/apps/tasks/taskMeta';
+import { AlertDialog } from '@/components/lib/alertDialog';
 import { Button } from '@/components/lib/button';
-import { CardList } from '@/components/lib/cardList';
 import { Input } from '@/components/lib/input';
 import { Modal } from '@/components/lib/modal';
+import { Pagination } from '@/components/lib/pagination';
+import { SingleSelectInput } from '@/components/lib/singleSelectInput';
+import { cn } from '@/utils/helpers';
 import { Task, TaskDetail } from '@/utils/types';
 import { FormEvent, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -60,20 +78,71 @@ function LabelsModal(props: { open: boolean; setOpen: (open: boolean) => void; w
 
 export function ListTasks(props: { workspaceId: string }) {
 	const { t } = useTranslation();
+	const statusOptions = useTaskStatusOptions();
+
 	const [formOpen, setFormOpen] = useState(false);
 	const [formTask, setFormTask] = useState<TaskDetail | Task | null>(null);
 	const [parentId, setParentId] = useState<string | null>(null);
 	const [detailTaskId, setDetailTaskId] = useState<string | null>(null);
 	const [labelsOpen, setLabelsOpen] = useState(false);
-	const [projectFilter, setProjectFilter] = useState('');
+	const [saveViewOpen, setSaveViewOpen] = useState(false);
+	const [viewName, setViewName] = useState('');
 
-	// deep links open the task / filter the list after hydration
+	const [filters, setFilters] = useState<TaskFilters>({});
+	const [boardView, setBoardView] = useState(false);
+	const [page, setPage] = useState(1);
+	const [searchInput, setSearchInput] = useState('');
+	const [selected, setSelected] = useState<string[]>([]);
+	const [bulkStatus, setBulkStatus] = useState('');
+
+	const { data, isPending } = useGetTasks(props.workspaceId, { ...filters, page, limit: boardView ? 200 : 15 });
+	const { data: savedViews } = useGetTaskSavedViews(props.workspaceId);
+	const { data: labels } = useGetTaskLabels(props.workspaceId);
+	const { data: members } = useGetTaskMembers(props.workspaceId);
+	const { data: projects } = useGetProjects(props.workspaceId, { limit: 100 });
+
+	const { mutate: bulkUpdate } = useBulkUpdateTasksMutation(props.workspaceId);
+	const { mutate: bulkDelete } = useBulkDeleteTasksMutation(props.workspaceId);
+	const { mutate: createSavedView } = useCreateTaskSavedViewMutation(props.workspaceId);
+	const { mutate: deleteSavedView } = useDeleteTaskSavedViewMutation(props.workspaceId);
+
+	const tasks = data?.data.docs ?? [];
+
+	// deep links open the task drawer and pre-filter the list after hydration
 	useEffect(() => {
 		const params = new URLSearchParams(window.location.search);
 		const taskParam = params.get('task');
 		if (taskParam) setDetailTaskId(taskParam);
-		setProjectFilter(params.get('project') || '');
+		const projectParam = params.get('project');
+		if (projectParam) setFilters((prev) => ({ ...prev, projectId: projectParam }));
 	}, []);
+
+	// typing must not fire a request per keystroke
+	useEffect(() => {
+		const timer = setTimeout(() => {
+			setFilters((prev) => ({ ...prev, search: searchInput || undefined }));
+			setPage(1);
+		}, 300);
+		return () => clearTimeout(timer);
+	}, [searchInput]);
+
+	function updateFilters(next: Partial<TaskFilters>) {
+		setFilters((prev) => ({ ...prev, ...next }));
+		setPage(1);
+		setSelected([]);
+	}
+
+	function applySavedView(view: SavedTaskView) {
+		try {
+			const parsed = JSON.parse(view.filters) as TaskFilters;
+			setFilters(parsed);
+			setSearchInput(parsed.search || '');
+			setPage(1);
+			setSelected([]);
+		} catch {
+			// a corrupted stored view is ignored rather than breaking the list
+		}
+	}
 
 	function openCreate(parent?: string) {
 		setFormTask(null);
@@ -85,6 +154,25 @@ export function ListTasks(props: { workspaceId: string }) {
 		setFormTask(task);
 		setParentId(null);
 		setFormOpen(true);
+	}
+
+	function toggleSelected(taskId: string) {
+		setSelected((prev) => (prev.includes(taskId) ? prev.filter((id) => id !== taskId) : [...prev, taskId]));
+	}
+
+	function submitSavedView(e: FormEvent<HTMLFormElement>) {
+		e.preventDefault();
+		const name = viewName.trim();
+		if (!name) return;
+		createSavedView(
+			{ name, filters: JSON.stringify(filters) },
+			{
+				onSuccess: () => {
+					setViewName('');
+					setSaveViewOpen(false);
+				},
+			}
+		);
 	}
 
 	return (
@@ -99,14 +187,21 @@ export function ListTasks(props: { workspaceId: string }) {
 			/>
 			<LabelsModal open={labelsOpen} setOpen={setLabelsOpen} workspaceId={props.workspaceId} />
 
-			<CardList<Task>
-				title={t('Tasks')}
-				description={t('Plan, track and finish the work of your team')}
-				paginateUrl={`/${props.workspaceId}/tasks/all${projectFilter ? `?project_id=${projectFilter}` : ''}`}
-				queryKeys={[queryKeys.tasks, projectFilter]}
-				workspaceId={props.workspaceId}
-				defaultEmptyStateName='tasks'
-				otherActions={
+			<Modal open={saveViewOpen} setOpen={setSaveViewOpen} title={t('Save view')}>
+				<form className='flex flex-col gap-3 p-4' onSubmit={submitSavedView}>
+					<Input name='view_name' label={t('View name')} required value={viewName} onChange={(e) => setViewName(e.target.value)} />
+					<Button type='submit' size='small' className='self-end'>
+						{t('Save')}
+					</Button>
+				</form>
+			</Modal>
+
+			<div className='mx-auto flex max-w-7xl flex-col gap-4 px-2 py-2 sm:px-6 lg:px-8'>
+				<div className='flex flex-wrap items-center justify-between gap-2'>
+					<div>
+						<h1 className='text-2xl font-bold'>{t('Tasks')}</h1>
+						<p className='text-sm text-disabled'>{t('Plan, track and finish the work of your team')}</p>
+					</div>
 					<div className='flex items-center gap-2'>
 						<Button size='small' variant='simple' onClick={() => setLabelsOpen(true)}>
 							{t('Labels')}
@@ -115,11 +210,171 @@ export function ListTasks(props: { workspaceId: string }) {
 							{t('New task')}
 						</Button>
 					</div>
-				}
-				cardRenderer={(task) => (
-					<TaskCard {...task} workspaceId={props.workspaceId} onOpen={() => setDetailTaskId(task.id)} onEdit={() => openEdit(task)} />
+				</div>
+
+				<div className='flex flex-wrap items-center gap-2'>
+					<button
+						type='button'
+						onClick={() => updateFilters({ assigneeId: undefined })}
+						className={cn('rounded-full px-3 py-1 text-sm font-medium', !filters.assigneeId ? 'bg-primary text-white' : 'hover:bg-primaryLight')}
+					>
+						{t('All tasks')}
+					</button>
+					<button
+						type='button'
+						onClick={() => updateFilters({ assigneeId: 'me' })}
+						className={cn('rounded-full px-3 py-1 text-sm font-medium', filters.assigneeId === 'me' ? 'bg-primary text-white' : 'hover:bg-primaryLight')}
+					>
+						{t('My tasks')}
+					</button>
+					<button
+						type='button'
+						onClick={() => setBoardView((prev) => !prev)}
+						className='rounded-full px-3 py-1 text-sm font-medium hover:bg-primaryLight'
+					>
+						{boardView ? t('List') : t('Board')}
+					</button>
+
+					<div className='ml-auto w-full sm:w-64'>
+						<Input name='search' placeholder={t('Search tasks')} value={searchInput} onChange={(e) => setSearchInput(e.target.value)} />
+					</div>
+				</div>
+
+				<div className='grid grid-cols-2 gap-2 lg:grid-cols-4'>
+					<SingleSelectInput
+						name='status_filter'
+						value={filters.status || ''}
+						options={[{ value: '', label: t('Any status') }, ...statusOptions]}
+						onChange={(value) => updateFilters({ status: value || undefined })}
+					/>
+					<SingleSelectInput
+						name='assignee_filter'
+						value={filters.assigneeId || ''}
+						options={[
+							{ value: '', label: t('Anyone') },
+							{ value: 'me', label: t('Me') },
+							...(members?.data || []).map((member) => ({ value: member.id, label: member.name })),
+						]}
+						onChange={(value) => updateFilters({ assigneeId: value || undefined })}
+					/>
+					<SingleSelectInput
+						name='label_filter'
+						value={filters.labelId || ''}
+						options={[{ value: '', label: t('Any label') }, ...(labels?.data || []).map((label) => ({ value: label.id, label: label.name }))]}
+						onChange={(value) => updateFilters({ labelId: value || undefined })}
+					/>
+					<SingleSelectInput
+						name='project_filter'
+						value={filters.projectId || ''}
+						options={[
+							{ value: '', label: t('Any project') },
+							...(projects?.data.docs || []).map((project) => ({ value: project.id, label: project.name })),
+						]}
+						onChange={(value) => updateFilters({ projectId: value || undefined })}
+					/>
+				</div>
+
+				<div className='flex flex-wrap items-center gap-2'>
+					{(savedViews?.data || []).map((view) => (
+						<div key={view.id} className='flex items-center gap-1 rounded-full bg-pageBg px-3 py-1 text-sm'>
+							<button type='button' className='hover:underline' onClick={() => applySavedView(view)}>
+								{view.name}
+							</button>
+							<button type='button' aria-label={`${t('Delete')} ${view.name}`} className='text-disabled hover:text-danger' onClick={() => deleteSavedView(view.id)}>
+								&times;
+							</button>
+						</div>
+					))}
+					<Button size='small' variant='simple' onClick={() => setSaveViewOpen(true)}>
+						{t('Save view')}
+					</Button>
+				</div>
+
+				{selected.length > 0 ? (
+					<div className='flex flex-wrap items-center gap-2 rounded-lg bg-primaryLight p-2'>
+						<span className='text-sm font-semibold'>{`${selected.length} ${t('selected')}`}</span>
+						<div className='w-44'>
+							<SingleSelectInput name='bulk_status' value={bulkStatus} options={statusOptions} onChange={setBulkStatus} />
+						</div>
+						<Button
+							size='small'
+							disabled={!bulkStatus}
+							onClick={() =>
+								bulkUpdate(
+									{ ids: selected, action: 'status', status: bulkStatus },
+									{
+										onSuccess: () => {
+											setSelected([]);
+											setBulkStatus('');
+										},
+									}
+								)
+							}
+						>
+							{t('Apply')}
+						</Button>
+						<AlertDialog
+							title={t('Are you sure?')}
+							description={t('Are you sure you want to delete the selected tasks?')}
+							confirmAction={() => {
+								bulkDelete(selected);
+								setSelected([]);
+							}}
+						>
+							<Button size='small' variant='danger'>
+								{t('Delete')}
+							</Button>
+						</AlertDialog>
+						<Button size='small' variant='simple' onClick={() => setSelected([])}>
+							{t('Clear')}
+						</Button>
+					</div>
+				) : null}
+
+				{isPending ? (
+					<div className='py-16 text-center text-sm text-disabled'>{t('Loading')}...</div>
+				) : boardView ? (
+					<TaskBoard workspaceId={props.workspaceId} tasks={tasks} onOpenTask={setDetailTaskId} />
+				) : tasks.length === 0 ? (
+					<div className='flex h-72 flex-col items-center justify-center gap-4 rounded-md border-2 border-gray-200'>
+						<div className='text-center'>
+							<h3 className='text-lg font-semibold text-gray-800'>{`${t('No')} ${t('tasks')} ${t('found')}`}</h3>
+							<p className='text-sm text-gray-500'>{t('Get started by creating one')}</p>
+						</div>
+						<Button size='small' onClick={() => openCreate()}>
+							{t('New task')}
+						</Button>
+					</div>
+				) : (
+					<div className='grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3'>
+						{tasks.map((task) => (
+							<TaskCard
+								key={task.id}
+								{...task}
+								workspaceId={props.workspaceId}
+								selectable
+								selected={selected.includes(task.id)}
+								onSelect={() => toggleSelected(task.id)}
+								onOpen={() => setDetailTaskId(task.id)}
+								onEdit={() => openEdit(task)}
+							/>
+						))}
+					</div>
 				)}
-			/>
+
+				{!boardView && data ? (
+					<Pagination
+						page={data.data.page}
+						count={data.data.count}
+						limit={data.data.limit}
+						totalDocs={data.data.totalDocs}
+						hasNextPage={data.data.hasNextPage}
+						hasPreviousPage={data.data.hasPreviousPage}
+						onNextClick={() => setPage((prev) => prev + 1)}
+						onPreviousClick={() => setPage((prev) => Math.max(1, prev - 1))}
+					/>
+				) : null}
+			</div>
 		</>
 	);
 }

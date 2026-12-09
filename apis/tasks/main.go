@@ -43,6 +43,41 @@ func Setup(initialRoute string, app *fiber.App) {
 		listTaskMemberOptions,
 	)
 
+	app.Get(
+		initialRoute+"/views/all",
+		utils.CheckAuthMiddlewareWithWorkspace,
+		permissions.CheckPermissionMiddleware(repository.TaskObjectType, repository.PermissionLevelRead),
+		listSavedViews,
+	)
+
+	app.Post(
+		initialRoute+"/views/create",
+		utils.CheckAuthMiddlewareWithWorkspace,
+		permissions.CheckPermissionMiddleware(repository.TaskObjectType, repository.PermissionLevelRead),
+		createSavedView,
+	)
+
+	app.Post(
+		initialRoute+"/views/delete",
+		utils.CheckAuthMiddlewareWithWorkspace,
+		permissions.CheckPermissionMiddleware(repository.TaskObjectType, repository.PermissionLevelRead),
+		deleteSavedView,
+	)
+
+	app.Post(
+		initialRoute+"/bulk",
+		utils.CheckAuthMiddlewareWithWorkspace,
+		permissions.CheckPermissionMiddleware(repository.TaskObjectType, repository.PermissionLevelUpdate),
+		bulkUpdateTasks,
+	)
+
+	app.Post(
+		initialRoute+"/bulk-delete",
+		utils.CheckAuthMiddlewareWithWorkspace,
+		permissions.CheckPermissionMiddleware(repository.TaskObjectType, repository.PermissionLevelDelete),
+		bulkDeleteTasks,
+	)
+
 	app.Post(
 		initialRoute+"/create",
 		utils.CheckAuthMiddlewareWithWorkspace,

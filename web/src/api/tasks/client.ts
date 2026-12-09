@@ -230,3 +230,66 @@ export async function downloadTaskAttachment(workspaceId: string, taskId: string
 		downloadableContent: { fileName },
 	});
 }
+
+export type SavedTaskView = {
+	id: string;
+	workspace_id: string;
+	user_id: string;
+	name: string;
+	filters: string;
+	created_at: string;
+};
+
+export function useGetTaskSavedViews(workspaceId: string) {
+	return useQuery({
+		queryKey: [queryKeys.task, workspaceId, 'saved-views'],
+		queryFn: () => apiClient<ApiResponse<SavedTaskView[]>>(`/${workspaceId}/tasks/views/all`),
+	});
+}
+
+export function useCreateTaskSavedViewMutation(workspaceId: string) {
+	const { t } = useTranslation();
+	return useMutation({
+		mutationFn: (body: { name: string; filters: string }) => apiClient(`/${workspaceId}/tasks/views/create`, { method: 'POST', data: body }),
+		onSuccess: (data) => {
+			if (data?.success) {
+				toast.success(data.message || t('Saved view created successfully'));
+				getQueryClient().invalidateQueries({ queryKey: [queryKeys.task, workspaceId, 'saved-views'] });
+			} else toast.error(data?.message || t('Could not save the view'));
+		},
+	});
+}
+
+export function useDeleteTaskSavedViewMutation(workspaceId: string) {
+	return useMutation({
+		mutationFn: (id: string) => apiClient(`/${workspaceId}/tasks/views/delete`, { method: 'POST', data: { id } }),
+		onSuccess: () => getQueryClient().invalidateQueries({ queryKey: [queryKeys.task, workspaceId, 'saved-views'] }),
+	});
+}
+
+export function useBulkUpdateTasksMutation(workspaceId: string) {
+	const { t } = useTranslation();
+	return useMutation({
+		mutationFn: (body: { ids: string[]; action: 'status' | 'priority' | 'project'; status?: string; priority?: number; project_id?: string | null }) =>
+			apiClient(`/${workspaceId}/tasks/bulk`, { method: 'POST', data: body }),
+		onSuccess: (data) => {
+			if (data?.success) {
+				toast.success(data.message || t('Tasks updated successfully'));
+				getQueryClient().invalidateQueries({ queryKey: [queryKeys.tasks] });
+			} else toast.error(data?.message || t('Could not update the tasks'));
+		},
+	});
+}
+
+export function useBulkDeleteTasksMutation(workspaceId: string) {
+	const { t } = useTranslation();
+	return useMutation({
+		mutationFn: (ids: string[]) => apiClient(`/${workspaceId}/tasks/bulk-delete`, { method: 'POST', data: { ids } }),
+		onSuccess: (data) => {
+			if (data?.success) {
+				toast.success(data.message || t('Tasks deleted successfully'));
+				getQueryClient().invalidateQueries({ queryKey: [queryKeys.tasks] });
+			} else toast.error(data?.message || t('Could not delete the tasks'));
+		},
+	});
+}

@@ -79,3 +79,19 @@ func TestParseTaskDate(t *testing.T) {
 		t.Fatal("garbage date must be rejected")
 	}
 }
+
+func TestNormalizeSavedViewFilters(t *testing.T) {
+	if filters, ok := normalizeSavedViewFilters(""); !ok || filters != "{}" {
+		t.Fatalf("empty = %q, %v; want {}", filters, ok)
+	}
+	if filters, ok := normalizeSavedViewFilters(` {"status":"todo"} `); !ok || filters != `{"status":"todo"}` {
+		t.Fatalf("valid = %q, %v", filters, ok)
+	}
+	if _, ok := normalizeSavedViewFilters("{not json"); ok {
+		t.Fatal("invalid JSON must be rejected")
+	}
+	tooLong := `{"search":"` + string(make([]byte, maxSavedViewFiltersLength)) + `"}`
+	if _, ok := normalizeSavedViewFilters(tooLong); ok {
+		t.Fatal("overlong filters must be rejected")
+	}
+}

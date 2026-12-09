@@ -392,5 +392,16 @@
   "Project updated successfully": "प्रोजेक्ट सफलतापूर्वक अपडेट किया गया",
   "Project deleted successfully": "प्रोजेक्ट सफलतापूर्वक हटाया गया",
   "Project fetched successfully": "प्रोजेक्ट सफलतापूर्वक प्राप्त किया गया",
-  "Projects fetched successfully": "प्रोजेक्ट सफलतापूर्वक प्राप्त किए गए"
+  "Projects fetched successfully": "प्रोजेक्ट सफलतापूर्वक प्राप्त किए गए",
+  "Invalid view filters": "अमान्य व्यू फ़िल्टर",
+  "Invalid view name": "अमान्य व्यू नाम",
+  "Saved view created successfully": "व्यू सफलतापूर्वक सहेजा गया",
+  "Saved view deleted successfully": "व्यू सफलतापूर्वक हटाया गया",
+  "Saved views fetched successfully": "व्यू सफलतापूर्वक प्राप्त किए गए",
+  "Select between 1 and 100 tasks": "1 से 100 कार्य चयनित करें",
+  "Tasks deleted successfully": "कार्य सफलतापूर्वक हटाए गए",
+  "Tasks updated successfully": "कार्य सफलतापूर्वक अपडेट किए गए",
+  "Unknown bulk action": "अज्ञात बल्क क्रिया",
+  "Action": "क्रिया",
+  "IDs": "आईडी"
 }

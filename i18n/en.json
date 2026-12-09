@@ -392,5 +392,16 @@
   "Project updated successfully": "Project updated successfully",
   "Project deleted successfully": "Project deleted successfully",
   "Project fetched successfully": "Project fetched successfully",
-  "Projects fetched successfully": "Projects fetched successfully"
+  "Projects fetched successfully": "Projects fetched successfully",
+  "Invalid view filters": "Invalid view filters",
+  "Invalid view name": "Invalid view name",
+  "Saved view created successfully": "Saved view created successfully",
+  "Saved view deleted successfully": "Saved view deleted successfully",
+  "Saved views fetched successfully": "Saved views fetched successfully",
+  "Select between 1 and 100 tasks": "Select between 1 and 100 tasks",
+  "Tasks deleted successfully": "Tasks deleted successfully",
+  "Tasks updated successfully": "Tasks updated successfully",
+  "Unknown bulk action": "Unknown bulk action",
+  "Action": "Action",
+  "IDs": "IDs"
 }

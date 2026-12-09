@@ -9,7 +9,9 @@ import { format } from 'date-fns';
 import { useTranslation } from 'react-i18next';
 import { TaskPriorityChip, TaskStatusChip } from './taskMeta';
 
-export function TaskCard(props: Task & { workspaceId: string; onOpen: () => void; onEdit: () => void }) {
+export function TaskCard(
+	props: Task & { workspaceId: string; onOpen: () => void; onEdit: () => void; selectable?: boolean; selected?: boolean; onSelect?: () => void }
+) {
 	const { t } = useTranslation();
 	const { mutate: deleteTask } = useDeleteTaskMutation(props.workspaceId);
 
@@ -17,6 +19,15 @@ export function TaskCard(props: Task & { workspaceId: string; onOpen: () => void
 		<div className='relative h-min select-none rounded-lg p-2.5 shadow-lg ring-2 ring-gray-100 hover:ring-primary'>
 			<button type='button' onClick={props.onOpen} className='w-full text-left'>
 				<div className='flex flex-wrap items-center gap-1.5'>
+					{props.selectable ? (
+						<input
+							type='checkbox'
+							aria-label={props.title}
+							checked={!!props.selected}
+							onChange={props.onSelect}
+							onClick={(e) => e.stopPropagation()}
+						/>
+					) : null}
 					<TaskStatusChip status={props.status} />
 					<TaskPriorityChip priority={props.priority} />
 				</div>

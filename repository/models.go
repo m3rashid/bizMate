@@ -219,6 +219,15 @@ type TaskReminderLog struct {
 	SentAt pgtype.Timestamptz `json:"sent_at"`
 }
 
+type TaskSavedView struct {
+	ID          uuid.UUID          `json:"id"`
+	WorkspaceID uuid.UUID          `json:"workspace_id"`
+	UserID      uuid.UUID          `json:"user_id"`
+	Name        string             `json:"name"`
+	Filters     string             `json:"filters"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+}
+
 type User struct {
 	ID               uuid.UUID          `json:"id"`
 	Deleted          *bool              `json:"deleted"`

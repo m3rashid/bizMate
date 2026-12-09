@@ -229,3 +229,30 @@ select * from task_attachments where id = $1 and workspace_id = $2;
 
 -- name: DeleteTaskAttachment :exec
 delete from task_attachments where id = $1 and task_id = $2 and workspace_id = $3;
+
+-- name: CreateTaskSavedView :one
+insert into task_saved_views (id, workspace_id, user_id, name, filters)
+values ($1, $2, $3, $4, $5)
+returning *;
+
+-- name: ListTaskSavedViews :many
+select * from task_saved_views where user_id = $1 and workspace_id = $2 order by created_at asc;
+
+-- name: DeleteTaskSavedView :exec
+delete from task_saved_views where id = $1 and user_id = $2 and workspace_id = $3;
+
+-- name: BulkUpdateTaskStatus :execrows
+update tasks set status = $3, updated_by_id = $4, updated_at = CURRENT_TIMESTAMP
+where id = any($1::uuid[]) and workspace_id = $2 and deleted = false;
+
+-- name: BulkUpdateTaskPriority :execrows
+update tasks set priority = $3, updated_by_id = $4, updated_at = CURRENT_TIMESTAMP
+where id = any($1::uuid[]) and workspace_id = $2 and deleted = false;
+
+-- name: BulkUpdateTaskProject :execrows
+update tasks set project_id = $3, updated_by_id = $4, updated_at = CURRENT_TIMESTAMP
+where id = any($1::uuid[]) and workspace_id = $2 and deleted = false;
+
+-- name: BulkDeleteTasks :execrows
+update tasks set deleted = true, updated_at = CURRENT_TIMESTAMP
+where id = any($1::uuid[]) and workspace_id = $2 and deleted = false;
