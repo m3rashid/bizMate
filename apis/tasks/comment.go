@@ -3,6 +3,7 @@ package tasks
 import (
 	"strings"
 
+	"bizMate/apis/notifications"
 	"bizMate/i18n"
 	"bizMate/repository"
 	"bizMate/utils"
@@ -40,7 +41,8 @@ func addTaskComment(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
-	if _, err := queries.GetTaskById(ctx.Context(), repository.GetTaskByIdParams{ID: taskId, WorkspaceID: workspaceId}); err != nil {
+	task, err := queries.GetTaskById(ctx.Context(), repository.GetTaskByIdParams{ID: taskId, WorkspaceID: workspaceId})
+	if err != nil {
 		return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Unknown task"))
 	}
 
@@ -57,6 +59,15 @@ func addTaskComment(ctx *fiber.Ctx) error {
 	})
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+
+	assignees, err := queries.ListTaskAssignees(ctx.Context(), repository.ListTaskAssigneesParams{TaskID: taskId, WorkspaceID: workspaceId})
+	if err == nil {
+		assigneeIds := make([]uuid.UUID, 0, len(assignees))
+		for _, assignee := range assignees {
+			assigneeIds = append(assigneeIds, assignee.ID)
+		}
+		notifications.NotifyTaskComment(ctx.Context(), queries, task, userId, assigneeIds, comment.ID)
 	}
 
 	return ctx.Status(fiber.StatusCreated).JSON(utils.SendResponse(comment, i18n.ToLocalString(ctx, "Comment added successfully")))

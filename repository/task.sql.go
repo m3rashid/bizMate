@@ -46,6 +46,25 @@ func (q *Queries) AddTaskLabel(ctx context.Context, arg AddTaskLabelParams) erro
 	return err
 }
 
+const claimTaskReminder = `-- name: ClaimTaskReminder :execrows
+insert into task_reminder_log (task_id, user_id, kind) values ($1, $2, $3)
+on conflict (task_id, user_id, kind) do nothing
+`
+
+type ClaimTaskReminderParams struct {
+	TaskID uuid.UUID `json:"task_id"`
+	UserID uuid.UUID `json:"user_id"`
+	Kind   string    `json:"kind"`
+}
+
+func (q *Queries) ClaimTaskReminder(ctx context.Context, arg ClaimTaskReminderParams) (int64, error) {
+	result, err := q.db.Exec(ctx, claimTaskReminder, arg.TaskID, arg.UserID, arg.Kind)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const countOpenTasksAssignedToUser = `-- name: CountOpenTasksAssignedToUser :one
 select count(*) from tasks t
 join task_assignees ta on ta.task_id = t.id
@@ -433,6 +452,15 @@ type DeleteTaskLabelParams struct {
 
 func (q *Queries) DeleteTaskLabel(ctx context.Context, arg DeleteTaskLabelParams) error {
 	_, err := q.db.Exec(ctx, deleteTaskLabel, arg.ID, arg.WorkspaceID)
+	return err
+}
+
+const deleteTaskReminders = `-- name: DeleteTaskReminders :exec
+delete from task_reminder_log where task_id = $1
+`
+
+func (q *Queries) DeleteTaskReminders(ctx context.Context, taskID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteTaskReminders, taskID)
 	return err
 }
 
@@ -1035,6 +1063,50 @@ type ListTasksDueBetweenParams struct {
 
 func (q *Queries) ListTasksDueBetween(ctx context.Context, arg ListTasksDueBetweenParams) ([]Task, error) {
 	rows, err := q.db.Query(ctx, listTasksDueBetween, arg.WorkspaceID, arg.DueDate, arg.DueDate_2)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Task
+	for rows.Next() {
+		var i Task
+		if err := rows.Scan(
+			&i.ID,
+			&i.WorkspaceID,
+			&i.ProjectID,
+			&i.ParentID,
+			&i.Title,
+			&i.Description,
+			&i.Status,
+			&i.Priority,
+			&i.DueDate,
+			&i.SourceType,
+			&i.SourceID,
+			&i.CreatedByID,
+			&i.UpdatedByID,
+			&i.Deleted,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listTasksDueForReminder = `-- name: ListTasksDueForReminder :many
+select id, workspace_id, project_id, parent_id, title, description, status, priority, due_date, source_type, source_id, created_by_id, updated_by_id, deleted, created_at, updated_at from tasks
+where deleted = false and status not in ('done', 'canceled')
+	and due_date is not null and due_date < $1
+order by due_date asc
+`
+
+func (q *Queries) ListTasksDueForReminder(ctx context.Context, dueDate pgtype.Timestamptz) ([]Task, error) {
+	rows, err := q.db.Query(ctx, listTasksDueForReminder, dueDate)
 	if err != nil {
 		return nil, err
 	}

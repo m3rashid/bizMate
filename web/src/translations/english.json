@@ -804,5 +804,8 @@
   "Write a comment": "Write a comment",
   "Manage tasks and projects": "Manage tasks and projects",
   "task": "task",
-  "project": "project"
+  "project": "project",
+  "Task assigned": "Task assigned",
+  "Task comments": "Task comments",
+  "Task due dates": "Task due dates"
 }

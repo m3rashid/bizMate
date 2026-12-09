@@ -376,5 +376,13 @@
   "Checklist item deleted successfully": "Checklist item deleted successfully",
   "File deleted successfully": "File deleted successfully",
   "Text": "Text",
-  "Body": "Body"
+  "Body": "Body",
+  "You were assigned to {{.Task}}": "You were assigned to {{.Task}}",
+  "Open the task to see what needs doing.": "Open the task to see what needs doing.",
+  "New comment on {{.Task}}": "New comment on {{.Task}}",
+  "Someone commented on a task you are involved in.": "Someone commented on a task you are involved in.",
+  "{{.Task}} is due soon": "{{.Task}} is due soon",
+  "This task is due in the next 24 hours.": "This task is due in the next 24 hours.",
+  "{{.Task}} is overdue": "{{.Task}} is overdue",
+  "This task is past its due date.": "This task is past its due date."
 }

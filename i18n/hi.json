@@ -376,5 +376,13 @@
   "Checklist item deleted successfully": "चेकलिस्ट आइटम सफलतापूर्वक हटाया गया",
   "File deleted successfully": "फ़ाइल सफलतापूर्वक हटाई गई",
   "Text": "पाठ",
-  "Body": "विवरण"
+  "Body": "विवरण",
+  "You were assigned to {{.Task}}": "आपको {{.Task}} सौंपा गया है",
+  "Open the task to see what needs doing.": "क्या करना है यह देखने के लिए कार्य खोलें।",
+  "New comment on {{.Task}}": "{{.Task}} पर नई टिप्पणी",
+  "Someone commented on a task you are involved in.": "किसी ने आपसे जुड़े कार्य पर टिप्पणी की है।",
+  "{{.Task}} is due soon": "{{.Task}} जल्द देय है",
+  "This task is due in the next 24 hours.": "यह कार्य अगले 24 घंटों में देय है।",
+  "{{.Task}} is overdue": "{{.Task}} अतिदेय है",
+  "This task is past its due date.": "यह कार्य अपनी नियत तारीख से पार है।"
 }

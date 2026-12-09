@@ -804,5 +804,8 @@
   "Write a comment": "टिप्पणी लिखें",
   "Manage tasks and projects": "कार्य और प्रोजेक्ट प्रबंधित करें",
   "task": "कार्य",
-  "project": "प्रोजेक्ट"
+  "project": "प्रोजेक्ट",
+  "Task assigned": "कार्य सौंपा गया",
+  "Task comments": "कार्य टिप्पणियाँ",
+  "Task due dates": "कार्य नियत तिथियाँ"
 }

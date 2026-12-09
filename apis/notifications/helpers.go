@@ -7,7 +7,7 @@ const FormResponseCategory = "form_response"
 const notify_form_response = "notify_form_response"
 
 // NotificationCategories is every category a user can configure.
-var NotificationCategories = []string{FormResponseCategory}
+var NotificationCategories = []string{FormResponseCategory, TaskAssignedCategory, TaskCommentCategory, TaskDueCategory}
 
 type NotificationPreference struct {
 	Category string `json:"category"`

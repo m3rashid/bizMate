@@ -192,6 +192,13 @@ type TaskLabelRelation struct {
 	WorkspaceID uuid.UUID `json:"workspace_id"`
 }
 
+type TaskReminderLog struct {
+	TaskID uuid.UUID          `json:"task_id"`
+	UserID uuid.UUID          `json:"user_id"`
+	Kind   string             `json:"kind"`
+	SentAt pgtype.Timestamptz `json:"sent_at"`
+}
+
 type User struct {
 	ID               uuid.UUID          `json:"id"`
 	Deleted          *bool              `json:"deleted"`

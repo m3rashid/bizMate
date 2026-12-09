@@ -10,7 +10,7 @@ import { CardList } from '@/components/lib/cardList';
 import { Input } from '@/components/lib/input';
 import { Modal } from '@/components/lib/modal';
 import { Task, TaskDetail } from '@/utils/types';
-import { FormEvent, useState } from 'react';
+import { FormEvent, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 function LabelsModal(props: { open: boolean; setOpen: (open: boolean) => void; workspaceId: string }) {
@@ -65,6 +65,12 @@ export function ListTasks(props: { workspaceId: string }) {
 	const [parentId, setParentId] = useState<string | null>(null);
 	const [detailTaskId, setDetailTaskId] = useState<string | null>(null);
 	const [labelsOpen, setLabelsOpen] = useState(false);
+
+	// deep links from notifications open the task after hydration
+	useEffect(() => {
+		const taskParam = new URLSearchParams(window.location.search).get('task');
+		if (taskParam) setDetailTaskId(taskParam);
+	}, []);
 
 	function openCreate(parent?: string) {
 		setFormTask(null);

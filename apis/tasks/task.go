@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"bizMate/apis/notifications"
 	"bizMate/i18n"
 	"bizMate/repository"
 	"bizMate/utils"
@@ -126,6 +127,9 @@ func createTask(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
+	// tell each newly assigned member; the task is already saved
+	notifications.NotifyTaskAssigned(ctx.Context(), queries, created, userId, reqBody.Assignees)
+
 	detail, err := loadTaskDetail(ctx.Context(), queries, created)
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
@@ -171,6 +175,24 @@ func updateTask(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
+	existingAssignees, err := queries.ListTaskAssignees(ctx.Context(), repository.ListTaskAssigneesParams{TaskID: existing.ID, WorkspaceID: workspaceId})
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	alreadyAssigned := make(map[uuid.UUID]bool, len(existingAssignees))
+	for _, assignee := range existingAssignees {
+		alreadyAssigned[assignee.ID] = true
+	}
+	newlyAssigned := make([]uuid.UUID, 0, len(reqBody.Assignees))
+	for _, assignee := range reqBody.Assignees {
+		if !alreadyAssigned[assignee] {
+			newlyAssigned = append(newlyAssigned, assignee)
+		}
+	}
+
+	dueDate := toPgTimestamptz(reqBody.DueDate)
+	dueDateChanged := existing.DueDate.Valid != dueDate.Valid || (dueDate.Valid && !existing.DueDate.Time.Equal(dueDate.Time))
+
 	tx, err := pgConn.Begin(ctx.Context())
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
@@ -185,11 +207,18 @@ func updateTask(ctx *fiber.Ctx) error {
 		Description: reqBody.Description,
 		Status:      status,
 		Priority:    priority,
-		DueDate:     toPgTimestamptz(reqBody.DueDate),
+		DueDate:     dueDate,
 		ProjectID:   toPgUUID(reqBody.ProjectID),
 		UpdatedByID: toPgUUID(&userId),
 	}); err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+
+	if dueDateChanged {
+		// a moved deadline deserves fresh due-soon/overdue notices
+		if err := txQueries.DeleteTaskReminders(ctx.Context(), existing.ID); err != nil {
+			return fiber.NewError(fiber.StatusInternalServerError)
+		}
 	}
 
 	if err := replaceTaskAssignees(ctx, txQueries, existing.ID, workspaceId, reqBody.Assignees); err != nil {
@@ -207,6 +236,8 @@ func updateTask(ctx *fiber.Ctx) error {
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
+	notifications.NotifyTaskAssigned(ctx.Context(), queries, updated, userId, newlyAssigned)
+
 	detail, err := loadTaskDetail(ctx.Context(), queries, updated)
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)

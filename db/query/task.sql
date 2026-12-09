@@ -94,6 +94,19 @@ where workspace_id = $1 and deleted = false and status not in ('done', 'canceled
 	and due_date >= $2 and due_date < $3
 order by due_date asc;
 
+-- name: ListTasksDueForReminder :many
+select * from tasks
+where deleted = false and status not in ('done', 'canceled')
+	and due_date is not null and due_date < $1
+order by due_date asc;
+
+-- name: ClaimTaskReminder :execrows
+insert into task_reminder_log (task_id, user_id, kind) values ($1, $2, $3)
+on conflict (task_id, user_id, kind) do nothing;
+
+-- name: DeleteTaskReminders :exec
+delete from task_reminder_log where task_id = $1;
+
 -- name: CountOpenTasksAssignedToUser :one
 select count(*) from tasks t
 join task_assignees ta on ta.task_id = t.id
