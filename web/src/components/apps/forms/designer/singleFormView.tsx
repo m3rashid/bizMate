@@ -54,6 +54,8 @@ export function FormView(props: FormViewProps) {
 	const page = Math.min(currentPage, Math.max(pages.length - 1, 0));
 	const isMultiPage = pages.length > 1;
 	const isLastPage = nextPageIndex(pages, page, answers) === page;
+	// the page break that opened this step carries its title
+	const pageTitle = page > 0 ? (pages[page - 1].pageBreak?.props?.title as string | undefined) : undefined;
 
 	const pageOf = new Map<string, number>();
 	pages.forEach((formPage, index) => formPage.elements.forEach((element) => pageOf.set(element.id, index)));
@@ -113,6 +115,8 @@ export function FormView(props: FormViewProps) {
 					<p className='text-center text-xs text-gray-500'>{t('Page {{current}} of {{total}}', { current: page + 1, total: pages.length })}</p>
 				</div>
 			) : null}
+
+			{isMultiPage && pageTitle ? <h2 className='text-xl font-semibold text-gray-900'>{pageTitle}</h2> : null}
 
 			<FormBuilder formBody={decorate(formBody)} className='flex flex-col gap-4 rounded-lg border-[1px] border-gray-200 bg-white p-4 shadow-md' />
 

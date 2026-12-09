@@ -382,6 +382,57 @@ test.describe('conditional logic and pages', () => {
 	});
 });
 
+test.describe('multi-page forms', () => {
+	test('@core splits a long form into steps with progress and per-page navigation', async ({ page, fixtures, apiAs }, testInfo) => {
+		const suffix = uniqueSuffix(testInfo);
+		const owner = await apiAs('owner');
+		const formId = await createForm(owner, fixtures.workspace.id, {
+			title: `E2E Pages ${suffix}`,
+			body: [
+				{ id: 'e2e-first', name: 'input', props: { name: 'first', label: 'First page field', required: true } },
+				{ id: 'e2e-break-1', name: 'pageBreak', props: { title: 'Second step', nextText: 'Continue', previousText: 'Go back' } },
+				{ id: 'e2e-second', name: 'input', props: { name: 'second', label: 'Second page field' } },
+				{ id: 'e2e-break-2', name: 'pageBreak', props: { title: 'Third step' } },
+				{ id: 'e2e-third', name: 'textareaInput', props: { name: 'third', label: 'Third page field' } },
+			],
+		});
+
+		try {
+			await page.goto(`/app/${fixtures.workspace.id}/forms/${formId}`);
+			await expect(page.getByText('Page 1 of 3')).toBeVisible();
+
+			// a required field on the current page blocks advancing
+			await page.getByRole('button', { name: 'Continue' }).click();
+			expect(await page.getByLabel('First page field').evaluate((el: HTMLInputElement) => el.validity.valueMissing)).toBe(true);
+			await page.getByLabel('First page field').fill('one');
+			await page.getByRole('button', { name: 'Continue' }).click();
+
+			await expect(page.getByText('Page 2 of 3')).toBeVisible();
+			await expect(page.getByRole('heading', { name: 'Second step' })).toBeVisible();
+			await expect(page.getByLabel('Second page field')).toBeVisible();
+
+			// per-page previous text, and values survive navigation
+			await page.getByRole('button', { name: 'Go back' }).click();
+			await expect(page.getByText('Page 1 of 3')).toBeVisible();
+			await expect(page.getByLabel('First page field')).toHaveValue('one');
+
+			await page.getByRole('button', { name: 'Continue' }).click();
+			await page.getByRole('button', { name: 'Next' }).click();
+			await expect(page.getByText('Page 3 of 3')).toBeVisible();
+			await expect(page.getByRole('heading', { name: 'Third step' })).toBeVisible();
+
+			await page.getByLabel('Third page field').fill('three');
+			await page.getByRole('button', { name: 'Send response' }).click();
+			await expect(page.getByText('Your response was recorded')).toBeVisible();
+
+			const responses = await (await owner.get(`/api/${fixtures.workspace.id}/forms/response/${formId}/all`)).json();
+			expect(responses.data.docs[0].response).toMatchObject({ first: 'one', third: 'three' });
+		} finally {
+			await deleteForm(owner, fixtures.workspace.id, formId);
+		}
+	});
+});
+
 test.describe('response triage', () => {
 	test('@core triages a response: status, assignee and scheduling from a date answer', async ({ page, fixtures, apiAs }, testInfo) => {
 		const suffix = uniqueSuffix(testInfo);
