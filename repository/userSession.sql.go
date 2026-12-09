@@ -54,7 +54,7 @@ func (q *Queries) GetUserSession(ctx context.Context, id uuid.UUID) (UserSession
 const listUserSessions = `-- name: ListUserSessions :many
 select id, user_id, user_agent, ip, created_at, last_seen_at, revoked from user_sessions
 where user_id = $1 and revoked = false
-	and created_at > CURRENT_TIMESTAMP - interval '24 hours'
+	and last_seen_at > CURRENT_TIMESTAMP - interval '24 hours'
 order by last_seen_at desc
 `
 
