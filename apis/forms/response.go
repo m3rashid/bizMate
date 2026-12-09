@@ -116,6 +116,23 @@ func submitFormResponse(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, strings.Join(validationErrors, "; "))
 	}
 
+	// a file answer must point at a file uploaded for this form: never another
+	// form's (or another response's) attachment
+	for _, name := range formFileFieldNames(form.FormBody) {
+		fileId, ok := reqBody.Responses[name].(string)
+		if !ok || fileId == "" {
+			continue
+		}
+		objectId, err := primitive.ObjectIDFromHex(fileId)
+		if err != nil {
+			return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Unknown file"))
+		}
+		stored, err := repository.GetFormFile(ctx.Context(), mongoDb, form.WorkspaceID, objectId)
+		if err != nil || stored.FormID != form.ID.String() {
+			return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Unknown file"))
+		}
+	}
+
 	answersHash := responseAnswersHash(reqBody.Responses)
 	responseScope := repository.GetAllFormResponsesParams{FormID: form.ID, WorkspaceID: form.WorkspaceID}
 
@@ -531,7 +548,7 @@ func deleteFormResponse(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
-	// files uploaded with this response would otherwise be retained forever
+	// collect the files this response references before it is hidden
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
@@ -540,12 +557,9 @@ func deleteFormResponse(ctx *fiber.Ctx) error {
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
+	fileIds := []primitive.ObjectID{}
 	if response, err := repository.GetFormResponseById(ctx.Context(), mongoDb, ref); err == nil {
-		if fileIds := responseFileIds(form.FormBody, response.Response); len(fileIds) > 0 {
-			if err := repository.DeleteFormFilesByIds(ctx.Context(), mongoDb, ref.WorkspaceID, fileIds); err != nil {
-				return fiber.NewError(fiber.StatusInternalServerError)
-			}
-		}
+		fileIds = responseFileIds(form.FormBody, response.Response)
 	}
 
 	deleted, err := repository.DeleteFormResponse(ctx.Context(), mongoDb, ref)
@@ -554,6 +568,32 @@ func deleteFormResponse(ctx *fiber.Ctx) error {
 	}
 	if !deleted {
 		return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Unknown response"))
+	}
+
+	// remove an attachment only when no other live response still references
+	// it: a submitted answer can name a file that another response owns
+	if len(fileIds) > 0 {
+		referenced := map[primitive.ObjectID]bool{}
+		if err := repository.ForEachFormResponse(ctx.Context(), mongoDb, repository.GetAllFormResponsesParams{
+			FormID: ref.FormID, WorkspaceID: ref.WorkspaceID,
+		}, func(other repository.FormResponse) error {
+			for _, id := range responseFileIds(form.FormBody, other.Response) {
+				referenced[id] = true
+			}
+			return nil
+		}); err != nil {
+			return fiber.NewError(fiber.StatusInternalServerError)
+		}
+
+		removable := []primitive.ObjectID{}
+		for _, id := range fileIds {
+			if !referenced[id] {
+				removable = append(removable, id)
+			}
+		}
+		if err := repository.DeleteFormFilesByIds(ctx.Context(), mongoDb, ref.WorkspaceID, removable); err != nil {
+			return fiber.NewError(fiber.StatusInternalServerError)
+		}
 	}
 
 	// the analytics cache would otherwise serve the deleted answer for up to an hour

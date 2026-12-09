@@ -796,6 +796,44 @@ test.describe('form designer UX', () => {
 	});
 });
 
+test.describe('file answer ownership', () => {
+	test('@core refuses a file answer from another form and purges it with its response', async ({ fixtures, apiAs }, testInfo) => {
+		const suffix = uniqueSuffix(testInfo);
+		const owner = await apiAs('owner');
+		const fileBody = [{ id: 'e2e-file', name: 'fileUploadInput', props: { name: 'resume', label: 'Resume' } }];
+		const formA = await createForm(owner, fixtures.workspace.id, { title: `E2E File A ${suffix}`, body: fileBody });
+		const formB = await createForm(owner, fixtures.workspace.id, { title: `E2E File B ${suffix}`, body: fileBody });
+
+		try {
+			const upload = await owner.post(`/api/${fixtures.workspace.id}/forms/upload`, {
+				multipart: { form_id: formA, file: { name: 'resume.txt', mimeType: 'text/plain', buffer: Buffer.from('hello') } },
+			});
+			expect(upload.status()).toBe(201);
+			const fileId = (await upload.json()).data as string;
+
+			// a file uploaded for A cannot be attached to B
+			const crossForm = await owner.post(`/api/${fixtures.workspace.id}/forms/response/${formB}/submit`, {
+				data: { response: { resume: fileId } },
+			});
+			expect(crossForm.status()).toBe(400);
+
+			const ownForm = await owner.post(`/api/${fixtures.workspace.id}/forms/response/${formA}/submit`, {
+				data: { response: { resume: fileId } },
+			});
+			expect(ownForm.status()).toBe(201);
+
+			// deleting the response removes its attachment
+			const responses = await (await owner.get(`/api/${fixtures.workspace.id}/forms/response/${formA}/all`)).json();
+			const responseId = responses.data.docs[0].id;
+			await owner.post(`/api/${fixtures.workspace.id}/forms/response/${formA}/${responseId}/delete`);
+			expect((await owner.get(`/api/${fixtures.workspace.id}/forms/file/${fileId}`)).status()).toBe(404);
+		} finally {
+			await deleteForm(owner, fixtures.workspace.id, formA);
+			await deleteForm(owner, fixtures.workspace.id, formB);
+		}
+	});
+});
+
 test.describe('response triage', () => {
 	test('@core triages a response: status, assignee and scheduling from a date answer', async ({ page, fixtures, apiAs }, testInfo) => {
 		const suffix = uniqueSuffix(testInfo);

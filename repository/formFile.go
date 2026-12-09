@@ -90,3 +90,26 @@ func DeleteFormFilesByIds(ctx context.Context, db *mongo.Database, workspaceID u
 	})
 	return err
 }
+
+// DeleteUnreferencedFormFiles removes a form's uploads that no live response
+// references and that are older than the grace period (a responder may still
+// be filling the form).
+func DeleteUnreferencedFormFiles(
+	ctx context.Context,
+	db *mongo.Database,
+	params GetAllFormResponsesParams,
+	referenced map[primitive.ObjectID]bool,
+	olderThan time.Time,
+) error {
+	ids := make([]primitive.ObjectID, 0, len(referenced))
+	for id := range referenced {
+		ids = append(ids, id)
+	}
+	_, err := db.Collection(FORM_FILES_COLLECTION_NAME).DeleteMany(ctx, bson.D{
+		{Key: "form_id", Value: params.FormID.String()},
+		{Key: "workspace_id", Value: params.WorkspaceID.String()},
+		{Key: "created_at", Value: bson.D{{Key: "$lt", Value: olderThan}}},
+		{Key: "_id", Value: bson.D{{Key: "$nin", Value: ids}}},
+	})
+	return err
+}

@@ -43,24 +43,28 @@ func formFieldNames(formBody repository.FormBody) []string {
 	return names
 }
 
-// responseFileIds returns the uploaded file ids referenced by one response.
-func responseFileIds(formBody repository.FormBody, response map[string]interface{}) []primitive.ObjectID {
-	fileFields := map[string]bool{}
+// formFileFieldNames lists the answer names of every file upload element.
+func formFileFieldNames(formBody repository.FormBody) []string {
+	names := []string{}
 	var walk func(elements repository.FormBody)
 	walk = func(elements repository.FormBody) {
 		for _, element := range elements {
 			if element.Name == repository.FileUploadInput {
-				if name, ok := element.Props["name"].(string); ok {
-					fileFields[name] = true
+				if name, ok := element.Props["name"].(string); ok && name != "" {
+					names = append(names, name)
 				}
 			}
 			walk(element.Children)
 		}
 	}
 	walk(formBody)
+	return names
+}
 
+// responseFileIds returns the uploaded file ids referenced by one response.
+func responseFileIds(formBody repository.FormBody, response map[string]interface{}) []primitive.ObjectID {
 	ids := []primitive.ObjectID{}
-	for name := range fileFields {
+	for _, name := range formFileFieldNames(formBody) {
 		if value, ok := response[name].(string); ok {
 			if id, err := primitive.ObjectIDFromHex(value); err == nil {
 				ids = append(ids, id)
