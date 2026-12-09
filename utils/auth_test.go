@@ -51,6 +51,19 @@ func stubSession(t *testing.T, userID uuid.UUID, revoked *bool) {
 	t.Cleanup(func() { fetchUserSession = original })
 }
 
+func TestShouldTouchSession(t *testing.T) {
+	now := time.Now()
+	if shouldTouchSession(time.Time{}, now) {
+		t.Fatal("a session without a last-seen time must not be touched")
+	}
+	if shouldTouchSession(now.Add(-time.Minute), now) {
+		t.Fatal("a recently used session must not be touched again")
+	}
+	if !shouldTouchSession(now.Add(-10*time.Minute), now) {
+		t.Fatal("a session idle for longer than the interval must be touched")
+	}
+}
+
 func TestInvalidSessionExpiresTokenCookie(t *testing.T) {
 	setAuthTestEnv()
 	currentVersion := int64(0)

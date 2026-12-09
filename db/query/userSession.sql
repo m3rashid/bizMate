@@ -8,7 +8,10 @@ select * from user_sessions where id = $1 and revoked = false;
 update user_sessions set last_seen_at = CURRENT_TIMESTAMP where id = $1;
 
 -- name: ListUserSessions :many
-select * from user_sessions where user_id = $1 and revoked = false order by last_seen_at desc;
+select * from user_sessions
+where user_id = $1 and revoked = false
+	and created_at > CURRENT_TIMESTAMP - interval '24 hours'
+order by last_seen_at desc;
 
 -- name: RevokeUserSession :execrows
 update user_sessions set revoked = true where id = $1 and user_id = $2;

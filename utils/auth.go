@@ -224,6 +224,21 @@ var fetchUserSession = func(ctx context.Context, sessionID uuid.UUID) (repositor
 	return repository.New(pgConn).GetUserSession(ctx, sessionID)
 }
 
+// touchUserSession is a var so unit tests can run without a database.
+var touchUserSession = func(ctx context.Context, sessionID uuid.UUID) {
+	pgConn, err := GetPostgresDB()
+	if err != nil {
+		return
+	}
+	_ = repository.New(pgConn).TouchUserSession(ctx, sessionID)
+}
+
+const sessionTouchInterval = 5 * time.Minute
+
+func shouldTouchSession(lastSeenAt time.Time, now time.Time) bool {
+	return !lastSeenAt.IsZero() && now.Sub(lastSeenAt) > sessionTouchInterval
+}
+
 // sessionMatches rejects tokens whose session row was revoked or belongs to
 // another user; it is what makes "revoke this device" take effect immediately.
 func sessionMatches(ctx *fiber.Ctx, claims *Claims) bool {
@@ -238,6 +253,10 @@ func sessionMatches(ctx *fiber.Ctx, claims *Claims) bool {
 	session, err := fetchUserSession(ctx.Context(), sessionID)
 	if err != nil || session.Revoked || session.UserID != userID {
 		return false
+	}
+	// keep the device list's "last seen" honest without a write per request
+	if session.LastSeenAt.Valid && shouldTouchSession(session.LastSeenAt.Time, time.Now()) {
+		go touchUserSession(context.Background(), sessionID)
 	}
 	ctx.Locals("sessionId", sessionID)
 	return true
