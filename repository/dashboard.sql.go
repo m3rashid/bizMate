@@ -50,3 +50,23 @@ func (q *Queries) CountUsersInWorkspace(ctx context.Context, workspaceID uuid.UU
 	err := row.Scan(&count)
 	return count, err
 }
+
+const getWorkspaceOnboardingCounts = `-- name: GetWorkspaceOnboardingCounts :one
+select
+	(select count(*) from users_workspaces_relation where users_workspaces_relation.workspace_id = $1 and users_workspaces_relation.deleted = false) as members,
+	(select count(*) from workspace_invites where workspace_invites.workspace_id = $1) as pending_invites,
+	(select count(*) from forms where forms.workspace_id = $1 and forms.deleted = false) as forms
+`
+
+type GetWorkspaceOnboardingCountsRow struct {
+	Members        int64 `json:"members"`
+	PendingInvites int64 `json:"pending_invites"`
+	Forms          int64 `json:"forms"`
+}
+
+func (q *Queries) GetWorkspaceOnboardingCounts(ctx context.Context, workspaceID uuid.UUID) (GetWorkspaceOnboardingCountsRow, error) {
+	row := q.db.QueryRow(ctx, getWorkspaceOnboardingCounts, workspaceID)
+	var i GetWorkspaceOnboardingCountsRow
+	err := row.Scan(&i.Members, &i.PendingInvites, &i.Forms)
+	return i, err
+}

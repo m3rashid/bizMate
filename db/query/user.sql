@@ -58,3 +58,32 @@ select count(users.id) from users
 	inner join users_workspaces_relation 
 	on users.id = users_workspaces_relation.user_id
 	where users_workspaces_relation.workspace_id = $1 and users.deleted = false;
+
+-- name: UpdateUserProfile :one
+update users set name = $2, phone = $3, avatar = $4, locale = $5
+where deleted = false and id = $1 returning *;
+
+-- name: UpdateUserEmail :execrows
+update users set email = $2, email_verified = false, token_version = token_version + 1
+where deleted = false and id = $1 and password = $3;
+
+-- name: SoftDeleteUser :execrows
+update users set deleted = true where deleted = false and id = $1;
+
+-- name: SetUserTwoFactorSecret :exec
+update users set two_factor_secret = $2 where deleted = false and id = $1;
+
+-- name: EnableUserTwoFactor :exec
+update users set two_factor_enabled = true where deleted = false and id = $1;
+
+-- name: DisableUserTwoFactor :exec
+update users set two_factor_enabled = false, two_factor_secret = null where deleted = false and id = $1;
+
+-- name: CreateRecoveryCode :exec
+insert into user_recovery_codes (user_id, code_hash) values ($1, $2);
+
+-- name: DeleteRecoveryCodes :exec
+delete from user_recovery_codes where user_id = $1;
+
+-- name: ConsumeRecoveryCode :execrows
+update user_recovery_codes set used = true where user_id = $1 and code_hash = $2 and used = false;

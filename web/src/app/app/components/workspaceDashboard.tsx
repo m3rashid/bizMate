@@ -39,7 +39,25 @@ export function WorkspaceDashboard(props: { workspaceId: string }) {
 				<DataCard title={t('People')} description={t('Number of people in the workspace')}>
 					<div className='text-center text-4xl font-semibold'>{data.data.users}</div>
 				</DataCard>
+
+				<DataCard title={t('Activation')} description={t('How your workspace is progressing')}>
+					<div className='flex items-center justify-between gap-4'>
+						<FunnelStep label={t('Members')} value={data.data.activation.members} />
+						<FunnelStep label={t('Pending invites')} value={data.data.activation.pendingInvites} />
+						<FunnelStep label={t('Forms')} value={data.data.activation.forms} />
+						<FunnelStep label={t('Responses')} value={data.data.activation.responses} />
+					</div>
+				</DataCard>
 			</div>
+		</div>
+	);
+}
+
+function FunnelStep(props: { label: string; value: number }) {
+	return (
+		<div className='flex flex-col items-center'>
+			<div className='text-2xl font-semibold'>{props.value}</div>
+			<div className='text-xs text-disabled'>{props.label}</div>
 		</div>
 	);
 }

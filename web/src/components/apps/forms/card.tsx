@@ -4,6 +4,7 @@ import { useDeleteFormMutation } from '@/api/forms/client';
 import { AlertDialog } from '@/components/lib/alertDialog';
 import { Chip } from '@/components/lib/chip';
 import { Tooltip } from '@/components/lib/tooltip';
+import { IconButton } from '@/components/lib/iconButton';
 import { cn } from '@/utils/helpers';
 import { Form } from '@/utils/types';
 import EyeIcon from '@heroicons/react/20/solid/EyeIcon';
@@ -54,29 +55,35 @@ export function FormCard(props: Form & { onEdit: () => void; workspaceId: string
 
 			<div className='absolute right-1 top-1'>
 				<Tooltip label={t('Edit Form')} position='left'>
-					<PencilSquareIcon onClick={props.onEdit} className='h-8 w-8 rounded-md p-1.5 text-disabled hover:bg-primaryLight' />
+					<IconButton label={t('Edit Form')} onClick={props.onEdit} icon={<PencilSquareIcon className='h-8 w-8 p-1.5' />} />
 				</Tooltip>
 
 				<Tooltip label={t('Delete Form')} position='left'>
 					<AlertDialog title={t('Are you sure?')} confirmAction={deleteForm} description={t('Are you sure you want to delete this form?')}>
-						<TrashIcon className='h-8 w-8 rounded-md p-1.5 text-disabled hover:bg-dangerLight' />
+						<IconButton
+							label={t('Delete Form')}
+							className='hover:bg-dangerLight hover:text-danger'
+							icon={<TrashIcon className='h-8 w-8 p-1.5' />}
+						/>
 					</AlertDialog>
 				</Tooltip>
 			</div>
 
 			<div className='mt-4 flex w-full flex-wrap gap-2'>
 				<Tooltip label={t('Copy Form URL')} position='right'>
-					<ClipboardIcon
-						className='h-7 w-7 cursor-pointer rounded-lg bg-secondary p-1.5 text-white'
+					<IconButton
+						label={t('Copy Form URL')}
+						className='h-7 w-7 rounded-lg bg-secondary p-1.5 text-white hover:bg-secondary hover:text-white'
 						onClick={() => {
 							navigator.clipboard.writeText(`${window.location.host}/app/${props.workspaceId}/forms/${props.id}`);
 							toast.success(t('Copied Form URL to clipboard'));
 						}}
+						icon={<ClipboardIcon className='h-4 w-4' />}
 					/>
 				</Tooltip>
 
 				<Tooltip label={t('Show Form preview')} position='right'>
-					<Link href={`/app/${props.workspaceId}/forms/${props.id}/preview`}>
+					<Link aria-label={t('Show Form preview')} href={`/app/${props.workspaceId}/forms/${props.id}/preview`}>
 						<Chip>
 							<EyeIcon className='h-4 w-4' />
 						</Chip>

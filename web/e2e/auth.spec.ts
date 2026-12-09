@@ -1,7 +1,7 @@
-import { registerUser } from './accounts';
-import { authFile, expect, test, uniqueSuffix } from './fixtures';
+import { randomPassword, registerUser, totpCode } from './accounts';
+import { authFile, expect, originOf, test, uniqueSuffix } from './fixtures';
 import { tokenFromMailbox } from './mailbox';
-import type { Page } from '@playwright/test';
+import { request as playwrightRequest, type Page } from '@playwright/test';
 
 async function hasSessionCookie(page: Page): Promise<boolean> {
 	return (await page.context().cookies()).some((cookie) => cookie.name === 'token');
@@ -89,13 +89,17 @@ test.describe('login', () => {
 });
 
 test.describe('logout', () => {
-	test.use({ storageState: authFile('owner') });
+	// Deliberately not the shared storageState: logout revokes the session row,
+	// and every test reusing that token would be logged out too.
+	test('@core logging out clears the session', async ({ page, fixtures, baseURL }) => {
+		const api = await playwrightRequest.newContext({ baseURL, ignoreHTTPSErrors: true });
+		const login = await api.post('/api/auth/login', {
+			data: { email: fixtures.users.owner.email, password: fixtures.users.owner.password },
+		});
+		expect(login.ok()).toBeTruthy();
+		await page.context().addCookies((await api.storageState()).cookies);
+		await api.dispose();
 
-	// NOTE: the header logout calls the API (which expires the cookie) and then
-	// a server action for the redirect. With the cookie already gone the action
-	// POST is bounced by the middleware, so the client shows "Failed to logout".
-	// This spec pins the behavior that matters: the session is really cleared.
-	test('@core logging out clears the session', async ({ page, fixtures }) => {
 		await page.goto(`/app/${fixtures.workspace.id}`);
 		await page.getByRole('button', { name: 'Actions' }).click();
 		await page.getByRole('button', { name: 'Logout' }).click();
@@ -152,5 +156,76 @@ test.describe('route protection', () => {
 
 		await expect(page).toHaveURL(/\/auth\/login\?next=/);
 		await expect(page.getByRole('heading', { name: 'Login to Continue' })).toBeVisible();
+	});
+});
+
+test.describe('account settings', () => {
+	test('a user updates their profile and sees their session', async ({ pageAs, baseURL }, testInfo) => {
+		const suffix = uniqueSuffix(testInfo);
+		const user = await registerUser(baseURL, {
+			name: `E2E Account ${suffix}`,
+			email: `e2e-account-${suffix}@bizmate.test`,
+			password: `Account-${suffix}`,
+		});
+		const page = await pageAs(user.state);
+
+		await page.goto('/app/account');
+		await expect(page.getByRole('heading', { name: 'Account Settings' })).toBeVisible();
+		await expect(page.getByText('Active sessions')).toBeVisible();
+
+		const renamed = `Renamed ${suffix}`;
+		await page.getByLabel(/^Name/).fill(renamed);
+		await page.getByRole('button', { name: 'Save changes' }).click();
+
+		await expect
+			.poll(async () => {
+				const account = await (await page.request.get('/api/auth/account')).json();
+				return account.data?.name;
+			})
+			.toBe(renamed);
+	});
+});
+
+test.describe('two-factor login', () => {
+	test('a two-factor user completes the second login step', async ({ page, baseURL }, testInfo) => {
+		const suffix = uniqueSuffix(testInfo);
+		const user = await registerUser(baseURL, {
+			name: `E2E Two Factor ${suffix}`,
+			email: `e2e-2fa-${suffix}@bizmate.test`,
+			password: randomPassword(),
+		});
+
+		let secret = '';
+		const api = await playwrightRequest.newContext({
+			baseURL,
+			ignoreHTTPSErrors: true,
+			storageState: user.state,
+			extraHTTPHeaders: { Origin: originOf(baseURL) },
+		});
+		try {
+			const setup = await api.post('/api/auth/account/2fa/setup', { data: { password: user.password } });
+			expect(setup.ok()).toBeTruthy();
+			secret = (await setup.json()).data.secret as string;
+			const enable = await api.post('/api/auth/account/2fa/enable', { data: { code: totpCode(secret) } });
+			expect(enable.ok()).toBeTruthy();
+
+			// start the browser logged out: revoke the setup session
+			const sessions = (await (await api.get('/api/auth/account/sessions')).json()).data as Array<{ id: string }>;
+			for (const session of sessions) {
+				await api.post('/api/auth/account/sessions/revoke', { data: { sessionId: session.id } });
+			}
+		} finally {
+			await api.dispose();
+		}
+
+		await page.goto('/auth/login');
+		await page.getByLabel(/^Email/).fill(user.email);
+		await page.getByLabel(/^Password/).fill(user.password);
+		await page.getByRole('button', { name: 'Login', exact: true }).click();
+
+		await page.getByLabel(/^Two-factor code/).fill(totpCode(secret));
+		await page.getByRole('button', { name: 'Verify', exact: true }).click();
+
+		await expect.poll(async () => (await page.context().cookies()).some((cookie) => cookie.name === 'token')).toBe(true);
 	});
 });

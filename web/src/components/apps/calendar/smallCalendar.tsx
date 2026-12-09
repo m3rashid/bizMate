@@ -2,7 +2,7 @@
 
 import { daysOfWeek, months } from '@/components/lib/datePicker';
 import { useCalendar } from '@/hooks/calendar';
-import { cn } from '@/utils/helpers';
+import { activateOnKey, cn } from '@/utils/helpers';
 import ChevronLeftIcon from '@heroicons/react/24/outline/ChevronLeftIcon';
 import ChevronRightIcon from '@heroicons/react/24/outline/ChevronRightIcon';
 import { eachDayOfInterval, endOfMonth, endOfWeek, format, isSameDay, isSameMonth, isToday, startOfMonth, startOfWeek } from 'date-fns';
@@ -21,6 +21,9 @@ export function SmallCalendar() {
 				{days.map((day) => (
 					<div
 						key={day.toString()}
+						role='button'
+						tabIndex={0}
+						onKeyDown={activateOnKey(() => changeCalendarDay(day.getDate()))}
 						onClick={() => changeCalendarDay(day.getDate())}
 						className={cn(
 							'my-1 flex h-8 w-8 select-none items-center justify-center rounded-full text-center ring-2 ring-white',

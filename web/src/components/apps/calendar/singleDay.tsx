@@ -2,6 +2,7 @@
 
 import { useGetCalendarEventsQuery } from '@/api/calendar/clients';
 import { useCalendar } from '@/hooks/calendar';
+import { activateOnKey } from '@/utils/helpers';
 import { format, isSameDay } from 'date-fns';
 import { MouseEvent } from 'react';
 import { useParams } from 'next/navigation';
@@ -20,9 +21,13 @@ export function SingleDayCalendar(props: SingleDayCalendarProps) {
 	const activeDate = getActiveDate();
 	const dayEvents = rawEvents.filter((event) => isSameDay(new Date(event.start_time), activeDate));
 
+	function openAddEvent(hour: number) {
+		setCalendar((prev) => ({ ...prev, hour, minute: 0, addEditModalOpen: true }));
+	}
+
 	function handleClick(e: MouseEvent<HTMLDivElement>, hour: number) {
 		e.stopPropagation();
-		setCalendar((prev) => ({ ...prev, hour, minute: 0, addEditModalOpen: true }));
+		openAddEvent(hour);
 	}
 
 	return (
@@ -35,6 +40,9 @@ export function SingleDayCalendar(props: SingleDayCalendarProps) {
 			{[...Array(24)].map((_, hour) => (
 				<div
 					key={hour}
+					role='button'
+					tabIndex={0}
+					onKeyDown={activateOnKey(() => openAddEvent(hour))}
 					onClick={(e) => handleClick(e, hour)}
 					className='col-span-7 row-span-1 -ml-14 box-border border-t px-2 py-2.5 text-xs text-disabled'
 				>
@@ -51,11 +59,14 @@ export function SingleDayCalendar(props: SingleDayCalendarProps) {
 				return (
 					<div
 						key={`${event.id}-${event.start_time}`}
+						role='button'
+						tabIndex={0}
+						onKeyDown={activateOnKey(() => setEditEvent(event))}
 						onClick={(e) => {
 							e.stopPropagation();
 							setEditEvent(event);
 						}}
-						className='absolute cursor-pointer overflow-hidden rounded bg-blue-400 p-2 text-white'
+						className='absolute cursor-pointer overflow-hidden rounded bg-blue-600 p-2 text-white'
 						style={{
 							top: `${top}px`,
 							height: `${Math.max(hourHeight * durationHours, 18)}px`,

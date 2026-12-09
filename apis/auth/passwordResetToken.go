@@ -28,21 +28,21 @@ type passwordResetTokenClaims struct {
 	jwt.RegisteredClaims
 }
 
-// passwordResetFingerprint binds the link to the exact stored password hash,
-// making each link single-use and dead after any password change.
-func passwordResetFingerprint(passwordHash string) string {
-	sum := sha256.Sum256([]byte(passwordHash))
+// passwordResetFingerprint binds the link to the exact stored email and
+// password hash, making each link single-use and dead after either changes.
+func passwordResetFingerprint(email string, passwordHash string) string {
+	sum := sha256.Sum256([]byte(normalizeEmail(email) + ":" + passwordHash))
 	return hex.EncodeToString(sum[:])
 }
 
-func generatePasswordResetToken(userID uuid.UUID, passwordHash string) (string, error) {
-	return SignPasswordResetToken(userID, passwordHash, time.Now().Add(passwordResetTokenTTL))
+func generatePasswordResetToken(userID uuid.UUID, email string, passwordHash string) (string, error) {
+	return SignPasswordResetToken(userID, email, passwordHash, time.Now().Add(passwordResetTokenTTL))
 }
 
-func SignPasswordResetToken(userID uuid.UUID, passwordHash string, expiresAt time.Time) (string, error) {
+func SignPasswordResetToken(userID uuid.UUID, email string, passwordHash string, expiresAt time.Time) (string, error) {
 	claims := passwordResetTokenClaims{
 		Purpose:     passwordResetTokenPurpose,
-		Fingerprint: passwordResetFingerprint(passwordHash),
+		Fingerprint: passwordResetFingerprint(email, passwordHash),
 		RegisteredClaims: jwt.RegisteredClaims{
 			Issuer:    passwordResetTokenIssuer,
 			Subject:   userID.String(),
@@ -89,7 +89,7 @@ func (claims *passwordResetTokenClaims) userID() uuid.UUID {
 }
 
 func (claims *passwordResetTokenClaims) matchesUser(user repository.User) bool {
-	return claims.userID() == user.ID && claims.Fingerprint == passwordResetFingerprint(user.Password)
+	return claims.userID() == user.ID && claims.Fingerprint == passwordResetFingerprint(user.Email, user.Password)
 }
 
 func passwordResetLink(token string) string {

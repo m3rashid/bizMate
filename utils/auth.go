@@ -34,6 +34,8 @@ type Claims struct {
 	UserID       string `json:"userId"`
 	Avatar       string `json:"avatar"`
 	TokenVersion int64  `json:"tokenVersion"`
+	// SessionID names the user_sessions row that can be revoked.
+	SessionID string `json:"sessionId"`
 	jwt.RegisteredClaims
 }
 
@@ -56,13 +58,14 @@ func GetUserAndWorkspaceIdsOrZero(ctx *fiber.Ctx) (userId uuid.UUID, workspaceId
 	return getId("userId", ctx), getId("workspaceId", ctx)
 }
 
-func GenerateJWT(userId uuid.UUID, email string, avatar string, tokenVersion int64) (string, error) {
+func GenerateJWT(userId uuid.UUID, email string, avatar string, tokenVersion int64, sessionId uuid.UUID) (string, error) {
 	expirationTime := time.Now().Add(24 * time.Hour)
 	claims := &Claims{
 		Email:        email,
 		Avatar:       avatar,
 		UserID:       userId.String(),
 		TokenVersion: tokenVersion,
+		SessionID:    sessionId.String(),
 		RegisteredClaims: jwt.RegisteredClaims{
 			ExpiresAt: jwt.NewNumericDate(expirationTime),
 			IssuedAt:  jwt.NewNumericDate(time.Now()),
@@ -212,6 +215,57 @@ func tokenVersionMatches(ctx *fiber.Ctx, claims *Claims) bool {
 	return version == claims.TokenVersion
 }
 
+// fetchUserSession is a var so unit tests can run without a database.
+var fetchUserSession = func(ctx context.Context, sessionID uuid.UUID) (repository.UserSession, error) {
+	pgConn, err := GetPostgresDB()
+	if err != nil {
+		return repository.UserSession{}, err
+	}
+	return repository.New(pgConn).GetUserSession(ctx, sessionID)
+}
+
+// touchUserSession is a var so unit tests can run without a database.
+var touchUserSession = func(ctx context.Context, sessionID uuid.UUID) {
+	pgConn, err := GetPostgresDB()
+	if err != nil {
+		return
+	}
+	_ = repository.New(pgConn).TouchUserSession(ctx, sessionID)
+}
+
+const sessionTouchInterval = 5 * time.Minute
+
+func shouldTouchSession(lastSeenAt time.Time, now time.Time) bool {
+	return !lastSeenAt.IsZero() && now.Sub(lastSeenAt) > sessionTouchInterval
+}
+
+// sessionMatches rejects tokens whose session row was revoked or belongs to
+// another user; it is what makes "revoke this device" take effect immediately.
+func sessionMatches(ctx *fiber.Ctx, claims *Claims) bool {
+	sessionID, err := uuid.Parse(claims.SessionID)
+	if err != nil || sessionID == uuid.Nil {
+		return false
+	}
+	userID, err := uuid.Parse(claims.UserID)
+	if err != nil || userID == uuid.Nil {
+		return false
+	}
+	session, err := fetchUserSession(ctx.Context(), sessionID)
+	if err != nil || session.Revoked || session.UserID != userID {
+		return false
+	}
+	// keep the device list's "last seen" honest without a write per request
+	if session.LastSeenAt.Valid && shouldTouchSession(session.LastSeenAt.Time, time.Now()) {
+		go touchUserSession(context.Background(), sessionID)
+	}
+	ctx.Locals("sessionId", sessionID)
+	return true
+}
+
+func GetSessionIdFromCtx(ctx *fiber.Ctx) uuid.UUID {
+	return getId("sessionId", ctx)
+}
+
 func getClaims(ctx *fiber.Ctx) *Claims {
 	token := ""
 	tokenFromCookie := ctx.Cookies("token", "")
@@ -230,6 +284,9 @@ func getClaims(ctx *fiber.Ctx) *Claims {
 		return nil
 	}
 	if !tokenVersionMatches(ctx, claims) {
+		return nil
+	}
+	if !sessionMatches(ctx, claims) {
 		return nil
 	}
 	ctx.Locals("tokenVersion", claims.TokenVersion)
@@ -267,4 +324,16 @@ func parseTokenToClaims(tokenString string) (*Claims, error) {
 		return &Claims{}, err
 	}
 	return claims, nil
+}
+
+// ParseSessionFromToken returns the user and session ids carried by a raw
+// cookie token, for handlers that run without the auth middleware (logout).
+func ParseSessionFromToken(token string) (uuid.UUID, uuid.UUID) {
+	claims, err := parseTokenToClaims(token)
+	if err != nil || claims == nil {
+		return uuid.Nil, uuid.Nil
+	}
+	userID, _ := uuid.Parse(claims.UserID)
+	sessionID, _ := uuid.Parse(claims.SessionID)
+	return userID, sessionID
 }

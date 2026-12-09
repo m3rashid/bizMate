@@ -49,10 +49,50 @@ func Setup(initialRoute string, app *fiber.App) {
 	app.Get(initialRoute+"/:workspaceId/check-workspace", checkWorkspace)
 	app.Post(initialRoute+"/workspaces/create", utils.CheckAuthMiddlewareWithoutWorkspace, createWorkspace)
 
+	app.Post(initialRoute+"/login/2fa", twoFactorLogin)
+
+	app.Get(initialRoute+"/account", utils.CheckAuthMiddlewareWithoutWorkspace, getAccount)
+	app.Post(initialRoute+"/account/profile", utils.CheckAuthMiddlewareWithoutWorkspace, updateAccountProfile)
+	app.Post(initialRoute+"/account/password", utils.CheckAuthMiddlewareWithoutWorkspace, changePassword)
+	app.Post(initialRoute+"/account/email", utils.CheckAuthMiddlewareWithoutWorkspace, changeEmail)
+	app.Post(initialRoute+"/account/delete", utils.CheckAuthMiddlewareWithoutWorkspace, deleteAccount)
+	app.Get(initialRoute+"/account/sessions", utils.CheckAuthMiddlewareWithoutWorkspace, getAccountSessions)
+	app.Post(initialRoute+"/account/sessions/revoke", utils.CheckAuthMiddlewareWithoutWorkspace, revokeAccountSession)
+	app.Post(initialRoute+"/account/2fa/setup", utils.CheckAuthMiddlewareWithoutWorkspace, setupTwoFactor)
+	app.Post(initialRoute+"/account/2fa/enable", utils.CheckAuthMiddlewareWithoutWorkspace, enableTwoFactor)
+	app.Post(initialRoute+"/account/2fa/disable", utils.CheckAuthMiddlewareWithoutWorkspace, disableTwoFactor)
+
 	app.Get(initialRoute+"/:provider", beginAuth)
 	app.Get(initialRoute+"/:provider/callback", authCallback)
 
 	app.Post(initialRoute+"/invites/respond", utils.CheckAuthMiddlewareWithoutWorkspace, acceptOrRejectWorkspaceInvite)
+
+	app.Post(
+		initialRoute+"/:workspaceId/workspace/update",
+		utils.CheckAuthMiddlewareWithWorkspace,
+		permissions.CheckPermissionMiddleware(repository.WorkspaceObjectType, repository.PermissionLevelUpdate),
+		updateWorkspace,
+	)
+
+	app.Post(
+		initialRoute+"/:workspaceId/workspace/delete",
+		utils.CheckAuthMiddlewareWithWorkspace,
+		permissions.CheckPermissionMiddleware(repository.WorkspaceObjectType, repository.PermissionLevelDelete),
+		deleteWorkspace,
+	)
+
+	app.Post(
+		initialRoute+"/:workspaceId/workspace/transfer-ownership",
+		utils.CheckAuthMiddlewareWithWorkspace,
+		permissions.CheckPermissionMiddleware(repository.WorkspaceObjectType, repository.PermissionLevelAdmin),
+		transferWorkspaceOwnership,
+	)
+
+	app.Post(
+		initialRoute+"/:workspaceId/workspace/leave",
+		utils.CheckAuthMiddlewareWithWorkspace,
+		leaveWorkspace,
+	)
 
 	app.Post(
 		initialRoute+"/:workspaceId/remove-user",

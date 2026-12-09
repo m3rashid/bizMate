@@ -3,7 +3,9 @@
 import { cn } from '@/utils/helpers';
 import { Dialog, DialogPanel, DialogTitle, Transition, TransitionChild } from '@headlessui/react';
 import XMarkIcon from '@heroicons/react/20/solid/XMarkIcon';
+import { IconButton } from '@/components/lib/iconButton';
 import { PropsWithChildren, ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 
 export type DrawerProps = PropsWithChildren & {
 	open: boolean;
@@ -14,6 +16,7 @@ export type DrawerProps = PropsWithChildren & {
 };
 
 export function Drawer(props: DrawerProps) {
+	const { t } = useTranslation();
 	return (
 		<Transition show={props.open}>
 			<Dialog className='relative z-10' onClose={props.setOpen}>
@@ -50,7 +53,7 @@ export function Drawer(props: DrawerProps) {
 											{props.title}
 										</DialogTitle>
 									) : null}
-									<XMarkIcon className='h-6 w-6 cursor-pointer hover:text-gray-600' onClick={() => props.setOpen(false)} />
+									<IconButton label={t('Close')} onClick={() => props.setOpen(false)} icon={<XMarkIcon className='h-6 w-6' />} />
 								</div>
 
 								{props.children}

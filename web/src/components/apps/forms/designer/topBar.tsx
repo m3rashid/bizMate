@@ -58,7 +58,12 @@ export function FormDesignerTopBar(props: FormDesignerTopBarProps) {
 			/>
 
 			<div className='flex items-center gap-4'>
-				<Button size='small' label={t('Save form')} disabled={!hasPermission('form', PERMISSION_UPDATE) || isPending} onClick={handleSaveForm} />
+				<Button
+					size='small'
+					label={t('Save form')}
+					disabled={!hasPermission('form', PERMISSION_UPDATE) || isPending || formBody.length === 0}
+					onClick={handleSaveForm}
+				/>
 				<Tooltip
 					label={
 						<ul className='block list-disc pl-4'>

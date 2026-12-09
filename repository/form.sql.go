@@ -24,8 +24,9 @@ insert into forms (
 	allow_anonymous_responses,
 	allow_multiple_responses,
 	submit_text,
-	cancel_text
-) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+	cancel_text,
+	form_body
+) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
 `
 
 type CreateFormParams struct {
@@ -40,6 +41,7 @@ type CreateFormParams struct {
 	AllowMultipleResponses  *bool     `json:"allow_multiple_responses"`
 	SubmitText              *string   `json:"submit_text"`
 	CancelText              *string   `json:"cancel_text"`
+	FormBody                FormBody  `json:"form_body"`
 }
 
 func (q *Queries) CreateForm(ctx context.Context, arg CreateFormParams) error {
@@ -55,6 +57,7 @@ func (q *Queries) CreateForm(ctx context.Context, arg CreateFormParams) error {
 		arg.AllowMultipleResponses,
 		arg.SubmitText,
 		arg.CancelText,
+		arg.FormBody,
 	)
 	return err
 }
@@ -70,6 +73,15 @@ type DeleteFormParams struct {
 
 func (q *Queries) DeleteForm(ctx context.Context, arg DeleteFormParams) error {
 	_, err := q.db.Exec(ctx, deleteForm, arg.ID, arg.WorkspaceID)
+	return err
+}
+
+const deleteWorkspaceForms = `-- name: DeleteWorkspaceForms :exec
+update forms set deleted = true, active = false where workspace_id = $1 and deleted = false
+`
+
+func (q *Queries) DeleteWorkspaceForms(ctx context.Context, workspaceID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteWorkspaceForms, workspaceID)
 	return err
 }
 

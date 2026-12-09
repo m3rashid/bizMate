@@ -1,4 +1,5 @@
 import { useCreateFormMutation, useUpdateFormMutation } from '@/api/forms/client';
+import { getDefaultFormBody } from '@/components/apps/forms/defaultFormBody';
 import { FormElementType as FormElementInstance, SupportedWidgetName } from '@/components/apps/forms/renderer/types';
 import { Button } from '@/components/lib/button';
 import { Modal } from '@/components/lib/modal';
@@ -8,6 +9,7 @@ import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { FormEvent, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
+import { toast } from 'sonner';
 
 const FormRenderer = dynamic(() => import('@/components/apps/forms/renderer'), { ssr: false, loading: () => <div className='h-96' /> });
 
@@ -98,8 +100,13 @@ function AddEditForm(props: AddEditFormProps) {
 	function handleAddEditForm(e: FormEvent<HTMLFormElement>) {
 		e.preventDefault();
 		const formData = Object.fromEntries(new FormData(e.target as HTMLFormElement).entries()) as any;
+		formData.title = String(formData.title ?? '').trim();
+		if (!formData.title) {
+			toast.error(t('Form title is required'));
+			return;
+		}
 		const form: Partial<Form> = {
-			...(props.form ? { ...props.form, id: props.form.id } : {}),
+			...(props.form ? { ...props.form, id: props.form.id } : { form_body: getDefaultFormBody(t) }),
 			...formData,
 			allow_anonymous_responses: handleStringBoolean(formData.allow_anonymous_responses),
 			allow_multiple_responses: handleStringBoolean(formData.allow_multiple_responses),

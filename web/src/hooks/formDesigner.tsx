@@ -1,5 +1,6 @@
 'use client';
 
+import { getDefaultFormBody } from '@/components/apps/forms/defaultFormBody';
 import { supportedWidgets } from '@/components/apps/forms/renderer/constants';
 import { FormElementType, Props } from '@/components/apps/forms/renderer/types';
 import { generateRandomString } from '@/utils/helpers';
@@ -53,13 +54,7 @@ export function useFormDesigner() {
 	if (!context) throw new Error('useFormDesigner must be used within FormDesignerProvider');
 	const { formBody, viewType, selectedNode, rootProps } = context.state;
 	const setFormDesigner = context.setState;
-	const defaultFormDesignerFormBody: FormElementType[] = [
-		{
-			id: '$name$',
-			name: 'input',
-			props: { name: 'name', label: t('Name'), descriptionText: t('Please enter your full name here') },
-		},
-	];
+	const defaultFormDesignerFormBody = getDefaultFormBody(t);
 
 	function __setInitialFormBody(formBody: FormElementType[], cancelText: string, submitText: string) {
 		if (formBody.length !== 0) {

@@ -4,6 +4,7 @@ import (
 	"bizMate/i18n"
 	"bizMate/repository"
 	"bizMate/utils"
+	"net/url"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
@@ -106,18 +107,35 @@ func authCallback(ctx *fiber.Ctx) error {
 
 	go addUserToCache(dbUser)
 	updateUserLocale(ctx, queries, &dbUser)
-	jwtToken, err := utils.GenerateJWT(dbUser.ID, dbUser.Email, dbUser.Avatar, dbUser.TokenVersion)
-	if err != nil {
+
+	// the OAuth provider proves who the user is, but an enabled second factor
+	// must still be asked for: hand the login page a challenge instead of a session
+	if dbUser.TwoFactorEnabled {
+		challenge, err := generateTwoFactorChallenge(dbUser)
+		if err != nil {
+			return ctx.Redirect(getRedirectUrl(false, "error=internal_server_error"))
+		}
+		return ctx.Redirect(getRedirectUrl(true, "twoFactorRequired=true", "challenge="+url.QueryEscape(challenge)))
+	}
+
+	if err := startSession(ctx, queries, dbUser); err != nil {
 		return ctx.Redirect(getRedirectUrl(false, "error=no_token"))
 	}
 
 	// the session lives in the httpOnly cookie only — never in a redirect URL
-	setTokenCookie(ctx, jwtToken)
 	return ctx.Redirect(getRedirectUrl(true))
 }
 
 func logout(ctx *fiber.Ctx) error {
 	userEmail := utils.GetUserEmailFromCtx(ctx)
+
+	// the route is public so logout always clears the cookie, but a valid
+	// session should also stop being listed as an active device
+	if userID, sessionID := utils.ParseSessionFromToken(ctx.Cookies("token")); userID != uuid.Nil && sessionID != uuid.Nil {
+		if pgConn, err := utils.GetPostgresDB(); err == nil {
+			repository.New(pgConn).RevokeUserSession(ctx.Context(), repository.RevokeUserSessionParams{ID: sessionID, UserID: userID})
+		}
+	}
 	if err := goth_fiber.Logout(ctx); err != nil {
 		// a failed goth logout must not kill the server; the cookie is cleared below regardless
 		go utils.LogError(

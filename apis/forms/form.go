@@ -4,6 +4,7 @@ import (
 	"bizMate/i18n"
 	"bizMate/repository"
 	"bizMate/utils"
+	"encoding/json"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
@@ -16,7 +17,7 @@ func createNewForm(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "User or Workspace not present"))
 	}
 
-	reqBody := CreateFormReqBody{}
+	reqBody := CreateFormWithBodyReqBody{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		go utils.LogError(
 			create_form,
@@ -26,6 +27,20 @@ func createNewForm(ctx *fiber.Ctx) error {
 			repository.LogData{"error": err.Error()},
 		)
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+	}
+
+	title, validTitle := normalizeFormTitle(reqBody.Title)
+	if !validTitle {
+		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Title")+i18n.ToLocalString(ctx, "is required"))
+	}
+	reqBody.Title = title
+
+	if validationErrors := repository.ValidateFormBodyMeta(i18n.LangFromCtx(ctx), reqBody.FormBody); len(validationErrors) > 0 {
+		jsonStr, err := json.Marshal(validationErrors)
+		if err != nil {
+			return fiber.NewError(fiber.StatusInternalServerError)
+		}
+		return fiber.NewError(fiber.StatusBadRequest, string(jsonStr))
 	}
 
 	id, err := utils.GenerateUuidV7()
@@ -51,6 +66,7 @@ func createNewForm(ctx *fiber.Ctx) error {
 		AllowMultipleResponses:  reqBody.AllowMultipleResponses,
 		SubmitText:              &reqBody.SubmitText,
 		CancelText:              &reqBody.CancelText,
+		FormBody:                reqBody.FormBody,
 	}); err != nil {
 		go utils.LogError(
 			create_form,
@@ -149,7 +165,7 @@ func getOneForm(ctx *fiber.Ctx) error {
 	}
 
 	// inactive forms are members-only; anonymous or cross-workspace visitors get a 404
-	if !*form.Active {
+	if form.Active == nil || !*form.Active {
 		userId, _ := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 		member := false
 		if userId != uuid.Nil {
@@ -186,6 +202,12 @@ func updateFormById(ctx *fiber.Ctx) error {
 		)
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
+
+	title, validTitle := normalizeFormTitle(reqBody.Title)
+	if !validTitle {
+		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Title")+i18n.ToLocalString(ctx, "is required"))
+	}
+	reqBody.Title = title
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {

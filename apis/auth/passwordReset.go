@@ -49,11 +49,11 @@ func forgotPassword(ctx *fiber.Ctx) error {
 		return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(nil, genericMessage))
 	}
 
-	if user.Provider != repository.PROVIDER_CREDENTIALS {
+	if !canRecoverAccount(user) {
 		return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(nil, genericMessage))
 	}
 
-	token, err := generatePasswordResetToken(user.ID, user.Password)
+	token, err := generatePasswordResetToken(user.ID, user.Email, user.Password)
 	if err != nil {
 		go utils.LogError(
 			forgot_password,
@@ -150,6 +150,12 @@ func resetPassword(ctx *fiber.Ctx) error {
 		return sendInvalidPasswordResetLink(ctx)
 	}
 
+	// the version bump already invalidates old tokens; revoke the rows too so
+	// the account page does not keep listing them as active devices
+	if err := queries.RevokeAllUserSessions(ctx.Context(), user.ID); err != nil {
+		go utils.LogError(reset_password, user.Email, uuid.Nil, repository.UserObjectType, repository.LogData{"error": err.Error()})
+	}
+
 	utils.RecordLoginSuccess(user.Email)
 	go utils.LogInfo(reset_password, user.Email, uuid.Nil, repository.UserObjectType)
 	return ctx.Status(fiber.StatusOK).JSON(
@@ -165,4 +171,11 @@ func sendInvalidPasswordResetLink(ctx *fiber.Ctx) error {
 		"success": false,
 		"message": i18n.ToLocalString(ctx, "Invalid or expired reset link"),
 	})
+}
+
+// canRecoverAccount reports whether a reset link may be sent: only a
+// credentials account whose address was proven may recover, otherwise a
+// mistyped signup address could hand the account to a stranger.
+func canRecoverAccount(user repository.User) bool {
+	return user.Provider == repository.PROVIDER_CREDENTIALS && user.EmailVerified
 }

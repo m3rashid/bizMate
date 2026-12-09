@@ -133,7 +133,7 @@ func buildFixtures(ds *dataset) (fixtures, error) {
 	}
 
 	member := ds.Actors["member"]
-	resetToken, err := auth.SignPasswordResetToken(member.ID, ds.PasswordHash, ds.Now.Add(30*time.Minute))
+	resetToken, err := auth.SignPasswordResetToken(member.ID, member.Email, ds.PasswordHash, ds.Now.Add(30*time.Minute))
 	if err != nil {
 		return fixtures{}, err
 	}

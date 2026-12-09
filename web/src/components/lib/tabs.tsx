@@ -24,11 +24,7 @@ export function Tabs<T = any>(props: TabProps<T>) {
 	const currentTab = props.tabs.find((tab) => tab?.id === props.selectedTab);
 
 	function SelectRender({ tab }: { tab: Tab<T> }) {
-		return (
-			<div key={tab.id} className='w-full' onClick={() => props.setSelectedTab(tab.id)}>
-				{tab.label ?? tab.id}
-			</div>
-		);
+		return <span className='w-full'>{tab.label ?? tab.id}</span>;
 	}
 
 	if (props.tabs.length === 0) return null;
@@ -47,16 +43,18 @@ export function Tabs<T = any>(props: TabProps<T>) {
 
 			<div className={cn('mb-4 hidden w-full items-center gap-2 rounded-lg sm:flex', props.tabClassName)}>
 				{props.tabs.map((tab) => (
-					<div
+					<button
 						key={tab.id}
+						type='button'
+						aria-pressed={tab.id === props.selectedTab}
 						className={cn(
-							'cursor-pointer rounded-full px-3 py-1 text-sm font-medium',
+							'cursor-pointer rounded-full px-3 py-1 text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
 							tab.id === props.selectedTab ? 'bg-primary text-white' : 'hover:bg-primaryLight hover:text-black'
 						)}
 						onClick={() => props.setSelectedTab(tab.id)}
 					>
 						{tab.label ?? tab.id}
-					</div>
+					</button>
 				))}
 			</div>
 

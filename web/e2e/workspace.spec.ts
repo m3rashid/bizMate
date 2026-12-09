@@ -55,6 +55,121 @@ test.describe('workspace chooser', () => {
 	});
 });
 
+test.describe('workspace settings', () => {
+	test.use({ storageState: authFile('owner') });
+
+	test('renames a workspace', async ({ page, apiAs }, testInfo) => {
+		const owner = await apiAs('owner');
+		const suffix = uniqueSuffix(testInfo);
+		const name = `E2E Rename ${suffix}`;
+		const created = await owner.post('/api/auth/workspaces/create', { data: { name, color: '#123456', description: 'rename me' } });
+		expect(created.ok()).toBeTruthy();
+		const workspaceId = (await created.json()).data.id as string;
+
+		await page.goto(`/app/${workspaceId}/admin?tab=workspace`);
+		await expect(page.getByRole('heading', { name: 'Workspace settings' })).toBeVisible();
+
+		const renamed = `${name} renamed`;
+		await page.getByRole('textbox', { name: /^Name/ }).fill(renamed);
+		await page.getByRole('button', { name: 'Save changes' }).click();
+
+		await expect
+			.poll(
+				async () => {
+					const list = (await (await owner.get('/api/auth/workspaces')).json()).data as Array<{ id: string; name: string }>;
+					return list.find((workspace) => workspace.id === workspaceId)?.name;
+				},
+				{ timeout: 15_000 }
+			)
+			.toBe(renamed);
+	});
+});
+
+test.describe('workspace settings cards', () => {
+	test.use({ storageState: authFile('owner') });
+
+	test('@core deleting a workspace requires its password', async ({ page, apiAs, fixtures }, testInfo) => {
+		const owner = await apiAs('owner');
+		const name = `E2E Delete ${uniqueSuffix(testInfo)}`;
+		const created = await owner.post('/api/auth/workspaces/create', { data: { name, color: '#123456', description: 'delete me' } });
+		expect(created.ok()).toBeTruthy();
+		const workspaceId = (await created.json()).data.id as string;
+
+		await page.goto(`/app/${workspaceId}/admin?tab=workspace`);
+		const deleteCard = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Delete workspace' }) });
+		await expect(deleteCard).toBeVisible();
+		await expect(page.locator('section').filter({ has: page.getByRole('heading', { name: 'Transfer ownership' }) })).toBeVisible();
+		// the workspace has a single member, so there is nobody to transfer it to
+		await expect(page.getByRole('button', { name: /^New owner/ })).toBeDisabled();
+
+		const trigger = deleteCard.getByRole('button', { name: 'Delete workspace', exact: true });
+		await expect(trigger).toBeDisabled();
+
+		await deleteCard.getByLabel('Password').fill('not-the-password');
+		await trigger.click();
+		await page.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true }).click();
+		await expect(page.getByText('Password is incorrect').first()).toBeVisible();
+
+		const workspaces = async () => (await (await owner.get('/api/auth/workspaces')).json()).data as Array<{ id: string }>;
+		expect((await workspaces()).some((workspace) => workspace.id === workspaceId)).toBe(true);
+
+		await deleteCard.getByLabel('Password').fill(fixtures.password);
+		await trigger.click();
+		await page.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true }).click();
+		await expect(page).toHaveURL(/\/app$/);
+		await expect.poll(async () => (await workspaces()).some((workspace) => workspace.id === workspaceId)).toBe(false);
+	});
+});
+
+test.describe('workspace activity', () => {
+	test.use({ storageState: authFile('owner') });
+
+	test('@core keeps the table columns stable when details expand', async ({ page, apiAs }, testInfo) => {
+		const owner = await apiAs('owner');
+		const suffix = uniqueSuffix(testInfo);
+		const name = `E2E Activity ${suffix}`;
+		const created = await owner.post('/api/auth/workspaces/create', { data: { name, color: '#123456', description: '' } });
+		expect(created.ok()).toBeTruthy();
+		const workspaceId = (await created.json()).data.id as string;
+		// an update writes an activity row with a Details payload
+		await owner.post(`/api/auth/${workspaceId}/workspace/update`, { data: { name: `${name} updated`, color: '#123456', description: '' } });
+
+		await page.goto(`/app/${workspaceId}/admin?tab=activity`);
+		await expect(page.getByRole('heading', { name: 'Workspace Activity' })).toBeVisible();
+
+		const headers = page.getByRole('table').locator('thead th');
+		await expect(headers.first()).toHaveText('Level');
+		const positions = async () => headers.evaluateAll((cells) => cells.map((cell) => Math.round(cell.getBoundingClientRect().x)));
+		const before = await positions();
+
+		await page.getByRole('button', { name: 'Details' }).first().click();
+		await expect(page.getByRole('button', { name: 'Close' }).first()).toBeVisible();
+
+		const after = await positions();
+		expect(after).toHaveLength(before.length);
+		after.forEach((x, index) => expect(Math.abs(x - before[index])).toBeLessThan(10));
+	});
+});
+
+test.describe('workspace home hydration', () => {
+	test.use({ storageState: authFile('owner') });
+
+	test('@core reloading the workspace home logs no hydration error', async ({ page, fixtures }) => {
+		const errors: string[] = [];
+		page.on('pageerror', (error) => errors.push(error.message));
+		page.on('console', (message) => {
+			if (message.type() === 'error') errors.push(message.text());
+		});
+
+		await page.goto(`/app/${fixtures.workspace.id}`);
+		await expect(page.getByRole('heading', { name: 'Apps and Services' })).toBeVisible();
+		await page.reload();
+		await expect(page.getByRole('heading', { name: 'Apps and Services' })).toBeVisible();
+
+		expect(errors.filter((error) => /hydrat|Minified React error #(418|423|425)/i.test(error))).toEqual([]);
+	});
+});
+
 test.describe('workspace routing', () => {
 	test.use({ storageState: authFile('member') });
 

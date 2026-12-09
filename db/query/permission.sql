@@ -13,3 +13,6 @@ insert into bare_permissions (
 
 -- name: RemoveBarePermissionFromUser :exec
 delete from bare_permissions where user_id = $1 and workspace_id = $2 and level = $3 and object_type = $4 and object_id = $5;
+
+-- name: RemoveAllBarePermissionsForUser :exec
+delete from bare_permissions where user_id = $1 and workspace_id = $2;

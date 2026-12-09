@@ -38,10 +38,56 @@ func InsertLogs(ctx context.Context, db *mongo.Database, logs []interface{}) err
 	return nil
 }
 
+// ActivityFilters narrow the activity log; zero values mean "no filter".
+type ActivityFilters struct {
+	UserEmail  string
+	ObjectType string
+	LogLevel   *LogLevel
+	From       *time.Time
+	To         *time.Time
+}
+
+func activityFilter(workspaceID uuid.UUID, filters ActivityFilters) bson.D {
+	filter := bson.D{{Key: "wId", Value: workspaceID.String()}}
+	if filters.UserEmail != "" {
+		filter = append(filter, bson.E{Key: "uEmail", Value: filters.UserEmail})
+	}
+	if filters.ObjectType != "" {
+		filter = append(filter, bson.E{Key: "oType", Value: filters.ObjectType})
+	}
+	if filters.LogLevel != nil {
+		filter = append(filter, bson.E{Key: "level", Value: *filters.LogLevel})
+	}
+	if filters.From != nil || filters.To != nil {
+		timeRange := bson.D{}
+		if filters.From != nil {
+			timeRange = append(timeRange, bson.E{Key: "$gte", Value: *filters.From})
+		}
+		if filters.To != nil {
+			timeRange = append(timeRange, bson.E{Key: "$lte", Value: *filters.To})
+		}
+		filter = append(filter, bson.E{Key: "time", Value: timeRange})
+	}
+	return filter
+}
+
+func decodeActivityCursor(ctx context.Context, cursor *mongo.Cursor) ([]Log, error) {
+	logs := []Log{}
+	for cursor.Next(ctx) {
+		var res Log
+		if err := cursor.Decode(&res); err != nil {
+			return nil, err
+		}
+		logs = append(logs, res)
+	}
+	return logs, nil
+}
+
 type PaginateWorkspaceActivityParams struct {
 	Limit       int64
 	Offset      int64
 	WorkspaceID uuid.UUID
+	Filters     ActivityFilters
 }
 
 func PaginateWorkspaceActivity(
@@ -51,7 +97,7 @@ func PaginateWorkspaceActivity(
 ) ([]Log, error) {
 	cursor, err := db.Collection(LOG_COLLECTION_NAME).Find(
 		ctx,
-		bson.D{{Key: "wId", Value: params.WorkspaceID.String()}},
+		activityFilter(params.WorkspaceID, params.Filters),
 		&options.FindOptions{
 			Limit: &params.Limit,
 			Skip:  &params.Offset,
@@ -61,25 +107,37 @@ func PaginateWorkspaceActivity(
 	if err != nil {
 		return nil, err
 	}
-
-	logs := []Log{}
-	for cursor.Next(ctx) {
-		var res Log
-		if err := cursor.Decode(&res); err != nil {
-			return nil, err
-		}
-		logs = append(logs, res)
-	}
-
-	return logs, nil
+	return decodeActivityCursor(ctx, cursor)
 }
 
-func GetWorkspaceActivityCount(ctx context.Context, db *mongo.Database, workspaceID uuid.UUID) (int64, error) {
-	count, err := db.Collection(LOG_COLLECTION_NAME).CountDocuments(ctx, bson.D{{Key: "wId", Value: workspaceID.String()}})
+func GetWorkspaceActivityCount(ctx context.Context, db *mongo.Database, workspaceID uuid.UUID, filters ActivityFilters) (int64, error) {
+	count, err := db.Collection(LOG_COLLECTION_NAME).CountDocuments(ctx, activityFilter(workspaceID, filters))
 	if err != nil {
 		return 0, err
 	}
 	return count, nil
+}
+
+// ExportWorkspaceActivity returns every matching log (up to limit), not a page.
+func ExportWorkspaceActivity(
+	ctx context.Context,
+	db *mongo.Database,
+	workspaceID uuid.UUID,
+	filters ActivityFilters,
+	limit int64,
+) ([]Log, error) {
+	cursor, err := db.Collection(LOG_COLLECTION_NAME).Find(
+		ctx,
+		activityFilter(workspaceID, filters),
+		&options.FindOptions{
+			Limit: &limit,
+			Sort:  &bson.D{{Key: "time", Value: -1}},
+		},
+	)
+	if err != nil {
+		return nil, err
+	}
+	return decodeActivityCursor(ctx, cursor)
 }
 
 type PaginateSingleUserActivityParams struct {

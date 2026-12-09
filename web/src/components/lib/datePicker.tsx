@@ -1,7 +1,7 @@
 'use client';
 
 import { SingleSelectInput } from './singleSelectInput';
-import { cn } from '@/utils/helpers';
+import { activateOnKey, cn } from '@/utils/helpers';
 import { Listbox, ListboxButton, ListboxOptions, Transition } from '@headlessui/react';
 import { CalendarDaysIcon, ChevronLeftIcon, ChevronRightIcon } from '@heroicons/react/24/outline';
 import { addMonths, format, startOfMonth, endOfMonth, eachDayOfInterval, startOfWeek, endOfWeek, isSameMonth, isToday, isSameDay } from 'date-fns';
@@ -141,6 +141,9 @@ export const DatePicker = (props: DatePickerProps) => {
 				{days.map((day) => (
 					<div
 						key={day.toString()}
+						role='button'
+						tabIndex={0}
+						onKeyDown={activateOnKey(() => dispatch({ type: 'SELECT_DATE', date: day }))}
 						onClick={() => dispatch({ type: 'SELECT_DATE', date: day })}
 						className={cn(
 							'select-none rounded-full p-2 text-center',
@@ -262,6 +265,9 @@ export const DatePicker = (props: DatePickerProps) => {
 										{(props.hour24Clock ? hours24 : hours12).map((hour) => (
 											<div
 												key={`hour-${hour}`}
+												role='button'
+												tabIndex={0}
+												onKeyDown={activateOnKey(() => dispatch({ type: 'SELECT_HOUR', hour }))}
 												onClick={() => dispatch({ type: 'SELECT_HOUR', hour })}
 												className='cursor-pointer rounded-md px-1 py-0.5 text-center hover:bg-gray-200'
 											>
@@ -274,6 +280,9 @@ export const DatePicker = (props: DatePickerProps) => {
 										{minutes.map((minute) => (
 											<div
 												key={`minute-${minute}`}
+												role='button'
+												tabIndex={0}
+												onKeyDown={activateOnKey(() => dispatch({ type: 'SELECT_MINUTE', minute }))}
 												onClick={(e) => dispatch({ type: 'SELECT_MINUTE', minute })}
 												className='cursor-pointer rounded-md px-1 py-0.5 text-center hover:bg-gray-200'
 											>
@@ -287,6 +296,9 @@ export const DatePicker = (props: DatePickerProps) => {
 											{am_pm.map((value) => (
 												<div
 													key={`ampm-${value}`}
+													role='button'
+													tabIndex={0}
+													onKeyDown={activateOnKey(() => dispatch({ type: 'SELECT_AM_PM', value }))}
 													onClick={(e) => dispatch({ type: 'SELECT_AM_PM', value })}
 													className='cursor-pointer rounded-md p-1 text-center hover:bg-gray-200'
 												>

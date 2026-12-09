@@ -1,10 +1,10 @@
 'use client';
 
 import { App, apps, sideApp } from '@/components/home/appsList';
+import { MasonryGrid } from '@/components/lib/masonry';
 import { usePermission } from '@/hooks/permission';
 import { PERMISSION_READ, workspaceKey } from '@/utils/constants';
 import Link from 'next/link';
-import Masonry, { ResponsiveMasonry } from 'react-responsive-masonry';
 import { useTranslation } from 'react-i18next';
 
 export function SingleApp(props: { app: App; workspaceId: string }) {
@@ -45,13 +45,11 @@ export function ProjectsGrid(props: { workspaceId: string }) {
 		<div className='mx-auto max-w-7xl px-6 py-2 lg:px-8'>
 			<h2 className='mb-4 ml-0.5 text-lg font-semibold'>{t('Apps and Services')}</h2>
 
-			<ResponsiveMasonry columnsCountBreakPoints={{ 350: 1, 750: 2, 900: 3 }}>
-				<Masonry gutter='1rem'>
-					{[...apps, sideApp].map((app) => (
-						<SingleApp key={app.name} app={app} workspaceId={props.workspaceId} />
-					))}
-				</Masonry>
-			</ResponsiveMasonry>
+			<MasonryGrid columnsCountBreakPoints={{ 350: 1, 750: 2, 900: 3 }} gutter='1rem'>
+				{[...apps, sideApp].map((app) => (
+					<SingleApp key={app.name} app={app} workspaceId={props.workspaceId} />
+				))}
+			</MasonryGrid>
 		</div>
 	);
 }

@@ -51,3 +51,6 @@ select * from roles_users_relation where role_id = $1 and workspace_id = $2;
 
 -- name: GetRolesByUserId :many
 select * from roles where id in (select role_id from roles_users_relation r where r.user_id = $1 and r.workspace_id = $2);
+
+-- name: RemoveUserFromAllRoles :exec
+delete from roles_users_relation where user_id = $1 and workspace_id = $2;

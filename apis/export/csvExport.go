@@ -5,22 +5,11 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"strings"
+
+	"bizMate/utils"
 
 	"github.com/gofiber/fiber/v2"
 )
-
-func safeCsvCell(value interface{}) string {
-	text := fmt.Sprint(value)
-	if _, ok := value.(string); !ok {
-		return text
-	}
-	trimmed := strings.TrimLeft(text, " \t\r\n")
-	if trimmed != "" && strings.ContainsRune("=+-@", rune(trimmed[0])) {
-		return "'" + text
-	}
-	return text
-}
 
 func gstCsvFileName(tableName string, ctx *fiber.Ctx) string {
 	return getFileName(tableName, ctx) + ".csv"
@@ -65,7 +54,7 @@ func handleCsvExportRows(
 	writeHeaders := func() error {
 		headers := make([]string, len(reqBody.Fields))
 		for i, field := range reqBody.Fields {
-			headers[i] = safeCsvCell(field)
+			headers[i] = utils.SafeCsvCell(field)
 		}
 		headersWritten = true
 		return writer.Write(headers)
@@ -83,7 +72,7 @@ func handleCsvExportRows(
 			if !ok {
 				fieldData = "-"
 			}
-			data = append(data, safeCsvCell(fieldData))
+			data = append(data, utils.SafeCsvCell(fieldData))
 		}
 
 		return writer.Write(data)

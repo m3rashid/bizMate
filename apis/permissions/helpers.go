@@ -135,8 +135,11 @@ type localizedRole struct {
 // member role. User-created role names are workspace content and stay as authored.
 func localizeDefaultRole(ctx *fiber.Ctx, role repository.Role) localizedRole {
 	localized := localizedRole{Role: role, DisplayName: role.Name}
-	if role.Name == "Member" {
-		localized.DisplayName = i18n.ToLocalString(ctx, "Member")
+	for _, name := range []string{"Owner", "Admin", "Member", "Viewer"} {
+		if role.Name == name {
+			localized.DisplayName = i18n.ToLocalString(ctx, name)
+			break
+		}
 	}
 	if role.Description != nil && *role.Description == "Default role for invited workspace members" {
 		description := i18n.ToLocalString(ctx, *role.Description)

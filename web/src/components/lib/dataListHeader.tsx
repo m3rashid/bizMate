@@ -41,6 +41,8 @@ export function DataListHeader(props: DataListHeaderProps) {
 					<Button
 						size='small'
 						variant='simple'
+						aria-label={t('Refresh')}
+						title={t('Refresh')}
 						onClick={() => props.refetch?.()}
 						LeftIcon={<ArrowPathIcon className={cn('h-[18px] w-[18px]', props.isFetching ? 'animate-spin' : '')} />}
 					/>

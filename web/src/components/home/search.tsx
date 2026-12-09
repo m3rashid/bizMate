@@ -11,14 +11,15 @@ export function Search() {
 
 	return (
 		<div>
-			<div
+			<button
+				type='button'
 				onClick={() => setOpen(true)}
 				className={cn(
-					'w-full cursor-pointer select-none overflow-hidden rounded-full border-[1px] px-3 py-[6px] text-sm text-disabledLight hover:border-primary hover:text-primary sm:w-80 md:rounded-md'
+					'w-full cursor-pointer select-none overflow-hidden rounded-full border-[1px] px-3 py-[6px] text-left text-sm text-disabledLight hover:border-primary hover:text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:w-80 md:rounded-md'
 				)}
 			>
 				{t('Search ...')}
-			</div>
+			</button>
 
 			<Modal open={open} setOpen={setOpen} title={t('Search Anything')}>
 				<div className='p-4 text-center'>{t('Search coming soon')}</div>

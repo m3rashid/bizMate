@@ -22,6 +22,7 @@ export type SingleSelectInputProps = {
 
 	errorText?: string;
 	required?: boolean;
+	disabled?: boolean;
 	labelClassName?: string;
 	descriptionText?: string;
 	buttonClassName?: string;
@@ -45,6 +46,11 @@ export function SingleSelectInput(props: SingleSelectInputProps) {
 
 	const [selectedOptionValue, setSelectedOptionValue] = useState<string>(props.value || props.default || options[0]?.value || '');
 
+	// WCAG 2.5.3: the accessible name must contain the visible text, so the
+	// label is prefixed to the current value instead of replacing it.
+	const visibleValue = options.find((option) => option.value === (props.value || selectedOptionValue))?.label || props.default || '';
+	const accessibleName = props.label ? `${props.label}: ${visibleValue}` : undefined;
+
 	useEffect(() => {
 		setSelectedOptionValue(options.find((option) => option.value === props.value)?.value || '');
 		// eslint-disable-next-line react-hooks/exhaustive-deps
@@ -53,6 +59,7 @@ export function SingleSelectInput(props: SingleSelectInputProps) {
 	return (
 		<Listbox
 			name={props.name}
+			disabled={props.disabled}
 			value={selectedOptionValue}
 			onChange={(val) => {
 				setSelectedOptionValue((val as unknown as Option).value);
@@ -72,8 +79,10 @@ export function SingleSelectInput(props: SingleSelectInputProps) {
 
 					<div className='relative w-full'>
 						<ListboxButton
+							id={props.name}
+							aria-label={accessibleName}
 							className={cn(
-								'text-labelColor relative min-h-9 w-full cursor-default rounded-md bg-white py-1.5 pl-3 text-left shadow-sm ring-1 ring-inset ring-gray-300 focus:outline-none focus:ring-2 focus:ring-primary sm:text-sm sm:leading-6',
+								'text-labelColor relative min-h-9 w-full cursor-default rounded-md bg-white py-1.5 pl-3 text-left shadow-sm ring-1 ring-inset ring-gray-300 focus:outline-none focus:ring-2 focus:ring-primary disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm sm:leading-6',
 								!props.noIcon ? 'pr-10' : 'pr-3',
 								props.buttonClassName
 							)}

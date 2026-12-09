@@ -30,6 +30,17 @@ func (q *Queries) AddUserToWorkspace(ctx context.Context, arg AddUserToWorkspace
 	return err
 }
 
+const countWorkspacesOwnedByUser = `-- name: CountWorkspacesOwnedByUser :one
+select count(*) from workspaces where created_by_id = $1 and deleted = false
+`
+
+func (q *Queries) CountWorkspacesOwnedByUser(ctx context.Context, createdByID uuid.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, countWorkspacesOwnedByUser, createdByID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const createWorkspace = `-- name: CreateWorkspace :one
 insert into workspaces (
 	id,
@@ -67,6 +78,15 @@ func (q *Queries) CreateWorkspace(ctx context.Context, arg CreateWorkspaceParams
 		&i.CreatedByID,
 	)
 	return i, err
+}
+
+const deleteWorkspaceInvites = `-- name: DeleteWorkspaceInvites :exec
+delete from workspace_invites where workspace_id = $1
+`
+
+func (q *Queries) DeleteWorkspaceInvites(ctx context.Context, workspaceID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteWorkspaceInvites, workspaceID)
+	return err
 }
 
 const getCurrentUserWorkspaces = `-- name: GetCurrentUserWorkspaces :many
@@ -144,6 +164,15 @@ func (q *Queries) IsUserWorkspaceMember(ctx context.Context, arg IsUserWorkspace
 	return exists, err
 }
 
+const removeAllUsersFromWorkspace = `-- name: RemoveAllUsersFromWorkspace :exec
+update users_workspaces_relation set deleted = true where workspace_id = $1
+`
+
+func (q *Queries) RemoveAllUsersFromWorkspace(ctx context.Context, workspaceID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, removeAllUsersFromWorkspace, workspaceID)
+	return err
+}
+
 const removeUserFromWorkspace = `-- name: RemoveUserFromWorkspace :exec
 update users_workspaces_relation 
 	set deleted = true 
@@ -158,4 +187,65 @@ type RemoveUserFromWorkspaceParams struct {
 func (q *Queries) RemoveUserFromWorkspace(ctx context.Context, arg RemoveUserFromWorkspaceParams) error {
 	_, err := q.db.Exec(ctx, removeUserFromWorkspace, arg.UserID, arg.WorkspaceID)
 	return err
+}
+
+const softDeleteWorkspace = `-- name: SoftDeleteWorkspace :execrows
+update workspaces set deleted = true where id = $1 and deleted = false
+`
+
+func (q *Queries) SoftDeleteWorkspace(ctx context.Context, id uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, softDeleteWorkspace, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const transferWorkspaceOwnership = `-- name: TransferWorkspaceOwnership :execrows
+update workspaces set created_by_id = $2 where id = $1 and deleted = false
+`
+
+type TransferWorkspaceOwnershipParams struct {
+	ID          uuid.UUID `json:"id"`
+	CreatedByID uuid.UUID `json:"created_by_id"`
+}
+
+func (q *Queries) TransferWorkspaceOwnership(ctx context.Context, arg TransferWorkspaceOwnershipParams) (int64, error) {
+	result, err := q.db.Exec(ctx, transferWorkspaceOwnership, arg.ID, arg.CreatedByID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const updateWorkspace = `-- name: UpdateWorkspace :one
+update workspaces set name = $2, color = $3, description = $4
+where id = $1 and deleted = false returning id, name, description, deleted, color, created_at, created_by_id
+`
+
+type UpdateWorkspaceParams struct {
+	ID          uuid.UUID `json:"id"`
+	Name        string    `json:"name"`
+	Color       string    `json:"color"`
+	Description *string   `json:"description"`
+}
+
+func (q *Queries) UpdateWorkspace(ctx context.Context, arg UpdateWorkspaceParams) (Workspace, error) {
+	row := q.db.QueryRow(ctx, updateWorkspace,
+		arg.ID,
+		arg.Name,
+		arg.Color,
+		arg.Description,
+	)
+	var i Workspace
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Description,
+		&i.Deleted,
+		&i.Color,
+		&i.CreatedAt,
+		&i.CreatedByID,
+	)
+	return i, err
 }

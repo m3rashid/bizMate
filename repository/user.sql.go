@@ -12,6 +12,37 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const consumeRecoveryCode = `-- name: ConsumeRecoveryCode :execrows
+update user_recovery_codes set used = true where user_id = $1 and code_hash = $2 and used = false
+`
+
+type ConsumeRecoveryCodeParams struct {
+	UserID   uuid.UUID `json:"user_id"`
+	CodeHash string    `json:"code_hash"`
+}
+
+func (q *Queries) ConsumeRecoveryCode(ctx context.Context, arg ConsumeRecoveryCodeParams) (int64, error) {
+	result, err := q.db.Exec(ctx, consumeRecoveryCode, arg.UserID, arg.CodeHash)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const createRecoveryCode = `-- name: CreateRecoveryCode :exec
+insert into user_recovery_codes (user_id, code_hash) values ($1, $2)
+`
+
+type CreateRecoveryCodeParams struct {
+	UserID   uuid.UUID `json:"user_id"`
+	CodeHash string    `json:"code_hash"`
+}
+
+func (q *Queries) CreateRecoveryCode(ctx context.Context, arg CreateRecoveryCodeParams) error {
+	_, err := q.db.Exec(ctx, createRecoveryCode, arg.UserID, arg.CodeHash)
+	return err
+}
+
 const createUser = `-- name: CreateUser :one
 insert into users (
 	id,
@@ -24,7 +55,7 @@ insert into users (
 	avatar,
 	locale,
 	email_verified
-) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) returning id, deleted, created_at, name, email, phone, avatar, deactivated, provider, password, refresh_token, locale, token_version, email_verified
+) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) returning id, deleted, created_at, name, email, phone, avatar, deactivated, provider, password, refresh_token, locale, token_version, email_verified, two_factor_secret, two_factor_enabled
 `
 
 type CreateUserParams struct {
@@ -69,8 +100,37 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		&i.Locale,
 		&i.TokenVersion,
 		&i.EmailVerified,
+		&i.TwoFactorSecret,
+		&i.TwoFactorEnabled,
 	)
 	return i, err
+}
+
+const deleteRecoveryCodes = `-- name: DeleteRecoveryCodes :exec
+delete from user_recovery_codes where user_id = $1
+`
+
+func (q *Queries) DeleteRecoveryCodes(ctx context.Context, userID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteRecoveryCodes, userID)
+	return err
+}
+
+const disableUserTwoFactor = `-- name: DisableUserTwoFactor :exec
+update users set two_factor_enabled = false, two_factor_secret = null where deleted = false and id = $1
+`
+
+func (q *Queries) DisableUserTwoFactor(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, disableUserTwoFactor, id)
+	return err
+}
+
+const enableUserTwoFactor = `-- name: EnableUserTwoFactor :exec
+update users set two_factor_enabled = true where deleted = false and id = $1
+`
+
+func (q *Queries) EnableUserTwoFactor(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, enableUserTwoFactor, id)
+	return err
 }
 
 const getAllUsersInWorkspaceCount = `-- name: GetAllUsersInWorkspaceCount :one
@@ -88,7 +148,7 @@ func (q *Queries) GetAllUsersInWorkspaceCount(ctx context.Context, workspaceID u
 }
 
 const getUserByEmail = `-- name: GetUserByEmail :one
-select id, deleted, created_at, name, email, phone, avatar, deactivated, provider, password, refresh_token, locale, token_version, email_verified from users where deleted = false and email = $1
+select id, deleted, created_at, name, email, phone, avatar, deactivated, provider, password, refresh_token, locale, token_version, email_verified, two_factor_secret, two_factor_enabled from users where deleted = false and email = $1
 `
 
 func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error) {
@@ -109,12 +169,14 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error
 		&i.Locale,
 		&i.TokenVersion,
 		&i.EmailVerified,
+		&i.TwoFactorSecret,
+		&i.TwoFactorEnabled,
 	)
 	return i, err
 }
 
 const getUserById = `-- name: GetUserById :one
-select id, deleted, created_at, name, email, phone, avatar, deactivated, provider, password, refresh_token, locale, token_version, email_verified from users where deleted = false and id = $1
+select id, deleted, created_at, name, email, phone, avatar, deactivated, provider, password, refresh_token, locale, token_version, email_verified, two_factor_secret, two_factor_enabled from users where deleted = false and id = $1
 `
 
 func (q *Queries) GetUserById(ctx context.Context, id uuid.UUID) (User, error) {
@@ -135,6 +197,8 @@ func (q *Queries) GetUserById(ctx context.Context, id uuid.UUID) (User, error) {
 		&i.Locale,
 		&i.TokenVersion,
 		&i.EmailVerified,
+		&i.TwoFactorSecret,
+		&i.TwoFactorEnabled,
 	)
 	return i, err
 }
@@ -235,6 +299,51 @@ func (q *Queries) PaginateUsersInWorkspace(ctx context.Context, arg PaginateUser
 	return items, nil
 }
 
+const setUserTwoFactorSecret = `-- name: SetUserTwoFactorSecret :exec
+update users set two_factor_secret = $2 where deleted = false and id = $1
+`
+
+type SetUserTwoFactorSecretParams struct {
+	ID              uuid.UUID `json:"id"`
+	TwoFactorSecret *string   `json:"two_factor_secret"`
+}
+
+func (q *Queries) SetUserTwoFactorSecret(ctx context.Context, arg SetUserTwoFactorSecretParams) error {
+	_, err := q.db.Exec(ctx, setUserTwoFactorSecret, arg.ID, arg.TwoFactorSecret)
+	return err
+}
+
+const softDeleteUser = `-- name: SoftDeleteUser :execrows
+update users set deleted = true where deleted = false and id = $1
+`
+
+func (q *Queries) SoftDeleteUser(ctx context.Context, id uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, softDeleteUser, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const updateUserEmail = `-- name: UpdateUserEmail :execrows
+update users set email = $2, email_verified = false, token_version = token_version + 1
+where deleted = false and id = $1 and password = $3
+`
+
+type UpdateUserEmailParams struct {
+	ID       uuid.UUID `json:"id"`
+	Email    string    `json:"email"`
+	Password string    `json:"password"`
+}
+
+func (q *Queries) UpdateUserEmail(ctx context.Context, arg UpdateUserEmailParams) (int64, error) {
+	result, err := q.db.Exec(ctx, updateUserEmail, arg.ID, arg.Email, arg.Password)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const updateUserLocale = `-- name: UpdateUserLocale :exec
 update users set locale = $2 where deleted = false and id = $1
 `
@@ -266,4 +375,47 @@ func (q *Queries) UpdateUserPassword(ctx context.Context, arg UpdateUserPassword
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const updateUserProfile = `-- name: UpdateUserProfile :one
+update users set name = $2, phone = $3, avatar = $4, locale = $5
+where deleted = false and id = $1 returning id, deleted, created_at, name, email, phone, avatar, deactivated, provider, password, refresh_token, locale, token_version, email_verified, two_factor_secret, two_factor_enabled
+`
+
+type UpdateUserProfileParams struct {
+	ID     uuid.UUID `json:"id"`
+	Name   string    `json:"name"`
+	Phone  string    `json:"phone"`
+	Avatar string    `json:"avatar"`
+	Locale string    `json:"locale"`
+}
+
+func (q *Queries) UpdateUserProfile(ctx context.Context, arg UpdateUserProfileParams) (User, error) {
+	row := q.db.QueryRow(ctx, updateUserProfile,
+		arg.ID,
+		arg.Name,
+		arg.Phone,
+		arg.Avatar,
+		arg.Locale,
+	)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.Deleted,
+		&i.CreatedAt,
+		&i.Name,
+		&i.Email,
+		&i.Phone,
+		&i.Avatar,
+		&i.Deactivated,
+		&i.Provider,
+		&i.Password,
+		&i.RefreshToken,
+		&i.Locale,
+		&i.TokenVersion,
+		&i.EmailVerified,
+		&i.TwoFactorSecret,
+		&i.TwoFactorEnabled,
+	)
+	return i, err
 }

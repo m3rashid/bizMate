@@ -15,12 +15,6 @@ func getWorkspaceDashboard(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "User or Workspace not present"))
 	}
 
-	if dashboardResponse, ok := getDashboardFromLocalCache(workspaceId.String()); ok {
-		return ctx.Status(fiber.StatusOK).JSON(
-			utils.SendResponse(dashboardResponse, i18n.ToLocalString(ctx, "Dashboard data fetched successfully")),
-		)
-	}
-
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
@@ -41,7 +35,28 @@ func getWorkspaceDashboard(ctx *fiber.Ctx) error {
 	}
 	dashboardResponse.Users = usersCount
 
-	go addDashboardToLocalCache(workspaceId.String(), dashboardResponse)
+	onboardingCounts, err := queries.GetWorkspaceOnboardingCounts(ctx.Context(), workspaceId)
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+
+	mongoConn, err := utils.GetMongoDB()
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	responseStats, err := repository.GetWorkspaceResponseStats(ctx.Context(), mongoConn, workspaceId)
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+
+	dashboardResponse.Activation = ActivationResponse{
+		Members:         onboardingCounts.Members,
+		PendingInvites:  onboardingCounts.PendingInvites,
+		Forms:           onboardingCounts.Forms,
+		Responses:       responseStats.Count,
+		Activated:       responseStats.FirstAt != nil,
+		FirstResponseAt: responseStats.FirstAt,
+	}
 
 	return ctx.Status(fiber.StatusOK).JSON(
 		utils.SendResponse(dashboardResponse, i18n.ToLocalString(ctx, "Dashboard data fetched successfully")),

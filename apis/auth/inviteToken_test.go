@@ -81,15 +81,19 @@ func TestWorkspaceInviteTokenRejectsExpiredTamperedAndForeignTokens(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
-	tampered := token[:len(token)-1] + strings.ToUpper(token[len(token)-1:])
-	if tampered == token {
-		tampered = token[:len(token)-1] + "A"
+	// flip a char early in the signature: changing the last one can only touch
+	// base64 padding bits and leave the decoded signature intact
+	sigIndex := strings.LastIndex(token, ".") + 2
+	replacement := "A"
+	if token[sigIndex] == 'A' {
+		replacement = "B"
 	}
+	tampered := token[:sigIndex] + replacement + token[sigIndex+1:]
 	if err := verifyWorkspaceInviteToken(tampered, invite); err == nil {
 		t.Fatal("a tampered invite token must not accept the invite")
 	}
 
-	sessionToken, err := utils.GenerateJWT(uuid.New(), invite.Email, "", 0)
+	sessionToken, err := utils.GenerateJWT(uuid.New(), invite.Email, "", 0, uuid.New())
 	if err != nil {
 		t.Fatal(err)
 	}

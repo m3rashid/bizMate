@@ -9,20 +9,6 @@ import (
 	"github.com/gofiber/fiber/v2"
 )
 
-func TestSafeCsvCellNeutralizesSpreadsheetFormulas(t *testing.T) {
-	for _, value := range []string{"=1+1", "+SUM(A1:A2)", "-cmd", "@SUM(A1)", " \t=1+1"} {
-		if got := safeCsvCell(value); got != "'"+value {
-			t.Errorf("safeCsvCell(%q) = %q, want apostrophe-prefixed value", value, got)
-		}
-	}
-	if got := safeCsvCell("-10"); got != "'-10" {
-		t.Fatalf("string formula marker should be escaped, got %q", got)
-	}
-	if got := safeCsvCell(10); got != "10" {
-		t.Fatalf("numeric cells should remain numeric text, got %q", got)
-	}
-}
-
 func TestCsvExportEscapesHeadersAndStreamsRows(t *testing.T) {
 	app := fiber.New()
 	app.Get("/", func(ctx *fiber.Ctx) error {

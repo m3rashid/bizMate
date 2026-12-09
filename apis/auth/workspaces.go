@@ -171,6 +171,18 @@ func createWorkspace(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
+	if err := seedDefaultRoles(ctx.Context(), txQueries, newWorkspaceId, userId); err != nil {
+		go utils.LogError(
+			create_workspace,
+			userEmail,
+			newWorkspaceId,
+			repository.WorkspaceObjectType,
+			repository.LogData{"error": err.Error()},
+		)
+		_ = tx.Rollback(ctx.Context())
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+
 	err = tx.Commit(ctx.Context())
 	if err != nil {
 		go utils.LogError(
@@ -219,10 +231,14 @@ func removeUserFromWorkspace(ctx *fiber.Ctx) error {
 	}
 
 	queries := repository.New(pgConn)
-	if err := queries.RemoveUserFromWorkspace(ctx.Context(), repository.RemoveUserFromWorkspaceParams{
-		UserID:      reqBody.UserID,
-		WorkspaceID: workspaceId,
-	}); err != nil {
+	workspace, err := queries.GetWorkspaceById(ctx.Context(), workspaceId)
+	if err != nil {
+		return fiber.NewError(fiber.StatusNotFound)
+	}
+	if workspace.CreatedByID == reqBody.UserID {
+		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Transfer workspace ownership before removing the owner"))
+	}
+	if err := removeMemberAndGrants(ctx.Context(), queries, reqBody.UserID, workspaceId); err != nil {
 		go utils.LogError(
 			remove_user_from_workspace,
 			userEmail,
@@ -270,4 +286,262 @@ func removeUserFromWorkspace(ctx *fiber.Ctx) error {
 	return ctx.Status(fiber.StatusOK).JSON(
 		utils.SendResponse(nil, i18n.ToLocalString(ctx, "User removed from workspace successfully")),
 	)
+}
+
+func updateWorkspace(ctx *fiber.Ctx) error {
+	_, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+	userEmail := utils.GetUserEmailFromCtx(ctx)
+
+	reqBody := updateWorkspaceReq{}
+	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+	}
+
+	pgConn, err := utils.GetPostgresDB()
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+
+	queries := repository.New(pgConn)
+	workspace, err := queries.UpdateWorkspace(ctx.Context(), repository.UpdateWorkspaceParams{
+		ID:          workspaceId,
+		Name:        reqBody.Name,
+		Color:       reqBody.Color,
+		Description: &reqBody.Description,
+	})
+	if err != nil {
+		go utils.LogError(update_workspace, userEmail, workspaceId, repository.WorkspaceObjectType, repository.LogData{"error": err.Error()})
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+
+	go addWorkSpaceToCache(workspace)
+	go utils.LogInfo(update_workspace, userEmail, workspaceId, repository.WorkspaceObjectType, repository.LogData{"name": workspace.Name})
+	return ctx.Status(fiber.StatusOK).JSON(
+		utils.SendResponse(workspace, i18n.ToLocalString(ctx, "Workspace updated successfully")),
+	)
+}
+
+func deleteWorkspace(ctx *fiber.Ctx) error {
+	userId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+	userEmail := utils.GetUserEmailFromCtx(ctx)
+
+	reqBody := deleteWorkspaceReq{}
+	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+	}
+
+	pgConn, err := utils.GetPostgresDB()
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+
+	queries := repository.New(pgConn)
+	workspace, err := queries.GetWorkspaceById(ctx.Context(), workspaceId)
+	if err != nil {
+		return fiber.NewError(fiber.StatusNotFound)
+	}
+
+	// only the owner may destroy the workspace, admins can manage it otherwise
+	if workspace.CreatedByID != userId {
+		return fiber.NewError(fiber.StatusForbidden, i18n.ToLocalString(ctx, "Only the workspace owner can delete it"))
+	}
+
+	user, err := queries.GetUserById(ctx.Context(), userId)
+	if err != nil {
+		return fiber.NewError(fiber.StatusNotFound)
+	}
+	if user.Provider == repository.PROVIDER_CREDENTIALS && !comparePasswords(user.Password, reqBody.Password) {
+		return fiber.NewError(fiber.StatusUnauthorized, i18n.ToLocalString(ctx, "Password is incorrect"))
+	}
+
+	// the soft delete and the access cleanup must commit together: a deleted
+	// workspace whose members still have access would be unrecoverable
+	tx, err := pgConn.Begin(ctx.Context())
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	defer tx.Rollback(ctx.Context())
+	txQueries := queries.WithTx(tx)
+
+	rows, err := txQueries.SoftDeleteWorkspace(ctx.Context(), workspaceId)
+	if err != nil {
+		go utils.LogError(delete_workspace, userEmail, workspaceId, repository.WorkspaceObjectType, repository.LogData{"error": err.Error()})
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	if rows == 0 {
+		return fiber.NewError(fiber.StatusNotFound)
+	}
+
+	// a soft delete alone would leave members and invites able to reach the
+	// workspace through the membership check, so drop both in the same request
+	if err := txQueries.RemoveAllUsersFromWorkspace(ctx.Context(), workspaceId); err != nil {
+		go utils.LogError(delete_workspace, userEmail, workspaceId, repository.WorkspaceObjectType, repository.LogData{"error": err.Error()})
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	if err := txQueries.DeleteWorkspaceInvites(ctx.Context(), workspaceId); err != nil {
+		go utils.LogError(delete_workspace, userEmail, workspaceId, repository.WorkspaceObjectType, repository.LogData{"error": err.Error()})
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	// public form routes do not check membership: close the workspace's forms
+	// so existing anonymous links stop serving and accepting responses
+	if err := txQueries.DeleteWorkspaceForms(ctx.Context(), workspaceId); err != nil {
+		go utils.LogError(delete_workspace, userEmail, workspaceId, repository.WorkspaceObjectType, repository.LogData{"error": err.Error()})
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	if err := tx.Commit(ctx.Context()); err != nil {
+		go utils.LogError(delete_workspace, userEmail, workspaceId, repository.WorkspaceObjectType, repository.LogData{"error": err.Error()})
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+
+	go removeWorkSpaceFromCache(workspaceId)
+	go utils.LogInfo(delete_workspace, userEmail, workspaceId, repository.WorkspaceObjectType)
+	return ctx.Status(fiber.StatusOK).JSON(
+		utils.SendResponse(nil, i18n.ToLocalString(ctx, "Workspace deleted successfully")),
+	)
+}
+
+func transferWorkspaceOwnership(ctx *fiber.Ctx) error {
+	callerId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+	userEmail := utils.GetUserEmailFromCtx(ctx)
+
+	reqBody := transferWorkspaceOwnershipReq{}
+	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+	}
+	if reqBody.UserID == callerId {
+		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "You already own this workspace"))
+	}
+
+	pgConn, err := utils.GetPostgresDB()
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+
+	queries := repository.New(pgConn)
+	workspace, err := queries.GetWorkspaceById(ctx.Context(), workspaceId)
+	if err != nil {
+		return fiber.NewError(fiber.StatusNotFound)
+	}
+	if workspace.CreatedByID != callerId {
+		return fiber.NewError(fiber.StatusForbidden, i18n.ToLocalString(ctx, "Only the workspace owner can transfer ownership"))
+	}
+
+	member, err := queries.IsUserWorkspaceMember(ctx.Context(), repository.IsUserWorkspaceMemberParams{
+		UserID:      reqBody.UserID,
+		WorkspaceID: workspaceId,
+	})
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	if !member {
+		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "The new owner must be a member of the workspace"))
+	}
+
+	// the new owner must be able to administer the workspace afterwards
+	if err := ensureWorkspaceAdmin(ctx.Context(), queries, reqBody.UserID, workspaceId); err != nil {
+		go utils.LogError(transfer_workspace_ownership, userEmail, workspaceId, repository.WorkspaceObjectType, repository.LogData{"error": err.Error()})
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+
+	rows, err := queries.TransferWorkspaceOwnership(ctx.Context(), repository.TransferWorkspaceOwnershipParams{
+		ID:          workspaceId,
+		CreatedByID: reqBody.UserID,
+	})
+	if err != nil {
+		go utils.LogError(transfer_workspace_ownership, userEmail, workspaceId, repository.WorkspaceObjectType, repository.LogData{"error": err.Error()})
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	if rows == 0 {
+		return fiber.NewError(fiber.StatusNotFound)
+	}
+
+	// the workspace stays active and every member keeps access: only the owner changes
+	go removeWorkSpaceFromCache(workspaceId)
+	go utils.LogInfo(transfer_workspace_ownership, userEmail, workspaceId, repository.WorkspaceObjectType, repository.LogData{"new_owner_id": reqBody.UserID.String()})
+	return ctx.Status(fiber.StatusOK).JSON(
+		utils.SendResponse(nil, i18n.ToLocalString(ctx, "Workspace ownership transferred successfully")),
+	)
+}
+
+// ensureWorkspaceAdmin grants the workspace-level admin bare permission when
+// the user does not already hold it directly. A role may already grant it; the
+// duplicate is harmless because permissions are additive.
+func ensureWorkspaceAdmin(ctx context.Context, queries *repository.Queries, userId, workspaceId uuid.UUID) error {
+	barePermissions, err := queries.GetUserBarePermissions(ctx, repository.GetUserBarePermissionsParams{
+		UserID:      userId,
+		WorkspaceID: workspaceId,
+	})
+	if err != nil {
+		return err
+	}
+	for _, permission := range barePermissions {
+		if permission.ObjectID == uuid.Nil &&
+			permission.ObjectType == repository.WorkspaceObjectType &&
+			permission.Level&repository.PermissionLevelAdmin != 0 {
+			return nil
+		}
+	}
+
+	id, err := utils.GenerateUuidV7()
+	if err != nil {
+		return err
+	}
+	return queries.AddBarePermissionToUser(ctx, repository.AddBarePermissionToUserParams{
+		ID:          id,
+		UserID:      userId,
+		WorkspaceID: workspaceId,
+		ObjectType:  repository.WorkspaceObjectType,
+		ObjectID:    uuid.Nil,
+		Level:       repository.PermissionLevelAdmin,
+	})
+}
+
+func leaveWorkspace(ctx *fiber.Ctx) error {
+	userId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+	userEmail := utils.GetUserEmailFromCtx(ctx)
+
+	pgConn, err := utils.GetPostgresDB()
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+
+	queries := repository.New(pgConn)
+	workspace, err := queries.GetWorkspaceById(ctx.Context(), workspaceId)
+	if err != nil {
+		return fiber.NewError(fiber.StatusNotFound)
+	}
+	if workspace.CreatedByID == userId {
+		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Transfer workspace ownership before leaving"))
+	}
+
+	if err := removeMemberAndGrants(ctx.Context(), queries, userId, workspaceId); err != nil {
+		go utils.LogError(leave_workspace, userEmail, workspaceId, repository.WorkspaceObjectType, repository.LogData{"error": err.Error()})
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+
+	go utils.LogInfo(leave_workspace, userEmail, workspaceId, repository.WorkspaceObjectType)
+	return ctx.Status(fiber.StatusOK).JSON(
+		utils.SendResponse(nil, i18n.ToLocalString(ctx, "You left the workspace")),
+	)
+}
+
+// removeMemberAndGrants drops the membership together with the roles and bare
+// permissions it carried, so a later re-invite cannot restore old access.
+func removeMemberAndGrants(ctx context.Context, queries *repository.Queries, userId, workspaceId uuid.UUID) error {
+	if err := queries.RemoveUserFromWorkspace(ctx, repository.RemoveUserFromWorkspaceParams{
+		UserID:      userId,
+		WorkspaceID: workspaceId,
+	}); err != nil {
+		return err
+	}
+	if err := queries.RemoveUserFromAllRoles(ctx, repository.RemoveUserFromAllRolesParams{
+		UserID:      userId,
+		WorkspaceID: workspaceId,
+	}); err != nil {
+		return err
+	}
+	return queries.RemoveAllBarePermissionsForUser(ctx, repository.RemoveAllBarePermissionsForUserParams{
+		UserID:      userId,
+		WorkspaceID: workspaceId,
+	})
 }

@@ -37,7 +37,7 @@ func TestPasswordResetTokenRoundTrip(t *testing.T) {
 	setPasswordResetTestEnv()
 	user := testPasswordResetUser("$2a$14$original-hash")
 
-	token, err := generatePasswordResetToken(user.ID, user.Password)
+	token, err := generatePasswordResetToken(user.ID, user.Email, user.Password)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,7 +61,7 @@ func TestPasswordResetTokenRejectsExpiredTamperedAndForeignTokens(t *testing.T) 
 	setPasswordResetTestEnv()
 	user := testPasswordResetUser("$2a$14$original-hash")
 
-	expired, err := SignPasswordResetToken(user.ID, user.Password, time.Now().Add(-time.Minute))
+	expired, err := SignPasswordResetToken(user.ID, user.Email, user.Password, time.Now().Add(-time.Minute))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -69,7 +69,7 @@ func TestPasswordResetTokenRejectsExpiredTamperedAndForeignTokens(t *testing.T) 
 		t.Fatal("an expired reset token must be rejected")
 	}
 
-	token, err := generatePasswordResetToken(user.ID, user.Password)
+	token, err := generatePasswordResetToken(user.ID, user.Email, user.Password)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -81,7 +81,7 @@ func TestPasswordResetTokenRejectsExpiredTamperedAndForeignTokens(t *testing.T) 
 		t.Fatal("a tampered reset token must be rejected")
 	}
 
-	sessionToken, err := utils.GenerateJWT(user.ID, user.Email, "", 0)
+	sessionToken, err := utils.GenerateJWT(user.ID, user.Email, "", 0, uuid.New())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -91,7 +91,7 @@ func TestPasswordResetTokenRejectsExpiredTamperedAndForeignTokens(t *testing.T) 
 
 	wrongPurpose, err := jwt.NewWithClaims(jwt.SigningMethodHS256, passwordResetTokenClaims{
 		Purpose:     workspaceInviteTokenPurpose,
-		Fingerprint: passwordResetFingerprint(user.Password),
+		Fingerprint: passwordResetFingerprint(user.Email, user.Password),
 		RegisteredClaims: jwt.RegisteredClaims{
 			Issuer:    passwordResetTokenIssuer,
 			Subject:   user.ID.String(),
@@ -108,7 +108,7 @@ func TestPasswordResetTokenRejectsExpiredTamperedAndForeignTokens(t *testing.T) 
 
 	unsigned, err := jwt.NewWithClaims(jwt.SigningMethodNone, passwordResetTokenClaims{
 		Purpose:     passwordResetTokenPurpose,
-		Fingerprint: passwordResetFingerprint(user.Password),
+		Fingerprint: passwordResetFingerprint(user.Email, user.Password),
 		RegisteredClaims: jwt.RegisteredClaims{
 			Issuer:    passwordResetTokenIssuer,
 			Subject:   user.ID.String(),
@@ -132,7 +132,7 @@ func TestPasswordResetTokenIsInvalidatedByAPasswordChange(t *testing.T) {
 	setPasswordResetTestEnv()
 	user := testPasswordResetUser("$2a$14$original-hash")
 
-	token, err := generatePasswordResetToken(user.ID, user.Password)
+	token, err := generatePasswordResetToken(user.ID, user.Email, user.Password)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -150,6 +150,12 @@ func TestPasswordResetTokenIsInvalidatedByAPasswordChange(t *testing.T) {
 		t.Fatal("a reset token must die once the stored password hash changes")
 	}
 
+	changedEmail := user
+	changedEmail.Email = "mallory@company.com"
+	if claims.matchesUser(changedEmail) {
+		t.Fatal("a reset token must die once the stored email changes")
+	}
+
 	other := testPasswordResetUser(user.Password)
 	if claims.matchesUser(other) {
 		t.Fatal("a reset token must not match a different user")
@@ -159,7 +165,7 @@ func TestPasswordResetTokenIsInvalidatedByAPasswordChange(t *testing.T) {
 func TestPasswordResetTokenIsNotAcceptedAsASession(t *testing.T) {
 	setPasswordResetTestEnv()
 	user := testPasswordResetUser("$2a$14$original-hash")
-	token, err := generatePasswordResetToken(user.ID, user.Password)
+	token, err := generatePasswordResetToken(user.ID, user.Email, user.Password)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -183,7 +189,7 @@ func TestPasswordResetTokenIsNotAcceptedAsASession(t *testing.T) {
 func TestPasswordResetLinkCarriesTheToken(t *testing.T) {
 	setPasswordResetTestEnv()
 	user := testPasswordResetUser("$2a$14$original-hash")
-	token, err := generatePasswordResetToken(user.ID, user.Password)
+	token, err := generatePasswordResetToken(user.ID, user.Email, user.Password)
 	if err != nil {
 		t.Fatal(err)
 	}

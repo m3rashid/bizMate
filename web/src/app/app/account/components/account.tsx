@@ -1,0 +1,234 @@
+'use client';
+
+import {
+	useChangeEmailMutation,
+	useChangePasswordMutation,
+	useDeleteAccountMutation,
+	useDisableTwoFactorMutation,
+	useEnableTwoFactorMutation,
+	useGetAccountQuery,
+	useGetAccountSessionsQuery,
+	useRevokeSessionMutation,
+	useSetupTwoFactorMutation,
+	useUpdateProfileMutation,
+} from '@/api/account';
+import { AlertDialog } from '@/components/lib/alertDialog';
+import { Button } from '@/components/lib/button';
+import { Card } from '@/components/lib/card';
+import { Chip } from '@/components/lib/chip';
+import { Input } from '@/components/lib/input';
+import { PingLoader } from '@/components/lib/loaders';
+import { SingleSelectInput } from '@/components/lib/singleSelectInput';
+import { format } from 'date-fns';
+import { useRouter } from 'next/navigation';
+import { FormEvent, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+
+export function Account() {
+	const { t } = useTranslation();
+	const router = useRouter();
+	const { data } = useGetAccountQuery();
+	const { data: sessions } = useGetAccountSessionsQuery();
+	const updateProfile = useUpdateProfileMutation();
+	const changePassword = useChangePasswordMutation();
+	const changeEmail = useChangeEmailMutation();
+	const revokeSession = useRevokeSessionMutation();
+	const deleteAccount = useDeleteAccountMutation({ onSuccess: () => router.push('/auth/login') });
+	const [setupData, setSetupData] = useState<{ secret: string; otpauthUri: string } | null>(null);
+	const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null);
+	const [deletePassword, setDeletePassword] = useState('');
+	const setupTwoFactor = useSetupTwoFactorMutation({ onSuccess: (secret, otpauthUri) => setSetupData({ secret, otpauthUri }) });
+	const enableTwoFactor = useEnableTwoFactorMutation({ onSuccess: (codes) => { setRecoveryCodes(codes); setSetupData(null); } });
+	const disableTwoFactor = useDisableTwoFactorMutation();
+
+	const account = data?.data;
+	if (!account) {
+		return (
+			<div className='flex h-52 items-center justify-center'>
+				<PingLoader className='h-12 w-12 border-8' />
+			</div>
+		);
+	}
+
+	function onUpdateProfile(e: FormEvent<HTMLFormElement>) {
+		e.preventDefault();
+		const formData = Object.fromEntries(new FormData(e.currentTarget).entries()) as Record<string, string>;
+		updateProfile.mutate({
+			name: formData.name,
+			phone: formData.phone ?? '',
+			avatar: formData.avatar ?? '',
+			locale: formData.locale || account!.locale,
+		});
+	}
+
+	function onChangePassword(e: FormEvent<HTMLFormElement>) {
+		e.preventDefault();
+		if (!e.currentTarget.reportValidity()) return;
+		const form = e.currentTarget;
+		const formData = Object.fromEntries(new FormData(form).entries()) as Record<string, string>;
+		changePassword.mutate({ currentPassword: formData.currentPassword, newPassword: formData.newPassword });
+	}
+
+	function onChangeEmail(e: FormEvent<HTMLFormElement>) {
+		e.preventDefault();
+		const formData = Object.fromEntries(new FormData(e.currentTarget).entries()) as Record<string, string>;
+		changeEmail.mutate({ email: formData.email, password: formData.password });
+	}
+
+	function onSetupTwoFactor(e: FormEvent<HTMLFormElement>) {
+		e.preventDefault();
+		const formData = Object.fromEntries(new FormData(e.currentTarget).entries()) as Record<string, string>;
+		setupTwoFactor.mutate({ password: formData.password ?? '' });
+	}
+
+	function onEnableTwoFactor(e: FormEvent<HTMLFormElement>) {
+		e.preventDefault();
+		const formData = Object.fromEntries(new FormData(e.currentTarget).entries()) as Record<string, string>;
+		enableTwoFactor.mutate({ code: formData.code });
+	}
+
+	function onDisableTwoFactor(e: FormEvent<HTMLFormElement>) {
+		e.preventDefault();
+		const formData = Object.fromEntries(new FormData(e.currentTarget).entries()) as Record<string, string>;
+		disableTwoFactor.mutate({ password: formData.password ?? '' });
+	}
+
+	return (
+		<div className='flex max-w-2xl flex-col gap-8 p-2 sm:p-4'>
+			<div>
+				<h1 className='text-2xl font-bold'>{t('Account Settings')}</h1>
+				<p className='text-sm text-disabled'>{t('Manage your profile, security and sessions')}</p>
+			</div>
+
+			<Card title={t('Profile')} description={t('Your name, contact details and language')}>
+				<form className='flex flex-col gap-4' onSubmit={onUpdateProfile}>
+					<Input name='name' label={t('Name')} defaultValue={account.name} required minLength={1} maxLength={50} />
+					<Input name='phone' label={t('Phone')} defaultValue={account.phone} maxLength={15} />
+					<Input name='avatar' label={t('Avatar URL')} defaultValue={account.avatar} maxLength={500} />
+					<SingleSelectInput
+						name='locale'
+						label={t('Language')}
+						default={account.locale}
+						options={[
+							{ label: 'English', value: 'en' },
+							{ label: 'हिन्दी', value: 'hi' },
+						]}
+					/>
+					<Button type='submit' className='self-start' label={t('Save changes')} />
+				</form>
+			</Card>
+
+			{account.provider === 'credentials' ? (
+				<>
+					<Card title={t('Password')} description={t('Change the password used to log in')}>
+						<form className='flex flex-col gap-4' onSubmit={onChangePassword}>
+							<Input name='currentPassword' type='password' label={t('Current password')} required minLength={8} maxLength={72} />
+							<Input name='newPassword' type='password' label={t('New password')} required minLength={8} maxLength={72} />
+							<Button type='submit' variant='simple' className='self-start' label={t('Change password')} />
+						</form>
+					</Card>
+
+					<Card title={t('Email')} description={t('Changing your email logs you out and requires verifying the new address')}>
+						<form className='flex flex-col gap-4' onSubmit={onChangeEmail}>
+							<Input name='email' type='email' label={t('New email')} required minLength={5} maxLength={50} />
+							<Input name='password' type='password' label={t('Password')} required />
+							<Button type='submit' variant='simple' className='self-start' label={t('Change email')} />
+						</form>
+					</Card>
+				</>
+			) : null}
+
+			<Card title={t('Two-factor authentication')} description={t('Require a code from your authenticator app when logging in')}>
+				{account.twoFactorEnabled ? (
+					<>
+						<Chip className='self-start bg-success/10 text-success' size='small'>
+							{t('Enabled')}
+						</Chip>
+						<form className='flex flex-col gap-4' onSubmit={onDisableTwoFactor}>
+							{account.provider === 'credentials' ? (
+								<Input name='password' type='password' label={t('Password')} />
+							) : (
+								<Input name='password' label={t('Two-factor or recovery code')} autoComplete='one-time-code' />
+							)}
+							<Button type='submit' variant='danger' className='self-start' label={t('Disable two-factor authentication')} />
+						</form>
+					</>
+				) : setupData ? (
+					<>
+						<p className='text-sm'>
+							{t('Enter this secret in your authenticator app')}: <code className='rounded bg-gray-100 px-2 py-1'>{setupData.secret}</code>
+						</p>
+						<p className='break-all text-xs text-disabled'>{setupData.otpauthUri}</p>
+						<form className='flex flex-col gap-4' onSubmit={onEnableTwoFactor}>
+							<Input name='code' label={t('Six digit code')} inputMode='numeric' pattern='[0-9]{6}' maxLength={6} required />
+							<Button type='submit' className='self-start' label={t('Enable two-factor authentication')} />
+						</form>
+					</>
+				) : (
+					<form className='flex flex-col gap-4' onSubmit={onSetupTwoFactor}>
+						{account.provider === 'credentials' ? <Input name='password' type='password' label={t('Password')} /> : null}
+						<Button type='submit' variant='simple' className='self-start' label={t('Set up two-factor authentication')} />
+					</form>
+				)}
+
+				{recoveryCodes ? (
+					<div className='flex flex-col gap-2 rounded-md bg-warning/10 p-3'>
+						<p className='text-sm font-semibold'>{t('Save these recovery codes. Each code works once.')}</p>
+						<div className='grid grid-cols-2 gap-1 font-mono text-sm sm:grid-cols-4'>
+							{recoveryCodes.map((code) => (
+								<span key={code}>{code}</span>
+							))}
+						</div>
+					</div>
+				) : null}
+			</Card>
+
+			<Card title={t('Active sessions')} description={t('Devices currently logged in to your account')}>
+				<div className='flex flex-col gap-2'>
+					{(sessions?.data ?? []).map((session) => (
+						<div key={session.id} className='flex items-center justify-between gap-3 rounded-md border border-gray-100 p-3'>
+							<div className='min-w-0'>
+								<p className='truncate text-sm font-medium'>{session.userAgent || t('Unknown device')}</p>
+								<p className='text-xs text-disabled'>
+									{session.ip || '-'} · {format(new Date(session.lastSeenAt), 'dd MMM, yyyy - hh:mm aa')}
+									{session.current ? ` · ${t('This device')}` : ''}
+								</p>
+							</div>
+							<Button
+								size='small'
+								variant='simple'
+								disabled={session.current}
+								label={t('Revoke')}
+								onClick={() => revokeSession.mutate({ sessionId: session.id })}
+							/>
+						</div>
+					))}
+				</div>
+			</Card>
+
+			<Card title={t('Danger zone')} description={t('Delete your account permanently. This cannot be undone.')}>
+				<div className='flex flex-col gap-4'>
+					{account.provider === 'credentials' ? (
+						<Input name='deletePassword' type='password' label={t('Password')} value={deletePassword} onChange={(e) => setDeletePassword(e.target.value)} />
+					) : account.twoFactorEnabled ? (
+						<Input
+							name='deletePassword'
+							label={t('Two-factor or recovery code')}
+							autoComplete='one-time-code'
+							value={deletePassword}
+							onChange={(e) => setDeletePassword(e.target.value)}
+						/>
+					) : null}
+					<AlertDialog
+						title={t('Delete account')}
+						description={t('Your account and sessions are deleted. Workspaces you own must be transferred or deleted first.')}
+						confirmLabel={t('Delete account')}
+						confirmAction={() => deleteAccount.mutate({ password: deletePassword })}
+					>
+						<Button type='button' variant='danger' className='self-start' label={t('Delete account')} />
+					</AlertDialog>
+				</div>
+			</Card>
+		</div>
+	);
+}

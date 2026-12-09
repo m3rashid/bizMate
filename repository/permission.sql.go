@@ -79,6 +79,20 @@ func (q *Queries) GetUserBarePermissions(ctx context.Context, arg GetUserBarePer
 	return items, nil
 }
 
+const removeAllBarePermissionsForUser = `-- name: RemoveAllBarePermissionsForUser :exec
+delete from bare_permissions where user_id = $1 and workspace_id = $2
+`
+
+type RemoveAllBarePermissionsForUserParams struct {
+	UserID      uuid.UUID `json:"user_id"`
+	WorkspaceID uuid.UUID `json:"workspace_id"`
+}
+
+func (q *Queries) RemoveAllBarePermissionsForUser(ctx context.Context, arg RemoveAllBarePermissionsForUserParams) error {
+	_, err := q.db.Exec(ctx, removeAllBarePermissionsForUser, arg.UserID, arg.WorkspaceID)
+	return err
+}
+
 const removeBarePermissionFromUser = `-- name: RemoveBarePermissionFromUser :exec
 delete from bare_permissions where user_id = $1 and workspace_id = $2 and level = $3 and object_type = $4 and object_id = $5
 `
