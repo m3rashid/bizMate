@@ -7,6 +7,7 @@ import (
 	"bizMate/apis/dashboard"
 	"bizMate/apis/export"
 	"bizMate/apis/forms"
+	"bizMate/apis/notifications"
 	"bizMate/apis/payments"
 	"bizMate/apis/permissions"
 	"bizMate/i18n"
@@ -69,6 +70,7 @@ func main() {
 	app.Use(logger.New())
 
 	utils.InitLogsLocalPubSub()
+	notifications.StartEmailDigestWorker()
 
 	app.Get("/api", func(ctx *fiber.Ctx) error {
 		return ctx.SendString(i18n.ToLocalString(ctx, "Hello, World!"))
@@ -82,6 +84,7 @@ func main() {
 	activity.Setup("/api/:workspaceId/activity", app)
 	calendar.Setup("/api/:workspaceId/calendar", app)
 	dashboard.Setup("/api/:workspaceId/dashboard", app)
+	notifications.Setup("/api/:workspaceId/notifications", app)
 
 	log.Println("Server is running in "+utils.Env.ServerMode+" mode on port:", utils.Env.Port)
 	go func() {

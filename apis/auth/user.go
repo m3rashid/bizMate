@@ -361,3 +361,23 @@ func paginateWorkspaceUsers(ctx *fiber.Ctx) error {
 		),
 	)
 }
+
+// listWorkspaceMembers returns the distinct members of the workspace for
+// pickers. It needs only membership (the middleware), not user read access.
+func listWorkspaceMembers(ctx *fiber.Ctx) error {
+	_, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+
+	pgConn, err := utils.GetPostgresDB()
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+
+	members, err := repository.New(pgConn).ListWorkspaceMembers(ctx.Context(), workspaceId)
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+
+	return ctx.Status(fiber.StatusOK).JSON(
+		utils.SendResponse(members, i18n.ToLocalString(ctx, "Workspace members fetched successfully")),
+	)
+}

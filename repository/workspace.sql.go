@@ -164,6 +164,41 @@ func (q *Queries) IsUserWorkspaceMember(ctx context.Context, arg IsUserWorkspace
 	return exists, err
 }
 
+const listWorkspaceMembers = `-- name: ListWorkspaceMembers :many
+select distinct users.id, users.name
+from users
+	inner join users_workspaces_relation on users.id = users_workspaces_relation.user_id
+where users_workspaces_relation.workspace_id = $1
+	and users_workspaces_relation.deleted = false
+	and users.deleted = false
+order by users.name, users.id
+`
+
+type ListWorkspaceMembersRow struct {
+	ID   uuid.UUID `json:"id"`
+	Name string    `json:"name"`
+}
+
+func (q *Queries) ListWorkspaceMembers(ctx context.Context, workspaceID uuid.UUID) ([]ListWorkspaceMembersRow, error) {
+	rows, err := q.db.Query(ctx, listWorkspaceMembers, workspaceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListWorkspaceMembersRow
+	for rows.Next() {
+		var i ListWorkspaceMembersRow
+		if err := rows.Scan(&i.ID, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const removeAllUsersFromWorkspace = `-- name: RemoveAllUsersFromWorkspace :exec
 update users_workspaces_relation set deleted = true where workspace_id = $1
 `

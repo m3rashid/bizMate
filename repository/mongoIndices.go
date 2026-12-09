@@ -39,6 +39,24 @@ func CreateMongoCollectionIndices(ctx context.Context, db *mongo.Database) error
 		return err
 	}
 
+	_, err = db.Collection(FORM_VIEWS_COLLECTION_NAME).Indexes().CreateMany(ctx, []mongo.IndexModel{
+		{
+			// one view document per form and viewer: anonymous traffic cannot grow the collection
+			Keys:    bson.D{{Key: "form_id", Value: 1}, {Key: "viewer_key", Value: 1}},
+			Options: options.Index().SetName("form_viewer_unique").SetUnique(true),
+		},
+		{
+			// retention: shortcut fixed 180-day window, no per-workspace control yet.
+			// The lasting first view lives on forms.first_viewed_at, so expiring
+			// viewer documents never change the loop metric.
+			Keys:    bson.D{{Key: "last_viewed_at", Value: 1}},
+			Options: options.Index().SetName("form_view_ttl").SetExpireAfterSeconds(int32((180 * 24 * time.Hour).Seconds())),
+		},
+	})
+	if err != nil {
+		return err
+	}
+
 	// activity logs grow with every request (anonymous form submits included):
 	// Mongo's TTL index deletes rows older than the retention window.
 	// shortcut: fixed 90-day retention, no per-workspace control yet

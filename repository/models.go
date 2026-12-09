@@ -69,6 +69,31 @@ type Form struct {
 	SendResponseEmail       *bool              `json:"send_response_email"`
 	AllowAnonymousResponses *bool              `json:"allow_anonymous_responses"`
 	AllowMultipleResponses  *bool              `json:"allow_multiple_responses"`
+	FirstViewedAt           pgtype.Timestamptz `json:"first_viewed_at"`
+}
+
+type Notification struct {
+	ID          uuid.UUID          `json:"id"`
+	WorkspaceID uuid.UUID          `json:"workspace_id"`
+	UserID      uuid.UUID          `json:"user_id"`
+	Category    string             `json:"category"`
+	Title       string             `json:"title"`
+	Body        string             `json:"body"`
+	Link        string             `json:"link"`
+	EntityID    pgtype.UUID        `json:"entity_id"`
+	SubjectID   *string            `json:"subject_id"`
+	InApp       bool               `json:"in_app"`
+	ReadAt      pgtype.Timestamptz `json:"read_at"`
+	EmailedAt   pgtype.Timestamptz `json:"emailed_at"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+}
+
+type NotificationPreference struct {
+	UserID      uuid.UUID `json:"user_id"`
+	WorkspaceID uuid.UUID `json:"workspace_id"`
+	Category    string    `json:"category"`
+	InApp       bool      `json:"in_app"`
+	Email       bool      `json:"email"`
 }
 
 type Role struct {

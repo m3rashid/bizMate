@@ -16,4 +16,6 @@ export const queryKeys = {
 	workspaceDashboard: 'workspaceDashboard',
 	account: 'account',
 	accountSessions: 'accountSessions',
+	notifications: 'notifications',
+	notificationPreferences: 'notificationPreferences',
 } as const;

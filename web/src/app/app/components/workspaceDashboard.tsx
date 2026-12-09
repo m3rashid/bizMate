@@ -48,12 +48,28 @@ export function WorkspaceDashboard(props: { workspaceId: string }) {
 						<FunnelStep label={t('Responses')} value={data.data.activation.responses} />
 					</div>
 				</DataCard>
+
+				<DataCard title={t('Loop health')} description={t('How responses flow back to you')}>
+					<div className='flex items-center justify-between gap-4'>
+						<FunnelStep label={t('Viewed within 24h')} value={`${data.data.loop.viewRate}%`} />
+						<FunnelStep label={t('Time to first response')} value={formatDuration(data.data.loop.avgTimeToFirstResponseSeconds)} />
+						<FunnelStep label={t('Acted on')} value={`${data.data.loop.actedOnRate}%`} />
+					</div>
+				</DataCard>
 			</div>
 		</div>
 	);
 }
 
-function FunnelStep(props: { label: string; value: number }) {
+function formatDuration(seconds: number | null): string {
+	if (seconds === null) return '-';
+	if (seconds < 60) return `${seconds}s`;
+	const minutes = Math.floor(seconds / 60);
+	if (minutes < 60) return `${minutes}m`;
+	return `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
+}
+
+function FunnelStep(props: { label: string; value: number | string }) {
 	return (
 		<div className='flex flex-col items-center'>
 			<div className='text-2xl font-semibold'>{props.value}</div>

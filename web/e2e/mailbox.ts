@@ -10,12 +10,30 @@ type Mail = {
 	Body?: { html_part?: string; text_part?: string };
 };
 
-async function latestMailTo(email: string): Promise<Mail | undefined> {
+async function readMailbox(): Promise<Mail[]> {
 	// Plain fetch: LocalStack rejects the browser Origin header the API context sends.
 	const mailbox = await fetch(MAILBOX_URL);
-	if (!mailbox.ok) return undefined;
-	const messages = ((await mailbox.json()).messages ?? []) as Mail[];
+	if (!mailbox.ok) return [];
+	return ((await mailbox.json()).messages ?? []) as Mail[];
+}
+
+async function latestMailTo(email: string): Promise<Mail | undefined> {
+	const messages = await readMailbox();
 	return [...messages].reverse().find((message) => (message.Destination?.ToAddresses ?? []).includes(email));
+}
+
+// Finds any delivered email to `email` whose body matches `pattern`; unlike the
+// latest mail, parallel tests sending other mail to the same inbox cannot hide it.
+export async function mailBodyTo(email: string, pattern: RegExp): Promise<string | undefined> {
+	const messages = await readMailbox();
+	const mail = [...messages]
+		.reverse()
+		.find(
+			(message) =>
+				(message.Destination?.ToAddresses ?? []).includes(email) &&
+				pattern.test(message.Body?.html_part ?? message.Body?.text_part ?? '')
+		);
+	return mail ? (mail.Body?.html_part ?? mail.Body?.text_part) : undefined;
 }
 
 // Returns the first capture group of `pattern` from the newest email sent to

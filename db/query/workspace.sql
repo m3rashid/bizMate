@@ -37,6 +37,15 @@ select exists(
 	where user_id = $1 and workspace_id = $2 and deleted = false
 );
 
+-- name: ListWorkspaceMembers :many
+select distinct users.id, users.name
+from users
+	inner join users_workspaces_relation on users.id = users_workspaces_relation.user_id
+where users_workspaces_relation.workspace_id = $1
+	and users_workspaces_relation.deleted = false
+	and users.deleted = false
+order by users.name, users.id;
+
 -- name: UpdateWorkspace :one
 update workspaces set name = $2, color = $3, description = $4
 where id = $1 and deleted = false returning *;

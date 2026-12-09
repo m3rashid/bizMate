@@ -540,7 +540,25 @@ func removeMemberAndGrants(ctx context.Context, queries *repository.Queries, use
 	}); err != nil {
 		return err
 	}
-	return queries.RemoveAllBarePermissionsForUser(ctx, repository.RemoveAllBarePermissionsForUserParams{
+	if err := queries.RemoveAllBarePermissionsForUser(ctx, repository.RemoveAllBarePermissionsForUserParams{
+		UserID:      userId,
+		WorkspaceID: workspaceId,
+	}); err != nil {
+		return err
+	}
+	return purgeMemberNotificationData(ctx, queries, userId, workspaceId)
+}
+
+// purgeMemberNotificationData drops what a removed member would otherwise keep
+// receiving: notification rows and their per-workspace preferences.
+func purgeMemberNotificationData(ctx context.Context, queries *repository.Queries, userId, workspaceId uuid.UUID) error {
+	if err := queries.DeleteNotificationsForUserInWorkspace(ctx, repository.DeleteNotificationsForUserInWorkspaceParams{
+		UserID:      userId,
+		WorkspaceID: workspaceId,
+	}); err != nil {
+		return err
+	}
+	return queries.DeleteNotificationPreferencesForUserInWorkspace(ctx, repository.DeleteNotificationPreferencesForUserInWorkspaceParams{
 		UserID:      userId,
 		WorkspaceID: workspaceId,
 	})

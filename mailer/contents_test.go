@@ -53,3 +53,19 @@ func TestEmailsUseRecipientLanguage(t *testing.T) {
 		t.Fatal("email body was not localized")
 	}
 }
+
+func TestNotificationDigestBatchesAndEscapesItems(t *testing.T) {
+	email := NotificationDigestToUser("en", "alice@company.com", "Alice", "Acme", []NotificationDigestItem{
+		{Title: "New response to Contact us", Link: "https://app.example/app/ws/forms/f/responses"},
+		{Title: `<script>alert(1)</script>`, Link: `https://app.example/" onclick="alert(1)`},
+	})
+	if len(email.To) != 1 || email.To[0] != "alice@company.com" {
+		t.Fatalf("digest recipients = %v", email.To)
+	}
+	if !strings.Contains(email.BodyHtml, "You have 2 new notification(s)") {
+		t.Fatal("digest does not batch both notifications")
+	}
+	if strings.Contains(email.BodyHtml, "<script>") || strings.Contains(email.BodyHtml, `href="https://app.example/" onclick=`) {
+		t.Fatal("digest contains unescaped user-controlled HTML")
+	}
+}

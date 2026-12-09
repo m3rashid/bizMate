@@ -3,12 +3,23 @@ import { authFile, expect, test } from './fixtures';
 test.use({ storageState: authFile('owner') });
 
 test.describe('workspace dashboard', () => {
-	test('@core shows the summary cards and app links', async ({ page, fixtures }) => {
+	test('@core shows the summary cards and app links', async ({ page, fixtures, apiAs }) => {
 		await page.goto(`/app/${fixtures.workspace.id}`);
 
 		await expect(page.getByText('View your active/inactive forms')).toBeVisible();
 		await expect(page.getByText('Number of people in the workspace')).toBeVisible();
 		await expect(page.getByRole('heading', { name: 'Apps and Services' })).toBeVisible();
+
+		// loop health combines views, responses and triage
+		await expect(page.getByText('How responses flow back to you')).toBeVisible();
+		await expect(page.getByText('Viewed within 24h')).toBeVisible();
+		await expect(page.getByText('Time to first response')).toBeVisible();
+		await expect(page.getByText('Acted on')).toBeVisible();
+
+		// the public form page records a view (204, anonymous-friendly)
+		const owner = await apiAs('owner');
+		const viewed = await owner.post(`/api/${fixtures.workspace.id}/forms/${fixtures.sampleFormId}/viewed`);
+		expect(viewed.status()).toBe(204);
 
 		await page.getByRole('link', { name: /Manage all forms/ }).click();
 		await expect(page).toHaveURL(/\/forms\?page=1/);

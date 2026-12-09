@@ -1,5 +1,6 @@
 import { authFile, expect, test, uniqueSuffix } from './fixtures';
-import { createForm, deleteForm } from './formFactory';
+import { createForm, deleteForm, sampleFormBody } from './formFactory';
+import { mailBodyTo } from './mailbox';
 
 test.use({ storageState: authFile('owner') });
 
@@ -175,10 +176,47 @@ test.describe('form responses and analytics', () => {
 			await expect(page.getByRole('table')).toBeVisible();
 			await expect(page.getByText(`E2E Filled ${suffix}`)).toBeVisible();
 
+			// the response notifies the form owner in-app (email is queued for the digest)
+			const notifications = await (await owner.get(`/api/${fixtures.workspace.id}/notifications/all?limit=100`)).json();
+			expect(notifications.data.docs.some((n: { link: string }) => n.link.includes(formId))).toBe(true);
+
+			// the notification center lists it with the preferences card
+			await page.goto(`/app/${fixtures.workspace.id}/notifications`);
+			await expect(page.getByRole('heading', { name: 'Notifications', exact: true })).toBeVisible();
+			await expect(page.getByText(`New response to E2E Fill ${suffix}`).first()).toBeVisible();
+			await expect(page.getByText('Notification settings')).toBeVisible();
+
+			// the notification deep-links to the response that caused it
+			await page.getByRole('link', { name: `New response to E2E Fill ${suffix}` }).first().click();
+			await expect(page).toHaveURL(new RegExp(`/forms/${formId}/responses\\?response=`));
+			const deepLinked = page.getByRole('dialog');
+			await expect(deepLinked.getByRole('heading', { name: 'Response details' })).toBeVisible();
+			await expect(deepLinked.getByText(`E2E Filled ${suffix}`)).toBeVisible();
+			await deepLinked.getByRole('button', { name: 'Close' }).click();
+
 			// the toggler field makes the analytics page chart the response
 			await page.goto(`/app/${fixtures.workspace.id}/forms/${formId}/analytics`);
 			await expect(page.getByRole('heading', { name: /Form Analytics/ })).toBeVisible();
 			await expect(page.locator('canvas').first()).toBeVisible();
+
+			// the inbox detail shows the whole submission, takes notes, exports and deletes it
+			await page.goto(`/app/${fixtures.workspace.id}/forms/${formId}/responses`);
+			await page.getByRole('button', { name: 'View' }).first().click();
+			const detail = page.getByRole('dialog');
+			await expect(detail.getByRole('heading', { name: 'Response details' })).toBeVisible();
+			await expect(detail.getByText(`E2E Filled ${suffix}`)).toBeVisible();
+			await detail.getByLabel('Add note').fill('triaged by e2e');
+			await detail.getByRole('button', { name: 'Add note' }).click();
+			await expect(detail.getByText('triaged by e2e')).toBeVisible();
+
+			const downloadPromise = page.waitForEvent('download');
+			await detail.getByRole('button', { name: 'Export response' }).click();
+			const download = await downloadPromise;
+			expect(download.suggestedFilename()).toMatch(/\.csv$/);
+
+			await detail.getByRole('button', { name: 'Delete response' }).first().click();
+			await page.getByRole('dialog').last().getByRole('button', { name: 'Delete response' }).click();
+			await expect(page.getByText('No responses')).toBeVisible();
 		} finally {
 			await deleteForm(owner, fixtures.workspace.id, formId);
 		}
@@ -196,5 +234,73 @@ test.describe('form responses and analytics', () => {
 			if ((await page.getByText(/Showing\s*11/).count()) === 0) await next.click();
 			await expect(page.getByText(/Showing\s*11/)).toBeVisible({ timeout: 3_000 });
 		}).toPass({ timeout: 30_000 });
+	});
+});
+
+test.describe('response triage', () => {
+	test('@core triages a response: status, assignee and scheduling from a date answer', async ({ page, fixtures, apiAs }, testInfo) => {
+		const suffix = uniqueSuffix(testInfo);
+		const owner = await apiAs('owner');
+		const formId = await createForm(owner, fixtures.workspace.id, {
+			title: `E2E Triage ${suffix}`,
+			body: [...sampleFormBody, { id: 'e2e-date', name: 'dateInput', props: { name: 'dueDate', label: 'Due date' } }],
+		});
+
+		try {
+			const submit = await owner.post(`/api/${fixtures.workspace.id}/forms/response/${formId}/submit`, {
+				data: { response: { fullName: 'Triage Me', feedback: 'needs follow-up', subscribe: false, dueDate: '2026-12-20T10:00:00Z' } },
+			});
+			expect(submit.status()).toBe(201);
+			const responseId = (await submit.json()).data as string;
+
+			await page.goto(`/app/${fixtures.workspace.id}/forms/${formId}/responses`);
+			await page.getByRole('button', { name: 'View' }).first().click();
+			const detail = page.getByRole('dialog');
+			await expect(detail.getByRole('heading', { name: 'Response details' })).toBeVisible();
+
+			await detail.getByRole('button', { name: 'Reviewed' }).click();
+			await detail.getByRole('button', { name: /Assignee/ }).click();
+			await page.getByRole('option', { name: fixtures.users.owner.name, exact: true }).click();
+
+			// the date answer can be scheduled into the calendar
+			await detail.getByRole('button', { name: 'Schedule to calendar' }).click();
+			const scheduleModal = page.getByRole('dialog').last();
+			await scheduleModal.getByRole('button', { name: 'Save' }).click();
+			await expect(page.getByText('Calendar event created successfully')).toBeVisible();
+
+			await expect(async () => {
+				const saved = await (await owner.get(`/api/${fixtures.workspace.id}/forms/response/${formId}/${responseId}`)).json();
+				expect(saved.data.status).toBe('reviewed');
+				expect(saved.data.assignee_id).toBe(fixtures.users.owner.id);
+			}).toPass({ timeout: 15_000 });
+		} finally {
+			await deleteForm(owner, fixtures.workspace.id, formId);
+		}
+	});
+});
+
+test.describe('response notifications', () => {
+	test('@core emails the owner a digest when a form with response emails gets a response', async ({ fixtures, apiAs }, testInfo) => {
+		const suffix = uniqueSuffix(testInfo);
+		const owner = await apiAs('owner');
+		const formTitle = `E2E Notify ${suffix}`;
+		const formId = await createForm(owner, fixtures.workspace.id, { title: formTitle, sendResponseEmail: true });
+
+		try {
+			const submit = await owner.post(`/api/${fixtures.workspace.id}/forms/response/${formId}/submit`, {
+				data: { response: { fullName: 'Notify Me', feedback: 'email me', subscribe: false } },
+			});
+			expect(submit.status()).toBe(201);
+
+			// the digest worker batches queued notification emails every 30s
+			await expect
+				.poll(async () => mailBodyTo(fixtures.users.owner.email, new RegExp(formTitle)), {
+					timeout: 60_000,
+					message: 'no response digest email delivered to the owner',
+				})
+				.toBeTruthy();
+		} finally {
+			await deleteForm(owner, fixtures.workspace.id, formId);
+		}
 	});
 });

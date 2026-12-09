@@ -3,11 +3,24 @@
 import { queryKeys } from '../queryKeys';
 import { apiClient, getApiErrorMessage } from '@/api/config';
 import { getQueryClient } from '@/api/provider';
+import { WorkspaceMember } from './members';
 import { ApiResponse, Workspace, WorkspaceInvite } from '@/utils/types';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { RefObject } from 'react';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
+
+export type { WorkspaceMember } from './members';
+export { workspaceMemberOptions } from './members';
+
+// Member lookup for pickers: only requires workspace membership, unlike the
+// paginated users list which needs user-management permission.
+export function useGetWorkspaceMembersQuery(workspaceId: string) {
+	return useQuery({
+		queryKey: [queryKeys.users, workspaceId, 'members'],
+		queryFn: () => apiClient<ApiResponse<WorkspaceMember[]>>(`/auth/${workspaceId}/members`),
+	});
+}
 
 export function useGetWorkspaceListQuery() {
 	return useQuery({

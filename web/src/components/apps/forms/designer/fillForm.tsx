@@ -1,11 +1,12 @@
 'use client';
 
 import { FormView } from './singleFormView';
+import { apiClient } from '@/api/config';
 import { useGetSingleFormById, useSubmitFormResponseMutation } from '@/api/forms/client';
 import { PageLoader } from '@/components/lib/loaders';
 import FaceFrownIcon from '@heroicons/react/24/outline/FaceFrownIcon';
 import HandThumbUpIcon from '@heroicons/react/24/outline/HandThumbUpIcon';
-import { FormEvent, MouseEvent, useRef } from 'react';
+import { FormEvent, MouseEvent, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 
@@ -21,6 +22,16 @@ export const FormFillup = (props: FormFillupProps) => {
 
 	const { data: formRes, isLoading } = useGetSingleFormById(props.workspaceId, props.formId);
 	const { mutate, isSuccess: formResponseSubmitted } = useSubmitFormResponseMutation(props.workspaceId, props.formId, formRef);
+
+	// one view per page load, only once the form actually renders (the same
+	// checks as below); a failure never blocks the form
+	const canDisplayForm = !!formRes?.data && !!formRes.data.active && (props.loggedIn || !!formRes.data.allow_anonymous_responses);
+	const recordedView = useRef(false);
+	useEffect(() => {
+		if (recordedView.current || !canDisplayForm) return;
+		recordedView.current = true;
+		apiClient(`/${props.workspaceId}/forms/${props.formId}/viewed`, { method: 'POST' }).catch(() => {});
+	}, [canDisplayForm, props.workspaceId, props.formId]);
 
 	function handleSubmit(e: FormEvent<HTMLFormElement>) {
 		e.preventDefault();

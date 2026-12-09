@@ -1,15 +1,18 @@
 package forms
 
 import (
+	"bizMate/apis/notifications"
 	"bizMate/i18n"
 	"bizMate/repository"
 	"bizMate/utils"
 	"errors"
 	"strings"
+	"time"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"go.mongodb.org/mongo-driver/bson/primitive"
 	"go.mongodb.org/mongo-driver/mongo"
 )
 
@@ -167,6 +170,10 @@ func submitFormResponse(ctx *fiber.Ctx) error {
 	// live analytics: a fresh response must not be served from the cached analysis
 	go invalidateFormAnalyticsCache(form.ID)
 
+	// notify the owner in-app and queue the digest email; never blocks the save
+	responseID, _ := createResponseRes.InsertedID.(primitive.ObjectID)
+	notifications.NotifyFormResponse(ctx.Context(), queries, form, responseID.Hex())
+
 	go utils.LogInfo(
 		create_form_response,
 		userEmail,
@@ -289,26 +296,64 @@ func paginateFormResponses(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Incorrect Parameters"))
 	}
 
+	pgConn, err := utils.GetPostgresDB()
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	queries := repository.New(pgConn)
+	form, err := queries.GetFormById(ctx.Context(), repository.GetFormByIdParams{ID: formId, WorkspaceID: workspaceId})
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Unknown form"))
+		}
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+
+	filter := repository.FormResponsesFilter{FormID: form.ID, WorkspaceID: workspaceId}
+	if search := ctx.Query("search"); search != "" {
+		filter.Search = search
+		filter.SearchFields = formFieldNames(form.FormBody)
+	}
+	if filter.From, err = parseResponseFilterTime(ctx.Query("from"), false); err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid date, use RFC3339 or YYYY-MM-DD"))
+	}
+	if filter.To, err = parseResponseFilterTime(ctx.Query("to"), true); err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid date, use RFC3339 or YYYY-MM-DD"))
+	}
+	if status := ctx.Query("status"); status != "" {
+		if status != "new" && status != "reviewed" && status != "archived" {
+			return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid response status"))
+		}
+		filter.Status = &status
+	}
+	if assignee := ctx.Query("assignee"); assignee != "" {
+		if assignee == "unassigned" {
+			unassigned := ""
+			filter.AssigneeID = &unassigned
+		} else {
+			if _, err := uuid.Parse(assignee); err != nil {
+				return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid assignee"))
+			}
+			filter.AssigneeID = &assignee
+		}
+	}
+
 	mongoConn, err := utils.GetMongoDB()
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
 	formResponses, err := repository.PaginateFormResponses(ctx.Context(), mongoConn, repository.PaginateFormResponsesParams{
-		WorkspaceID: workspaceId,
-		FormID:      formId,
-		Limit:       int64(paginationRes.Limit),
-		Offset:      int64((paginationRes.CurrentPage - 1) * paginationRes.Limit),
+		Limit:  int64(paginationRes.Limit),
+		Offset: int64((paginationRes.CurrentPage - 1) * paginationRes.Limit),
+		Filter: filter,
 	})
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 	paginationRes.Docs = formResponses
 
-	formResponsesCount, err := repository.GetFormResponsesCount(ctx.Context(), mongoConn, repository.GetFormResponsesCountParams{
-		FormID:      formId,
-		WorkspaceID: workspaceId,
-	})
+	formResponsesCount, err := repository.CountFormResponses(ctx.Context(), mongoConn, filter)
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
@@ -318,5 +363,214 @@ func paginateFormResponses(ctx *fiber.Ctx) error {
 
 	return ctx.Status(fiber.StatusOK).JSON(
 		utils.SendResponse(paginationRes, i18n.ToLocalString(ctx, "Form responses fetched successfully")),
+	)
+}
+
+// formResponseRef resolves the ids and checks the form belongs to this
+// workspace, so every response route is tenant-scoped before touching Mongo.
+func formResponseRef(ctx *fiber.Ctx) (repository.FormResponseRefParams, error) {
+	formId, err := utils.StringToUuid(ctx.Params("formId"))
+	if err != nil {
+		return repository.FormResponseRefParams{}, fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid form id"))
+	}
+	responseId, err := utils.StringToObjectID(ctx.Params("responseId"))
+	if err != nil {
+		return repository.FormResponseRefParams{}, fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid response id"))
+	}
+	workspaceId, err := uuid.Parse(ctx.Params("workspaceId"))
+	if err != nil {
+		return repository.FormResponseRefParams{}, fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Unknown workspace"))
+	}
+
+	pgConn, err := utils.GetPostgresDB()
+	if err != nil {
+		return repository.FormResponseRefParams{}, fiber.NewError(fiber.StatusInternalServerError)
+	}
+	if _, err := repository.New(pgConn).GetFormById(ctx.Context(), repository.GetFormByIdParams{ID: formId, WorkspaceID: workspaceId}); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return repository.FormResponseRefParams{}, fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Unknown form"))
+		}
+		return repository.FormResponseRefParams{}, fiber.NewError(fiber.StatusInternalServerError)
+	}
+
+	return repository.FormResponseRefParams{ResponseID: responseId, FormID: formId, WorkspaceID: workspaceId}, nil
+}
+
+func getFormResponse(ctx *fiber.Ctx) error {
+	ref, err := formResponseRef(ctx)
+	if err != nil {
+		return err
+	}
+
+	mongoDb, err := utils.GetMongoDB()
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+
+	response, err := repository.GetFormResponseById(ctx.Context(), mongoDb, ref)
+	if err != nil {
+		if errors.Is(err, mongo.ErrNoDocuments) {
+			return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Unknown response"))
+		}
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+
+	return ctx.Status(fiber.StatusOK).JSON(
+		utils.SendResponse(response, i18n.ToLocalString(ctx, "Form response fetched successfully")),
+	)
+}
+
+func deleteFormResponse(ctx *fiber.Ctx) error {
+	ref, err := formResponseRef(ctx)
+	if err != nil {
+		return err
+	}
+
+	mongoDb, err := utils.GetMongoDB()
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+
+	deleted, err := repository.DeleteFormResponse(ctx.Context(), mongoDb, ref)
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	if !deleted {
+		return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Unknown response"))
+	}
+
+	// the analytics cache would otherwise serve the deleted answer for up to an hour
+	go invalidateFormAnalyticsCache(ref.FormID)
+
+	return ctx.Status(fiber.StatusOK).JSON(
+		utils.SendResponse(ref.ResponseID.Hex(), i18n.ToLocalString(ctx, "Form response deleted successfully")),
+	)
+}
+
+type addFormResponseNoteReqBody struct {
+	Note string `json:"note" validate:"required,min=1,max=2000"`
+}
+
+func addFormResponseNote(ctx *fiber.Ctx) error {
+	ref, err := formResponseRef(ctx)
+	if err != nil {
+		return err
+	}
+
+	userId, _ := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+	reqBody := addFormResponseNoteReqBody{}
+	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+	}
+
+	noteId, err := utils.GenerateUuidV7()
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	note := repository.FormResponseNote{
+		ID:          noteId.String(),
+		Body:        strings.TrimSpace(reqBody.Note),
+		CreatedByID: userId.String(),
+		CreatedAt:   time.Now(),
+	}
+
+	mongoDb, err := utils.GetMongoDB()
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	added, err := repository.AddFormResponseNote(ctx.Context(), mongoDb, ref, note)
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	if !added {
+		return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Unknown response"))
+	}
+
+	return ctx.Status(fiber.StatusOK).JSON(
+		utils.SendResponse(note, i18n.ToLocalString(ctx, "Note added successfully")),
+	)
+}
+
+func deleteFormResponseNote(ctx *fiber.Ctx) error {
+	ref, err := formResponseRef(ctx)
+	if err != nil {
+		return err
+	}
+
+	mongoDb, err := utils.GetMongoDB()
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	removed, err := repository.DeleteFormResponseNote(ctx.Context(), mongoDb, ref, ctx.Params("noteId"))
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	if !removed {
+		return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Unknown note"))
+	}
+
+	return ctx.Status(fiber.StatusOK).JSON(
+		utils.SendResponse(ctx.Params("noteId"), i18n.ToLocalString(ctx, "Note deleted successfully")),
+	)
+}
+
+type updateFormResponseReqBody struct {
+	Status     *string `json:"status" validate:"omitempty,oneof=new reviewed archived"`
+	AssigneeID *string `json:"assignee_id"`
+}
+
+func updateFormResponse(ctx *fiber.Ctx) error {
+	ref, err := formResponseRef(ctx)
+	if err != nil {
+		return err
+	}
+
+	reqBody := updateFormResponseReqBody{}
+	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+	}
+	if reqBody.Status == nil && reqBody.AssigneeID == nil {
+		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Nothing to update"))
+	}
+
+	pgConn, err := utils.GetPostgresDB()
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	queries := repository.New(pgConn)
+	if reqBody.AssigneeID != nil && *reqBody.AssigneeID != "" {
+		assigneeId, err := uuid.Parse(*reqBody.AssigneeID)
+		if err != nil {
+			return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid assignee"))
+		}
+		member, err := queries.IsUserWorkspaceMember(ctx.Context(), repository.IsUserWorkspaceMemberParams{
+			UserID:      assigneeId,
+			WorkspaceID: ref.WorkspaceID,
+		})
+		if err != nil {
+			return fiber.NewError(fiber.StatusInternalServerError)
+		}
+		if !member {
+			return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Assignee is not a member of this workspace"))
+		}
+	}
+
+	mongoDb, err := utils.GetMongoDB()
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	updated, err := repository.UpdateFormResponseMetadata(ctx.Context(), mongoDb, ref, repository.UpdateFormResponseMetadataParams{
+		Status:     reqBody.Status,
+		AssigneeID: reqBody.AssigneeID,
+	})
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	if !updated {
+		return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Unknown response"))
+	}
+
+	return ctx.Status(fiber.StatusOK).JSON(
+		utils.SendResponse(ref.ResponseID.Hex(), i18n.ToLocalString(ctx, "Form response updated successfully")),
 	)
 }
