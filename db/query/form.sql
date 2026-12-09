@@ -53,3 +53,6 @@ update forms set form_body = $3 where id = $1 and workspace_id = $2 and deleted 
 
 -- name: DeleteForm :exec
 update forms set deleted = true where id = $1 and workspace_id = $2;
+
+-- name: DeleteWorkspaceForms :exec
+update forms set deleted = true, active = false where workspace_id = $1 and deleted = false;

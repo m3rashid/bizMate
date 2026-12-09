@@ -76,6 +76,15 @@ func (q *Queries) DeleteForm(ctx context.Context, arg DeleteFormParams) error {
 	return err
 }
 
+const deleteWorkspaceForms = `-- name: DeleteWorkspaceForms :exec
+update forms set deleted = true, active = false where workspace_id = $1 and deleted = false
+`
+
+func (q *Queries) DeleteWorkspaceForms(ctx context.Context, workspaceID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteWorkspaceForms, workspaceID)
+	return err
+}
+
 const getFormById = `-- name: GetFormById :one
 select id, deleted, created_at, workspace_id, created_by_id, title, description, form_body, active, submit_text, cancel_text, send_response_email, allow_anonymous_responses, allow_multiple_responses from forms where id = $1 and workspace_id = $2 and deleted = false
 `

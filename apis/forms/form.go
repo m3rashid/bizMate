@@ -165,7 +165,7 @@ func getOneForm(ctx *fiber.Ctx) error {
 	}
 
 	// inactive forms are members-only; anonymous or cross-workspace visitors get a 404
-	if !*form.Active {
+	if form.Active == nil || !*form.Active {
 		userId, _ := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 		member := false
 		if userId != uuid.Nil {

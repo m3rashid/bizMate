@@ -382,6 +382,12 @@ func deleteWorkspace(ctx *fiber.Ctx) error {
 		go utils.LogError(delete_workspace, userEmail, workspaceId, repository.WorkspaceObjectType, repository.LogData{"error": err.Error()})
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
+	// public form routes do not check membership: close the workspace's forms
+	// so existing anonymous links stop serving and accepting responses
+	if err := txQueries.DeleteWorkspaceForms(ctx.Context(), workspaceId); err != nil {
+		go utils.LogError(delete_workspace, userEmail, workspaceId, repository.WorkspaceObjectType, repository.LogData{"error": err.Error()})
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
 	if err := tx.Commit(ctx.Context()); err != nil {
 		go utils.LogError(delete_workspace, userEmail, workspaceId, repository.WorkspaceObjectType, repository.LogData{"error": err.Error()})
 		return fiber.NewError(fiber.StatusInternalServerError)
