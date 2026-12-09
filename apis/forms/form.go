@@ -4,6 +4,7 @@ import (
 	"bizMate/i18n"
 	"bizMate/repository"
 	"bizMate/utils"
+	"encoding/json"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
@@ -33,6 +34,14 @@ func createNewForm(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Title")+i18n.ToLocalString(ctx, "is required"))
 	}
 	reqBody.Title = title
+
+	if validationErrors := repository.ValidateFormBodyMeta(i18n.LangFromCtx(ctx), reqBody.FormBody); len(validationErrors) > 0 {
+		jsonStr, err := json.Marshal(validationErrors)
+		if err != nil {
+			return fiber.NewError(fiber.StatusInternalServerError)
+		}
+		return fiber.NewError(fiber.StatusBadRequest, string(jsonStr))
+	}
 
 	id, err := utils.GenerateUuidV7()
 	if err != nil {

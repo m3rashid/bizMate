@@ -32,12 +32,11 @@ export async function createForm(api: APIRequestContext, workspaceId: string, op
 			send_response_email: false,
 			submit_text: 'Send response',
 			cancel_text: 'Clear form',
+			form_body: options.body ?? sampleFormBody,
 		},
 	});
 	expect(response.status(), `create form ${options.title}`).toBe(200);
-	const formId = (await response.json()).data as string;
-	await setFormBody(api, workspaceId, formId, options.body ?? sampleFormBody);
-	return formId;
+	return (await response.json()).data as string;
 }
 
 export async function setFormBody(api: APIRequestContext, workspaceId: string, formId: string, formBody: FormElement[]) {
