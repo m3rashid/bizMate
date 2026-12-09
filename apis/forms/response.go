@@ -116,6 +116,43 @@ func submitFormResponse(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, strings.Join(validationErrors, "; "))
 	}
 
+	answersHash := responseAnswersHash(reqBody.Responses)
+	responseScope := repository.GetAllFormResponsesParams{FormID: form.ID, WorkspaceID: form.WorkspaceID}
+
+	// a form that allows edits updates the responder's earlier answer instead
+	// of piling up a second response
+	if form.AllowResponseUpdate && userId != uuid.Nil {
+		existing, err := repository.FindLatestUserFormResponse(ctx.Context(), mongoDb, responseScope, userId)
+		if err == nil {
+			updated, err := repository.UpdateFormResponseAnswers(ctx.Context(), mongoDb, repository.FormResponseRefParams{
+				ResponseID: existing.ID, FormID: form.ID, WorkspaceID: form.WorkspaceID,
+			}, reqBody.Responses, answersHash)
+			if err != nil {
+				return fiber.NewError(fiber.StatusInternalServerError)
+			}
+			if !updated {
+				return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Unknown response"))
+			}
+			clearDraft(ctx, form, reqBody.DraftToken)
+			go invalidateFormAnalyticsCache(form.ID)
+			return ctx.Status(fiber.StatusOK).JSON(
+				utils.SendResponse(existing.ID.Hex(), i18n.ToLocalString(ctx, "Response updated successfully")),
+			)
+		}
+		if !errors.Is(err, mongo.ErrNoDocuments) {
+			return fiber.NewError(fiber.StatusInternalServerError)
+		}
+	}
+
+	// flag an answer set that was already submitted, but keep the response
+	var duplicateOf *string
+	if existing, err := repository.FindFormResponseByAnswersHash(ctx.Context(), mongoDb, responseScope, answersHash); err == nil {
+		duplicate := existing.ID.Hex()
+		duplicateOf = &duplicate
+	} else if !errors.Is(err, mongo.ErrNoDocuments) {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+
 	// Keep the count check for historical responses; the unique MongoDB key closes the race.
 	var singleResponseUserID *string
 	if !*form.AllowMultipleResponses && userId != uuid.Nil {
@@ -149,6 +186,8 @@ func submitFormResponse(ctx *fiber.Ctx) error {
 		DeviceIp:             &deviceIp,
 		SingleResponseUserID: singleResponseUserID,
 		SingleResponseEmail:  singleResponseEmail,
+		AnswersHash:          answersHash,
+		DuplicateOf:          duplicateOf,
 		Response:             reqBody.Responses,
 	}
 
@@ -166,6 +205,8 @@ func submitFormResponse(ctx *fiber.Ctx) error {
 		)
 		return fiber.NewError(fiber.StatusInternalServerError, i18n.ToLocalString(ctx, "Could not save response"))
 	}
+
+	clearDraft(ctx, form, reqBody.DraftToken)
 
 	// The form can be deleted while this response is being saved: deleteFormById
 	// hides the form before purging responses, so the purge can miss an insert

@@ -573,6 +573,86 @@ test.describe('validation and abuse control', () => {
 	});
 });
 
+test.describe('response management', () => {
+	test('@core resumes a saved draft after a reload and clears it on submit', async ({ page, fixtures, apiAs }, testInfo) => {
+		const suffix = uniqueSuffix(testInfo);
+		const owner = await apiAs('owner');
+		const formId = await createForm(owner, fixtures.workspace.id, { title: `E2E Draft ${suffix}` });
+
+		try {
+			await page.goto(`/app/${fixtures.workspace.id}/forms/${formId}`);
+			await page.getByLabel('Full name').fill(`Draft ${suffix}`);
+			await expect(page.getByText('Draft saved - you can resume later on this device')).toBeVisible({ timeout: 15_000 });
+
+			// an interruption (reload) restores the answers
+			await page.reload();
+			await expect(page.getByLabel('Full name')).toHaveValue(`Draft ${suffix}`);
+
+			// submitting clears the draft, so the next visit starts empty
+			await page.getByRole('button', { name: 'Send response' }).click();
+			await expect(page.getByText('Your response was recorded')).toBeVisible();
+			await page.reload();
+			await expect(page.getByLabel('Full name')).toHaveValue('');
+		} finally {
+			await deleteForm(owner, fixtures.workspace.id, formId);
+		}
+	});
+
+	test('@core reopens and updates the earlier response when the form allows edits', async ({ page, fixtures, apiAs }, testInfo) => {
+		const suffix = uniqueSuffix(testInfo);
+		const owner = await apiAs('owner');
+		const formId = await createForm(owner, fixtures.workspace.id, {
+			title: `E2E Edit ${suffix}`,
+			allowResponseUpdate: true,
+			body: [{ id: 'e2e-name', name: 'input', props: { name: 'fullName', label: 'Full name' } }],
+		});
+
+		try {
+			const first = await owner.post(`/api/${fixtures.workspace.id}/forms/response/${formId}/submit`, {
+				data: { response: { fullName: 'first answer' } },
+			});
+			expect(first.status()).toBe(201);
+
+			await page.goto(`/app/${fixtures.workspace.id}/forms/${formId}`);
+			await expect(page.getByText('You are editing your earlier response')).toBeVisible();
+			await expect(page.getByLabel('Full name')).toHaveValue('first answer');
+
+			await page.getByLabel('Full name').fill('second answer');
+			await page.getByRole('button', { name: 'Update response' }).click();
+			await expect(page.getByText('Your response was recorded')).toBeVisible();
+
+			const responses = await (await owner.get(`/api/${fixtures.workspace.id}/forms/response/${formId}/all`)).json();
+			expect(responses.data.docs).toHaveLength(1);
+			expect(responses.data.docs[0].response.fullName).toBe('second answer');
+		} finally {
+			await deleteForm(owner, fixtures.workspace.id, formId);
+		}
+	});
+
+	test('@core flags a repeated answer set as a duplicate', async ({ fixtures, apiAs }, testInfo) => {
+		const suffix = uniqueSuffix(testInfo);
+		const owner = await apiAs('owner');
+		const formId = await createForm(owner, fixtures.workspace.id, {
+			title: `E2E Dupe ${suffix}`,
+			body: [{ id: 'e2e-name', name: 'input', props: { name: 'fullName', label: 'Full name' } }],
+		});
+
+		try {
+			const submit = () =>
+				owner.post(`/api/${fixtures.workspace.id}/forms/response/${formId}/submit`, { data: { response: { fullName: 'same answer' } } });
+			expect((await submit()).status()).toBe(201);
+			expect((await submit()).status()).toBe(201);
+
+			const responses = await (await owner.get(`/api/${fixtures.workspace.id}/forms/response/${formId}/all`)).json();
+			expect(responses.data.docs).toHaveLength(2);
+			// newest first: it points at the response it repeats
+			expect(responses.data.docs[0].duplicate_of).toBe(responses.data.docs[1].id);
+		} finally {
+			await deleteForm(owner, fixtures.workspace.id, formId);
+		}
+	});
+});
+
 test.describe('response triage', () => {
 	test('@core triages a response: status, assignee and scheduling from a date answer', async ({ page, fixtures, apiAs }, testInfo) => {
 		const suffix = uniqueSuffix(testInfo);

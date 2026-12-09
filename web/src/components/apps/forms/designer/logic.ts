@@ -87,6 +87,14 @@ export function previousPageIndex(pages: FormPage[], current: number): number {
 	return 0;
 }
 
+export function prefillProps(element: FormElementType, initial: unknown): Record<string, unknown> {
+	if (initial === undefined || initial === null || initial === '') return {};
+	if (element.name === 'dateInput') return { defaultValue: new Date(initial as string) };
+	if (element.name === 'singleSelectInput' || element.name === 'multiSelectInput') return { default: initial };
+	if (element.name === 'togglerInput') return { defaultChecked: !!initial };
+	return { defaultValue: initial };
+}
+
 // readAnswers normalizes the form's raw FormData into comparable answers.
 export function readAnswers(form: HTMLFormElement, formBody: FormElementType[]): FormAnswers {
 	const answers = Object.fromEntries(new FormData(form).entries()) as FormAnswers;

@@ -77,6 +77,7 @@ type Form struct {
 	MaxResponses            int32              `json:"max_responses"`
 	ClosesAt                pgtype.Timestamptz `json:"closes_at"`
 	OneResponsePerEmail     bool               `json:"one_response_per_email"`
+	AllowResponseUpdate     bool               `json:"allow_response_update"`
 }
 
 type Notification struct {

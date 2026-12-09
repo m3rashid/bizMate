@@ -336,5 +336,14 @@
   "field \"{{.Name}}\" allows at most {{.Max}} selections": "field \"{{.Name}}\" allows at most {{.Max}} selections",
   "MaxResponses": "Maximum responses",
   "ClosesAt": "Closes at",
-  "OneResponsePerEmail": "One response per email"
+  "OneResponsePerEmail": "One response per email",
+  "Invalid draft token": "Invalid draft token",
+  "Invalid draft": "Invalid draft",
+  "Draft is too large": "Draft is too large",
+  "Draft saved successfully": "Draft saved successfully",
+  "Draft fetched successfully": "Draft fetched successfully",
+  "Draft deleted successfully": "Draft deleted successfully",
+  "Response fetched successfully": "Response fetched successfully",
+  "Response updated successfully": "Response updated successfully",
+  "AllowResponseUpdate": "Allow responders to update their response"
 }

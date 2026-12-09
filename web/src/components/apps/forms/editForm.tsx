@@ -82,6 +82,14 @@ function AddEditForm(props: AddEditFormProps) {
 				{ defaultChecked: props.form?.one_response_per_email },
 			],
 			[
+				'allow_response_update',
+				props.form?.allow_response_update ? 'on' : 'off',
+				t('Allow responders to update their response'),
+				'togglerInput',
+				false,
+				{ defaultChecked: props.form?.allow_response_update },
+			],
+			[
 				'allow_anonymous_responses',
 				props.form?.allow_anonymous_responses ? 'on' : 'off',
 				t('Does the user need to be logged in to fill this form?'),
@@ -132,6 +140,7 @@ function AddEditForm(props: AddEditFormProps) {
 			max_responses: Number(formData.max_responses || 0),
 			closes_at: formData.closes_at ? new Date(formData.closes_at).toISOString() : null,
 			one_response_per_email: handleStringBoolean(formData.one_response_per_email),
+			allow_response_update: handleStringBoolean(formData.allow_response_update),
 			allow_anonymous_responses: handleStringBoolean(formData.allow_anonymous_responses),
 			allow_multiple_responses: handleStringBoolean(formData.allow_multiple_responses),
 			active: handleStringBoolean(formData.active),

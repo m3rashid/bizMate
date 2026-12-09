@@ -23,6 +23,7 @@ export type CreateFormOptions = {
 	redirectUrl?: string;
 	maxResponses?: number;
 	oneResponsePerEmail?: boolean;
+	allowResponseUpdate?: boolean;
 };
 
 // Creates a form through the API and gives it a body. Specs then drive the
@@ -46,6 +47,7 @@ export async function createForm(api: APIRequestContext, workspaceId: string, op
 			...(options.redirectUrl ? { redirect_url: options.redirectUrl } : {}),
 			...(options.maxResponses !== undefined ? { max_responses: options.maxResponses } : {}),
 			...(options.oneResponsePerEmail ? { one_response_per_email: options.oneResponsePerEmail } : {}),
+			...(options.allowResponseUpdate ? { allow_response_update: options.allowResponseUpdate } : {}),
 		},
 	});
 	expect(response.status(), `create form ${options.title}`).toBe(200);

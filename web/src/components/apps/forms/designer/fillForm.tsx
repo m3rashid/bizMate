@@ -1,13 +1,21 @@
 'use client';
 
 import { FormView } from './singleFormView';
-import { isElementRequired, isElementVisible } from './logic';
+import { FormAnswers, isElementRequired, isElementVisible } from './logic';
 import { apiClient } from '@/api/config';
-import { uploadFormFile, useGetSingleFormById, useSubmitFormResponseMutation } from '@/api/forms/client';
+import {
+	deleteFormDraft,
+	saveFormDraft,
+	uploadFormFile,
+	useGetFormDraftQuery,
+	useGetMyFormResponseQuery,
+	useGetSingleFormById,
+	useSubmitFormResponseMutation,
+} from '@/api/forms/client';
 import { PageLoader } from '@/components/lib/loaders';
 import FaceFrownIcon from '@heroicons/react/24/outline/FaceFrownIcon';
 import HandThumbUpIcon from '@heroicons/react/24/outline/HandThumbUpIcon';
-import { FormEvent, MouseEvent, useEffect, useRef } from 'react';
+import { FormEvent, MouseEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 
@@ -17,21 +25,74 @@ type FormFillupProps = {
 	loggedIn: boolean;
 };
 
+// a stable per-form key lets an anonymous responder resume on this browser
+function getDraftToken(formId: string): string {
+	const key = `bizmate-form-draft-${formId}`;
+	let token = window.localStorage.getItem(key);
+	if (!token) {
+		token = crypto.randomUUID();
+		window.localStorage.setItem(key, token);
+	}
+	return token;
+}
+
 export const FormFillup = (props: FormFillupProps) => {
 	const { t } = useTranslation();
 	const formRef = useRef<HTMLFormElement>(null);
+	const [draftToken, setDraftToken] = useState('');
+	const [draftSaved, setDraftSaved] = useState(false);
+	const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
 	const { data: formRes, isLoading } = useGetSingleFormById(props.workspaceId, props.formId);
 	const { mutate, isSuccess: formResponseSubmitted } = useSubmitFormResponseMutation(props.workspaceId, props.formId, formRef);
 
+	useEffect(() => {
+		setDraftToken(getDraftToken(props.formId));
+	}, [props.formId]);
+
+	const { data: draftRes, isPending: draftPending } = useGetFormDraftQuery(props.workspaceId, props.formId, draftToken);
+	const { data: mineRes, isPending: minePending } = useGetMyFormResponseQuery(props.workspaceId, props.formId);
+
 	const form = formRes?.data;
 	const primaryColor = form?.primary_color && /^#[0-9a-fA-F]{3,8}$/.test(form.primary_color) ? form.primary_color : undefined;
 	const redirectUrl = form?.redirect_url && /^https?:\/\//i.test(form.redirect_url) ? form.redirect_url : undefined;
+	const earlierResponse = mineRes?.data;
+	const initialAnswers = useMemo<FormAnswers | undefined>(() => {
+		if (earlierResponse?.response) return earlierResponse.response as FormAnswers;
+		return draftRes?.data ?? undefined;
+	}, [draftRes, earlierResponse]);
 
 	// a form can hand the responder to its own page after a successful submit
 	useEffect(() => {
 		if (formResponseSubmitted && redirectUrl) window.location.replace(redirectUrl);
 	}, [formResponseSubmitted, redirectUrl]);
+
+	// the submitted draft is no longer needed
+	useEffect(() => {
+		if (!formResponseSubmitted || !draftToken) return;
+		void deleteFormDraft(props.workspaceId, props.formId, draftToken).catch(() => {});
+	}, [formResponseSubmitted, draftToken, props.workspaceId, props.formId]);
+
+	useEffect(() => () => {
+		if (saveTimer.current) clearTimeout(saveTimer.current);
+	}, []);
+
+	const handleAnswersChange = useCallback(
+		(answers: FormAnswers) => {
+			if (!draftToken) return;
+			const hasValue = Object.values(answers).some(
+				(value) => value !== '' && value !== undefined && value !== null && !(Array.isArray(value) && value.length === 0)
+			);
+			if (!hasValue) return;
+			if (saveTimer.current) clearTimeout(saveTimer.current);
+			saveTimer.current = setTimeout(() => {
+				saveFormDraft(props.workspaceId, props.formId, draftToken, answers)
+					.then(() => setDraftSaved(true))
+					.catch(() => {});
+			}, 1000);
+		},
+		[draftToken, props.workspaceId, props.formId]
+	);
 
 	// one view per page load, only once the form actually renders (the same
 	// checks as below); a failure never blocks the form
@@ -102,7 +163,8 @@ export const FormFillup = (props: FormFillupProps) => {
 					return;
 				}
 			}
-			mutate({ response: formData });
+			delete formData._hp;
+			mutate({ response: formData, draft_token: draftToken });
 		} catch (err: any) {
 			toast.error(err.message || t('Unable to submit response, please try again'));
 		}
@@ -113,7 +175,7 @@ export const FormFillup = (props: FormFillupProps) => {
 		formRef.current?.reset();
 	}
 
-	if (isLoading) return <PageLoader />;
+	if (isLoading || (draftToken && (draftPending || minePending))) return <PageLoader />;
 
 	if (!formRes || !formRes.data.active || (!props.loggedIn && !formRes.data.allow_anonymous_responses)) {
 		return (
@@ -144,16 +206,21 @@ export const FormFillup = (props: FormFillupProps) => {
 			)}
 		</div>
 	) : (
-		<div className='flex w-full flex-col items-center gap-4'>
+		<div className='flex w-full flex-col items-center gap-2'>
 			{form?.logo_url ? (
 				// eslint-disable-next-line @next/next/no-img-element
 				<img src={form.logo_url} alt={form.title} className='max-h-16 max-w-[650px] object-contain' />
 			) : null}
+			{earlierResponse ? <p className='text-sm text-gray-500'>{t('You are editing your earlier response')}</p> : null}
+			{draftSaved && !earlierResponse ? <p className='text-xs text-gray-500'>{t('Draft saved - you can resume later on this device')}</p> : null}
 			<FormView
 				formRef={formRef}
 				type='fill'
 				form={form!}
 				primaryColor={primaryColor}
+				initialAnswers={initialAnswers}
+				onAnswersChange={handleAnswersChange}
+				editingResponse={!!earlierResponse}
 				onSubmitClick={handleSubmit}
 				onCancelClick={handleCancel}
 			/>

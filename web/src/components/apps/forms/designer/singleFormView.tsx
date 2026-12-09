@@ -6,11 +6,14 @@ import { Button } from '@/components/lib/button';
 import { Form } from '@/utils/types';
 import { FormEvent, MouseEvent, RefObject, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FormAnswers, groupIntoPages, isElementRequired, isElementVisible, nextPageIndex, previousPageIndex, readAnswers } from './logic';
+import { FormAnswers, groupIntoPages, isElementRequired, isElementVisible, nextPageIndex, previousPageIndex, prefillProps, readAnswers } from './logic';
 
 export type FormViewProps = {
 	form?: Form;
 	primaryColor?: string;
+	initialAnswers?: FormAnswers;
+	onAnswersChange?: (answers: FormAnswers) => void;
+	editingResponse?: boolean;
 } & (
 	| { type: 'preview' }
 	| {
@@ -49,6 +52,11 @@ export function FormView(props: FormViewProps) {
 		};
 	}, [formBody, formRef]);
 
+	useEffect(() => {
+		if (props.onAnswersChange) props.onAnswersChange(answers);
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [answers]);
+
 	if (!props.form) return null;
 
 	const pages = groupIntoPages(formBody, answers);
@@ -78,6 +86,7 @@ export function FormView(props: FormViewProps) {
 						...element,
 						props: {
 							...element.props,
+							...prefillProps(element, props.initialAnswers?.[element.props?.name as string]),
 							// native validation must never block on a hidden page or field
 							required: element.props?.required ? isElementRequired(element, answers) && onCurrentPage : undefined,
 						},
@@ -150,7 +159,7 @@ export function FormView(props: FormViewProps) {
 					<Button
 						type='submit'
 						variant='primary'
-						label={props.form.submit_text}
+						label={props.editingResponse ? t('Update response') : props.form.submit_text}
 						style={props.primaryColor ? { backgroundColor: props.primaryColor } : undefined}
 						{...(props.type === 'preview' ? { disabled: true } : {})}
 					/>

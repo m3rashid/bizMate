@@ -706,5 +706,10 @@
   "Copy embed code": "Copy embed code",
   "Maximum responses (0 = unlimited)": "Maximum responses (0 = unlimited)",
   "Closes at": "Closes at",
-  "One response per email": "One response per email"
+  "One response per email": "One response per email",
+  "Allow responders to update their response": "Allow responders to update their response",
+  "Update response": "Update response",
+  "You are editing your earlier response": "You are editing your earlier response",
+  "Draft saved - you can resume later on this device": "Draft saved - you can resume later on this device",
+  "Duplicate of": "Duplicate of"
 }

@@ -80,6 +80,7 @@ func createNewForm(ctx *fiber.Ctx) error {
 		MaxResponses:            reqBody.MaxResponses,
 		ClosesAt:                closesAt,
 		OneResponsePerEmail:     reqBody.OneResponsePerEmail,
+		AllowResponseUpdate:     reqBody.AllowResponseUpdate,
 	}); err != nil {
 		go utils.LogError(
 			create_form,
@@ -251,6 +252,7 @@ func updateFormById(ctx *fiber.Ctx) error {
 		MaxResponses:            reqBody.MaxResponses,
 		ClosesAt:                closesAt,
 		OneResponsePerEmail:     reqBody.OneResponsePerEmail,
+		AllowResponseUpdate:     reqBody.AllowResponseUpdate,
 	}); err != nil {
 		go utils.LogError(
 			update_form,
@@ -348,6 +350,20 @@ func deleteFormById(ctx *fiber.Ctx) error {
 			workspaceId,
 			repository.FormObjectType,
 			repository.LogData{"error": "cascade delete of files failed: " + err.Error(), "formId": formId.String()},
+		)
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+
+	if err := repository.DeleteFormDraftsByFormId(ctx.Context(), mongoDb, repository.GetAllFormResponsesParams{
+		FormID:      formId,
+		WorkspaceID: workspaceId,
+	}); err != nil {
+		go utils.LogError(
+			delete_form,
+			userEmail,
+			workspaceId,
+			repository.FormObjectType,
+			repository.LogData{"error": "cascade delete of drafts failed: " + err.Error(), "formId": formId.String()},
 		)
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}

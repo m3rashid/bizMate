@@ -98,6 +98,32 @@ func Setup(initialRoute string, app *fiber.App) {
 		getFormResponseCount,
 	)
 
+	// drafts and the responder's own response are registered before the
+	// :responseId routes so their literal segments win
+	app.Get(
+		initialRoute+"/response/:formId/draft",
+		utils.CheckAuthMiddlewareButAllowUnauthorized,
+		getFormDraft,
+	)
+
+	app.Post(
+		initialRoute+"/response/:formId/draft",
+		utils.CheckAuthMiddlewareButAllowUnauthorized,
+		saveFormDraft,
+	)
+
+	app.Post(
+		initialRoute+"/response/:formId/draft/delete",
+		utils.CheckAuthMiddlewareButAllowUnauthorized,
+		deleteFormDraft,
+	)
+
+	app.Get(
+		initialRoute+"/response/:formId/mine",
+		utils.CheckAuthMiddlewareButAllowUnauthorized,
+		getMyFormResponse,
+	)
+
 	app.Get(
 		initialRoute+"/response/:formId/all",
 		utils.CheckAuthMiddlewareWithWorkspace,

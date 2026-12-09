@@ -87,6 +87,7 @@ export type Form = BaseModel &
 		max_responses: number;
 		closes_at: string | null;
 		one_response_per_email: boolean;
+		allow_response_update: boolean;
 	};
 
 export type FormResponseNote = {
@@ -105,6 +106,7 @@ export type FormResponse = BaseModel &
 		status?: string;
 		assignee_id?: string | null;
 		notes?: FormResponseNote[];
+		duplicate_of?: string;
 	};
 
 export type WorkspaceInvite = {

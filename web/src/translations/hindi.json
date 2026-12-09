@@ -706,5 +706,10 @@
   "Copy embed code": "एम्बेड कोड कॉपी करें",
   "Maximum responses (0 = unlimited)": "अधिकतम उत्तर (0 = असीमित)",
   "Closes at": "बंद होने की तिथि",
-  "One response per email": "प्रति ईमेल एक उत्तर"
+  "One response per email": "प्रति ईमेल एक उत्तर",
+  "Allow responders to update their response": "उत्तरदाताओं को अपना उत्तर अपडेट करने दें",
+  "Update response": "उत्तर अपडेट करें",
+  "You are editing your earlier response": "आप अपना पिछला उत्तर संपादित कर रहे हैं",
+  "Draft saved - you can resume later on this device": "ड्राफ़्ट सहेजा गया - आप बाद में इस डिवाइस पर जारी रख सकते हैं",
+  "Duplicate of": "इसका डुप्लिकेट"
 }

@@ -32,8 +32,9 @@ insert into forms (
 	redirect_url,
 	max_responses,
 	closes_at,
-	one_response_per_email
-) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
+	one_response_per_email,
+	allow_response_update
+) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)
 `
 
 type CreateFormParams struct {
@@ -56,6 +57,7 @@ type CreateFormParams struct {
 	MaxResponses            int32              `json:"max_responses"`
 	ClosesAt                pgtype.Timestamptz `json:"closes_at"`
 	OneResponsePerEmail     bool               `json:"one_response_per_email"`
+	AllowResponseUpdate     bool               `json:"allow_response_update"`
 }
 
 func (q *Queries) CreateForm(ctx context.Context, arg CreateFormParams) error {
@@ -79,6 +81,7 @@ func (q *Queries) CreateForm(ctx context.Context, arg CreateFormParams) error {
 		arg.MaxResponses,
 		arg.ClosesAt,
 		arg.OneResponsePerEmail,
+		arg.AllowResponseUpdate,
 	)
 	return err
 }
@@ -107,7 +110,7 @@ func (q *Queries) DeleteWorkspaceForms(ctx context.Context, workspaceID uuid.UUI
 }
 
 const getFormById = `-- name: GetFormById :one
-select id, deleted, created_at, workspace_id, created_by_id, title, description, form_body, active, submit_text, cancel_text, send_response_email, allow_anonymous_responses, allow_multiple_responses, first_viewed_at, logo_url, primary_color, thank_you_message, redirect_url, max_responses, closes_at, one_response_per_email from forms where id = $1 and workspace_id = $2 and deleted = false
+select id, deleted, created_at, workspace_id, created_by_id, title, description, form_body, active, submit_text, cancel_text, send_response_email, allow_anonymous_responses, allow_multiple_responses, first_viewed_at, logo_url, primary_color, thank_you_message, redirect_url, max_responses, closes_at, one_response_per_email, allow_response_update from forms where id = $1 and workspace_id = $2 and deleted = false
 `
 
 type GetFormByIdParams struct {
@@ -141,6 +144,7 @@ func (q *Queries) GetFormById(ctx context.Context, arg GetFormByIdParams) (Form,
 		&i.MaxResponses,
 		&i.ClosesAt,
 		&i.OneResponsePerEmail,
+		&i.AllowResponseUpdate,
 	)
 	return i, err
 }
@@ -176,7 +180,8 @@ select
 	redirect_url,
 	max_responses,
 	closes_at,
-	one_response_per_email
+	one_response_per_email,
+	allow_response_update
 from forms where workspace_id = $1 and deleted = false order by id desc limit $2 offset $3
 `
 
@@ -206,6 +211,7 @@ type PaginateFormsRow struct {
 	MaxResponses            int32              `json:"max_responses"`
 	ClosesAt                pgtype.Timestamptz `json:"closes_at"`
 	OneResponsePerEmail     bool               `json:"one_response_per_email"`
+	AllowResponseUpdate     bool               `json:"allow_response_update"`
 }
 
 func (q *Queries) PaginateForms(ctx context.Context, arg PaginateFormsParams) ([]PaginateFormsRow, error) {
@@ -237,6 +243,7 @@ func (q *Queries) PaginateForms(ctx context.Context, arg PaginateFormsParams) ([
 			&i.MaxResponses,
 			&i.ClosesAt,
 			&i.OneResponsePerEmail,
+			&i.AllowResponseUpdate,
 		); err != nil {
 			return nil, err
 		}
@@ -279,7 +286,8 @@ update forms set
 	redirect_url = $14,
 	max_responses = $15,
 	closes_at = $16,
-	one_response_per_email = $17
+	one_response_per_email = $17,
+	allow_response_update = $18
 where id = $1 and workspace_id = $2 and deleted = false
 `
 
@@ -301,6 +309,7 @@ type UpdateFormParams struct {
 	MaxResponses            int32              `json:"max_responses"`
 	ClosesAt                pgtype.Timestamptz `json:"closes_at"`
 	OneResponsePerEmail     bool               `json:"one_response_per_email"`
+	AllowResponseUpdate     bool               `json:"allow_response_update"`
 }
 
 func (q *Queries) UpdateForm(ctx context.Context, arg UpdateFormParams) error {
@@ -322,6 +331,7 @@ func (q *Queries) UpdateForm(ctx context.Context, arg UpdateFormParams) error {
 		arg.MaxResponses,
 		arg.ClosesAt,
 		arg.OneResponsePerEmail,
+		arg.AllowResponseUpdate,
 	)
 	return err
 }

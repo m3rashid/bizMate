@@ -18,8 +18,9 @@ insert into forms (
 	redirect_url,
 	max_responses,
 	closes_at,
-	one_response_per_email
-) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19);
+	one_response_per_email,
+	allow_response_update
+) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20);
 
 -- name: GetFormById :one
 select * from forms where id = $1 and workspace_id = $2 and deleted = false;
@@ -44,7 +45,8 @@ select
 	redirect_url,
 	max_responses,
 	closes_at,
-	one_response_per_email
+	one_response_per_email,
+	allow_response_update
 from forms where workspace_id = $1 and deleted = false order by id desc limit $2 offset $3;
 
 -- name: GetFormsCount :one
@@ -66,7 +68,8 @@ update forms set
 	redirect_url = $14,
 	max_responses = $15,
 	closes_at = $16,
-	one_response_per_email = $17
+	one_response_per_email = $17,
+	allow_response_update = $18
 where id = $1 and workspace_id = $2 and deleted = false;
 
 -- name: UpdateFormBody :exec

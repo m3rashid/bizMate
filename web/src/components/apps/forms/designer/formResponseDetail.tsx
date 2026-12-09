@@ -153,6 +153,12 @@ export function FormResponseDetail(props: FormResponseDetailProps) {
 										<dt className='text-disabled'>{t('Device IP')}</dt>
 										<dd>{response.device_ip || '-'}</dd>
 									</div>
+									{response.duplicate_of ? (
+										<div>
+											<dt className='text-disabled'>{t('Duplicate of')}</dt>
+											<dd className='break-all'>{response.duplicate_of}</dd>
+										</div>
+									) : null}
 								</dl>
 
 								<div className='mt-2 flex flex-wrap items-center gap-2'>

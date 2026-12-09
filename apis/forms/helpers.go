@@ -2,6 +2,9 @@ package forms
 
 import (
 	"bizMate/repository"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"net/mail"
 	"strings"
 	"time"
@@ -37,6 +40,17 @@ func formFieldNames(formBody repository.FormBody) []string {
 	}
 	walk(formBody)
 	return names
+}
+
+// responseAnswersHash fingerprints one answer set: encoding/json sorts map
+// keys, so the same answers always produce the same hash.
+func responseAnswersHash(responses map[string]interface{}) string {
+	encoded, err := json.Marshal(responses)
+	if err != nil {
+		return ""
+	}
+	sum := sha256.Sum256(encoded)
+	return hex.EncodeToString(sum[:])
 }
 
 // findResponseEmail returns the normalized email answer used for
@@ -100,6 +114,7 @@ type CreateFormReqBody struct {
 	MaxResponses            int32      `json:"max_responses" validate:"gte=0,lte=1000000"`
 	ClosesAt                *time.Time `json:"closes_at"`
 	OneResponsePerEmail     bool       `json:"one_response_per_email"`
+	AllowResponseUpdate     bool       `json:"allow_response_update"`
 }
 
 // A new form must start with at least one element
@@ -120,8 +135,9 @@ type UpdateFormReqBody struct {
 }
 
 type formResponseReqBody struct {
-	Responses map[string]interface{} `json:"response" validate:"required"`
-	Honeypot  string                 `json:"_hp"`
+	Responses  map[string]interface{} `json:"response" validate:"required"`
+	Honeypot   string                 `json:"_hp"`
+	DraftToken string                 `json:"draft_token"`
 }
 
 type FormBodyReqBody struct {

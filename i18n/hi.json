@@ -336,5 +336,14 @@
   "field \"{{.Name}}\" allows at most {{.Max}} selections": "फ़ील्ड \"{{.Name}}\" में अधिकतम {{.Max}} चयन अनुमत हैं",
   "MaxResponses": "अधिकतम उत्तर",
   "ClosesAt": "बंद होने की तिथि",
-  "OneResponsePerEmail": "प्रति ईमेल एक उत्तर"
+  "OneResponsePerEmail": "प्रति ईमेल एक उत्तर",
+  "Invalid draft token": "अमान्य ड्राफ़्ट टोकन",
+  "Invalid draft": "अमान्य ड्राफ़्ट",
+  "Draft is too large": "ड्राफ़्ट बहुत बड़ा है",
+  "Draft saved successfully": "ड्राफ़्ट सफलतापूर्वक सहेजा गया",
+  "Draft fetched successfully": "ड्राफ़्ट सफलतापूर्वक प्राप्त हुआ",
+  "Draft deleted successfully": "ड्राफ़्ट सफलतापूर्वक हटाया गया",
+  "Response fetched successfully": "उत्तर सफलतापूर्वक प्राप्त हुआ",
+  "Response updated successfully": "उत्तर सफलतापूर्वक अपडेट हुआ",
+  "AllowResponseUpdate": "उत्तरदाताओं को अपना उत्तर अपडेट करने दें"
 }

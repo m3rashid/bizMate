@@ -29,6 +29,8 @@ type FormResponse struct {
 	DeviceIp             *string                `json:"device_ip" bson:"device_ip"`
 	SingleResponseUserID *string                `json:"-" bson:"single_response_user_id,omitempty"`
 	SingleResponseEmail  *string                `json:"-" bson:"single_response_email,omitempty"`
+	AnswersHash          string                 `json:"-" bson:"answers_hash,omitempty"`
+	DuplicateOf          *string                `json:"duplicate_of" bson:"duplicate_of,omitempty"`
 	Status               string                 `json:"status" bson:"status,omitempty"`
 	AssigneeID           *string                `json:"assignee_id" bson:"assignee_id,omitempty"`
 	Notes                []FormResponseNote     `json:"notes" bson:"notes,omitempty"`
@@ -42,6 +44,8 @@ type CreateFormResponseParams struct {
 	DeviceIp             *string
 	SingleResponseUserID *string
 	SingleResponseEmail  *string
+	AnswersHash          string
+	DuplicateOf          *string
 	Response             map[string]interface{}
 }
 
@@ -61,6 +65,8 @@ func CreateFormResponse(
 		DeviceIp:             params.DeviceIp,
 		SingleResponseUserID: params.SingleResponseUserID,
 		SingleResponseEmail:  params.SingleResponseEmail,
+		AnswersHash:          params.AnswersHash,
+		DuplicateOf:          params.DuplicateOf,
 		Response:             params.Response,
 	})
 	if err != nil {
@@ -366,6 +372,53 @@ func DeleteFormResponsesByFormId(ctx context.Context, db *mongo.Database, params
 		{Key: "workspace_id", Value: params.WorkspaceID.String()},
 	})
 	return err
+}
+
+// FindFormResponseByAnswersHash finds an earlier response of the same form
+// with identical answers, so the inbox can flag duplicates.
+func FindFormResponseByAnswersHash(ctx context.Context, db *mongo.Database, params GetAllFormResponsesParams, hash string) (FormResponse, error) {
+	var response FormResponse
+	err := db.Collection(FORM_RESPONSES_COLLECTION_NAME).FindOne(ctx, bson.D{
+		{Key: "form_id", Value: params.FormID.String()},
+		{Key: "workspace_id", Value: params.WorkspaceID.String()},
+		{Key: "deleted", Value: false},
+		{Key: "answers_hash", Value: hash},
+	}).Decode(&response)
+	if err != nil {
+		return FormResponse{}, err
+	}
+	return response, nil
+}
+
+// FindLatestUserFormResponse returns the user's most recent response, used
+// when the form lets a responder edit their answer.
+func FindLatestUserFormResponse(ctx context.Context, db *mongo.Database, params GetAllFormResponsesParams, userId uuid.UUID) (FormResponse, error) {
+	var response FormResponse
+	err := db.Collection(FORM_RESPONSES_COLLECTION_NAME).FindOne(ctx, bson.D{
+		{Key: "form_id", Value: params.FormID.String()},
+		{Key: "workspace_id", Value: params.WorkspaceID.String()},
+		{Key: "deleted", Value: false},
+		{Key: "created_by_id", Value: userId.String()},
+	}, options.FindOne().SetSort(bson.D{{Key: "created_at", Value: -1}})).Decode(&response)
+	if err != nil {
+		return FormResponse{}, err
+	}
+	return response, nil
+}
+
+// UpdateFormResponseAnswers replaces the answers of an existing response.
+func UpdateFormResponseAnswers(ctx context.Context, db *mongo.Database, ref FormResponseRefParams, response map[string]interface{}, answersHash string) (bool, error) {
+	res, err := db.Collection(FORM_RESPONSES_COLLECTION_NAME).UpdateOne(ctx, ref.filter(), bson.D{
+		{Key: "$set", Value: bson.D{
+			{Key: "response", Value: response},
+			{Key: "answers_hash", Value: answersHash},
+			{Key: "updated_at", Value: time.Now()},
+		}},
+	})
+	if err != nil {
+		return false, err
+	}
+	return res.MatchedCount > 0, nil
 }
 
 type WorkspaceResponseStats struct {
