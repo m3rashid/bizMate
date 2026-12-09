@@ -1,0 +1,81 @@
+package tasks
+
+import (
+	"testing"
+	"time"
+)
+
+func TestNormalizeTaskStatus(t *testing.T) {
+	for _, test := range []struct {
+		in   string
+		want string
+		ok   bool
+	}{
+		{"", "todo", true},
+		{"todo", "todo", true},
+		{"in_progress", "in_progress", true},
+		{" done ", "done", true},
+		{"canceled", "canceled", true},
+		{"archived", "", false},
+	} {
+		got, ok := normalizeTaskStatus(test.in)
+		if got != test.want || ok != test.ok {
+			t.Errorf("normalizeTaskStatus(%q) = %q, %v; want %q, %v", test.in, got, ok, test.want, test.ok)
+		}
+	}
+}
+
+func TestNormalizeTaskPriority(t *testing.T) {
+	for _, test := range []struct {
+		in   int16
+		want int16
+		ok   bool
+	}{
+		{0, 0, true},
+		{4, 4, true},
+		{5, 0, false},
+		{-1, 0, false},
+	} {
+		got, ok := normalizeTaskPriority(test.in)
+		if got != test.want || ok != test.ok {
+			t.Errorf("normalizeTaskPriority(%d) = %d, %v; want %d, %v", test.in, got, ok, test.want, test.ok)
+		}
+	}
+}
+
+func TestNormalizeTaskTitle(t *testing.T) {
+	if title, ok := normalizeTaskTitle("  Ship it  "); !ok || title != "Ship it" {
+		t.Fatalf("title = %q, %v; want trimmed and valid", title, ok)
+	}
+	if _, ok := normalizeTaskTitle("   "); ok {
+		t.Fatal("blank title must be rejected")
+	}
+	long := make([]rune, maxTaskTitleLength+1)
+	for i := range long {
+		long[i] = 'a'
+	}
+	if _, ok := normalizeTaskTitle(string(long)); ok {
+		t.Fatal("overlong title must be rejected")
+	}
+}
+
+func TestParseTaskDate(t *testing.T) {
+	from, err := parseTaskDate("2026-12-10", false)
+	if err != nil || !from.Valid || !from.Time.Equal(time.Date(2026, 12, 10, 0, 0, 0, 0, time.UTC)) {
+		t.Fatalf("date-only lower bound = %v, %v", from, err)
+	}
+	to, err := parseTaskDate("2026-12-10", true)
+	if err != nil || !to.Valid || to.Time.Day() != 10 || to.Time.Hour() != 23 {
+		t.Fatalf("date-only upper bound must cover the whole day, got %v, %v", to, err)
+	}
+	exact, err := parseTaskDate("2026-12-10T12:30:00Z", true)
+	if err != nil || !exact.Time.Equal(time.Date(2026, 12, 10, 12, 30, 0, 0, time.UTC)) {
+		t.Fatalf("RFC3339 must be kept exact, got %v, %v", exact, err)
+	}
+	if empty, err := parseTaskDate("", false); err != nil || empty.Valid {
+		t.Fatalf("empty input = %v, %v; want invalid pg value", empty, err)
+	}
+	if _, err := parseTaskDate("tomorrow", false); err == nil {
+		t.Fatal("garbage date must be rejected")
+	}
+}

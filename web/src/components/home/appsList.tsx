@@ -8,6 +8,7 @@ import PresentationChartLineIcon from '@heroicons/react/24/outline/PresentationC
 import ShieldCheckIcon from '@heroicons/react/24/outline/ShieldCheckIcon';
 import ShieldExclamationIcon from '@heroicons/react/24/outline/ShieldExclamationIcon';
 import UsersIcon from '@heroicons/react/24/outline/UsersIcon';
+import ClipboardDocumentCheckIcon from '@heroicons/react/24/outline/ClipboardDocumentCheckIcon';
 import { FC } from 'react';
 
 export type Route = {
@@ -26,6 +27,20 @@ export type App = {
 };
 
 export const apps: App[] = [
+	{
+		name: 'Tasks',
+		description: 'Plan, track and finish the work of your team',
+		routes: [
+			{
+				name: 'Tasks',
+				objectType: 'task',
+				icon: ClipboardDocumentCheckIcon,
+				hideInSidebar: false,
+				description: 'Manage tasks and projects',
+				link: `/app/${workspaceKey}/tasks?page=1`,
+			},
+		],
+	},
 	{
 		name: 'Forms',
 		description: 'Create, publish, and get analytics for your forms',

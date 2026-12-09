@@ -31,6 +31,7 @@ func allWorkspaceObjectTypes() []repository.ObjectType {
 		repository.RoleObjectType,
 		repository.ActivityObjectType,
 		repository.CalendarEventObjectType,
+		repository.TaskObjectType,
 	}
 }
 

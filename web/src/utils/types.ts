@@ -118,6 +118,85 @@ export type WorkspaceInvite = {
 	created_by_id: ID;
 };
 
+export type TaskStatus = 'todo' | 'in_progress' | 'done' | 'canceled';
+
+export type TaskAssignee = {
+	id: ID;
+	name: string;
+	email: string;
+	avatar: string;
+};
+
+export type TaskLabel = {
+	id: ID;
+	workspace_id: ID;
+	name: string;
+	color: string;
+	created_at?: string;
+};
+
+export type TaskChecklistItem = {
+	id: ID;
+	task_id: ID;
+	workspace_id: ID;
+	text: string;
+	done: boolean;
+	position: number;
+	created_at?: string;
+};
+
+export type TaskComment = {
+	id: ID;
+	task_id: ID;
+	workspace_id: ID;
+	body: string;
+	created_by_id: ID;
+	created_at: string;
+	updated_at?: string;
+	user_name?: string;
+	user_avatar?: string;
+};
+
+export type TaskAttachment = {
+	id: ID;
+	task_id: ID;
+	workspace_id: ID;
+	name: string;
+	content_type: string;
+	size: number;
+	file_id: string;
+	created_by_id: ID;
+	created_at: string;
+};
+
+export type Task = BaseModel &
+	WorkspaceScope & {
+		project_id: string | null;
+		parent_id: string | null;
+		title: string;
+		description: string;
+		status: TaskStatus;
+		priority: number;
+		due_date: string | null;
+		source_type: string;
+		source_id: string | null;
+		created_by_id: ID;
+		updated_by_id: ID | null;
+		updated_at: string;
+		assignees?: TaskAssignee[];
+		labels?: TaskLabel[];
+		subtask_count?: number;
+	};
+
+export type TaskDetail = Task & {
+	assignees: TaskAssignee[];
+	labels: TaskLabel[];
+	checklist: TaskChecklistItem[];
+	comments: TaskComment[];
+	attachments: TaskAttachment[];
+	subtasks: Task[];
+};
+
 export type PermissionObjectType = (typeof permissionObjectTypes)[number];
 export type PermissionLevel = (typeof permissionLevelNumbers)[number];
 

@@ -20,4 +20,8 @@ export const queryKeys = {
 	accountSessions: 'accountSessions',
 	notifications: 'notifications',
 	notificationPreferences: 'notificationPreferences',
+	tasks: 'tasks',
+	task: 'task',
+	taskLabels: 'taskLabels',
+	taskMembers: 'taskMembers',
 } as const;
