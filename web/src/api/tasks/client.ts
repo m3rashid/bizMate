@@ -87,6 +87,8 @@ export function useCreateTaskMutation(workspaceId: string, props: { onSuccess: (
 			if (data?.success) {
 				toast.success(data.message || t('Task created successfully'));
 				getQueryClient().invalidateQueries({ queryKey: [queryKeys.tasks] });
+				// a subtask changes its parent's detail too
+				getQueryClient().invalidateQueries({ queryKey: [queryKeys.task] });
 				props.onSuccess(data.data);
 			} else toast.error(data?.message || t('Could not create the task'));
 		},

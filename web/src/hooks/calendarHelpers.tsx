@@ -1,5 +1,5 @@
 import { safeParseNumber } from '@/utils/helpers';
-import { getWeek, getWeekYear } from 'date-fns';
+import { endOfDay, endOfMonth, endOfWeek, getWeek, getWeekYear, startOfDay, startOfMonth, startOfWeek } from 'date-fns';
 
 const weekOptions = { weekStartsOn: 0, firstWeekContainsDate: 1 } as const;
 
@@ -43,23 +43,27 @@ export type CalendarParams =
 
 export function getCalendarUrlQuery(calendarParams: CalendarParams) {
 	const year = calendarParams.year ?? defaultToday.year;
+	const month = calendarParams.month ?? defaultToday.month;
+	const day = 'day' in calendarParams ? (calendarParams.day ?? defaultToday.day) : defaultToday.day;
+	const activeDate = new Date(year, month, day);
+
+	// send the exact local-time window: the server's UTC day/week would drop
+	// events that fall near midnight in the user's timezone
+	let start = startOfDay(activeDate);
+	let end = endOfDay(activeDate);
+	let viewQuery = `view=day&year=${year}&month=${month + 1}&day=${day}`;
 	if (calendarParams.view === 'month') {
-		const month = calendarParams.month ?? defaultToday.month;
-		return `view=month&year=${year}&month=${month + 1}`;
+		start = startOfWeek(startOfMonth(activeDate));
+		end = endOfWeek(endOfMonth(activeDate));
+		viewQuery = `view=month&year=${year}&month=${month + 1}`;
+	} else if (calendarParams.view === 'week') {
+		start = startOfWeek(activeDate);
+		end = endOfWeek(activeDate);
+		const { year: weekYear, week } = getCalendarWeekParams(activeDate);
+		viewQuery = `view=week&year=${weekYear}&week=${week}`;
 	}
 
-	if (calendarParams.view === 'week') {
-		const month = calendarParams.month ?? defaultToday.month;
-		const day = calendarParams.day ?? defaultToday.day;
-		const { year: weekYear, week } = getCalendarWeekParams(new Date(year, month, day));
-		return `view=week&year=${weekYear}&week=${week}`;
-	}
-
-	if (calendarParams.view === 'day') {
-		const month = calendarParams.month ?? defaultToday.month;
-		const day = calendarParams.day ?? defaultToday.day;
-		return `view=day&year=${year}&month=${month + 1}&day=${day}`;
-	}
+	return `${viewQuery}&start=${encodeURIComponent(start.toISOString())}&end=${encodeURIComponent(end.toISOString())}`;
 }
 
 export function getCalendarWeekParams(date: Date) {

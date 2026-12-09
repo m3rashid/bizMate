@@ -3,6 +3,7 @@
 import { useGetCalendarEventsQuery } from '@/api/calendar/clients';
 import { useGetTasks } from '@/api/tasks/client';
 import { useCalendar } from '@/hooks/calendar';
+import { useDateLocale } from '@/hooks/dateLocale';
 import { activateOnKey, cn } from '@/utils/helpers';
 import { addWeeks, eachDayOfInterval, endOfMonth, endOfWeek, format, isSameDay, isSameMonth, startOfMonth, startOfWeek } from 'date-fns';
 import { MouseEvent } from 'react';
@@ -13,6 +14,7 @@ export type SingleMonthCalendarProps = {};
 
 export function SingleMonthCalendar(props: SingleMonthCalendarProps) {
 	const { getActiveDate, setCalendar, setEditEvent } = useCalendar();
+	const locale = useDateLocale();
 	const params = useParams();
 	const { data: eventsRes } = useGetCalendarEventsQuery(params.workspaceId as string);
 	const rawEvents = eventsRes?.data || [];
@@ -52,7 +54,7 @@ export function SingleMonthCalendar(props: SingleMonthCalendarProps) {
 			{daysInWeek.map((day) => {
 				return (
 					<div key={day.toString()} className='col-span-1 flex flex-col items-center justify-center gap-1 pb-2 text-center'>
-						<h3 className='font-semibold'>{format(day, 'EEE')}</h3>
+						<h3 className='font-semibold'>{format(day, 'EEE', { locale })}</h3>
 					</div>
 				);
 			})}
@@ -65,11 +67,11 @@ export function SingleMonthCalendar(props: SingleMonthCalendarProps) {
 						key={day.toString()}
 						role='button'
 						tabIndex={0}
-						aria-label={format(day, 'PPP')}
+						aria-label={format(day, 'PPP', { locale })}
 						onKeyDown={activateOnKey(() => handleClick({ stopPropagation: () => {} } as MouseEvent<HTMLDivElement>, day))}
 						onClick={(e) => handleClick(e, day)}
 						className={cn(
-							'h-48 cursor-pointer select-none overflow-hidden rounded-md border-b border-r border-disabledLight',
+							'aspect-square cursor-pointer select-none overflow-hidden rounded-md border-b border-r border-disabledLight',
 							isSameDay(day, new Date()) ? 'border-2 border-primary' : '',
 							isSameMonth(day, getActiveDate()) ? 'hover:bg-primaryLight' : 'pointer-events-none cursor-default rounded-none bg-gray-100'
 						)}

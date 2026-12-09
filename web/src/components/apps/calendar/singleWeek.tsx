@@ -2,6 +2,7 @@
 
 import { useGetCalendarEventsQuery } from '@/api/calendar/clients';
 import { useCalendar } from '@/hooks/calendar';
+import { useDateLocale } from '@/hooks/dateLocale';
 import { activateOnKey, cn } from '@/utils/helpers';
 import { addDays, eachDayOfInterval, format, isSameDay, startOfWeek } from 'date-fns';
 import { useParams } from 'next/navigation';
@@ -42,6 +43,7 @@ const getEventStyles = (event: CalendarEventBox) => {
 
 export function SingleWeekCalendar(props: SingleWeekCalendarProps) {
 	const { getActiveDate, changeCalendarDay, setCalendar, setEditEvent } = useCalendar();
+	const locale = useDateLocale();
 	const params = useParams();
 	const { data: eventsRes } = useGetCalendarEventsQuery(params.workspaceId as string);
 	const rawEvents = eventsRes?.data || [];
@@ -71,12 +73,13 @@ export function SingleWeekCalendar(props: SingleWeekCalendarProps) {
 	}
 
 	return (
-		<div className='grid-rows-24 relative ml-14 grid grid-cols-7 pb-12'>
-			{daysInWeek.map((day) => {
+		<div className='ml-14 pb-12'>
+			<div className='grid grid-cols-7'>
+				{daysInWeek.map((day) => {
 				return (
 					<div key={day.toString()} className='col-span-1 flex flex-col items-center justify-center gap-1 pb-2 text-center'>
 						<button type='button' className='font-semibold' onClick={() => changeCalendarDay(day.getDate())}>
-							{format(day, 'EEE')}
+							{format(day, 'EEE', { locale })}
 						</button>
 						<div
 							role='button'
@@ -92,37 +95,48 @@ export function SingleWeekCalendar(props: SingleWeekCalendarProps) {
 						</div>
 					</div>
 				);
-			})}
+				})}
+			</div>
 
-			{[...Array(24)].map((_, hour) => (
-				<div
-					key={hour}
-					role='button'
-					tabIndex={0}
-					onKeyDown={activateOnKey(() => openAddEvent(hour, getActiveDate()))}
-					onClick={(e) => handleClick(e, hour)}
-					className='col-span-7 row-span-1 -ml-14 box-border border-t px-2 py-2.5 text-xs text-disabled'
-				>
-					{`${hour}:00`}
+			<div className='relative'>
+				{/* hour labels live in the left gutter, outside the event layer */}
+				<div className='pointer-events-none absolute -left-14 top-0 w-14'>
+					{[...Array(24)].map((_, hour) => (
+						<div key={hour} style={{ height: hourHeight }} className='pr-1 text-right text-xs text-disabled'>
+							{`${hour}:00`}
+						</div>
+					))}
 				</div>
-			))}
 
-			{events.map((event) => (
-				<div
-					key={`${event.id}-${event.start.toISOString()}`}
-					role='button'
-					tabIndex={0}
-					onKeyDown={activateOnKey(() => setEditEvent(rawEvents.find((ev) => ev.id === event.id)!))}
-					onClick={(e) => {
-						e.stopPropagation();
-						setEditEvent(rawEvents.find((ev) => ev.id === event.id)!);
-					}}
-					className='absolute cursor-pointer overflow-hidden rounded bg-blue-600 p-2 text-white'
-					style={getEventStyles(event)}
-				>
-					{event.title}
-				</div>
-			))}
+				{[...Array(24)].map((_, hour) => (
+					<div
+						key={hour}
+						role='button'
+						tabIndex={0}
+						onKeyDown={activateOnKey(() => openAddEvent(hour, getActiveDate()))}
+						onClick={(e) => handleClick(e, hour)}
+						style={{ height: hourHeight }}
+						className='box-border border-t'
+					/>
+				))}
+
+				{events.map((event) => (
+					<div
+						key={`${event.id}-${event.start.toISOString()}`}
+						role='button'
+						tabIndex={0}
+						onKeyDown={activateOnKey(() => setEditEvent(rawEvents.find((ev) => ev.id === event.id)!))}
+						onClick={(e) => {
+							e.stopPropagation();
+							setEditEvent(rawEvents.find((ev) => ev.id === event.id)!);
+						}}
+						className='absolute cursor-pointer overflow-hidden rounded bg-blue-600 p-2 text-white'
+						style={getEventStyles(event)}
+					>
+						{event.title}
+					</div>
+				))}
+			</div>
 		</div>
 	);
 }

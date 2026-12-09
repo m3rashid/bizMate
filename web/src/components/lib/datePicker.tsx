@@ -7,6 +7,7 @@ import { CalendarDaysIcon, ChevronLeftIcon, ChevronRightIcon } from '@heroicons/
 import { addMonths, format, startOfMonth, endOfMonth, eachDayOfInterval, startOfWeek, endOfWeek, isSameMonth, isToday, isSameDay } from 'date-fns';
 import React, { Fragment, useEffect, useReducer } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useDateLocale } from '@/hooks/dateLocale';
 
 export const daysOfWeek = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
 export const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -115,6 +116,7 @@ export type DatePickerProps = {
 
 export const DatePicker = (props: DatePickerProps) => {
 	const { t } = useTranslation();
+	const locale = useDateLocale();
 	const { onDateChange } = props;
 	const [state, dispatch] = useReducer(datePickerReducer, {
 		currentMonth: props.defaultValue || new Date(),
@@ -180,7 +182,7 @@ export const DatePicker = (props: DatePickerProps) => {
 						<div className='relative w-full'>
 							<ListboxButton className='relative w-full rounded-md shadow-sm'>
 								<div className='block w-full rounded-md border-0 px-3 py-1.5 pr-10 text-gray-900 ring-1 ring-inset ring-gray-300 placeholder:text-disabled sm:text-sm sm:leading-6'>
-									{format(state.selectedDate, 'EEEE dd MMM - yyyy')}
+									{format(state.selectedDate, 'EEEE dd MMM - yyyy', { locale })}
 								</div>
 
 								<div className='pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3'>
@@ -251,7 +253,7 @@ export const DatePicker = (props: DatePickerProps) => {
 						<div className='relative min-w-28'>
 							<ListboxButton className='relative rounded-md shadow-sm'>
 								<div className='block rounded-md border-0 px-3 py-1.5 text-gray-900 ring-1 ring-inset ring-gray-300 placeholder:text-disabled sm:text-sm sm:leading-6'>
-									{`${state.selectedHour}:${state.selectedMinute}${props.hour24Clock ? '' : ' ' + state.selectedAmPm}`}
+									{`${state.selectedHour}:${state.selectedMinute}${props.hour24Clock ? '' : ' ' + t(state.selectedAmPm)}`}
 								</div>
 							</ListboxButton>
 

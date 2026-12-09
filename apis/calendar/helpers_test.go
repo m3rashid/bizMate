@@ -108,3 +108,22 @@ func TestGetWeekStartAndEndUsesSundayWeeksAcrossYearBoundary(t *testing.T) {
 		t.Fatalf("week 1 ends %v, want %v", end.Time, want)
 	}
 }
+
+func TestParseRequestedCalendarRange(t *testing.T) {
+	if _, _, ok, err := parseRequestedCalendarRange("", ""); err != nil || ok {
+		t.Fatalf("empty range = %v, %v; want no range and no error", ok, err)
+	}
+	start, end, ok, err := parseRequestedCalendarRange("2026-12-09T18:30:00Z", "2026-12-10T18:29:59Z")
+	if err != nil || !ok || end.Sub(start) != 24*time.Hour-1*time.Second {
+		t.Fatalf("valid range = %v %v %v %v", start, end, ok, err)
+	}
+	if _, _, _, err := parseRequestedCalendarRange("2026-12-10T00:00:00Z", "2026-12-09T00:00:00Z"); err == nil {
+		t.Fatal("an inverted range must be rejected")
+	}
+	if _, _, _, err := parseRequestedCalendarRange("2026-01-01T00:00:00Z", "2026-03-01T00:00:00Z"); err == nil {
+		t.Fatal("a range beyond the maximum must be rejected")
+	}
+	if _, _, _, err := parseRequestedCalendarRange("not-a-date", "2026-12-10T00:00:00Z"); err == nil {
+		t.Fatal("garbage must be rejected")
+	}
+}

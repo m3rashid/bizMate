@@ -860,5 +860,7 @@
   "Overdue": "अतिदेय",
   "Response": "प्रतिक्रिया",
   "Task created from response": "प्रतिक्रिया से कार्य बनाया गया",
-  "Your work this week": "इस सप्ताह आपका काम"
+  "Your work this week": "इस सप्ताह आपका काम",
+  "AM": "पूर्वाह्न",
+  "PM": "अपाराह्न"
 }

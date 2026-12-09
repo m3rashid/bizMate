@@ -409,5 +409,6 @@
   "Too many rows to import": "आयात करने के लिए बहुत अधिक पंक्तियाँ",
   "The CSV needs a title column": "CSV में title कॉलम आवश्यक है",
   "Imported {{.Imported}} tasks, skipped {{.Skipped}}": "{{.Imported}} कार्य आयात किए गए, {{.Skipped}} छोड़े गए",
-  "CSV": "CSV"
+  "CSV": "CSV",
+  "Invalid date range": "अमान्य तिथि सीमा"
 }

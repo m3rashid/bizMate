@@ -1,15 +1,55 @@
 package calendar
 
 import (
+	"bizMate/i18n"
 	"bizMate/repository"
 	"errors"
 	"strconv"
 	"time"
 
+	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/teambition/rrule-go"
 )
+
+// maxCalendarRange bounds a client-supplied window; the widest real view is a
+// month grid, about six weeks.
+const maxCalendarRange = 45 * 24 * time.Hour
+
+// parseRequestedCalendarRange reads the exact window the browser shows. The
+// frontend works in the user's local time, so a UTC year/month/day window
+// would drop events near midnight.
+func parseRequestedCalendarRange(startRaw, endRaw string) (time.Time, time.Time, bool, error) {
+	if startRaw == "" || endRaw == "" {
+		return time.Time{}, time.Time{}, false, nil
+	}
+	start, err := time.Parse(time.RFC3339, startRaw)
+	if err != nil {
+		return time.Time{}, time.Time{}, false, err
+	}
+	end, err := time.Parse(time.RFC3339, endRaw)
+	if err != nil {
+		return time.Time{}, time.Time{}, false, err
+	}
+	if !end.After(start) || end.Sub(start) > maxCalendarRange {
+		return time.Time{}, time.Time{}, false, errors.New("Invalid date range")
+	}
+	return start, end, true, nil
+}
+
+// requestedRangeOrFallback prefers the client's local-time window and keeps
+// the old year/month/day window for other API consumers.
+func requestedRangeOrFallback(ctx *fiber.Ctx, fallbackStart, fallbackEnd pgtype.Timestamptz) (pgtype.Timestamptz, pgtype.Timestamptz, error) {
+	start, end, ok, err := parseRequestedCalendarRange(ctx.Query("start"), ctx.Query("end"))
+	if err != nil {
+		return fallbackStart, fallbackEnd, fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid date range"))
+	}
+	if !ok {
+		return fallbackStart, fallbackEnd, nil
+	}
+	return pgtype.Timestamptz{Time: start, Valid: true}, pgtype.Timestamptz{Time: end, Valid: true}, nil
+}
 
 const create_event = "create_event"
 const update_event = "update_event"

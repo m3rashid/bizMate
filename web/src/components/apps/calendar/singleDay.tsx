@@ -3,6 +3,7 @@
 import { useGetCalendarEventsQuery } from '@/api/calendar/clients';
 import { useGetTasks } from '@/api/tasks/client';
 import { useCalendar } from '@/hooks/calendar';
+import { useDateLocale } from '@/hooks/dateLocale';
 import { activateOnKey } from '@/utils/helpers';
 import { endOfDay, format, isSameDay, startOfDay } from 'date-fns';
 import { MouseEvent } from 'react';
@@ -16,6 +17,7 @@ const maxBoxHeight = 24 * hourHeight;
 
 export function SingleDayCalendar(props: SingleDayCalendarProps) {
 	const { getActiveDate, setCalendar, setEditEvent } = useCalendar();
+	const locale = useDateLocale();
 	const params = useParams();
 	const { data: eventsRes } = useGetCalendarEventsQuery(params.workspaceId as string);
 	const rawEvents = eventsRes?.data || [];
@@ -39,10 +41,10 @@ export function SingleDayCalendar(props: SingleDayCalendarProps) {
 	}
 
 	return (
-		<div className='grid-rows-24 relative ml-14 pb-12'>
+		<div className='ml-14 pb-12'>
 			<div className='flex items-center gap-2 pb-2'>
 				<div className='flex h-7 w-7 items-center justify-center rounded-full bg-primary text-white'>{format(activeDate, 'd')}</div>
-				<h3 className='font-semibold'>{format(activeDate, 'EEEE, dd MMMM yyyy')}</h3>
+				<h3 className='font-semibold'>{format(activeDate, 'EEEE, dd MMMM yyyy', { locale })}</h3>
 			</div>
 
 			{dayTasks.length > 0 ? (
@@ -59,20 +61,29 @@ export function SingleDayCalendar(props: SingleDayCalendarProps) {
 				</div>
 			) : null}
 
-			{[...Array(24)].map((_, hour) => (
-				<div
-					key={hour}
-					role='button'
-					tabIndex={0}
-					onKeyDown={activateOnKey(() => openAddEvent(hour))}
-					onClick={(e) => handleClick(e, hour)}
-					className='col-span-7 row-span-1 -ml-14 box-border border-t px-2 py-2.5 text-xs text-disabled'
-				>
-					{`${hour}:00`}
+			<div className='relative'>
+				{/* hour labels live in the left gutter, outside the event layer */}
+				<div className='pointer-events-none absolute -left-14 top-0 w-14'>
+					{[...Array(24)].map((_, hour) => (
+						<div key={hour} style={{ height: hourHeight }} className='pr-1 text-right text-xs text-disabled'>
+							{`${hour}:00`}
+						</div>
+					))}
 				</div>
-			))}
 
-			{dayEvents.map((event) => {
+				{[...Array(24)].map((_, hour) => (
+					<div
+						key={hour}
+						role='button'
+						tabIndex={0}
+						onKeyDown={activateOnKey(() => openAddEvent(hour))}
+						onClick={(e) => handleClick(e, hour)}
+						style={{ height: hourHeight }}
+						className='box-border border-t'
+					/>
+				))}
+
+				{dayEvents.map((event) => {
 				const start = new Date(event.start_time);
 				const end = new Date(event.end_time);
 				const startHour = start.getHours() + start.getMinutes() / 60;
@@ -99,7 +110,8 @@ export function SingleDayCalendar(props: SingleDayCalendarProps) {
 						{event.name}
 					</div>
 				);
-			})}
+				})}
+			</div>
 		</div>
 	);
 }

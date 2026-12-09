@@ -409,5 +409,6 @@
   "Too many rows to import": "Too many rows to import",
   "The CSV needs a title column": "The CSV needs a title column",
   "Imported {{.Imported}} tasks, skipped {{.Skipped}}": "Imported {{.Imported}} tasks, skipped {{.Skipped}}",
-  "CSV": "CSV"
+  "CSV": "CSV",
+  "Invalid date range": "Invalid date range"
 }

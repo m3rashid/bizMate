@@ -108,13 +108,14 @@ func loadTaskDetail(ctx context.Context, queries *repository.Queries, task repos
 	if err != nil {
 		return detail, err
 	}
-	detail.Labels = labels
+	// append keeps the initialized empty slice: nil would serialize as null
+	detail.Labels = append(detail.Labels, labels...)
 
 	checklist, err := queries.ListTaskChecklistItems(ctx, repository.ListTaskChecklistItemsParams{TaskID: task.ID, WorkspaceID: task.WorkspaceID})
 	if err != nil {
 		return detail, err
 	}
-	detail.Checklist = checklist
+	detail.Checklist = append(detail.Checklist, checklist...)
 
 	comments, err := queries.ListTaskComments(ctx, repository.ListTaskCommentsParams{TaskID: task.ID, WorkspaceID: task.WorkspaceID})
 	if err != nil {
@@ -141,13 +142,13 @@ func loadTaskDetail(ctx context.Context, queries *repository.Queries, task repos
 	if err != nil {
 		return detail, err
 	}
-	detail.Attachments = attachments
+	detail.Attachments = append(detail.Attachments, attachments...)
 
 	subtasks, err := queries.ListSubtasks(ctx, repository.ListSubtasksParams{ParentID: pgtype.UUID{Bytes: task.ID, Valid: true}, WorkspaceID: task.WorkspaceID})
 	if err != nil {
 		return detail, err
 	}
-	detail.Subtasks = subtasks
+	detail.Subtasks = append(detail.Subtasks, subtasks...)
 
 	return detail, nil
 }

@@ -37,7 +37,11 @@ func getCalendarEventsByMonth(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid year number"))
 	}
 
-	startTime, endTime := getMonthStartAndEnd(yearNumber, monthNumber)
+	fallbackStart, fallbackEnd := getMonthStartAndEnd(yearNumber, monthNumber)
+	startTime, endTime, err := requestedRangeOrFallback(ctx, fallbackStart, fallbackEnd)
+	if err != nil {
+		return err
+	}
 	isPrivate := requestedUserId == userId
 
 	pgConn, err := utils.GetPostgresDB()
@@ -89,7 +93,11 @@ func getCalendarEventsByWeek(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid week number"))
 	}
 
-	startTime, endTime := getWeekStartAndEnd(yearNumber, weekNumber)
+	fallbackStart, fallbackEnd := getWeekStartAndEnd(yearNumber, weekNumber)
+	startTime, endTime, err := requestedRangeOrFallback(ctx, fallbackStart, fallbackEnd)
+	if err != nil {
+		return err
+	}
 	isPrivate := requestedUserId == userId
 
 	pgConn, err := utils.GetPostgresDB()
@@ -145,7 +153,11 @@ func getCalendarEventsByDay(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid day number"))
 	}
 
-	startTime, endTime := getDayStartAndEnd(yearNumber, monthNumber, dayNumber)
+	fallbackStart, fallbackEnd := getDayStartAndEnd(yearNumber, monthNumber, dayNumber)
+	startTime, endTime, err := requestedRangeOrFallback(ctx, fallbackStart, fallbackEnd)
+	if err != nil {
+		return err
+	}
 	isPrivate := requestedUserId == userId
 
 	pgConn, err := utils.GetPostgresDB()
