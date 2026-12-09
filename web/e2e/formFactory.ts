@@ -15,6 +15,7 @@ export type CreateFormOptions = {
 	title: string;
 	active?: boolean;
 	allowAnonymous?: boolean;
+	sendResponseEmail?: boolean;
 	body?: FormElement[];
 };
 
@@ -29,7 +30,7 @@ export async function createForm(api: APIRequestContext, workspaceId: string, op
 			active: options.active ?? true,
 			allow_anonymous_responses: options.allowAnonymous ?? true,
 			allow_multiple_responses: true,
-			send_response_email: false,
+			send_response_email: options.sendResponseEmail ?? false,
 			submit_text: 'Send response',
 			cancel_text: 'Clear form',
 			form_body: options.body ?? sampleFormBody,

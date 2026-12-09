@@ -1,5 +1,6 @@
 import { authFile, expect, test, uniqueSuffix } from './fixtures';
 import { createForm, deleteForm, sampleFormBody } from './formFactory';
+import { mailBodyTo } from './mailbox';
 
 test.use({ storageState: authFile('owner') });
 
@@ -264,6 +265,32 @@ test.describe('response triage', () => {
 				expect(saved.data.status).toBe('reviewed');
 				expect(saved.data.assignee_id).toBe(fixtures.users.owner.id);
 			}).toPass({ timeout: 15_000 });
+		} finally {
+			await deleteForm(owner, fixtures.workspace.id, formId);
+		}
+	});
+});
+
+test.describe('response notifications', () => {
+	test('@core emails the owner a digest when a form with response emails gets a response', async ({ fixtures, apiAs }, testInfo) => {
+		const suffix = uniqueSuffix(testInfo);
+		const owner = await apiAs('owner');
+		const formTitle = `E2E Notify ${suffix}`;
+		const formId = await createForm(owner, fixtures.workspace.id, { title: formTitle, sendResponseEmail: true });
+
+		try {
+			const submit = await owner.post(`/api/${fixtures.workspace.id}/forms/response/${formId}/submit`, {
+				data: { response: { fullName: 'Notify Me', feedback: 'email me', subscribe: false } },
+			});
+			expect(submit.status()).toBe(201);
+
+			// the digest worker batches queued notification emails every 30s
+			await expect
+				.poll(async () => mailBodyTo(fixtures.users.owner.email, new RegExp(formTitle)), {
+					timeout: 60_000,
+					message: 'no response digest email delivered to the owner',
+				})
+				.toBeTruthy();
 		} finally {
 			await deleteForm(owner, fixtures.workspace.id, formId);
 		}
