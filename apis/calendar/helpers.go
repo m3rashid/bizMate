@@ -412,18 +412,18 @@ func createCalendarEventRow(ctx context.Context, queries *repository.Queries, ev
 // calendarEventParamsFromBody maps the shared request fields onto an insert.
 func calendarEventParamsFromBody(workspaceId, eventId, userId uuid.UUID, body createCalendarEventReqBody, startTime, endTime pgtype.Timestamptz, recurrenceRule *string) repository.CreateCalendarEventParams {
 	return repository.CreateCalendarEventParams{
-		WorkspaceID:    workspaceId,
-		ID:             eventId,
-		Name:           body.Name,
-		Description:    &body.Description,
-		StartTime:      startTime,
-		EndTime:        endTime,
-		IsPrivate:      body.IsPrivate,
-		RecurrenceRule: recurrenceRule,
-		CreatedByID:    userId,
-		Location:       utils.Ternary(body.Location != "", &body.Location, (*string)(nil)),
-		IsAllDay:       body.IsAllDay,
-		Color:          utils.Ternary(body.Color != "", &body.Color, (*string)(nil)),
+		WorkspaceID:     workspaceId,
+		ID:              eventId,
+		Name:            body.Name,
+		Description:     &body.Description,
+		StartTime:       startTime,
+		EndTime:         endTime,
+		IsPrivate:       body.IsPrivate,
+		RecurrenceRule:  recurrenceRule,
+		CreatedByID:     userId,
+		Location:        utils.Ternary(body.Location != "", &body.Location, (*string)(nil)),
+		IsAllDay:        body.IsAllDay,
+		Color:           utils.Ternary(body.Color != "", &body.Color, (*string)(nil)),
 		ReminderMinutes: body.ReminderMinutes,
 	}
 }

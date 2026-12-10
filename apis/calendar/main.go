@@ -11,6 +11,19 @@ import (
 func Setup(initialRoute string, app *fiber.App) {
 	app.Get(initialRoute+"/month", utils.CheckAuthMiddlewareWithWorkspace, getCalendarEventsByMonth)
 
+	app.Get("/api/calendar/feed/:token", getCalendarFeed)
+
+	app.Get(initialRoute+"/ics", utils.CheckAuthMiddlewareWithWorkspace, exportCalendarICS)
+
+	app.Get(initialRoute+"/feed", utils.CheckAuthMiddlewareWithWorkspace, getCalendarFeedToken)
+
+	app.Post(
+		initialRoute+"/import",
+		utils.CheckAuthMiddlewareWithWorkspace,
+		permissions.CheckPermissionMiddleware(repository.CalendarEventObjectType, repository.PermissionLevelCreate),
+		importCalendarICS,
+	)
+
 	app.Get(initialRoute+"/week", utils.CheckAuthMiddlewareWithWorkspace, getCalendarEventsByWeek)
 
 	app.Get(initialRoute+"/day", utils.CheckAuthMiddlewareWithWorkspace, getCalendarEventsByDay)

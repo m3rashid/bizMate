@@ -104,6 +104,28 @@ export function useUpdateCalendarEventMutation(workspaceId: string) {
 	});
 }
 
+export function useGetCalendarFeedTokenQuery(workspaceId: string, enabled: boolean) {
+	return useQuery({
+		queryKey: [queryKeys.calendarEvents, workspaceId, 'feed'],
+		queryFn: () => apiClient<ApiResponse<{ token: string }>>(`/${workspaceId}/calendar/feed`),
+		enabled,
+		staleTime: Infinity,
+	});
+}
+
+export function useImportCalendarICSMutation(workspaceId: string) {
+	const { t } = useTranslation();
+	return useMutation({
+		mutationFn: (ics: string) => apiClient(`/${workspaceId}/calendar/import`, { method: 'POST', data: { ics } }),
+		onSuccess: (data) => {
+			if (data && data.success) {
+				toast.success(data.message || t('Calendar events imported successfully'));
+				getQueryClient().invalidateQueries({ queryKey: [queryKeys.calendarEvents] });
+			} else toast.error(data.message || t('Could not import events'));
+		},
+	});
+}
+
 export function useRespondToCalendarInviteMutation(workspaceId: string) {
 	const { t } = useTranslation();
 	return useMutation({

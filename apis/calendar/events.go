@@ -457,9 +457,9 @@ func updateCalendarEvent(ctx *fiber.Ctx) error {
 			&reqBody.RecurrenceRule,
 			(*string)(nil),
 		),
-		Location: utils.Ternary(reqBody.Location != "", &reqBody.Location, (*string)(nil)),
-		IsAllDay: reqBody.IsAllDay,
-		Color:    utils.Ternary(reqBody.Color != "", &reqBody.Color, (*string)(nil)),
+		Location:        utils.Ternary(reqBody.Location != "", &reqBody.Location, (*string)(nil)),
+		IsAllDay:        reqBody.IsAllDay,
+		Color:           utils.Ternary(reqBody.Color != "", &reqBody.Color, (*string)(nil)),
 		ReminderMinutes: reqBody.ReminderMinutes,
 	}); err != nil {
 		go utils.LogError(
