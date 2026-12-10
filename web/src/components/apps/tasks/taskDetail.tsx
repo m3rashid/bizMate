@@ -159,14 +159,19 @@ export function TaskDetailDrawer(props: {
 										onChange={() => updateChecklistItem({ id: item.id, text: item.text, done: !item.done, position: item.position })}
 									/>
 									<span className={cn('flex-1 text-sm', item.done ? 'text-disabled line-through' : '')}>{item.text}</span>
-									<button
-										type='button'
-										aria-label={`${t('Delete')} ${item.text}`}
-										className='rounded-md px-2 text-disabled hover:bg-dangerLight hover:text-danger'
-										onClick={() => deleteChecklistItem(item.id)}
+									<AlertDialog
+										title={t('Are you sure?')}
+										description={t('This action cannot be undone.')}
+										confirmAction={() => deleteChecklistItem(item.id)}
 									>
-										&times;
-									</button>
+										<button
+											type='button'
+											aria-label={`${t('Delete')} ${item.text}`}
+											className='rounded-md px-2 text-disabled hover:bg-dangerLight hover:text-danger'
+										>
+											&times;
+										</button>
+									</AlertDialog>
 								</div>
 							))}
 						</div>
@@ -210,9 +215,15 @@ export function TaskDetailDrawer(props: {
 										<div className='text-xs font-semibold'>{item.user_name}</div>
 										<div className='flex items-center gap-2 text-xs text-disabled'>
 											{format(new Date(item.created_at), 'dd MMM yyyy, hh:mm aa')}
-											<button type='button' aria-label={t('Delete comment')} onClick={() => deleteComment(item.id)} className='hover:text-danger'>
-												&times;
-											</button>
+											<AlertDialog
+												title={t('Are you sure?')}
+												description={t('This action cannot be undone.')}
+												confirmAction={() => deleteComment(item.id)}
+											>
+												<button type='button' aria-label={t('Delete comment')} className='hover:text-danger'>
+													&times;
+												</button>
+											</AlertDialog>
 										</div>
 									</div>
 									<p className='mt-1 whitespace-pre-wrap text-sm'>{item.body}</p>
@@ -239,14 +250,19 @@ export function TaskDetailDrawer(props: {
 									>
 										{attachment.name}
 									</button>
-									<button
-										type='button'
-										aria-label={`${t('Delete')} ${attachment.name}`}
-										className='rounded-md px-2 text-disabled hover:bg-dangerLight hover:text-danger'
-										onClick={() => deleteAttachment(attachment.id)}
+									<AlertDialog
+										title={t('Are you sure?')}
+										description={t('This action cannot be undone.')}
+										confirmAction={() => deleteAttachment(attachment.id)}
 									>
-										&times;
-									</button>
+										<button
+											type='button'
+											aria-label={`${t('Delete')} ${attachment.name}`}
+											className='rounded-md px-2 text-disabled hover:bg-dangerLight hover:text-danger'
+										>
+											&times;
+										</button>
+									</AlertDialog>
 								</div>
 							))}
 						</div>

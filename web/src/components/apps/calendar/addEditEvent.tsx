@@ -1,6 +1,7 @@
 'use client';
 
 import { useCreateCalendarEventMutation, useDeleteCalendarEventMutation, useGetCalendarEventByIdQuery, useUpdateCalendarEventMutation } from '@/api/calendar/clients';
+import { AlertDialog } from '@/components/lib/alertDialog';
 import { Button } from '@/components/lib/button';
 import { DatePicker } from '@/components/lib/datePicker';
 import { Input } from '@/components/lib/input';
@@ -118,9 +119,11 @@ export function AddEditEvent(props: CreateEditEventProps) {
 
 					<div className='flex items-center justify-between border-t border-borderColor p-2'>
 						{calendar.editEvent ? (
-							<Button variant='danger' size='small' type='button' onClick={handleDelete}>
-								{t('Delete')}
-							</Button>
+							<AlertDialog title={t('Are you sure?')} description={t('This action cannot be undone.')} confirmAction={handleDelete}>
+								<Button variant='danger' size='small' type='button'>
+									{t('Delete')}
+								</Button>
+							</AlertDialog>
 						) : (
 							<span />
 						)}

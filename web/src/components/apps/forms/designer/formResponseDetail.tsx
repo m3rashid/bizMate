@@ -254,9 +254,15 @@ export function FormResponseDetail(props: FormResponseDetailProps) {
 												</p>
 											</div>
 											{canUpdate ? (
-												<Button size='small' variant='simple' onClick={() => deleteNote.mutate(item.id)}>
-													{t('Delete')}
-												</Button>
+												<AlertDialog
+													title={t('Are you sure?')}
+													description={t('This action cannot be undone.')}
+													confirmAction={() => deleteNote.mutate(item.id)}
+												>
+													<Button size='small' variant='simple'>
+														{t('Delete')}
+													</Button>
+												</AlertDialog>
 											) : null}
 										</div>
 									))

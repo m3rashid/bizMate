@@ -55,14 +55,19 @@ function LabelsModal(props: { open: boolean; setOpen: (open: boolean) => void; w
 					{(data?.data || []).map((label) => (
 						<div key={label.id} className='flex items-center justify-between rounded-md bg-pageBg px-2 py-1 text-sm'>
 							<span>{label.name}</span>
-							<button
-								type='button'
-								aria-label={`${t('Delete')} ${label.name}`}
-								className='rounded-md px-2 text-disabled hover:bg-dangerLight hover:text-danger'
-								onClick={() => deleteLabel(label.id)}
+							<AlertDialog
+								title={t('Are you sure?')}
+								description={t('This action cannot be undone.')}
+								confirmAction={() => deleteLabel(label.id)}
 							>
-								&times;
-							</button>
+								<button
+									type='button'
+									aria-label={`${t('Delete')} ${label.name}`}
+									className='rounded-md px-2 text-disabled hover:bg-dangerLight hover:text-danger'
+								>
+									&times;
+								</button>
+							</AlertDialog>
 						</div>
 					))}
 				</div>
@@ -320,9 +325,15 @@ export function ListTasks(props: { workspaceId: string }) {
 							<button type='button' className='hover:underline' onClick={() => applySavedView(view)}>
 								{view.name}
 							</button>
-							<button type='button' aria-label={`${t('Delete')} ${view.name}`} className='text-disabled hover:text-danger' onClick={() => deleteSavedView(view.id)}>
-								&times;
-							</button>
+							<AlertDialog
+								title={t('Are you sure?')}
+								description={t('This action cannot be undone.')}
+								confirmAction={() => deleteSavedView(view.id)}
+							>
+								<button type='button' aria-label={`${t('Delete')} ${view.name}`} className='text-disabled hover:text-danger'>
+									&times;
+								</button>
+							</AlertDialog>
 						</div>
 					))}
 					<Button size='small' variant='simple' onClick={() => setSaveViewOpen(true)}>
