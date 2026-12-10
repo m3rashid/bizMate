@@ -106,6 +106,30 @@ export const samplePayload = (trigger: WorkflowTriggerType): Record<string, stri
 	}
 };
 
+// Short human summary of a trigger's config, so two workflows with the same
+// trigger type are still distinguishable on a card.
+export const triggerSummary = (
+	t: TFunction,
+	triggerType: WorkflowTriggerType,
+	triggerConfig: Record<string, unknown> | undefined,
+	formTitle?: string
+) => {
+	const base = triggerOptions(t).find((option) => option.value === triggerType)?.label ?? triggerType;
+	const config = triggerConfig ?? {};
+	const event = triggerEventOptions(t).find((option) => option.value === (config.event ?? 'any'))?.label;
+	switch (triggerType) {
+		case 'form_response':
+			return [base, formTitle || t('Any form'), event].filter(Boolean).join(' · ');
+		case 'task':
+		case 'calendar_event':
+			return [base, event].filter(Boolean).join(' · ');
+		case 'schedule':
+			return [base, t('every {{count}} minutes', { count: Number(config.interval_minutes ?? 60) })].join(' · ');
+		default:
+			return base;
+	}
+};
+
 export const triggerEventOptions = (t: TFunction) => [
 	{ value: 'any', label: t('Any activity') },
 	{ value: 'created', label: t('Created') },

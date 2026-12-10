@@ -1,9 +1,10 @@
 'use client';
 
 import { WorkflowBuilder } from './builder';
-import { runStatusLabel, triggerOptions } from './meta';
+import { runStatusLabel, triggerSummary } from './meta';
 import { WorkflowRunHistory } from './runHistory';
 import { WorkflowTemplateGallery } from './templateGallery';
+import { apiClient } from '@/api/config';
 import { queryKeys } from '@/api/queryKeys';
 import { useDeleteWorkflowMutation, useRunWorkflowMutation, useToggleWorkflowMutation } from '@/api/workflows/client';
 import { Button } from '@/components/lib/button';
@@ -14,7 +15,7 @@ import { UnAuthorizedPage } from '@/components/lib/notFound';
 import { useFormatDateTime } from '@/hooks/dateLocale';
 import { usePermission } from '@/hooks/permission';
 import { PERMISSION_CREATE, PERMISSION_DELETE, PERMISSION_READ, PERMISSION_UPDATE } from '@/utils/constants';
-import { Workflow, WorkflowTemplate } from '@/utils/types';
+import { ApiResponse, Form, PaginationResponse, Workflow, WorkflowTemplate } from '@/utils/types';
 import BoltIcon from '@heroicons/react/24/outline/BoltIcon';
 import ClockIcon from '@heroicons/react/24/outline/ClockIcon';
 import PencilSquareIcon from '@heroicons/react/24/outline/PencilSquareIcon';
@@ -22,6 +23,7 @@ import PlayIcon from '@heroicons/react/24/outline/PlayIcon';
 import PlusIcon from '@heroicons/react/24/outline/PlusIcon';
 import Squares2X2Icon from '@heroicons/react/24/outline/Squares2X2Icon';
 import TrashIcon from '@heroicons/react/24/outline/TrashIcon';
+import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -37,8 +39,15 @@ export function ListWorkflows(props: { workspaceId: string }) {
 	const { mutate: runWorkflow } = useRunWorkflowMutation(props.workspaceId);
 	const { mutate: deleteWorkflow } = useDeleteWorkflowMutation(props.workspaceId);
 	const { mutate: toggleWorkflow, isPending: toggling, variables: togglingWorkflow } = useToggleWorkflowMutation(props.workspaceId);
+	const canRead = hasPermission('workflow', PERMISSION_READ);
+	const { data: forms } = useQuery({
+		queryKey: [queryKeys.forms, props.workspaceId, 'picker'],
+		queryFn: () => apiClient<ApiResponse<PaginationResponse<Form>>>(`/${props.workspaceId}/forms/all?page=1&limit=100`),
+		enabled: canRead,
+	});
+	const formTitles = Object.fromEntries((forms?.data?.docs ?? []).map((form) => [form.id, form.title]));
 
-	if (!hasPermission('workflow', PERMISSION_READ)) return <UnAuthorizedPage />;
+	if (!canRead) return <UnAuthorizedPage />;
 
 	const canCreate = hasPermission('workflow', PERMISSION_CREATE);
 	const canUpdate = hasPermission('workflow', PERMISSION_UPDATE);
@@ -145,6 +154,7 @@ export function ListWorkflows(props: { workspaceId: string }) {
 				cardRenderer={(workflow) => (
 					<WorkflowCard
 						workflow={workflow}
+						formTitles={formTitles}
 						canUpdate={canUpdate}
 						canDelete={canDelete}
 						onEdit={() => {
@@ -168,6 +178,7 @@ export function ListWorkflows(props: { workspaceId: string }) {
 
 function WorkflowCard(props: {
 	workflow: Workflow;
+	formTitles: Record<string, string>;
 	canUpdate: boolean;
 	canDelete: boolean;
 	onEdit: () => void;
@@ -180,7 +191,12 @@ function WorkflowCard(props: {
 	const { t } = useTranslation();
 	const formatDateTime = useFormatDateTime();
 	const workflow = props.workflow;
-	const trigger = triggerOptions(t).find((option) => option.value === workflow.trigger_type);
+	const triggerDetail = triggerSummary(
+		t,
+		workflow.trigger_type,
+		workflow.trigger_config,
+		props.formTitles[String(workflow.trigger_config?.form_id ?? '')]
+	);
 
 	return (
 		<div className='relative h-min select-none rounded-lg p-2.5 shadow-lg ring-2 ring-gray-100 hover:ring-primary'>
@@ -204,8 +220,11 @@ function WorkflowCard(props: {
 					</span>
 				)}
 			</div>
-			<div className='mb-2 text-xs text-disabled'>
-				{trigger?.label ?? workflow.trigger_type} · {t('{{count}} actions', { count: (workflow.actions ?? []).length })}
+			<div
+				className='mb-2 truncate text-xs text-disabled'
+				title={`${triggerDetail} · ${t('{{count}} actions', { count: (workflow.actions ?? []).length })}`}
+			>
+				{triggerDetail} · {t('{{count}} actions', { count: (workflow.actions ?? []).length })}
 			</div>
 			{workflow.description ? <div className='text-sm'>{workflow.description}</div> : null}
 			<div className='mt-2 flex flex-wrap items-center gap-2 text-xs text-disabled'>
