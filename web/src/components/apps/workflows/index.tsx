@@ -1,10 +1,15 @@
 'use client';
 
+import { WorkflowBuilder } from './builder';
+import { triggerOptions } from './meta';
+import { WorkflowRunHistory } from './runHistory';
+import { WorkflowTemplateGallery } from './templateGallery';
 import { queryKeys } from '@/api/queryKeys';
 import { useDeleteWorkflowMutation, useRunWorkflowMutation } from '@/api/workflows/client';
 import { Button } from '@/components/lib/button';
 import { CardActions } from '@/components/lib/cardActions';
 import { CardList } from '@/components/lib/cardList';
+import { EmptyState } from '@/components/lib/emptyState';
 import { UnAuthorizedPage } from '@/components/lib/notFound';
 import { useFormatDateTime } from '@/hooks/dateLocale';
 import { usePermission } from '@/hooks/permission';
@@ -19,10 +24,6 @@ import Squares2X2Icon from '@heroicons/react/24/outline/Squares2X2Icon';
 import TrashIcon from '@heroicons/react/24/outline/TrashIcon';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { WorkflowBuilder } from './builder';
-import { triggerOptions } from './meta';
-import { WorkflowRunHistory } from './runHistory';
-import { WorkflowTemplateGallery } from './templateGallery';
 
 export function ListWorkflows(props: { workspaceId: string }) {
 	const { t } = useTranslation();
@@ -61,7 +62,32 @@ export function ListWorkflows(props: { workspaceId: string }) {
 				paginateUrl={`/${props.workspaceId}/workflows/all`}
 				queryKeys={[queryKeys.workflows]}
 				workspaceId={props.workspaceId}
-				defaultEmptyStateName='workflow'
+				emptyState={
+					<EmptyState
+						title={t('No workflows yet')}
+						description={t('Create one from scratch or start from a ready-made template.')}
+						action={
+							<div className='flex flex-wrap items-center justify-center gap-2'>
+								{canCreate ? (
+									<Button
+										onClick={() => {
+											setEditing(null);
+											setBuilderOpen(true);
+										}}
+										LeftIcon={<PlusIcon className='h-5 w-5' />}
+									>
+										{t('New workflow')}
+									</Button>
+								) : null}
+								{canCreate ? (
+									<Button variant='simple' onClick={() => setTemplatesOpen(true)} LeftIcon={<Squares2X2Icon className='h-5 w-5' />}>
+										{t('Browse templates')}
+									</Button>
+								) : null}
+							</div>
+						}
+					/>
+				}
 				otherActions={
 					<div className='flex flex-wrap items-center gap-2'>
 						<Button
