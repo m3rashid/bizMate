@@ -41,6 +41,7 @@ export function TaskFormModal(props: {
 	workspaceId: string;
 	task?: TaskDetail | Task | null;
 	parentId?: string | null;
+	defaultProjectId?: string | null;
 	onSaved?: (task: TaskDetail) => void;
 }) {
 	const { t } = useTranslation();
@@ -60,11 +61,11 @@ export function TaskFormModal(props: {
 			status: task?.status || 'todo',
 			priority: String(task?.priority ?? 0),
 			dueDate: toLocalDateTime(task?.due_date),
-			projectId: task?.project_id || '',
+			projectId: task?.project_id || props.defaultProjectId || '',
 			assignees: (task?.assignees || []).map((assignee) => assignee.id),
 			labelIds: (task?.labels || []).map((label) => label.id),
 		});
-	}, [props.open, props.task]);
+	}, [props.open, props.task, props.defaultProjectId]);
 
 	const { mutate: createTask, isPending: creating } = useCreateTaskMutation(props.workspaceId, {
 		onSuccess: (task) => {

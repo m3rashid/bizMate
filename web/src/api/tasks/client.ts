@@ -87,6 +87,8 @@ export function useCreateTaskMutation(workspaceId: string, props: { onSuccess: (
 			if (data?.success) {
 				toast.success(data.message || t('Task created successfully'));
 				getQueryClient().invalidateQueries({ queryKey: [queryKeys.tasks] });
+				// project progress is derived from its tasks
+				getQueryClient().invalidateQueries({ queryKey: [queryKeys.projects] });
 				// a subtask changes its parent's detail too
 				getQueryClient().invalidateQueries({ queryKey: [queryKeys.task] });
 				props.onSuccess(data.data);
@@ -104,6 +106,7 @@ export function useUpdateTaskMutation(workspaceId: string, props: { onSuccess: (
 			if (data?.success) {
 				toast.success(data.message || t('Task updated successfully'));
 				getQueryClient().invalidateQueries({ queryKey: [queryKeys.tasks] });
+				getQueryClient().invalidateQueries({ queryKey: [queryKeys.projects] });
 				getQueryClient().invalidateQueries({ queryKey: [queryKeys.task, workspaceId, data.data.id] });
 				props.onSuccess(data.data);
 			} else toast.error(data?.message || t('Could not update the task'));
@@ -118,8 +121,10 @@ export function useUpdateTaskStatusMutation(workspaceId: string) {
 		mutationFn: (body: { id: string; status: string }) =>
 			apiClient(`/${workspaceId}/tasks/${body.id}/status`, { method: 'POST', data: { status: body.status } }),
 		onSuccess: (data) => {
-			if (data?.success) getQueryClient().invalidateQueries({ queryKey: [queryKeys.tasks] });
-			else toast.error(data?.message || t('Could not update the task'));
+			if (data?.success) {
+				getQueryClient().invalidateQueries({ queryKey: [queryKeys.tasks] });
+				getQueryClient().invalidateQueries({ queryKey: [queryKeys.projects] });
+			} else toast.error(data?.message || t('Could not update the task'));
 		},
 	});
 }
@@ -133,6 +138,7 @@ export function useDeleteTaskMutation(workspaceId: string) {
 			if (data?.success) {
 				toast.success(data.message || t('Task deleted successfully'));
 				getQueryClient().invalidateQueries({ queryKey: [queryKeys.tasks] });
+				getQueryClient().invalidateQueries({ queryKey: [queryKeys.projects] });
 			} else toast.error(data?.message || t('Could not delete the task'));
 		},
 	});

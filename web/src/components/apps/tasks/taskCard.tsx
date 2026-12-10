@@ -10,7 +10,15 @@ import { useTranslation } from 'react-i18next';
 import { TaskPriorityChip, TaskStatusChip } from './taskMeta';
 
 export function TaskCard(
-	props: Task & { workspaceId: string; onOpen: () => void; onEdit: () => void; selectable?: boolean; selected?: boolean; onSelect?: () => void }
+	props: Task & {
+		workspaceId: string;
+		onOpen: () => void;
+		onEdit: () => void;
+		selectable?: boolean;
+		selected?: boolean;
+		onSelect?: () => void;
+		projectName?: string;
+	}
 ) {
 	const { t } = useTranslation();
 	const { mutate: deleteTask } = useDeleteTaskMutation(props.workspaceId);
@@ -37,6 +45,7 @@ export function TaskCard(
 				{props.due_date ? <div className='mt-2 text-xs text-disabled'>{format(new Date(props.due_date), 'dd MMM yyyy, hh:mm aa')}</div> : null}
 
 				<div className='mt-2 flex flex-wrap gap-1'>
+					{props.projectName ? <span className='rounded-md bg-pageBg px-2 py-0.5 text-xs font-medium'>{props.projectName}</span> : null}
 					{(props.assignees || []).map((assignee) => (
 						<span key={assignee.id} className='rounded-md bg-pageBg px-2 py-0.5 text-xs'>
 							{assignee.name}

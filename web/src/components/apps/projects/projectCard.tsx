@@ -9,7 +9,7 @@ import { format } from 'date-fns';
 import Link from 'next/link';
 import { useTranslation } from 'react-i18next';
 
-const statusVariants: Record<string, 'primary' | 'success' | 'disabled' | 'secondary'> = {
+export const projectStatusVariants: Record<string, 'primary' | 'success' | 'disabled' | 'secondary'> = {
 	active: 'primary',
 	paused: 'secondary',
 	completed: 'success',
@@ -23,10 +23,10 @@ export function ProjectCard(props: Project & { workspaceId: string; onEdit: () =
 	return (
 		<div className='relative h-min select-none rounded-lg p-2.5 shadow-lg ring-2 ring-gray-100 hover:ring-primary'>
 			<div className='flex flex-wrap items-center gap-2'>
-				<Link href={`/app/${props.workspaceId}/tasks?project=${props.id}`} className='font-semibold underline'>
+				<Link href={`/app/${props.workspaceId}/projects/${props.id}`} className='font-semibold underline'>
 					{props.name}
 				</Link>
-				<Chip size='small' variant={statusVariants[props.status] || 'primary'}>
+				<Chip size='small' variant={projectStatusVariants[props.status] || 'primary'}>
 					{t(props.status)}
 				</Chip>
 			</div>

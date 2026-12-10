@@ -117,6 +117,7 @@ export function ListTasks(props: { workspaceId: string }) {
 	});
 
 	const tasks = data?.data.docs ?? [];
+	const projectNameById = new Map((projects?.data.docs || []).map((project) => [project.id, project.name]));
 
 	// deep links open the task drawer and pre-filter the list after hydration
 	useEffect(() => {
@@ -187,7 +188,7 @@ export function ListTasks(props: { workspaceId: string }) {
 
 	return (
 		<>
-			<TaskFormModal open={formOpen} setOpen={setFormOpen} workspaceId={props.workspaceId} task={formTask} parentId={parentId} />
+			<TaskFormModal open={formOpen} setOpen={setFormOpen} workspaceId={props.workspaceId} task={formTask} parentId={parentId} defaultProjectId={filters.projectId} />
 			<TaskDetailDrawer
 				workspaceId={props.workspaceId}
 				taskId={detailTaskId}
@@ -373,7 +374,7 @@ export function ListTasks(props: { workspaceId: string }) {
 				{isPending ? (
 					<div className='py-16 text-center text-sm text-disabled'>{t('Loading')}...</div>
 				) : boardView ? (
-					<TaskBoard workspaceId={props.workspaceId} tasks={tasks} onOpenTask={setDetailTaskId} />
+					<TaskBoard workspaceId={props.workspaceId} tasks={tasks} onOpenTask={setDetailTaskId} projectNameById={projectNameById} />
 				) : tasks.length === 0 ? (
 					<div className='flex h-72 flex-col items-center justify-center gap-4 rounded-md border-2 border-gray-200'>
 						<div className='text-center'>
@@ -391,6 +392,7 @@ export function ListTasks(props: { workspaceId: string }) {
 								key={task.id}
 								{...task}
 								workspaceId={props.workspaceId}
+								projectName={task.project_id ? projectNameById.get(task.project_id) : undefined}
 								selectable
 								selected={selected.includes(task.id)}
 								onSelect={() => toggleSelected(task.id)}

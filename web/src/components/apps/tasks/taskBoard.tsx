@@ -10,7 +10,7 @@ import { format } from 'date-fns';
 import { useTranslation } from 'react-i18next';
 import { taskStatusValues } from './taskMeta';
 
-function BoardCard(props: { task: Task; onOpen: () => void }) {
+function BoardCard(props: { task: Task; projectName?: string; onOpen: () => void }) {
 	const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({ id: props.task.id });
 
 	return (
@@ -26,6 +26,7 @@ function BoardCard(props: { task: Task; onOpen: () => void }) {
 			</button>
 			{props.task.due_date ? <div className='mt-1 text-xs text-disabled'>{format(new Date(props.task.due_date), 'dd MMM yyyy')}</div> : null}
 			<div className='mt-1 flex flex-wrap gap-1'>
+				{props.projectName ? <span className='rounded bg-pageBg px-1.5 py-0.5 text-[10px] font-medium'>{props.projectName}</span> : null}
 				{(props.task.assignees || []).map((assignee) => (
 					<span key={assignee.id} className='rounded bg-pageBg px-1.5 py-0.5 text-[10px]'>
 						{assignee.name}
@@ -36,7 +37,7 @@ function BoardCard(props: { task: Task; onOpen: () => void }) {
 	);
 }
 
-function BoardColumn(props: { status: TaskStatus; tasks: Task[]; onOpenTask: (taskId: string) => void }) {
+function BoardColumn(props: { status: TaskStatus; tasks: Task[]; projectNameById: Map<string, string>; onOpenTask: (taskId: string) => void }) {
 	const { t } = useTranslation();
 	const { setNodeRef, isOver } = useDroppable({ id: props.status });
 
@@ -48,13 +49,13 @@ function BoardColumn(props: { status: TaskStatus; tasks: Task[]; onOpenTask: (ta
 			</div>
 			{props.tasks.length === 0 ? <div className='px-1 text-xs text-disabled'>{t('Drop tasks here')}</div> : null}
 			{props.tasks.map((task) => (
-				<BoardCard key={task.id} task={task} onOpen={() => props.onOpenTask(task.id)} />
+				<BoardCard key={task.id} task={task} projectName={task.project_id ? props.projectNameById.get(task.project_id) : undefined} onOpen={() => props.onOpenTask(task.id)} />
 			))}
 		</div>
 	);
 }
 
-export function TaskBoard(props: { workspaceId: string; tasks: Task[]; onOpenTask: (taskId: string) => void }) {
+export function TaskBoard(props: { workspaceId: string; tasks: Task[]; onOpenTask: (taskId: string) => void; projectNameById: Map<string, string> }) {
 	const { mutate: updateStatus } = useUpdateTaskStatusMutation(props.workspaceId);
 	const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }), useSensor(KeyboardSensor));
 
@@ -70,7 +71,13 @@ export function TaskBoard(props: { workspaceId: string; tasks: Task[]; onOpenTas
 		<DndContext sensors={sensors} collisionDetection={closestCorners} onDragEnd={handleDragEnd}>
 			<div className='grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4'>
 				{taskStatusValues.map((status) => (
-					<BoardColumn key={status} status={status} tasks={props.tasks.filter((task) => task.status === status)} onOpenTask={props.onOpenTask} />
+					<BoardColumn
+						key={status}
+						status={status}
+						tasks={props.tasks.filter((task) => task.status === status)}
+						projectNameById={props.projectNameById}
+						onOpenTask={props.onOpenTask}
+					/>
 				))}
 			</div>
 		</DndContext>

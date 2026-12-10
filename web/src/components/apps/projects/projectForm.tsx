@@ -1,11 +1,9 @@
 'use client';
 
-import { useCreateProjectMutation, useGetProject, useUpdateProjectMutation } from '@/api/projects/client';
-import { useGetTaskMembers } from '@/api/tasks/client';
+import { useCreateProjectMutation, useUpdateProjectMutation } from '@/api/projects/client';
 import { Button } from '@/components/lib/button';
 import { Input } from '@/components/lib/input';
 import { Modal } from '@/components/lib/modal';
-import { MultiSelectInput } from '@/components/lib/multiSelectInput';
 import { SingleSelectInput } from '@/components/lib/singleSelectInput';
 import { TextAreaInput } from '@/components/lib/textAreaInput';
 import { Project } from '@/utils/types';
@@ -25,10 +23,9 @@ type ProjectFormState = {
 	description: string;
 	status: string;
 	targetDate: string;
-	members: string[];
 };
 
-const emptyForm: ProjectFormState = { name: '', description: '', status: 'active', targetDate: '', members: [] };
+const emptyForm: ProjectFormState = { name: '', description: '', status: 'active', targetDate: '' };
 
 export function useProjectStatusOptions() {
 	const { t } = useTranslation();
@@ -50,8 +47,6 @@ export function ProjectFormModal(props: {
 	const { t } = useTranslation();
 	const [form, setForm] = useState<ProjectFormState>(emptyForm);
 	const statusOptions = useProjectStatusOptions();
-	const { data: members } = useGetTaskMembers(props.workspaceId);
-	const { data: projectDetail } = useGetProject(props.workspaceId, props.project?.id);
 
 	useEffect(() => {
 		if (!props.open) return;
@@ -60,15 +55,8 @@ export function ProjectFormModal(props: {
 			description: props.project?.description || '',
 			status: props.project?.status || 'active',
 			targetDate: toLocalDateTime(props.project?.target_date),
-			members: [],
 		});
 	}, [props.open, props.project]);
-
-	// the list item has no members: load them before an edit can replace them
-	useEffect(() => {
-		if (!props.open || !projectDetail?.data) return;
-		setForm((prev) => ({ ...prev, members: projectDetail.data.members.map((member) => member.id) }));
-	}, [props.open, projectDetail?.data]);
 
 	const { mutate: createProject, isPending: creating } = useCreateProjectMutation(props.workspaceId, {
 		onSuccess: () => {
@@ -99,7 +87,6 @@ export function ProjectFormModal(props: {
 			description: form.description,
 			status: form.status,
 			target_date: form.targetDate ? new Date(form.targetDate).toISOString() : null,
-			members: form.members,
 		};
 		if (props.project) updateProject({ ...body, id: props.project.id });
 		else createProject(body);
@@ -115,14 +102,6 @@ export function ProjectFormModal(props: {
 					<SingleSelectInput label={t('Status')} name='status' value={form.status} options={statusOptions} onChange={(value) => set('status', value)} />
 					<Input name='target_date' type='datetime-local' label={t('Target date')} value={form.targetDate} onChange={(e) => set('targetDate', e.target.value)} />
 				</div>
-
-				<MultiSelectInput
-					name='members'
-					label={t('Members')}
-					options={(members?.data || []).map((member) => ({ value: member.id, label: member.name }))}
-					value={form.members}
-					onChange={(value) => set('members', value)}
-				/>
 
 				<div className='flex items-center justify-end gap-2 pt-2'>
 					<Button type='button' variant='simple' size='small' onClick={() => props.setOpen(false)}>

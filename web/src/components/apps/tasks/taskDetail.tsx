@@ -2,6 +2,7 @@
 
 import { getQueryClient } from '@/api/provider';
 import { queryKeys } from '@/api/queryKeys';
+import { useGetProject } from '@/api/projects/client';
 import {
 	downloadTaskAttachment,
 	useAddChecklistItemMutation,
@@ -22,6 +23,7 @@ import { TextAreaInput } from '@/components/lib/textAreaInput';
 import { cn } from '@/utils/helpers';
 import { TaskDetail } from '@/utils/types';
 import { format } from 'date-fns';
+import Link from 'next/link';
 import { FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
@@ -43,6 +45,7 @@ export function TaskDetailDrawer(props: {
 	const { t } = useTranslation();
 	const { data, isPending } = useGetTask(props.workspaceId, props.taskId);
 	const task = data?.data;
+	const { data: project } = useGetProject(props.workspaceId, task?.project_id);
 	const [comment, setComment] = useState('');
 	const [checklistText, setChecklistText] = useState('');
 	const [uploading, setUploading] = useState(false);
@@ -92,6 +95,11 @@ export function TaskDetailDrawer(props: {
 					<div className='flex flex-wrap items-center gap-2'>
 						<TaskStatusChip status={task.status} />
 						<TaskPriorityChip priority={task.priority} />
+						{task.project_id ? (
+							<Link href={`/app/${props.workspaceId}/projects/${task.project_id}`} className='rounded-md bg-pageBg px-2 py-0.5 text-xs hover:text-primary'>
+								{project?.data?.name || t('Project')}
+							</Link>
+						) : null}
 						{task.due_date ? <span className='text-xs text-disabled'>{formatDueDate(task.due_date)}</span> : null}
 						<div className='ml-auto flex items-center gap-2'>
 							<Button size='small' variant='simple' onClick={() => props.onEdit(task)}>
