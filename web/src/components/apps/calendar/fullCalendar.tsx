@@ -1,5 +1,6 @@
 'use client';
 
+import { AgendaCalendar } from './agenda';
 import { SingleDayCalendar } from './singleDay';
 import { SingleMonthCalendar } from './singleMonth';
 import { SingleWeekCalendar } from './singleWeek';
@@ -13,7 +14,7 @@ export function FullSizeCalendar() {
 	const { calendar } = useCalendar();
 
 	const calenderPerView: Record<CalendarViewType, ReactNode> = useMemo(
-		() => ({ month: <SingleMonthCalendar />, week: <SingleWeekCalendar />, day: <SingleDayCalendar /> }),
+		() => ({ month: <SingleMonthCalendar />, week: <SingleWeekCalendar />, day: <SingleDayCalendar />, agenda: <AgendaCalendar /> }),
 		[]
 	);
 

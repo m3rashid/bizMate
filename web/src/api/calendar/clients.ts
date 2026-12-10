@@ -18,9 +18,11 @@ export function useGetCalendarEventsQuery(workspaceId: string) {
 	// public workspace events for anyone else and adds their private ones only
 	// when it is your own id
 	const requestedUserId = typeof params?.userId === 'string' ? params.userId : '';
+	// agenda lists the same range as the month grid; there is no /agenda route
+	const apiView = calendar.view === 'agenda' ? 'month' : calendar.view;
 	const urlQuery =
 		getCalendarUrlQuery({
-			view: calendar.view,
+			view: apiView,
 			year: calendar.year,
 			month: calendar.month,
 			day: calendar.day,
@@ -28,7 +30,7 @@ export function useGetCalendarEventsQuery(workspaceId: string) {
 
 	return useQuery({
 		queryKey: [queryKeys.calendarEvents, workspaceId, calendar.view, urlQuery],
-		queryFn: () => apiClient<ApiResponse<CalendarEvent[]>>(`/${workspaceId}/calendar/${calendar.view}?${urlQuery}`),
+		queryFn: () => apiClient<ApiResponse<CalendarEvent[]>>(`/${workspaceId}/calendar/${apiView}?${urlQuery}`),
 		staleTime: 0,
 		refetchOnMount: 'always',
 	});

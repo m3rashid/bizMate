@@ -17,7 +17,7 @@ import { useCalendar } from '@/hooks/calendar';
 import { usePermission } from '@/hooks/permission';
 import { PERMISSION_CREATE, PERMISSION_DELETE, PERMISSION_UPDATE } from '@/utils/constants';
 import { CalendarEvent, Option } from '@/utils/types';
-import { endOfDay, startOfDay } from 'date-fns';
+import { endOfDay, startOfDay, addHours, setHours } from 'date-fns';
 import { useParams } from 'next/navigation';
 import { FormEvent, useEffect, useState } from 'react';
 import { toast } from 'sonner';
@@ -118,7 +118,14 @@ export function AddEditEvent(props: CreateEditEventProps & { readOnly?: boolean;
 		setRepeatUntil(repeat.until);
 		setEditScope('all');
 		setReminderMinutes(String(source?.reminder_minutes || 0));
-		if (!source) return;
+		if (!source) {
+			// a new event starts at the clicked slot, not at page load time;
+			// a dragged range ends at endHour
+			const start = getActiveDate();
+			setStartTime(start);
+			setEndTime(calendar.endHour && calendar.endHour > calendar.hour ? setHours(start, calendar.endHour) : addHours(start, 1));
+			return;
+		}
 		setStartTime(new Date(source.start_time));
 		setEndTime(new Date(source.end_time));
 		// eslint-disable-next-line react-hooks/exhaustive-deps

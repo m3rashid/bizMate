@@ -1,14 +1,15 @@
 'use client';
 
-import { useGetCalendarEventsQuery } from '@/api/calendar/clients';
+import { useGetCalendarEventsQuery, useUpdateCalendarEventMutation } from '@/api/calendar/clients';
 import { CalendarEmptyState } from './calendarEmptyState';
 import { useCalendar } from '@/hooks/calendar';
 import { useDateLocale } from '@/hooks/dateLocale';
 import { useTranslation } from 'react-i18next';
 import { activateOnKey, cn } from '@/utils/helpers';
+import { CalendarEvent } from '@/utils/types';
 import { addDays, eachDayOfInterval, format, isSameDay, startOfWeek } from 'date-fns';
 import { useParams } from 'next/navigation';
-import { MouseEvent } from 'react';
+import { MouseEvent, useState } from 'react';
 
 export type SingleWeekCalendarProps = {};
 
@@ -49,8 +50,15 @@ export function SingleWeekCalendar(props: SingleWeekCalendarProps) {
 	const locale = useDateLocale();
 	const { t } = useTranslation();
 	const params = useParams();
-	const { data: eventsRes } = useGetCalendarEventsQuery(params.workspaceId as string);
+	const workspaceId = params.workspaceId as string;
+	const { data: eventsRes } = useGetCalendarEventsQuery(workspaceId);
 	const rawEvents = eventsRes?.data || [];
+	const updateEvent = useUpdateCalendarEventMutation(workspaceId);
+
+	// dragging across the hour grid creates an event; dragging an event chip
+	// moves it to the day and hour it is dropped on
+	const [dragSelection, setDragSelection] = useState<{ startHour: number; endHour: number; day: Date } | null>(null);
+	const [draggedEventId, setDraggedEventId] = useState<string | null>(null);
 
 	const events: CalendarEventBox[] = rawEvents.map((event) => ({
 		id: event.id,
@@ -65,19 +73,79 @@ export function SingleWeekCalendar(props: SingleWeekCalendarProps) {
 	const weekStart = startOfWeek(getActiveDate());
 	const daysInWeek = eachDayOfInterval({ start: weekStart, end: addDays(weekStart, 6) });
 
-	function openAddEvent(hour: number, day: Date) {
-		setCalendar((prev) => ({ ...prev, day: day.getDate(), hour: hour, minute: 0, addEditModalOpen: true }));
+	function dayFromPointer(e: { clientX: number; currentTarget: HTMLDivElement }) {
+		const bounds = e.currentTarget.getBoundingClientRect();
+		const dayOfWeek = Math.floor((e.clientX - bounds.left) / (bounds.width / 7));
+		return daysInWeek[Math.min(Math.max(dayOfWeek, 0), 6)];
 	}
 
-	function handleClick(e: MouseEvent<HTMLDivElement>, hour: number) {
-		e.stopPropagation();
-		const target = e.target as HTMLDivElement;
-		const bounds = target.getBoundingClientRect();
-		const clickX = e.clientX - bounds.left;
-
-		const dayOfWeek = Math.floor(clickX / (bounds.width / 7));
-		openAddEvent(hour, daysInWeek[dayOfWeek]);
+	function openRange(startHour: number, endHour: number, day: Date) {
+		setCalendar((prev) => ({
+			...prev,
+			day: day.getDate(),
+			month: day.getMonth(),
+			year: day.getFullYear(),
+			hour: startHour,
+			endHour: endHour,
+			minute: 0,
+			addEditModalOpen: true,
+		}));
 	}
+
+	function handleMouseDown(e: MouseEvent<HTMLDivElement>, hour: number) {
+		e.preventDefault();
+		setDragSelection({ startHour: hour, endHour: hour, day: dayFromPointer(e) });
+	}
+
+	function handleMouseEnter(e: MouseEvent<HTMLDivElement>, hour: number) {
+		// read the event before the updater runs: React can call it after the
+		// synthetic event's currentTarget is gone
+		const day = dayFromPointer(e);
+		setDragSelection((prev) => (prev ? { ...prev, endHour: hour, day } : prev));
+	}
+
+	function handleMouseUp() {
+		if (dragSelection) {
+			const startHour = Math.min(dragSelection.startHour, dragSelection.endHour);
+			const endHour = Math.max(dragSelection.startHour, dragSelection.endHour);
+			// a plain click opens one hour through the click handler
+			if (endHour > startHour) openRange(startHour, endHour + 1, dragSelection.day);
+		}
+		setDragSelection(null);
+	}
+
+	function moveEvent(event: CalendarEvent, day: Date, hour: number) {
+		const start = new Date(event.start_time);
+		const duration = new Date(event.end_time).getTime() - start.getTime();
+		const moved = new Date(day);
+		moved.setHours(hour, 0, 0, 0);
+		updateEvent.mutate({
+			eventId: event.id,
+			name: event.name,
+			description: event.description,
+			is_private: event.is_private,
+			start_time: moved.toISOString(),
+			end_time: new Date(moved.getTime() + duration).toISOString(),
+			recurrence_rule: event.recurrence_rule,
+			location: event.location || '',
+			is_all_day: event.is_all_day,
+			color: event.color || '',
+			attendee_ids: (event.participants || []).map((participant) => participant.user_id),
+			// a series occurrence is moved by splitting it, not the whole series
+			edit_scope: event.recurrence_rule ? 'this' : undefined,
+			occurrence_time: event.recurrence_rule ? new Date(event.start_time).toISOString() : undefined,
+		});
+	}
+
+	function handleDrop(e: React.DragEvent<HTMLDivElement>, hour: number) {
+		e.preventDefault();
+		const dragged = rawEvents.find((event) => event.id === draggedEventId);
+		if (dragged) moveEvent(dragged, dayFromPointer(e), hour);
+		setDraggedEventId(null);
+	}
+
+	const selectionStart = dragSelection ? Math.min(dragSelection.startHour, dragSelection.endHour) : 0;
+	const selectionEnd = dragSelection ? Math.max(dragSelection.startHour, dragSelection.endHour) : 0;
 
 	return (
 		<div className='ml-14 pb-12'>
@@ -106,7 +174,7 @@ export function SingleWeekCalendar(props: SingleWeekCalendarProps) {
 				})}
 			</div>
 
-			<div className='relative'>
+			<div className='relative' onMouseUp={handleMouseUp} onMouseLeave={() => setDragSelection(null)}>
 				{/* hour labels live in the left gutter, outside the event layer */}
 				<div className='pointer-events-none absolute -left-14 top-0 w-14'>
 					{[...Array(24)].map((_, hour) => (
@@ -122,18 +190,37 @@ export function SingleWeekCalendar(props: SingleWeekCalendarProps) {
 						role='button'
 						tabIndex={0}
 						aria-label={t('Add event at {{time}}', { time: `${hour}:00` })}
-						onKeyDown={activateOnKey(() => openAddEvent(hour, getActiveDate()))}
-						onClick={(e) => handleClick(e, hour)}
+						onKeyDown={activateOnKey(() => openRange(hour, hour + 1, getActiveDate()))}
+						onClick={(e) => openRange(hour, hour + 1, dayFromPointer(e))}
+						onMouseDown={(e) => handleMouseDown(e, hour)}
+						onMouseEnter={(e) => handleMouseEnter(e, hour)}
+						onDragOver={(e) => e.preventDefault()}
+						onDrop={(e) => handleDrop(e, hour)}
 						style={{ height: hourHeight }}
 						className='box-border border-t'
 					/>
 				))}
+
+				{dragSelection && selectionEnd > selectionStart ? (
+					<div
+						className='pointer-events-none absolute rounded bg-primary/20 ring-1 ring-primary'
+						style={{
+							top: `${selectionStart * hourHeight}px`,
+							height: `${(selectionEnd - selectionStart + 1) * hourHeight}px`,
+							left: `${dragSelection.day.getDay() * dayWidth}%`,
+							width: `${dayWidth}%`,
+						}}
+					/>
+				) : null}
 
 				{events.map((event) => (
 					<div
 						key={`${event.id}-${event.start.toISOString()}`}
 						role='button'
 						tabIndex={0}
+						draggable
+						onDragStart={() => setDraggedEventId(event.id)}
+						onDragEnd={() => setDraggedEventId(null)}
 						onKeyDown={activateOnKey(() => setEditEvent(rawEvents.find((ev) => ev.id === event.id)!))}
 						onClick={(e) => {
 							e.stopPropagation();
