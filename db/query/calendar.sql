@@ -8,11 +8,24 @@ insert into calendar_event (
 	end_time,
 	is_private,
 	recurrence_rule,
-	created_by_id
-) values ($1, $2, $3, $4, $5, $6, $7, $8, $9);
+	created_by_id,
+	location,
+	is_all_day,
+	color
+) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12);
 
 -- name: AddCalendarEventParticipant :exec
 insert into calendar_event_participants (user_id, event_id) values ($1, $2);
+
+-- name: DeleteCalendarEventParticipants :exec
+delete from calendar_event_participants where event_id = $1;
+
+-- name: GetCalendarEventParticipantsByEventIds :many
+select cep.event_id, u.id as user_id, u.name, u.email
+from calendar_event_participants cep
+join users u on u.id = cep.user_id
+where cep.event_id = any(sqlc.arg(event_ids)::uuid[])
+order by u.name;
 
 -- name: GetCalendarEventById :one
 select ce.*
@@ -29,6 +42,9 @@ where ce.id = $1
     )
   );
 
+-- name: GetCalendarEventCreator :one
+select created_by_id from calendar_event where id = $1 and workspace_id = $2 and deleted = false;
+
 -- name: UpdateCalendarEvent :exec
 update calendar_event
 	set name = sqlc.arg(name),
@@ -36,7 +52,10 @@ update calendar_event
 		start_time = sqlc.arg(start_time)::TIMESTAMP WITH TIME ZONE,
 		end_time = sqlc.arg(end_time)::TIMESTAMP WITH TIME ZONE,
 		is_private = sqlc.arg(is_private),
-		recurrence_rule = sqlc.arg(recurrence_rule)
+		recurrence_rule = sqlc.arg(recurrence_rule),
+		location = sqlc.arg(location),
+		is_all_day = sqlc.arg(is_all_day),
+		color = sqlc.arg(color)
 	where id = sqlc.arg(id) and workspace_id = sqlc.arg(workspace_id) and deleted = false;
 
 -- name: DeleteCalendarEvent :exec

@@ -62,9 +62,7 @@ func getCalendarEventsByMonth(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
-	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(expandCalendarEvents(events, startTime, endTime), i18n.ToLocalString(ctx, "Calendar events fetched successfully")),
-	)
+	return sendExpandedCalendarEvents(ctx, queries, events, startTime, endTime)
 }
 
 func getCalendarEventsByWeek(ctx *fiber.Ctx) error {
@@ -117,9 +115,7 @@ func getCalendarEventsByWeek(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
-	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(expandCalendarEvents(events, startTime, endTime), i18n.ToLocalString(ctx, "Calendar events fetched successfully")),
-	)
+	return sendExpandedCalendarEvents(ctx, queries, events, startTime, endTime)
 }
 
 func getCalendarEventsByDay(ctx *fiber.Ctx) error {
@@ -177,9 +173,7 @@ func getCalendarEventsByDay(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
-	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(expandCalendarEvents(events, startTime, endTime), i18n.ToLocalString(ctx, "Calendar events fetched successfully")),
-	)
+	return sendExpandedCalendarEvents(ctx, queries, events, startTime, endTime)
 }
 
 func getSingleCalendarEventById(ctx *fiber.Ctx) error {
@@ -216,8 +210,13 @@ func getSingleCalendarEventById(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
+	withParticipants, err := attachCalendarParticipants(ctx.Context(), queries, []repository.CalendarEvent{event})
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(event, i18n.ToLocalString(ctx, "Calendar event fetched successfully")),
+		utils.SendResponse(withParticipants[0], i18n.ToLocalString(ctx, "Calendar event fetched successfully")),
 	)
 }
 
@@ -256,6 +255,10 @@ func createCalendarEvent(ctx *fiber.Ctx) error {
 	}
 
 	queries := repository.New(pgConn)
+	attendeeIds, err := workspaceMemberIds(ctx.Context(), queries, workspaceId, reqBody.AttendeeIDs)
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
 	tx, err := pgConn.Begin(ctx.Context())
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
@@ -276,6 +279,9 @@ func createCalendarEvent(ctx *fiber.Ctx) error {
 			(*string)(nil),
 		),
 		CreatedByID: userId,
+		Location:    utils.Ternary(reqBody.Location != "", &reqBody.Location, (*string)(nil)),
+		IsAllDay:    reqBody.IsAllDay,
+		Color:       utils.Ternary(reqBody.Color != "", &reqBody.Color, (*string)(nil)),
 	}); err != nil {
 		go utils.LogError(
 			create_event,
@@ -287,12 +293,9 @@ func createCalendarEvent(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
-	// the creator is the first participant: without this row the range query
+	// the creator is always a participant: without this row the range query
 	// hides private events even from the user who created them
-	if err := txQueries.AddCalendarEventParticipant(ctx.Context(), repository.AddCalendarEventParticipantParams{
-		UserID:  userId,
-		EventID: id,
-	}); err != nil {
+	if err := saveCalendarParticipants(ctx.Context(), txQueries, id, userId, attendeeIds); err != nil {
 		go utils.LogError(
 			create_event,
 			userEmail,
@@ -355,7 +358,29 @@ func updateCalendarEvent(ctx *fiber.Ctx) error {
 	}
 
 	queries := repository.New(pgConn)
-	if err := queries.UpdateCalendarEvent(ctx.Context(), repository.UpdateCalendarEventParams{
+	attendeeIds, err := workspaceMemberIds(ctx.Context(), queries, workspaceId, reqBody.AttendeeIDs)
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	tx, err := pgConn.Begin(ctx.Context())
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	defer tx.Rollback(ctx.Context())
+	txQueries := queries.WithTx(tx)
+
+	creatorId, err := txQueries.GetCalendarEventCreator(ctx.Context(), repository.GetCalendarEventCreatorParams{
+		ID:          reqBody.EventId,
+		WorkspaceID: workspaceId,
+	})
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Unknown event"))
+		}
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+
+	if err := txQueries.UpdateCalendarEvent(ctx.Context(), repository.UpdateCalendarEventParams{
 		ID:          reqBody.EventId,
 		WorkspaceID: workspaceId,
 		Name:        reqBody.Name,
@@ -368,6 +393,9 @@ func updateCalendarEvent(ctx *fiber.Ctx) error {
 			&reqBody.RecurrenceRule,
 			(*string)(nil),
 		),
+		Location: utils.Ternary(reqBody.Location != "", &reqBody.Location, (*string)(nil)),
+		IsAllDay: reqBody.IsAllDay,
+		Color:    utils.Ternary(reqBody.Color != "", &reqBody.Color, (*string)(nil)),
 	}); err != nil {
 		go utils.LogError(
 			update_event,
@@ -376,6 +404,25 @@ func updateCalendarEvent(ctx *fiber.Ctx) error {
 			repository.CalendarEventObjectType,
 			repository.LogData{"error": err.Error(), "event_id": reqBody.EventId.String()},
 		)
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+
+	// replace the attendee set; the event creator stays a participant so a
+	// private event never loses access for the person who owns it
+	if err := txQueries.DeleteCalendarEventParticipants(ctx.Context(), reqBody.EventId); err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	if err := saveCalendarParticipants(ctx.Context(), txQueries, reqBody.EventId, userId, append(attendeeIds, creatorId)); err != nil {
+		go utils.LogError(
+			update_event,
+			userEmail,
+			workspaceId,
+			repository.CalendarEventObjectType,
+			repository.LogData{"error": err.Error(), "event_id": reqBody.EventId.String()},
+		)
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	if err := tx.Commit(ctx.Context()); err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 

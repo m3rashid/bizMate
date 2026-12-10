@@ -1,18 +1,21 @@
 'use client';
 
 import { useCreateCalendarEventMutation, useDeleteCalendarEventMutation, useGetCalendarEventByIdQuery, useUpdateCalendarEventMutation } from '@/api/calendar/clients';
+import { useGetWorkspaceMembersQuery, workspaceMemberOptions } from '@/api/workspaces/client';
 import { AlertDialog } from '@/components/lib/alertDialog';
 import { Button } from '@/components/lib/button';
 import { DatePicker } from '@/components/lib/datePicker';
 import { Input } from '@/components/lib/input';
 import { Modal } from '@/components/lib/modal';
 import { ModalFooter } from '@/components/lib/modalFooter';
+import { MultiSelectInput } from '@/components/lib/multiSelectInput';
 import { PageLoader } from '@/components/lib/loaders';
 import { SingleSelectInput } from '@/components/lib/singleSelectInput';
 import { TextAreaInput } from '@/components/lib/textAreaInput';
 import { TogglerInput } from '@/components/lib/toggle';
 import { useCalendar } from '@/hooks/calendar';
 import { CalendarEvent, Option } from '@/utils/types';
+import { endOfDay, startOfDay } from 'date-fns';
 import { useParams } from 'next/navigation';
 import { FormEvent, useEffect, useState } from 'react';
 import { toast } from 'sonner';
@@ -36,6 +39,7 @@ export function AddEditEvent(props: CreateEditEventProps) {
 	const createEvent = useCreateCalendarEventMutation(workspaceId);
 	const updateEvent = useUpdateCalendarEventMutation(workspaceId);
 	const deleteEvent = useDeleteCalendarEventMutation(workspaceId);
+	const { data: members } = useGetWorkspaceMembersQuery(workspaceId);
 
 	// a clicked occurrence only carries its own times: for recurring events the
 	// master is fetched so the form edits the series definition, not one date
@@ -46,12 +50,14 @@ export function AddEditEvent(props: CreateEditEventProps) {
 	const [startTime, setStartTime] = useState<Date>(getActiveDate());
 	const [endTime, setEndTime] = useState<Date>(getActiveDate());
 	const [repeatRule, setRepeatRule] = useState('');
+	const [attendeeIds, setAttendeeIds] = useState<string[]>([]);
 
 	// re-initialized for every modal open; the two Dates and the repeat rule
 	// live here because their widgets are not native form inputs
 	useEffect(() => {
 		if (!calendar.addEditModalOpen) return;
 		const source = editingRecurring ? masterRes?.data : calendar.editEvent;
+		setAttendeeIds((source?.participants || []).map((participant) => participant.user_id));
 		if (!source) return;
 		setStartTime(new Date(source.start_time));
 		setEndTime(new Date(source.end_time));
@@ -71,9 +77,13 @@ export function AddEditEvent(props: CreateEditEventProps) {
 			name: formData.name,
 			description: formData.description || '',
 			is_private: formData.is_private === 'on',
-			start_time: startTime.toISOString(),
-			end_time: endTime.toISOString(),
+			start_time: (formData.is_all_day === 'on' ? startOfDay(startTime) : startTime).toISOString(),
+			end_time: (formData.is_all_day === 'on' ? endOfDay(endTime) : endTime).toISOString(),
 			recurrence_rule: repeatRule,
+			location: formData.location || '',
+			is_all_day: formData.is_all_day === 'on',
+			color: formData.color || '',
+			attendee_ids: attendeeIds,
 		};
 
 		if (calendar.editEvent) updateEvent.mutate({ ...payload, eventId: calendar.editEvent.id });
@@ -99,6 +109,22 @@ export function AddEditEvent(props: CreateEditEventProps) {
 					<div className='flex flex-col gap-4 p-4'>
 						<Input name='name' required type='text' defaultValue={editSource?.name} label={t('Event Name')} placeholder={t('Market fit discussion')} />
 						<TextAreaInput name='description' defaultValue={editSource?.description} placeholder={t('Analysis for product-market fit')} />
+
+						<div className='flex flex-col gap-4 sm:flex-row'>
+							<Input name='location' type='text' defaultValue={editSource?.location || ''} label={t('Location')} placeholder={t('Meeting room, address or link')} className='flex-grow' />
+							<Input name='color' type='color' defaultValue={editSource?.color || '#2563eb'} label={t('Color')} />
+						</div>
+
+						<TogglerInput name='is_all_day' defaultChecked={editSource?.is_all_day} label={t('All day')} descriptionText={t('The event takes the whole day; the times are ignored.')} />
+
+						<MultiSelectInput
+							name='attendees'
+							label={t('Attendees')}
+							options={workspaceMemberOptions(members?.data || [])}
+							value={attendeeIds}
+							onChange={setAttendeeIds}
+						/>
+
 						<TogglerInput name='is_private' defaultChecked={editSource?.is_private} label={t('Is this event private on your calendar?')} />
 
 						<SingleSelectInput

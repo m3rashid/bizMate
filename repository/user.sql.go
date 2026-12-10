@@ -133,6 +133,39 @@ func (q *Queries) EnableUserTwoFactor(ctx context.Context, id uuid.UUID) error {
 	return err
 }
 
+const filterUsersInWorkspace = `-- name: FilterUsersInWorkspace :many
+select users.id from users
+	inner join users_workspaces_relation
+	on users.id = users_workspaces_relation.user_id
+	where users_workspaces_relation.workspace_id = $1 and users.deleted = false and users_workspaces_relation.deleted = false
+	and users.id = any($2::uuid[])
+`
+
+type FilterUsersInWorkspaceParams struct {
+	WorkspaceID uuid.UUID   `json:"workspace_id"`
+	UserIds     []uuid.UUID `json:"user_ids"`
+}
+
+func (q *Queries) FilterUsersInWorkspace(ctx context.Context, arg FilterUsersInWorkspaceParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, filterUsersInWorkspace, arg.WorkspaceID, arg.UserIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getAllUsersInWorkspaceCount = `-- name: GetAllUsersInWorkspaceCount :one
 select count(distinct users.id) from users
 	inner join users_workspaces_relation 

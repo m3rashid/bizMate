@@ -130,6 +130,7 @@
   "ID": "ID",
   "InviteID": "InviteID",
   "Level": "Level",
+  "Location": "Location",
   "Name": "Name",
   "ObjectType": "ObjectType",
   "Password": "Password",

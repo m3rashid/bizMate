@@ -111,6 +111,7 @@ export function SingleDayCalendar(props: SingleDayCalendarProps) {
 							height: `${Math.max(hourHeight * durationHours, 18)}px`,
 							left: '0px',
 							width: '95%',
+							backgroundColor: event.color || undefined,
 						}}
 					>
 						{event.name}

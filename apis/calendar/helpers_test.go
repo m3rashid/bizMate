@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/teambition/rrule-go"
 )
@@ -125,5 +126,19 @@ func TestParseRequestedCalendarRange(t *testing.T) {
 	}
 	if _, _, _, err := parseRequestedCalendarRange("not-a-date", "2026-12-10T00:00:00Z"); err == nil {
 		t.Fatal("garbage must be rejected")
+	}
+}
+
+func TestCalendarParticipantIds(t *testing.T) {
+	creator := uuid.MustParse("11111111-1111-1111-1111-111111111111")
+	attendee := uuid.MustParse("22222222-2222-2222-2222-222222222222")
+
+	ids := calendarParticipantIds(creator, []uuid.UUID{attendee, creator, uuid.Nil, attendee})
+	if len(ids) != 2 || ids[0] != creator || ids[1] != attendee {
+		t.Fatalf("participants = %v, want [creator attendee]", ids)
+	}
+
+	if ids := calendarParticipantIds(creator, nil); len(ids) != 1 || ids[0] != creator {
+		t.Fatalf("creator must always be a participant, got %v", ids)
 	}
 }

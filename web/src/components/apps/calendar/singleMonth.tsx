@@ -92,6 +92,7 @@ export function SingleMonthCalendar(props: SingleMonthCalendarProps) {
 										setEditEvent(event);
 									}}
 									className='cursor-pointer truncate rounded bg-blue-600 px-2 py-1 text-xs text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary'
+									style={{ backgroundColor: event.color || undefined }}
 									title={event.name}
 								>
 									{event.name}

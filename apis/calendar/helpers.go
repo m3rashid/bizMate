@@ -3,6 +3,8 @@ package calendar
 import (
 	"bizMate/i18n"
 	"bizMate/repository"
+	"bizMate/utils"
+	"context"
 	"errors"
 	"strconv"
 	"time"
@@ -129,11 +131,15 @@ func expandCalendarEvents(events []repository.CalendarEvent, windowStart, window
 }
 
 type createCalendarEventReqBody struct {
-	Name        string `json:"name" validate:"required,min=2,max=100"`
-	Description string `json:"description" validate:"max=2000"`
-	StartTime   string `json:"start_time" validate:"required"`
-	EndTime     string `json:"end_time" validate:"required"`
-	IsPrivate   *bool  `json:"is_private"`
+	Name        string      `json:"name" validate:"required,min=2,max=100"`
+	Description string      `json:"description" validate:"max=2000"`
+	StartTime   string      `json:"start_time" validate:"required"`
+	EndTime     string      `json:"end_time" validate:"required"`
+	IsPrivate   *bool       `json:"is_private"`
+	Location    string      `json:"location" validate:"max=255"`
+	IsAllDay    bool        `json:"is_all_day"`
+	Color       string      `json:"color" validate:"max=20"`
+	AttendeeIDs []uuid.UUID `json:"attendee_ids"`
 	// iCal-style rule, e.g. "FREQ=WEEKLY"; empty/absent = one-off event.
 	// shortcut: occurrence-level exceptions (skip/modify one date) are not
 	// implemented — editing or deleting acts on the whole series
@@ -199,4 +205,97 @@ func requestedUserIdToUuid(requestUserId string, currentUserId uuid.UUID) (uuid.
 	}
 
 	return requestedUserId, nil
+}
+
+// calendarEventResponse is an event row plus the people on it, so the UI can
+// describe a meeting without one request per event.
+type calendarEventResponse struct {
+	repository.CalendarEvent
+	Participants []repository.GetCalendarEventParticipantsByEventIdsRow `json:"participants"`
+}
+
+func attachCalendarParticipants(ctx context.Context, queries *repository.Queries, events []repository.CalendarEvent) ([]calendarEventResponse, error) {
+	response := make([]calendarEventResponse, len(events))
+	eventIds := make([]uuid.UUID, 0, len(events))
+	seen := make(map[uuid.UUID]struct{}, len(events))
+	for i, event := range events {
+		response[i] = calendarEventResponse{
+			CalendarEvent: event,
+			Participants:  []repository.GetCalendarEventParticipantsByEventIdsRow{},
+		}
+		if _, ok := seen[event.ID]; ok {
+			continue
+		}
+		seen[event.ID] = struct{}{}
+		eventIds = append(eventIds, event.ID)
+	}
+
+	if len(eventIds) == 0 {
+		return response, nil
+	}
+
+	participants, err := queries.GetCalendarEventParticipantsByEventIds(ctx, eventIds)
+	if err != nil {
+		return nil, err
+	}
+	byEvent := make(map[uuid.UUID][]repository.GetCalendarEventParticipantsByEventIdsRow, len(eventIds))
+	for _, participant := range participants {
+		byEvent[participant.EventID] = append(byEvent[participant.EventID], participant)
+	}
+	for i := range response {
+		if rows, ok := byEvent[response[i].ID]; ok {
+			response[i].Participants = rows
+		}
+	}
+	return response, nil
+}
+
+// sendExpandedCalendarEvents expands recurring masters for the window and adds
+// participants to every row.
+func sendExpandedCalendarEvents(ctx *fiber.Ctx, queries *repository.Queries, events []repository.CalendarEvent, startTime, endTime pgtype.Timestamptz) error {
+	expanded := expandCalendarEvents(events, startTime, endTime)
+	withParticipants, err := attachCalendarParticipants(ctx.Context(), queries, expanded)
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	return ctx.Status(fiber.StatusOK).JSON(
+		utils.SendResponse(withParticipants, i18n.ToLocalString(ctx, "Calendar events fetched successfully")),
+	)
+}
+
+// calendarParticipantIds is the creator plus every distinct attendee.
+func calendarParticipantIds(creatorId uuid.UUID, attendeeIds []uuid.UUID) []uuid.UUID {
+	ids := []uuid.UUID{creatorId}
+	seen := map[uuid.UUID]struct{}{creatorId: {}}
+	for _, id := range attendeeIds {
+		if id == uuid.Nil {
+			continue
+		}
+		if _, ok := seen[id]; ok {
+			continue
+		}
+		seen[id] = struct{}{}
+		ids = append(ids, id)
+	}
+	return ids
+}
+
+// workspaceMemberIds drops ids that are not active members of the workspace, so
+// an attendee list cannot leak a private event to an outside user.
+func workspaceMemberIds(ctx context.Context, queries *repository.Queries, workspaceId uuid.UUID, ids []uuid.UUID) ([]uuid.UUID, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	return queries.FilterUsersInWorkspace(ctx, repository.FilterUsersInWorkspaceParams{WorkspaceID: workspaceId, UserIds: ids})
+}
+
+// saveCalendarParticipants adds the creator and attendees to an event; the
+// caller clears old rows first when replacing them.
+func saveCalendarParticipants(ctx context.Context, queries *repository.Queries, eventId, creatorId uuid.UUID, attendeeIds []uuid.UUID) error {
+	for _, userId := range calendarParticipantIds(creatorId, attendeeIds) {
+		if err := queries.AddCalendarEventParticipant(ctx, repository.AddCalendarEventParticipantParams{UserID: userId, EventID: eventId}); err != nil {
+			return err
+		}
+	}
+	return nil
 }

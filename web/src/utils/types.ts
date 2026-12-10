@@ -259,6 +259,13 @@ export type Activity = {
 	data: Record<string, any>;
 };
 
+export type CalendarEventParticipant = {
+	event_id: ID;
+	user_id: ID;
+	name: string;
+	email: string;
+};
+
 export type CalendarEvent = BaseModel &
 	CreatedBy &
 	WorkspaceScope & {
@@ -268,6 +275,10 @@ export type CalendarEvent = BaseModel &
 		end_time: Date;
 		recurrence_rule: string;
 		description: string;
+		location: string | null;
+		is_all_day: boolean;
+		color: string | null;
+		participants: CalendarEventParticipant[];
 	};
 
 export type CalendarEventException = Required<CreatedBy> & {

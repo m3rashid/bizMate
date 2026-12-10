@@ -36,8 +36,11 @@ insert into calendar_event (
 	end_time,
 	is_private,
 	recurrence_rule,
-	created_by_id
-) values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+	created_by_id,
+	location,
+	is_all_day,
+	color
+) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
 `
 
 type CreateCalendarEventParams struct {
@@ -50,6 +53,9 @@ type CreateCalendarEventParams struct {
 	IsPrivate      *bool              `json:"is_private"`
 	RecurrenceRule *string            `json:"recurrence_rule"`
 	CreatedByID    uuid.UUID          `json:"created_by_id"`
+	Location       *string            `json:"location"`
+	IsAllDay       bool               `json:"is_all_day"`
+	Color          *string            `json:"color"`
 }
 
 func (q *Queries) CreateCalendarEvent(ctx context.Context, arg CreateCalendarEventParams) error {
@@ -63,6 +69,9 @@ func (q *Queries) CreateCalendarEvent(ctx context.Context, arg CreateCalendarEve
 		arg.IsPrivate,
 		arg.RecurrenceRule,
 		arg.CreatedByID,
+		arg.Location,
+		arg.IsAllDay,
+		arg.Color,
 	)
 	return err
 }
@@ -81,8 +90,17 @@ func (q *Queries) DeleteCalendarEvent(ctx context.Context, arg DeleteCalendarEve
 	return err
 }
 
+const deleteCalendarEventParticipants = `-- name: DeleteCalendarEventParticipants :exec
+delete from calendar_event_participants where event_id = $1
+`
+
+func (q *Queries) DeleteCalendarEventParticipants(ctx context.Context, eventID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteCalendarEventParticipants, eventID)
+	return err
+}
+
 const getCalendarEventById = `-- name: GetCalendarEventById :one
-select ce.id, ce.deleted, ce.created_at, ce.name, ce.is_private, ce.start_time, ce.end_time, ce.recurrence_rule, ce.description, ce.created_by_id, ce.workspace_id
+select ce.id, ce.deleted, ce.created_at, ce.name, ce.is_private, ce.start_time, ce.end_time, ce.recurrence_rule, ce.description, ce.created_by_id, ce.workspace_id, ce.location, ce.is_all_day, ce.color
 from calendar_event ce
 where ce.id = $1
   and ce.workspace_id = $2
@@ -118,12 +136,71 @@ func (q *Queries) GetCalendarEventById(ctx context.Context, arg GetCalendarEvent
 		&i.Description,
 		&i.CreatedByID,
 		&i.WorkspaceID,
+		&i.Location,
+		&i.IsAllDay,
+		&i.Color,
 	)
 	return i, err
 }
 
+const getCalendarEventCreator = `-- name: GetCalendarEventCreator :one
+select created_by_id from calendar_event where id = $1 and workspace_id = $2 and deleted = false
+`
+
+type GetCalendarEventCreatorParams struct {
+	ID          uuid.UUID `json:"id"`
+	WorkspaceID uuid.UUID `json:"workspace_id"`
+}
+
+func (q *Queries) GetCalendarEventCreator(ctx context.Context, arg GetCalendarEventCreatorParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, getCalendarEventCreator, arg.ID, arg.WorkspaceID)
+	var created_by_id uuid.UUID
+	err := row.Scan(&created_by_id)
+	return created_by_id, err
+}
+
+const getCalendarEventParticipantsByEventIds = `-- name: GetCalendarEventParticipantsByEventIds :many
+select cep.event_id, u.id as user_id, u.name, u.email
+from calendar_event_participants cep
+join users u on u.id = cep.user_id
+where cep.event_id = any($1::uuid[])
+order by u.name
+`
+
+type GetCalendarEventParticipantsByEventIdsRow struct {
+	EventID uuid.UUID `json:"event_id"`
+	UserID  uuid.UUID `json:"user_id"`
+	Name    string    `json:"name"`
+	Email   string    `json:"email"`
+}
+
+func (q *Queries) GetCalendarEventParticipantsByEventIds(ctx context.Context, eventIds []uuid.UUID) ([]GetCalendarEventParticipantsByEventIdsRow, error) {
+	rows, err := q.db.Query(ctx, getCalendarEventParticipantsByEventIds, eventIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []GetCalendarEventParticipantsByEventIdsRow
+	for rows.Next() {
+		var i GetCalendarEventParticipantsByEventIdsRow
+		if err := rows.Scan(
+			&i.EventID,
+			&i.UserID,
+			&i.Name,
+			&i.Email,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getCalendarEventsInRangeByWorkspace = `-- name: GetCalendarEventsInRangeByWorkspace :many
-SELECT ce.id, ce.deleted, ce.created_at, ce.name, ce.is_private, ce.start_time, ce.end_time, ce.recurrence_rule, ce.description, ce.created_by_id, ce.workspace_id
+SELECT ce.id, ce.deleted, ce.created_at, ce.name, ce.is_private, ce.start_time, ce.end_time, ce.recurrence_rule, ce.description, ce.created_by_id, ce.workspace_id, ce.location, ce.is_all_day, ce.color
 FROM calendar_event ce
 LEFT JOIN calendar_event_participants cep
   ON cep.event_id = ce.id AND cep.user_id = $2 -- Current user ID
@@ -178,6 +255,9 @@ func (q *Queries) GetCalendarEventsInRangeByWorkspace(ctx context.Context, arg G
 			&i.Description,
 			&i.CreatedByID,
 			&i.WorkspaceID,
+			&i.Location,
+			&i.IsAllDay,
+			&i.Color,
 		); err != nil {
 			return nil, err
 		}
@@ -196,8 +276,11 @@ update calendar_event
 		start_time = $3::TIMESTAMP WITH TIME ZONE,
 		end_time = $4::TIMESTAMP WITH TIME ZONE,
 		is_private = $5,
-		recurrence_rule = $6
-	where id = $7 and workspace_id = $8 and deleted = false
+		recurrence_rule = $6,
+		location = $7,
+		is_all_day = $8,
+		color = $9
+	where id = $10 and workspace_id = $11 and deleted = false
 `
 
 type UpdateCalendarEventParams struct {
@@ -207,6 +290,9 @@ type UpdateCalendarEventParams struct {
 	EndTime        pgtype.Timestamptz `json:"end_time"`
 	IsPrivate      *bool              `json:"is_private"`
 	RecurrenceRule *string            `json:"recurrence_rule"`
+	Location       *string            `json:"location"`
+	IsAllDay       bool               `json:"is_all_day"`
+	Color          *string            `json:"color"`
 	ID             uuid.UUID          `json:"id"`
 	WorkspaceID    uuid.UUID          `json:"workspace_id"`
 }
@@ -219,6 +305,9 @@ func (q *Queries) UpdateCalendarEvent(ctx context.Context, arg UpdateCalendarEve
 		arg.EndTime,
 		arg.IsPrivate,
 		arg.RecurrenceRule,
+		arg.Location,
+		arg.IsAllDay,
+		arg.Color,
 		arg.ID,
 		arg.WorkspaceID,
 	)

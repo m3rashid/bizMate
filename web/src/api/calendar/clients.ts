@@ -33,6 +33,11 @@ export type CalendarEventPayload = {
 	is_private: boolean;
 	start_time: string;
 	end_time: string;
+	recurrence_rule?: string;
+	location?: string;
+	is_all_day?: boolean;
+	color?: string;
+	attendee_ids?: string[];
 };
 
 export function useGetCalendarEventByIdQuery(workspaceId: string, eventId: string | null) {
@@ -63,7 +68,18 @@ export function useUpdateCalendarEventMutation(workspaceId: string) {
 		mutationFn: (data: CalendarEventPayload & { eventId: string }) =>
 			apiClient(`/${workspaceId}/calendar/update`, {
 				method: 'POST',
-				data: { event_id: data.eventId, name: data.name, description: data.description, is_private: data.is_private, start_time: data.start_time, end_time: data.end_time },
+				data: {
+					event_id: data.eventId,
+					name: data.name,
+					description: data.description,
+					is_private: data.is_private,
+					start_time: data.start_time,
+					end_time: data.end_time,
+					location: data.location,
+					is_all_day: data.is_all_day,
+					color: data.color,
+					attendee_ids: data.attendee_ids,
+				},
 			}),
 		onSuccess: (data) => {
 			if (data && data.success) {

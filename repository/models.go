@@ -30,6 +30,9 @@ type CalendarEvent struct {
 	Description    *string            `json:"description"`
 	CreatedByID    uuid.UUID          `json:"created_by_id"`
 	WorkspaceID    uuid.UUID          `json:"workspace_id"`
+	Location       *string            `json:"location"`
+	IsAllDay       bool               `json:"is_all_day"`
+	Color          *string            `json:"color"`
 }
 
 type CalendarEventException struct {
