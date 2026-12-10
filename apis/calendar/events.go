@@ -11,6 +11,7 @@ import (
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 func getCalendarEventsByMonth(ctx *fiber.Ctx) error {
@@ -266,24 +267,10 @@ func createCalendarEvent(ctx *fiber.Ctx) error {
 	}
 	defer tx.Rollback(ctx.Context())
 	txQueries := queries.WithTx(tx)
-	if err := txQueries.CreateCalendarEvent(ctx.Context(), repository.CreateCalendarEventParams{
-		WorkspaceID: workspaceId,
-		ID:          id,
-		Name:        reqBody.Name,
-		Description: &reqBody.Description,
-		StartTime:   startTime,
-		EndTime:     endTime,
-		IsPrivate:   reqBody.IsPrivate,
-		RecurrenceRule: utils.Ternary(
-			reqBody.RecurrenceRule != "",
-			&reqBody.RecurrenceRule,
-			(*string)(nil),
-		),
-		CreatedByID: userId,
-		Location:    utils.Ternary(reqBody.Location != "", &reqBody.Location, (*string)(nil)),
-		IsAllDay:    reqBody.IsAllDay,
-		Color:       utils.Ternary(reqBody.Color != "", &reqBody.Color, (*string)(nil)),
-	}); err != nil {
+	if err := createCalendarEventRow(ctx.Context(), txQueries, calendarEventParamsFromBody(
+		workspaceId, id, userId, reqBody, startTime, endTime,
+		utils.Ternary(reqBody.RecurrenceRule != "", &reqBody.RecurrenceRule, (*string)(nil)),
+	), attendeeIds); err != nil {
 		go utils.LogError(
 			create_event,
 			userEmail,
@@ -291,22 +278,6 @@ func createCalendarEvent(ctx *fiber.Ctx) error {
 			repository.CalendarEventObjectType,
 			repository.LogData{"error": err.Error()},
 		)
-		return fiber.NewError(fiber.StatusInternalServerError)
-	}
-
-	// the creator is always a participant: without this row the range query
-	// hides private events even from the user who created them
-	if err := saveCalendarParticipants(ctx.Context(), txQueries, id, userId, attendeeIds); err != nil {
-		go utils.LogError(
-			create_event,
-			userEmail,
-			workspaceId,
-			repository.CalendarEventObjectType,
-			repository.LogData{"error": err.Error()},
-		)
-		return fiber.NewError(fiber.StatusInternalServerError)
-	}
-	if err := saveCalendarInvites(ctx.Context(), txQueries, id, userId, attendeeIds); err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 	if err := tx.Commit(ctx.Context()); err != nil {
@@ -392,6 +363,70 @@ func updateCalendarEvent(ctx *fiber.Ctx) error {
 	}
 	if !canManageCalendarEvent(ctx, meta.CreatedByID, userId) {
 		return fiber.NewError(fiber.StatusForbidden, i18n.ToLocalString(ctx, "You cannot edit this event"))
+	}
+
+	// a recurring event can be changed for one occurrence, from here on, or
+	// entirely; one-off events have nothing to split
+	scope := reqBody.EditScope
+	if meta.RecurrenceRule == nil || *meta.RecurrenceRule == "" {
+		scope = ""
+	}
+	if scope == "this" || scope == "future" {
+		occurrence, err := time.Parse(time.RFC3339, reqBody.OccurrenceTime)
+		if err != nil {
+			return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid occurrence time"))
+		}
+		occurrenceTime := pgtype.Timestamptz{Time: occurrence, Valid: true}
+
+		if scope == "this" {
+			exceptionId, err := utils.GenerateUuidV7()
+			if err != nil {
+				return fiber.NewError(fiber.StatusInternalServerError)
+			}
+			if err := txQueries.CreateCalendarEventException(ctx.Context(), repository.CreateCalendarEventExceptionParams{
+				ID:             exceptionId,
+				EventID:        reqBody.EventId,
+				OccurrenceTime: occurrenceTime,
+				Action:         0, // skip
+				CreatedByID:    userId,
+			}); err != nil {
+				return fiber.NewError(fiber.StatusInternalServerError)
+			}
+		} else {
+			untilRule := withUntil(*meta.RecurrenceRule, occurrence.Add(-time.Second))
+			if err := txQueries.UpdateCalendarEventRecurrenceRule(ctx.Context(), repository.UpdateCalendarEventRecurrenceRuleParams{
+				ID:             reqBody.EventId,
+				WorkspaceID:    workspaceId,
+				RecurrenceRule: &untilRule,
+			}); err != nil {
+				return fiber.NewError(fiber.StatusInternalServerError)
+			}
+		}
+
+		// the occurrence (or the rest of the series) starts life as its own event
+		newEventId, err := utils.GenerateUuidV7()
+		if err != nil {
+			return fiber.NewError(fiber.StatusInternalServerError)
+		}
+		newRule := utils.Ternary(scope == "future" && reqBody.RecurrenceRule != "", &reqBody.RecurrenceRule, (*string)(nil))
+		if err := createCalendarEventRow(ctx.Context(), txQueries, calendarEventParamsFromBody(
+			workspaceId, newEventId, userId, reqBody.createCalendarEventReqBody, startTime, endTime, newRule,
+		), attendeeIds); err != nil {
+			return fiber.NewError(fiber.StatusInternalServerError)
+		}
+		if err := tx.Commit(ctx.Context()); err != nil {
+			return fiber.NewError(fiber.StatusInternalServerError)
+		}
+
+		notifications.NotifyCalendarInvite(ctx.Context(), queries, repository.CalendarEvent{
+			ID:          newEventId,
+			Name:        reqBody.Name,
+			WorkspaceID: workspaceId,
+			CreatedByID: userId,
+		}, userId, attendeeIds)
+		return ctx.Status(fiber.StatusOK).JSON(
+			utils.SendResponse(nil, i18n.ToLocalString(ctx, "Calendar event updated successfully")),
+		)
 	}
 
 	previousParticipants, err := txQueries.GetCalendarEventParticipantsByEventIds(ctx.Context(), []uuid.UUID{reqBody.EventId})
@@ -530,6 +565,48 @@ func deleteCalendarEvent(ctx *fiber.Ctx) error {
 	}
 	if !canManageCalendarEvent(ctx, meta.CreatedByID, userId) {
 		return fiber.NewError(fiber.StatusForbidden, i18n.ToLocalString(ctx, "You cannot delete this event"))
+	}
+
+	// deleting a recurring event can remove one occurrence, the rest of the
+	// series, or the whole thing
+	deleteBody := deleteCalendarEventReqBody{}
+	if len(ctx.Body()) > 0 {
+		if err := utils.ParseBodyAndValidate(ctx, &deleteBody); err != nil {
+			return fiber.NewError(fiber.StatusBadRequest, err.Error())
+		}
+	}
+	if (deleteBody.DeleteScope == "this" || deleteBody.DeleteScope == "future") && meta.RecurrenceRule != nil && *meta.RecurrenceRule != "" {
+		occurrence, err := time.Parse(time.RFC3339, deleteBody.OccurrenceTime)
+		if err != nil {
+			return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid occurrence time"))
+		}
+		if deleteBody.DeleteScope == "this" {
+			exceptionId, err := utils.GenerateUuidV7()
+			if err != nil {
+				return fiber.NewError(fiber.StatusInternalServerError)
+			}
+			if err := queries.CreateCalendarEventException(ctx.Context(), repository.CreateCalendarEventExceptionParams{
+				ID:             exceptionId,
+				EventID:        eventIdUuid,
+				OccurrenceTime: pgtype.Timestamptz{Time: occurrence, Valid: true},
+				Action:         0, // skip
+				CreatedByID:    userId,
+			}); err != nil {
+				return fiber.NewError(fiber.StatusInternalServerError)
+			}
+		} else {
+			untilRule := withUntil(*meta.RecurrenceRule, occurrence.Add(-time.Second))
+			if err := queries.UpdateCalendarEventRecurrenceRule(ctx.Context(), repository.UpdateCalendarEventRecurrenceRuleParams{
+				ID:             eventIdUuid,
+				WorkspaceID:    workspaceId,
+				RecurrenceRule: &untilRule,
+			}); err != nil {
+				return fiber.NewError(fiber.StatusInternalServerError)
+			}
+		}
+		return ctx.Status(fiber.StatusOK).JSON(
+			utils.SendResponse(nil, i18n.ToLocalString(ctx, "Calendar event deleted successfully")),
+		)
 	}
 
 	participants, err := queries.GetCalendarEventParticipantsByEventIds(ctx.Context(), []uuid.UUID{eventIdUuid})

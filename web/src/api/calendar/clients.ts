@@ -45,6 +45,8 @@ export type CalendarEventPayload = {
 	is_all_day?: boolean;
 	color?: string;
 	attendee_ids?: string[];
+	edit_scope?: string;
+	occurrence_time?: string;
 };
 
 export function useGetCalendarEventByIdQuery(workspaceId: string, eventId: string | null) {
@@ -82,10 +84,13 @@ export function useUpdateCalendarEventMutation(workspaceId: string) {
 					is_private: data.is_private,
 					start_time: data.start_time,
 					end_time: data.end_time,
+					recurrence_rule: data.recurrence_rule,
 					location: data.location,
 					is_all_day: data.is_all_day,
 					color: data.color,
 					attendee_ids: data.attendee_ids,
+					edit_scope: data.edit_scope,
+					occurrence_time: data.occurrence_time,
 				},
 			}),
 		onSuccess: (data) => {
@@ -114,7 +119,11 @@ export function useRespondToCalendarInviteMutation(workspaceId: string) {
 export function useDeleteCalendarEventMutation(workspaceId: string) {
 	const { t } = useTranslation();
 	return useMutation({
-		mutationFn: (data: { eventId: string }) => apiClient(`/${workspaceId}/calendar/delete/${data.eventId}`, { method: 'POST' }),
+		mutationFn: (data: { eventId: string; delete_scope?: string; occurrence_time?: string }) =>
+		apiClient(`/${workspaceId}/calendar/delete/${data.eventId}`, {
+			method: 'POST',
+			data: { delete_scope: data.delete_scope, occurrence_time: data.occurrence_time },
+		}),
 		onSuccess: (data) => {
 			if (data && data.success) {
 				toast.success(data.message || t('Event deleted successfully'));

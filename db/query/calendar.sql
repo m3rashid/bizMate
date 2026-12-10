@@ -61,7 +61,17 @@ where ce.id = $1
   );
 
 -- name: GetCalendarEventMeta :one
-select id, name, created_by_id, workspace_id from calendar_event where id = $1 and workspace_id = $2 and deleted = false;
+select id, name, created_by_id, workspace_id, recurrence_rule from calendar_event where id = $1 and workspace_id = $2 and deleted = false;
+
+-- name: GetCalendarEventExceptionsByEventIds :many
+select * from calendar_event_exceptions where event_id = any(sqlc.arg(event_ids)::uuid[]);
+
+-- name: CreateCalendarEventException :exec
+insert into calendar_event_exceptions (id, event_id, occurrence_time, action, created_by_id)
+values ($1, $2, $3, $4, $5);
+
+-- name: UpdateCalendarEventRecurrenceRule :exec
+update calendar_event set recurrence_rule = $3 where id = $1 and workspace_id = $2 and deleted = false;
 
 -- name: UpdateCalendarEvent :exec
 update calendar_event

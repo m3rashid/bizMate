@@ -76,6 +76,30 @@ func (q *Queries) CreateCalendarEvent(ctx context.Context, arg CreateCalendarEve
 	return err
 }
 
+const createCalendarEventException = `-- name: CreateCalendarEventException :exec
+insert into calendar_event_exceptions (id, event_id, occurrence_time, action, created_by_id)
+values ($1, $2, $3, $4, $5)
+`
+
+type CreateCalendarEventExceptionParams struct {
+	ID             uuid.UUID          `json:"id"`
+	EventID        uuid.UUID          `json:"event_id"`
+	OccurrenceTime pgtype.Timestamptz `json:"occurrence_time"`
+	Action         int32              `json:"action"`
+	CreatedByID    uuid.UUID          `json:"created_by_id"`
+}
+
+func (q *Queries) CreateCalendarEventException(ctx context.Context, arg CreateCalendarEventExceptionParams) error {
+	_, err := q.db.Exec(ctx, createCalendarEventException,
+		arg.ID,
+		arg.EventID,
+		arg.OccurrenceTime,
+		arg.Action,
+		arg.CreatedByID,
+	)
+	return err
+}
+
 const deleteCalendarEvent = `-- name: DeleteCalendarEvent :exec
 update calendar_event set deleted = true where id = $1 and workspace_id = $2 and deleted = false
 `
@@ -185,8 +209,38 @@ func (q *Queries) GetCalendarEventById(ctx context.Context, arg GetCalendarEvent
 	return i, err
 }
 
+const getCalendarEventExceptionsByEventIds = `-- name: GetCalendarEventExceptionsByEventIds :many
+select id, event_id, occurrence_time, action, created_by_id from calendar_event_exceptions where event_id = any($1::uuid[])
+`
+
+func (q *Queries) GetCalendarEventExceptionsByEventIds(ctx context.Context, eventIds []uuid.UUID) ([]CalendarEventException, error) {
+	rows, err := q.db.Query(ctx, getCalendarEventExceptionsByEventIds, eventIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CalendarEventException
+	for rows.Next() {
+		var i CalendarEventException
+		if err := rows.Scan(
+			&i.ID,
+			&i.EventID,
+			&i.OccurrenceTime,
+			&i.Action,
+			&i.CreatedByID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getCalendarEventMeta = `-- name: GetCalendarEventMeta :one
-select id, name, created_by_id, workspace_id from calendar_event where id = $1 and workspace_id = $2 and deleted = false
+select id, name, created_by_id, workspace_id, recurrence_rule from calendar_event where id = $1 and workspace_id = $2 and deleted = false
 `
 
 type GetCalendarEventMetaParams struct {
@@ -195,10 +249,11 @@ type GetCalendarEventMetaParams struct {
 }
 
 type GetCalendarEventMetaRow struct {
-	ID          uuid.UUID `json:"id"`
-	Name        string    `json:"name"`
-	CreatedByID uuid.UUID `json:"created_by_id"`
-	WorkspaceID uuid.UUID `json:"workspace_id"`
+	ID             uuid.UUID `json:"id"`
+	Name           string    `json:"name"`
+	CreatedByID    uuid.UUID `json:"created_by_id"`
+	WorkspaceID    uuid.UUID `json:"workspace_id"`
+	RecurrenceRule *string   `json:"recurrence_rule"`
 }
 
 func (q *Queries) GetCalendarEventMeta(ctx context.Context, arg GetCalendarEventMetaParams) (GetCalendarEventMetaRow, error) {
@@ -209,6 +264,7 @@ func (q *Queries) GetCalendarEventMeta(ctx context.Context, arg GetCalendarEvent
 		&i.Name,
 		&i.CreatedByID,
 		&i.WorkspaceID,
+		&i.RecurrenceRule,
 	)
 	return i, err
 }
@@ -388,4 +444,19 @@ func (q *Queries) UpdateCalendarEventInviteStatus(ctx context.Context, arg Updat
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const updateCalendarEventRecurrenceRule = `-- name: UpdateCalendarEventRecurrenceRule :exec
+update calendar_event set recurrence_rule = $3 where id = $1 and workspace_id = $2 and deleted = false
+`
+
+type UpdateCalendarEventRecurrenceRuleParams struct {
+	ID             uuid.UUID `json:"id"`
+	WorkspaceID    uuid.UUID `json:"workspace_id"`
+	RecurrenceRule *string   `json:"recurrence_rule"`
+}
+
+func (q *Queries) UpdateCalendarEventRecurrenceRule(ctx context.Context, arg UpdateCalendarEventRecurrenceRuleParams) error {
+	_, err := q.db.Exec(ctx, updateCalendarEventRecurrenceRule, arg.ID, arg.WorkspaceID, arg.RecurrenceRule)
+	return err
 }

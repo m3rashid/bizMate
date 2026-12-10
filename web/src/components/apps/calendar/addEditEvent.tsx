@@ -27,10 +27,29 @@ export type CreateEditEventProps = {};
 
 const repeatOptions: Option[] = [
 	{ label: 'Does not repeat', value: '' },
-	{ label: 'Daily', value: 'FREQ=DAILY' },
-	{ label: 'Weekly', value: 'FREQ=WEEKLY' },
-	{ label: 'Monthly', value: 'FREQ=MONTHLY' },
+	{ label: 'Daily', value: 'DAILY' },
+	{ label: 'Weekly', value: 'WEEKLY' },
+	{ label: 'Monthly', value: 'MONTHLY' },
+	{ label: 'Yearly', value: 'YEARLY' },
 ];
+
+// stored rules are plain iCal strings; the builder edits the three parts it
+// shows and keeps the rest untouched by rebuilding from them
+function parseRepeatRule(rule: string) {
+	const frequency = (rule.match(/FREQ=([A-Z]+)/)?.[1] || '').toUpperCase();
+	const interval = rule.match(/INTERVAL=(\d+)/)?.[1] || '1';
+	const untilMatch = rule.match(/UNTIL=(\d{4})(\d{2})(\d{2})/);
+	return { frequency, interval, until: untilMatch ? `${untilMatch[1]}-${untilMatch[2]}-${untilMatch[3]}` : '' };
+}
+
+function buildRepeatRule(frequency: string, interval: string, until: string) {
+	if (!frequency) return '';
+	const parts = [`FREQ=${frequency}`];
+	const every = Number(interval);
+	if (every > 1) parts.push(`INTERVAL=${every}`);
+	if (until) parts.push(`UNTIL=${until.replace(/-/g, '')}T235959Z`);
+	return parts.join(';');
+}
 
 export function AddEditEvent(props: CreateEditEventProps & { readOnly?: boolean; currentUserId: string }) {
 	const { t } = useTranslation();
@@ -73,7 +92,10 @@ export function AddEditEvent(props: CreateEditEventProps & { readOnly?: boolean;
 
 	const [startTime, setStartTime] = useState<Date>(getActiveDate());
 	const [endTime, setEndTime] = useState<Date>(getActiveDate());
-	const [repeatRule, setRepeatRule] = useState('');
+	const [repeatFrequency, setRepeatFrequency] = useState('');
+	const [repeatInterval, setRepeatInterval] = useState('1');
+	const [repeatUntil, setRepeatUntil] = useState('');
+	const [editScope, setEditScope] = useState<'this' | 'future' | 'all'>('all');
 	const [attendeeIds, setAttendeeIds] = useState<string[]>([]);
 
 	// re-initialized for every modal open; the two Dates and the repeat rule
@@ -82,10 +104,14 @@ export function AddEditEvent(props: CreateEditEventProps & { readOnly?: boolean;
 		if (!calendar.addEditModalOpen) return;
 		const source = editingRecurring ? masterRes?.data : calendar.editEvent;
 		setAttendeeIds((source?.participants || []).map((participant) => participant.user_id));
+		const repeat = parseRepeatRule(source?.recurrence_rule || '');
+		setRepeatFrequency(repeat.frequency);
+		setRepeatInterval(repeat.interval);
+		setRepeatUntil(repeat.until);
+		setEditScope('all');
 		if (!source) return;
 		setStartTime(new Date(source.start_time));
 		setEndTime(new Date(source.end_time));
-		setRepeatRule(source.recurrence_rule || '');
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [calendar.addEditModalOpen, masterRes]);
 
@@ -97,17 +123,25 @@ export function AddEditEvent(props: CreateEditEventProps & { readOnly?: boolean;
 			return;
 		}
 
+		const isAllDay = formData.is_all_day === 'on';
+		// a scoped edit is about the clicked occurrence, not the series start
+		const scoped = editingRecurring && editScope !== 'all' && !!calendar.editEvent;
+		const baseStart = scoped ? new Date(calendar.editEvent!.start_time) : startTime;
+		const baseEnd = scoped ? new Date(calendar.editEvent!.end_time) : endTime;
+
 		const payload = {
 			name: formData.name,
 			description: formData.description || '',
 			is_private: formData.is_private === 'on',
-			start_time: (formData.is_all_day === 'on' ? startOfDay(startTime) : startTime).toISOString(),
-			end_time: (formData.is_all_day === 'on' ? endOfDay(endTime) : endTime).toISOString(),
-			recurrence_rule: repeatRule,
+			start_time: (isAllDay ? startOfDay(baseStart) : baseStart).toISOString(),
+			end_time: (isAllDay ? endOfDay(baseEnd) : baseEnd).toISOString(),
+			recurrence_rule: buildRepeatRule(repeatFrequency, repeatInterval, repeatUntil),
 			location: formData.location || '',
-			is_all_day: formData.is_all_day === 'on',
+			is_all_day: isAllDay,
 			color: formData.color || '',
 			attendee_ids: attendeeIds,
+			edit_scope: scoped ? editScope : undefined,
+			occurrence_time: scoped ? new Date(calendar.editEvent!.start_time).toISOString() : undefined,
 		};
 
 		if (calendar.editEvent) updateEvent.mutate({ ...payload, eventId: calendar.editEvent.id });
@@ -116,7 +150,13 @@ export function AddEditEvent(props: CreateEditEventProps & { readOnly?: boolean;
 	}
 
 	function handleDelete() {
-		if (calendar.editEvent) deleteEvent.mutate({ eventId: calendar.editEvent.id });
+		if (calendar.editEvent) {
+			deleteEvent.mutate({
+				eventId: calendar.editEvent.id,
+				delete_scope: editingRecurring ? editScope : undefined,
+				occurrence_time: editingRecurring ? new Date(calendar.editEvent.start_time).toISOString() : undefined,
+			});
+		}
 		clearEditEvent();
 	}
 
@@ -171,14 +211,30 @@ export function AddEditEvent(props: CreateEditEventProps & { readOnly?: boolean;
 						<TogglerInput name='is_private' defaultChecked={editSource?.is_private} label={t('Is this event private on your calendar?')} />
 
 						<SingleSelectInput
-							name='recurrence_rule'
+							name='repeat_frequency'
 							label={t('Repeat')}
 							options={repeatOptions.map((option) => ({ ...option, label: t(option.label as string) }))}
-							value={repeatOptions.find((option) => option.value === repeatRule)?.value || ''}
-							onChange={(value) => setRepeatRule(value as string)}
+							value={repeatFrequency}
+							onChange={(value) => setRepeatFrequency(value as string)}
 						/>
+						{repeatFrequency ? (
+							<div className='flex flex-col gap-4 sm:flex-row'>
+								<Input name='repeat_interval' type='number' min={1} label={t('Every')} value={repeatInterval} onChange={(e) => setRepeatInterval(e.target.value)} />
+								<Input name='repeat_until' type='date' label={t('Until')} value={repeatUntil} onChange={(e) => setRepeatUntil(e.target.value)} />
+							</div>
+						) : null}
 						{editingRecurring ? (
-							<p className='text-sm text-gray-500'>{t('This event repeats — saving or deleting applies to every occurrence.')}</p>
+							<SingleSelectInput
+								name='edit_scope'
+								label={t('Apply changes to')}
+								options={[
+									{ label: t('This event'), value: 'this' },
+									{ label: t('This and future events'), value: 'future' },
+									{ label: t('All events'), value: 'all' },
+								]}
+								value={editScope}
+								onChange={(value) => setEditScope(value as 'this' | 'future' | 'all')}
+							/>
 						) : null}
 
 						<div className='flex flex-col gap-4 sm:flex-row'>

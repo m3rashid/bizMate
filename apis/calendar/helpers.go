@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/gofiber/fiber/v2"
@@ -91,7 +92,7 @@ const (
 	maxRecurrenceIterations = 100000
 )
 
-func expandCalendarEvents(events []repository.CalendarEvent, windowStart, windowEnd pgtype.Timestamptz) []repository.CalendarEvent {
+func expandCalendarEvents(events []repository.CalendarEvent, skipped map[uuid.UUID]map[int64]bool, windowStart, windowEnd pgtype.Timestamptz) []repository.CalendarEvent {
 	expanded := []repository.CalendarEvent{}
 	for _, event := range events {
 		if event.RecurrenceRule == nil || *event.RecurrenceRule == "" {
@@ -117,6 +118,10 @@ func expandCalendarEvents(events []repository.CalendarEvent, windowStart, window
 			if occurrenceStart.Before(windowStart.Time) {
 				continue
 			}
+			// a skipped or cancelled occurrence is stored as an exception
+			if skipped[event.ID][occurrenceStart.UnixNano()] {
+				continue
+			}
 			if rows >= maxRecurrenceRowsPerEvent {
 				break
 			}
@@ -129,6 +134,54 @@ func expandCalendarEvents(events []repository.CalendarEvent, windowStart, window
 		}
 	}
 	return expanded
+}
+
+// skippedOccurrences hides the occurrences a user skipped or cancelled.
+func skippedOccurrences(ctx context.Context, queries *repository.Queries, events []repository.CalendarEvent) map[uuid.UUID]map[int64]bool {
+	eventIds := make([]uuid.UUID, 0, len(events))
+	seen := map[uuid.UUID]struct{}{}
+	for _, event := range events {
+		if _, ok := seen[event.ID]; ok {
+			continue
+		}
+		seen[event.ID] = struct{}{}
+		eventIds = append(eventIds, event.ID)
+	}
+	if len(eventIds) == 0 {
+		return nil
+	}
+
+	exceptions, err := queries.GetCalendarEventExceptionsByEventIds(ctx, eventIds)
+	if err != nil {
+		return nil
+	}
+	skipped := map[uuid.UUID]map[int64]bool{}
+	for _, exception := range exceptions {
+		// 1 = modified, which is represented by its own event row
+		if exception.Action == 1 {
+			continue
+		}
+		if skipped[exception.EventID] == nil {
+			skipped[exception.EventID] = map[int64]bool{}
+		}
+		skipped[exception.EventID][exception.OccurrenceTime.Time.UnixNano()] = true
+	}
+	return skipped
+}
+
+// withUntil closes a recurrence rule just before an occurrence, so a series
+// can be split into "before" and "from here on".
+func withUntil(rule string, until time.Time) string {
+	parts := strings.Split(rule, ";")
+	kept := make([]string, 0, len(parts)+1)
+	for _, part := range parts {
+		if part == "" || strings.HasPrefix(strings.ToUpper(part), "UNTIL=") {
+			continue
+		}
+		kept = append(kept, part)
+	}
+	kept = append(kept, "UNTIL="+until.UTC().Format("20060102T150405Z"))
+	return strings.Join(kept, ";")
 }
 
 type createCalendarEventReqBody struct {
@@ -150,6 +203,14 @@ type createCalendarEventReqBody struct {
 type updateCalendarEventReqBody struct {
 	createCalendarEventReqBody
 	EventId uuid.UUID `json:"event_id" validate:"required"`
+	// which occurrences an edit applies to; empty or "all" edits the whole series
+	EditScope      string `json:"edit_scope" validate:"omitempty,oneof=this future all"`
+	OccurrenceTime string `json:"occurrence_time"`
+}
+
+type deleteCalendarEventReqBody struct {
+	DeleteScope    string `json:"delete_scope" validate:"omitempty,oneof=this future all"`
+	OccurrenceTime string `json:"occurrence_time"`
 }
 
 type respondCalendarInviteReqBody struct {
@@ -259,7 +320,7 @@ func attachCalendarParticipants(ctx context.Context, queries *repository.Queries
 // sendExpandedCalendarEvents expands recurring masters for the window and adds
 // participants to every row.
 func sendExpandedCalendarEvents(ctx *fiber.Ctx, queries *repository.Queries, events []repository.CalendarEvent, startTime, endTime pgtype.Timestamptz) error {
-	expanded := expandCalendarEvents(events, startTime, endTime)
+	expanded := expandCalendarEvents(events, skippedOccurrences(ctx.Context(), queries, events), startTime, endTime)
 	withParticipants, err := attachCalendarParticipants(ctx.Context(), queries, expanded)
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
@@ -333,6 +394,35 @@ func saveCalendarInvites(ctx context.Context, queries *repository.Queries, event
 // else needs workspace-wide admin rights.
 func canManageCalendarEvent(ctx *fiber.Ctx, creatorId, userId uuid.UUID) bool {
 	return creatorId == userId || permissions.HasPermission(ctx, repository.WorkspaceObjectType, repository.PermissionLevelAdmin)
+}
+
+// createCalendarEventRow inserts an event with its participants and invites.
+func createCalendarEventRow(ctx context.Context, queries *repository.Queries, event repository.CreateCalendarEventParams, attendeeIds []uuid.UUID) error {
+	if err := queries.CreateCalendarEvent(ctx, event); err != nil {
+		return err
+	}
+	if err := saveCalendarParticipants(ctx, queries, event.ID, event.CreatedByID, attendeeIds); err != nil {
+		return err
+	}
+	return saveCalendarInvites(ctx, queries, event.ID, event.CreatedByID, attendeeIds)
+}
+
+// calendarEventParamsFromBody maps the shared request fields onto an insert.
+func calendarEventParamsFromBody(workspaceId, eventId, userId uuid.UUID, body createCalendarEventReqBody, startTime, endTime pgtype.Timestamptz, recurrenceRule *string) repository.CreateCalendarEventParams {
+	return repository.CreateCalendarEventParams{
+		WorkspaceID:    workspaceId,
+		ID:             eventId,
+		Name:           body.Name,
+		Description:    &body.Description,
+		StartTime:      startTime,
+		EndTime:        endTime,
+		IsPrivate:      body.IsPrivate,
+		RecurrenceRule: recurrenceRule,
+		CreatedByID:    userId,
+		Location:       utils.Ternary(body.Location != "", &body.Location, (*string)(nil)),
+		IsAllDay:       body.IsAllDay,
+		Color:          utils.Ternary(body.Color != "", &body.Color, (*string)(nil)),
+	}
 }
 
 // participantIds flattens participant rows to user ids.
