@@ -5,6 +5,7 @@ import { useCreateTaskMutation, useGetTaskLabels, useGetTaskMembers, useUpdateTa
 import { Button } from '@/components/lib/button';
 import { Input } from '@/components/lib/input';
 import { Modal } from '@/components/lib/modal';
+import { ModalFooter } from '@/components/lib/modalFooter';
 import { MultiSelectInput } from '@/components/lib/multiSelectInput';
 import { SingleSelectInput } from '@/components/lib/singleSelectInput';
 import { TextAreaInput } from '@/components/lib/textAreaInput';
@@ -149,14 +150,14 @@ export function TaskFormModal(props: {
 					onChange={(value) => set('labelIds', value)}
 				/>
 
-				<div className='flex items-center justify-end gap-2 pt-2'>
+				<ModalFooter>
 					<Button type='button' variant='simple' size='small' onClick={() => props.setOpen(false)}>
 						{t('Cancel')}
 					</Button>
 					<Button type='submit' size='small' disabled={creating || updating}>
 						{props.task ? t('Update') : t('Create')}
 					</Button>
-				</div>
+				</ModalFooter>
 			</form>
 		</Modal>
 	);

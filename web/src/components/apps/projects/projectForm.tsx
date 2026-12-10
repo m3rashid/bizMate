@@ -4,6 +4,7 @@ import { useCreateProjectMutation, useUpdateProjectMutation } from '@/api/projec
 import { Button } from '@/components/lib/button';
 import { Input } from '@/components/lib/input';
 import { Modal } from '@/components/lib/modal';
+import { ModalFooter } from '@/components/lib/modalFooter';
 import { SingleSelectInput } from '@/components/lib/singleSelectInput';
 import { TextAreaInput } from '@/components/lib/textAreaInput';
 import { Project } from '@/utils/types';
@@ -103,14 +104,14 @@ export function ProjectFormModal(props: {
 					<Input name='target_date' type='datetime-local' label={t('Target date')} value={form.targetDate} onChange={(e) => set('targetDate', e.target.value)} />
 				</div>
 
-				<div className='flex items-center justify-end gap-2 pt-2'>
+				<ModalFooter>
 					<Button type='button' variant='simple' size='small' onClick={() => props.setOpen(false)}>
 						{t('Cancel')}
 					</Button>
 					<Button type='submit' size='small' disabled={creating || updating}>
 						{props.project ? t('Update') : t('Create')}
 					</Button>
-				</div>
+				</ModalFooter>
 			</form>
 		</Modal>
 	);

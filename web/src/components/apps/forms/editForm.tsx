@@ -3,6 +3,7 @@ import { getDefaultFormBody } from '@/components/apps/forms/defaultFormBody';
 import { FormElementType as FormElementInstance, SupportedWidgetName } from '@/components/apps/forms/renderer/types';
 import { Button } from '@/components/lib/button';
 import { Modal } from '@/components/lib/modal';
+import { ModalFooter } from '@/components/lib/modalFooter';
 import { snakeCaseToSentenceCase } from '@/utils/helpers';
 import { Form, StringBoolean } from '@/utils/types';
 import dynamic from 'next/dynamic';
@@ -164,12 +165,9 @@ function AddEditForm(props: AddEditFormProps) {
 			<form className='h-full' onSubmit={handleAddEditForm}>
 				<FormRenderer formBody={formBody} className='flex h-full max-h-96 flex-grow flex-col gap-4 overflow-y-auto p-4' />
 
-				<div className='flex flex-grow-0 items-center justify-between border-t border-borderColor px-3 py-2'>
-					<Button variant='simple' type='reset'>
-						{t('Reset')}
-					</Button>
+				<ModalFooter className='flex-grow-0 border-t border-borderColor px-3 py-2' left={<Button variant='simple' type='reset'>{t('Reset')}</Button>}>
 					<Button type='submit'>{t('Save')}</Button>
-				</div>
+				</ModalFooter>
 			</form>
 		</Modal>
 	);

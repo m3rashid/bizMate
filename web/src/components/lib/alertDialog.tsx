@@ -2,6 +2,7 @@
 
 import { Button } from './button';
 import { Modal } from './modal';
+import { ModalFooter } from './modalFooter';
 import { cloneElement, PropsWithChildren, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -34,7 +35,7 @@ export function AlertDialog(props: AlertDialogProps) {
 				<div className='p-2 sm:p-4'>
 					<div>{props.description}</div>
 
-					<div className='mt-8 flex items-center justify-end gap-2'>
+					<ModalFooter className='mt-8'>
 						<Button size='small' variant='simple' onClick={onCancel}>
 							{props.cancelLabel || t('Cancel')}
 						</Button>
@@ -42,7 +43,7 @@ export function AlertDialog(props: AlertDialogProps) {
 						<Button size='small' variant='danger' onClick={onConfirm}>
 							{props.confirmLabel || t('Confirm')}
 						</Button>
-					</div>
+					</ModalFooter>
 				</div>
 			</Modal>
 

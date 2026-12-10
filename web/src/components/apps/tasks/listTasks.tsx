@@ -26,6 +26,7 @@ import { AlertDialog } from '@/components/lib/alertDialog';
 import { Button } from '@/components/lib/button';
 import { Input } from '@/components/lib/input';
 import { Modal } from '@/components/lib/modal';
+import { ModalFooter } from '@/components/lib/modalFooter';
 import { Pagination } from '@/components/lib/pagination';
 import { SingleSelectInput } from '@/components/lib/singleSelectInput';
 import { PillButton, PillGroup } from '@/components/lib/tabs';
@@ -221,18 +222,22 @@ export function ListTasks(props: { workspaceId: string }) {
 						/>
 					</label>
 					{importCsv ? <pre className='max-h-40 overflow-auto rounded bg-pageBg p-2 text-xs text-disabled'>{importCsv.slice(0, 800)}</pre> : null}
-					<Button type='submit' size='small' className='self-end' disabled={!importCsv.trim() || importing}>
-						{t('Import')}
-					</Button>
+					<ModalFooter>
+						<Button type='submit' size='small' disabled={!importCsv.trim() || importing}>
+							{t('Import')}
+						</Button>
+					</ModalFooter>
 				</form>
 			</Modal>
 
 			<Modal open={saveViewOpen} setOpen={setSaveViewOpen} title={t('Save view')}>
 				<form className='flex flex-col gap-3 p-4' onSubmit={submitSavedView}>
 					<Input name='view_name' label={t('View name')} required value={viewName} onChange={(e) => setViewName(e.target.value)} />
-					<Button type='submit' size='small' className='self-end'>
-						{t('Save')}
-					</Button>
+					<ModalFooter>
+						<Button type='submit' size='small'>
+							{t('Save')}
+						</Button>
+					</ModalFooter>
 				</form>
 			</Modal>
 

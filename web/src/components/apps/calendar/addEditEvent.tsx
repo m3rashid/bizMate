@@ -6,6 +6,7 @@ import { Button } from '@/components/lib/button';
 import { DatePicker } from '@/components/lib/datePicker';
 import { Input } from '@/components/lib/input';
 import { Modal } from '@/components/lib/modal';
+import { ModalFooter } from '@/components/lib/modalFooter';
 import { PageLoader } from '@/components/lib/loaders';
 import { SingleSelectInput } from '@/components/lib/singleSelectInput';
 import { TextAreaInput } from '@/components/lib/textAreaInput';
@@ -117,25 +118,20 @@ export function AddEditEvent(props: CreateEditEventProps) {
 						</div>
 					</div>
 
-					<div className='flex items-center justify-between border-t border-borderColor p-2'>
-						{calendar.editEvent ? (
+					<ModalFooter className='border-t border-borderColor p-2' left={calendar.editEvent ? (
 							<AlertDialog title={t('Are you sure?')} description={t('This action cannot be undone.')} confirmAction={handleDelete}>
 								<Button variant='danger' size='small' type='button'>
 									{t('Delete')}
 								</Button>
 							</AlertDialog>
-						) : (
-							<span />
-						)}
-						<div className='flex items-center gap-2'>
-							<Button variant='simple' size='small' type='button' onClick={clearEditEvent}>
-								{t('Cancel')}
-							</Button>
-							<Button variant='primary' size='small' type='submit'>
-								{t('Save')}
-							</Button>
-						</div>
-					</div>
+						) : undefined}>
+						<Button variant='simple' size='small' type='button' onClick={clearEditEvent}>
+							{t('Cancel')}
+						</Button>
+						<Button variant='primary' size='small' type='submit'>
+							{t('Save')}
+						</Button>
+					</ModalFooter>
 				</form>
 			)}
 		</Modal>
