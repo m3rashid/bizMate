@@ -28,6 +28,7 @@ import { Input } from '@/components/lib/input';
 import { Modal } from '@/components/lib/modal';
 import { Pagination } from '@/components/lib/pagination';
 import { SingleSelectInput } from '@/components/lib/singleSelectInput';
+import { PillButton, PillGroup } from '@/components/lib/tabs';
 import { cn } from '@/utils/helpers';
 import { Task, TaskDetail } from '@/utils/types';
 import { FormEvent, useEffect, useState } from 'react';
@@ -258,28 +259,17 @@ export function ListTasks(props: { workspaceId: string }) {
 				</div>
 
 				<div className='flex flex-wrap items-center gap-2'>
-					<button
-						type='button'
-						onClick={() => updateFilters({ assigneeId: undefined })}
-						className={cn('rounded-full px-3 py-1 text-sm font-medium', !filters.assigneeId ? 'bg-primary text-white' : 'hover:bg-primaryLight')}
-					>
-						{t('All tasks')}
-					</button>
-					<button
-						type='button'
-						onClick={() => updateFilters({ assigneeId: 'me' })}
-						className={cn('rounded-full px-3 py-1 text-sm font-medium', filters.assigneeId === 'me' ? 'bg-primary text-white' : 'hover:bg-primaryLight')}
-					>
-						{t('My tasks')}
-					</button>
-					<button
-						type='button'
-						onClick={() => setBoardView((prev) => !prev)}
-						className='rounded-full px-3 py-1 text-sm font-medium hover:bg-primaryLight'
-					>
-						{boardView ? t('List') : t('Board')}
-					</button>
-
+					<PillGroup>
+						<PillButton active={!filters.assigneeId} onClick={() => updateFilters({ assigneeId: undefined })}>
+							{t('All tasks')}
+						</PillButton>
+						<PillButton active={filters.assigneeId === 'me'} onClick={() => updateFilters({ assigneeId: 'me' })}>
+							{t('My tasks')}
+						</PillButton>
+						<PillButton active={boardView} onClick={() => setBoardView((prev) => !prev)}>
+							{boardView ? t('List') : t('Board')}
+						</PillButton>
+					</PillGroup>
 					<div className='ml-auto w-full sm:w-64'>
 						<Input name='search' placeholder={t('Search tasks')} value={searchInput} onChange={(e) => setSearchInput(e.target.value)} />
 					</div>

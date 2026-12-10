@@ -19,6 +19,7 @@ import { Input } from '@/components/lib/input';
 import { PageLoader } from '@/components/lib/loaders';
 import { Modal } from '@/components/lib/modal';
 import { SingleSelectInput } from '@/components/lib/singleSelectInput';
+import { PillButton, PillGroup } from '@/components/lib/tabs';
 import { TextAreaInput } from '@/components/lib/textAreaInput';
 import { FormElementType } from '@/components/apps/forms/renderer/types';
 import { usePermission } from '@/hooks/permission';
@@ -177,23 +178,19 @@ export function FormResponseDetail(props: FormResponseDetailProps) {
 									) : null}
 								</dl>
 
-								<div className='mt-2 flex flex-wrap items-center gap-2'>
+								<PillGroup className='mt-2'>
 									{responseStatuses.map((item) => (
-										<button
+										<PillButton
 											key={item}
-											type='button'
-											aria-pressed={status === item}
+											active={status === item}
 											disabled={!canUpdate}
 											onClick={() => updateResponse.mutate({ status: item })}
-											className={cn(
-												'rounded-full px-3 py-1 text-sm font-medium capitalize disabled:cursor-not-allowed disabled:opacity-60',
-												status === item ? 'bg-primary text-white' : 'bg-gray-100 hover:bg-primaryLight'
-											)}
+											className='capitalize'
 										>
 											{t(item.charAt(0).toUpperCase() + item.slice(1))}
-										</button>
+										</PillButton>
 									))}
-								</div>
+								</PillGroup>
 
 								<SingleSelectInput
 									name='assignee'

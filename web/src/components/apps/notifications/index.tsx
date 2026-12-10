@@ -13,6 +13,7 @@ import { Button } from '@/components/lib/button';
 import { Card } from '@/components/lib/card';
 import { PageLoader } from '@/components/lib/loaders';
 import { Pagination } from '@/components/lib/pagination';
+import { PillButton, PillGroup } from '@/components/lib/tabs';
 import { cn } from '@/utils/helpers';
 import { useFormatDateTime } from '@/hooks/dateLocale';
 import Link from 'next/link';
@@ -57,25 +58,20 @@ export function NotificationsCenter(props: { workspaceId: string }) {
 				</Button>
 			</div>
 
-			<div className='flex items-center gap-2'>
+			<PillGroup>
 				{[{ value: '', label: 'All' }, ...notificationCategories].map((option) => (
-					<button
+					<PillButton
 						key={option.value}
-						type='button'
-						aria-pressed={category === option.value}
+						active={category === option.value}
 						onClick={() => {
 							setCategory(option.value);
 							setPage(1);
 						}}
-						className={cn(
-							'rounded-full px-3 py-1 text-sm font-medium',
-							category === option.value ? 'bg-primary text-white' : 'hover:bg-primaryLight'
-						)}
 					>
 						{t(option.label)}
-					</button>
+					</PillButton>
 				))}
-			</div>
+			</PillGroup>
 
 			{isPending ? (
 				<PageLoader />
