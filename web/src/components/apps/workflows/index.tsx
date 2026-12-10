@@ -1,0 +1,178 @@
+'use client';
+
+import { queryKeys } from '@/api/queryKeys';
+import { useDeleteWorkflowMutation, useRunWorkflowMutation } from '@/api/workflows/client';
+import { Button } from '@/components/lib/button';
+import { CardActions } from '@/components/lib/cardActions';
+import { CardList } from '@/components/lib/cardList';
+import { UnAuthorizedPage } from '@/components/lib/notFound';
+import { useFormatDateTime } from '@/hooks/dateLocale';
+import { usePermission } from '@/hooks/permission';
+import { PERMISSION_CREATE, PERMISSION_DELETE, PERMISSION_READ, PERMISSION_UPDATE } from '@/utils/constants';
+import { Workflow } from '@/utils/types';
+import BoltIcon from '@heroicons/react/24/outline/BoltIcon';
+import ClockIcon from '@heroicons/react/24/outline/ClockIcon';
+import PencilSquareIcon from '@heroicons/react/24/outline/PencilSquareIcon';
+import PlayIcon from '@heroicons/react/24/outline/PlayIcon';
+import PlusIcon from '@heroicons/react/24/outline/PlusIcon';
+import Squares2X2Icon from '@heroicons/react/24/outline/Squares2X2Icon';
+import TrashIcon from '@heroicons/react/24/outline/TrashIcon';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { WorkflowBuilder } from './builder';
+import { triggerOptions } from './meta';
+import { WorkflowRunHistory } from './runHistory';
+import { WorkflowTemplateGallery } from './templateGallery';
+
+export function ListWorkflows(props: { workspaceId: string }) {
+	const { t } = useTranslation();
+	const { hasPermission } = usePermission();
+	const [builderOpen, setBuilderOpen] = useState(false);
+	const [editing, setEditing] = useState<Workflow | null>(null);
+	const [templatesOpen, setTemplatesOpen] = useState(false);
+	const [historyOpen, setHistoryOpen] = useState(false);
+	const [historyWorkflowId, setHistoryWorkflowId] = useState<string | undefined>(undefined);
+	const { mutate: runWorkflow } = useRunWorkflowMutation(props.workspaceId);
+	const { mutate: deleteWorkflow } = useDeleteWorkflowMutation(props.workspaceId);
+
+	if (!hasPermission('workflow', PERMISSION_READ)) return <UnAuthorizedPage />;
+
+	const canCreate = hasPermission('workflow', PERMISSION_CREATE);
+	const canUpdate = hasPermission('workflow', PERMISSION_UPDATE);
+	const canDelete = hasPermission('workflow', PERMISSION_DELETE);
+
+	return (
+		<>
+			<WorkflowBuilder
+				open={builderOpen}
+				setOpen={(open) => {
+					setBuilderOpen(open);
+					if (!open) setEditing(null);
+				}}
+				workspaceId={props.workspaceId}
+				workflow={editing}
+			/>
+			<WorkflowTemplateGallery open={templatesOpen} setOpen={setTemplatesOpen} workspaceId={props.workspaceId} />
+			<WorkflowRunHistory open={historyOpen} setOpen={setHistoryOpen} workspaceId={props.workspaceId} workflowId={historyWorkflowId} />
+
+			<CardList<Workflow>
+				title={t('Workflows')}
+				description={t('Automate work across your workspace')}
+				paginateUrl={`/${props.workspaceId}/workflows/all`}
+				queryKeys={[queryKeys.workflows]}
+				workspaceId={props.workspaceId}
+				defaultEmptyStateName='workflow'
+				otherActions={
+					<div className='flex flex-wrap items-center gap-2'>
+						<Button
+							size='small'
+							variant='simple'
+							onClick={() => {
+								setHistoryWorkflowId(undefined);
+								setHistoryOpen(true);
+							}}
+							LeftIcon={<ClockIcon className='h-4 w-4' />}
+						>
+							{t('Run history')}
+						</Button>
+						{canCreate ? (
+							<Button size='small' variant='simple' onClick={() => setTemplatesOpen(true)} LeftIcon={<Squares2X2Icon className='h-4 w-4' />}>
+								{t('Templates')}
+							</Button>
+						) : null}
+						{canCreate ? (
+							<Button
+								size='small'
+								onClick={() => {
+									setEditing(null);
+									setBuilderOpen(true);
+								}}
+								LeftIcon={<PlusIcon className='h-4 w-4' />}
+							>
+								{t('New workflow')}
+							</Button>
+						) : null}
+					</div>
+				}
+				cardRenderer={(workflow) => (
+					<WorkflowCard
+						workflow={workflow}
+						canUpdate={canUpdate}
+						canDelete={canDelete}
+						onEdit={() => {
+							setEditing(workflow);
+							setBuilderOpen(true);
+						}}
+						onRun={() => runWorkflow(workflow.id)}
+						onHistory={() => {
+							setHistoryWorkflowId(workflow.id);
+							setHistoryOpen(true);
+						}}
+						onDelete={() => deleteWorkflow(workflow.id)}
+					/>
+				)}
+			/>
+		</>
+	);
+}
+
+function WorkflowCard(props: {
+	workflow: Workflow;
+	canUpdate: boolean;
+	canDelete: boolean;
+	onEdit: () => void;
+	onRun: () => void;
+	onHistory: () => void;
+	onDelete: () => void;
+}) {
+	const { t } = useTranslation();
+	const formatDateTime = useFormatDateTime();
+	const workflow = props.workflow;
+	const trigger = triggerOptions(t).find((option) => option.value === workflow.trigger_type);
+
+	return (
+		<div className='relative h-min select-none rounded-lg p-2.5 shadow-lg ring-2 ring-gray-100 hover:ring-primary'>
+			<div className='mb-1 flex flex-wrap items-center gap-2 pr-20'>
+				<BoltIcon className='h-4 w-4 text-primary' />
+				<span className='font-semibold'>{workflow.name}</span>
+				<span className={workflow.enabled ? 'text-xs text-success' : 'text-xs text-disabled'}>{workflow.enabled ? t('Enabled') : t('Disabled')}</span>
+			</div>
+			<div className='mb-2 text-xs text-disabled'>
+				{trigger?.label ?? workflow.trigger_type} · {t('{{count}} actions', { count: workflow.actions.length })}
+			</div>
+			{workflow.description ? <div className='text-sm'>{workflow.description}</div> : null}
+			<div className='mt-2 text-xs text-disabled'>
+				{`${t('Runs')}: ${workflow.run_count}`}
+				{workflow.last_run_at ? ` · ${t('Last run')}: ${formatDateTime(workflow.last_run_at)}` : ''}
+			</div>
+
+			<CardActions
+				actions={[
+					...(props.canUpdate ? [{ label: t('Edit workflow'), icon: <PencilSquareIcon className='h-8 w-8 p-1.5' />, onClick: props.onEdit }] : []),
+					...(props.canDelete
+						? [
+								{
+									label: t('Delete workflow'),
+									icon: <TrashIcon className='h-8 w-8 p-1.5' />,
+									danger: true,
+									onClick: props.onDelete,
+									confirm: { title: t('Are you sure?'), description: t('Are you sure you want to delete this workflow? Its run history is kept.') },
+								},
+							]
+						: []),
+				]}
+			/>
+
+			<div className='mt-3 flex flex-wrap gap-2'>
+				{props.canUpdate ? (
+					<Button size='small' variant='simple' onClick={props.onRun} LeftIcon={<PlayIcon className='h-4 w-4' />}>
+						{t('Run now')}
+					</Button>
+				) : null}
+				<Button size='small' variant='simple' onClick={props.onHistory} LeftIcon={<ClockIcon className='h-4 w-4' />}>
+					{t('History')}
+				</Button>
+			</div>
+		</div>
+	);
+}

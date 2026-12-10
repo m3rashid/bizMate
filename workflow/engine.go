@@ -96,14 +96,15 @@ func dispatch(ctx context.Context, workspaceID uuid.UUID, triggerType string, pa
 // event kind) to the payload.
 func triggerMatches(wf repository.Workflow, payload map[string]interface{}) bool {
 	switch wf.TriggerType {
-	case TriggerFormResponse:
-		if formID := configString(wf.TriggerConfig, "form_id"); formID != "" && formID != toString(payload["form_id"]) {
-			return false
-		}
-	case TriggerTask, TriggerCalendarEvent:
+	case TriggerFormResponse, TriggerTask, TriggerCalendarEvent:
 		wanted := configString(wf.TriggerConfig, "event")
 		if wanted != "" && wanted != "any" && wanted != toString(payload["event"]) {
 			return false
+		}
+		if wf.TriggerType == TriggerFormResponse {
+			if formID := configString(wf.TriggerConfig, "form_id"); formID != "" && formID != toString(payload["form_id"]) {
+				return false
+			}
 		}
 	}
 	return true
@@ -572,6 +573,10 @@ func (r *runContext) createTask(config map[string]interface{}) (map[string]inter
 		if err != nil {
 			continue
 		}
+		member, err := r.queries.IsUserWorkspaceMember(r.ctx, repository.IsUserWorkspaceMemberParams{UserID: userID, WorkspaceID: r.workflow.WorkspaceID})
+		if err != nil || !member {
+			continue
+		}
 		if err := r.queries.AddTaskAssignee(r.ctx, repository.AddTaskAssigneeParams{
 			TaskID: created.ID, UserID: userID, WorkspaceID: r.workflow.WorkspaceID,
 		}); err == nil {
@@ -622,6 +627,10 @@ func (r *runContext) createEvent(config map[string]interface{}) (map[string]inte
 	for _, raw := range configStrings(config, "attendee_ids") {
 		userID, err := uuid.Parse(raw)
 		if err != nil {
+			continue
+		}
+		member, err := r.queries.IsUserWorkspaceMember(r.ctx, repository.IsUserWorkspaceMemberParams{UserID: userID, WorkspaceID: r.workflow.WorkspaceID})
+		if err != nil || !member {
 			continue
 		}
 		_ = r.queries.AddCalendarEventParticipant(r.ctx, repository.AddCalendarEventParticipantParams{

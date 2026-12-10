@@ -36,7 +36,11 @@ type saveWorkflowReqBody struct {
 }
 
 type testWorkflowReqBody struct {
-	TriggerPayload repository.WorkflowTriggerConfig `json:"trigger_payload"`
+	TriggerType    string                            `json:"trigger_type"`
+	TriggerConfig  repository.WorkflowTriggerConfig  `json:"trigger_config"`
+	Conditions     repository.WorkflowConditionSet   `json:"conditions"`
+	Actions        repository.WorkflowActionList     `json:"actions"`
+	TriggerPayload repository.WorkflowTriggerConfig  `json:"trigger_payload"`
 }
 
 func (req *saveWorkflowReqBody) normalize() {
@@ -296,26 +300,24 @@ func runWorkflow(ctx *fiber.Ctx) error {
 }
 
 func testWorkflow(ctx *fiber.Ctx) error {
-	_, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
-	workflowId, err := utils.StringToUuid(ctx.Params("workflowId"))
-	if err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid Workflow ID"))
-	}
-
 	reqBody := testWorkflowReqBody{}
 	if err := ctx.BodyParser(&reqBody); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "invalid data provided"))
 	}
-
-	pgConn, err := utils.GetPostgresDB()
-	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
-	}
-	wf, err := repository.New(pgConn).GetWorkflowById(ctx.Context(), repository.GetWorkflowByIdParams{ID: workflowId, WorkspaceID: workspaceId})
-	if err != nil {
-		return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Workflow not found"))
+	if reqBody.Conditions.Match == "" {
+		reqBody.Conditions.Match = "all"
 	}
 
+	if err := workflow.ValidateWorkflow(reqBody.TriggerType, reqBody.TriggerConfig, reqBody.Conditions, reqBody.Actions); err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+	}
+
+	wf := repository.Workflow{
+		TriggerType:   reqBody.TriggerType,
+		TriggerConfig: reqBody.TriggerConfig,
+		Conditions:    reqBody.Conditions,
+		Actions:       reqBody.Actions,
+	}
 	result := workflow.TestWorkflow(wf, reqBody.TriggerPayload)
 	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(result, i18n.ToLocalString(ctx, "Test run finished")))
 }

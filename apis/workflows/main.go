@@ -59,7 +59,7 @@ func Setup(initialRoute string, app *fiber.App) {
 	)
 
 	app.Post(
-		initialRoute+"/:workflowId/test",
+		initialRoute+"/test",
 		utils.CheckAuthMiddlewareWithWorkspace,
 		permissions.CheckPermissionMiddleware(repository.WorkflowObjectType, repository.PermissionLevelUpdate),
 		testWorkflow,
