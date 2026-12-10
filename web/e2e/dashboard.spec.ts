@@ -7,7 +7,7 @@ test.describe('workspace dashboard', () => {
 		await page.goto(`/app/${fixtures.workspace.id}`);
 
 		await expect(page.getByText('View your active/inactive forms')).toBeVisible();
-		await expect(page.getByText('Number of people in the workspace')).toBeVisible();
+		await expect(page.getByText('Number of members in the workspace')).toBeVisible();
 		await expect(page.getByRole('heading', { name: 'Apps and Services' })).toBeVisible();
 
 		// loop health combines views, responses and triage
