@@ -14,7 +14,16 @@ CREATE TABLE IF NOT EXISTS forms (
 	cancel_text VARCHAR(50) DEFAULT 'Cancel',
   send_response_email boolean DEFAULT false,
   allow_anonymous_responses boolean DEFAULT true,
-  allow_multiple_responses boolean DEFAULT false
+  allow_multiple_responses boolean DEFAULT false,
+  first_viewed_at timestamp with time zone,
+  logo_url text NOT NULL DEFAULT '',
+  primary_color varchar(20) NOT NULL DEFAULT '',
+  thank_you_message text NOT NULL DEFAULT '',
+  redirect_url text NOT NULL DEFAULT '',
+  max_responses integer NOT NULL DEFAULT 0,
+  closes_at timestamp with time zone,
+  one_response_per_email boolean NOT NULL DEFAULT false,
+  allow_response_update boolean NOT NULL DEFAULT false
 );
 
 ALTER TABLE ONLY forms ADD CONSTRAINT fk_forms_workspace FOREIGN KEY (workspace_id) REFERENCES workspaces(id) ON UPDATE CASCADE ON DELETE CASCADE;
@@ -24,5 +33,4 @@ ALTER TABLE ONLY forms ADD CONSTRAINT fk_forms_created_by_user FOREIGN KEY (crea
 -- +goose Down
 -- +goose StatementBegin
 DROP TABLE IF EXISTS forms CASCADE;
-DROP TABLE IF EXISTS form_responses CASCADE;
 -- +goose StatementEnd
