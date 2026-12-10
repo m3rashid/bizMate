@@ -98,6 +98,8 @@ test.describe('calendar events', () => {
 			await openEvent(page, updated);
 			const deleteModal = page.getByRole('dialog');
 			await deleteModal.getByRole('button', { name: 'Delete', exact: true }).click();
+			const confirmDialog = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: 'Are you sure?' }) });
+			await confirmDialog.getByRole('button', { name: 'Confirm' }).click();
 			await expect(page.getByText(updated, { exact: true })).toHaveCount(0);
 		} finally {
 			// the UI delete is the normal path; this keeps a failed run from leaking the row
