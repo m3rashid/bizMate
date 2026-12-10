@@ -14,6 +14,8 @@ export function TaskCard(
 		workspaceId: string;
 		onOpen: () => void;
 		onEdit: () => void;
+		// selection (and the bulk action bar) is only wired on the dedicated
+		// Tasks page; project detail reuses the same card without it
 		selectable?: boolean;
 		selected?: boolean;
 		onSelect?: () => void;
