@@ -1,5 +1,8 @@
 'use client';
 
+import { ActionListEditor } from './actionEditor';
+import { ConditionSetEditor } from './conditionEditor';
+import { samplePayload, triggerConfigFields, triggerEventOptions, triggerOptions } from './meta';
 import { apiClient } from '@/api/config';
 import { queryKeys } from '@/api/queryKeys';
 import { useCreateWorkflowMutation, useTestWorkflowMutation, useUpdateWorkflowMutation } from '@/api/workflows/client';
@@ -9,16 +12,22 @@ import { Modal } from '@/components/lib/modal';
 import { ModalFooter } from '@/components/lib/modalFooter';
 import { SingleSelectInput } from '@/components/lib/singleSelectInput';
 import { TextAreaInput } from '@/components/lib/textAreaInput';
-import { ApiResponse, Form, PaginationResponse, Workflow, WorkflowAction, WorkflowConditionSet, WorkflowTestResult, WorkflowTriggerType } from '@/utils/types';
+import {
+	ApiResponse,
+	Form,
+	PaginationResponse,
+	Workflow,
+	WorkflowAction,
+	WorkflowConditionSet,
+	WorkflowTestResult,
+	WorkflowTriggerType,
+} from '@/utils/types';
 import PlusIcon from '@heroicons/react/24/outline/PlusIcon';
 import TrashIcon from '@heroicons/react/24/outline/TrashIcon';
 import { useQuery } from '@tanstack/react-query';
 import { FormEvent, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
-import { ActionListEditor } from './actionEditor';
-import { ConditionSetEditor } from './conditionEditor';
-import { samplePayload, triggerConfigFields, triggerEventOptions, triggerOptions } from './meta';
 
 type BuilderState = {
 	name: string;
@@ -49,6 +58,8 @@ export function WorkflowBuilder(props: {
 }) {
 	const { t } = useTranslation();
 	const [form, setForm] = useState<BuilderState>(emptyState);
+	const [initialForm, setInitialForm] = useState(() => JSON.stringify(emptyState));
+	const [discardOpen, setDiscardOpen] = useState(false);
 	const [sample, setSample] = useState<Array<{ key: string; value: string }>>([]);
 	const [testResult, setTestResult] = useState<WorkflowTestResult | null>(null);
 	const { data: forms } = useQuery({
@@ -60,22 +71,39 @@ export function WorkflowBuilder(props: {
 	useEffect(() => {
 		if (!props.open) return;
 		const wf = props.workflow;
-		setForm(
-			wf
-				? {
-						name: wf.name,
-						description: wf.description || '',
-						enabled: wf.enabled,
-						triggerType: wf.trigger_type,
-						triggerConfig: wf.trigger_config || {},
-						conditions: { match: wf.conditions?.match || 'all', groups: wf.conditions?.groups ?? [] },
-						actions: wf.actions ?? [],
-					}
-				: emptyState
-		);
+		const next = wf
+			? {
+					name: wf.name,
+					description: wf.description || '',
+					enabled: wf.enabled,
+					triggerType: wf.trigger_type,
+					triggerConfig: wf.trigger_config || {},
+					conditions: { match: wf.conditions?.match || 'all', groups: wf.conditions?.groups ?? [] },
+					actions: wf.actions ?? [],
+				}
+			: emptyState;
+		setForm(next);
+		setInitialForm(JSON.stringify(next));
+		setDiscardOpen(false);
 		setTestResult(null);
 		setSample(sampleRows(wf?.trigger_type ?? 'form_response'));
 	}, [props.open, props.workflow]);
+
+	const isDirty = JSON.stringify(form) !== initialForm;
+
+	// Every close path (X, Escape, backdrop) goes through the Modal's setOpen,
+	// so guarding here covers them all; saving closes the parent directly.
+	function requestClose(open: boolean) {
+		if (open) {
+			props.setOpen(true);
+			return;
+		}
+		if (isDirty) {
+			setDiscardOpen(true);
+			return;
+		}
+		props.setOpen(false);
+	}
 
 	const { mutate: createWorkflow, isPending: creating } = useCreateWorkflowMutation(props.workspaceId, {
 		onSuccess: (wf) => {
@@ -143,133 +171,205 @@ export function WorkflowBuilder(props: {
 	const formOptions = [{ value: '', label: t('Any form') }, ...(forms?.data?.docs ?? []).map((item) => ({ value: item.id, label: item.title }))];
 
 	return (
-		<Modal open={props.open} setOpen={props.setOpen} title={props.workflow ? t('Edit workflow') : t('New workflow')} className='max-w-3xl'>
-			<form className='flex h-full max-h-[80vh] flex-col gap-5 overflow-y-auto p-4' onSubmit={handleSubmit}>
-				<div className='grid grid-cols-1 gap-3 sm:grid-cols-2'>
-					<Input name='name' label={t('Name')} required value={form.name} onChange={(e) => set('name', e.target.value)} />
-					<div className='flex items-center gap-3 pt-6'>
-						<label className='flex items-center gap-2 text-sm'>
-							<input type='checkbox' checked={form.enabled} onChange={(e) => set('enabled', e.target.checked)} className='h-4 w-4' />
-							{t('Enabled')}
-						</label>
-					</div>
-					<div className='sm:col-span-2'>
-						<TextAreaInput name='description' label={t('Description')} rows={2} value={form.description} onChange={(e) => set('description', e.target.value)} />
-					</div>
-				</div>
-
-				<section className='flex flex-col gap-3'>
-					<h3 className='text-base font-semibold'>{t('Trigger')}</h3>
+		<>
+			<Modal open={props.open} setOpen={requestClose} title={props.workflow ? t('Edit workflow') : t('New workflow')} className='max-w-3xl'>
+				<form className='flex h-full max-h-[80vh] flex-col gap-5 overflow-y-auto p-4' onSubmit={handleSubmit}>
 					<div className='grid grid-cols-1 gap-3 sm:grid-cols-2'>
-						<SingleSelectInput name='trigger' label={t('Starts when')} value={form.triggerType} options={triggerOptions(t)} onChange={(value) => setTrigger(value as WorkflowTriggerType)} />
-						{form.triggerType === 'form_response' ? (
-							<SingleSelectInput name='form_id' label={t('Form')} value={String(form.triggerConfig.form_id ?? '')} options={formOptions} onChange={(value) => setTriggerConfig('form_id', value)} />
-						) : null}
-						{form.triggerType === 'form_response' ? (
-							<SingleSelectInput name='form-event' label={t('Activity')} value={String(form.triggerConfig.event ?? 'any')} options={triggerEventOptions(t).filter((option) => option.value !== 'status_changed')} onChange={(value) => setTriggerConfig('event', value)} />
-						) : null}
-						{form.triggerType === 'task' ? (
-							<SingleSelectInput name='task-event' label={t('Activity')} value={String(form.triggerConfig.event ?? 'any')} options={triggerEventOptions(t)} onChange={(value) => setTriggerConfig('event', value)} />
-						) : null}
-						{form.triggerType === 'calendar_event' ? (
-							<SingleSelectInput
-								name='calendar-event'
-								label={t('Activity')}
-								value={String(form.triggerConfig.event ?? 'any')}
-								options={triggerEventOptions(t).filter((option) => option.value !== 'status_changed')}
-								onChange={(value) => setTriggerConfig('event', value)}
-							/>
-						) : null}
-						{form.triggerType === 'schedule' ? (
-							<Input
-								name='interval_minutes'
-								type='number'
-								min={5}
-								label={t('Every N minutes')}
-								value={String(form.triggerConfig.interval_minutes ?? 60)}
-								onChange={(e) => setTriggerConfig('interval_minutes', Number(e.target.value))}
-							/>
-						) : null}
-					</div>
-				</section>
-
-				<section className='flex flex-col gap-3'>
-					<div>
-						<h3 className='text-base font-semibold'>{t('Conditions')}</h3>
-						<p className='text-sm text-disabled'>{t('Leave empty to always run.')}</p>
-					</div>
-					<ConditionSetEditor value={form.conditions} onChange={(value) => set('conditions', value)} fieldSuggestions={triggerConfigFields[form.triggerType]} />
-				</section>
-
-				<section className='flex flex-col gap-3'>
-					<div>
-						<h3 className='text-base font-semibold'>{t('Actions')}</h3>
-						<p className='text-sm text-disabled'>{t('Actions run in order.')}</p>
-					</div>
-					<ActionListEditor actions={form.actions} onChange={(actions) => set('actions', actions)} workspaceId={props.workspaceId} />
-				</section>
-
-				<section className='flex flex-col gap-3 rounded-md border border-cardBorder p-3'>
-					<div className='flex flex-wrap items-center justify-between gap-2'>
-						<div>
-							<h3 className='text-base font-semibold'>{t('Test run')}</h3>
-							<p className='text-sm text-disabled'>{t('Try the draft with sample data. Nothing is executed.')}</p>
+						<Input name='name' label={t('Name')} required value={form.name} onChange={(e) => set('name', e.target.value)} />
+						<div className='flex items-center gap-3 pt-6'>
+							<label className='flex items-center gap-2 text-sm'>
+								<input type='checkbox' checked={form.enabled} onChange={(e) => set('enabled', e.target.checked)} className='h-4 w-4' />
+								{t('Enabled')}
+							</label>
 						</div>
-						<Button type='button' variant='simple' size='small' onClick={runTest} disabled={testing}>
-							{t('Run test')}
-						</Button>
+						<div className='sm:col-span-2'>
+							<TextAreaInput
+								name='description'
+								label={t('Description')}
+								rows={2}
+								value={form.description}
+								onChange={(e) => set('description', e.target.value)}
+							/>
+						</div>
 					</div>
 
-					<div className='flex flex-col gap-2'>
-						{sample.map((pair, index) => (
-							<div key={index} className='grid grid-cols-1 items-end gap-2 sm:grid-cols-[1fr_1fr_auto]'>
-								<Input
-									label={t('Field')}
-									value={pair.key}
-									onChange={(e) => setSample((prev) => prev.map((item, i) => (i === index ? { ...item, key: e.target.value } : item)))}
+					<section className='flex flex-col gap-3'>
+						<h3 className='text-base font-semibold'>{t('Trigger')}</h3>
+						<div className='grid grid-cols-1 gap-3 sm:grid-cols-2'>
+							<SingleSelectInput
+								name='trigger'
+								label={t('Starts when')}
+								value={form.triggerType}
+								options={triggerOptions(t)}
+								onChange={(value) => setTrigger(value as WorkflowTriggerType)}
+							/>
+							{form.triggerType === 'form_response' ? (
+								<SingleSelectInput
+									name='form_id'
+									label={t('Form')}
+									value={String(form.triggerConfig.form_id ?? '')}
+									options={formOptions}
+									onChange={(value) => setTriggerConfig('form_id', value)}
 								/>
-								<Input
-									label={t('Value')}
-									value={pair.value}
-									onChange={(e) => setSample((prev) => prev.map((item, i) => (i === index ? { ...item, value: e.target.value } : item)))}
+							) : null}
+							{form.triggerType === 'form_response' ? (
+								<SingleSelectInput
+									name='form-event'
+									label={t('Activity')}
+									value={String(form.triggerConfig.event ?? 'any')}
+									options={triggerEventOptions(t).filter((option) => option.value !== 'status_changed')}
+									onChange={(value) => setTriggerConfig('event', value)}
 								/>
-								<Button type='button' variant='simple' size='small' onClick={() => setSample((prev) => prev.filter((_, i) => i !== index))} LeftIcon={<TrashIcon className='h-4 w-4' />}>
-									{t('Remove')}
-								</Button>
-							</div>
-						))}
-						<Button type='button' variant='simple' size='small' onClick={() => setSample((prev) => [...prev, { key: '', value: '' }])} LeftIcon={<PlusIcon className='h-4 w-4' />}>
-							{t('Add sample field')}
-						</Button>
-					</div>
+							) : null}
+							{form.triggerType === 'task' ? (
+								<SingleSelectInput
+									name='task-event'
+									label={t('Activity')}
+									value={String(form.triggerConfig.event ?? 'any')}
+									options={triggerEventOptions(t)}
+									onChange={(value) => setTriggerConfig('event', value)}
+								/>
+							) : null}
+							{form.triggerType === 'calendar_event' ? (
+								<SingleSelectInput
+									name='calendar-event'
+									label={t('Activity')}
+									value={String(form.triggerConfig.event ?? 'any')}
+									options={triggerEventOptions(t).filter((option) => option.value !== 'status_changed')}
+									onChange={(value) => setTriggerConfig('event', value)}
+								/>
+							) : null}
+							{form.triggerType === 'schedule' ? (
+								<Input
+									name='interval_minutes'
+									type='number'
+									min={5}
+									label={t('Every N minutes')}
+									value={String(form.triggerConfig.interval_minutes ?? 60)}
+									onChange={(e) => setTriggerConfig('interval_minutes', Number(e.target.value))}
+								/>
+							) : null}
+						</div>
+					</section>
 
-					{testResult ? (
-						<div className='flex flex-col gap-2 text-sm'>
-							<div className={testResult.conditions_matched ? 'text-success' : 'text-danger'}>
-								{testResult.conditions_matched ? t('Conditions matched') : t('Conditions did not match')}
+					<section className='flex flex-col gap-3'>
+						<div>
+							<h3 className='text-base font-semibold'>{t('Conditions')}</h3>
+							<p className='text-sm text-disabled'>{t('Leave empty to always run.')}</p>
+						</div>
+						<ConditionSetEditor
+							value={form.conditions}
+							onChange={(value) => set('conditions', value)}
+							fieldSuggestions={triggerConfigFields[form.triggerType]}
+						/>
+					</section>
+
+					<section className='flex flex-col gap-3'>
+						<div>
+							<h3 className='text-base font-semibold'>{t('Actions')}</h3>
+							<p className='text-sm text-disabled'>{t('Actions run in order.')}</p>
+						</div>
+						<ActionListEditor actions={form.actions} onChange={(actions) => set('actions', actions)} workspaceId={props.workspaceId} />
+					</section>
+
+					<section className='border-cardBorder flex flex-col gap-3 rounded-md border p-3'>
+						<div className='flex flex-wrap items-center justify-between gap-2'>
+							<div>
+								<h3 className='text-base font-semibold'>{t('Test run')}</h3>
+								<p className='text-sm text-disabled'>{t('Try the draft with sample data. Nothing is executed.')}</p>
 							</div>
-							{testResult.actions.map((action, index) => (
-								<div key={index} className='rounded bg-secondary/10 p-2'>
-									<div className='font-medium'>
-										{index + 1}. {action.type} {action.note ? <span className='text-disabled'>— {action.note}</span> : null}
-									</div>
-									{action.config ? <pre className='mt-1 overflow-x-auto text-xs text-disabled'>{JSON.stringify(action.config, null, 2)}</pre> : null}
+							<Button type='button' variant='simple' size='small' onClick={runTest} disabled={testing}>
+								{t('Run test')}
+							</Button>
+						</div>
+
+						<div className='flex flex-col gap-2'>
+							{sample.map((pair, index) => (
+								<div key={index} className='grid grid-cols-1 items-end gap-2 sm:grid-cols-[1fr_1fr_auto]'>
+									<Input
+										label={t('Field')}
+										value={pair.key}
+										onChange={(e) => setSample((prev) => prev.map((item, i) => (i === index ? { ...item, key: e.target.value } : item)))}
+									/>
+									<Input
+										label={t('Value')}
+										value={pair.value}
+										onChange={(e) => setSample((prev) => prev.map((item, i) => (i === index ? { ...item, value: e.target.value } : item)))}
+									/>
+									<Button
+										type='button'
+										variant='simple'
+										size='small'
+										onClick={() => setSample((prev) => prev.filter((_, i) => i !== index))}
+										LeftIcon={<TrashIcon className='h-4 w-4' />}
+									>
+										{t('Remove')}
+									</Button>
 								</div>
 							))}
+							<Button
+								type='button'
+								variant='simple'
+								size='small'
+								onClick={() => setSample((prev) => [...prev, { key: '', value: '' }])}
+								LeftIcon={<PlusIcon className='h-4 w-4' />}
+							>
+								{t('Add sample field')}
+							</Button>
 						</div>
-					) : null}
-				</section>
 
-				<ModalFooter>
-					<Button type='button' variant='simple' size='small' onClick={() => props.setOpen(false)}>
-						{t('Cancel')}
-					</Button>
-					<Button type='submit' size='small' disabled={creating || updating}>
-						{props.workflow ? t('Update') : t('Create')}
-					</Button>
-				</ModalFooter>
-			</form>
-		</Modal>
+						{testResult ? (
+							<div className='flex flex-col gap-2 text-sm'>
+								<div className={testResult.conditions_matched ? 'text-success' : 'text-danger'}>
+									{testResult.conditions_matched ? t('Conditions matched') : t('Conditions did not match')}
+								</div>
+								{testResult.actions.map((action, index) => (
+									<div key={index} className='rounded bg-secondary/10 p-2'>
+										<div className='font-medium'>
+											{index + 1}. {action.type} {action.note ? <span className='text-disabled'>— {action.note}</span> : null}
+										</div>
+										{action.config ? (
+											<pre className='mt-1 overflow-x-auto text-xs text-disabled'>{JSON.stringify(action.config, null, 2)}</pre>
+										) : null}
+									</div>
+								))}
+							</div>
+						) : null}
+					</section>
+
+					<ModalFooter>
+						<Button type='button' variant='simple' size='small' onClick={() => requestClose(false)}>
+							{t('Cancel')}
+						</Button>
+						<Button type='submit' size='small' disabled={creating || updating}>
+							{props.workflow ? t('Update') : t('Create')}
+						</Button>
+					</ModalFooter>
+				</form>
+			</Modal>
+
+			<Modal open={discardOpen} setOpen={setDiscardOpen} title={t('Discard this workflow?')} className='max-w-md'>
+				<div className='p-4'>
+					<p>{t('Your unsaved changes will be lost.')}</p>
+					<ModalFooter className='mt-6'>
+						<Button type='button' variant='simple' size='small' onClick={() => setDiscardOpen(false)}>
+							{t('Keep editing')}
+						</Button>
+						<Button
+							type='button'
+							variant='danger'
+							size='small'
+							onClick={() => {
+								setDiscardOpen(false);
+								props.setOpen(false);
+							}}
+						>
+							{t('Discard')}
+						</Button>
+					</ModalFooter>
+				</div>
+			</Modal>
+		</>
 	);
 }
 
