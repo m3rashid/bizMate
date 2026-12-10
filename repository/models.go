@@ -281,6 +281,46 @@ type UsersWorkspacesRelation struct {
 	Deleted     *bool     `json:"deleted"`
 }
 
+type Workflow struct {
+	ID            uuid.UUID             `json:"id"`
+	WorkspaceID   uuid.UUID             `json:"workspace_id"`
+	Name          string                `json:"name"`
+	Description   string                `json:"description"`
+	Enabled       bool                  `json:"enabled"`
+	TriggerType   string                `json:"trigger_type"`
+	TriggerConfig WorkflowTriggerConfig `json:"trigger_config"`
+	Conditions    WorkflowConditionSet  `json:"conditions"`
+	Actions       WorkflowActionList    `json:"actions"`
+	CreatedByID   uuid.UUID             `json:"created_by_id"`
+	UpdatedByID   pgtype.UUID           `json:"updated_by_id"`
+	RunCount      int32                 `json:"run_count"`
+	LastRunAt     pgtype.Timestamptz    `json:"last_run_at"`
+	Deleted       bool                  `json:"deleted"`
+	CreatedAt     pgtype.Timestamptz    `json:"created_at"`
+	UpdatedAt     pgtype.Timestamptz    `json:"updated_at"`
+}
+
+type WorkflowRun struct {
+	ID                uuid.UUID             `json:"id"`
+	WorkflowID        uuid.UUID             `json:"workflow_id"`
+	WorkspaceID       uuid.UUID             `json:"workspace_id"`
+	Status            string                `json:"status"`
+	TriggerType       string                `json:"trigger_type"`
+	TriggerPayload    WorkflowTriggerConfig `json:"trigger_payload"`
+	IdempotencyKey    *string               `json:"idempotency_key"`
+	ActionsSnapshot   WorkflowActionList    `json:"actions_snapshot"`
+	ActionLog         WorkflowActionLogList `json:"action_log"`
+	NextActionIndex   int32                 `json:"next_action_index"`
+	ConditionsMatched *bool                 `json:"conditions_matched"`
+	Depth             int32                 `json:"depth"`
+	RetryOf           pgtype.UUID           `json:"retry_of"`
+	Error             *string               `json:"error"`
+	StartedAt         pgtype.Timestamptz    `json:"started_at"`
+	ResumeAt          pgtype.Timestamptz    `json:"resume_at"`
+	FinishedAt        pgtype.Timestamptz    `json:"finished_at"`
+	CreatedAt         pgtype.Timestamptz    `json:"created_at"`
+}
+
 type Workspace struct {
 	ID          uuid.UUID          `json:"id"`
 	Name        string             `json:"name"`

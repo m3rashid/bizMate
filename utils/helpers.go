@@ -87,6 +87,15 @@ func StringToUuid(id string) (uuid.UUID, error) {
 	return val, nil
 }
 
+// UUIDsToStrings flattens ids for JSON payloads and workflow trigger data.
+func UUIDsToStrings(ids []uuid.UUID) []string {
+	out := make([]string, 0, len(ids))
+	for _, id := range ids {
+		out = append(out, id.String())
+	}
+	return out
+}
+
 func StringToObjectID(id string) (primitive.ObjectID, error) {
 	oid, err := primitive.ObjectIDFromHex(id)
 	if err != nil {

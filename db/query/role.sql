@@ -11,6 +11,9 @@ insert into roles (
 -- name: GetRoleById :one
 select * from roles where id = $1 and workspace_id = $2;
 
+-- name: GetRoleByName :one
+select * from roles where workspace_id = $1 and name = $2;
+
 -- name: GetAllRolesByWorkspaceId :many
 select * from roles where workspace_id = $1 order by id desc;
 

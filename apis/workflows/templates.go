@@ -1,0 +1,71 @@
+package workflows
+
+import (
+	"strings"
+
+	"bizMate/i18n"
+	"bizMate/repository"
+	"bizMate/utils"
+	"bizMate/workflow"
+
+	"github.com/gofiber/fiber/v2"
+)
+
+type createFromTemplateReqBody struct {
+	Name string `json:"name"`
+}
+
+func listTemplates(ctx *fiber.Ctx) error {
+	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(workflow.Templates, i18n.ToLocalString(ctx, "Workflow templates fetched successfully")))
+}
+
+func createFromTemplate(ctx *fiber.Ctx) error {
+	userId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+	userEmail := utils.GetUserEmailFromCtx(ctx)
+
+	template, ok := workflow.GetTemplate(ctx.Params("templateId"))
+	if !ok {
+		return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Workflow template not found"))
+	}
+
+	reqBody := createFromTemplateReqBody{}
+	_ = ctx.BodyParser(&reqBody)
+	name := strings.TrimSpace(reqBody.Name)
+	if name == "" {
+		name = template.Name
+	}
+
+	if err := workflow.ValidateWorkflow(template.TriggerType, template.TriggerConfig, template.Conditions, template.Actions); err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+	}
+	id, err := utils.GenerateUuidV7()
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+
+	pgConn, err := utils.GetPostgresDB()
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	created, err := repository.New(pgConn).CreateWorkflow(ctx.Context(), repository.CreateWorkflowParams{
+		ID:            id,
+		WorkspaceID:   workspaceId,
+		Name:          name,
+		Description:   template.Description,
+		Enabled:       true,
+		TriggerType:   template.TriggerType,
+		TriggerConfig: template.TriggerConfig,
+		Conditions:    template.Conditions,
+		Actions:       template.Actions,
+		CreatedByID:   userId,
+	})
+	if err != nil {
+		go utils.LogError(create_workflow, userEmail, workspaceId, repository.WorkflowObjectType, repository.LogData{"error": err.Error()})
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+
+	go utils.LogInfo(create_workflow, userEmail, workspaceId, repository.WorkflowObjectType, repository.LogData{
+		"workflow_id": created.ID.String(), "template_id": template.ID,
+	})
+	return ctx.Status(fiber.StatusCreated).JSON(utils.SendResponse(created, i18n.ToLocalString(ctx, "Workflow created from template")))
+}

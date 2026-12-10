@@ -5,6 +5,7 @@ import (
 	"bizMate/mailer"
 	"bizMate/repository"
 	"bizMate/utils"
+	"bizMate/workflow"
 	"context"
 	"errors"
 	"fmt"
@@ -166,6 +167,19 @@ func acceptOrRejectWorkspaceInvite(ctx *fiber.Ctx) error {
 			repository.LogData{"invite_id": reqBody.InviteID.String()},
 		)
 		go sendInviteStatusUpdateToCreator(queries, invite, user.Name, true)
+		go workflow.Dispatch(context.Background(), invite.WorkspaceID, workflow.TriggerInviteAccepted, repository.WorkflowTriggerConfig{
+			"invite_id":     invite.ID.String(),
+			"email":         user.Email,
+			"user_id":       user.ID.String(),
+			"invited_by_id": invite.CreatedByID.String(),
+			"workspace_id":  invite.WorkspaceID.String(),
+		}, "invite_accepted:"+invite.ID.String())
+		go workflow.Dispatch(context.Background(), invite.WorkspaceID, workflow.TriggerUserJoined, repository.WorkflowTriggerConfig{
+			"user_id":      user.ID.String(),
+			"email":        user.Email,
+			"name":         user.Name,
+			"workspace_id": invite.WorkspaceID.String(),
+		}, "user_joined:"+invite.ID.String())
 	} else {
 		invite, err := queries.GetInviteById(ctx.Context(), reqBody.InviteID)
 		if err != nil {

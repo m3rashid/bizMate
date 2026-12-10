@@ -140,3 +140,9 @@ func HasPermission(ctx *fiber.Ctx, objectType repository.ObjectType, level repos
 	}
 	return false
 }
+
+// GetUserPermissions exposes the effective permission set for callers outside
+// this package: the workflow engine runs actions with the builder's own access.
+func GetUserPermissions(ctx context.Context, userId uuid.UUID, workspaceId uuid.UUID) (repository.RolePermissions, error) {
+	return getUserPermissionsHelper(ctx, userId, workspaceId)
+}

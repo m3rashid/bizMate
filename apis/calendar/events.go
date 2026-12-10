@@ -5,7 +5,10 @@ import (
 	"bizMate/i18n"
 	"bizMate/repository"
 	"bizMate/utils"
+	"bizMate/workflow"
+	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/gofiber/fiber/v2"
@@ -297,6 +300,15 @@ func createCalendarEvent(ctx *fiber.Ctx) error {
 		WorkspaceID: workspaceId,
 		CreatedByID: userId,
 	}, userId, attendeeIds)
+	go workflow.Dispatch(context.Background(), workspaceId, workflow.TriggerCalendarEvent, repository.WorkflowTriggerConfig{
+		"event":        "created",
+		"event_id":     id.String(),
+		"name":         reqBody.Name,
+		"start_time":   startTime.Time.Format(time.RFC3339),
+		"end_time":     endTime.Time.Format(time.RFC3339),
+		"attendee_ids": utils.UUIDsToStrings(attendeeIds),
+		"workspace_id": workspaceId.String(),
+	}, "calendar_event_created:"+id.String())
 
 	go utils.LogInfo(
 		create_event,
@@ -424,6 +436,15 @@ func updateCalendarEvent(ctx *fiber.Ctx) error {
 			WorkspaceID: workspaceId,
 			CreatedByID: userId,
 		}, userId, attendeeIds)
+		go workflow.Dispatch(context.Background(), workspaceId, workflow.TriggerCalendarEvent, repository.WorkflowTriggerConfig{
+			"event":        "created",
+			"event_id":     newEventId.String(),
+			"name":         reqBody.Name,
+			"start_time":   startTime.Time.Format(time.RFC3339),
+			"end_time":     endTime.Time.Format(time.RFC3339),
+			"attendee_ids": utils.UUIDsToStrings(attendeeIds),
+			"workspace_id": workspaceId.String(),
+		}, "calendar_event_created:"+newEventId.String())
 		return ctx.Status(fiber.StatusOK).JSON(
 			utils.SendResponse(nil, i18n.ToLocalString(ctx, "Calendar event updated successfully")),
 		)
@@ -522,6 +543,15 @@ func updateCalendarEvent(ctx *fiber.Ctx) error {
 	}
 	notifications.NotifyCalendarInvite(ctx.Context(), queries, event, userId, newlyAdded)
 	notifications.NotifyCalendarUpdated(ctx.Context(), queries, event, userId, updateRecipients)
+	go workflow.Dispatch(context.Background(), workspaceId, workflow.TriggerCalendarEvent, repository.WorkflowTriggerConfig{
+		"event":        "updated",
+		"event_id":     reqBody.EventId.String(),
+		"name":         reqBody.Name,
+		"start_time":   startTime.Time.Format(time.RFC3339),
+		"end_time":     endTime.Time.Format(time.RFC3339),
+		"attendee_ids": utils.UUIDsToStrings(attendeeIds),
+		"workspace_id": workspaceId.String(),
+	}, fmt.Sprintf("calendar_event_updated:%s:%d", reqBody.EventId, startTime.Time.UnixNano()))
 
 	go utils.LogInfo(
 		update_event,

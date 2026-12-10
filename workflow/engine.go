@@ -1,0 +1,773 @@
+package workflow
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net"
+	"net/http"
+	"net/url"
+	"strings"
+	"time"
+
+	"bizMate/apis/notifications"
+	"bizMate/apis/permissions"
+	"bizMate/repository"
+	"bizMate/utils"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
+)
+
+// Seams kept as vars so unit tests can run without a database, the network or
+// the log pub/sub.
+var (
+	logInfo    = utils.LogInfo
+	logWarning = utils.LogWarning
+	logError   = utils.LogError
+	httpClient = &http.Client{Timeout: maxWebhookTimeout * time.Second}
+	now        = time.Now
+)
+
+const workflowWorkerInterval = 30 * time.Second
+
+// StartWorker resumes delayed runs and fires schedule triggers. Started once
+// from main next to the other workers.
+func StartWorker() {
+	go func() {
+		ticker := time.NewTicker(workflowWorkerInterval)
+		defer ticker.Stop()
+		for range ticker.C {
+			pgConn, err := utils.GetPostgresDB()
+			if err != nil {
+				continue
+			}
+			queries := repository.New(pgConn)
+			ctx := context.Background()
+			ResumeWaitingRuns(ctx, queries)
+			RunScheduledWorkflows(ctx, queries)
+		}
+	}()
+}
+
+// Dispatch starts every enabled workflow matching a trigger. It is
+// best-effort: callers fire it in a goroutine after their write succeeded.
+func Dispatch(ctx context.Context, workspaceID uuid.UUID, triggerType string, payload repository.WorkflowTriggerConfig, idempotencyKey string) {
+	dispatch(ctx, workspaceID, triggerType, payload, idempotencyKey, 0)
+}
+
+func dispatch(ctx context.Context, workspaceID uuid.UUID, triggerType string, payload repository.WorkflowTriggerConfig, idempotencyKey string, depth int32) {
+	// loop protection: automation-created objects do not re-emit triggers, and
+	// anything that does chain is cut off after maxDepth hops
+	if depth > maxDepth {
+		logWarning("workflow_loop_guard", "", workspaceID, repository.WorkflowObjectType, repository.LogData{
+			"trigger": triggerType, "depth": depth,
+		})
+		return
+	}
+	pgConn, err := utils.GetPostgresDB()
+	if err != nil {
+		return
+	}
+	queries := repository.New(pgConn)
+
+	workflows, err := queries.ListEnabledWorkflowsByTrigger(ctx, repository.ListEnabledWorkflowsByTriggerParams{
+		WorkspaceID: workspaceID,
+		TriggerType: triggerType,
+	})
+	if err != nil {
+		return
+	}
+	for _, wf := range workflows {
+		if !triggerMatches(wf, payload) {
+			continue
+		}
+		run, err := startRun(ctx, queries, wf, payload, idempotencyKey, depth)
+		if err != nil || run == nil {
+			continue
+		}
+		go ExecuteRun(context.Background(), queries, wf, *run)
+	}
+}
+
+// triggerMatches applies the workflow's trigger config (a form id, a task
+// event kind) to the payload.
+func triggerMatches(wf repository.Workflow, payload map[string]interface{}) bool {
+	switch wf.TriggerType {
+	case TriggerFormResponse:
+		if formID := configString(wf.TriggerConfig, "form_id"); formID != "" && formID != toString(payload["form_id"]) {
+			return false
+		}
+	case TriggerTask, TriggerCalendarEvent:
+		wanted := configString(wf.TriggerConfig, "event")
+		if wanted != "" && wanted != "any" && wanted != toString(payload["event"]) {
+			return false
+		}
+	}
+	return true
+}
+
+// startRun enforces the per-workflow rate limit and idempotency, records the
+// run and returns it. A duplicate trigger returns nil.
+func startRun(ctx context.Context, queries *repository.Queries, wf repository.Workflow, payload repository.WorkflowTriggerConfig, idempotencyKey string, depth int32) (*repository.WorkflowRun, error) {
+	recent, err := queries.CountWorkflowRunsSince(ctx, repository.CountWorkflowRunsSinceParams{
+		WorkflowID: wf.ID,
+		CreatedAt:  pgtype.Timestamptz{Time: now().Add(-time.Minute), Valid: true},
+	})
+	if err != nil {
+		return nil, err
+	}
+	if recent >= maxRunsPerMinute {
+		logWarning("workflow_rate_limited", "", wf.WorkspaceID, repository.WorkflowObjectType, repository.LogData{"workflow_id": wf.ID.String()})
+		return nil, nil
+	}
+
+	id, err := utils.GenerateUuidV7()
+	if err != nil {
+		return nil, err
+	}
+	var key *string
+	if idempotencyKey != "" {
+		k := idempotencyKey
+		key = &k
+	}
+	runs, err := queries.CreateWorkflowRun(ctx, repository.CreateWorkflowRunParams{
+		ID:              id,
+		WorkflowID:      wf.ID,
+		WorkspaceID:     wf.WorkspaceID,
+		Status:          RunStatusQueued,
+		TriggerType:     wf.TriggerType,
+		TriggerPayload:  payload,
+		IdempotencyKey:  key,
+		ActionsSnapshot: wf.Actions,
+		Depth:           depth,
+	})
+	if err != nil {
+		return nil, err
+	}
+	if len(runs) == 0 {
+		return nil, nil // duplicate trigger
+	}
+	_ = queries.RecordWorkflowRun(ctx, repository.RecordWorkflowRunParams{ID: wf.ID, WorkspaceID: wf.WorkspaceID})
+	return &runs[0], nil
+}
+
+// RunNow starts a workflow by hand and returns the queued run.
+func RunNow(ctx context.Context, queries *repository.Queries, wf repository.Workflow, actorID uuid.UUID) (*repository.WorkflowRun, error) {
+	run, err := startRun(ctx, queries, wf, repository.WorkflowTriggerConfig{
+		"triggered_by": actorID.String(),
+	}, "", 0)
+	if err != nil || run == nil {
+		return run, err
+	}
+	go ExecuteRun(context.Background(), queries, wf, *run)
+	return run, nil
+}
+
+// RetryRun re-runs a finished run from the start with the same payload and
+// action snapshot, keeping a link to the original.
+func RetryRun(ctx context.Context, queries *repository.Queries, wf repository.Workflow, original repository.WorkflowRun) (*repository.WorkflowRun, error) {
+	id, err := utils.GenerateUuidV7()
+	if err != nil {
+		return nil, err
+	}
+	runs, err := queries.CreateWorkflowRun(ctx, repository.CreateWorkflowRunParams{
+		ID:              id,
+		WorkflowID:      wf.ID,
+		WorkspaceID:     wf.WorkspaceID,
+		Status:          RunStatusQueued,
+		TriggerType:     original.TriggerType,
+		TriggerPayload:  original.TriggerPayload,
+		ActionsSnapshot: original.ActionsSnapshot,
+		Depth:           original.Depth,
+		RetryOf:         pgtype.UUID{Bytes: original.ID, Valid: true},
+	})
+	if err != nil || len(runs) == 0 {
+		return nil, err
+	}
+	_ = queries.RecordWorkflowRun(ctx, repository.RecordWorkflowRunParams{ID: wf.ID, WorkspaceID: wf.WorkspaceID})
+	go ExecuteRun(context.Background(), queries, wf, runs[0])
+	return &runs[0], nil
+}
+
+// ResumeWaitingRuns continues delayed runs whose resume time has passed.
+func ResumeWaitingRuns(ctx context.Context, queries *repository.Queries) {
+	runs, err := queries.ListDueWorkflowRuns(ctx)
+	if err != nil {
+		return
+	}
+	for _, run := range runs {
+		wf, err := queries.GetWorkflowById(ctx, repository.GetWorkflowByIdParams{ID: run.WorkflowID, WorkspaceID: run.WorkspaceID})
+		if err != nil {
+			continue
+		}
+		ExecuteRun(ctx, queries, wf, run)
+	}
+}
+
+// RunScheduledWorkflows fires schedule triggers at their interval. The
+// idempotency key is the interval bucket, so two ticks in one bucket run once.
+func RunScheduledWorkflows(ctx context.Context, queries *repository.Queries) {
+	workflows, err := queries.ListDueScheduledWorkflows(ctx)
+	if err != nil {
+		return
+	}
+	for _, wf := range workflows {
+		interval := configInt(wf.TriggerConfig, "interval_minutes", 60)
+		if interval < 5 {
+			interval = 5
+		}
+		key := fmt.Sprintf("schedule:%d", now().Unix()/int64(interval*60))
+		payload := repository.WorkflowTriggerConfig{"scheduled_at": now().UTC().Format(time.RFC3339)}
+		run, err := startRun(ctx, queries, wf, payload, key, 0)
+		if err != nil || run == nil {
+			continue
+		}
+		go ExecuteRun(context.Background(), queries, wf, *run)
+	}
+}
+
+// runContext carries one run while its actions execute.
+type runContext struct {
+	ctx      context.Context
+	queries  *repository.Queries
+	workflow repository.Workflow
+	run      repository.WorkflowRun
+	payload  map[string]interface{}
+	actions  repository.WorkflowActionList
+	log      repository.WorkflowActionLogList
+	index    int32
+	held     repository.RolePermissions
+}
+
+// ExecuteRun evaluates conditions and executes the remaining actions of a
+// run. It is safe to call again for a waiting run: it resumes at the stored
+// action index.
+func ExecuteRun(ctx context.Context, queries *repository.Queries, wf repository.Workflow, run repository.WorkflowRun) {
+	if !run.StartedAt.Valid {
+		run.StartedAt = pgtype.Timestamptz{Time: now(), Valid: true}
+	}
+
+	if run.ConditionsMatched == nil {
+		matched := EvaluateConditions(wf.Conditions, run.TriggerPayload)
+		run.ConditionsMatched = &matched
+		if !matched {
+			persistRun(ctx, queries, run, RunStatusSkipped, run.ActionLog, run.NextActionIndex, pgtype.Timestamptz{}, nil, true)
+			auditRun(wf, run, RunStatusSkipped, "")
+			return
+		}
+	}
+
+	// permission-scoped execution: the builder's current access is the ceiling
+	member, err := queries.IsUserWorkspaceMember(ctx, repository.IsUserWorkspaceMemberParams{
+		UserID:      wf.CreatedByID,
+		WorkspaceID: wf.WorkspaceID,
+	})
+	if err != nil || !member {
+		msg := "workflow owner is no longer a member of this workspace"
+		persistRun(ctx, queries, run, RunStatusFailed, run.ActionLog, run.NextActionIndex, pgtype.Timestamptz{}, &msg, true)
+		auditRun(wf, run, RunStatusFailed, msg)
+		return
+	}
+	held, err := permissions.GetUserPermissions(ctx, wf.CreatedByID, wf.WorkspaceID)
+	if err != nil {
+		msg := "could not load the workflow owner's permissions"
+		persistRun(ctx, queries, run, RunStatusFailed, run.ActionLog, run.NextActionIndex, pgtype.Timestamptz{}, &msg, true)
+		auditRun(wf, run, RunStatusFailed, msg)
+		return
+	}
+
+	runner := &runContext{
+		ctx:      ctx,
+		queries:  queries,
+		workflow: wf,
+		run:      run,
+		payload:  run.TriggerPayload,
+		actions:  run.ActionsSnapshot,
+		log:      run.ActionLog,
+		index:    run.NextActionIndex,
+		held:     held,
+	}
+	runner.loop()
+}
+
+func (r *runContext) loop() {
+	for int(r.index) < len(r.actions) {
+		action := r.actions[r.index]
+		entry := repository.WorkflowActionLog{
+			Index:     len(r.log),
+			Type:      action.Type,
+			Input:     action.Config,
+			StartedAt: now(),
+		}
+
+		switch action.Type {
+		case ActionDelay:
+			minutes := configInt(action.Config, "minutes", 0)
+			entry.Status = "waiting"
+			entry.FinishedAt = now()
+			r.log = append(r.log, entry)
+			r.index++
+			resumeAt := now().Add(time.Duration(minutes) * time.Minute)
+			r.persist(RunStatusWaiting, pgtype.Timestamptz{Time: resumeAt, Valid: true}, nil, false)
+			return
+
+		case ActionBranch:
+			condition, err := configConditionSet(action.Config, "condition")
+			if err != nil {
+				entry.Status = "failed"
+				entry.Error = err.Error()
+				entry.FinishedAt = now()
+				r.log = append(r.log, entry)
+				r.fail(err)
+				return
+			}
+			taken := "else"
+			nested := configActions(action.Config, "else")
+			if EvaluateConditions(condition, r.payload) {
+				taken = "then"
+				nested = configActions(action.Config, "then")
+			}
+			entry.Status = "success"
+			entry.Output = map[string]interface{}{"taken": taken, "actions": len(nested)}
+			entry.FinishedAt = now()
+			r.log = append(r.log, entry)
+			r.splice(nested)
+			continue
+
+		case ActionStop:
+			entry.Status = "success"
+			entry.FinishedAt = now()
+			r.log = append(r.log, entry)
+			r.succeed()
+			return
+
+		default:
+			output, err := r.perform(action)
+			entry.FinishedAt = now()
+			if err != nil {
+				entry.Status = "failed"
+				entry.Error = err.Error()
+				r.log = append(r.log, entry)
+				r.fail(err)
+				return
+			}
+			entry.Status = "success"
+			entry.Output = output
+			r.log = append(r.log, entry)
+			r.index++
+			r.persist(RunStatusRunning, pgtype.Timestamptz{}, nil, false)
+		}
+	}
+	r.succeed()
+}
+
+// splice replaces the branch action at the current index with the taken
+// branch's actions and stores the expanded list, so a delay inside the branch
+// resumes correctly.
+func (r *runContext) splice(nested repository.WorkflowActionList) {
+	next := make(repository.WorkflowActionList, 0, len(r.actions)-1+len(nested))
+	next = append(next, r.actions[:r.index]...)
+	next = append(next, nested...)
+	next = append(next, r.actions[r.index+1:]...)
+	r.actions = next
+	_ = r.queries.UpdateWorkflowRunActions(r.ctx, repository.UpdateWorkflowRunActionsParams{
+		ActionsSnapshot: r.actions,
+		NextActionIndex: r.index,
+		ID:              r.run.ID,
+		WorkspaceID:     r.run.WorkspaceID,
+	})
+}
+
+func (r *runContext) persist(status string, resumeAt pgtype.Timestamptz, errMsg *string, finished bool) {
+	persistRun(r.ctx, r.queries, r.run, status, r.log, r.index, resumeAt, errMsg, finished)
+}
+
+func (r *runContext) succeed() {
+	r.persist(RunStatusSuccess, pgtype.Timestamptz{}, nil, true)
+	auditRun(r.workflow, r.run, RunStatusSuccess, "")
+}
+
+func (r *runContext) fail(err error) {
+	msg := err.Error()
+	r.persist(RunStatusFailed, pgtype.Timestamptz{}, &msg, true)
+	auditRun(r.workflow, r.run, RunStatusFailed, msg)
+}
+
+func persistRun(ctx context.Context, queries *repository.Queries, run repository.WorkflowRun, status string, actionLog repository.WorkflowActionLogList, index int32, resumeAt pgtype.Timestamptz, errMsg *string, finished bool) {
+	var finishedAt pgtype.Timestamptz
+	if finished {
+		finishedAt = pgtype.Timestamptz{Time: now(), Valid: true}
+	}
+	_ = queries.UpdateWorkflowRun(ctx, repository.UpdateWorkflowRunParams{
+		Status:            status,
+		ActionLog:         actionLog,
+		NextActionIndex:   index,
+		ConditionsMatched: run.ConditionsMatched,
+		Error:             errMsg,
+		StartedAt:         run.StartedAt,
+		ResumeAt:          resumeAt,
+		FinishedAt:        finishedAt,
+		ID:                run.ID,
+		WorkspaceID:       run.WorkspaceID,
+	})
+}
+
+func auditRun(wf repository.Workflow, run repository.WorkflowRun, status string, errMsg string) {
+	data := repository.LogData{
+		"workflow_id":   wf.ID.String(),
+		"workflow_name": wf.Name,
+		"run_id":        run.ID.String(),
+		"status":        status,
+	}
+	if errMsg != "" {
+		data["error"] = errMsg
+	}
+	go logInfo("workflow_run", "", wf.WorkspaceID, repository.WorkflowObjectType, data)
+}
+
+// perform executes one non-flow action and returns its evidence.
+func (r *runContext) perform(action repository.WorkflowAction) (map[string]interface{}, error) {
+	switch action.Type {
+	case ActionNotify:
+		return r.notify(action.Config)
+	case ActionCreateTask:
+		return r.createTask(action.Config)
+	case ActionCreateEvent:
+		return r.createEvent(action.Config)
+	case ActionAssignRole:
+		return r.assignRole(action.Config)
+	case ActionAssignPermission:
+		return r.assignPermission(action.Config)
+	case ActionWebhook:
+		return r.sendWebhook(action.Config)
+	}
+	return nil, fmt.Errorf("unknown action %q", action.Type)
+}
+
+// require refuses an action the workflow builder could not perform themselves.
+func (r *runContext) require(objectType repository.ObjectType, level repository.PermissionLevel) error {
+	if hasPermissionLevel(r.held, objectType, level) {
+		return nil
+	}
+	return fmt.Errorf("workflow owner does not have permission to %s %s", permissionLevelName(level), objectType)
+}
+
+func hasPermissionLevel(held repository.RolePermissions, objectType repository.ObjectType, level repository.PermissionLevel) bool {
+	for _, permission := range held {
+		if permission.ObjectID != uuid.Nil {
+			continue
+		}
+		if permission.ObjectType == repository.WorkspaceObjectType && permission.Level&repository.PermissionLevelAdmin != 0 {
+			return true
+		}
+		if permission.ObjectType == objectType && permission.Level&level != 0 {
+			return true
+		}
+	}
+	return false
+}
+
+func permissionLevelName(level repository.PermissionLevel) string {
+	switch level {
+	case repository.PermissionLevelRead:
+		return "read"
+	case repository.PermissionLevelCreate:
+		return "create"
+	case repository.PermissionLevelUpdate:
+		return "update"
+	case repository.PermissionLevelDelete:
+		return "delete"
+	case repository.PermissionLevelExport:
+		return "export"
+	case repository.PermissionLevelAdmin:
+		return "admin"
+	}
+	return "access"
+}
+
+func (r *runContext) notify(config map[string]interface{}) (map[string]interface{}, error) {
+	recipients := []uuid.UUID{}
+	for _, raw := range configStrings(config, "user_ids") {
+		if id, err := uuid.Parse(raw); err == nil {
+			recipients = append(recipients, id)
+		}
+	}
+	if len(recipients) == 0 {
+		recipients = append(recipients, r.workflow.CreatedByID)
+	}
+
+	title := RenderTemplate(configString(config, "title"), r.payload)
+	if strings.TrimSpace(title) == "" {
+		title = r.workflow.Name
+	}
+	body := RenderTemplate(configString(config, "body"), r.payload)
+	link := RenderTemplate(configString(config, "link"), r.payload)
+	if link == "" {
+		link = fmt.Sprintf("/app/%s/workflows", r.workflow.WorkspaceID)
+	}
+
+	notifications.NotifyWorkflowAction(r.ctx, r.queries, r.workflow.WorkspaceID, recipients, title, body, link, r.workflow.ID)
+	return map[string]interface{}{"notified": len(recipients)}, nil
+}
+
+func (r *runContext) createTask(config map[string]interface{}) (map[string]interface{}, error) {
+	if err := r.require(repository.TaskObjectType, repository.PermissionLevelCreate); err != nil {
+		return nil, err
+	}
+
+	title := RenderTemplate(configString(config, "title"), r.payload)
+	if strings.TrimSpace(title) == "" {
+		return nil, errors.New("task title is required")
+	}
+	status := configString(config, "status")
+	if status == "" {
+		status = "todo"
+	}
+	switch status {
+	case "todo", "in_progress", "done", "canceled":
+	default:
+		return nil, fmt.Errorf("invalid task status %q", status)
+	}
+	priority := int16(configInt(config, "priority", 0))
+	if priority < 0 {
+		priority = 0
+	}
+	if priority > 4 {
+		priority = 4
+	}
+
+	var dueDate pgtype.Timestamptz
+	if days := configInt(config, "due_in_days", 0); days > 0 {
+		dueDate = pgtype.Timestamptz{Time: now().AddDate(0, 0, days), Valid: true}
+	}
+
+	id, err := utils.GenerateUuidV7()
+	if err != nil {
+		return nil, err
+	}
+	sourceID := r.workflow.ID.String()
+	created, err := r.queries.CreateTask(r.ctx, repository.CreateTaskParams{
+		ID:          id,
+		WorkspaceID: r.workflow.WorkspaceID,
+		ProjectID:   parsePgUUID(configString(config, "project_id")),
+		Title:       title,
+		Description: RenderTemplate(configString(config, "description"), r.payload),
+		Status:      status,
+		Priority:    priority,
+		DueDate:     dueDate,
+		SourceType:  "workflow",
+		SourceID:    &sourceID,
+		CreatedByID: r.workflow.CreatedByID,
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	assigned := []string{}
+	for _, raw := range configStrings(config, "assignee_ids") {
+		userID, err := uuid.Parse(raw)
+		if err != nil {
+			continue
+		}
+		if err := r.queries.AddTaskAssignee(r.ctx, repository.AddTaskAssigneeParams{
+			TaskID: created.ID, UserID: userID, WorkspaceID: r.workflow.WorkspaceID,
+		}); err == nil {
+			assigned = append(assigned, userID.String())
+		}
+	}
+	return map[string]interface{}{"task_id": created.ID.String(), "title": created.Title, "assignees": assigned}, nil
+}
+
+func (r *runContext) createEvent(config map[string]interface{}) (map[string]interface{}, error) {
+	if err := r.require(repository.CalendarEventObjectType, repository.PermissionLevelCreate); err != nil {
+		return nil, err
+	}
+
+	name := RenderTemplate(configString(config, "name"), r.payload)
+	if strings.TrimSpace(name) == "" {
+		return nil, errors.New("event name is required")
+	}
+	startOffset := configInt(config, "start_in_minutes", 60)
+	duration := configInt(config, "duration_minutes", 30)
+	if duration < 5 {
+		duration = 5
+	}
+	start := now().Add(time.Duration(startOffset) * time.Minute)
+	end := start.Add(time.Duration(duration) * time.Minute)
+
+	id, err := utils.GenerateUuidV7()
+	if err != nil {
+		return nil, err
+	}
+	description := RenderTemplate(configString(config, "description"), r.payload)
+	isPrivate := false
+	if err := r.queries.CreateCalendarEvent(r.ctx, repository.CreateCalendarEventParams{
+		WorkspaceID:     r.workflow.WorkspaceID,
+		ID:              id,
+		Name:            name,
+		Description:     &description,
+		StartTime:       pgtype.Timestamptz{Time: start, Valid: true},
+		EndTime:         pgtype.Timestamptz{Time: end, Valid: true},
+		IsPrivate:       &isPrivate,
+		CreatedByID:     r.workflow.CreatedByID,
+		IsAllDay:        false,
+		ReminderMinutes: 0,
+	}); err != nil {
+		return nil, err
+	}
+
+	for _, raw := range configStrings(config, "attendee_ids") {
+		userID, err := uuid.Parse(raw)
+		if err != nil {
+			continue
+		}
+		_ = r.queries.AddCalendarEventParticipant(r.ctx, repository.AddCalendarEventParticipantParams{
+			UserID: userID, EventID: id,
+		})
+	}
+	return map[string]interface{}{"event_id": id.String(), "name": name, "start_time": start.Format(time.RFC3339)}, nil
+}
+
+func (r *runContext) assignRole(config map[string]interface{}) (map[string]interface{}, error) {
+	userID, err := uuid.Parse(configString(config, "user_id"))
+	if err != nil {
+		return nil, errors.New("assign_role needs a valid user_id")
+	}
+
+	var role repository.Role
+	if roleName := configString(config, "role_name"); roleName != "" {
+		role, err = r.queries.GetRoleByName(r.ctx, repository.GetRoleByNameParams{WorkspaceID: r.workflow.WorkspaceID, Name: roleName})
+		if err != nil {
+			return nil, fmt.Errorf("unknown role")
+		}
+	} else {
+		roleID, parseErr := uuid.Parse(configString(config, "role_id"))
+		if parseErr != nil {
+			return nil, errors.New("assign_role needs a valid role_id or role_name")
+		}
+		role, err = r.queries.GetRoleById(r.ctx, repository.GetRoleByIdParams{ID: roleID, WorkspaceID: r.workflow.WorkspaceID})
+		if err != nil {
+			return nil, fmt.Errorf("unknown role")
+		}
+	}
+
+	if !permissions.CanGrantPermissions(r.held, role.Permissions) {
+		return nil, errors.New("workflow owner cannot grant this role")
+	}
+	rows, err := r.queries.AddUserToRole(r.ctx, repository.AddUserToRoleParams{
+		RoleID: role.ID, UserID: userID, WorkspaceID: r.workflow.WorkspaceID,
+	})
+	if err != nil {
+		return nil, err
+	}
+	if rows == 0 {
+		return nil, errors.New("user and role must belong to this workspace")
+	}
+	return map[string]interface{}{"user_id": userID.String(), "role_id": role.ID.String()}, nil
+}
+
+func (r *runContext) assignPermission(config map[string]interface{}) (map[string]interface{}, error) {
+	userID, err := uuid.Parse(configString(config, "user_id"))
+	if err != nil {
+		return nil, errors.New("assign_permission needs a valid user_id")
+	}
+	objectType := repository.ObjectType(configString(config, "object_type"))
+	if objectType == "" {
+		return nil, errors.New("assign_permission needs an object_type")
+	}
+	level := repository.PermissionLevel(configInt(config, "level", 0))
+	if level <= 0 || level&^repository.PermissionLevelAll != 0 {
+		return nil, errors.New("invalid permission level")
+	}
+	requested := repository.RolePermissions{{ObjectType: objectType, Level: level}}
+	if !permissions.CanGrantPermissions(r.held, requested) {
+		return nil, errors.New("workflow owner cannot grant this permission")
+	}
+	member, err := r.queries.IsUserWorkspaceMember(r.ctx, repository.IsUserWorkspaceMemberParams{
+		UserID: userID, WorkspaceID: r.workflow.WorkspaceID,
+	})
+	if err != nil {
+		return nil, err
+	}
+	if !member {
+		return nil, errors.New("user is not a member of this workspace")
+	}
+	id, err := utils.GenerateUuidV7()
+	if err != nil {
+		return nil, err
+	}
+	if err := r.queries.AddBarePermissionToUser(r.ctx, repository.AddBarePermissionToUserParams{
+		ID:          id,
+		UserID:      userID,
+		WorkspaceID: r.workflow.WorkspaceID,
+		ObjectType:  objectType,
+		ObjectID:    uuid.Nil,
+		Level:       level,
+	}); err != nil {
+		return nil, err
+	}
+	return map[string]interface{}{"user_id": userID.String(), "object_type": string(objectType), "level": int32(level)}, nil
+}
+
+func (r *runContext) sendWebhook(config map[string]interface{}) (map[string]interface{}, error) {
+	rawURL := RenderTemplate(configString(config, "url"), r.payload)
+	parsed, err := url.Parse(rawURL)
+	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
+		return nil, errors.New("webhook url must be a valid http(s) url")
+	}
+	// shortcut: IP-literal and localhost targets are refused; a hostname that
+	// resolves to a private address (DNS rebinding) is not checked yet
+	if isPrivateHost(parsed.Hostname()) {
+		return nil, errors.New("webhook host is not allowed")
+	}
+
+	body, err := json.Marshal(map[string]interface{}{
+		"workflow": map[string]interface{}{"id": r.workflow.ID, "name": r.workflow.Name},
+		"run_id":   r.run.ID,
+		"trigger":  r.payload,
+		"action":   config,
+	})
+	if err != nil {
+		return nil, err
+	}
+	req, err := http.NewRequestWithContext(r.ctx, http.MethodPost, rawURL, bytes.NewReader(body))
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("User-Agent", "BizMate-Workflow")
+	req.Header.Set("X-BizMate-Workflow-ID", r.workflow.ID.String())
+
+	resp, err := httpClient.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode >= 400 {
+		return nil, fmt.Errorf("webhook returned status %d", resp.StatusCode)
+	}
+	return map[string]interface{}{"status_code": resp.StatusCode}, nil
+}
+
+// isPrivateHost rejects loopback, private, link-local and unspecified targets.
+func isPrivateHost(host string) bool {
+	if strings.EqualFold(host, "localhost") {
+		return true
+	}
+	ip := net.ParseIP(host)
+	if ip == nil {
+		return false
+	}
+	return ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsUnspecified()
+}
+
+func parsePgUUID(raw string) pgtype.UUID {
+	id, err := uuid.Parse(raw)
+	if err != nil {
+		return pgtype.UUID{}
+	}
+	return pgtype.UUID{Bytes: id, Valid: true}
+}

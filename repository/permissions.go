@@ -33,6 +33,7 @@ const (
 	CalendarEventObjectType   ObjectType = "calendar_event"
 	TaskObjectType            ObjectType = "task"
 	ProjectObjectType         ObjectType = "project"
+	WorkflowObjectType        ObjectType = "workflow"
 )
 
 type SingleRolePermission struct {
