@@ -2,7 +2,17 @@
 
 import { ActionListEditor } from './actionEditor';
 import { ConditionSetEditor } from './conditionEditor';
-import { nextScheduleRun, samplePayload, triggerConfigFields, triggerEventOptions, triggerOptions, weekdayOptions } from './meta';
+import {
+	actionLabel,
+	actionSummary,
+	nextScheduleRun,
+	operatorOptions,
+	samplePayload,
+	triggerConfigFields,
+	triggerEventOptions,
+	triggerOptions,
+	weekdayOptions,
+} from './meta';
 import { apiClient } from '@/api/config';
 import { queryKeys } from '@/api/queryKeys';
 import { useCreateWorkflowMutation, useTestWorkflowMutation, useUpdateWorkflowMutation } from '@/api/workflows/client';
@@ -498,16 +508,33 @@ export function WorkflowBuilder(props: {
 								<div className={testResult.conditions_matched ? 'text-success' : 'text-danger'}>
 									{testResult.conditions_matched ? t('Conditions matched') : t('Conditions did not match')}
 								</div>
-								{testResult.actions.map((action, index) => (
-									<div key={index} className='rounded bg-secondary/10 p-2'>
-										<div className='font-medium'>
-											{index + 1}. {action.type} {action.note ? <span className='text-disabled'>— {action.note}</span> : null}
+								{!testResult.conditions_matched && (testResult.failed_conditions ?? []).length > 0 ? (
+									<ul className='list-disc pl-5 text-xs text-danger'>
+										{(testResult.failed_conditions ?? []).map((check, index) => (
+											<li key={index}>
+												{check.field} {operatorOptions(t).find((option) => option.value === check.operator)?.label ?? check.operator}{' '}
+												{JSON.stringify(check.expected ?? null)} → {check.exists ? JSON.stringify(check.actual ?? null) : '∅'}
+											</li>
+										))}
+									</ul>
+								) : null}
+								{testResult.actions.map((action, index) => {
+									const summary = actionSummary(action);
+									return (
+										<div key={index} className='rounded bg-secondary/10 p-2'>
+											<div className='font-medium'>
+												{index + 1}. {actionLabel(t, action.type)}
+											</div>
+											{summary ? <div className='mt-1 text-xs'>{summary}</div> : null}
+											{action.config ? (
+												<details className='mt-1'>
+													<summary className='cursor-pointer text-xs text-disabled'>{t('Raw config')}</summary>
+													<pre className='mt-1 overflow-x-auto text-xs text-disabled'>{JSON.stringify(action.config, null, 2)}</pre>
+												</details>
+											) : null}
 										</div>
-										{action.config ? (
-											<pre className='mt-1 overflow-x-auto text-xs text-disabled'>{JSON.stringify(action.config, null, 2)}</pre>
-										) : null}
-									</div>
-								))}
+									);
+								})}
 							</div>
 						) : null}
 					</section>

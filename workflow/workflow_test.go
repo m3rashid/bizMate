@@ -351,6 +351,29 @@ func TestTestWorkflow(t *testing.T) {
 	if skipped.ConditionsMatched || len(skipped.Actions) != 0 {
 		t.Fatalf("non-matching conditions should run nothing: %+v", skipped)
 	}
+	if len(skipped.FailedConditions) != 1 || skipped.FailedConditions[0].Field != "status" || skipped.FailedConditions[0].Actual != "done" {
+		t.Fatalf("skipped run should explain the failing condition: %+v", skipped.FailedConditions)
+	}
+}
+
+func TestExplainConditions(t *testing.T) {
+	set := repository.WorkflowConditionSet{Match: "all", Groups: []repository.WorkflowConditionGroup{
+		{Match: "all", Conditions: []repository.WorkflowCondition{
+			condition("status", "equals", "new"),
+			condition("missing", "exists", nil),
+			condition("score", "gt", 5),
+		}},
+	}}
+	checks := ExplainConditions(set, map[string]interface{}{"status": "done", "score": float64(8)})
+	if len(checks) != 2 {
+		t.Fatalf("got %d checks, want 2: %+v", len(checks), checks)
+	}
+	if checks[0].Field != "status" || checks[0].Expected != "new" || checks[0].Actual != "done" || !checks[0].Exists {
+		t.Fatalf("unexpected first check: %+v", checks[0])
+	}
+	if checks[1].Field != "missing" || checks[1].Exists {
+		t.Fatalf("missing field should be reported as absent: %+v", checks[1])
+	}
 }
 
 func TestGetTemplate(t *testing.T) {

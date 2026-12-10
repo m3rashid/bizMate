@@ -406,7 +406,16 @@ export type WorkflowTestAction = {
 	note?: string;
 };
 
+export type WorkflowTestConditionCheck = {
+	field: string;
+	operator: string;
+	expected?: unknown;
+	actual?: unknown;
+	exists: boolean;
+};
+
 export type WorkflowTestResult = {
 	conditions_matched: boolean;
+	failed_conditions?: WorkflowTestConditionCheck[];
 	actions: WorkflowTestAction[];
 };

@@ -31,6 +31,20 @@ export const actionOptions = (t: TFunction, allowBranch = true) =>
 
 export const actionLabel = (t: TFunction, action: string) => actionOptions(t).find((option) => option.value === action)?.label ?? action;
 
+// One-line summary of what a simulated action would do, from its rendered
+// config, instead of dumping raw internals.
+export const actionSummary = (action: { type: string; config?: Record<string, unknown>; note?: string }) => {
+	if (action.note) return action.note;
+	const config = action.config ?? {};
+	return Object.entries(config)
+		.filter(
+			([, value]) => (typeof value === 'string' && value.trim() !== '') || (Array.isArray(value) && value.length > 0) || typeof value === 'number'
+		)
+		.map(([key, value]) => `${key}: ${Array.isArray(value) ? value.length : String(value)}`)
+		.slice(0, 3)
+		.join(' · ');
+};
+
 export const runStatusLabel = (t: TFunction, status: string) => {
 	switch (status) {
 		case 'success':

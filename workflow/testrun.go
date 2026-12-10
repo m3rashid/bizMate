@@ -10,8 +10,9 @@ import (
 // matched and which actions would fire, with templates rendered against the
 // sample payload.
 type TestRunResult struct {
-	ConditionsMatched bool         `json:"conditions_matched"`
-	Actions           []TestAction `json:"actions"`
+	ConditionsMatched bool             `json:"conditions_matched"`
+	FailedConditions  []ConditionCheck `json:"failed_conditions"`
+	Actions           []TestAction     `json:"actions"`
 }
 
 type TestAction struct {
@@ -21,17 +22,51 @@ type TestAction struct {
 	Note   string                 `json:"note,omitempty"`
 }
 
+// ConditionCheck explains one condition that did not match: what was compared
+// and what the payload actually held.
+type ConditionCheck struct {
+	Field    string      `json:"field"`
+	Operator string      `json:"operator"`
+	Expected interface{} `json:"expected"`
+	Actual   interface{} `json:"actual"`
+	Exists   bool        `json:"exists"`
+}
+
 // TestWorkflow simulates a workflow against sample data without side effects.
 func TestWorkflow(wf repository.Workflow, payload repository.WorkflowTriggerConfig) TestRunResult {
 	result := TestRunResult{
 		ConditionsMatched: EvaluateConditions(wf.Conditions, payload),
+		FailedConditions:  []ConditionCheck{},
 		Actions:           []TestAction{},
 	}
 	if !result.ConditionsMatched {
+		result.FailedConditions = ExplainConditions(wf.Conditions, payload)
 		return result
 	}
 	simulateActions(&result, wf.Actions, payload, 0)
 	return result
+}
+
+// ExplainConditions lists the conditions that did not match, so a failed test
+// run can name the field, the operator, the expected and the actual value.
+func ExplainConditions(set repository.WorkflowConditionSet, payload map[string]interface{}) []ConditionCheck {
+	checks := []ConditionCheck{}
+	for _, group := range set.Groups {
+		for _, condition := range group.Conditions {
+			if EvaluateCondition(condition, payload) {
+				continue
+			}
+			actual, exists := LookupPath(payload, condition.Field)
+			checks = append(checks, ConditionCheck{
+				Field:    condition.Field,
+				Operator: condition.Operator,
+				Expected: condition.Value,
+				Actual:   actual,
+				Exists:   exists,
+			})
+		}
+	}
+	return checks
 }
 
 func simulateActions(result *TestRunResult, actions repository.WorkflowActionList, payload map[string]interface{}, depth int) {
