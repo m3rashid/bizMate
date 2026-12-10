@@ -44,7 +44,8 @@ const emptyState: BuilderState = {
 	name: '',
 	description: '',
 	enabled: true,
-	triggerType: 'form_response',
+	// nothing fires until the user picks a real trigger
+	triggerType: 'manual',
 	triggerConfig: {},
 	conditions: { match: 'all', groups: [] },
 	actions: [],
@@ -61,6 +62,8 @@ export function WorkflowBuilder(props: {
 	const { t } = useTranslation();
 	const [form, setForm] = useState<BuilderState>(emptyState);
 	const [initialForm, setInitialForm] = useState(() => JSON.stringify(emptyState));
+	// per-trigger config kept aside while another trigger type is active
+	const [triggerConfigs, setTriggerConfigs] = useState<Record<string, Record<string, unknown>>>({});
 	const [discardOpen, setDiscardOpen] = useState(false);
 	const [sample, setSample] = useState<Array<{ key: string; value: string }>>([]);
 	const [testResult, setTestResult] = useState<WorkflowTestResult | null>(null);
@@ -98,6 +101,7 @@ export function WorkflowBuilder(props: {
 				: emptyState;
 		setForm(next);
 		setInitialForm(JSON.stringify(next));
+		setTriggerConfigs({ [next.triggerType]: next.triggerConfig });
 		setDiscardOpen(false);
 		setTestResult(null);
 		setSample(sampleRows(wf?.trigger_type ?? template?.trigger_type ?? 'form_response'));
@@ -140,13 +144,19 @@ export function WorkflowBuilder(props: {
 	}
 
 	function setTrigger(trigger: WorkflowTriggerType) {
-		setForm((prev) => ({ ...prev, triggerType: trigger, triggerConfig: {} }));
+		setTriggerConfigs((prev) => ({ ...prev, [form.triggerType]: form.triggerConfig }));
+		setForm((prev) => ({ ...prev, triggerType: trigger, triggerConfig: triggerConfigs[trigger] ?? {} }));
 		setSample(sampleRows(trigger));
 		setTestResult(null);
 	}
 
 	function setTriggerConfig(key: string, value: unknown) {
-		setForm((prev) => ({ ...prev, triggerConfig: { ...prev.triggerConfig, [key]: value } }));
+		setForm((prev) => {
+			const next = { ...prev.triggerConfig };
+			if (value === undefined) delete next[key];
+			else next[key] = value;
+			return { ...prev, triggerConfig: next };
+		});
 	}
 
 	function handleSubmit(e: FormEvent<HTMLFormElement>) {
@@ -157,6 +167,10 @@ export function WorkflowBuilder(props: {
 		}
 		if (form.actions.length === 0) {
 			toast.error(t('Add at least one action'));
+			return;
+		}
+		if (form.triggerType === 'form_response' && form.triggerConfig.form_id === undefined) {
+			toast.error(t('Choose a form, or explicitly choose Any form'));
 			return;
 		}
 		const body = {
@@ -182,7 +196,11 @@ export function WorkflowBuilder(props: {
 		});
 	}
 
-	const formOptions = [{ value: '', label: t('Any form') }, ...(forms?.data?.docs ?? []).map((item) => ({ value: item.id, label: item.title }))];
+	const formOptions = [
+		{ value: '', label: t('Select a form') },
+		{ value: 'any', label: t('Any form') },
+		...((forms?.data?.docs ?? []).map((item) => ({ value: item.id, label: item.title })) as Array<{ value: string; label: string }>),
+	];
 
 	return (
 		<>
@@ -221,9 +239,11 @@ export function WorkflowBuilder(props: {
 								<SingleSelectInput
 									name='form_id'
 									label={t('Form')}
-									value={String(form.triggerConfig.form_id ?? '')}
+									value={
+										form.triggerConfig.form_id === undefined ? '' : form.triggerConfig.form_id === '' ? 'any' : String(form.triggerConfig.form_id)
+									}
 									options={formOptions}
-									onChange={(value) => setTriggerConfig('form_id', value)}
+									onChange={(value) => setTriggerConfig('form_id', value === 'any' ? '' : value === '' ? undefined : value)}
 								/>
 							) : null}
 							{form.triggerType === 'form_response' ? (

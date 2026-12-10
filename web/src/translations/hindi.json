@@ -1068,5 +1068,7 @@
 	"Conditions were not met": "शर्तें पूरी नहीं हुईं",
 	"No reason was recorded": "कोई कारण दर्ज नहीं है",
 	"Matched": "मेल खाया",
-	"Did not match": "मेल नहीं खाया"
+	"Did not match": "मेल नहीं खाया",
+	"Select a form": "फ़ॉर्म चुनें",
+	"Choose a form, or explicitly choose Any form": "फ़ॉर्म चुनें, या स्पष्ट रूप से कोई भी फ़ॉर्म चुनें"
 }

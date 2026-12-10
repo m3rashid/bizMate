@@ -1068,5 +1068,7 @@
 	"Conditions were not met": "Conditions were not met",
 	"No reason was recorded": "No reason was recorded",
 	"Matched": "Matched",
-	"Did not match": "Did not match"
+	"Did not match": "Did not match",
+	"Select a form": "Select a form",
+	"Choose a form, or explicitly choose Any form": "Choose a form, or explicitly choose Any form"
 }
