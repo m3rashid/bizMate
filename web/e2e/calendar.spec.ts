@@ -3,20 +3,16 @@ import type { Page } from '@playwright/test';
 
 test.use({ storageState: authFile('owner') });
 
-// The calendar opens a beta notice that aria-hides the page until dismissed.
+// The beta notice is a dismissible banner, not a blocking dialog.
 async function openCalendar(page: Page, workspaceId: string, userId: string) {
 	await page.goto(`/app/${workspaceId}/calendar/${userId}`);
-	const beta = page.getByRole('dialog');
-	await expect(beta.getByRole('heading', { name: 'Calendar is still in Beta' })).toBeVisible();
-	await beta.locator('svg').first().click();
-	await expect(beta).toBeHidden();
 	await expect(page.getByRole('heading', { name: 'Calendar Events' })).toBeVisible();
 }
 
 async function switchView(page: Page, from: string, to: string) {
-	await page.getByRole('button', { name: from, exact: true }).click();
+	await page.getByRole('button', { name: `View: ${from}`, exact: true }).click();
 	await page.getByRole('option', { name: to, exact: true }).click();
-	await expect(page.getByRole('button', { name: to, exact: true })).toBeVisible();
+	await expect(page.getByRole('button', { name: `View: ${to}`, exact: true })).toBeVisible();
 }
 
 // Opens the edit dialog for an event chip. Retried because the month grid can
