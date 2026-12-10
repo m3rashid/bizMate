@@ -5,7 +5,7 @@ import { runStatusLabel, triggerOptions } from './meta';
 import { WorkflowRunHistory } from './runHistory';
 import { WorkflowTemplateGallery } from './templateGallery';
 import { queryKeys } from '@/api/queryKeys';
-import { useDeleteWorkflowMutation, useRunWorkflowMutation } from '@/api/workflows/client';
+import { useDeleteWorkflowMutation, useRunWorkflowMutation, useToggleWorkflowMutation } from '@/api/workflows/client';
 import { Button } from '@/components/lib/button';
 import { CardActions } from '@/components/lib/cardActions';
 import { CardList } from '@/components/lib/cardList';
@@ -36,6 +36,7 @@ export function ListWorkflows(props: { workspaceId: string }) {
 	const [historyWorkflowId, setHistoryWorkflowId] = useState<string | undefined>(undefined);
 	const { mutate: runWorkflow } = useRunWorkflowMutation(props.workspaceId);
 	const { mutate: deleteWorkflow } = useDeleteWorkflowMutation(props.workspaceId);
+	const { mutate: toggleWorkflow, isPending: toggling, variables: togglingWorkflow } = useToggleWorkflowMutation(props.workspaceId);
 
 	if (!hasPermission('workflow', PERMISSION_READ)) return <UnAuthorizedPage />;
 
@@ -151,6 +152,8 @@ export function ListWorkflows(props: { workspaceId: string }) {
 							setBuilderOpen(true);
 						}}
 						onRun={() => runWorkflow(workflow.id)}
+						onToggle={(enabled) => toggleWorkflow({ workflow, enabled })}
+						toggling={toggling && togglingWorkflow?.workflow.id === workflow.id}
 						onHistory={() => {
 							setHistoryWorkflowId(workflow.id);
 							setHistoryOpen(true);
@@ -169,6 +172,8 @@ function WorkflowCard(props: {
 	canDelete: boolean;
 	onEdit: () => void;
 	onRun: () => void;
+	onToggle: (enabled: boolean) => void;
+	toggling: boolean;
 	onHistory: () => void;
 	onDelete: () => void;
 }) {
@@ -182,7 +187,22 @@ function WorkflowCard(props: {
 			<div className='mb-1 flex flex-wrap items-center gap-2 pr-20'>
 				<BoltIcon className='h-4 w-4 text-primary' />
 				<span className='font-semibold'>{workflow.name}</span>
-				<span className={workflow.enabled ? 'text-xs text-success' : 'text-xs text-disabled'}>{workflow.enabled ? t('Enabled') : t('Disabled')}</span>
+				{props.canUpdate ? (
+					<label className='flex items-center gap-1 text-xs'>
+						<input
+							type='checkbox'
+							checked={workflow.enabled}
+							disabled={props.toggling}
+							onChange={(e) => props.onToggle(e.target.checked)}
+							className='h-3.5 w-3.5'
+						/>
+						<span className={workflow.enabled ? 'text-success' : 'text-disabled'}>{workflow.enabled ? t('Enabled') : t('Disabled')}</span>
+					</label>
+				) : (
+					<span className={workflow.enabled ? 'text-xs text-success' : 'text-xs text-disabled'}>
+						{workflow.enabled ? t('Enabled') : t('Disabled')}
+					</span>
+				)}
 			</div>
 			<div className='mb-2 text-xs text-disabled'>
 				{trigger?.label ?? workflow.trigger_type} · {t('{{count}} actions', { count: (workflow.actions ?? []).length })}

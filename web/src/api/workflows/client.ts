@@ -2,6 +2,7 @@
 
 import { apiClient } from '../config';
 import { getQueryClient } from '../provider';
+import { setWorkflowEnabled } from './cache';
 import { queryKeys } from '@/api/queryKeys';
 import { ApiResponse, PaginationResponse, Workflow, WorkflowMeta, WorkflowRun, WorkflowTemplate, WorkflowTestResult } from '@/utils/types';
 import { useMutation, useQuery } from '@tanstack/react-query';
@@ -126,6 +127,45 @@ export function useUpdateWorkflowMutation(workspaceId: string, props: { onSucces
 				props.onSuccess?.(data.data);
 			} else toast.error(data?.message || t('Could not update the workflow'));
 		},
+	});
+}
+
+// Enabling/disabling is the most common workflow control, so it updates the
+// list optimistically and rolls back if the server refuses.
+export function useToggleWorkflowMutation(workspaceId: string) {
+	const { t } = useTranslation();
+	return useMutation({
+		mutationFn: ({ workflow, enabled }: { workflow: Workflow; enabled: boolean }) =>
+			apiClient<ApiResponse<Workflow>>(`/${workspaceId}/workflows/update`, {
+				method: 'POST',
+				data: {
+					id: workflow.id,
+					name: workflow.name,
+					description: workflow.description,
+					enabled,
+					trigger_type: workflow.trigger_type,
+					trigger_config: workflow.trigger_config,
+					conditions: workflow.conditions,
+					actions: workflow.actions,
+				},
+			}),
+		onMutate: async ({ workflow, enabled }) => {
+			const queryClient = getQueryClient();
+			await queryClient.cancelQueries({ queryKey: [queryKeys.workflows] });
+			const previous = queryClient.getQueriesData({ queryKey: [queryKeys.workflows] });
+			queryClient.setQueriesData({ queryKey: [queryKeys.workflows] }, (old) => setWorkflowEnabled(old, workflow.id, enabled));
+			return { previous };
+		},
+		onError: (_error, _variables, context) => {
+			const queryClient = getQueryClient();
+			for (const [key, data] of context?.previous ?? []) queryClient.setQueryData(key, data);
+			toast.error(t('Could not update the workflow'));
+		},
+		onSuccess: (data) => {
+			if (data?.success) toast.success(data.message || t('Workflow updated successfully'));
+			else toast.error(data?.message || t('Could not update the workflow'));
+		},
+		onSettled: () => getQueryClient().invalidateQueries({ queryKey: [queryKeys.workflows] }),
 	});
 }
 
