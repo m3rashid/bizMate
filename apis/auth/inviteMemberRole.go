@@ -93,6 +93,7 @@ func DefaultMemberRolePermissions() repository.RolePermissions {
 		repository.CalendarEventObjectType,
 		repository.TaskObjectType,
 		repository.ProjectObjectType,
+		repository.WorkflowObjectType,
 	}
 
 	permissions := make(repository.RolePermissions, 0, len(objectTypes))

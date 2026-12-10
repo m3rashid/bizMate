@@ -58,6 +58,9 @@ func TestDefaultRolesExplainThemselves(t *testing.T) {
 	if viewerPermissions[repository.ProjectObjectType]&repository.PermissionLevelRead == 0 {
 		t.Fatal("Viewer must be able to read projects")
 	}
+	if viewerPermissions[repository.WorkflowObjectType]&repository.PermissionLevelRead == 0 {
+		t.Fatal("Viewer must be able to read workflows")
+	}
 
 	admin, ok := byName[defaultAdminRoleName]
 	if !ok {
@@ -69,5 +72,8 @@ func TestDefaultRolesExplainThemselves(t *testing.T) {
 	}
 	if adminPermissions[repository.FormObjectType]&repository.PermissionLevelDelete == 0 {
 		t.Fatal("Admin must be able to delete forms")
+	}
+	if adminPermissions[repository.WorkflowObjectType]&repository.PermissionLevelDelete == 0 {
+		t.Fatal("Admin must be able to delete workflows")
 	}
 }
