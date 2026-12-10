@@ -116,7 +116,8 @@ export function useUpdateWorkflowMutation(workspaceId: string, props: { onSucces
 	const { t } = useTranslation();
 	return useMutation({
 		mutationKey: [queryKeys.workflows],
-		mutationFn: (body: WorkflowWriteBody & { id: string }) => apiClient<ApiResponse<Workflow>>(`/${workspaceId}/workflows/update`, { method: 'POST', data: body }),
+		mutationFn: (body: WorkflowWriteBody & { id: string }) =>
+			apiClient<ApiResponse<Workflow>>(`/${workspaceId}/workflows/update`, { method: 'POST', data: body }),
 		onSuccess: (data) => {
 			if (data?.success) {
 				toast.success(data.message || t('Workflow updated successfully'));
@@ -150,15 +151,14 @@ export function useRunWorkflowMutation(workspaceId: string) {
 			if (data?.success) {
 				toast.success(data.message || t('Workflow run started'));
 				getQueryClient().invalidateQueries({ queryKey: [queryKeys.workflowRuns] });
+				// the card's run count and last-run time come from the workflow list
+				getQueryClient().invalidateQueries({ queryKey: [queryKeys.workflows] });
 			} else toast.error(data?.message || t('Could not run the workflow'));
 		},
 	});
 }
 
-export function useTestWorkflowMutation(
-	workspaceId: string,
-	props: { onSuccess: (result: WorkflowTestResult) => void }
-) {
+export function useTestWorkflowMutation(workspaceId: string, props: { onSuccess: (result: WorkflowTestResult) => void }) {
 	return useMutation({
 		mutationFn: (body: {
 			triggerType: string;
@@ -199,7 +199,8 @@ export function useRetryWorkflowRunMutation(workspaceId: string) {
 export function useCreateFromTemplateMutation(workspaceId: string, props: { onSuccess?: (wf: Workflow) => void }) {
 	const { t } = useTranslation();
 	return useMutation({
-		mutationFn: (templateId: string) => apiClient<ApiResponse<Workflow>>(`/${workspaceId}/workflows/templates/${templateId}/create`, { method: 'POST', data: {} }),
+		mutationFn: (templateId: string) =>
+			apiClient<ApiResponse<Workflow>>(`/${workspaceId}/workflows/templates/${templateId}/create`, { method: 'POST', data: {} }),
 		onSuccess: (data) => {
 			if (data?.success) {
 				toast.success(data.message || t('Workflow created from template'));
