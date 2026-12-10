@@ -123,8 +123,9 @@ function RunRow(props: {
 	formatDateTime: (value: string | Date) => string;
 }) {
 	const { t } = useTranslation();
+	const [confirmRetry, setConfirmRetry] = useState(false);
 	const run = props.run;
-	const finished = ['success', 'failed', 'skipped'].includes(run.status);
+	const retryable = ['failed', 'skipped'].includes(run.status);
 	const skippedReason = run.error || (run.conditions_matched === false ? t('Conditions were not met') : t('No reason was recorded'));
 
 	return (
@@ -189,17 +190,39 @@ function RunRow(props: {
 						</div>
 					</div>
 
-					{finished ? (
-						<Button
-							type='button'
-							variant='simple'
-							size='small'
-							disabled={props.retrying}
-							onClick={props.onRetry}
-							LeftIcon={<ArrowPathIcon className='h-4 w-4' />}
-						>
-							{t('Retry run')}
-						</Button>
+					{retryable ? (
+						confirmRetry ? (
+							<div className='bg-warning/10 flex flex-col gap-2 rounded p-2 text-xs'>
+								<span>{t('Retrying runs the actions again and can repeat their side effects.')}</span>
+								<div className='flex flex-wrap gap-2'>
+									<Button
+										type='button'
+										variant='danger'
+										size='small'
+										disabled={props.retrying}
+										onClick={() => {
+											setConfirmRetry(false);
+											props.onRetry();
+										}}
+									>
+										{t('Retry anyway')}
+									</Button>
+									<Button type='button' variant='simple' size='small' onClick={() => setConfirmRetry(false)}>
+										{t('Cancel')}
+									</Button>
+								</div>
+							</div>
+						) : (
+							<Button
+								type='button'
+								variant='simple'
+								size='small'
+								onClick={() => setConfirmRetry(true)}
+								LeftIcon={<ArrowPathIcon className='h-4 w-4' />}
+							>
+								{t('Retry run')}
+							</Button>
+						)
 					) : null}
 				</div>
 			) : null}

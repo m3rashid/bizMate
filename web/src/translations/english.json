@@ -1072,5 +1072,7 @@
 	"Select a form": "Select a form",
 	"every {{count}} minutes": "every {{count}} minutes",
 	"All workflows": "All workflows",
+	"Retrying runs the actions again and can repeat their side effects.": "Retrying runs the actions again and can repeat their side effects.",
+	"Retry anyway": "Retry anyway",
 	"Choose a form, or explicitly choose Any form": "Choose a form, or explicitly choose Any form"
 }
