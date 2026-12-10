@@ -51,6 +51,76 @@ const emptyState: BuilderState = {
 	actions: [],
 };
 
+// Mirrors the server rules so the builder can mark the offending field before
+// submitting. Error values are translation keys keyed by a dotted path.
+function collectBuilderErrors(form: BuilderState): Record<string, string> {
+	const errors: Record<string, string> = {};
+	if (!form.name.trim()) errors.name = 'Name is required';
+	if (form.actions.length === 0) errors.actions = 'Add at least one action';
+	if (form.triggerType === 'form_response' && form.triggerConfig.form_id === undefined) {
+		errors.trigger = 'Choose a form, or explicitly choose Any form';
+	}
+	if (form.triggerType === 'schedule') {
+		const mode = String(form.triggerConfig.mode ?? 'interval');
+		if (mode === 'daily' || mode === 'weekly') {
+			if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(String(form.triggerConfig.time ?? '09:00'))) errors.trigger = 'Time must be HH:MM';
+			const timezone = String(form.triggerConfig.timezone ?? '');
+			if (timezone && !isValidTimeZone(timezone)) errors.trigger = 'Unknown timezone';
+			if (mode === 'weekly') {
+				const weekday = Number(form.triggerConfig.weekday ?? 1);
+				if (weekday < 1 || weekday > 7) errors.trigger = 'Pick a weekday';
+			}
+		}
+	}
+	validateConditionSet(form.conditions, 'conditions', errors);
+	form.actions.forEach((action, index) => validateActionFields(action, `actions.${index}`, errors));
+	return errors;
+}
+
+function isValidTimeZone(timeZone: string) {
+	try {
+		new Intl.DateTimeFormat(undefined, { timeZone });
+		return true;
+	} catch {
+		return false;
+	}
+}
+
+function validateConditionSet(set: WorkflowConditionSet | undefined, prefix: string, errors: Record<string, string>) {
+	(set?.groups ?? []).forEach((group, groupIndex) => {
+		(group.conditions ?? []).forEach((condition, conditionIndex) => {
+			if (!condition.field.trim()) errors[`${prefix}.${groupIndex}.${conditionIndex}`] = 'Field is required';
+		});
+	});
+}
+
+function validateActionFields(action: WorkflowAction, prefix: string, errors: Record<string, string>) {
+	switch (action.type) {
+		case 'webhook': {
+			const url = String(action.config.url ?? '');
+			if (!url.startsWith('http://') && !url.startsWith('https://')) errors[prefix] = 'Webhook URL must start with http:// or https://';
+			break;
+		}
+		case 'delay':
+			if (Number(action.config.minutes ?? 0) <= 0) errors[prefix] = 'Wait needs at least one minute';
+			break;
+		case 'create_task':
+			if (!String(action.config.title ?? '').trim()) errors[prefix] = 'Task title is required';
+			break;
+		case 'branch': {
+			const condition = action.config.condition as WorkflowConditionSet | undefined;
+			validateConditionSet({ match: condition?.match ?? 'all', groups: condition?.groups ?? [] }, `${prefix}.condition`, errors);
+			([action.config.then, action.config.else] as unknown[]).forEach((list, side) => {
+				if (!Array.isArray(list)) return;
+				(list as WorkflowAction[]).forEach((nested, index) =>
+					validateActionFields(nested, `${prefix}.${side === 0 ? 'then' : 'else'}.${index}`, errors)
+				);
+			});
+			break;
+		}
+	}
+}
+
 export function WorkflowBuilder(props: {
 	open: boolean;
 	setOpen: (open: boolean) => void;
@@ -168,16 +238,8 @@ export function WorkflowBuilder(props: {
 
 	function handleSubmit(e: FormEvent<HTMLFormElement>) {
 		e.preventDefault();
-		if (!form.name.trim()) {
-			toast.error(t('Workflow name is required'));
-			return;
-		}
-		if (form.actions.length === 0) {
-			toast.error(t('Add at least one action'));
-			return;
-		}
-		if (form.triggerType === 'form_response' && form.triggerConfig.form_id === undefined) {
-			toast.error(t('Choose a form, or explicitly choose Any form'));
+		if (Object.keys(collectBuilderErrors(form)).length > 0) {
+			toast.error(t('Fix the highlighted fields before saving.'));
 			return;
 		}
 		const body = {
@@ -203,6 +265,7 @@ export function WorkflowBuilder(props: {
 		});
 	}
 
+	const errors = collectBuilderErrors(form);
 	const scheduleMode = String(form.triggerConfig.mode ?? 'interval');
 	const scheduleTimeZone = String(form.triggerConfig.timezone || 'UTC');
 	const nextRun = nextScheduleRun(form.triggerConfig);
@@ -218,7 +281,14 @@ export function WorkflowBuilder(props: {
 			<Modal open={props.open} setOpen={requestClose} title={props.workflow ? t('Edit workflow') : t('New workflow')} className='max-w-3xl'>
 				<form className='flex h-full max-h-[80vh] flex-col gap-5 overflow-y-auto p-4' onSubmit={handleSubmit}>
 					<div className='grid grid-cols-1 gap-3 sm:grid-cols-2'>
-						<Input name='name' label={t('Name')} required value={form.name} onChange={(e) => set('name', e.target.value)} />
+						<Input
+							name='name'
+							label={t('Name')}
+							required
+							value={form.name}
+							errorText={errors.name ? t(errors.name) : undefined}
+							onChange={(e) => set('name', e.target.value)}
+						/>
 						<div className='flex items-center gap-3 pt-6'>
 							<label className='flex items-center gap-2 text-sm'>
 								<input type='checkbox' checked={form.enabled} onChange={(e) => set('enabled', e.target.checked)} className='h-4 w-4' />
@@ -344,6 +414,7 @@ export function WorkflowBuilder(props: {
 									) : null}
 								</>
 							) : null}
+							{errors.trigger ? <p className='text-sm text-danger sm:col-span-2'>{t(errors.trigger)}</p> : null}
 						</div>
 					</section>
 
@@ -356,6 +427,8 @@ export function WorkflowBuilder(props: {
 							value={form.conditions}
 							onChange={(value) => set('conditions', value)}
 							fieldSuggestions={triggerConfigFields[form.triggerType]}
+							errors={errors}
+							pathPrefix='conditions'
 						/>
 					</section>
 
@@ -364,7 +437,13 @@ export function WorkflowBuilder(props: {
 							<h3 className='text-base font-semibold'>{t('Actions')}</h3>
 							<p className='text-sm text-disabled'>{t('Actions run in order.')}</p>
 						</div>
-						<ActionListEditor actions={form.actions} onChange={(actions) => set('actions', actions)} workspaceId={props.workspaceId} />
+						<ActionListEditor
+							actions={form.actions}
+							onChange={(actions) => set('actions', actions)}
+							workspaceId={props.workspaceId}
+							errors={errors}
+							pathPrefix='actions'
+						/>
 					</section>
 
 					<section className='border-cardBorder flex flex-col gap-3 rounded-md border p-3'>
@@ -432,11 +511,12 @@ export function WorkflowBuilder(props: {
 						) : null}
 					</section>
 
-					<ModalFooter>
-						<Button type='button' variant='simple' size='small' onClick={() => requestClose(false)}>
+					<ModalFooter className='flex-col items-stretch gap-2 sm:flex-row sm:items-center'>
+						{Object.keys(errors).length > 0 ? <p className='mr-auto text-xs text-danger'>{t('Fix the highlighted fields before saving.')}</p> : null}
+						<Button type='button' variant='simple' size='small' className='sm:ml-auto' onClick={() => requestClose(false)}>
 							{t('Cancel')}
 						</Button>
-						<Button type='submit' size='small' disabled={creating || updating}>
+						<Button type='submit' size='small' disabled={creating || updating || Object.keys(errors).length > 0}>
 							{props.workflow ? t('Update') : t('Create')}
 						</Button>
 					</ModalFooter>

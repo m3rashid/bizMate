@@ -1,5 +1,6 @@
 'use client';
 
+import { operatorOptions, operatorsWithoutValue } from './meta';
 import { Button } from '@/components/lib/button';
 import { Input } from '@/components/lib/input';
 import { SingleSelectInput } from '@/components/lib/singleSelectInput';
@@ -8,7 +9,6 @@ import PlusIcon from '@heroicons/react/24/outline/PlusIcon';
 import TrashIcon from '@heroicons/react/24/outline/TrashIcon';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
-import { operatorOptions, operatorsWithoutValue } from './meta';
 
 const emptyCondition: WorkflowCondition = { field: '', operator: 'equals', value: '' };
 
@@ -17,9 +17,12 @@ export function ConditionSetEditor(props: {
 	onChange: (value: WorkflowConditionSet) => void;
 	fieldSuggestions?: string[];
 	compact?: boolean;
+	errors?: Record<string, string>;
+	pathPrefix?: string;
 }) {
 	const { t } = useTranslation();
 	const listId = useId();
+	const pathPrefix = props.pathPrefix ?? 'conditions';
 	const set: WorkflowConditionSet = props.value ?? { match: 'all', groups: [] };
 	const groups = set.groups ?? [];
 
@@ -75,7 +78,7 @@ export function ConditionSetEditor(props: {
 			) : null}
 
 			{groups.map((group, groupIndex) => (
-				<div key={groupIndex} className='rounded-md border border-cardBorder p-3'>
+				<div key={groupIndex} className='border-cardBorder rounded-md border p-3'>
 					<div className='mb-2 flex items-center justify-between gap-2'>
 						<div className='flex items-center gap-2 text-sm'>
 							<span>{t('Match')}</span>
@@ -132,11 +135,21 @@ export function ConditionSetEditor(props: {
 								>
 									{t('Remove')}
 								</Button>
+								{props.errors?.[`${pathPrefix}.${groupIndex}.${conditionIndex}`] ? (
+									<p className='text-xs text-danger sm:col-span-4'>{t(props.errors[`${pathPrefix}.${groupIndex}.${conditionIndex}`])}</p>
+								) : null}
 							</div>
 						))}
 					</div>
 
-					<Button type='button' className='mt-2' variant='simple' size='small' onClick={() => addCondition(groupIndex)} LeftIcon={<PlusIcon className='h-4 w-4' />}>
+					<Button
+						type='button'
+						className='mt-2'
+						variant='simple'
+						size='small'
+						onClick={() => addCondition(groupIndex)}
+						LeftIcon={<PlusIcon className='h-4 w-4' />}
+					>
 						{t('Add condition')}
 					</Button>
 				</div>

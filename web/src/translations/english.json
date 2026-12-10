@@ -1089,5 +1089,13 @@
 	"Friday": "Friday",
 	"Saturday": "Saturday",
 	"Sunday": "Sunday",
+	"Fix the highlighted fields before saving.": "Fix the highlighted fields before saving.",
+	"Field is required": "Field is required",
+	"Webhook URL must start with http:// or https://": "Webhook URL must start with http:// or https://",
+	"Wait needs at least one minute": "Wait needs at least one minute",
+	"Time must be HH:MM": "Time must be HH:MM",
+	"Unknown timezone": "Unknown timezone",
+	"Pick a weekday": "Pick a weekday",
+	"Name is required": "Name is required",
 	"Choose a form, or explicitly choose Any form": "Choose a form, or explicitly choose Any form"
 }

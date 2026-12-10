@@ -1089,5 +1089,13 @@
 	"Friday": "शुक्रवार",
 	"Saturday": "शनिवार",
 	"Sunday": "रविवार",
+	"Fix the highlighted fields before saving.": "सहेजने से पहले चिह्नित फ़ील्ड ठीक करें।",
+	"Field is required": "फ़ील्ड आवश्यक है",
+	"Webhook URL must start with http:// or https://": "वेबहुक URL http:// या https:// से शुरू होना चाहिए",
+	"Wait needs at least one minute": "प्रतीक्षा कम से कम एक मिनट की होनी चाहिए",
+	"Time must be HH:MM": "समय HH:MM में होना चाहिए",
+	"Unknown timezone": "अज्ञात समय क्षेत्र",
+	"Pick a weekday": "एक दिन चुनें",
+	"Name is required": "नाम आवश्यक है",
 	"Choose a form, or explicitly choose Any form": "फ़ॉर्म चुनें, या स्पष्ट रूप से कोई भी फ़ॉर्म चुनें"
 }

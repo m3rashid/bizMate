@@ -1,5 +1,7 @@
 'use client';
 
+import { ConditionSetEditor } from './conditionEditor';
+import { actionOptions, permissionLevelOptions, permissionObjectTypeOptions } from './meta';
 import { useGetAllRolesQuery } from '@/api/permissions/client';
 import { useGetProjects } from '@/api/projects/client';
 import { useGetWorkspaceMembersQuery, workspaceMemberOptions } from '@/api/workspaces/client';
@@ -14,8 +16,6 @@ import ArrowUpIcon from '@heroicons/react/24/outline/ArrowUpIcon';
 import PlusIcon from '@heroicons/react/24/outline/PlusIcon';
 import TrashIcon from '@heroicons/react/24/outline/TrashIcon';
 import { useTranslation } from 'react-i18next';
-import { ConditionSetEditor } from './conditionEditor';
-import { actionOptions, permissionLevelOptions, permissionObjectTypeOptions } from './meta';
 
 const defaultConfigs: Record<WorkflowActionType, Record<string, unknown>> = {
 	notify: { title: '', body: '', link: '', user_ids: [] },
@@ -34,15 +34,21 @@ export function ActionListEditor(props: {
 	onChange: (actions: WorkflowAction[]) => void;
 	workspaceId: string;
 	depth?: number;
+	errors?: Record<string, string>;
+	pathPrefix?: string;
 }) {
 	const { t } = useTranslation();
 	const depth = props.depth ?? 0;
+	const pathPrefix = props.pathPrefix ?? 'actions';
 	const { data: members } = useGetWorkspaceMembersQuery(props.workspaceId);
 	const { data: roles } = useGetAllRolesQuery(props.workspaceId);
 	const { data: projects } = useGetProjects(props.workspaceId, { limit: 100 });
 	const memberOptions = workspaceMemberOptions(members?.data ?? []);
 	const roleOptions = (roles?.data?.docs ?? []).map((role) => ({ value: role.id, label: role.name }));
-	const projectOptions = [{ value: '', label: t('No project') }, ...(projects?.data?.docs ?? []).map((project) => ({ value: project.id, label: project.name }))];
+	const projectOptions = [
+		{ value: '', label: t('No project') },
+		...(projects?.data?.docs ?? []).map((project) => ({ value: project.id, label: project.name })),
+	];
 
 	function update(index: number, action: WorkflowAction) {
 		props.onChange(props.actions.map((item, i) => (i === index ? action : item)));
@@ -67,7 +73,7 @@ export function ActionListEditor(props: {
 	return (
 		<div className='flex flex-col gap-3'>
 			{props.actions.map((action, index) => (
-				<div key={index} className='rounded-md border border-cardBorder p-3'>
+				<div key={index} className='border-cardBorder rounded-md border p-3'>
 					<div className='mb-3 flex flex-wrap items-center justify-between gap-2'>
 						<div className='flex items-center gap-1 text-sm font-medium text-disabled'>#{index + 1}</div>
 						<div className='flex flex-wrap items-center gap-2'>
@@ -75,17 +81,37 @@ export function ActionListEditor(props: {
 								name={`action-type-${index}`}
 								value={action.type}
 								options={actionOptions(t, depth === 0)}
-								onChange={(value) =>
-									update(index, { type: value as WorkflowActionType, config: { ...defaultConfigs[value as WorkflowActionType] } })
-								}
+								onChange={(value) => update(index, { type: value as WorkflowActionType, config: { ...defaultConfigs[value as WorkflowActionType] } })}
 							/>
-							<Button type='button' variant='simple' size='small' aria-label={t('Move action up')} onClick={() => move(index, -1)} disabled={index === 0} LeftIcon={<ArrowUpIcon className='h-4 w-4' />}>
+							<Button
+								type='button'
+								variant='simple'
+								size='small'
+								aria-label={t('Move action up')}
+								onClick={() => move(index, -1)}
+								disabled={index === 0}
+								LeftIcon={<ArrowUpIcon className='h-4 w-4' />}
+							>
 								{t('Up')}
 							</Button>
-							<Button type='button' variant='simple' size='small' aria-label={t('Move action down')} onClick={() => move(index, 1)} disabled={index === props.actions.length - 1} LeftIcon={<ArrowDownIcon className='h-4 w-4' />}>
+							<Button
+								type='button'
+								variant='simple'
+								size='small'
+								aria-label={t('Move action down')}
+								onClick={() => move(index, 1)}
+								disabled={index === props.actions.length - 1}
+								LeftIcon={<ArrowDownIcon className='h-4 w-4' />}
+							>
 								{t('Down')}
 							</Button>
-							<Button type='button' variant='simple' size='small' onClick={() => props.onChange(props.actions.filter((_, i) => i !== index))} LeftIcon={<TrashIcon className='h-4 w-4' />}>
+							<Button
+								type='button'
+								variant='simple'
+								size='small'
+								onClick={() => props.onChange(props.actions.filter((_, i) => i !== index))}
+								LeftIcon={<TrashIcon className='h-4 w-4' />}
+							>
 								{t('Remove')}
 							</Button>
 						</div>
@@ -95,12 +121,15 @@ export function ActionListEditor(props: {
 						action={action}
 						workspaceId={props.workspaceId}
 						depth={depth}
+						pathPrefix={`${pathPrefix}.${index}`}
+						errors={props.errors}
 						memberOptions={memberOptions}
 						roleOptions={roleOptions}
 						projectOptions={projectOptions}
 						setConfig={(key, value) => setConfig(index, key, value)}
 						setAction={(next) => update(index, next)}
 					/>
+					{props.errors?.[`${pathPrefix}.${index}`] ? <p className='mt-2 text-xs text-danger'>{t(props.errors[`${pathPrefix}.${index}`])}</p> : null}
 				</div>
 			))}
 
@@ -115,6 +144,8 @@ function ActionConfigFields(props: {
 	action: WorkflowAction;
 	workspaceId: string;
 	depth: number;
+	pathPrefix: string;
+	errors?: Record<string, string>;
 	memberOptions: Array<{ value: string; label: string }>;
 	roleOptions: Array<{ value: string; label: string }>;
 	projectOptions: Array<{ value: string; label: string }>;
@@ -161,7 +192,12 @@ function ActionConfigFields(props: {
 						onChange={(value) => props.setConfig('status', value)}
 					/>
 					<div className='sm:col-span-2'>
-						<TextAreaInput label={t('Description')} rows={2} value={String(config.description ?? '')} onChange={(e) => props.setConfig('description', e.target.value)} />
+						<TextAreaInput
+							label={t('Description')}
+							rows={2}
+							value={String(config.description ?? '')}
+							onChange={(e) => props.setConfig('description', e.target.value)}
+						/>
 					</div>
 					<SingleSelectInput
 						label={t('Priority')}
@@ -175,9 +211,25 @@ function ActionConfigFields(props: {
 						]}
 						onChange={(value) => props.setConfig('priority', Number(value))}
 					/>
-					<Input label={t('Due in days')} type='number' min={0} value={String(config.due_in_days ?? 0)} onChange={(e) => props.setConfig('due_in_days', Number(e.target.value))} />
-					<MultiSelectInput label={t('Assignees')} options={props.memberOptions} value={toArray(config.assignee_ids)} onChange={(value) => props.setConfig('assignee_ids', value)} />
-					<SingleSelectInput label={t('Project')} value={String(config.project_id ?? '')} options={props.projectOptions} onChange={(value) => props.setConfig('project_id', value)} />
+					<Input
+						label={t('Due in days')}
+						type='number'
+						min={0}
+						value={String(config.due_in_days ?? 0)}
+						onChange={(e) => props.setConfig('due_in_days', Number(e.target.value))}
+					/>
+					<MultiSelectInput
+						label={t('Assignees')}
+						options={props.memberOptions}
+						value={toArray(config.assignee_ids)}
+						onChange={(value) => props.setConfig('assignee_ids', value)}
+					/>
+					<SingleSelectInput
+						label={t('Project')}
+						value={String(config.project_id ?? '')}
+						options={props.projectOptions}
+						onChange={(value) => props.setConfig('project_id', value)}
+					/>
 				</div>
 			);
 
@@ -185,42 +237,102 @@ function ActionConfigFields(props: {
 			return (
 				<div className='grid grid-cols-1 gap-3 sm:grid-cols-2'>
 					<Input label={t('Event name')} value={String(config.name ?? '')} onChange={(e) => props.setConfig('name', e.target.value)} />
-					<Input label={t('Starts in minutes')} type='number' min={0} value={String(config.start_in_minutes ?? 60)} onChange={(e) => props.setConfig('start_in_minutes', Number(e.target.value))} />
+					<Input
+						label={t('Starts in minutes')}
+						type='number'
+						min={0}
+						value={String(config.start_in_minutes ?? 60)}
+						onChange={(e) => props.setConfig('start_in_minutes', Number(e.target.value))}
+					/>
 					<div className='sm:col-span-2'>
-						<TextAreaInput label={t('Description')} rows={2} value={String(config.description ?? '')} onChange={(e) => props.setConfig('description', e.target.value)} />
+						<TextAreaInput
+							label={t('Description')}
+							rows={2}
+							value={String(config.description ?? '')}
+							onChange={(e) => props.setConfig('description', e.target.value)}
+						/>
 					</div>
-					<Input label={t('Duration in minutes')} type='number' min={5} value={String(config.duration_minutes ?? 30)} onChange={(e) => props.setConfig('duration_minutes', Number(e.target.value))} />
-					<MultiSelectInput label={t('Attendees')} options={props.memberOptions} value={toArray(config.attendee_ids)} onChange={(value) => props.setConfig('attendee_ids', value)} />
+					<Input
+						label={t('Duration in minutes')}
+						type='number'
+						min={5}
+						value={String(config.duration_minutes ?? 30)}
+						onChange={(e) => props.setConfig('duration_minutes', Number(e.target.value))}
+					/>
+					<MultiSelectInput
+						label={t('Attendees')}
+						options={props.memberOptions}
+						value={toArray(config.attendee_ids)}
+						onChange={(value) => props.setConfig('attendee_ids', value)}
+					/>
 				</div>
 			);
 
 		case 'assign_role':
 			return (
 				<div className='grid grid-cols-1 gap-3 sm:grid-cols-2'>
-					<SingleSelectInput label={t('User')} value={String(config.user_id ?? '')} options={props.memberOptions} onChange={(value) => props.setConfig('user_id', value)} />
-					<SingleSelectInput label={t('Role')} value={String(config.role_id ?? '')} options={props.roleOptions} onChange={(value) => props.setConfig('role_id', value)} />
+					<SingleSelectInput
+						label={t('User')}
+						value={String(config.user_id ?? '')}
+						options={props.memberOptions}
+						onChange={(value) => props.setConfig('user_id', value)}
+					/>
+					<SingleSelectInput
+						label={t('Role')}
+						value={String(config.role_id ?? '')}
+						options={props.roleOptions}
+						onChange={(value) => props.setConfig('role_id', value)}
+					/>
 				</div>
 			);
 
 		case 'assign_permission':
 			return (
 				<div className='grid grid-cols-1 gap-3 sm:grid-cols-3'>
-					<SingleSelectInput label={t('User')} value={String(config.user_id ?? '')} options={props.memberOptions} onChange={(value) => props.setConfig('user_id', value)} />
-					<SingleSelectInput label={t('Object type')} value={String(config.object_type ?? '')} options={permissionObjectTypeOptions(t)} onChange={(value) => props.setConfig('object_type', value)} />
-					<SingleSelectInput label={t('Level')} value={String(config.level ?? 2)} options={permissionLevelOptions(t)} onChange={(value) => props.setConfig('level', Number(value))} />
+					<SingleSelectInput
+						label={t('User')}
+						value={String(config.user_id ?? '')}
+						options={props.memberOptions}
+						onChange={(value) => props.setConfig('user_id', value)}
+					/>
+					<SingleSelectInput
+						label={t('Object type')}
+						value={String(config.object_type ?? '')}
+						options={permissionObjectTypeOptions(t)}
+						onChange={(value) => props.setConfig('object_type', value)}
+					/>
+					<SingleSelectInput
+						label={t('Level')}
+						value={String(config.level ?? 2)}
+						options={permissionLevelOptions(t)}
+						onChange={(value) => props.setConfig('level', Number(value))}
+					/>
 				</div>
 			);
 
 		case 'webhook':
 			return (
 				<div className='flex flex-col gap-1'>
-					<Input label={t('Webhook URL')} placeholder='https://' value={String(config.url ?? '')} onChange={(e) => props.setConfig('url', e.target.value)} />
+					<Input
+						label={t('Webhook URL')}
+						placeholder='https://'
+						value={String(config.url ?? '')}
+						onChange={(e) => props.setConfig('url', e.target.value)}
+					/>
 					<p className='text-xs text-disabled'>{t('A POST with the trigger payload is sent to this URL.')}</p>
 				</div>
 			);
 
 		case 'delay':
-			return <Input label={t('Wait for minutes')} type='number' min={1} value={String(config.minutes ?? 5)} onChange={(e) => props.setConfig('minutes', Number(e.target.value))} />;
+			return (
+				<Input
+					label={t('Wait for minutes')}
+					type='number'
+					min={1}
+					value={String(config.minutes ?? 5)}
+					onChange={(e) => props.setConfig('minutes', Number(e.target.value))}
+				/>
+			);
 
 		case 'branch': {
 			const condition = config.condition as WorkflowConditionSet | undefined;
@@ -231,15 +343,31 @@ function ActionConfigFields(props: {
 						<ConditionSetEditor
 							value={{ match: condition?.match ?? 'all', groups: condition?.groups ?? [] }}
 							onChange={(value) => props.setConfig('condition', value)}
+							errors={props.errors}
+							pathPrefix={`${props.pathPrefix}.condition`}
 						/>
 					</div>
 					<div>
 						<div className='mb-2 text-sm font-medium'>{t('Then')}</div>
-						<ActionListEditor actions={toActions(config.then)} onChange={(actions) => props.setConfig('then', actions)} workspaceId={props.workspaceId} depth={props.depth + 1} />
+						<ActionListEditor
+							actions={toActions(config.then)}
+							onChange={(actions) => props.setConfig('then', actions)}
+							workspaceId={props.workspaceId}
+							depth={props.depth + 1}
+							errors={props.errors}
+							pathPrefix={`${props.pathPrefix}.then`}
+						/>
 					</div>
 					<div>
 						<div className='mb-2 text-sm font-medium'>{t('Otherwise')}</div>
-						<ActionListEditor actions={toActions(config.else)} onChange={(actions) => props.setConfig('else', actions)} workspaceId={props.workspaceId} depth={props.depth + 1} />
+						<ActionListEditor
+							actions={toActions(config.else)}
+							onChange={(actions) => props.setConfig('else', actions)}
+							workspaceId={props.workspaceId}
+							depth={props.depth + 1}
+							errors={props.errors}
+							pathPrefix={`${props.pathPrefix}.else`}
+						/>
 					</div>
 				</div>
 			);
