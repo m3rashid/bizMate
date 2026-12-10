@@ -14,7 +14,7 @@ import { UnAuthorizedPage } from '@/components/lib/notFound';
 import { useFormatDateTime } from '@/hooks/dateLocale';
 import { usePermission } from '@/hooks/permission';
 import { PERMISSION_CREATE, PERMISSION_DELETE, PERMISSION_READ, PERMISSION_UPDATE } from '@/utils/constants';
-import { Workflow } from '@/utils/types';
+import { Workflow, WorkflowTemplate } from '@/utils/types';
 import BoltIcon from '@heroicons/react/24/outline/BoltIcon';
 import ClockIcon from '@heroicons/react/24/outline/ClockIcon';
 import PencilSquareIcon from '@heroicons/react/24/outline/PencilSquareIcon';
@@ -30,6 +30,7 @@ export function ListWorkflows(props: { workspaceId: string }) {
 	const { hasPermission } = usePermission();
 	const [builderOpen, setBuilderOpen] = useState(false);
 	const [editing, setEditing] = useState<Workflow | null>(null);
+	const [templateDraft, setTemplateDraft] = useState<WorkflowTemplate | null>(null);
 	const [templatesOpen, setTemplatesOpen] = useState(false);
 	const [historyOpen, setHistoryOpen] = useState(false);
 	const [historyWorkflowId, setHistoryWorkflowId] = useState<string | undefined>(undefined);
@@ -48,12 +49,26 @@ export function ListWorkflows(props: { workspaceId: string }) {
 				open={builderOpen}
 				setOpen={(open) => {
 					setBuilderOpen(open);
-					if (!open) setEditing(null);
+					if (!open) {
+						setEditing(null);
+						setTemplateDraft(null);
+					}
 				}}
 				workspaceId={props.workspaceId}
 				workflow={editing}
+				template={templateDraft}
 			/>
-			<WorkflowTemplateGallery open={templatesOpen} setOpen={setTemplatesOpen} workspaceId={props.workspaceId} />
+			<WorkflowTemplateGallery
+				open={templatesOpen}
+				setOpen={setTemplatesOpen}
+				workspaceId={props.workspaceId}
+				onUse={(template) => {
+					setTemplatesOpen(false);
+					setEditing(null);
+					setTemplateDraft(template);
+					setBuilderOpen(true);
+				}}
+			/>
 			<WorkflowRunHistory open={historyOpen} setOpen={setHistoryOpen} workspaceId={props.workspaceId} workflowId={historyWorkflowId} />
 
 			<CardList<Workflow>

@@ -19,6 +19,7 @@ import {
 	Workflow,
 	WorkflowAction,
 	WorkflowConditionSet,
+	WorkflowTemplate,
 	WorkflowTestResult,
 	WorkflowTriggerType,
 } from '@/utils/types';
@@ -54,6 +55,7 @@ export function WorkflowBuilder(props: {
 	setOpen: (open: boolean) => void;
 	workspaceId: string;
 	workflow?: Workflow | null;
+	template?: WorkflowTemplate | null;
 	onSaved?: (workflow: Workflow) => void;
 }) {
 	const { t } = useTranslation();
@@ -71,6 +73,7 @@ export function WorkflowBuilder(props: {
 	useEffect(() => {
 		if (!props.open) return;
 		const wf = props.workflow;
+		const template = props.template;
 		const next = wf
 			? {
 					name: wf.name,
@@ -81,13 +84,24 @@ export function WorkflowBuilder(props: {
 					conditions: { match: wf.conditions?.match || 'all', groups: wf.conditions?.groups ?? [] },
 					actions: wf.actions ?? [],
 				}
-			: emptyState;
+			: template
+				? {
+						name: template.name,
+						description: template.description,
+						// a template is a starting point, never a live automation
+						enabled: false,
+						triggerType: template.trigger_type,
+						triggerConfig: template.trigger_config || {},
+						conditions: { match: template.conditions?.match || 'all', groups: template.conditions?.groups ?? [] },
+						actions: template.actions ?? [],
+					}
+				: emptyState;
 		setForm(next);
 		setInitialForm(JSON.stringify(next));
 		setDiscardOpen(false);
 		setTestResult(null);
-		setSample(sampleRows(wf?.trigger_type ?? 'form_response'));
-	}, [props.open, props.workflow]);
+		setSample(sampleRows(wf?.trigger_type ?? template?.trigger_type ?? 'form_response'));
+	}, [props.open, props.workflow, props.template]);
 
 	const isDirty = JSON.stringify(form) !== initialForm;
 

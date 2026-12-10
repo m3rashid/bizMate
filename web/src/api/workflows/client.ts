@@ -195,18 +195,3 @@ export function useRetryWorkflowRunMutation(workspaceId: string) {
 		},
 	});
 }
-
-export function useCreateFromTemplateMutation(workspaceId: string, props: { onSuccess?: (wf: Workflow) => void }) {
-	const { t } = useTranslation();
-	return useMutation({
-		mutationFn: (templateId: string) =>
-			apiClient<ApiResponse<Workflow>>(`/${workspaceId}/workflows/templates/${templateId}/create`, { method: 'POST', data: {} }),
-		onSuccess: (data) => {
-			if (data?.success) {
-				toast.success(data.message || t('Workflow created from template'));
-				getQueryClient().invalidateQueries({ queryKey: [queryKeys.workflows] });
-				props.onSuccess?.(data.data);
-			} else toast.error(data?.message || t('Could not create the workflow'));
-		},
-	});
-}

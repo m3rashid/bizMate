@@ -63,7 +63,7 @@ func createFromTemplate(ctx *fiber.Ctx) error {
 		WorkspaceID:   workspaceId,
 		Name:          name,
 		Description:   template.Description,
-		Enabled:       true,
+		Enabled:       false,
 		TriggerType:   template.TriggerType,
 		TriggerConfig: triggerConfig,
 		Conditions:    conditions,
