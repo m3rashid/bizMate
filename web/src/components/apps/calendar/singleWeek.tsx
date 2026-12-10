@@ -16,6 +16,7 @@ type CalendarEventBox = {
 	title: string;
 	start: Date;
 	end: Date;
+	color: string | null;
 };
 
 const getTimeDiffInHours = (start: Date, end: Date) => {
@@ -55,6 +56,7 @@ export function SingleWeekCalendar(props: SingleWeekCalendarProps) {
 		title: event.name,
 		start: new Date(event.start_time),
 		end: new Date(event.end_time),
+		color: event.color,
 	}));
 
 	const weekStart = startOfWeek(getActiveDate());
@@ -86,7 +88,6 @@ export function SingleWeekCalendar(props: SingleWeekCalendarProps) {
 						<div
 							role='button'
 							tabIndex={0}
-							aria-label={format(day, 'PPP', { locale })}
 							onKeyDown={activateOnKey(() => changeCalendarDay(day.getDate()))}
 							onClick={() => changeCalendarDay(day.getDate())}
 							className={cn(
@@ -135,7 +136,7 @@ export function SingleWeekCalendar(props: SingleWeekCalendarProps) {
 							setEditEvent(rawEvents.find((ev) => ev.id === event.id)!);
 						}}
 						className='absolute cursor-pointer overflow-hidden rounded bg-blue-600 p-2 text-white'
-						style={getEventStyles(event)}
+						style={{ ...getEventStyles(event), backgroundColor: event.color || undefined }}
 					>
 						{event.title}
 					</div>
