@@ -1074,5 +1074,8 @@
 	"All workflows": "All workflows",
 	"Retrying runs the actions again and can repeat their side effects.": "Retrying runs the actions again and can repeat their side effects.",
 	"Retry anyway": "Retry anyway",
+	"Could not load the templates.": "Could not load the templates.",
+	"Try again": "Try again",
+	"No templates available yet.": "No templates available yet.",
 	"Choose a form, or explicitly choose Any form": "Choose a form, or explicitly choose Any form"
 }

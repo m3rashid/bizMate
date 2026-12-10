@@ -1074,5 +1074,8 @@
 	"All workflows": "सभी वर्कफ़्लो",
 	"Retrying runs the actions again and can repeat their side effects.": "दोबारा चलाने पर क्रियाएँ फिर चलेंगी और उनके असर दोहरा सकते हैं।",
 	"Retry anyway": "फिर भी दोबारा चलाएँ",
+	"Could not load the templates.": "टेम्पलेट लोड नहीं हो सके।",
+	"Try again": "फिर कोशिश करें",
+	"No templates available yet.": "अभी कोई टेम्पलेट उपलब्ध नहीं है।",
 	"Choose a form, or explicitly choose Any form": "फ़ॉर्म चुनें, या स्पष्ट रूप से कोई भी फ़ॉर्म चुनें"
 }

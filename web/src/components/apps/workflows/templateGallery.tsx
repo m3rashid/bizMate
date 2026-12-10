@@ -15,7 +15,7 @@ export function WorkflowTemplateGallery(props: {
 	onUse: (template: WorkflowTemplate) => void;
 }) {
 	const { t } = useTranslation();
-	const { data, isPending } = useGetWorkflowTemplates(props.workspaceId);
+	const { data, isPending, isError, refetch } = useGetWorkflowTemplates(props.workspaceId);
 
 	const templates = data?.data ?? [];
 	const triggers = triggerOptions(t);
@@ -26,6 +26,15 @@ export function WorkflowTemplateGallery(props: {
 				<p className='text-sm text-disabled'>{t('Start from a ready recipe and edit it to fit your workspace.')}</p>
 				{isPending ? (
 					<PageLoader />
+				) : isError ? (
+					<div className='flex flex-col items-center gap-2 py-6 text-sm'>
+						<p className='text-danger'>{t('Could not load the templates.')}</p>
+						<Button type='button' size='small' variant='simple' onClick={() => refetch()}>
+							{t('Try again')}
+						</Button>
+					</div>
+				) : templates.length === 0 ? (
+					<p className='py-6 text-center text-sm text-disabled'>{t('No templates available yet.')}</p>
 				) : (
 					templates.map((template) => (
 						<div key={template.id} className='border-cardBorder flex flex-col gap-2 rounded-md border p-3'>
