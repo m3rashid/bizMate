@@ -11,7 +11,7 @@ test('@core an invited user accepts from the emailed link and joins with the Mem
 	const ownerPage = await pageAs('owner');
 
 	await ownerPage.goto(`/app/${fixtures.workspace.id}/hr?tab=invitations`);
-	await ownerPage.getByLabel('Invitee Email').fill(email);
+	await ownerPage.getByLabel('Member email').fill(email);
 	await ownerPage.getByRole('button', { name: 'Send Invite' }).click();
 	await expect(ownerPage.getByText('Invite sent successfully')).toBeVisible();
 
@@ -42,7 +42,7 @@ test('an invited user rejects and does not join the workspace', async ({ fixture
 	const inviter = await pageAs('owner');
 
 	await inviter.goto(`/app/${fixtures.workspace.id}/hr?tab=invitations`);
-	await inviter.getByLabel('Invitee Email').fill(email);
+	await inviter.getByLabel('Member email').fill(email);
 	await inviter.getByRole('button', { name: 'Send Invite' }).click();
 	await expect(inviter.getByText('Invite sent successfully')).toBeVisible();
 
@@ -53,7 +53,7 @@ test('an invited user rejects and does not join the workspace', async ({ fixture
 	await inviteePage.goto(`/app?inviteToken=${encodeURIComponent(token)}`);
 	await inviteePage.getByRole('button', { name: 'Reject', exact: true }).click();
 	await expect(inviteePage.getByText('Invite rejected successfully')).toBeVisible();
-	await expect(inviteePage.getByText('No pending invites')).toBeVisible();
+	await expect(inviteePage.getByText('No pending invitations')).toBeVisible();
 	await expect(inviteePage.getByRole('button', { name: fixtures.workspace.name })).toHaveCount(0);
 
 	// rejecting deletes the invite row and grants no membership

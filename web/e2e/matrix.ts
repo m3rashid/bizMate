@@ -68,7 +68,7 @@ const pages: Array<{
 	{
 		name: 'hr users page',
 		path: (fixtures) => `/app/${fixtures.workspace.id}/hr?tab=users&page=1`,
-		heading: 'Users',
+		heading: 'Members',
 		api: (fixtures) => `/api/auth/${fixtures.workspace.id}/users/all?page=1&limit=15`,
 	},
 	{
@@ -108,7 +108,7 @@ export function buildMatrix(fixtures: FixturesData): MatrixRow[] {
 			ui: {
 				path: `/app/${workspaceId}/hr?tab=invitations`,
 				expect: 'rendered',
-				control: { kind: 'heading', name: 'Invite user to your workspace', visible: true },
+				control: { kind: 'heading', name: 'Invite a member to your workspace', visible: true },
 			},
 			api: { method: 'GET', path: `/api/auth/invites/all`, expectStatus: 200 },
 		});
@@ -137,7 +137,7 @@ export function buildMatrix(fixtures: FixturesData): MatrixRow[] {
 			ui: {
 				path: `/app/${workspaceId}/hr?tab=invitations`,
 				expect: 'rendered',
-				control: { kind: 'heading', name: 'Invite user to your workspace', visible: false },
+				control: { kind: 'heading', name: 'Invite a member to your workspace', visible: false },
 			},
 			api: {
 				method: 'POST',

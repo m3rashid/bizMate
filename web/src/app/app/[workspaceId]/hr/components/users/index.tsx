@@ -57,13 +57,13 @@ export function Users(props: { workspaceId: string }) {
 			<UserDetailDrawer workspaceId={props.workspaceId} open={!!detailRow} onClose={() => setDetailRow(undefined)} {...detailRow!} />
 
 			<CardList<User>
-				title={t('Users')}
+				title={t('Members')}
 				paginateUrl={`/auth/${props.workspaceId}/users/all`}
 				queryKeys={[queryKeys.users]}
 				workspaceId={props.workspaceId}
 				defaultEmptyStateName='users'
-				emptyState={<EmptyState title={t('No users yet')} description={t('Invite someone from Workspace Invitations')} />}
-				description={t('Manage users in this workspace')}
+				emptyState={<EmptyState title={t('No members yet')} description={t('Invite someone from Workspace Invitations')} />}
+				description={t('Manage members in this workspace')}
 				tableExportprops={{ tableName: 'user_table', workspaceId: props.workspaceId }}
 				cardRenderer={(user) => (
 					<UserCard

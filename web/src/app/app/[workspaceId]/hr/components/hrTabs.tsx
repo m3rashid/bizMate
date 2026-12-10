@@ -17,7 +17,7 @@ export function HrTabs(props: { currentUserId: string; workspaceId: string }) {
 		() => [
 			{
 				id: 'users',
-				label: t('Users'),
+				label: t('Members'),
 				Component: Users,
 				componentProps: { workspaceId: props.workspaceId },
 			},

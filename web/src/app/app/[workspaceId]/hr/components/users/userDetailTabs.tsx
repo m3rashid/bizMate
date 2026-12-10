@@ -22,7 +22,7 @@ export function UserDetailDrawer({ open, onClose, workspaceId, ...user }: UserDe
 		() => [
 			{
 				id: 'details',
-				label: t('User Details'),
+				label: t('Member Details'),
 				Component: UserDetails,
 				componentProps: { workspaceId, user },
 			},
@@ -44,7 +44,7 @@ export function UserDetailDrawer({ open, onClose, workspaceId, ...user }: UserDe
 	);
 
 	return (
-		<Drawer open={open} setOpen={onClose} from='right' title={t('User Details')}>
+		<Drawer open={open} setOpen={onClose} from='right' title={t('Member Details')}>
 			<Tabs tabClassName='p-2 pt-4 pl-4' tabs={tabs} {...{ selectedTab, setSelectedTab }} />
 		</Drawer>
 	);

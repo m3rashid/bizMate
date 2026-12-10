@@ -6,7 +6,7 @@ test.describe('workspace chooser', () => {
 	test('@core lists the workspaces and switches into one', async ({ page, fixtures }) => {
 		await page.goto('/app');
 		await expect(page.getByRole('heading', { name: 'Choose Workspace' })).toBeVisible();
-		await expect(page.getByText('No pending invites')).toBeVisible();
+		await expect(page.getByText('No pending invitations')).toBeVisible();
 
 		// retried: a click can be lost while the freshly loaded page hydrates
 		await expect(async () => {
