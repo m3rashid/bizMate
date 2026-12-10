@@ -44,7 +44,7 @@ export function ListForms(props: { workspaceId: string }) {
 							{t('Templates')}
 						</Button>
 						<Button size='small' onClick={() => setOpen(true)} LeftIcon={<PlusIcon className='h-4 w-4' />}>
-							{t('New Form')}
+							{t('New form')}
 						</Button>
 					</div>
 				}

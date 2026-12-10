@@ -90,7 +90,7 @@ export function AddEditEvent(props: CreateEditEventProps) {
 		<Modal
 			setOpen={closeAddEditModal}
 			open={calendar.addEditModalOpen}
-			title={calendar.editEvent ? t('Update event: {{name}}', { name: calendar.editEvent.name }) : t('Create a new event')}
+			title={calendar.editEvent ? t('Update event: {{name}}', { name: calendar.editEvent.name }) : t('New event')}
 		>
 			{editingRecurring && !editSource ? (
 				<PageLoader />

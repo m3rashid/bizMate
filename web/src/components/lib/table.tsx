@@ -101,7 +101,7 @@ export function Table<T extends DbRow>(props: TableProps<T>) {
 								<Button
 									LeftIcon={<PlusIcon className='h-5 w-5' />}
 									onClick={() => router.push(props.addButtonLink || '')}
-									label={`${t('Create')} ${props.title || t(props.defaultEmptyStateName || '')}`}
+									label={props.addButtonProps?.label ?? `${t('Create')} ${props.title || t(props.defaultEmptyStateName || '')}`}
 									{...props.addButtonProps}
 								/>
 							) : null}

@@ -55,7 +55,7 @@ test.describe('hr as a workspace admin', () => {
 		try {
 			await page.goto(`/app/${fixtures.workspace.id}/hr?tab=roles&page=1`);
 			await expect(page.getByRole('heading', { name: 'Roles', exact: true })).toBeVisible();
-			await page.getByRole('button', { name: 'Create Roles' }).click();
+			await page.getByRole('button', { name: 'New role' }).click();
 			await expect(page.getByRole('heading', { name: 'Add Role' })).toBeVisible();
 
 			await page.getByLabel('Name').fill(roleName);

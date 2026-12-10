@@ -48,7 +48,7 @@ export function CalendarHeader() {
 				/>
 
 				<Button size='small' onClick={openAddEditModal}>
-					{t('Add Event')}
+					{t('New event')}
 				</Button>
 			</div>
 		</div>

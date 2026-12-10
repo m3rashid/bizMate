@@ -11,7 +11,7 @@ test.describe('forms list', () => {
 		await page.goto(`/app/${fixtures.workspace.id}/forms?page=1`);
 
 		await expect(page.getByRole('heading', { name: 'Forms', exact: true })).toBeVisible();
-		await expect(page.getByRole('button', { name: 'New Form' })).toBeVisible();
+		await expect(page.getByRole('button', { name: 'New form' })).toBeVisible();
 		await expect(page.getByRole('button', { name: 'Export' })).toBeVisible();
 		await expect(page.locator('a[href*="/forms/"][href$="/preview"]').first()).toBeVisible();
 	});
@@ -92,7 +92,7 @@ test.describe('form creation validation', () => {
 	test('a new form starts with one element so it is never empty', async ({ page, fixtures, apiAs }, testInfo) => {
 		const owner = await apiAs('owner');
 		await page.goto(`/app/${fixtures.workspace.id}/forms?page=1`);
-		await page.getByRole('button', { name: 'New Form' }).click();
+		await page.getByRole('button', { name: 'New form' }).click();
 		const dialog = page.getByRole('dialog');
 		await dialog.getByLabel(/^Title/).fill(`E2E Non Empty ${uniqueSuffix(testInfo)}`);
 		await dialog.getByRole('button', { name: 'Save', exact: true }).click();
@@ -113,7 +113,7 @@ test.describe('form designer and preview', () => {
 		const suffix = uniqueSuffix(testInfo);
 
 		await page.goto(`/app/${fixtures.workspace.id}/forms?page=1`);
-		await page.getByRole('button', { name: 'New Form' }).click();
+		await page.getByRole('button', { name: 'New form' }).click();
 
 		const dialog = page.getByRole('dialog');
 		await dialog.getByLabel(/^Title/).fill(`E2E Designer ${suffix}`);

@@ -24,7 +24,7 @@ test.describe('workspace chooser', () => {
 		await page.goto('/app');
 		const dialog = page.getByRole('dialog');
 		await page.getByRole('button', { name: 'New workspace' }).click();
-		await expect(dialog.getByRole('heading', { name: 'Create new workspace' })).toBeVisible();
+		await expect(dialog.getByRole('heading', { name: 'New workspace' })).toBeVisible();
 
 		await dialog.getByLabel('Name').fill(name);
 		await dialog.getByLabel('Description').fill('created by the workspace spec');

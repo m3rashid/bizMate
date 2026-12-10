@@ -160,7 +160,7 @@ function AddEditForm(props: AddEditFormProps) {
 		<Modal
 			open={props.open}
 			setOpen={props.onClose}
-			title={props.form ? t('Edit Form ({{title}})', { title: props.form.title }) : t('Create new form')}
+			title={props.form ? t('Edit Form ({{title}})', { title: props.form.title }) : t('New form')}
 		>
 			<form className='h-full' onSubmit={handleAddEditForm}>
 				<FormRenderer formBody={formBody} className='flex h-full max-h-96 flex-grow flex-col gap-4 overflow-y-auto p-4' />

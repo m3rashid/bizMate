@@ -47,6 +47,7 @@ export function Roles(props: { workspaceId: string }) {
 			workspaceId={props.workspaceId}
 			defaultEmptyStateName='roles'
 			addButtonLink={`/app/${props.workspaceId}/hr/add-role`}
+			addButtonProps={{ label: t('New role') }}
 			description={t('Manage all roles')}
 			cardRenderer={(role) => (
 				<RoleCard workspaceId={props.workspaceId} onEdit={() => router.push(`/app/${props.workspaceId}/hr/edit-role/${role.id}`)} {...role} />

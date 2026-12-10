@@ -74,7 +74,7 @@ export function CreateWorkspace() {
 				</span>
 			</button>
 
-			<Modal title={t('Create new workspace')} open={open} setOpen={() => setOpen(false)} className='md:max-w-xl'>
+			<Modal title={t('New workspace')} open={open} setOpen={() => setOpen(false)} className='md:max-w-xl'>
 				<form className='flex flex-col gap-4' onSubmit={handleSubmit}>
 					<div className='flex flex-col gap-4 p-4'>
 						<Input name='name' type='name' label={t('Name')} placeholder={t('BizMate Hero')} required />
