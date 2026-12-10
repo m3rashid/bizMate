@@ -188,6 +188,8 @@ select project_id, status, count(*) as count
 from tasks
 where tasks.workspace_id = $1::uuid
 	and tasks.deleted = false
+	and tasks.parent_id is null
+	and tasks.status <> 'canceled'
 	and tasks.project_id = any($2::uuid[])
 group by project_id, status
 `
@@ -203,6 +205,7 @@ type ListProjectTaskStatsRow struct {
 	Count     int64       `json:"count"`
 }
 
+// counts what the project task list shows: top-level work that still needs doing
 func (q *Queries) ListProjectTaskStats(ctx context.Context, arg ListProjectTaskStatsParams) ([]ListProjectTaskStatsRow, error) {
 	rows, err := q.db.Query(ctx, listProjectTaskStats, arg.WorkspaceID, arg.ProjectIds)
 	if err != nil {
@@ -294,6 +297,21 @@ type RemoveAllProjectMembersParams struct {
 
 func (q *Queries) RemoveAllProjectMembers(ctx context.Context, arg RemoveAllProjectMembersParams) error {
 	_, err := q.db.Exec(ctx, removeAllProjectMembers, arg.ProjectID, arg.WorkspaceID)
+	return err
+}
+
+const unassignProjectFromTasks = `-- name: UnassignProjectFromTasks :exec
+update tasks set project_id = null, updated_at = CURRENT_TIMESTAMP
+where project_id = $1 and workspace_id = $2 and deleted = false
+`
+
+type UnassignProjectFromTasksParams struct {
+	ProjectID   pgtype.UUID `json:"project_id"`
+	WorkspaceID uuid.UUID   `json:"workspace_id"`
+}
+
+func (q *Queries) UnassignProjectFromTasks(ctx context.Context, arg UnassignProjectFromTasksParams) error {
+	_, err := q.db.Exec(ctx, unassignProjectFromTasks, arg.ProjectID, arg.WorkspaceID)
 	return err
 }
 

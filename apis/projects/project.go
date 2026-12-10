@@ -232,8 +232,11 @@ func updateProject(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
-	if err := replaceProjectMembers(ctx, txQueries, existing.ID, workspaceId, reqBody.Members); err != nil {
-		return err
+	// members are optional: an absent field leaves the project's members untouched
+	if reqBody.Members != nil {
+		if err := replaceProjectMembers(ctx, txQueries, existing.ID, workspaceId, reqBody.Members); err != nil {
+			return err
+		}
 	}
 
 	if err := tx.Commit(ctx.Context()); err != nil {
@@ -274,7 +277,21 @@ func deleteProject(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
-	if err := queries.DeleteProject(ctx.Context(), repository.DeleteProjectParams{ID: projectId, WorkspaceID: workspaceId}); err != nil {
+	tx, err := pgConn.Begin(ctx.Context())
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	defer tx.Rollback(ctx.Context())
+	txQueries := queries.WithTx(tx)
+
+	// tasks outlive the project: drop the reference so kept tasks don't point at a deleted row
+	if err := txQueries.UnassignProjectFromTasks(ctx.Context(), repository.UnassignProjectFromTasksParams{ProjectID: pgtype.UUID{Bytes: projectId, Valid: true}, WorkspaceID: workspaceId}); err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	if err := txQueries.DeleteProject(ctx.Context(), repository.DeleteProjectParams{ID: projectId, WorkspaceID: workspaceId}); err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	if err := tx.Commit(ctx.Context()); err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(nil, i18n.ToLocalString(ctx, "Project deleted successfully")))

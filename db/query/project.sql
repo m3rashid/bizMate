@@ -43,6 +43,10 @@ where id = sqlc.arg(id) and workspace_id = sqlc.arg(workspace_id) and deleted = 
 -- name: DeleteProject :exec
 update projects set deleted = true, updated_at = CURRENT_TIMESTAMP where id = $1 and workspace_id = $2 and deleted = false;
 
+-- name: UnassignProjectFromTasks :exec
+update tasks set project_id = null, updated_at = CURRENT_TIMESTAMP
+where project_id = $1 and workspace_id = $2 and deleted = false;
+
 -- name: AddProjectMember :exec
 insert into project_members (project_id, user_id, workspace_id) values ($1, $2, $3)
 on conflict (project_id, user_id) do nothing;
@@ -58,9 +62,12 @@ where pm.project_id = $1 and pm.workspace_id = $2 and u.deleted = false
 order by u.name, u.id;
 
 -- name: ListProjectTaskStats :many
+-- counts what the project task list shows: top-level work that still needs doing
 select project_id, status, count(*) as count
 from tasks
 where tasks.workspace_id = sqlc.arg(workspace_id)::uuid
 	and tasks.deleted = false
+	and tasks.parent_id is null
+	and tasks.status <> 'canceled'
 	and tasks.project_id = any(sqlc.arg(project_ids)::uuid[])
 group by project_id, status;
