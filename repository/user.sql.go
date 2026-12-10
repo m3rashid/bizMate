@@ -134,10 +134,10 @@ func (q *Queries) EnableUserTwoFactor(ctx context.Context, id uuid.UUID) error {
 }
 
 const getAllUsersInWorkspaceCount = `-- name: GetAllUsersInWorkspaceCount :one
-select count(users.id) from users
+select count(distinct users.id) from users
 	inner join users_workspaces_relation 
 	on users.id = users_workspaces_relation.user_id
-	where users_workspaces_relation.workspace_id = $1 and users.deleted = false
+	where users_workspaces_relation.workspace_id = $1 and users.deleted = false and users_workspaces_relation.deleted = false
 `
 
 func (q *Queries) GetAllUsersInWorkspaceCount(ctx context.Context, workspaceID uuid.UUID) (int64, error) {
@@ -227,7 +227,7 @@ func (q *Queries) MarkUserEmailVerified(ctx context.Context, id uuid.UUID) (int6
 }
 
 const paginateUsersInWorkspace = `-- name: PaginateUsersInWorkspace :many
-select 
+select distinct on (users.id)
 	users.id,
 	users.name,
 	users.email,
@@ -241,12 +241,12 @@ select
 from users
 inner join users_workspaces_relation 
 	on users.id = users_workspaces_relation.user_id
-full outer join roles_users_relation
-	on users.id = roles_users_relation.user_id
-full outer join roles
+left join roles_users_relation
+	on users.id = roles_users_relation.user_id and roles_users_relation.workspace_id = users_workspaces_relation.workspace_id
+left join roles
 	on roles.id = roles_users_relation.role_id
 where users_workspaces_relation.workspace_id = $1 and users.deleted = false and users_workspaces_relation.deleted = false
-order by users.id desc limit $2 offset $3
+order by users.id desc, roles.id desc limit $2 offset $3
 `
 
 type PaginateUsersInWorkspaceParams struct {
