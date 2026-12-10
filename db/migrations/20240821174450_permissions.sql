@@ -33,11 +33,19 @@ ALTER TABLE ONLY roles ADD CONSTRAINT fk_roles_created_by_user FOREIGN KEY (crea
 
 ALTER TABLE ONLY roles_users_relation ADD CONSTRAINT fk_roles_users_relation_user FOREIGN KEY (user_id) REFERENCES users(id);
 ALTER TABLE ONLY roles_users_relation ADD CONSTRAINT fk_roles_users_relation_role FOREIGN KEY (role_id) REFERENCES roles(id);
+
+-- a role is scoped to its workspace, and its members must belong to that workspace
+ALTER TABLE roles ADD CONSTRAINT uq_roles_id_workspace UNIQUE (id, workspace_id);
+ALTER TABLE roles_users_relation ADD CONSTRAINT fk_roles_users_role_workspace FOREIGN KEY (role_id, workspace_id) REFERENCES roles(id, workspace_id);
+ALTER TABLE roles_users_relation ADD CONSTRAINT fk_roles_users_user_workspace FOREIGN KEY (user_id, workspace_id) REFERENCES users_workspaces_relation(user_id, workspace_id);
 -- +goose StatementEnd
 
 -- +goose Down
 -- +goose StatementBegin
-DROP TABLE IF EXISTS bare_permissions CASCADE;
-DROP TABLE IF EXISTS roles CASCADE;
+ALTER TABLE roles_users_relation DROP CONSTRAINT fk_roles_users_user_workspace;
+ALTER TABLE roles_users_relation DROP CONSTRAINT fk_roles_users_role_workspace;
+ALTER TABLE roles DROP CONSTRAINT uq_roles_id_workspace;
 DROP TABLE IF EXISTS roles_users_relation CASCADE;
+DROP TABLE IF EXISTS roles CASCADE;
+DROP TABLE IF EXISTS bare_permissions CASCADE;
 -- +goose StatementEnd

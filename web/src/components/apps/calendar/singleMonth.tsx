@@ -2,6 +2,7 @@
 
 import { useGetCalendarEventsQuery } from '@/api/calendar/clients';
 import { useGetTasks } from '@/api/tasks/client';
+import { CalendarEmptyState } from './calendarEmptyState';
 import { useCalendar } from '@/hooks/calendar';
 import { useDateLocale } from '@/hooks/dateLocale';
 import { activateOnKey, cn } from '@/utils/helpers';
@@ -27,6 +28,8 @@ export function SingleMonthCalendar(props: SingleMonthCalendarProps) {
 		limit: 100,
 	});
 	const dueTasks = (tasksRes?.data.docs || []).filter((task) => task.due_date);
+
+	if (rawEvents.length === 0 && dueTasks.length === 0) return <CalendarEmptyState />;
 
 	const days = eachDayOfInterval({
 		start: startOfWeek(startOfMonth(getActiveDate())),
@@ -67,7 +70,7 @@ export function SingleMonthCalendar(props: SingleMonthCalendarProps) {
 						key={day.toString()}
 						role='button'
 						tabIndex={0}
-						aria-label={format(day, 'PPP', { locale })}
+						aria-label={format(day, 'd MMMM yyyy', { locale })}
 						onKeyDown={activateOnKey(() => handleClick({ stopPropagation: () => {} } as MouseEvent<HTMLDivElement>, day))}
 						onClick={(e) => handleClick(e, day)}
 						className={cn(
@@ -89,6 +92,7 @@ export function SingleMonthCalendar(props: SingleMonthCalendarProps) {
 										setEditEvent(event);
 									}}
 									className='cursor-pointer truncate rounded bg-blue-600 px-2 py-1 text-xs text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary'
+									style={{ backgroundColor: event.color || undefined }}
 									title={event.name}
 								>
 									{event.name}

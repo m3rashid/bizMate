@@ -28,6 +28,7 @@ export type CardListProps<T> = {
 	description?: string;
 	addButtonLink?: string;
 	addButtonProps?: ButtonProps;
+	queryParams?: Record<string, string | undefined>;
 	rootClassName?: string;
 	onEdit?: (item: T) => void;
 	emptyState?: ReactNode;
@@ -42,6 +43,7 @@ export function CardList<T extends DbRow>(props: CardListProps<T>) {
 	const { t } = useTranslation();
 	const locationSearch = qs.parse(typeof window !== 'undefined' ? window.location.search : '');
 	const [page, setPage] = useSearchParamsState('page', locationSearch.page?.toString() || '1');
+	const queryParams = qs.stringify(props.queryParams ?? {}, { skipEmptyString: true, skipNull: true });
 
 	const {
 		refetch,
@@ -49,10 +51,10 @@ export function CardList<T extends DbRow>(props: CardListProps<T>) {
 		isFetching,
 		data: result,
 	} = useQuery({
-		queryKey: [...props.queryKeys, page],
+		queryKey: [...props.queryKeys, page, queryParams],
 		queryFn: () =>
 			apiClient<ApiResponse<PaginationResponse<T>>>(
-				`${props.paginateUrl}${props.paginateUrl.includes('?') ? '&' : '?'}page=${page}&limit=${props.pageSize || 15}`
+				`${props.paginateUrl}${props.paginateUrl.includes('?') ? '&' : '?'}page=${page}&limit=${props.pageSize || 15}${queryParams ? `&${queryParams}` : ''}`
 			),
 		staleTime: 0,
 		refetchOnMount: 'always',

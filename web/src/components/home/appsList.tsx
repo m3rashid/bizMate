@@ -10,6 +10,7 @@ import ShieldExclamationIcon from '@heroicons/react/24/outline/ShieldExclamation
 import UsersIcon from '@heroicons/react/24/outline/UsersIcon';
 import ClipboardDocumentCheckIcon from '@heroicons/react/24/outline/ClipboardDocumentCheckIcon';
 import FolderIcon from '@heroicons/react/24/outline/FolderIcon';
+import BoltIcon from '@heroicons/react/24/outline/BoltIcon';
 import { FC } from 'react';
 
 export type Route = {
@@ -105,6 +106,20 @@ export const apps: App[] = [
 				objectType: 'workspace_invite',
 				description: 'Manage workspace invitations',
 				link: `/app/${workspaceKey}/hr?tab=invitations`,
+			},
+		],
+	},
+	{
+		name: 'Workflows',
+		description: 'Automate work across your workspace',
+		routes: [
+			{
+				name: 'Workflows',
+				objectType: 'workflow',
+				icon: BoltIcon,
+				hideInSidebar: false,
+				description: 'Build and run automations',
+				link: `/app/${workspaceKey}/workflows?page=1`,
 			},
 		],
 	},

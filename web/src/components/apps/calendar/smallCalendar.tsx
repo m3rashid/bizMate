@@ -27,6 +27,7 @@ export function SmallCalendar() {
 						key={day.toString()}
 						role='button'
 						tabIndex={0}
+						aria-label={format(day, 'd MMMM yyyy', { locale })}
 						onKeyDown={activateOnKey(() => changeCalendarDay(day.getDate()))}
 						onClick={() => changeCalendarDay(day.getDate())}
 						className={cn(

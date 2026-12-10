@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/teambition/rrule-go"
 )
@@ -33,7 +34,7 @@ func TestExpandCalendarEvents(t *testing.T) {
 	windowStart := tsAt(time.Date(2026, 3, 2, 0, 0, 0, 0, time.UTC))
 	windowEnd := tsAt(time.Date(2026, 3, 4, 23, 59, 59, 0, time.UTC))
 
-	events := expandCalendarEvents([]repository.CalendarEvent{oneOff, master}, windowStart, windowEnd)
+	events := expandCalendarEvents([]repository.CalendarEvent{oneOff, master}, nil, windowStart, windowEnd)
 
 	if len(events) != 4 { // the one-off + three daily occurrences (2nd, 3rd, 4th)
 		t.Fatalf("expected 4 expanded events, got %d", len(events))
@@ -64,7 +65,7 @@ func TestExpandCalendarEvents(t *testing.T) {
 	badRule := "FREQ=NOT-A-FREQUENCY"
 	broken := master
 	broken.RecurrenceRule = &badRule
-	events = expandCalendarEvents([]repository.CalendarEvent{broken}, windowStart, windowEnd)
+	events = expandCalendarEvents([]repository.CalendarEvent{broken}, nil, windowStart, windowEnd)
 	if len(events) != 1 {
 		t.Fatalf("malformed rule should fall back to one event, got %d", len(events))
 	}
@@ -84,7 +85,7 @@ func TestExpandCalendarEventsCapsPathologicalRules(t *testing.T) {
 	windowStart := tsAt(time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC))
 	windowEnd := tsAt(time.Date(2026, 3, 31, 23, 59, 59, 0, time.UTC))
 
-	events := expandCalendarEvents([]repository.CalendarEvent{bomb}, windowStart, windowEnd)
+	events := expandCalendarEvents([]repository.CalendarEvent{bomb}, nil, windowStart, windowEnd)
 	if len(events) != maxRecurrenceRowsPerEvent {
 		t.Fatalf("SECONDLY rule must be capped at %d rows, got %d", maxRecurrenceRowsPerEvent, len(events))
 	}
@@ -125,5 +126,56 @@ func TestParseRequestedCalendarRange(t *testing.T) {
 	}
 	if _, _, _, err := parseRequestedCalendarRange("not-a-date", "2026-12-10T00:00:00Z"); err == nil {
 		t.Fatal("garbage must be rejected")
+	}
+}
+
+func TestCalendarParticipantIds(t *testing.T) {
+	creator := uuid.MustParse("11111111-1111-1111-1111-111111111111")
+	attendee := uuid.MustParse("22222222-2222-2222-2222-222222222222")
+
+	ids := calendarParticipantIds(creator, []uuid.UUID{attendee, creator, uuid.Nil, attendee})
+	if len(ids) != 2 || ids[0] != creator || ids[1] != attendee {
+		t.Fatalf("participants = %v, want [creator attendee]", ids)
+	}
+
+	if ids := calendarParticipantIds(creator, nil); len(ids) != 1 || ids[0] != creator {
+		t.Fatalf("creator must always be a participant, got %v", ids)
+	}
+}
+
+func TestExpandCalendarEventsSkipsExceptions(t *testing.T) {
+	rule := "FREQ=DAILY"
+	master := repository.CalendarEvent{
+		ID:             [16]byte{4},
+		Name:           "daily",
+		StartTime:      tsAt(time.Date(2026, 3, 1, 9, 0, 0, 0, time.UTC)),
+		EndTime:        tsAt(time.Date(2026, 3, 1, 9, 30, 0, 0, time.UTC)),
+		RecurrenceRule: &rule,
+	}
+	windowStart := tsAt(time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC))
+	windowEnd := tsAt(time.Date(2026, 3, 3, 23, 59, 59, 0, time.UTC))
+
+	skipped := map[uuid.UUID]map[int64]bool{
+		master.ID: {time.Date(2026, 3, 2, 9, 0, 0, 0, time.UTC).UnixNano(): true},
+	}
+	events := expandCalendarEvents([]repository.CalendarEvent{master}, skipped, windowStart, windowEnd)
+	if len(events) != 2 {
+		t.Fatalf("expected 2 occurrences after skipping one, got %d", len(events))
+	}
+	for _, event := range events {
+		if event.StartTime.Time.Equal(time.Date(2026, 3, 2, 9, 0, 0, 0, time.UTC)) {
+			t.Fatal("the skipped occurrence must not be returned")
+		}
+	}
+}
+
+func TestWithUntilClosesTheSeries(t *testing.T) {
+	until := time.Date(2026, 3, 2, 8, 59, 59, 0, time.UTC)
+	if got := withUntil("FREQ=WEEKLY;INTERVAL=2", until); got != "FREQ=WEEKLY;INTERVAL=2;UNTIL=20260302T085959Z" {
+		t.Fatalf("withUntil = %q", got)
+	}
+	// an existing UNTIL is replaced, not duplicated
+	if got := withUntil("FREQ=DAILY;UNTIL=20270101T000000Z", until); got != "FREQ=DAILY;UNTIL=20260302T085959Z" {
+		t.Fatalf("withUntil must replace UNTIL, got %q", got)
 	}
 }

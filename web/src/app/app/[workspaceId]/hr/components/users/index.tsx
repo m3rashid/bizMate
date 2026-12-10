@@ -10,12 +10,15 @@ import { usePermission } from '@/hooks/permission';
 import { PERMISSION_READ } from '@/utils/constants';
 import { cn } from '@/utils/helpers';
 import { User } from '@/utils/types';
+import CalendarDaysIcon from '@heroicons/react/24/outline/CalendarDaysIcon';
 import InformationCircleIcon from '@heroicons/react/24/outline/InformationCircleIcon';
+import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 function UserCard({ workspaceId, onShowDetail, ...user }: User & { workspaceId: string; onShowDetail: () => void }) {
 	const { t } = useTranslation();
+	const router = useRouter();
 	return (
 		<div className='relative h-min select-none rounded-lg p-2.5 shadow-lg ring-2 ring-gray-100 hover:ring-primary'>
 			<div>
@@ -39,6 +42,11 @@ function UserCard({ workspaceId, onShowDetail, ...user }: User & { workspaceId: 
 						label: t('View {{name}} details', { name: user.name }),
 						icon: <InformationCircleIcon className='h-8 w-8 p-1.5' />,
 						onClick: onShowDetail,
+					},
+					{
+						label: t('View {{name}} calendar', { name: user.name }),
+						icon: <CalendarDaysIcon className='h-8 w-8 p-1.5' />,
+						onClick: () => router.push(`/app/${workspaceId}/calendar/${user.id}`),
 					},
 				]}
 			/>

@@ -5,7 +5,9 @@ import { QueryClient } from '@tanstack/react-query';
 
 function requestUrl(workspaceId: string, params: CalendarParams) {
 	const urlQuery = getCalendarUrlQuery(params);
-	return `/${workspaceId}/calendar/${params.view}?${urlQuery}`;
+	// the agenda lists the month range; there is no /agenda API route
+	const apiView = params.view === 'agenda' ? 'month' : params.view;
+	return `/${workspaceId}/calendar/${apiView}?${urlQuery}`;
 }
 
 export function getCalendarEvents(workspaceId: string, sessionCookie: string, params: CalendarParams) {

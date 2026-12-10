@@ -3,11 +3,12 @@ package notifications
 import "bizMate/repository"
 
 const FormResponseCategory = "form_response"
+const WorkflowCategory = "workflow"
 
 const notify_form_response = "notify_form_response"
 
 // NotificationCategories is every category a user can configure.
-var NotificationCategories = []string{FormResponseCategory, TaskAssignedCategory, TaskCommentCategory, TaskDueCategory}
+var NotificationCategories = []string{FormResponseCategory, TaskAssignedCategory, TaskCommentCategory, TaskDueCategory, CalendarEventCategory, WorkflowCategory}
 
 type NotificationPreference struct {
 	Category string `json:"category"`

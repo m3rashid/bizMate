@@ -1,7 +1,9 @@
 package tasks
 
 import (
+	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 
@@ -9,6 +11,7 @@ import (
 	"bizMate/i18n"
 	"bizMate/repository"
 	"bizMate/utils"
+	"bizMate/workflow"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
@@ -129,6 +132,7 @@ func createTask(ctx *fiber.Ctx) error {
 
 	// tell each newly assigned member; the task is already saved
 	notifications.NotifyTaskAssigned(ctx.Context(), queries, created, userId, reqBody.Assignees)
+	go workflow.Dispatch(context.Background(), workspaceId, workflow.TriggerTask, taskTriggerPayload("created", created, reqBody.Assignees), "task_created:"+created.ID.String())
 
 	detail, err := loadTaskDetail(ctx.Context(), queries, created)
 	if err != nil {
@@ -237,6 +241,7 @@ func updateTask(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 	notifications.NotifyTaskAssigned(ctx.Context(), queries, updated, userId, newlyAssigned)
+	go workflow.Dispatch(context.Background(), workspaceId, workflow.TriggerTask, taskTriggerPayload("updated", updated, reqBody.Assignees), fmt.Sprintf("task_updated:%s:%d", updated.ID, updated.UpdatedAt.Time.UnixNano()))
 
 	detail, err := loadTaskDetail(ctx.Context(), queries, updated)
 	if err != nil {
@@ -278,6 +283,12 @@ func updateTaskStatus(ctx *fiber.Ctx) error {
 	}); err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
+	go workflow.Dispatch(context.Background(), workspaceId, workflow.TriggerTask, repository.WorkflowTriggerConfig{
+		"event":        "status_changed",
+		"task_id":      taskId.String(),
+		"status":       status,
+		"workspace_id": workspaceId.String(),
+	}, "task_status:"+taskId.String()+":"+status)
 
 	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(nil, i18n.ToLocalString(ctx, "Task updated successfully")))
 }

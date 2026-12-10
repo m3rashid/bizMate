@@ -59,6 +59,21 @@ select count(distinct users.id) from users
 	on users.id = users_workspaces_relation.user_id
 	where users_workspaces_relation.workspace_id = $1 and users.deleted = false and users_workspaces_relation.deleted = false;
 
+-- name: FilterUsersInWorkspace :many
+select users.id from users
+	inner join users_workspaces_relation
+	on users.id = users_workspaces_relation.user_id
+	where users_workspaces_relation.workspace_id = $1 and users.deleted = false and users_workspaces_relation.deleted = false
+	and users.id = any(sqlc.arg(user_ids)::uuid[]);
+
+-- name: GetUserIdsByRoleIds :many
+select distinct role_users.user_id from roles_users_relation role_users
+	inner join users_workspaces_relation
+	on role_users.user_id = users_workspaces_relation.user_id and role_users.workspace_id = users_workspaces_relation.workspace_id
+	where role_users.workspace_id = $1
+	and role_users.role_id = any(sqlc.arg(role_ids)::uuid[])
+	and users_workspaces_relation.deleted = false;
+
 -- name: UpdateUserProfile :one
 update users set name = $2, phone = $3, avatar = $4, locale = $5
 where deleted = false and id = $1 returning *;

@@ -11,7 +11,9 @@ CREATE TABLE IF NOT EXISTS tasks (
   priority smallint NOT NULL DEFAULT 0,
   due_date timestamp with time zone,
   source_type VARCHAR(30) NOT NULL DEFAULT 'manual',
-  source_id uuid,
+  -- provenance can point at a form response (Mongo ObjectID hex), a calendar
+  -- event (uuid) or a workflow id, so the column holds any of them
+  source_id text,
   created_by_id uuid NOT NULL,
   updated_by_id uuid,
   deleted boolean NOT NULL DEFAULT false,
@@ -103,10 +105,79 @@ CREATE TABLE IF NOT EXISTS task_attachments (
 
 ALTER TABLE ONLY task_attachments ADD CONSTRAINT fk_task_attachments_task FOREIGN KEY (task_id) REFERENCES tasks(id) ON UPDATE CASCADE ON DELETE CASCADE;
 ALTER TABLE ONLY task_attachments ADD CONSTRAINT fk_task_attachments_user FOREIGN KEY (created_by_id) REFERENCES users(id) ON UPDATE CASCADE ON DELETE CASCADE;
+
+-- One row per task, user and reminder kind: a due-soon or overdue notice is
+-- sent once, and a changed due date clears the rows so it can be sent again.
+CREATE TABLE IF NOT EXISTS task_reminder_log (
+  task_id uuid NOT NULL,
+  user_id uuid NOT NULL,
+  kind VARCHAR(20) NOT NULL,
+  sent_at timestamp with time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (task_id, user_id, kind)
+);
+
+ALTER TABLE ONLY task_reminder_log ADD CONSTRAINT fk_task_reminder_log_task FOREIGN KEY (task_id) REFERENCES tasks(id) ON UPDATE CASCADE ON DELETE CASCADE;
+ALTER TABLE ONLY task_reminder_log ADD CONSTRAINT fk_task_reminder_log_user FOREIGN KEY (user_id) REFERENCES users(id) ON UPDATE CASCADE ON DELETE CASCADE;
+
+-- the reminder worker scans every workspace by due date
+CREATE INDEX IF NOT EXISTS idx_tasks_due_open ON tasks (due_date) WHERE deleted = false AND due_date IS NOT NULL;
+
+-- A saved view is one user's named filter set for the task list.
+CREATE TABLE IF NOT EXISTS task_saved_views (
+  id uuid PRIMARY KEY,
+  workspace_id uuid NOT NULL,
+  user_id uuid NOT NULL,
+  name VARCHAR(100) NOT NULL,
+  filters TEXT NOT NULL DEFAULT '{}',
+  created_at timestamp with time zone NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+ALTER TABLE ONLY task_saved_views ADD CONSTRAINT fk_task_saved_views_workspace FOREIGN KEY (workspace_id) REFERENCES workspaces(id) ON UPDATE CASCADE ON DELETE CASCADE;
+ALTER TABLE ONLY task_saved_views ADD CONSTRAINT fk_task_saved_views_user FOREIGN KEY (user_id) REFERENCES users(id) ON UPDATE CASCADE ON DELETE CASCADE;
+CREATE INDEX IF NOT EXISTS idx_task_saved_views_user ON task_saved_views (user_id, workspace_id);
+
+CREATE TABLE IF NOT EXISTS projects (
+  id uuid PRIMARY KEY,
+  workspace_id uuid NOT NULL,
+  name VARCHAR(150) NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  status VARCHAR(20) NOT NULL DEFAULT 'active',
+  target_date timestamp with time zone,
+  created_by_id uuid NOT NULL,
+  updated_by_id uuid,
+  deleted boolean NOT NULL DEFAULT false,
+  created_at timestamp with time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at timestamp with time zone NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+ALTER TABLE ONLY projects ADD CONSTRAINT fk_projects_workspace FOREIGN KEY (workspace_id) REFERENCES workspaces(id) ON UPDATE CASCADE ON DELETE CASCADE;
+ALTER TABLE ONLY projects ADD CONSTRAINT fk_projects_created_by_user FOREIGN KEY (created_by_id) REFERENCES users(id) ON UPDATE CASCADE ON DELETE CASCADE;
+ALTER TABLE ONLY projects ADD CONSTRAINT fk_projects_updated_by_user FOREIGN KEY (updated_by_id) REFERENCES users(id) ON UPDATE CASCADE ON DELETE CASCADE;
+ALTER TABLE ONLY projects ADD CONSTRAINT chk_projects_status CHECK (status IN ('active', 'paused', 'completed', 'archived'));
+
+CREATE INDEX IF NOT EXISTS idx_projects_workspace ON projects (workspace_id, deleted);
+
+CREATE TABLE IF NOT EXISTS project_members (
+  project_id uuid NOT NULL,
+  user_id uuid NOT NULL,
+  workspace_id uuid NOT NULL,
+  PRIMARY KEY (project_id, user_id)
+);
+
+ALTER TABLE ONLY project_members ADD CONSTRAINT fk_project_members_project FOREIGN KEY (project_id) REFERENCES projects(id) ON UPDATE CASCADE ON DELETE CASCADE;
+ALTER TABLE ONLY project_members ADD CONSTRAINT fk_project_members_user_workspace FOREIGN KEY (user_id, workspace_id) REFERENCES users_workspaces_relation(user_id, workspace_id) ON UPDATE CASCADE ON DELETE CASCADE;
+
+-- a task keeps existing without its project
+ALTER TABLE ONLY tasks ADD CONSTRAINT fk_tasks_project FOREIGN KEY (project_id) REFERENCES projects(id) ON UPDATE CASCADE ON DELETE SET NULL;
 -- +goose StatementEnd
 
 -- +goose Down
 -- +goose StatementBegin
+ALTER TABLE ONLY tasks DROP CONSTRAINT fk_tasks_project;
+DROP TABLE IF EXISTS project_members;
+DROP TABLE IF EXISTS projects;
+DROP TABLE IF EXISTS task_saved_views;
+DROP TABLE IF EXISTS task_reminder_log;
 DROP TABLE IF EXISTS task_attachments;
 DROP TABLE IF EXISTS task_comments;
 DROP TABLE IF EXISTS task_checklist_items;

@@ -19,17 +19,21 @@ type BarePermission struct {
 }
 
 type CalendarEvent struct {
-	ID             uuid.UUID          `json:"id"`
-	Deleted        *bool              `json:"deleted"`
-	CreatedAt      pgtype.Timestamptz `json:"created_at"`
-	Name           string             `json:"name"`
-	IsPrivate      *bool              `json:"is_private"`
-	StartTime      pgtype.Timestamptz `json:"start_time"`
-	EndTime        pgtype.Timestamptz `json:"end_time"`
-	RecurrenceRule *string            `json:"recurrence_rule"`
-	Description    *string            `json:"description"`
-	CreatedByID    uuid.UUID          `json:"created_by_id"`
-	WorkspaceID    uuid.UUID          `json:"workspace_id"`
+	ID              uuid.UUID          `json:"id"`
+	Deleted         *bool              `json:"deleted"`
+	CreatedAt       pgtype.Timestamptz `json:"created_at"`
+	Name            string             `json:"name"`
+	IsPrivate       *bool              `json:"is_private"`
+	StartTime       pgtype.Timestamptz `json:"start_time"`
+	EndTime         pgtype.Timestamptz `json:"end_time"`
+	RecurrenceRule  *string            `json:"recurrence_rule"`
+	Description     *string            `json:"description"`
+	CreatedByID     uuid.UUID          `json:"created_by_id"`
+	WorkspaceID     uuid.UUID          `json:"workspace_id"`
+	Location        *string            `json:"location"`
+	IsAllDay        bool               `json:"is_all_day"`
+	Color           *string            `json:"color"`
+	ReminderMinutes int32              `json:"reminder_minutes"`
 }
 
 type CalendarEventException struct {
@@ -52,6 +56,13 @@ type CalendarEventInvite struct {
 type CalendarEventParticipant struct {
 	UserID  uuid.UUID `json:"user_id"`
 	EventID uuid.UUID `json:"event_id"`
+}
+
+type CalendarEventReminderLog struct {
+	EventID        uuid.UUID          `json:"event_id"`
+	OccurrenceTime pgtype.Timestamptz `json:"occurrence_time"`
+	UserID         uuid.UUID          `json:"user_id"`
+	SentAt         pgtype.Timestamptz `json:"sent_at"`
 }
 
 type Form struct {
@@ -268,6 +279,48 @@ type UsersWorkspacesRelation struct {
 	UserID      uuid.UUID `json:"user_id"`
 	WorkspaceID uuid.UUID `json:"workspace_id"`
 	Deleted     *bool     `json:"deleted"`
+}
+
+type Workflow struct {
+	ID            uuid.UUID             `json:"id"`
+	WorkspaceID   uuid.UUID             `json:"workspace_id"`
+	Name          string                `json:"name"`
+	Description   string                `json:"description"`
+	Enabled       bool                  `json:"enabled"`
+	TriggerType   string                `json:"trigger_type"`
+	TriggerConfig WorkflowTriggerConfig `json:"trigger_config"`
+	Conditions    WorkflowConditionSet  `json:"conditions"`
+	Actions       WorkflowActionList    `json:"actions"`
+	CreatedByID   uuid.UUID             `json:"created_by_id"`
+	UpdatedByID   pgtype.UUID           `json:"updated_by_id"`
+	RunCount      int32                 `json:"run_count"`
+	LastRunAt     pgtype.Timestamptz    `json:"last_run_at"`
+	Deleted       bool                  `json:"deleted"`
+	CreatedAt     pgtype.Timestamptz    `json:"created_at"`
+	UpdatedAt     pgtype.Timestamptz    `json:"updated_at"`
+	LastRunStatus *string               `json:"last_run_status"`
+	LastRunError  *string               `json:"last_run_error"`
+}
+
+type WorkflowRun struct {
+	ID                uuid.UUID             `json:"id"`
+	WorkflowID        uuid.UUID             `json:"workflow_id"`
+	WorkspaceID       uuid.UUID             `json:"workspace_id"`
+	Status            string                `json:"status"`
+	TriggerType       string                `json:"trigger_type"`
+	TriggerPayload    WorkflowTriggerConfig `json:"trigger_payload"`
+	IdempotencyKey    *string               `json:"idempotency_key"`
+	ActionsSnapshot   WorkflowActionList    `json:"actions_snapshot"`
+	ActionLog         WorkflowActionLogList `json:"action_log"`
+	NextActionIndex   int32                 `json:"next_action_index"`
+	ConditionsMatched *bool                 `json:"conditions_matched"`
+	Depth             int32                 `json:"depth"`
+	RetryOf           pgtype.UUID           `json:"retry_of"`
+	Error             *string               `json:"error"`
+	StartedAt         pgtype.Timestamptz    `json:"started_at"`
+	ResumeAt          pgtype.Timestamptz    `json:"resume_at"`
+	FinishedAt        pgtype.Timestamptz    `json:"finished_at"`
+	CreatedAt         pgtype.Timestamptz    `json:"created_at"`
 }
 
 type Workspace struct {

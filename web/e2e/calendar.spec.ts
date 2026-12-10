@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test';
 
 test.use({ storageState: authFile('owner') });
 
-// The beta notice is a dismissible banner, not a blocking dialog.
+// The calendar page renders its header immediately; no notice to dismiss.
 async function openCalendar(page: Page, workspaceId: string, userId: string) {
 	await page.goto(`/app/${workspaceId}/calendar/${userId}`);
 	await expect(page.getByRole('heading', { name: 'Calendar Events' })).toBeVisible();
@@ -28,18 +28,51 @@ async function openEvent(page: Page, name: string) {
 }
 
 test.describe('calendar views', () => {
-	test('@core switches between week, month and day views', async ({ page, fixtures }) => {
+	test('@core switches between week, month and day views', async ({ page, fixtures, apiAs }) => {
+		// the seeded week can be empty, and an empty week/day shows the empty
+		// state instead of the hour grid: pin an event to today first
+		const owner = await apiAs('owner');
+		const start = new Date();
+		start.setHours(15, 0, 0, 0);
+		const created = await owner.post(`/api/${fixtures.workspace.id}/calendar/create`, {
+			data: {
+				name: 'E2E views event',
+				is_private: false,
+				start_time: start.toISOString(),
+				end_time: new Date(start.getTime() + 60 * 60 * 1000).toISOString(),
+				recurrence_rule: '',
+			},
+		});
+		const eventId = (await created.json()).data as string;
+
+		try {
+			await openCalendar(page, fixtures.workspace.id, fixtures.users.owner.id);
+
+			// the calendar defaults to the week view
+			await expect(page.getByText('0:00', { exact: true })).toBeVisible();
+
+			await switchView(page, 'Week', 'Month');
+			await expect(page.getByText('0:00', { exact: true })).toHaveCount(0);
+
+			await switchView(page, 'Month', 'Day');
+			await expect(page.getByText('0:00', { exact: true })).toBeVisible();
+			await expect(page.getByRole('heading', { name: /^\w+day, \d{2} \w+ \d{4}$/ })).toBeVisible();
+		} finally {
+			await owner.post(`/api/${fixtures.workspace.id}/calendar/delete/${eventId}`);
+		}
+	});
+
+	test('@core shows an empty state for a month with nothing scheduled', async ({ page, fixtures }) => {
 		await openCalendar(page, fixtures.workspace.id, fixtures.users.owner.id);
-
-		// the calendar defaults to the week view
-		await expect(page.getByText('0:00', { exact: true })).toBeVisible();
-
 		await switchView(page, 'Week', 'Month');
-		await expect(page.getByText('0:00', { exact: true })).toHaveCount(0);
 
-		await switchView(page, 'Month', 'Day');
-		await expect(page.getByText('0:00', { exact: true })).toBeVisible();
-		await expect(page.getByRole('heading', { name: /^\w+day, \d{2} \w+ \d{4}$/ })).toBeVisible();
+		// the seeder spreads events over ±30 days, so two months ahead is empty
+		// (two "Next" buttons exist: the header chevron and the mini calendar)
+		const next = page.getByRole('button', { name: 'Next' }).first();
+		await next.click();
+		await next.click();
+
+		await expect(page.getByRole('heading', { name: 'No events found' })).toBeVisible();
 	});
 
 	test('opens another user calendar and 404s on a malformed user id', async ({ page, fixtures }) => {

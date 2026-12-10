@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"bizMate/repository"
+	"bizMate/utils"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -54,6 +55,23 @@ func toPgUUID(id *uuid.UUID) pgtype.UUID {
 		return pgtype.UUID{}
 	}
 	return pgtype.UUID{Bytes: *id, Valid: true}
+}
+
+// taskTriggerPayload is the data a task workflow trigger exposes.
+func taskTriggerPayload(event string, task repository.Task, assignees []uuid.UUID) repository.WorkflowTriggerConfig {
+	payload := repository.WorkflowTriggerConfig{
+		"event":        event,
+		"task_id":      task.ID.String(),
+		"title":        task.Title,
+		"status":       task.Status,
+		"priority":     int(task.Priority),
+		"assignee_ids": utils.UUIDsToStrings(assignees),
+		"workspace_id": task.WorkspaceID.String(),
+	}
+	if task.ProjectID.Valid {
+		payload["project_id"] = uuid.UUID(task.ProjectID.Bytes).String()
+	}
+	return payload
 }
 
 func toPgText(value *string) *string {

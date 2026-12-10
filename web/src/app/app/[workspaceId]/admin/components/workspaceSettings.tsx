@@ -12,6 +12,7 @@ import {
 import { AlertDialog } from '@/components/lib/alertDialog';
 import { Button } from '@/components/lib/button';
 import { Card } from '@/components/lib/card';
+import { ColorInput } from '@/components/lib/colorInput';
 import { Input } from '@/components/lib/input';
 import { SingleSelectInput } from '@/components/lib/singleSelectInput';
 import { TextAreaInput } from '@/components/lib/textAreaInput';
@@ -60,7 +61,7 @@ export function WorkspaceSettingsTab(props: { workspaceId: string; currentUserId
 			<Card title={t('Workspace settings')} description={t('Rename, recolor or describe this workspace')}>
 				<form className='flex flex-col gap-4' onSubmit={handleUpdate}>
 					<Input name='name' label={t('Name')} defaultValue={workspace.name} required minLength={3} maxLength={50} />
-					<Input name='color' type='color' label={t('Color')} defaultValue={workspace.color || '#f48a8a'} required />
+					<ColorInput name='color' label={t('Color')} defaultValue={workspace.color || '#f48a8a'} required />
 					<TextAreaInput name='description' label={t('Description')} defaultValue={workspace.description} maxLength={500} />
 					<Button size='small' type='submit' className='self-start' disabled={!canUpdate} label={t('Save changes')} />
 				</form>

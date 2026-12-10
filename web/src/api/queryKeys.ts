@@ -24,4 +24,10 @@ export const queryKeys = {
 	task: 'task',
 	taskLabels: 'taskLabels',
 	taskMembers: 'taskMembers',
+	workflows: 'workflows',
+	workflow: 'workflow',
+	workflowRuns: 'workflowRuns',
+	workflowRun: 'workflowRun',
+	workflowTemplates: 'workflowTemplates',
+	workflowMeta: 'workflowMeta',
 } as const;
