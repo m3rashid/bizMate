@@ -45,6 +45,10 @@ func createFromTemplate(ctx *fiber.Ctx) error {
 	if conditions.Groups == nil {
 		conditions.Groups = []repository.WorkflowConditionGroup{}
 	}
+	triggerConfig := template.TriggerConfig
+	if triggerConfig == nil {
+		triggerConfig = repository.WorkflowTriggerConfig{}
+	}
 	id, err := utils.GenerateUuidV7()
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
@@ -61,7 +65,7 @@ func createFromTemplate(ctx *fiber.Ctx) error {
 		Description:   template.Description,
 		Enabled:       true,
 		TriggerType:   template.TriggerType,
-		TriggerConfig: template.TriggerConfig,
+		TriggerConfig: triggerConfig,
 		Conditions:    conditions,
 		Actions:       template.Actions,
 		CreatedByID:   userId,
