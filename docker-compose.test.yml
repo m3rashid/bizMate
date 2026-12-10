@@ -54,12 +54,12 @@ services:
       SERVICES: ses
       AWS_DEFAULT_REGION: us-east-1
     volumes:
-      - ./test/localstack-init.sh:/etc/localstack/init/ready.d/init.sh:ro
+      - ./infra/test/localstack-init.sh:/etc/localstack/init/ready.d/init.sh:ro
 
   seed:
     build:
       context: .
-      dockerfile: test/seed.Dockerfile
+      dockerfile: infra/test/seed.Dockerfile
       # GHA layer cache, per service scope. Opt-in via GHA_CACHE (set in
       # .github/workflows/e2e.yml) so local builds are unaffected.
       cache_from:
@@ -140,7 +140,7 @@ services:
       default:
         ipv4_address: 172.28.0.10
     volumes:
-      - ./test/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./infra/test/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
       - caddy_config:/config
     depends_on:
