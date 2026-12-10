@@ -28,18 +28,38 @@ async function openEvent(page: Page, name: string) {
 }
 
 test.describe('calendar views', () => {
-	test('@core switches between week, month and day views', async ({ page, fixtures }) => {
-		await openCalendar(page, fixtures.workspace.id, fixtures.users.owner.id);
+	test('@core switches between week, month and day views', async ({ page, fixtures, apiAs }) => {
+		// the seeded week can be empty, and an empty week/day shows the empty
+		// state instead of the hour grid: pin an event to today first
+		const owner = await apiAs('owner');
+		const start = new Date();
+		start.setHours(15, 0, 0, 0);
+		const created = await owner.post(`/api/${fixtures.workspace.id}/calendar/create`, {
+			data: {
+				name: 'E2E views event',
+				is_private: false,
+				start_time: start.toISOString(),
+				end_time: new Date(start.getTime() + 60 * 60 * 1000).toISOString(),
+				recurrence_rule: '',
+			},
+		});
+		const eventId = (await created.json()).data as string;
 
-		// the calendar defaults to the week view
-		await expect(page.getByText('0:00', { exact: true })).toBeVisible();
+		try {
+			await openCalendar(page, fixtures.workspace.id, fixtures.users.owner.id);
 
-		await switchView(page, 'Week', 'Month');
-		await expect(page.getByText('0:00', { exact: true })).toHaveCount(0);
+			// the calendar defaults to the week view
+			await expect(page.getByText('0:00', { exact: true })).toBeVisible();
 
-		await switchView(page, 'Month', 'Day');
-		await expect(page.getByText('0:00', { exact: true })).toBeVisible();
-		await expect(page.getByRole('heading', { name: /^\w+day, \d{2} \w+ \d{4}$/ })).toBeVisible();
+			await switchView(page, 'Week', 'Month');
+			await expect(page.getByText('0:00', { exact: true })).toHaveCount(0);
+
+			await switchView(page, 'Month', 'Day');
+			await expect(page.getByText('0:00', { exact: true })).toBeVisible();
+			await expect(page.getByRole('heading', { name: /^\w+day, \d{2} \w+ \d{4}$/ })).toBeVisible();
+		} finally {
+			await owner.post(`/api/${fixtures.workspace.id}/calendar/delete/${eventId}`);
+		}
 	});
 
 	test('@core shows an empty state for a month with nothing scheduled', async ({ page, fixtures }) => {
