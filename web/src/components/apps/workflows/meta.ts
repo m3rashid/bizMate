@@ -31,6 +31,25 @@ export const actionOptions = (t: TFunction, allowBranch = true) =>
 
 export const actionLabel = (t: TFunction, action: string) => actionOptions(t).find((option) => option.value === action)?.label ?? action;
 
+export const runStatusLabel = (t: TFunction, status: string) => {
+	switch (status) {
+		case 'success':
+			return t('Success');
+		case 'failed':
+			return t('Failed');
+		case 'skipped':
+			return t('Skipped');
+		case 'waiting':
+			return t('Waiting');
+		case 'running':
+			return t('Running');
+		case 'queued':
+			return t('Queued');
+		default:
+			return status;
+	}
+};
+
 export const operatorOptions = (t: TFunction) => [
 	{ value: 'equals', label: t('equals') },
 	{ value: 'not_equals', label: t('does not equal') },

@@ -1,7 +1,7 @@
 'use client';
 
 import { WorkflowBuilder } from './builder';
-import { triggerOptions } from './meta';
+import { runStatusLabel, triggerOptions } from './meta';
 import { WorkflowRunHistory } from './runHistory';
 import { WorkflowTemplateGallery } from './templateGallery';
 import { queryKeys } from '@/api/queryKeys';
@@ -188,10 +188,28 @@ function WorkflowCard(props: {
 				{trigger?.label ?? workflow.trigger_type} · {t('{{count}} actions', { count: (workflow.actions ?? []).length })}
 			</div>
 			{workflow.description ? <div className='text-sm'>{workflow.description}</div> : null}
-			<div className='mt-2 text-xs text-disabled'>
-				{`${t('Runs')}: ${workflow.run_count}`}
-				{workflow.last_run_at ? ` · ${t('Last run')}: ${formatDateTime(workflow.last_run_at)}` : ''}
+			<div className='mt-2 flex flex-wrap items-center gap-2 text-xs text-disabled'>
+				<span>{`${t('Runs')}: ${workflow.run_count}`}</span>
+				{workflow.last_run_at ? <span>{`${t('Last run')}: ${formatDateTime(workflow.last_run_at)}`}</span> : null}
+				{workflow.last_run_status ? (
+					<button
+						type='button'
+						onClick={props.onHistory}
+						className={
+							workflow.last_run_status === 'failed'
+								? 'rounded bg-danger/10 px-2 py-0.5 font-medium text-danger'
+								: 'rounded bg-secondary/10 px-2 py-0.5 font-medium'
+						}
+					>
+						{`${t('Last run')}: ${runStatusLabel(t, workflow.last_run_status)}`}
+					</button>
+				) : null}
 			</div>
+			{workflow.last_run_status === 'failed' && workflow.last_run_error ? (
+				<div className='mt-1 truncate text-xs text-danger' title={workflow.last_run_error}>
+					{workflow.last_run_error}
+				</div>
+			) : null}
 
 			<CardActions
 				actions={[

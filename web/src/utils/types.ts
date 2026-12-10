@@ -345,6 +345,8 @@ export type Workflow = BaseModel &
 		actions: WorkflowAction[];
 		run_count: number;
 		last_run_at: string | null;
+		last_run_status: WorkflowRunStatus | null;
+		last_run_error: string | null;
 		updated_at: string;
 	};
 

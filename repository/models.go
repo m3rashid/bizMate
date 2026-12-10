@@ -298,6 +298,8 @@ type Workflow struct {
 	Deleted       bool                  `json:"deleted"`
 	CreatedAt     pgtype.Timestamptz    `json:"created_at"`
 	UpdatedAt     pgtype.Timestamptz    `json:"updated_at"`
+	LastRunStatus *string               `json:"last_run_status"`
+	LastRunError  *string               `json:"last_run_error"`
 }
 
 type WorkflowRun struct {

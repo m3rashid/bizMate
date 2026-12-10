@@ -78,6 +78,10 @@ limit 100;
 update workflows set run_count = run_count + 1, last_run_at = CURRENT_TIMESTAMP
 where id = $1 and workspace_id = $2;
 
+-- name: SetWorkflowLastRunStatus :exec
+update workflows set last_run_status = sqlc.arg(last_run_status), last_run_error = sqlc.narg(last_run_error)
+where id = sqlc.arg(id) and workspace_id = sqlc.arg(workspace_id);
+
 -- name: CreateWorkflowRun :many
 insert into workflow_runs (
 	id,

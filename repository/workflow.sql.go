@@ -93,7 +93,7 @@ insert into workflows (
 	actions,
 	created_by_id
 ) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-returning id, workspace_id, name, description, enabled, trigger_type, trigger_config, conditions, actions, created_by_id, updated_by_id, run_count, last_run_at, deleted, created_at, updated_at
+returning id, workspace_id, name, description, enabled, trigger_type, trigger_config, conditions, actions, created_by_id, updated_by_id, run_count, last_run_at, deleted, created_at, updated_at, last_run_status, last_run_error
 `
 
 type CreateWorkflowParams struct {
@@ -140,6 +140,8 @@ func (q *Queries) CreateWorkflow(ctx context.Context, arg CreateWorkflowParams) 
 		&i.Deleted,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.LastRunStatus,
+		&i.LastRunError,
 	)
 	return i, err
 }
@@ -243,7 +245,7 @@ func (q *Queries) DeleteWorkflow(ctx context.Context, arg DeleteWorkflowParams) 
 }
 
 const getWorkflowById = `-- name: GetWorkflowById :one
-select id, workspace_id, name, description, enabled, trigger_type, trigger_config, conditions, actions, created_by_id, updated_by_id, run_count, last_run_at, deleted, created_at, updated_at from workflows where id = $1 and workspace_id = $2 and deleted = false
+select id, workspace_id, name, description, enabled, trigger_type, trigger_config, conditions, actions, created_by_id, updated_by_id, run_count, last_run_at, deleted, created_at, updated_at, last_run_status, last_run_error from workflows where id = $1 and workspace_id = $2 and deleted = false
 `
 
 type GetWorkflowByIdParams struct {
@@ -271,6 +273,8 @@ func (q *Queries) GetWorkflowById(ctx context.Context, arg GetWorkflowByIdParams
 		&i.Deleted,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.LastRunStatus,
+		&i.LastRunError,
 	)
 	return i, err
 }
@@ -311,7 +315,7 @@ func (q *Queries) GetWorkflowRunById(ctx context.Context, arg GetWorkflowRunById
 }
 
 const listDueScheduledWorkflows = `-- name: ListDueScheduledWorkflows :many
-select id, workspace_id, name, description, enabled, trigger_type, trigger_config, conditions, actions, created_by_id, updated_by_id, run_count, last_run_at, deleted, created_at, updated_at from workflows
+select id, workspace_id, name, description, enabled, trigger_type, trigger_config, conditions, actions, created_by_id, updated_by_id, run_count, last_run_at, deleted, created_at, updated_at, last_run_status, last_run_error from workflows
 where trigger_type = 'schedule' and enabled = true and deleted = false
 	and (
 		last_run_at is null
@@ -347,6 +351,8 @@ func (q *Queries) ListDueScheduledWorkflows(ctx context.Context) ([]Workflow, er
 			&i.Deleted,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.LastRunStatus,
+			&i.LastRunError,
 		); err != nil {
 			return nil, err
 		}
@@ -405,7 +411,7 @@ func (q *Queries) ListDueWorkflowRuns(ctx context.Context) ([]WorkflowRun, error
 }
 
 const listEnabledWorkflowsByTrigger = `-- name: ListEnabledWorkflowsByTrigger :many
-select id, workspace_id, name, description, enabled, trigger_type, trigger_config, conditions, actions, created_by_id, updated_by_id, run_count, last_run_at, deleted, created_at, updated_at from workflows
+select id, workspace_id, name, description, enabled, trigger_type, trigger_config, conditions, actions, created_by_id, updated_by_id, run_count, last_run_at, deleted, created_at, updated_at, last_run_status, last_run_error from workflows
 where workspace_id = $1 and trigger_type = $2 and enabled = true and deleted = false
 order by created_at asc
 `
@@ -441,6 +447,8 @@ func (q *Queries) ListEnabledWorkflowsByTrigger(ctx context.Context, arg ListEna
 			&i.Deleted,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.LastRunStatus,
+			&i.LastRunError,
 		); err != nil {
 			return nil, err
 		}
@@ -540,7 +548,7 @@ func (q *Queries) ListWorkflowRuns(ctx context.Context, arg ListWorkflowRunsPara
 }
 
 const listWorkflows = `-- name: ListWorkflows :many
-select id, workspace_id, name, description, enabled, trigger_type, trigger_config, conditions, actions, created_by_id, updated_by_id, run_count, last_run_at, deleted, created_at, updated_at from workflows
+select id, workspace_id, name, description, enabled, trigger_type, trigger_config, conditions, actions, created_by_id, updated_by_id, run_count, last_run_at, deleted, created_at, updated_at, last_run_status, last_run_error from workflows
 where workspace_id = $1::uuid
 	and deleted = false
 	and ($2::boolean is null or enabled = $2::boolean)
@@ -596,6 +604,8 @@ func (q *Queries) ListWorkflows(ctx context.Context, arg ListWorkflowsParams) ([
 			&i.Deleted,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.LastRunStatus,
+			&i.LastRunError,
 		); err != nil {
 			return nil, err
 		}
@@ -619,6 +629,28 @@ type RecordWorkflowRunParams struct {
 
 func (q *Queries) RecordWorkflowRun(ctx context.Context, arg RecordWorkflowRunParams) error {
 	_, err := q.db.Exec(ctx, recordWorkflowRun, arg.ID, arg.WorkspaceID)
+	return err
+}
+
+const setWorkflowLastRunStatus = `-- name: SetWorkflowLastRunStatus :exec
+update workflows set last_run_status = $1, last_run_error = $2
+where id = $3 and workspace_id = $4
+`
+
+type SetWorkflowLastRunStatusParams struct {
+	LastRunStatus *string   `json:"last_run_status"`
+	LastRunError  *string   `json:"last_run_error"`
+	ID            uuid.UUID `json:"id"`
+	WorkspaceID   uuid.UUID `json:"workspace_id"`
+}
+
+func (q *Queries) SetWorkflowLastRunStatus(ctx context.Context, arg SetWorkflowLastRunStatusParams) error {
+	_, err := q.db.Exec(ctx, setWorkflowLastRunStatus,
+		arg.LastRunStatus,
+		arg.LastRunError,
+		arg.ID,
+		arg.WorkspaceID,
+	)
 	return err
 }
 

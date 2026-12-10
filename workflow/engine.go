@@ -257,7 +257,7 @@ func ExecuteRun(ctx context.Context, queries *repository.Queries, wf repository.
 		if !matched {
 			reason := "conditions not met"
 			persistRun(ctx, queries, run, RunStatusSkipped, run.ActionLog, run.NextActionIndex, pgtype.Timestamptz{}, &reason, true)
-			auditRun(wf, run, RunStatusSkipped, reason)
+			auditRun(ctx, queries, wf, run, RunStatusSkipped, reason)
 			return
 		}
 	}
@@ -270,14 +270,14 @@ func ExecuteRun(ctx context.Context, queries *repository.Queries, wf repository.
 	if err != nil || !member {
 		msg := "workflow owner is no longer a member of this workspace"
 		persistRun(ctx, queries, run, RunStatusFailed, run.ActionLog, run.NextActionIndex, pgtype.Timestamptz{}, &msg, true)
-		auditRun(wf, run, RunStatusFailed, msg)
+		auditRun(ctx, queries, wf, run, RunStatusFailed, msg)
 		return
 	}
 	held, err := permissions.GetUserPermissions(ctx, wf.CreatedByID, wf.WorkspaceID)
 	if err != nil {
 		msg := "could not load the workflow owner's permissions"
 		persistRun(ctx, queries, run, RunStatusFailed, run.ActionLog, run.NextActionIndex, pgtype.Timestamptz{}, &msg, true)
-		auditRun(wf, run, RunStatusFailed, msg)
+		auditRun(ctx, queries, wf, run, RunStatusFailed, msg)
 		return
 	}
 
@@ -389,13 +389,13 @@ func (r *runContext) persist(status string, resumeAt pgtype.Timestamptz, errMsg 
 
 func (r *runContext) succeed() {
 	r.persist(RunStatusSuccess, pgtype.Timestamptz{}, nil, true)
-	auditRun(r.workflow, r.run, RunStatusSuccess, "")
+	auditRun(r.ctx, r.queries, r.workflow, r.run, RunStatusSuccess, "")
 }
 
 func (r *runContext) fail(err error) {
 	msg := err.Error()
 	r.persist(RunStatusFailed, pgtype.Timestamptz{}, &msg, true)
-	auditRun(r.workflow, r.run, RunStatusFailed, msg)
+	auditRun(r.ctx, r.queries, r.workflow, r.run, RunStatusFailed, msg)
 }
 
 func persistRun(ctx context.Context, queries *repository.Queries, run repository.WorkflowRun, status string, actionLog repository.WorkflowActionLogList, index int32, resumeAt pgtype.Timestamptz, errMsg *string, finished bool) {
@@ -418,9 +418,17 @@ func persistRun(ctx context.Context, queries *repository.Queries, run repository
 		ID:                run.ID,
 		WorkspaceID:       run.WorkspaceID,
 	})
+	if finished {
+		_ = queries.SetWorkflowLastRunStatus(ctx, repository.SetWorkflowLastRunStatusParams{
+			LastRunStatus: &status,
+			LastRunError:  errMsg,
+			ID:            run.WorkflowID,
+			WorkspaceID:   run.WorkspaceID,
+		})
+	}
 }
 
-func auditRun(wf repository.Workflow, run repository.WorkflowRun, status string, errMsg string) {
+func auditRun(ctx context.Context, queries *repository.Queries, wf repository.Workflow, run repository.WorkflowRun, status string, errMsg string) {
 	data := repository.LogData{
 		"workflow_id":   wf.ID.String(),
 		"workflow_name": wf.Name,
@@ -431,6 +439,21 @@ func auditRun(wf repository.Workflow, run repository.WorkflowRun, status string,
 		data["error"] = errMsg
 	}
 	go logInfo("workflow_run", "", wf.WorkspaceID, repository.WorkflowObjectType, data)
+
+	// a failed automation is the one outcome nobody watches for, so tell the
+	// owner in their inbox instead of only in the run history
+	if status == RunStatusFailed {
+		notifications.NotifyWorkflowAction(
+			ctx,
+			queries,
+			wf.WorkspaceID,
+			[]uuid.UUID{wf.CreatedByID},
+			fmt.Sprintf("Workflow %q failed", wf.Name),
+			errMsg,
+			fmt.Sprintf("/app/%s/workflows", wf.WorkspaceID),
+			wf.ID,
+		)
+	}
 }
 
 // perform executes one non-flow action and returns its evidence.
