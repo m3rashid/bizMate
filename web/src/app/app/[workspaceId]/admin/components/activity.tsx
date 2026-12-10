@@ -75,7 +75,7 @@ export function ActivityTab(props: { workspaceId: string }) {
 					label={t('Object type')}
 					value={filters.objectType || ''}
 					onChange={(value) => updateFilters({ objectType: value || undefined })}
-					options={[{ label: t('All object types'), value: '' }, ...permissionObjectTypes.map((value) => ({ label: t(value), value }))]}
+					options={[{ label: t('All'), value: '' }, ...permissionObjectTypes.map((value) => ({ label: t(value), value }))]}
 				/>
 				<SingleSelectInput
 					name='logLevel'
@@ -83,7 +83,7 @@ export function ActivityTab(props: { workspaceId: string }) {
 					value={filters.logLevel || ''}
 					onChange={(value) => updateFilters({ logLevel: value || undefined })}
 					options={[
-						{ label: t('All levels'), value: '' },
+						{ label: t('All'), value: '' },
 						{ label: t('Info'), value: '0' },
 						{ label: t('Warning'), value: '1' },
 						{ label: t('Error'), value: '2' },

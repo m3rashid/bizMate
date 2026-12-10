@@ -285,12 +285,14 @@ export function ListTasks(props: { workspaceId: string }) {
 				<div className='grid grid-cols-2 gap-2 lg:grid-cols-4'>
 					<SingleSelectInput
 						name='status_filter'
+						label={t('Status')}
 						value={filters.status || ''}
-						options={[{ value: '', label: t('Any status') }, ...statusOptions]}
+						options={[{ value: '', label: t('All') }, ...statusOptions]}
 						onChange={(value) => updateFilters({ status: value || undefined })}
 					/>
 					<SingleSelectInput
 						name='assignee_filter'
+						label={t('Assignee')}
 						value={filters.assigneeId || ''}
 						options={[
 							{ value: '', label: t('Anyone') },
@@ -301,17 +303,16 @@ export function ListTasks(props: { workspaceId: string }) {
 					/>
 					<SingleSelectInput
 						name='label_filter'
+						label={t('Label')}
 						value={filters.labelId || ''}
-						options={[{ value: '', label: t('Any label') }, ...(labels?.data || []).map((label) => ({ value: label.id, label: label.name }))]}
+						options={[{ value: '', label: t('All') }, ...(labels?.data || []).map((label) => ({ value: label.id, label: label.name }))]}
 						onChange={(value) => updateFilters({ labelId: value || undefined })}
 					/>
 					<SingleSelectInput
 						name='project_filter'
+						label={t('Project')}
 						value={filters.projectId || ''}
-						options={[
-							{ value: '', label: t('Any project') },
-							...(projects?.data.docs || []).map((project) => ({ value: project.id, label: project.name })),
-						]}
+						options={[{ value: '', label: t('All') }, ...(projects?.data.docs || []).map((project) => ({ value: project.id, label: project.name }))]}
 						onChange={(value) => updateFilters({ projectId: value || undefined })}
 					/>
 				</div>
