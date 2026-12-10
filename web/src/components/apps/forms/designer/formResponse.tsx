@@ -3,6 +3,7 @@
 import { useGetSingleFormById } from '@/api/forms/client';
 import { useGetFormResponseQuery } from '@/api/forms/formResponses';
 import { Button } from '@/components/lib/button';
+import { EmptyState } from '@/components/lib/emptyState';
 import { Input } from '@/components/lib/input';
 import { PageLoader } from '@/components/lib/loaders';
 import { UnAuthorizedPage } from '@/components/lib/notFound';
@@ -148,14 +149,7 @@ export function FormResponsesTable(props: FormResponseTableProps) {
 				columns={[...(formResponses.tableData || []), actionsColumn]}
 				title={t('Form Responses ({{title}})', { title: formRes?.data.title })}
 				tableExportprops={{ tableName: 'form_response_table', workspaceId: props.workspaceId, formId: props.formId }}
-				emptyState={
-					<div className='flex h-72 flex-col items-center justify-center gap-4 rounded-md border-2 border-gray-200'>
-						<div className='text-center'>
-							<h3 className='text-lg font-semibold text-gray-800'>{t('No responses')}</h3>
-							<p className='text-sm text-gray-500'>{t('Share the form link for your audience')}</p>
-						</div>
-					</div>
-				}
+				emptyState={<EmptyState title={t('No responses')} description={t('Share the form link for your audience')} />}
 			/>
 
 			<Pagination

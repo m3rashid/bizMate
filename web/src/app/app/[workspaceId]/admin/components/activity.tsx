@@ -3,6 +3,7 @@
 import { ActivityFilters, activityQueryString, useGetWorkspaceActivityQuery } from '@/api/activity';
 import { baseUrl } from '@/api/config';
 import { Chip } from '@/components/lib/chip';
+import { EmptyState } from '@/components/lib/emptyState';
 import { Input } from '@/components/lib/input';
 import { PingLoader } from '@/components/lib/loaders';
 import { UnAuthorizedPage } from '@/components/lib/notFound';
@@ -97,10 +98,7 @@ export function ActivityTab(props: { workspaceId: string }) {
 					<PingLoader className='h-12 w-12 border-8' />
 				</div>
 			) : !pagination || pagination.docs.length === 0 ? (
-				<div className='flex h-72 flex-col items-center justify-center gap-4 rounded-md border-2 border-gray-200'>
-					<h3 className='text-lg font-semibold text-gray-800'>{t('No activity found')}</h3>
-					<p className='text-sm text-gray-500'>{t('Try clearing the filters')}</p>
-				</div>
+				<EmptyState title={t('No activity found')} description={t('Try clearing the filters')} />
 			) : (
 				<div className='overflow-x-auto'>
 					<table className='w-full'>

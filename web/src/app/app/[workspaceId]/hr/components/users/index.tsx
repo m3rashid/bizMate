@@ -4,6 +4,7 @@ import { UserDetailDrawer } from './userDetailTabs';
 import { queryKeys } from '@/api/queryKeys';
 import { CardList } from '@/components/lib/cardList';
 import { CardActions } from '@/components/lib/cardActions';
+import { EmptyState } from '@/components/lib/emptyState';
 import { UnAuthorizedPage } from '@/components/lib/notFound';
 import { usePermission } from '@/hooks/permission';
 import { PERMISSION_READ } from '@/utils/constants';
@@ -61,6 +62,7 @@ export function Users(props: { workspaceId: string }) {
 				queryKeys={[queryKeys.users]}
 				workspaceId={props.workspaceId}
 				defaultEmptyStateName='users'
+				emptyState={<EmptyState title={t('No users yet')} description={t('Invite someone from Workspace Invitations')} />}
 				description={t('Manage users in this workspace')}
 				tableExportprops={{ tableName: 'user_table', workspaceId: props.workspaceId }}
 				cardRenderer={(user) => (

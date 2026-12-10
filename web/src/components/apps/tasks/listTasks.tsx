@@ -25,6 +25,7 @@ import { useTaskStatusOptions } from '@/components/apps/tasks/taskMeta';
 import { AlertDialog } from '@/components/lib/alertDialog';
 import { Button } from '@/components/lib/button';
 import { Input } from '@/components/lib/input';
+import { EmptyState } from '@/components/lib/emptyState';
 import { SkeletonCardList } from '@/components/lib/loaders';
 import { Modal } from '@/components/lib/modal';
 import { ModalFooter } from '@/components/lib/modalFooter';
@@ -383,15 +384,15 @@ export function ListTasks(props: { workspaceId: string }) {
 				) : boardView ? (
 					<TaskBoard workspaceId={props.workspaceId} tasks={tasks} onOpenTask={setDetailTaskId} projectNameById={projectNameById} />
 				) : tasks.length === 0 ? (
-					<div className='flex h-72 flex-col items-center justify-center gap-4 rounded-md border-2 border-gray-200'>
-						<div className='text-center'>
-							<h3 className='text-lg font-semibold text-gray-800'>{`${t('No')} ${t('tasks')} ${t('found')}`}</h3>
-							<p className='text-sm text-gray-500'>{t('Get started by creating one')}</p>
-						</div>
-						<Button size='small' onClick={() => openCreate()}>
-							{t('New task')}
-						</Button>
-					</div>
+					<EmptyState
+						title={`${t('No')} ${t('tasks')} ${t('found')}`}
+						description={t('Get started by creating one')}
+						action={
+							<Button size='small' onClick={() => openCreate()}>
+								{t('New task')}
+							</Button>
+						}
+					/>
 				) : (
 					<div className='grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3'>
 						{tasks.map((task) => (

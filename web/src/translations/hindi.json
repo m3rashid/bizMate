@@ -332,6 +332,8 @@
   "Level": "स्तर",
   "Manage all roles": "सभी भूमिकाएं प्रबंधित करें",
   "Manage users in this workspace": "इस वर्कस्पेस के उपयोगकर्ताओं को प्रबंधित करें",
+  "No users yet": "अभी कोई उपयोगकर्ता नहीं",
+  "Invite someone from Workspace Invitations": "वर्कस्पेस आमंत्रण से किसी को आमंत्रित करें",
   "N/A": "लागू नहीं",
   "No existing bare permissions found": "कोई स्वतंत्र अनुमति नहीं मिली",
   "No role assigned. Assign a role below.": "कोई भूमिका नहीं दी गई है। नीचे एक भूमिका दें।",

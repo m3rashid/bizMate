@@ -11,6 +11,7 @@ import {
 } from '@/api/notifications';
 import { Button } from '@/components/lib/button';
 import { Card } from '@/components/lib/card';
+import { EmptyState } from '@/components/lib/emptyState';
 import { PageLoader } from '@/components/lib/loaders';
 import { Pagination } from '@/components/lib/pagination';
 import { PillButton, PillGroup } from '@/components/lib/tabs';
@@ -76,7 +77,7 @@ export function NotificationsCenter(props: { workspaceId: string }) {
 			{isPending ? (
 				<PageLoader />
 			) : docs.length === 0 ? (
-				<div className='flex h-40 items-center justify-center rounded-md border-2 border-gray-200 text-sm text-disabled'>{t('No notifications yet')}</div>
+				<EmptyState title={t('No notifications yet')} className='h-40' />
 			) : (
 				<ul className='flex flex-col divide-y divide-borderColor rounded-md border border-borderColor'>
 					{docs.map((notification) => (

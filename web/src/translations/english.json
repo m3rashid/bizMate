@@ -332,6 +332,8 @@
   "Level": "Level",
   "Manage all roles": "Manage all roles",
   "Manage users in this workspace": "Manage users in this workspace",
+  "No users yet": "No users yet",
+  "Invite someone from Workspace Invitations": "Invite someone from Workspace Invitations",
   "N/A": "N/A",
   "No existing bare permissions found": "No existing bare permissions found",
   "No role assigned. Assign a role below.": "No role assigned. Assign a role below.",

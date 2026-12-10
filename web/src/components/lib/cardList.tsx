@@ -3,6 +3,7 @@
 import { apiClient } from '@/api/config';
 import { Button, ButtonProps } from '@/components/lib/button';
 import { DataListHeader } from '@/components/lib/dataListHeader';
+import { EmptyState } from '@/components/lib/emptyState';
 import { SkeletonCardList } from '@/components/lib/loaders';
 import { MasonryGrid, MasonryGridProps } from '@/components/lib/masonry';
 import { Pagination } from '@/components/lib/pagination';
@@ -85,23 +86,23 @@ export function CardList<T extends DbRow>(props: CardListProps<T>) {
 			>
 				{result && result.data.docs.length > 0 ? (
 					result.data.docs.map((item) => <props.cardRenderer key={item.id} {...item} />)
-				) : props.defaultEmptyStateName ? (
-					<div className='flex h-72 flex-col items-center justify-center gap-4 rounded-md border-2 border-gray-200'>
-						<div className='text-center'>
-							<h3 className='text-lg font-semibold text-gray-800'>{`${t('No')} ${t(props.defaultEmptyStateName)} ${t('found')}`}</h3>
-							<p className='text-sm text-gray-500'>{t('Get started by creating one')}</p>
-						</div>
-						{props.addButtonLink ? (
-							<Button
-								LeftIcon={<PlusIcon className='h-5 w-5' />}
-								onClick={() => router.push(props.addButtonLink || '')}
-								label={`${t('Create')} ${t(props.title || props.defaultEmptyStateName || '')}`}
-								{...props.addButtonProps}
-							/>
-						) : null}
-					</div>
 				) : props.emptyState ? (
 					props.emptyState
+				) : props.defaultEmptyStateName ? (
+					<EmptyState
+						title={`${t('No')} ${t(props.defaultEmptyStateName)} ${t('found')}`}
+						description={t('Get started by creating one')}
+						action={
+							props.addButtonLink ? (
+								<Button
+									LeftIcon={<PlusIcon className='h-5 w-5' />}
+									onClick={() => router.push(props.addButtonLink || '')}
+									label={props.addButtonProps?.label ?? `${t('Create')} ${t(props.title || props.defaultEmptyStateName || '')}`}
+									{...props.addButtonProps}
+								/>
+							) : undefined
+						}
+					/>
 				) : (
 					<div className='' />
 				)}
