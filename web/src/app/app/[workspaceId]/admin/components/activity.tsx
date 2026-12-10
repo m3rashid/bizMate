@@ -2,7 +2,6 @@
 
 import { ActivityFilters, activityQueryString, useGetWorkspaceActivityQuery } from '@/api/activity';
 import { baseUrl } from '@/api/config';
-import { Button } from '@/components/lib/button';
 import { Chip } from '@/components/lib/chip';
 import { Input } from '@/components/lib/input';
 import { PingLoader } from '@/components/lib/loaders';
@@ -16,7 +15,7 @@ import { PERMISSION_READ, permissionObjectTypes } from '@/utils/constants';
 import { Activity } from '@/utils/types';
 import { format } from 'date-fns';
 import { Link } from 'next-view-transitions';
-import { FormEvent, Fragment, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 const levelStyles = ['bg-cyan-500', 'bg-orange-500', 'bg-red-500'];
@@ -26,24 +25,27 @@ export function ActivityTab(props: { workspaceId: string }) {
 	const { t } = useTranslation();
 	const { hasPermission } = usePermission();
 	const [filters, setFilters] = useState<ActivityFilters>({});
+	const [userEmail, setUserEmail] = useState('');
 	const [expandedActivity, setExpandedActivity] = useState<string | null>(null);
 	const [pageParam, setPageParam] = useSearchParamsState('page', '1');
 	const page = Math.max(parseInt(pageParam) || 1, 1);
 	const setPage = (next: number) => setPageParam(String(Math.max(next, 1)));
 	const { data, isPending, isFetching } = useGetWorkspaceActivityQuery(props.workspaceId, page, 15, filters);
 
+	// typing must not fire a request per keystroke
+	useEffect(() => {
+		const timer = setTimeout(() => {
+			setFilters((prev) => ({ ...prev, userEmail: userEmail || undefined }));
+			setPage(1);
+		}, 300);
+		return () => clearTimeout(timer);
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [userEmail]);
+
 	if (!hasPermission('activity', PERMISSION_READ)) return <UnAuthorizedPage />;
 
-	function applyFilters(e: FormEvent<HTMLFormElement>) {
-		e.preventDefault();
-		const formData = Object.fromEntries(new FormData(e.currentTarget).entries()) as Record<string, string>;
-		setFilters({
-			userEmail: formData.userEmail,
-			objectType: formData.objectType,
-			logLevel: formData.logLevel,
-			from: formData.from,
-			to: formData.to,
-		});
+	function updateFilters(next: ActivityFilters) {
+		setFilters((prev) => ({ ...prev, ...next }));
 		setPage(1);
 	}
 
@@ -64,16 +66,20 @@ export function ActivityTab(props: { workspaceId: string }) {
 				</a>
 			</div>
 
-			<form onSubmit={applyFilters} className='grid grid-cols-1 items-end gap-3 rounded-lg p-3 ring-2 ring-gray-100 sm:grid-cols-2 lg:grid-cols-6'>
-				<Input name='userEmail' label={t('User email')} placeholder='user@example.com' />
+			<div className='grid grid-cols-1 items-end gap-3 rounded-lg p-3 ring-2 ring-gray-100 sm:grid-cols-2 lg:grid-cols-5'>
+				<Input name='userEmail' label={t('User email')} placeholder='user@example.com' value={userEmail} onChange={(e) => setUserEmail(e.target.value)} />
 				<SingleSelectInput
 					name='objectType'
 					label={t('Object type')}
+					value={filters.objectType || ''}
+					onChange={(value) => updateFilters({ objectType: value || undefined })}
 					options={[{ label: t('All object types'), value: '' }, ...permissionObjectTypes.map((value) => ({ label: t(value), value }))]}
 				/>
 				<SingleSelectInput
 					name='logLevel'
 					label={t('Level')}
+					value={filters.logLevel || ''}
+					onChange={(value) => updateFilters({ logLevel: value || undefined })}
 					options={[
 						{ label: t('All levels'), value: '' },
 						{ label: t('Info'), value: '0' },
@@ -81,10 +87,9 @@ export function ActivityTab(props: { workspaceId: string }) {
 						{ label: t('Error'), value: '2' },
 					]}
 				/>
-				<Input name='from' type='date' label={t('From')} />
-				<Input name='to' type='date' label={t('To')} />
-				<Button type='submit' size='small' className='justify-self-start' label={t('Apply filters')} />
-			</form>
+				<Input name='from' type='date' label={t('From')} value={filters.from || ''} onChange={(e) => updateFilters({ from: e.target.value || undefined })} />
+				<Input name='to' type='date' label={t('To')} value={filters.to || ''} onChange={(e) => updateFilters({ to: e.target.value || undefined })} />
+			</div>
 
 			{isPending || isFetching ? (
 				<div className='flex h-72 items-center justify-center'>

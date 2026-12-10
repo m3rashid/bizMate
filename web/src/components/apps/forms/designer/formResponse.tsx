@@ -12,7 +12,7 @@ import { SingleSelectInput } from '@/components/lib/singleSelectInput';
 import { usePermission } from '@/hooks/permission';
 import { PERMISSION_READ } from '@/utils/constants';
 import { useGetWorkspaceMembersQuery, workspaceMemberOptions } from '@/api/workspaces/client';
-import { FormEvent, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FormResponseDetail } from './formResponseDetail';
 
@@ -50,14 +50,17 @@ export function FormResponsesTable(props: FormResponseTableProps) {
 		{ search: appliedSearch, from, to, status, assignee }
 	);
 
+	// typing must not fire a request per keystroke
+	useEffect(() => {
+		const timer = setTimeout(() => {
+			setAppliedSearch(search);
+			setPage(1);
+		}, 300);
+		return () => clearTimeout(timer);
+	}, [search]);
+
 	if (!hasPermission('form_responses', PERMISSION_READ) || !formRes || !formResponses) return <UnAuthorizedPage />;
 	if (isFormResponseFetchPending) return <PageLoader />;
-
-	function onSearch(e: FormEvent<HTMLFormElement>) {
-		e.preventDefault();
-		setPage(1);
-		setAppliedSearch(search);
-	}
 
 	const actionsColumn = {
 		title: t('Actions'),
@@ -78,7 +81,7 @@ export function FormResponsesTable(props: FormResponseTableProps) {
 
 	return (
 		<>
-			<form className='mb-4 flex flex-wrap items-end gap-2' onSubmit={onSearch}>
+			<div className='mb-4 flex flex-wrap items-end gap-2'>
 				<Input rootClassName='max-w-xs' name='search' label={t('Search responses')} value={search} onChange={(e) => setSearch(e.target.value)} />
 				<Input
 					rootClassName='max-w-44'
@@ -102,9 +105,6 @@ export function FormResponsesTable(props: FormResponseTableProps) {
 						setTo(e.target.value);
 					}}
 				/>
-				<Button size='small' type='submit' variant='simple'>
-					{t('Search')}
-				</Button>
 				<SingleSelectInput
 					className='max-w-44'
 					name='status'
@@ -136,7 +136,7 @@ export function FormResponsesTable(props: FormResponseTableProps) {
 						...workspaceMemberOptions(workspaceMembers?.data ?? []),
 					]}
 				/>
-			</form>
+			</div>
 
 			<SimpleTable<any>
 				rootClassName='w-full'
