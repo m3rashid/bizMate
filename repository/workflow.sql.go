@@ -314,56 +314,6 @@ func (q *Queries) GetWorkflowRunById(ctx context.Context, arg GetWorkflowRunById
 	return i, err
 }
 
-const listDueScheduledWorkflows = `-- name: ListDueScheduledWorkflows :many
-select id, workspace_id, name, description, enabled, trigger_type, trigger_config, conditions, actions, created_by_id, updated_by_id, run_count, last_run_at, deleted, created_at, updated_at, last_run_status, last_run_error from workflows
-where trigger_type = 'schedule' and enabled = true and deleted = false
-	and (
-		last_run_at is null
-		or last_run_at + make_interval(mins => greatest(coalesce((trigger_config->>'interval_minutes')::int, 60), 5)) <= now()
-	)
-order by created_at asc
-limit 100
-`
-
-func (q *Queries) ListDueScheduledWorkflows(ctx context.Context) ([]Workflow, error) {
-	rows, err := q.db.Query(ctx, listDueScheduledWorkflows)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []Workflow
-	for rows.Next() {
-		var i Workflow
-		if err := rows.Scan(
-			&i.ID,
-			&i.WorkspaceID,
-			&i.Name,
-			&i.Description,
-			&i.Enabled,
-			&i.TriggerType,
-			&i.TriggerConfig,
-			&i.Conditions,
-			&i.Actions,
-			&i.CreatedByID,
-			&i.UpdatedByID,
-			&i.RunCount,
-			&i.LastRunAt,
-			&i.Deleted,
-			&i.CreatedAt,
-			&i.UpdatedAt,
-			&i.LastRunStatus,
-			&i.LastRunError,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listDueWorkflowRuns = `-- name: ListDueWorkflowRuns :many
 select id, workflow_id, workspace_id, status, trigger_type, trigger_payload, idempotency_key, actions_snapshot, action_log, next_action_index, conditions_matched, depth, retry_of, error, started_at, resume_at, finished_at, created_at from workflow_runs
 where status = 'waiting' and resume_at is not null and resume_at <= now()
@@ -399,6 +349,52 @@ func (q *Queries) ListDueWorkflowRuns(ctx context.Context) ([]WorkflowRun, error
 			&i.ResumeAt,
 			&i.FinishedAt,
 			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listEnabledScheduledWorkflows = `-- name: ListEnabledScheduledWorkflows :many
+select id, workspace_id, name, description, enabled, trigger_type, trigger_config, conditions, actions, created_by_id, updated_by_id, run_count, last_run_at, deleted, created_at, updated_at, last_run_status, last_run_error from workflows
+where trigger_type = 'schedule' and enabled = true and deleted = false
+order by created_at asc
+limit 500
+`
+
+func (q *Queries) ListEnabledScheduledWorkflows(ctx context.Context) ([]Workflow, error) {
+	rows, err := q.db.Query(ctx, listEnabledScheduledWorkflows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Workflow
+	for rows.Next() {
+		var i Workflow
+		if err := rows.Scan(
+			&i.ID,
+			&i.WorkspaceID,
+			&i.Name,
+			&i.Description,
+			&i.Enabled,
+			&i.TriggerType,
+			&i.TriggerConfig,
+			&i.Conditions,
+			&i.Actions,
+			&i.CreatedByID,
+			&i.UpdatedByID,
+			&i.RunCount,
+			&i.LastRunAt,
+			&i.Deleted,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.LastRunStatus,
+			&i.LastRunError,
 		); err != nil {
 			return nil, err
 		}

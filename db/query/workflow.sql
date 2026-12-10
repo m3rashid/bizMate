@@ -64,15 +64,11 @@ select * from workflows
 where workspace_id = $1 and trigger_type = $2 and enabled = true and deleted = false
 order by created_at asc;
 
--- name: ListDueScheduledWorkflows :many
+-- name: ListEnabledScheduledWorkflows :many
 select * from workflows
 where trigger_type = 'schedule' and enabled = true and deleted = false
-	and (
-		last_run_at is null
-		or last_run_at + make_interval(mins => greatest(coalesce((trigger_config->>'interval_minutes')::int, 60), 5)) <= now()
-	)
 order by created_at asc
-limit 100;
+limit 500;
 
 -- name: RecordWorkflowRun :exec
 update workflows set run_count = run_count + 1, last_run_at = CURRENT_TIMESTAMP

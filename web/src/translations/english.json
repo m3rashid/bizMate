@@ -1078,5 +1078,16 @@
 	"Try again": "Try again",
 	"No templates available yet.": "No templates available yet.",
 	"Search workflows": "Search workflows",
+	"At": "At",
+	"On": "On",
+	"Timezone": "Timezone",
+	"Next run: {{when}}": "Next run: {{when}}",
+	"Monday": "Monday",
+	"Tuesday": "Tuesday",
+	"Wednesday": "Wednesday",
+	"Thursday": "Thursday",
+	"Friday": "Friday",
+	"Saturday": "Saturday",
+	"Sunday": "Sunday",
 	"Choose a form, or explicitly choose Any form": "Choose a form, or explicitly choose Any form"
 }

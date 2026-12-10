@@ -130,6 +130,73 @@ export const triggerSummary = (
 	}
 };
 
+export const weekdayOptions = (t: TFunction) =>
+	[
+		{ value: '1', label: t('Monday') },
+		{ value: '2', label: t('Tuesday') },
+		{ value: '3', label: t('Wednesday') },
+		{ value: '4', label: t('Thursday') },
+		{ value: '5', label: t('Friday') },
+		{ value: '6', label: t('Saturday') },
+		{ value: '7', label: t('Sunday') },
+	] as Array<{ value: string; label: string }>;
+
+function timeZoneParts(date: Date, timeZone: string) {
+	const parts = new Intl.DateTimeFormat('en-US', {
+		timeZone,
+		year: 'numeric',
+		month: '2-digit',
+		day: '2-digit',
+		hour: '2-digit',
+		minute: '2-digit',
+		second: '2-digit',
+		hour12: false,
+	}).formatToParts(date);
+	const get = (type: string) => Number(parts.find((part) => part.type === type)?.value ?? 0);
+	return { year: get('year'), month: get('month'), day: get('day'), hour: get('hour') % 24, minute: get('minute'), second: get('second') };
+}
+
+// Converts a wall-clock time in a timezone to an instant, correcting for the
+// zone offset (and DST) by comparing what the zone shows for the guess.
+function zonedTimeToUtc(year: number, month: number, day: number, hour: number, minute: number, timeZone: string) {
+	const target = Date.UTC(year, month - 1, day, hour, minute);
+	let guess = target;
+	for (let i = 0; i < 2; i++) {
+		const seen = timeZoneParts(new Date(guess), timeZone);
+		guess += target - Date.UTC(seen.year, seen.month - 1, seen.day, seen.hour, seen.minute, seen.second);
+	}
+	return new Date(guess);
+}
+
+function isoWeekday(date: Date, timeZone: string) {
+	const short = new Intl.DateTimeFormat('en-US', { timeZone, weekday: 'short' }).format(date);
+	return ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].indexOf(short) + 1;
+}
+
+// Next occurrence of a daily/weekly schedule, for the builder preview. Null for
+// interval schedules, whose exact time depends on the worker.
+export function nextScheduleRun(config: Record<string, unknown>, now: Date = new Date()): Date | null {
+	const mode = String(config.mode ?? 'interval');
+	if (mode !== 'daily' && mode !== 'weekly') return null;
+	const timeZone = String(config.timezone || 'UTC');
+	const [rawHour, rawMinute] = String(config.time ?? '09:00')
+		.split(':')
+		.map(Number);
+	const hour = Number.isFinite(rawHour) ? rawHour : 9;
+	const minute = Number.isFinite(rawMinute) ? rawMinute : 0;
+	const weekday = Number(config.weekday ?? 1);
+	const today = timeZoneParts(now, timeZone);
+
+	for (let offset = 0; offset <= 8; offset++) {
+		const day = new Date(Date.UTC(today.year, today.month - 1, today.day + offset));
+		const candidate = zonedTimeToUtc(day.getUTCFullYear(), day.getUTCMonth() + 1, day.getUTCDate(), hour, minute, timeZone);
+		if (candidate <= now) continue;
+		if (mode === 'weekly' && isoWeekday(candidate, timeZone) !== weekday) continue;
+		return candidate;
+	}
+	return null;
+}
+
 export const triggerEventOptions = (t: TFunction) => [
 	{ value: 'any', label: t('Any activity') },
 	{ value: 'created', label: t('Created') },

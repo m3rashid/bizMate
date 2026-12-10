@@ -2,7 +2,7 @@
 
 import { ActionListEditor } from './actionEditor';
 import { ConditionSetEditor } from './conditionEditor';
-import { samplePayload, triggerConfigFields, triggerEventOptions, triggerOptions } from './meta';
+import { nextScheduleRun, samplePayload, triggerConfigFields, triggerEventOptions, triggerOptions, weekdayOptions } from './meta';
 import { apiClient } from '@/api/config';
 import { queryKeys } from '@/api/queryKeys';
 import { useCreateWorkflowMutation, useTestWorkflowMutation, useUpdateWorkflowMutation } from '@/api/workflows/client';
@@ -150,6 +150,13 @@ export function WorkflowBuilder(props: {
 		setTestResult(null);
 	}
 
+	function setScheduleMode(mode: string) {
+		setTriggerConfig('mode', mode);
+		if (mode !== 'interval' && form.triggerConfig.timezone === undefined) {
+			setTriggerConfig('timezone', Intl.DateTimeFormat().resolvedOptions().timeZone);
+		}
+	}
+
 	function setTriggerConfig(key: string, value: unknown) {
 		setForm((prev) => {
 			const next = { ...prev.triggerConfig };
@@ -195,6 +202,10 @@ export function WorkflowBuilder(props: {
 			triggerPayload: pairsToPayload(sample),
 		});
 	}
+
+	const scheduleMode = String(form.triggerConfig.mode ?? 'interval');
+	const scheduleTimeZone = String(form.triggerConfig.timezone || 'UTC');
+	const nextRun = nextScheduleRun(form.triggerConfig);
 
 	const formOptions = [
 		{ value: '', label: t('Select a form') },
@@ -274,14 +285,64 @@ export function WorkflowBuilder(props: {
 								/>
 							) : null}
 							{form.triggerType === 'schedule' ? (
-								<Input
-									name='interval_minutes'
-									type='number'
-									min={5}
-									label={t('Every N minutes')}
-									value={String(form.triggerConfig.interval_minutes ?? 60)}
-									onChange={(e) => setTriggerConfig('interval_minutes', Number(e.target.value))}
-								/>
+								<>
+									<SingleSelectInput
+										name='schedule-mode'
+										label={t('Repeat')}
+										value={scheduleMode}
+										options={[
+											{ value: 'interval', label: t('Every N minutes') },
+											{ value: 'daily', label: t('Daily') },
+											{ value: 'weekly', label: t('Weekly') },
+										]}
+										onChange={setScheduleMode}
+									/>
+									{scheduleMode === 'interval' ? (
+										<Input
+											name='interval_minutes'
+											type='number'
+											min={5}
+											label={t('Every N minutes')}
+											value={String(form.triggerConfig.interval_minutes ?? 60)}
+											onChange={(e) => setTriggerConfig('interval_minutes', Number(e.target.value))}
+										/>
+									) : (
+										<>
+											<Input
+												name='schedule-time'
+												type='time'
+												label={t('At')}
+												value={String(form.triggerConfig.time ?? '09:00')}
+												onChange={(e) => setTriggerConfig('time', e.target.value)}
+											/>
+											{scheduleMode === 'weekly' ? (
+												<SingleSelectInput
+													name='schedule-weekday'
+													label={t('On')}
+													value={String(form.triggerConfig.weekday ?? 1)}
+													options={weekdayOptions(t)}
+													onChange={(value) => setTriggerConfig('weekday', Number(value))}
+												/>
+											) : null}
+											<Input
+												name='schedule-timezone'
+												label={t('Timezone')}
+												placeholder='Asia/Kolkata'
+												value={String(form.triggerConfig.timezone ?? '')}
+												onChange={(e) => setTriggerConfig('timezone', e.target.value)}
+											/>
+										</>
+									)}
+									{nextRun ? (
+										<p className='text-xs text-disabled sm:col-span-2'>
+											{t('Next run: {{when}}', {
+												when: new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short', timeZone: scheduleTimeZone }).format(
+													nextRun
+												),
+											})}
+										</p>
+									) : null}
+								</>
 							) : null}
 						</div>
 					</section>

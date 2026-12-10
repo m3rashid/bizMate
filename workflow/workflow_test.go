@@ -2,8 +2,11 @@ package workflow
 
 import (
 	"testing"
+	"time"
 
 	"bizMate/repository"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 func condition(field, operator string, value interface{}) repository.WorkflowCondition {
@@ -180,6 +183,95 @@ func TestIsPrivateHost(t *testing.T) {
 	for _, host := range public {
 		if isPrivateHost(host) {
 			t.Errorf("isPrivateHost(%q) = true, want false", host)
+		}
+	}
+}
+
+func TestScheduleSlot(t *testing.T) {
+	mustTime := func(s string) time.Time {
+		parsed, err := time.Parse(time.RFC3339, s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return parsed
+	}
+	at := func(s string) pgtype.Timestamptz {
+		return pgtype.Timestamptz{Time: mustTime(s), Valid: true}
+	}
+
+	interval := repository.Workflow{
+		TriggerType:   TriggerSchedule,
+		TriggerConfig: repository.WorkflowTriggerConfig{"interval_minutes": float64(30)},
+		LastRunAt:     at("2026-12-10T10:00:00Z"),
+	}
+	if _, due := scheduleSlot(interval, mustTime("2026-12-10T10:20:00Z")); due {
+		t.Fatal("interval ran before its interval elapsed")
+	}
+	if key, due := scheduleSlot(interval, mustTime("2026-12-10T10:30:00Z")); !due || key == "" {
+		t.Fatal("interval did not run when due")
+	}
+
+	// 09:00 Asia/Kolkata is 03:30 UTC
+	daily := repository.Workflow{
+		TriggerType:   TriggerSchedule,
+		TriggerConfig: repository.WorkflowTriggerConfig{"mode": "daily", "time": "09:00", "timezone": "Asia/Kolkata"},
+		CreatedAt:     at("2026-12-01T00:00:00Z"),
+		LastRunAt:     at("2026-12-09T03:30:00Z"), // yesterday's slot
+	}
+	if _, due := scheduleSlot(daily, mustTime("2026-12-10T03:00:00Z")); due {
+		t.Fatal("daily ran before its time of day")
+	}
+	if _, due := scheduleSlot(daily, mustTime("2026-12-10T03:30:00Z")); !due {
+		t.Fatal("daily did not run after its time of day")
+	}
+	daily.LastRunAt = at("2026-12-10T03:30:00Z")
+	if _, due := scheduleSlot(daily, mustTime("2026-12-10T04:00:00Z")); due {
+		t.Fatal("daily ran twice for the same slot")
+	}
+
+	daily.LastRunAt = pgtype.Timestamptz{}
+	daily.CreatedAt = at("2026-12-10T05:00:00Z") // after today's slot
+	if _, due := scheduleSlot(daily, mustTime("2026-12-10T06:00:00Z")); due {
+		t.Fatal("daily fired a slot from before it existed")
+	}
+
+	// 2026-12-10 is a Thursday; the next Monday is 2026-12-14
+	weekly := repository.Workflow{
+		TriggerType:   TriggerSchedule,
+		TriggerConfig: repository.WorkflowTriggerConfig{"mode": "weekly", "weekday": float64(1), "time": "09:00", "timezone": "UTC"},
+		CreatedAt:     at("2026-12-01T00:00:00Z"),
+		LastRunAt:     at("2026-12-07T09:00:00Z"), // last Monday's slot
+	}
+	if _, due := scheduleSlot(weekly, mustTime("2026-12-10T10:00:00Z")); due {
+		t.Fatal("weekly ran on the wrong weekday")
+	}
+	if _, due := scheduleSlot(weekly, mustTime("2026-12-14T09:30:00Z")); !due {
+		t.Fatal("weekly did not run on its weekday after its time")
+	}
+}
+
+func TestValidateScheduleConfig(t *testing.T) {
+	action := repository.WorkflowActionList{{Type: ActionNotify, Config: map[string]interface{}{}}}
+	valid := []repository.WorkflowTriggerConfig{
+		{"mode": "interval", "interval_minutes": float64(15)},
+		{"mode": "daily", "time": "09:00", "timezone": "Asia/Kolkata"},
+		{"mode": "weekly", "weekday": float64(7), "time": "18:30", "timezone": "UTC"},
+	}
+	for _, config := range valid {
+		if err := ValidateWorkflow(TriggerSchedule, config, repository.WorkflowConditionSet{}, action); err != nil {
+			t.Errorf("valid schedule %v rejected: %v", config, err)
+		}
+	}
+
+	invalid := []repository.WorkflowTriggerConfig{
+		{"mode": "yearly"},
+		{"mode": "daily", "time": "25:00"},
+		{"mode": "daily", "timezone": "Mars/Olympus"},
+		{"mode": "weekly", "weekday": float64(9)},
+	}
+	for _, config := range invalid {
+		if err := ValidateWorkflow(TriggerSchedule, config, repository.WorkflowConditionSet{}, action); err == nil {
+			t.Errorf("invalid schedule %v accepted", config)
 		}
 	}
 }

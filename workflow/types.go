@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+	"time"
 
 	"bizMate/repository"
 )
@@ -96,6 +97,11 @@ func ValidateWorkflow(triggerType string, triggerConfig repository.WorkflowTrigg
 	if !IsValidTrigger(triggerType) {
 		return fmt.Errorf("unknown trigger %q", triggerType)
 	}
+	if triggerType == TriggerSchedule {
+		if err := validateScheduleConfig(triggerConfig); err != nil {
+			return err
+		}
+	}
 	if err := validateConditions(conditions); err != nil {
 		return err
 	}
@@ -103,6 +109,34 @@ func ValidateWorkflow(triggerType string, triggerConfig repository.WorkflowTrigg
 		return fmt.Errorf("a workflow needs at least one action")
 	}
 	return validateActions(actions, 1)
+}
+
+func validateScheduleConfig(config repository.WorkflowTriggerConfig) error {
+	mode := configString(config, "mode")
+	switch mode {
+	case "", "interval", "daily", "weekly":
+	default:
+		return fmt.Errorf("unknown schedule mode %q", mode)
+	}
+	if mode == "" || mode == "interval" {
+		return nil
+	}
+	if raw := configString(config, "time"); raw != "" {
+		if _, err := time.Parse("15:04", raw); err != nil {
+			return fmt.Errorf("schedule time must be HH:MM")
+		}
+	}
+	if tz := configString(config, "timezone"); tz != "" {
+		if _, err := time.LoadLocation(tz); err != nil {
+			return fmt.Errorf("unknown timezone %q", tz)
+		}
+	}
+	if mode == "weekly" {
+		if weekday := configInt(config, "weekday", 1); weekday < 1 || weekday > 7 {
+			return fmt.Errorf("weekday must be between 1 and 7")
+		}
+	}
+	return nil
 }
 
 func validateActions(actions repository.WorkflowActionList, depth int) error {
