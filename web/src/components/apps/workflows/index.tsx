@@ -1,7 +1,7 @@
 'use client';
 
 import { WorkflowBuilder } from './builder';
-import { runStatusLabel, triggerSummary } from './meta';
+import { runStatusLabel, triggerOptions, triggerSummary } from './meta';
 import { WorkflowRunHistory } from './runHistory';
 import { WorkflowTemplateGallery } from './templateGallery';
 import { apiClient } from '@/api/config';
@@ -11,8 +11,11 @@ import { Button } from '@/components/lib/button';
 import { CardActions } from '@/components/lib/cardActions';
 import { CardList } from '@/components/lib/cardList';
 import { EmptyState } from '@/components/lib/emptyState';
+import { Input } from '@/components/lib/input';
 import { UnAuthorizedPage } from '@/components/lib/notFound';
+import { SingleSelectInput } from '@/components/lib/singleSelectInput';
 import { useFormatDateTime } from '@/hooks/dateLocale';
+import { useSearchParamsState } from '@/hooks/helpers';
 import { usePermission } from '@/hooks/permission';
 import { PERMISSION_CREATE, PERMISSION_DELETE, PERMISSION_READ, PERMISSION_UPDATE } from '@/utils/constants';
 import { ApiResponse, Form, PaginationResponse, Workflow, WorkflowTemplate } from '@/utils/types';
@@ -24,7 +27,7 @@ import PlusIcon from '@heroicons/react/24/outline/PlusIcon';
 import Squares2X2Icon from '@heroicons/react/24/outline/Squares2X2Icon';
 import TrashIcon from '@heroicons/react/24/outline/TrashIcon';
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 export function ListWorkflows(props: { workspaceId: string }) {
@@ -46,6 +49,28 @@ export function ListWorkflows(props: { workspaceId: string }) {
 		enabled: canRead,
 	});
 	const formTitles = Object.fromEntries((forms?.data?.docs ?? []).map((form) => [form.id, form.title]));
+
+	// filters live in component state: paging only changes the URL, so they
+	// survive it, and every change goes back to page 1
+	const [filters, setFilters] = useState<{ search?: string; enabled?: string; triggerType?: string }>({});
+	const [searchInput, setSearchInput] = useState('');
+	const [page, setPage] = useSearchParamsState('page', '1');
+
+	function applyFilters(next: Partial<typeof filters>) {
+		setFilters((prev) => ({ ...prev, ...next }));
+		if (page !== '1') setPage('1');
+	}
+
+	useEffect(() => {
+		const timer = setTimeout(() => {
+			setFilters((prev) => (prev.search === (searchInput || undefined) ? prev : { ...prev, search: searchInput || undefined }));
+			if (page !== '1') setPage('1');
+		}, 400);
+		return () => clearTimeout(timer);
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [searchInput]);
+
+	const hasFilters = Boolean(filters.search || filters.enabled || filters.triggerType || searchInput);
 
 	if (!canRead) return <UnAuthorizedPage />;
 
@@ -81,11 +106,46 @@ export function ListWorkflows(props: { workspaceId: string }) {
 			/>
 			<WorkflowRunHistory open={historyOpen} setOpen={setHistoryOpen} workspaceId={props.workspaceId} workflowId={historyWorkflowId} />
 
+			<div className='mb-3 grid grid-cols-1 items-end gap-2 sm:grid-cols-[1fr_auto_auto_auto]'>
+				<Input name='search' placeholder={t('Search workflows')} value={searchInput} onChange={(e) => setSearchInput(e.target.value)} />
+				<SingleSelectInput
+					name='enabled-filter'
+					label={t('Enabled')}
+					value={filters.enabled ?? ''}
+					options={[
+						{ value: '', label: t('All') },
+						{ value: 'true', label: t('Enabled') },
+						{ value: 'false', label: t('Disabled') },
+					]}
+					onChange={(value) => applyFilters({ enabled: value || undefined })}
+				/>
+				<SingleSelectInput
+					name='trigger-filter'
+					label={t('Trigger')}
+					value={filters.triggerType ?? ''}
+					options={[{ value: '', label: t('All') }, ...triggerOptions(t)]}
+					onChange={(value) => applyFilters({ triggerType: value || undefined })}
+				/>
+				<Button
+					size='small'
+					variant='simple'
+					disabled={!hasFilters}
+					onClick={() => {
+						setSearchInput('');
+						setFilters({});
+						if (page !== '1') setPage('1');
+					}}
+				>
+					{t('Reset')}
+				</Button>
+			</div>
+
 			<CardList<Workflow>
 				title={t('Workflows')}
 				description={t('Automate work across your workspace')}
 				paginateUrl={`/${props.workspaceId}/workflows/all`}
 				queryKeys={[queryKeys.workflows]}
+				queryParams={{ search: filters.search, enabled: filters.enabled, trigger_type: filters.triggerType }}
 				workspaceId={props.workspaceId}
 				emptyState={
 					<EmptyState
