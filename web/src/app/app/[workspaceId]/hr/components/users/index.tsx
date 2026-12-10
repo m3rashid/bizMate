@@ -1,6 +1,6 @@
 'use client';
 
-import { UserDetailModal } from './userDetailTabs';
+import { UserDetailDrawer } from './userDetailTabs';
 import { queryKeys } from '@/api/queryKeys';
 import { CardList } from '@/components/lib/cardList';
 import { UnAuthorizedPage } from '@/components/lib/notFound';
@@ -56,7 +56,7 @@ export function Users(props: { workspaceId: string }) {
 	if (!hasPermission('user', PERMISSION_READ)) return <UnAuthorizedPage />;
 	return (
 		<>
-			<UserDetailModal workspaceId={props.workspaceId} open={!!detailRow} onClose={() => setDetailRow(undefined)} {...detailRow!} />
+			<UserDetailDrawer workspaceId={props.workspaceId} open={!!detailRow} onClose={() => setDetailRow(undefined)} {...detailRow!} />
 
 			<CardList<User>
 				title={t('Users')}

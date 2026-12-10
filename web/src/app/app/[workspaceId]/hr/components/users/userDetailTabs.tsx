@@ -3,19 +3,19 @@
 import { UserDetails } from './detailsTab';
 import { UserBarePermissions } from './permissionsTab';
 import { UserRoles } from './rolesTab';
-import { Modal } from '@/components/lib/modal';
+import { Drawer } from '@/components/lib/drawer';
 import { Tab, Tabs } from '@/components/lib/tabs';
 import { User } from '@/utils/types';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-type UserDetailModalProps = User & {
+type UserDetailDrawerProps = User & {
 	open: boolean;
 	workspaceId: string;
 	onClose: () => void;
 };
 
-export function UserDetailModal({ open, onClose, workspaceId, ...user }: UserDetailModalProps) {
+export function UserDetailDrawer({ open, onClose, workspaceId, ...user }: UserDetailDrawerProps) {
 	const { t } = useTranslation();
 	const [selectedTab, setSelectedTab] = useState('details');
 	const tabs: Tab<any>[] = useMemo(
@@ -44,8 +44,8 @@ export function UserDetailModal({ open, onClose, workspaceId, ...user }: UserDet
 	);
 
 	return (
-		<Modal open={open} setOpen={onClose} className='min-h-96 p-2 sm:p-0'>
+		<Drawer open={open} setOpen={onClose} from='right' title={t('User Details')}>
 			<Tabs tabClassName='p-2 pt-4 pl-4' tabs={tabs} {...{ selectedTab, setSelectedTab }} />
-		</Modal>
+		</Drawer>
 	);
 }
