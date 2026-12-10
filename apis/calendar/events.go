@@ -257,7 +257,7 @@ func createCalendarEvent(ctx *fiber.Ctx) error {
 	}
 
 	queries := repository.New(pgConn)
-	attendeeIds, err := workspaceMemberIds(ctx.Context(), queries, workspaceId, reqBody.AttendeeIDs)
+	attendeeIds, err := resolvedAttendeeIds(ctx.Context(), queries, workspaceId, reqBody.AttendeeIDs, reqBody.AttendeeRoleIDs)
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
@@ -340,7 +340,7 @@ func updateCalendarEvent(ctx *fiber.Ctx) error {
 	}
 
 	queries := repository.New(pgConn)
-	attendeeIds, err := workspaceMemberIds(ctx.Context(), queries, workspaceId, reqBody.AttendeeIDs)
+	attendeeIds, err := resolvedAttendeeIds(ctx.Context(), queries, workspaceId, reqBody.AttendeeIDs, reqBody.AttendeeRoleIDs)
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}

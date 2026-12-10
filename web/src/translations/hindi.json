@@ -292,6 +292,8 @@
   "1 hour before": "1 घंटा पहले",
   "1 day before": "1 दिन पहले",
   "Attendees": "उपस्थित लोग",
+  "Attendees by role": "भूमिका के अनुसार उपस्थित लोग",
+  "Everyone in these roles is added to the event.": "इन भूमिकाओं के सभी लोग इवेंट में जोड़े जाते हैं।",
   "You are invited to this event.": "आपको इस इवेंट में आमंत्रित किया गया है।",
   "Pending": "लंबित",
   "Accepted": "स्वीकृत",

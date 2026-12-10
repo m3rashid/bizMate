@@ -292,6 +292,8 @@
   "1 hour before": "1 hour before",
   "1 day before": "1 day before",
   "Attendees": "Attendees",
+  "Attendees by role": "Attendees by role",
+  "Everyone in these roles is added to the event.": "Everyone in these roles is added to the event.",
   "You are invited to this event.": "You are invited to this event.",
   "Pending": "Pending",
   "Accepted": "Accepted",

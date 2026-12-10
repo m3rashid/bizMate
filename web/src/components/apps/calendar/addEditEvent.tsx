@@ -2,6 +2,7 @@
 
 import { useCreateCalendarEventMutation, useDeleteCalendarEventMutation, useFindCalendarTimeMutation, useGetCalendarEventByIdQuery, useRespondToCalendarInviteMutation, useUpdateCalendarEventMutation } from '@/api/calendar/clients';
 import { useGetWorkspaceMembersQuery, workspaceMemberOptions } from '@/api/workspaces/client';
+import { useGetAllRolesQuery } from '@/api/permissions/client';
 import { AlertDialog } from '@/components/lib/alertDialog';
 import { Button } from '@/components/lib/button';
 import { DatePicker } from '@/components/lib/datePicker';
@@ -69,6 +70,7 @@ export function AddEditEvent(props: CreateEditEventProps & { readOnly?: boolean;
 	const deleteEvent = useDeleteCalendarEventMutation(workspaceId);
 	const respondToInvite = useRespondToCalendarInviteMutation(workspaceId);
 	const { data: members } = useGetWorkspaceMembersQuery(workspaceId);
+	const { data: rolesRes } = useGetAllRolesQuery(workspaceId);
 	const { hasPermission } = usePermission();
 	const canCreate = hasPermission('calendar_event', PERMISSION_CREATE);
 	const canUpdate = hasPermission('calendar_event', PERMISSION_UPDATE);
@@ -105,6 +107,7 @@ export function AddEditEvent(props: CreateEditEventProps & { readOnly?: boolean;
 	const [editScope, setEditScope] = useState<'this' | 'future' | 'all'>('all');
 	const [reminderMinutes, setReminderMinutes] = useState('0');
 	const [attendeeIds, setAttendeeIds] = useState<string[]>([]);
+	const [attendeeRoleIds, setAttendeeRoleIds] = useState<string[]>([]);
 	const [findFrom, setFindFrom] = useState(format(new Date(), 'yyyy-MM-dd'));
 	const [findTo, setFindTo] = useState(format(addDays(new Date(), 7), 'yyyy-MM-dd'));
 	const [findDuration, setFindDuration] = useState('30');
@@ -119,6 +122,8 @@ export function AddEditEvent(props: CreateEditEventProps & { readOnly?: boolean;
 		if (!calendar.addEditModalOpen) return;
 		const source = editingRecurring ? masterRes?.data : calendar.editEvent;
 		setAttendeeIds((source?.participants || []).map((participant) => participant.user_id));
+		// roles are expanded to people on save, never stored on the event
+		setAttendeeRoleIds([]);
 		const repeat = parseRepeatRule(source?.recurrence_rule || '');
 		setRepeatFrequency(repeat.frequency);
 		setRepeatInterval(repeat.interval);
@@ -163,6 +168,7 @@ export function AddEditEvent(props: CreateEditEventProps & { readOnly?: boolean;
 			is_all_day: isAllDay,
 			color: formData.color || '',
 			attendee_ids: attendeeIds,
+			attendee_role_ids: attendeeRoleIds,
 			reminder_minutes: Number(reminderMinutes) || 0,
 			edit_scope: scoped ? editScope : undefined,
 			occurrence_time: scoped ? new Date(calendar.editEvent!.start_time).toISOString() : undefined,
@@ -253,6 +259,15 @@ export function AddEditEvent(props: CreateEditEventProps & { readOnly?: boolean;
 							options={workspaceMemberOptions(members?.data || [])}
 							value={attendeeIds}
 							onChange={setAttendeeIds}
+						/>
+
+						<MultiSelectInput
+							name='attendee_roles'
+							label={t('Attendees by role')}
+							options={(rolesRes?.data.docs || []).map((role) => ({ value: role.id, label: role.display_name || role.name }))}
+							value={attendeeRoleIds}
+							onChange={setAttendeeRoleIds}
+							descriptionText={t('Everyone in these roles is added to the event.')}
 						/>
 
 						{invitedParticipants.length ? (

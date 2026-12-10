@@ -193,7 +193,8 @@ type createCalendarEventReqBody struct {
 	Location    string      `json:"location" validate:"max=255"`
 	IsAllDay    bool        `json:"is_all_day"`
 	Color       string      `json:"color" validate:"max=20"`
-	AttendeeIDs []uuid.UUID `json:"attendee_ids"`
+	AttendeeIDs     []uuid.UUID `json:"attendee_ids"`
+	AttendeeRoleIDs []uuid.UUID `json:"attendee_role_ids"`
 	// minutes before the event starts; 0 = no reminder
 	ReminderMinutes int32 `json:"reminder_minutes" validate:"omitempty,min=0,max=10080"`
 	// iCal-style rule, e.g. "FREQ=WEEKLY"; empty/absent = one-off event.
@@ -367,6 +368,23 @@ func workspaceMemberIds(ctx context.Context, queries *repository.Queries, worksp
 		return nil, nil
 	}
 	return queries.FilterUsersInWorkspace(ctx, repository.FilterUsersInWorkspaceParams{WorkspaceID: workspaceId, UserIds: ids})
+}
+
+// resolvedAttendeeIds expands role selections to their current members, then
+// keeps only active workspace members.
+func resolvedAttendeeIds(ctx context.Context, queries *repository.Queries, workspaceId uuid.UUID, attendeeIds, roleIds []uuid.UUID) ([]uuid.UUID, error) {
+	ids := append([]uuid.UUID{}, attendeeIds...)
+	if len(roleIds) > 0 {
+		roleUserIds, err := queries.GetUserIdsByRoleIds(ctx, repository.GetUserIdsByRoleIdsParams{
+			WorkspaceID: workspaceId,
+			RoleIds:     roleIds,
+		})
+		if err != nil {
+			return nil, err
+		}
+		ids = append(ids, roleUserIds...)
+	}
+	return workspaceMemberIds(ctx, queries, workspaceId, ids)
 }
 
 // saveCalendarParticipants adds the creator and attendees to an event; the

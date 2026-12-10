@@ -236,6 +236,40 @@ func (q *Queries) GetUserById(ctx context.Context, id uuid.UUID) (User, error) {
 	return i, err
 }
 
+const getUserIdsByRoleIds = `-- name: GetUserIdsByRoleIds :many
+select distinct role_users.user_id from roles_users_relation role_users
+	inner join users_workspaces_relation
+	on role_users.user_id = users_workspaces_relation.user_id and role_users.workspace_id = users_workspaces_relation.workspace_id
+	where role_users.workspace_id = $1
+	and role_users.role_id = any($2::uuid[])
+	and users_workspaces_relation.deleted = false
+`
+
+type GetUserIdsByRoleIdsParams struct {
+	WorkspaceID uuid.UUID   `json:"workspace_id"`
+	RoleIds     []uuid.UUID `json:"role_ids"`
+}
+
+func (q *Queries) GetUserIdsByRoleIds(ctx context.Context, arg GetUserIdsByRoleIdsParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, getUserIdsByRoleIds, arg.WorkspaceID, arg.RoleIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var user_id uuid.UUID
+		if err := rows.Scan(&user_id); err != nil {
+			return nil, err
+		}
+		items = append(items, user_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getUserTokenVersion = `-- name: GetUserTokenVersion :one
 select token_version from users where deleted = false and id = $1
 `
