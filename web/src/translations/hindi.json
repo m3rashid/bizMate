@@ -255,6 +255,7 @@
   "Calendar Events": "कैलेंडर इवेंट",
   "Today": "आज",
   "Add Event": "इवेंट जोड़ें",
+  "Add event at {{time}}": "{{time}} पर इवेंट जोड़ें",
   "New event": "नया इवेंट",
   "Month": "महीना",
   "Week": "सप्ताह",

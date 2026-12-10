@@ -20,9 +20,9 @@ export function AuthRoot(props: AuthRootProps) {
 		<div className='flex h-full items-center justify-center bg-pageBg'>
 			<div className='relative flex w-full max-w-96 flex-col gap-4 rounded-lg bg-white px-6 pb-12 pt-[90px] shadow-lg'>
 				<BrandLogo className='absolute -top-6 left-6' />
-				<h2 className='absolute left-[132px] top-6 text-xl font-semibold'>
+				<h1 className='absolute left-[132px] top-6 text-xl font-semibold'>
 					{props.type === 'login' ? t('Login to continue') : t('Register to get started')}
-				</h2>
+				</h1>
 
 				<CredentialsAuthForm type={props.type} next={nextPath} twoFactorChallenge={props.twoFactorChallenge} />
 				<Link href='/auth/forgot-password' className='cursor-pointer text-center text-sm text-primary hover:text-danger'>
