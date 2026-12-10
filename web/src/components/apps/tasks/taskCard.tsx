@@ -1,11 +1,11 @@
 'use client';
 
 import { useDeleteTaskMutation } from '@/api/tasks/client';
-import { AlertDialog } from '@/components/lib/alertDialog';
-import { Button } from '@/components/lib/button';
-import { Tooltip } from '@/components/lib/tooltip';
+import { CardActions } from '@/components/lib/cardActions';
 import { Task } from '@/utils/types';
 import { useFormatDateTime } from '@/hooks/dateLocale';
+import PencilSquareIcon from '@heroicons/react/24/outline/PencilSquareIcon';
+import TrashIcon from '@heroicons/react/24/outline/TrashIcon';
 import { useTranslation } from 'react-i18next';
 import { TaskPriorityChip, TaskStatusChip } from './taskMeta';
 
@@ -26,6 +26,18 @@ export function TaskCard(
 
 	return (
 		<div className='relative h-min select-none rounded-lg p-2.5 shadow-lg ring-2 ring-gray-100 hover:ring-primary'>
+			<CardActions
+				actions={[
+					{ label: t('Edit task'), icon: <PencilSquareIcon className='h-8 w-8 p-1.5' />, onClick: props.onEdit },
+					{
+						label: t('Delete task'),
+						icon: <TrashIcon className='h-8 w-8 p-1.5' />,
+						danger: true,
+						onClick: () => deleteTask(props.id),
+						confirm: { title: t('Are you sure?'), description: t('Are you sure you want to delete this task?') },
+					},
+				]}
+			/>
 			<button type='button' onClick={props.onOpen} className='w-full text-left'>
 				<div className='flex flex-wrap items-center gap-1.5'>
 					{props.selectable ? (
@@ -59,23 +71,6 @@ export function TaskCard(
 					))}
 				</div>
 			</button>
-
-			<div className='mt-3 flex items-center justify-end gap-1'>
-				<Tooltip label={t('Edit task')} position='left'>
-					<Button size='small' variant='simple' onClick={props.onEdit}>
-						{t('Edit')}
-					</Button>
-				</Tooltip>
-				<AlertDialog
-					title={t('Are you sure?')}
-					description={t('Are you sure you want to delete this task?')}
-					confirmAction={() => deleteTask(props.id)}
-				>
-					<Button size='small' variant='danger'>
-						{t('Delete')}
-					</Button>
-				</AlertDialog>
-			</div>
 		</div>
 	);
 }

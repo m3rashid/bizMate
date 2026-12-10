@@ -2,10 +2,9 @@
 
 import { queryKeys } from '@/api/queryKeys';
 import { CardList } from '@/components/lib/cardList';
+import { CardActions } from '@/components/lib/cardActions';
 import { Chip } from '@/components/lib/chip';
 import { UnAuthorizedPage } from '@/components/lib/notFound';
-import { Tooltip } from '@/components/lib/tooltip';
-import { IconButton } from '@/components/lib/iconButton';
 import { usePermission } from '@/hooks/permission';
 import { PERMISSION_READ, permissionLevelNumberToStringMap } from '@/utils/constants';
 import { Role } from '@/utils/types';
@@ -17,6 +16,7 @@ function RoleCard({ workspaceId, ...role }: Role & { workspaceId: string; onEdit
 	const { t } = useTranslation();
 	return (
 		<div className='relative h-min select-none rounded-lg p-2.5 shadow-lg ring-2 ring-gray-100 hover:ring-primary'>
+			<CardActions actions={[{ label: t('Edit role'), icon: <PencilSquareIcon className='h-8 w-8 p-1.5' />, onClick: role.onEdit }]} />
 			<div>
 				<p className='font-semibold text-gray-800'>{role.display_name ?? role.name}</p>
 				<p className='text-sm text-gray-500'>{role.display_description ?? role.description}</p>
@@ -28,11 +28,6 @@ function RoleCard({ workspaceId, ...role }: Role & { workspaceId: string; onEdit
 						{t(perm.object_type)} : {t(permissionLevelNumberToStringMap[perm.level])}
 					</Chip>
 				))}
-			</div>
-			<div className='absolute right-1 top-1'>
-				<Tooltip label={t('Edit role')} position='left'>
-					<IconButton label={t('Edit role')} onClick={role.onEdit} icon={<PencilSquareIcon className='h-8 w-8 p-1.5' />} />
-				</Tooltip>
 			</div>
 		</div>
 	);

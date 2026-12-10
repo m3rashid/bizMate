@@ -3,8 +3,8 @@
 import { UserDetailDrawer } from './userDetailTabs';
 import { queryKeys } from '@/api/queryKeys';
 import { CardList } from '@/components/lib/cardList';
+import { CardActions } from '@/components/lib/cardActions';
 import { UnAuthorizedPage } from '@/components/lib/notFound';
-import { Tooltip } from '@/components/lib/tooltip';
 import { usePermission } from '@/hooks/permission';
 import { PERMISSION_READ } from '@/utils/constants';
 import { cn } from '@/utils/helpers';
@@ -32,18 +32,15 @@ function UserCard({ workspaceId, onShowDetail, ...user }: User & { workspaceId: 
 				{user.phone && user.phone.split(' ')[1] ? <p className='text-sm text-gray-500'>{user.phone}</p> : null}
 			</div>
 
-			<div className='absolute right-1 top-1'>
-				<Tooltip label={t('User details')} position='left'>
-					<button
-						type='button'
-						onClick={onShowDetail}
-						aria-label={t('View {{name}} details', { name: user.name })}
-						className='flex h-8 w-8 items-center justify-center rounded-md text-disabled hover:bg-primaryLight focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary'
-					>
-						<InformationCircleIcon aria-hidden='true' className='h-5 w-5' />
-					</button>
-				</Tooltip>
-			</div>
+			<CardActions
+				actions={[
+					{
+						label: t('View {{name}} details', { name: user.name }),
+						icon: <InformationCircleIcon className='h-8 w-8 p-1.5' />,
+						onClick: onShowDetail,
+					},
+				]}
+			/>
 		</div>
 	);
 }

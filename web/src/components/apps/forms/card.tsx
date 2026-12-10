@@ -2,8 +2,8 @@
 
 import { useDeleteFormMutation } from '@/api/forms/client';
 import { ShareFormModal } from '@/components/apps/forms/shareForm';
-import { AlertDialog } from '@/components/lib/alertDialog';
 import { Chip } from '@/components/lib/chip';
+import { CardActions } from '@/components/lib/cardActions';
 import { Tooltip } from '@/components/lib/tooltip';
 import { IconButton } from '@/components/lib/iconButton';
 import { cn } from '@/utils/helpers';
@@ -59,21 +59,18 @@ export function FormCard(props: Form & { onEdit: () => void; workspaceId: string
 			<div className='mb-2 text-xs text-disabled'>{`${t('Created')}: ${formatDateTime(props.created_at)}`}</div>
 			{props.description ? <div className='text-sm'>{props.description}</div> : null}
 
-			<div className='absolute right-1 top-1'>
-				<Tooltip label={t('Edit Form')} position='left'>
-					<IconButton label={t('Edit Form')} onClick={props.onEdit} icon={<PencilSquareIcon className='h-8 w-8 p-1.5' />} />
-				</Tooltip>
-
-				<Tooltip label={t('Delete Form')} position='left'>
-					<AlertDialog title={t('Are you sure?')} confirmAction={deleteForm} description={t('Are you sure you want to delete this form?')}>
-						<IconButton
-							label={t('Delete Form')}
-							className='hover:bg-dangerLight hover:text-danger'
-							icon={<TrashIcon className='h-8 w-8 p-1.5' />}
-						/>
-					</AlertDialog>
-				</Tooltip>
-			</div>
+			<CardActions
+				actions={[
+					{ label: t('Edit Form'), icon: <PencilSquareIcon className='h-8 w-8 p-1.5' />, onClick: props.onEdit },
+					{
+						label: t('Delete Form'),
+						icon: <TrashIcon className='h-8 w-8 p-1.5' />,
+						danger: true,
+						onClick: deleteForm,
+						confirm: { title: t('Are you sure?'), description: t('Are you sure you want to delete this form?') },
+					},
+				]}
+			/>
 
 			<div className='mt-4 flex w-full flex-wrap gap-2'>
 				<Tooltip label={t('Copy Form URL')} position='right'>
