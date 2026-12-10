@@ -6,14 +6,20 @@ import { FullSizeCalendar } from './fullCalendar';
 import { LeftCalendarSidebar } from './leftCalendarSidebar';
 import { CalendarProvider } from '@/hooks/calendar';
 import { CalendarParamsReturnType } from '@/hooks/calendarHelpers';
+import { useParams } from 'next/navigation';
 
 export type FullSizeCalendarProps = CalendarParamsReturnType & {};
 
-export function Calendar(params: CalendarParamsReturnType) {
+export function Calendar(params: CalendarParamsReturnType & { currentUserId: string }) {
+	const routeParams = useParams();
+	const viewedUserId = typeof routeParams.userId === 'string' ? routeParams.userId : '';
+	// a teammate's calendar is read-only: all you can do there is look
+	const readOnly = viewedUserId !== '' && viewedUserId !== params.currentUserId;
+
 	return (
 		<CalendarProvider>
-			<AddEditEvent />
-			<CalendarHeader />
+			<AddEditEvent readOnly={readOnly} />
+			<CalendarHeader readOnly={readOnly} />
 
 			<div className='flex h-full flex-col gap-4 sm:flex-row'>
 				<LeftCalendarSidebar />

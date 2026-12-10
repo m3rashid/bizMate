@@ -7,17 +7,24 @@ import { useCalendar } from '@/hooks/calendar';
 import { CalendarParams, getCalendarUrlQuery } from '@/hooks/calendarHelpers';
 import { ApiResponse, CalendarEvent } from '@/utils/types';
 import { useMutation, useQuery } from '@tanstack/react-query';
+import { useParams } from 'next/navigation';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
 
 export function useGetCalendarEventsQuery(workspaceId: string) {
 	const { calendar } = useCalendar();
-	const urlQuery = getCalendarUrlQuery({
-		view: calendar.view,
-		year: calendar.year,
-		month: calendar.month,
-		day: calendar.day,
-	} as CalendarParams);
+	const params = useParams();
+	// the [userId] route segment names whose calendar is open; the API answers
+	// public workspace events for anyone else and adds their private ones only
+	// when it is your own id
+	const requestedUserId = typeof params?.userId === 'string' ? params.userId : '';
+	const urlQuery =
+		getCalendarUrlQuery({
+			view: calendar.view,
+			year: calendar.year,
+			month: calendar.month,
+			day: calendar.day,
+		} as CalendarParams) + (requestedUserId ? `&user_id=${requestedUserId}` : '');
 
 	return useQuery({
 		queryKey: [queryKeys.calendarEvents, workspaceId, calendar.view, urlQuery],

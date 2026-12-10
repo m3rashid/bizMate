@@ -30,7 +30,7 @@ const repeatOptions: Option[] = [
 	{ label: 'Monthly', value: 'FREQ=MONTHLY' },
 ];
 
-export function AddEditEvent(props: CreateEditEventProps) {
+export function AddEditEvent(props: CreateEditEventProps & { readOnly?: boolean }) {
 	const { t } = useTranslation();
 	const { calendar, clearEditEvent, closeAddEditModal, getActiveDate } = useCalendar();
 	const params = useParams();
@@ -106,7 +106,7 @@ export function AddEditEvent(props: CreateEditEventProps) {
 				<PageLoader />
 			) : (
 				<form key={editSource ? `${editSource.id}-${editSource.recurrence_rule || 'one-off'}` : 'new-event'} className='flex flex-col gap-4' onSubmit={handleCreateEditEvent}>
-					<div className='flex flex-col gap-4 p-4'>
+					<fieldset disabled={props.readOnly} className='flex flex-col gap-4 p-4'>
 						<Input name='name' required type='text' defaultValue={editSource?.name} label={t('Event Name')} placeholder={t('Market fit discussion')} />
 						<TextAreaInput name='description' defaultValue={editSource?.description} placeholder={t('Analysis for product-market fit')} />
 
@@ -142,9 +142,9 @@ export function AddEditEvent(props: CreateEditEventProps) {
 							<DatePicker defaultValue={startTime} hour24Clock showTime required name='start_time' label={t('Start time')} className='flex-grow' onDateChange={setStartTime} />
 							<DatePicker defaultValue={endTime} showTime required name='end_time' label={t('End time')} className='flex-grow' onDateChange={setEndTime} />
 						</div>
-					</div>
+					</fieldset>
 
-					<ModalFooter className='border-t border-borderColor p-2' left={calendar.editEvent ? (
+					<ModalFooter className='border-t border-borderColor p-2' left={calendar.editEvent && !props.readOnly ? (
 							<AlertDialog title={t('Are you sure?')} description={t('This action cannot be undone.')} confirmAction={handleDelete}>
 								<Button variant='danger' size='small' type='button'>
 									{t('Delete')}
@@ -154,9 +154,11 @@ export function AddEditEvent(props: CreateEditEventProps) {
 						<Button variant='simple' size='small' type='button' onClick={clearEditEvent}>
 							{t('Cancel')}
 						</Button>
-						<Button variant='primary' size='small' type='submit'>
-							{t('Save')}
-						</Button>
+						{props.readOnly ? null : (
+							<Button variant='primary' size='small' type='submit'>
+								{t('Save')}
+							</Button>
+						)}
 					</ModalFooter>
 				</form>
 			)}

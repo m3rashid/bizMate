@@ -1,5 +1,6 @@
 'use client';
 
+import { useGetWorkspaceMembersQuery } from '@/api/workspaces/client';
 import { Button } from '@/components/lib/button';
 import { months } from '@/components/lib/datePicker';
 import { SingleSelectInput } from '@/components/lib/singleSelectInput';
@@ -9,11 +10,17 @@ import { toSentenceCase } from '@/utils/helpers';
 import ChevronLeftIcon from '@heroicons/react/24/outline/ChevronLeftIcon';
 import ChevronRightIcon from '@heroicons/react/24/outline/ChevronRightIcon';
 import { isToday } from 'date-fns';
+import { useParams, useRouter } from 'next/navigation';
 import { useTranslation } from 'react-i18next';
 
-export function CalendarHeader() {
+export function CalendarHeader(props: { readOnly?: boolean }) {
 	const { t } = useTranslation();
 	const { openAddEditModal, calendar, changeCalendarView, handleNext, handlePrevious, resetCalendar, getActiveDate } = useCalendar();
+	const params = useParams();
+	const router = useRouter();
+	const workspaceId = params.workspaceId as string;
+	const viewedUserId = typeof params.userId === 'string' ? params.userId : '';
+	const { data: members } = useGetWorkspaceMembersQuery(workspaceId);
 
 	return (
 		<div className='flex flex-col items-center justify-between gap-4 p-2 sm:flex-row sm:p-3'>
@@ -41,6 +48,14 @@ export function CalendarHeader() {
 				</div>
 
 				<SingleSelectInput
+					label={t('Calendar')}
+					value={viewedUserId}
+					buttonClassName='min-h-7 max-h-[34px]'
+					onChange={(value) => router.push(`/app/${workspaceId}/calendar/${value}`)}
+					options={(members?.data || []).map((member) => ({ label: member.name, value: member.id }))}
+				/>
+
+				<SingleSelectInput
 					label={t('View')}
 					value={calendar.view}
 					buttonClassName='min-h-7 max-h-[34px]'
@@ -48,9 +63,11 @@ export function CalendarHeader() {
 					options={calendarViewTypes.map((val) => ({ label: t(toSentenceCase(val)), value: val }))}
 				/>
 
-				<Button size='small' onClick={openAddEditModal}>
-					{t('New event')}
-				</Button>
+				{props.readOnly ? null : (
+					<Button size='small' onClick={openAddEditModal}>
+						{t('New event')}
+					</Button>
+				)}
 			</div>
 		</div>
 	);
