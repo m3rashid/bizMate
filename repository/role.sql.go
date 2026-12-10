@@ -144,6 +144,30 @@ func (q *Queries) GetRoleById(ctx context.Context, arg GetRoleByIdParams) (Role,
 	return i, err
 }
 
+const getRoleByName = `-- name: GetRoleByName :one
+select id, name, description, permissions, workspace_id, created_at, created_by_id from roles where workspace_id = $1 and name = $2
+`
+
+type GetRoleByNameParams struct {
+	WorkspaceID uuid.UUID `json:"workspace_id"`
+	Name        string    `json:"name"`
+}
+
+func (q *Queries) GetRoleByName(ctx context.Context, arg GetRoleByNameParams) (Role, error) {
+	row := q.db.QueryRow(ctx, getRoleByName, arg.WorkspaceID, arg.Name)
+	var i Role
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Description,
+		&i.Permissions,
+		&i.WorkspaceID,
+		&i.CreatedAt,
+		&i.CreatedByID,
+	)
+	return i, err
+}
+
 const getRoleUsers = `-- name: GetRoleUsers :many
 select role_id, user_id, workspace_id from roles_users_relation where role_id = $1 and workspace_id = $2
 `

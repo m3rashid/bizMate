@@ -44,6 +44,30 @@
             {
               "column": "form_responses.response",
               "go_type": { "type": "map[string]interface{}" }
+            },
+            {
+              "column": "workflows.trigger_config",
+              "go_type": { "type": "WorkflowTriggerConfig" }
+            },
+            {
+              "column": "workflows.conditions",
+              "go_type": { "type": "WorkflowConditionSet" }
+            },
+            {
+              "column": "workflows.actions",
+              "go_type": { "type": "WorkflowActionList" }
+            },
+            {
+              "column": "workflow_runs.trigger_payload",
+              "go_type": { "type": "WorkflowTriggerConfig" }
+            },
+            {
+              "column": "workflow_runs.actions_snapshot",
+              "go_type": { "type": "WorkflowActionList" }
+            },
+            {
+              "column": "workflow_runs.action_log",
+              "go_type": { "type": "WorkflowActionLogList" }
             }
           ]
         }

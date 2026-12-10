@@ -2,9 +2,9 @@ import english from './english.json';
 import hindi from './hindi.json';
 import { createTranslationInstance, resources } from './index';
 import { getCookieLanguage, getLocaleDirection, isSupportedLanguage } from './locale';
-import { apps, sideApp } from '@/components/home/appsList';
 import { features } from '@/app/(home)/components/featureList';
 import { changelogs } from '@/app/changelogs/components/data';
+import { apps, sideApp } from '@/components/home/appsList';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import * as ts from 'typescript';
@@ -13,6 +13,17 @@ import { describe, expect, it } from 'vitest';
 describe('translations', () => {
 	it('provides Hindi for every English resource key', () => {
 		expect(Object.keys(resources.hi.translation).sort()).toEqual(Object.keys(resources.en.translation).sort());
+	});
+
+	it('pluralizes the action count', () => {
+		const englishI18n = createTranslationInstance('en');
+		expect(englishI18n.t('{{count}} actions', { count: 1 })).toBe('1 action');
+		expect(englishI18n.t('{{count}} actions', { count: 0 })).toBe('0 actions');
+		expect(englishI18n.t('{{count}} actions', { count: 2 })).toBe('2 actions');
+
+		const hindiI18n = createTranslationInstance('hi');
+		expect(hindiI18n.t('{{count}} actions', { count: 1 })).toBe('1 क्रिया');
+		expect(hindiI18n.t('{{count}} actions', { count: 2 })).toBe('2 क्रियाएँ');
 	});
 
 	it('initializes the selected locale without silently falling back for missing keys', () => {
@@ -59,7 +70,11 @@ describe('frontend translation references', () => {
 	it('includes every static app, feature, and changelog message in both locales', () => {
 		const messages = [
 			...[...apps, sideApp].flatMap((app) => [app.name, app.description, ...app.routes.flatMap((route) => [route.name, route.description])]),
-			...features.flatMap((feature) => [feature.title, feature.description, ...feature.details.flatMap((detail) => [detail.title, detail.description])]),
+			...features.flatMap((feature) => [
+				feature.title,
+				feature.description,
+				...feature.details.flatMap((detail) => [detail.title, detail.description]),
+			]),
 			...changelogs.flatMap((change) => [change.tldr, ...change.changes]),
 		];
 		expect(messages.filter((message) => !(message in english))).toEqual([]);
@@ -84,7 +99,9 @@ describe('frontend translation references', () => {
 			const collect = (node: ts.Node) => {
 				if (
 					ts.isCallExpression(node) &&
-					(ts.isIdentifier(node.expression) ? node.expression.text === 't' : ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === 't') &&
+					(ts.isIdentifier(node.expression)
+						? node.expression.text === 't'
+						: ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === 't') &&
 					ts.isStringLiteral(node.arguments[0])
 				) {
 					keys.add(node.arguments[0].text);

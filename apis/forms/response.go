@@ -5,6 +5,8 @@ import (
 	"bizMate/i18n"
 	"bizMate/repository"
 	"bizMate/utils"
+	"bizMate/workflow"
+	"context"
 	"errors"
 	"strings"
 	"time"
@@ -157,6 +159,14 @@ func submitFormResponse(ctx *fiber.Ctx) error {
 			}
 			clearDraft(ctx, form, reqBody.DraftToken)
 			go invalidateFormAnalyticsCache(form.ID)
+			go workflow.Dispatch(context.Background(), form.WorkspaceID, workflow.TriggerFormResponse, repository.WorkflowTriggerConfig{
+				"event":        "updated",
+				"form_id":      form.ID.String(),
+				"form_title":   form.Title,
+				"response_id":  existing.ID.Hex(),
+				"response":     reqBody.Responses,
+				"workspace_id": form.WorkspaceID.String(),
+			}, "form_response_updated:"+existing.ID.Hex()+":"+answersHash)
 			return ctx.Status(fiber.StatusOK).JSON(
 				utils.SendResponse(existing.ID.Hex(), i18n.ToLocalString(ctx, "Response updated successfully")),
 			)
@@ -297,6 +307,15 @@ func submitFormResponse(ctx *fiber.Ctx) error {
 	// notify the owner in-app and queue the digest email; never blocks the save
 	responseID, _ := createResponseRes.InsertedID.(primitive.ObjectID)
 	notifications.NotifyFormResponse(ctx.Context(), queries, form, responseID.Hex())
+	go workflow.Dispatch(context.Background(), form.WorkspaceID, workflow.TriggerFormResponse, repository.WorkflowTriggerConfig{
+		"event":           "created",
+		"form_id":         form.ID.String(),
+		"form_title":      form.Title,
+		"response_id":     responseID.Hex(),
+		"response":        reqBody.Responses,
+		"workspace_id":    form.WorkspaceID.String(),
+		"submitted_by_id": userId.String(),
+	}, "form_response:"+responseID.Hex())
 
 	go utils.LogInfo(
 		create_form_response,

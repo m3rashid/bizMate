@@ -297,3 +297,125 @@ export type CalendarEventInvite = Required<CreatedBy> & {
 	status: 0 | 1 | 2; // 0:pending, 1:accepted, 2:rejected
 	created_at: Date;
 };
+
+export type WorkflowTriggerType = 'form_response' | 'task' | 'calendar_event' | 'user_joined' | 'invite_accepted' | 'schedule' | 'manual';
+
+export type WorkflowActionType =
+	| 'notify'
+	| 'create_task'
+	| 'create_event'
+	| 'assign_role'
+	| 'assign_permission'
+	| 'webhook'
+	| 'delay'
+	| 'branch'
+	| 'stop';
+
+export type WorkflowCondition = {
+	field: string;
+	operator: string;
+	value?: unknown;
+};
+
+export type WorkflowConditionGroup = {
+	match: 'all' | 'any';
+	conditions: WorkflowCondition[];
+};
+
+export type WorkflowConditionSet = {
+	match: 'all' | 'any';
+	groups: WorkflowConditionGroup[];
+};
+
+export type WorkflowAction = {
+	type: WorkflowActionType;
+	config: Record<string, unknown>;
+};
+
+export type Workflow = BaseModel &
+	CreatedBy &
+	WorkspaceScope &
+	UpdatedBy & {
+		name: string;
+		description: string;
+		enabled: boolean;
+		trigger_type: WorkflowTriggerType;
+		trigger_config: Record<string, unknown>;
+		conditions: WorkflowConditionSet;
+		actions: WorkflowAction[];
+		run_count: number;
+		last_run_at: string | null;
+		last_run_status: WorkflowRunStatus | null;
+		last_run_error: string | null;
+		updated_at: string;
+	};
+
+export type WorkflowActionLog = {
+	index: number;
+	type: WorkflowActionType;
+	status: 'success' | 'failed' | 'waiting';
+	input?: Record<string, unknown>;
+	output?: Record<string, unknown>;
+	error?: string;
+	started_at: string;
+	finished_at: string;
+};
+
+export type WorkflowRunStatus = 'queued' | 'running' | 'waiting' | 'success' | 'failed' | 'skipped';
+
+export type WorkflowRun = BaseModel & {
+	workflow_id: ID;
+	workflow_name?: string;
+	workspace_id: ID;
+	status: WorkflowRunStatus;
+	trigger_type: WorkflowTriggerType;
+	trigger_payload: Record<string, unknown>;
+	idempotency_key: string | null;
+	actions_snapshot: WorkflowAction[];
+	action_log: WorkflowActionLog[];
+	next_action_index: number;
+	conditions_matched: boolean | null;
+	depth: number;
+	retry_of: string | null;
+	error: string | null;
+	started_at: string | null;
+	resume_at: string | null;
+	finished_at: string | null;
+};
+
+export type WorkflowTemplate = {
+	id: string;
+	name: string;
+	description: string;
+	trigger_type: WorkflowTriggerType;
+	trigger_config: Record<string, unknown>;
+	conditions: WorkflowConditionSet;
+	actions: WorkflowAction[];
+};
+
+export type WorkflowMeta = {
+	triggers: WorkflowTriggerType[];
+	actions: WorkflowActionType[];
+	operators: string[];
+};
+
+export type WorkflowTestAction = {
+	type: WorkflowActionType;
+	status: string;
+	config?: Record<string, unknown>;
+	note?: string;
+};
+
+export type WorkflowTestConditionCheck = {
+	field: string;
+	operator: string;
+	expected?: unknown;
+	actual?: unknown;
+	exists: boolean;
+};
+
+export type WorkflowTestResult = {
+	conditions_matched: boolean;
+	failed_conditions?: WorkflowTestConditionCheck[];
+	actions: WorkflowTestAction[];
+};
