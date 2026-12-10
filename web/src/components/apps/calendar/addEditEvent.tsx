@@ -1,10 +1,12 @@
 'use client';
 
 import { useCreateCalendarEventMutation, useDeleteCalendarEventMutation, useGetCalendarEventByIdQuery, useUpdateCalendarEventMutation } from '@/api/calendar/clients';
+import { AlertDialog } from '@/components/lib/alertDialog';
 import { Button } from '@/components/lib/button';
 import { DatePicker } from '@/components/lib/datePicker';
 import { Input } from '@/components/lib/input';
 import { Modal } from '@/components/lib/modal';
+import { ModalFooter } from '@/components/lib/modalFooter';
 import { PageLoader } from '@/components/lib/loaders';
 import { SingleSelectInput } from '@/components/lib/singleSelectInput';
 import { TextAreaInput } from '@/components/lib/textAreaInput';
@@ -88,7 +90,7 @@ export function AddEditEvent(props: CreateEditEventProps) {
 		<Modal
 			setOpen={closeAddEditModal}
 			open={calendar.addEditModalOpen}
-			title={calendar.editEvent ? t('Update event: {{name}}', { name: calendar.editEvent.name }) : t('Create a new event')}
+			title={calendar.editEvent ? t('Update event: {{name}}', { name: calendar.editEvent.name }) : t('New event')}
 		>
 			{editingRecurring && !editSource ? (
 				<PageLoader />
@@ -116,23 +118,20 @@ export function AddEditEvent(props: CreateEditEventProps) {
 						</div>
 					</div>
 
-					<div className='flex items-center justify-between border-t border-borderColor p-2'>
-						{calendar.editEvent ? (
-							<Button variant='danger' size='small' type='button' onClick={handleDelete}>
-								{t('Delete')}
-							</Button>
-						) : (
-							<span />
-						)}
-						<div className='flex items-center gap-2'>
-							<Button variant='simple' size='small' type='button' onClick={clearEditEvent}>
-								{t('Cancel')}
-							</Button>
-							<Button variant='primary' size='small' type='submit'>
-								{t('Save')}
-							</Button>
-						</div>
-					</div>
+					<ModalFooter className='border-t border-borderColor p-2' left={calendar.editEvent ? (
+							<AlertDialog title={t('Are you sure?')} description={t('This action cannot be undone.')} confirmAction={handleDelete}>
+								<Button variant='danger' size='small' type='button'>
+									{t('Delete')}
+								</Button>
+							</AlertDialog>
+						) : undefined}>
+						<Button variant='simple' size='small' type='button' onClick={clearEditEvent}>
+							{t('Cancel')}
+						</Button>
+						<Button variant='primary' size='small' type='submit'>
+							{t('Save')}
+						</Button>
+					</ModalFooter>
 				</form>
 			)}
 		</Modal>

@@ -26,9 +26,9 @@ export default async function ChooseWorkspace(props: NextjsPageProps<{}, { invit
 	return (
 		<HydrationBoundary state={dehydrate(queryClient)}>
 			<PageContainer>
-				<h2 className='mb-8 text-2xl font-bold'>
+				<h1 className='mb-8 text-2xl font-bold'>
 					<TranslatedText text='Choose Workspace' />
-				</h2>
+				</h1>
 				<div className='flex flex-col justify-between gap-8 md:flex-row'>
 					<div className='flex flex-wrap items-center gap-4'>
 						<WorkspaceList />

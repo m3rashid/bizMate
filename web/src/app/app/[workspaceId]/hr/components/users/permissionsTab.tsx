@@ -2,6 +2,7 @@
 
 import { useAddBarePermissionToUserMutation, useGetUserBarePermissions, useRemovePermissionToUserMutation } from '@/api/permissions/client';
 import { Button } from '@/components/lib/button';
+import { EmptyState } from '@/components/lib/emptyState';
 import { Input } from '@/components/lib/input';
 import { PingLoader } from '@/components/lib/loaders';
 import { SimpleTable, SimpleTableColumn } from '@/components/lib/simpleTable';
@@ -123,11 +124,7 @@ export function UserBarePermissions(props: { userId: string; workspaceId: string
 			<SimpleTable<any>
 				columns={tableColumns}
 				data={data.data || []}
-				emptyState={
-					<div className='flex h-full items-center justify-center'>
-						<h3 className='my-10'>{t('No existing bare permissions found')}</h3>
-					</div>
-				}
+				emptyState={<EmptyState title={t('No existing bare permissions found')} className='h-full border-0' />}
 			/>
 		</>
 	);

@@ -8,12 +8,13 @@ import {
 } from '@/api/notifications';
 import { Popover, PopoverButton, PopoverPanel } from '@headlessui/react';
 import BellIcon from '@heroicons/react/24/outline/BellIcon';
-import { format } from 'date-fns';
+import { useFormatDateTime } from '@/hooks/dateLocale';
 import Link from 'next/link';
 import { useTranslation } from 'react-i18next';
 
 export function NotificationBell(props: { workspaceId: string }) {
 	const { t } = useTranslation();
+	const formatDateTime = useFormatDateTime();
 	const { data: unread } = useGetUnreadNotificationsCountQuery(props.workspaceId);
 	const { data: notifications } = useGetNotificationsQuery(props.workspaceId);
 	const markRead = useMarkNotificationReadMutation(props.workspaceId);
@@ -68,7 +69,7 @@ export function NotificationBell(props: { workspaceId: string }) {
 										<span className='min-w-0'>
 											<span className='block truncate font-medium'>{notification.title}</span>
 											<span className='block truncate text-xs text-disabled'>{notification.body}</span>
-											<span className='block text-xs text-disabled'>{format(new Date(notification.created_at), 'dd MMM, hh:mm aa')}</span>
+											<span className='block text-xs text-disabled'>{formatDateTime(notification.created_at, { year: false })}</span>
 										</span>
 									</span>
 								</Link>

@@ -41,8 +41,8 @@ function Component({ label, className, descriptionText, ...props }: TogglerProps
 
 				{label ? (
 					<Label as='span' className='ml-3 text-sm'>
-						{props.required ? <span className='text-red-500'>*</span> : null}
 						{label}
+						{props.required ? <span className='text-red-500'> *</span> : null}
 					</Label>
 				) : null}
 			</Field>

@@ -19,13 +19,14 @@ import { Input } from '@/components/lib/input';
 import { PageLoader } from '@/components/lib/loaders';
 import { Modal } from '@/components/lib/modal';
 import { SingleSelectInput } from '@/components/lib/singleSelectInput';
+import { PillButton, PillGroup } from '@/components/lib/tabs';
 import { TextAreaInput } from '@/components/lib/textAreaInput';
 import { FormElementType } from '@/components/apps/forms/renderer/types';
 import { usePermission } from '@/hooks/permission';
 import { cn } from '@/utils/helpers';
 import { PERMISSION_CREATE, PERMISSION_DELETE, PERMISSION_EXPORT, PERMISSION_UPDATE } from '@/utils/constants';
 import { Form } from '@/utils/types';
-import { format } from 'date-fns';
+import { useFormatDateTime } from '@/hooks/dateLocale';
 import dynamic from 'next/dynamic';
 import { FormEvent, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -96,6 +97,7 @@ export type FormResponseDetailProps = {
 
 export function FormResponseDetail(props: FormResponseDetailProps) {
 	const { t } = useTranslation();
+	const formatDateTime = useFormatDateTime();
 	const { hasPermission } = usePermission();
 	const { data, isPending } = useGetSingleFormResponseQuery(props.workspaceId, props.formId, props.responseId);
 	const { data: workspaceMembers } = useGetWorkspaceMembersQuery(props.workspaceId);
@@ -158,7 +160,7 @@ export function FormResponseDetail(props: FormResponseDetailProps) {
 								<dl className='grid grid-cols-1 gap-2 text-sm sm:grid-cols-2'>
 									<div>
 										<dt className='text-disabled'>{t('Submitted at')}</dt>
-										<dd>{format(new Date(response.created_at), 'dd MMM, yyyy - hh:mm aa')}</dd>
+										<dd>{formatDateTime(response.created_at)}</dd>
 									</div>
 									<div>
 										<dt className='text-disabled'>{t('Submitted by')}</dt>
@@ -176,23 +178,19 @@ export function FormResponseDetail(props: FormResponseDetailProps) {
 									) : null}
 								</dl>
 
-								<div className='mt-2 flex flex-wrap items-center gap-2'>
+								<PillGroup className='mt-2'>
 									{responseStatuses.map((item) => (
-										<button
+										<PillButton
 											key={item}
-											type='button'
-											aria-pressed={status === item}
+											active={status === item}
 											disabled={!canUpdate}
 											onClick={() => updateResponse.mutate({ status: item })}
-											className={cn(
-												'rounded-full px-3 py-1 text-sm font-medium capitalize disabled:cursor-not-allowed disabled:opacity-60',
-												status === item ? 'bg-primary text-white' : 'bg-gray-100 hover:bg-primaryLight'
-											)}
+											className='capitalize'
 										>
 											{t(item.charAt(0).toUpperCase() + item.slice(1))}
-										</button>
+										</PillButton>
 									))}
-								</div>
+								</PillGroup>
 
 								<SingleSelectInput
 									name='assignee'
@@ -250,13 +248,19 @@ export function FormResponseDetail(props: FormResponseDetailProps) {
 											<div className='min-w-0'>
 												<p className='whitespace-pre-wrap break-words text-sm'>{item.body}</p>
 												<p className='mt-1 text-xs text-disabled'>
-													{format(new Date(item.created_at), 'dd MMM, yyyy - hh:mm aa')} · {item.created_by_id}
+													{formatDateTime(item.created_at)} · {item.created_by_id}
 												</p>
 											</div>
 											{canUpdate ? (
-												<Button size='small' variant='simple' onClick={() => deleteNote.mutate(item.id)}>
-													{t('Delete')}
-												</Button>
+												<AlertDialog
+													title={t('Are you sure?')}
+													description={t('This action cannot be undone.')}
+													confirmAction={() => deleteNote.mutate(item.id)}
+												>
+													<Button size='small' variant='simple'>
+														{t('Delete')}
+													</Button>
+												</AlertDialog>
 											) : null}
 										</div>
 									))

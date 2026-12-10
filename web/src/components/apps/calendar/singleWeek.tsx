@@ -3,6 +3,7 @@
 import { useGetCalendarEventsQuery } from '@/api/calendar/clients';
 import { useCalendar } from '@/hooks/calendar';
 import { useDateLocale } from '@/hooks/dateLocale';
+import { useTranslation } from 'react-i18next';
 import { activateOnKey, cn } from '@/utils/helpers';
 import { addDays, eachDayOfInterval, format, isSameDay, startOfWeek } from 'date-fns';
 import { useParams } from 'next/navigation';
@@ -44,6 +45,7 @@ const getEventStyles = (event: CalendarEventBox) => {
 export function SingleWeekCalendar(props: SingleWeekCalendarProps) {
 	const { getActiveDate, changeCalendarDay, setCalendar, setEditEvent } = useCalendar();
 	const locale = useDateLocale();
+	const { t } = useTranslation();
 	const params = useParams();
 	const { data: eventsRes } = useGetCalendarEventsQuery(params.workspaceId as string);
 	const rawEvents = eventsRes?.data || [];
@@ -84,6 +86,7 @@ export function SingleWeekCalendar(props: SingleWeekCalendarProps) {
 						<div
 							role='button'
 							tabIndex={0}
+							aria-label={format(day, 'PPP', { locale })}
 							onKeyDown={activateOnKey(() => changeCalendarDay(day.getDate()))}
 							onClick={() => changeCalendarDay(day.getDate())}
 							className={cn(
@@ -113,6 +116,7 @@ export function SingleWeekCalendar(props: SingleWeekCalendarProps) {
 						key={hour}
 						role='button'
 						tabIndex={0}
+						aria-label={t('Add event at {{time}}', { time: `${hour}:00` })}
 						onKeyDown={activateOnKey(() => openAddEvent(hour, getActiveDate()))}
 						onClick={(e) => handleClick(e, hour)}
 						style={{ height: hourHeight }}

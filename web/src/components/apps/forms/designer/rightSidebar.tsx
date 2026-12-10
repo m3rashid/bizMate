@@ -2,6 +2,7 @@ import FormRenderer from '@/components/apps/forms/renderer';
 import { FormElementType, Props } from '@/components/apps/forms/renderer/types';
 import { flattenFormBody } from '@/components/apps/forms/designer/logic';
 import { Button } from '@/components/lib/button';
+import { ModalFooter } from '@/components/lib/modalFooter';
 import { useFormDesigner } from '@/hooks/formDesigner';
 import { camelCaseToSentenceCase, generateRandomString } from '@/utils/helpers';
 import { FormEvent, MouseEvent, useMemo, useRef } from 'react';
@@ -203,22 +204,27 @@ export function RightSidebar() {
 			<form ref={formRef} className='flex h-full flex-col' onSubmit={handleSave}>
 				<div className='flex items-center justify-between gap-2 border-b-2 border-b-gray-200 px-4 py-2.5'>
 					<h2 className='text-lg font-semibold'>{selectedNode ? t('Element settings') : t('Form Settings')}</h2>
-					<div className='flex items-center gap-2'>
-						{selectedNode ? (
-							<Button size='small' type='button' variant='simple' className='py-1' onClick={() => duplicateNode(selectedNode.id)}>
-								{t('Duplicate')}
-							</Button>
-						) : null}
-						<Button size='small' type='submit' className='py-1'>
-							{t('Save')}
+					{selectedNode ? (
+						<Button size='small' type='button' variant='simple' className='py-1' onClick={() => duplicateNode(selectedNode.id)}>
+							{t('Duplicate')}
 						</Button>
-						<Button size='small' variant='simple' onClick={handleReset} className='py-1'>
-							{t('Reset')}
-						</Button>
-					</div>
+					) : null}
 				</div>
 
 				<FormRenderer formBody={formBody} className='flex h-full max-h-[calc(100vh-100px)] flex-grow flex-col gap-4 overflow-y-auto p-4' />
+
+				<ModalFooter
+					className='border-t-2 border-t-gray-200 px-4 py-2.5'
+					left={
+						<Button size='small' type='button' variant='simple' onClick={handleReset} className='py-1'>
+							{t('Reset')}
+						</Button>
+					}
+				>
+					<Button size='small' type='submit' className='py-1'>
+						{t('Save')}
+					</Button>
+				</ModalFooter>
 			</form>
 		</div>
 	);

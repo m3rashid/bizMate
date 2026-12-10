@@ -6,7 +6,7 @@ test.describe('workspace chooser', () => {
 	test('@core lists the workspaces and switches into one', async ({ page, fixtures }) => {
 		await page.goto('/app');
 		await expect(page.getByRole('heading', { name: 'Choose Workspace' })).toBeVisible();
-		await expect(page.getByText('No pending invites')).toBeVisible();
+		await expect(page.getByText('No pending invitations')).toBeVisible();
 
 		// retried: a click can be lost while the freshly loaded page hydrates
 		await expect(async () => {
@@ -24,7 +24,7 @@ test.describe('workspace chooser', () => {
 		await page.goto('/app');
 		const dialog = page.getByRole('dialog');
 		await page.getByRole('button', { name: 'New workspace' }).click();
-		await expect(dialog.getByRole('heading', { name: 'Create new workspace' })).toBeVisible();
+		await expect(dialog.getByRole('heading', { name: 'New workspace' })).toBeVisible();
 
 		await dialog.getByLabel('Name').fill(name);
 		await dialog.getByLabel('Description').fill('created by the workspace spec');

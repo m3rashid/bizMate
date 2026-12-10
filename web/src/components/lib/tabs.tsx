@@ -3,7 +3,31 @@
 import { NotFound } from '@/components/lib/notFound';
 import { SingleSelectInput } from '@/components/lib/singleSelectInput';
 import { cn } from '@/utils/helpers';
-import { FC, ReactNode } from 'react';
+import { ButtonHTMLAttributes, FC, PropsWithChildren, ReactNode } from 'react';
+
+// one pill control for every filter/tab row, so styling and ARIA stay identical
+export function PillGroup(props: PropsWithChildren<{ className?: string; label?: string }>) {
+	return (
+		<div role='group' aria-label={props.label} className={cn('flex flex-wrap items-center gap-2', props.className)}>
+			{props.children}
+		</div>
+	);
+}
+
+export function PillButton({ active, className, type, ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { active?: boolean }) {
+	return (
+		<button
+			{...props}
+			type={type ?? 'button'}
+			aria-pressed={active}
+			className={cn(
+				'rounded-full px-3 py-1 text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-60',
+				active ? 'bg-primary text-white' : 'hover:bg-primaryLight hover:text-black',
+				className
+			)}
+		/>
+	);
+}
 
 export type Tab<T> = {
 	id: string;
@@ -41,22 +65,13 @@ export function Tabs<T = any>(props: TabProps<T>) {
 				/>
 			</div>
 
-			<div className={cn('mb-4 hidden w-full items-center gap-2 rounded-lg sm:flex', props.tabClassName)}>
+			<PillGroup className={cn('mb-4 hidden w-full sm:flex', props.tabClassName)}>
 				{props.tabs.map((tab) => (
-					<button
-						key={tab.id}
-						type='button'
-						aria-pressed={tab.id === props.selectedTab}
-						className={cn(
-							'cursor-pointer rounded-full px-3 py-1 text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
-							tab.id === props.selectedTab ? 'bg-primary text-white' : 'hover:bg-primaryLight hover:text-black'
-						)}
-						onClick={() => props.setSelectedTab(tab.id)}
-					>
+					<PillButton key={tab.id} active={tab.id === props.selectedTab} onClick={() => props.setSelectedTab(tab.id)}>
 						{tab.label ?? tab.id}
-					</button>
+					</PillButton>
 				))}
-			</div>
+			</PillGroup>
 
 			<div className='w-full'>{props.selectedTab ? currentTab ? <currentTab.Component {...currentTab.componentProps} /> : <NotFound /> : null}</div>
 		</div>

@@ -14,7 +14,7 @@ test.describe('registration', () => {
 		const email = `e2e-register-${suffix}@bizmate.test`;
 
 		await page.goto('/auth/register');
-		await expect(page.getByRole('heading', { name: 'Register to get Started' })).toBeVisible();
+		await expect(page.getByRole('heading', { name: 'Register to get started' })).toBeVisible();
 		await page.getByLabel(/^Name/).fill(`E2E Register ${suffix}`);
 		await page.getByLabel(/^Email/).fill(email);
 		await page.getByLabel(/^Password/).fill(fixtures.password);
@@ -83,7 +83,7 @@ test.describe('login', () => {
 
 		// the 401 error toast is cleared by the global 401 interceptor reload, so
 		// assert the durable outcome: still on login, no session cookie
-		await expect(page.getByRole('heading', { name: 'Login to Continue' })).toBeVisible();
+		await expect(page.getByRole('heading', { name: 'Login to continue' })).toBeVisible();
 		await expect.poll(async () => (await page.context().cookies()).some((cookie) => cookie.name === 'token')).toBe(false);
 	});
 });
@@ -108,7 +108,7 @@ test.describe('logout', () => {
 
 		await page.goto('/app');
 		await expect(page).toHaveURL(/\/auth\/login/);
-		await expect(page.getByRole('heading', { name: 'Login to Continue' })).toBeVisible();
+		await expect(page.getByRole('heading', { name: 'Login to continue' })).toBeVisible();
 	});
 });
 
@@ -155,7 +155,7 @@ test.describe('route protection', () => {
 		await page.goto(`/app/${fixtures.workspace.id}/forms?page=1`);
 
 		await expect(page).toHaveURL(/\/auth\/login\?next=/);
-		await expect(page.getByRole('heading', { name: 'Login to Continue' })).toBeVisible();
+		await expect(page.getByRole('heading', { name: 'Login to continue' })).toBeVisible();
 	});
 });
 

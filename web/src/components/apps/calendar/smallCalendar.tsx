@@ -6,10 +6,12 @@ import { activateOnKey, cn } from '@/utils/helpers';
 import ChevronLeftIcon from '@heroicons/react/24/outline/ChevronLeftIcon';
 import ChevronRightIcon from '@heroicons/react/24/outline/ChevronRightIcon';
 import { eachDayOfInterval, endOfMonth, endOfWeek, format, isSameDay, isSameMonth, isToday, startOfMonth, startOfWeek } from 'date-fns';
+import { useDateLocale } from '@/hooks/dateLocale';
 import { useTranslation } from 'react-i18next';
 
 export function SmallCalendar() {
 	const { t } = useTranslation();
+	const locale = useDateLocale();
 	const { calendar, getActiveDate, changeCalendarDay, previousMonth, nextMonth } = useCalendar();
 
 	function renderDates() {
@@ -25,6 +27,7 @@ export function SmallCalendar() {
 						key={day.toString()}
 						role='button'
 						tabIndex={0}
+						aria-label={format(day, 'PPP', { locale })}
 						onKeyDown={activateOnKey(() => changeCalendarDay(day.getDate()))}
 						onClick={() => changeCalendarDay(day.getDate())}
 						className={cn(

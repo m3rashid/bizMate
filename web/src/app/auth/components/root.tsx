@@ -20,9 +20,9 @@ export function AuthRoot(props: AuthRootProps) {
 		<div className='flex h-full items-center justify-center bg-pageBg'>
 			<div className='relative flex w-full max-w-96 flex-col gap-4 rounded-lg bg-white px-6 pb-12 pt-[90px] shadow-lg'>
 				<BrandLogo className='absolute -top-6 left-6' />
-				<h2 className='absolute left-[132px] top-6 text-xl font-semibold'>
-					{props.type === 'login' ? t('Login to Continue') : t('Register to get Started')}
-				</h2>
+				<h1 className='absolute left-[132px] top-6 text-xl font-semibold'>
+					{props.type === 'login' ? t('Login to continue') : t('Register to get started')}
+				</h1>
 
 				<CredentialsAuthForm type={props.type} next={nextPath} twoFactorChallenge={props.twoFactorChallenge} />
 				<Link href='/auth/forgot-password' className='cursor-pointer text-center text-sm text-primary hover:text-danger'>
@@ -37,7 +37,7 @@ export function AuthRoot(props: AuthRootProps) {
 					href={(props.type === 'login' ? '/auth/register' : '/auth/login') + next}
 					className='mb-1 cursor-pointer text-center text-sm text-primary hover:text-danger'
 				>
-					{props.type === 'login' ? t("Don't have an account? Register Instead") : t('Already have an account? Login Instead')}
+					{props.type === 'login' ? t("Don't have an account? Register instead") : t('Already have an account? Login instead')}
 				</Link>
 			</div>
 		</div>

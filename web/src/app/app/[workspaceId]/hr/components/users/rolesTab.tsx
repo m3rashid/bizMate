@@ -36,7 +36,7 @@ export function UserRoles(props: { userId: string; workspaceId: string }) {
 					<p className='text-sm text-gray-500'>{t('Roles grant workspace access, so create one to get started.')}</p>
 				</div>
 				{hasPermission('role', PERMISSION_CREATE) ? (
-					<Button onClick={() => router.push(`/app/${props.workspaceId}/hr/add-role`)}>{t('Create role')}</Button>
+					<Button onClick={() => router.push(`/app/${props.workspaceId}/hr/add-role`)}>{t('New role')}</Button>
 				) : null}
 			</div>
 		);

@@ -5,6 +5,7 @@ import { useCreateTaskMutation, useGetTaskLabels, useGetTaskMembers, useUpdateTa
 import { Button } from '@/components/lib/button';
 import { Input } from '@/components/lib/input';
 import { Modal } from '@/components/lib/modal';
+import { ModalFooter } from '@/components/lib/modalFooter';
 import { MultiSelectInput } from '@/components/lib/multiSelectInput';
 import { SingleSelectInput } from '@/components/lib/singleSelectInput';
 import { TextAreaInput } from '@/components/lib/textAreaInput';
@@ -41,6 +42,7 @@ export function TaskFormModal(props: {
 	workspaceId: string;
 	task?: TaskDetail | Task | null;
 	parentId?: string | null;
+	defaultProjectId?: string | null;
 	onSaved?: (task: TaskDetail) => void;
 }) {
 	const { t } = useTranslation();
@@ -60,11 +62,11 @@ export function TaskFormModal(props: {
 			status: task?.status || 'todo',
 			priority: String(task?.priority ?? 0),
 			dueDate: toLocalDateTime(task?.due_date),
-			projectId: task?.project_id || '',
+			projectId: task?.project_id || props.defaultProjectId || '',
 			assignees: (task?.assignees || []).map((assignee) => assignee.id),
 			labelIds: (task?.labels || []).map((label) => label.id),
 		});
-	}, [props.open, props.task]);
+	}, [props.open, props.task, props.defaultProjectId]);
 
 	const { mutate: createTask, isPending: creating } = useCreateTaskMutation(props.workspaceId, {
 		onSuccess: (task) => {
@@ -148,14 +150,14 @@ export function TaskFormModal(props: {
 					onChange={(value) => set('labelIds', value)}
 				/>
 
-				<div className='flex items-center justify-end gap-2 pt-2'>
+				<ModalFooter>
 					<Button type='button' variant='simple' size='small' onClick={() => props.setOpen(false)}>
 						{t('Cancel')}
 					</Button>
 					<Button type='submit' size='small' disabled={creating || updating}>
 						{props.task ? t('Update') : t('Create')}
 					</Button>
-				</div>
+				</ModalFooter>
 			</form>
 		</Modal>
 	);

@@ -67,7 +67,7 @@ export function VerifyEmailForm(props: { token?: string }) {
 		<div className='flex h-full items-center justify-center bg-pageBg'>
 			<div className='relative flex w-full max-w-96 flex-col gap-4 rounded-lg bg-white px-6 pb-12 pt-[90px] shadow-lg'>
 				<BrandLogo className='absolute -top-6 left-6' />
-				<h2 className='absolute left-[132px] top-6 text-xl font-semibold'>{t('Verify your email')}</h2>
+				<h1 className='absolute left-[132px] top-6 text-xl font-semibold'>{t('Verify your email')}</h1>
 
 				{state === 'verifying' ? (
 					<div className='flex items-center gap-2 text-sm text-gray-700'>

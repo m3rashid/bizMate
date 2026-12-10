@@ -23,7 +23,7 @@ test.describe('hr as a workspace admin', () => {
 
 	test('@core lists users and opens the detail tabs', async ({ page, fixtures }) => {
 		await page.goto(`/app/${fixtures.workspace.id}/hr?tab=users&page=1`);
-		await expect(page.getByRole('heading', { name: 'Users', exact: true })).toBeVisible();
+		await expect(page.getByRole('heading', { name: 'Members', exact: true })).toBeVisible();
 
 		const dialog = page.getByRole('dialog');
 		await expect(async () => {
@@ -31,9 +31,9 @@ test.describe('hr as a workspace admin', () => {
 				.getByRole('button', { name: /^View .* details$/ })
 				.first()
 				.click();
-			await expect(dialog.getByText('User Details').last()).toBeVisible({ timeout: 3_000 });
+			await expect(dialog.getByText('Member Details').last()).toBeVisible({ timeout: 3_000 });
 		}).toPass({ timeout: 30_000 });
-		await waitForSettled(dialog.getByText('User Details').last());
+		await waitForSettled(dialog.getByText('Member Details').last());
 
 		await expect(async () => {
 			await dialog.getByText('Roles', { exact: true }).last().click();
@@ -55,7 +55,7 @@ test.describe('hr as a workspace admin', () => {
 		try {
 			await page.goto(`/app/${fixtures.workspace.id}/hr?tab=roles&page=1`);
 			await expect(page.getByRole('heading', { name: 'Roles', exact: true })).toBeVisible();
-			await page.getByRole('button', { name: 'Create Roles' }).click();
+			await page.getByRole('button', { name: 'New role' }).click();
 			await expect(page.getByRole('heading', { name: 'Add Role' })).toBeVisible();
 
 			await page.getByLabel('Name').fill(roleName);
@@ -178,9 +178,9 @@ test.describe('hr as a workspace admin', () => {
 			if (!(await dialog.isVisible())) {
 				await page.getByRole('button', { name: newUser.name, exact: true }).click({ timeout: 3_000 });
 			}
-			await expect(dialog.getByText('User Details').last()).toBeVisible({ timeout: 5_000 });
+			await expect(dialog.getByText('Member Details').last()).toBeVisible({ timeout: 5_000 });
 		}).toPass({ timeout: 60_000 });
-		await waitForSettled(dialog.getByText('User Details').last());
+		await waitForSettled(dialog.getByText('Member Details').last());
 		await dialog.getByText('Bare Permissions').last().click();
 		await expect(dialog.getByText('Assign new permission')).toBeVisible();
 

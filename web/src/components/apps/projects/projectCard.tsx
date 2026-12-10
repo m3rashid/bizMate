@@ -1,15 +1,16 @@
 'use client';
 
 import { useDeleteProjectMutation } from '@/api/projects/client';
-import { AlertDialog } from '@/components/lib/alertDialog';
-import { Button } from '@/components/lib/button';
+import { CardActions } from '@/components/lib/cardActions';
 import { Chip } from '@/components/lib/chip';
 import { Project } from '@/utils/types';
-import { format } from 'date-fns';
+import { useFormatDateTime } from '@/hooks/dateLocale';
+import PencilSquareIcon from '@heroicons/react/24/outline/PencilSquareIcon';
+import TrashIcon from '@heroicons/react/24/outline/TrashIcon';
 import Link from 'next/link';
 import { useTranslation } from 'react-i18next';
 
-const statusVariants: Record<string, 'primary' | 'success' | 'disabled' | 'secondary'> = {
+export const projectStatusVariants: Record<string, 'primary' | 'success' | 'disabled' | 'secondary'> = {
 	active: 'primary',
 	paused: 'secondary',
 	completed: 'success',
@@ -18,15 +19,31 @@ const statusVariants: Record<string, 'primary' | 'success' | 'disabled' | 'secon
 
 export function ProjectCard(props: Project & { workspaceId: string; onEdit: () => void }) {
 	const { t } = useTranslation();
+	const formatDateTime = useFormatDateTime();
 	const { mutate: deleteProject } = useDeleteProjectMutation(props.workspaceId);
 
 	return (
 		<div className='relative h-min select-none rounded-lg p-2.5 shadow-lg ring-2 ring-gray-100 hover:ring-primary'>
+			<CardActions
+				actions={[
+					{ label: t('Edit project'), icon: <PencilSquareIcon className='h-8 w-8 p-1.5' />, onClick: props.onEdit },
+					{
+						label: t('Delete project'),
+						icon: <TrashIcon className='h-8 w-8 p-1.5' />,
+						danger: true,
+						onClick: () => deleteProject(props.id),
+						confirm: {
+							title: t('Are you sure?'),
+							description: t('Are you sure you want to delete this project? Tasks in it are kept without a project.'),
+						},
+					},
+				]}
+			/>
 			<div className='flex flex-wrap items-center gap-2'>
-				<Link href={`/app/${props.workspaceId}/tasks?project=${props.id}`} className='font-semibold underline'>
+				<Link href={`/app/${props.workspaceId}/projects/${props.id}`} className='font-semibold underline'>
 					{props.name}
 				</Link>
-				<Chip size='small' variant={statusVariants[props.status] || 'primary'}>
+				<Chip size='small' variant={projectStatusVariants[props.status] || 'primary'}>
 					{t(props.status)}
 				</Chip>
 			</div>
@@ -44,23 +61,8 @@ export function ProjectCard(props: Project & { workspaceId: string; onEdit: () =
 			</div>
 
 			{props.target_date ? (
-				<div className='mt-2 text-xs text-disabled'>{`${t('Target date')}: ${format(new Date(props.target_date), 'dd MMM yyyy, hh:mm aa')}`}</div>
+				<div className='mt-2 text-xs text-disabled'>{`${t('Target date')}: ${formatDateTime(props.target_date)}`}</div>
 			) : null}
-
-			<div className='mt-3 flex items-center justify-end gap-1'>
-				<Button size='small' variant='simple' onClick={props.onEdit}>
-					{t('Edit')}
-				</Button>
-				<AlertDialog
-					title={t('Are you sure?')}
-					description={t('Are you sure you want to delete this project? Tasks in it are kept without a project.')}
-					confirmAction={() => deleteProject(props.id)}
-				>
-					<Button size='small' variant='danger'>
-						{t('Delete')}
-					</Button>
-				</AlertDialog>
-			</div>
 		</div>
 	);
 }

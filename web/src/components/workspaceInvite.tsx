@@ -105,7 +105,7 @@ export function WorkspaceInvites(props: { currentUserId: string; inviteToken?: s
 		return (
 			<div className='w-full flex-grow cursor-not-allowed rounded-lg border-2 border-dashed border-gray-300 p-12 text-center sm:min-w-80 md:max-w-lg'>
 				<UserPlusIcon className='mx-auto h-8 w-8 text-gray-400' />
-				<span className='mt-2 block text-sm font-semibold text-gray-900'>{t('No pending invites')}</span>
+				<span className='mt-2 block text-sm font-semibold text-gray-900'>{t('No pending invitations')}</span>
 			</div>
 		);
 	}
@@ -113,7 +113,7 @@ export function WorkspaceInvites(props: { currentUserId: string; inviteToken?: s
 	return (
 		<div className='min-w-72 flex-grow md:max-w-lg'>
 			<div className='flex items-center justify-between'>
-				<h2 className='mb-4 font-semibold'>{t('Your invites')}</h2>
+				<h2 className='mb-4 font-semibold'>{t('Your invitations')}</h2>
 				<Tooltip label={t('Users')} />
 			</div>
 
@@ -152,14 +152,14 @@ export function SendWorkspaceInvite() {
 	if (!params.workspaceId) return null;
 	return (
 		<div className='w-full flex-grow md:max-w-md'>
-			<h2 className='my-4 font-semibold'>{t('Invite user to your workspace')}</h2>
-			<p className='mb-4 text-sm text-gray-500'>{t('Invitees join with the Member role (read access). You can change their role later in HR.')}</p>
+			<h2 className='my-4 font-semibold'>{t('Invite a member to your workspace')}</h2>
+			<p className='mb-4 text-sm text-gray-500'>{t('New members join with the Member role (read access). You can change their role later in HR.')}</p>
 			<form className='flex flex-col items-end justify-center gap-4 sm:max-w-xl lg:flex-row' onSubmit={onSubmit} ref={formRef}>
-				<Input name='email' type='email' label={t('Invitee Email')} placeholder='rashid@bizmate.com' required className='w-full flex-grow' />
+				<Input name='email' type='email' label={t('Member email')} placeholder='rashid@bizmate.com' required className='w-full flex-grow' />
 				<Button
 					type='submit'
 					className='h-[35px] w-44'
-					label={t('Send Invite')}
+					label={t('Send invitation')}
 					disabled={isPending}
 					{...(isPending ? { RightIcon: <PingLoader /> } : {})}
 				/>

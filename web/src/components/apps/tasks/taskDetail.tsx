@@ -2,6 +2,7 @@
 
 import { getQueryClient } from '@/api/provider';
 import { queryKeys } from '@/api/queryKeys';
+import { useGetProject } from '@/api/projects/client';
 import {
 	downloadTaskAttachment,
 	useAddChecklistItemMutation,
@@ -18,20 +19,16 @@ import { AlertDialog } from '@/components/lib/alertDialog';
 import { Button } from '@/components/lib/button';
 import { Drawer } from '@/components/lib/drawer';
 import { Input } from '@/components/lib/input';
+import { PageLoader } from '@/components/lib/loaders';
 import { TextAreaInput } from '@/components/lib/textAreaInput';
 import { cn } from '@/utils/helpers';
 import { TaskDetail } from '@/utils/types';
-import { format } from 'date-fns';
+import { useFormatDateTime } from '@/hooks/dateLocale';
+import Link from 'next/link';
 import { FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { TaskPriorityChip, TaskStatusChip } from './taskMeta';
-
-function formatDueDate(value: string): string {
-	const date = new Date(value);
-	if (Number.isNaN(date.getTime())) return value;
-	return format(date, 'dd MMM yyyy, hh:mm aa');
-}
 
 export function TaskDetailDrawer(props: {
 	workspaceId: string;
@@ -41,8 +38,10 @@ export function TaskDetailDrawer(props: {
 	onCreateSubtask: (parentId: string) => void;
 }) {
 	const { t } = useTranslation();
+	const formatDateTime = useFormatDateTime();
 	const { data, isPending } = useGetTask(props.workspaceId, props.taskId);
 	const task = data?.data;
+	const { data: project } = useGetProject(props.workspaceId, task?.project_id);
 	const [comment, setComment] = useState('');
 	const [checklistText, setChecklistText] = useState('');
 	const [uploading, setUploading] = useState(false);
@@ -86,13 +85,18 @@ export function TaskDetailDrawer(props: {
 	return (
 		<Drawer open={!!props.taskId} setOpen={(open) => !open && props.setTaskId(null)} from='right' title={task?.title || t('Task')} className='max-w-2xl'>
 			{isPending || !task ? (
-				<div className='p-6 text-sm text-disabled'>{t('Loading')}...</div>
+				<PageLoader />
 			) : (
 				<div className='flex flex-col gap-6 p-4 pb-16'>
 					<div className='flex flex-wrap items-center gap-2'>
 						<TaskStatusChip status={task.status} />
 						<TaskPriorityChip priority={task.priority} />
-						{task.due_date ? <span className='text-xs text-disabled'>{formatDueDate(task.due_date)}</span> : null}
+						{task.project_id ? (
+							<Link href={`/app/${props.workspaceId}/projects/${task.project_id}`} className='rounded-md bg-pageBg px-2 py-0.5 text-xs hover:text-primary'>
+								{project?.data?.name || t('Project')}
+							</Link>
+						) : null}
+						{task.due_date ? <span className='text-xs text-disabled'>{formatDateTime(task.due_date)}</span> : null}
 						<div className='ml-auto flex items-center gap-2'>
 							<Button size='small' variant='simple' onClick={() => props.onEdit(task)}>
 								{t('Edit')}
@@ -151,14 +155,19 @@ export function TaskDetailDrawer(props: {
 										onChange={() => updateChecklistItem({ id: item.id, text: item.text, done: !item.done, position: item.position })}
 									/>
 									<span className={cn('flex-1 text-sm', item.done ? 'text-disabled line-through' : '')}>{item.text}</span>
-									<button
-										type='button'
-										aria-label={`${t('Delete')} ${item.text}`}
-										className='rounded-md px-2 text-disabled hover:bg-dangerLight hover:text-danger'
-										onClick={() => deleteChecklistItem(item.id)}
+									<AlertDialog
+										title={t('Are you sure?')}
+										description={t('This action cannot be undone.')}
+										confirmAction={() => deleteChecklistItem(item.id)}
 									>
-										&times;
-									</button>
+										<button
+											type='button'
+											aria-label={`${t('Delete')} ${item.text}`}
+											className='rounded-md px-2 text-disabled hover:bg-dangerLight hover:text-danger'
+										>
+											&times;
+										</button>
+									</AlertDialog>
 								</div>
 							))}
 						</div>
@@ -201,10 +210,16 @@ export function TaskDetailDrawer(props: {
 									<div className='flex items-center justify-between'>
 										<div className='text-xs font-semibold'>{item.user_name}</div>
 										<div className='flex items-center gap-2 text-xs text-disabled'>
-											{format(new Date(item.created_at), 'dd MMM yyyy, hh:mm aa')}
-											<button type='button' aria-label={t('Delete comment')} onClick={() => deleteComment(item.id)} className='hover:text-danger'>
-												&times;
-											</button>
+											{formatDateTime(item.created_at)}
+											<AlertDialog
+												title={t('Are you sure?')}
+												description={t('This action cannot be undone.')}
+												confirmAction={() => deleteComment(item.id)}
+											>
+												<button type='button' aria-label={t('Delete comment')} className='hover:text-danger'>
+													&times;
+												</button>
+											</AlertDialog>
 										</div>
 									</div>
 									<p className='mt-1 whitespace-pre-wrap text-sm'>{item.body}</p>
@@ -231,14 +246,19 @@ export function TaskDetailDrawer(props: {
 									>
 										{attachment.name}
 									</button>
-									<button
-										type='button'
-										aria-label={`${t('Delete')} ${attachment.name}`}
-										className='rounded-md px-2 text-disabled hover:bg-dangerLight hover:text-danger'
-										onClick={() => deleteAttachment(attachment.id)}
+									<AlertDialog
+										title={t('Are you sure?')}
+										description={t('This action cannot be undone.')}
+										confirmAction={() => deleteAttachment(attachment.id)}
 									>
-										&times;
-									</button>
+										<button
+											type='button'
+											aria-label={`${t('Delete')} ${attachment.name}`}
+											className='rounded-md px-2 text-disabled hover:bg-dangerLight hover:text-danger'
+										>
+											&times;
+										</button>
+									</AlertDialog>
 								</div>
 							))}
 						</div>

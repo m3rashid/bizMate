@@ -4,6 +4,7 @@ import { useGetCalendarEventsQuery } from '@/api/calendar/clients';
 import { useGetTasks } from '@/api/tasks/client';
 import { useCalendar } from '@/hooks/calendar';
 import { useDateLocale } from '@/hooks/dateLocale';
+import { useTranslation } from 'react-i18next';
 import { activateOnKey } from '@/utils/helpers';
 import { endOfDay, format, isSameDay, startOfDay } from 'date-fns';
 import { MouseEvent } from 'react';
@@ -18,6 +19,7 @@ const maxBoxHeight = 24 * hourHeight;
 export function SingleDayCalendar(props: SingleDayCalendarProps) {
 	const { getActiveDate, setCalendar, setEditEvent } = useCalendar();
 	const locale = useDateLocale();
+	const { t } = useTranslation();
 	const params = useParams();
 	const { data: eventsRes } = useGetCalendarEventsQuery(params.workspaceId as string);
 	const rawEvents = eventsRes?.data || [];
@@ -76,6 +78,7 @@ export function SingleDayCalendar(props: SingleDayCalendarProps) {
 						key={hour}
 						role='button'
 						tabIndex={0}
+						aria-label={t('Add event at {{time}}', { time: `${hour}:00` })}
 						onKeyDown={activateOnKey(() => openAddEvent(hour))}
 						onClick={(e) => handleClick(e, hour)}
 						style={{ height: hourHeight }}

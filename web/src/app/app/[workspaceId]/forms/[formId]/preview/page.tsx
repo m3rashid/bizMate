@@ -1,16 +1,14 @@
 import { getSessionCookie } from '@/actions/auth';
 import { getQueryClientForServer } from '@/api/config';
 import { getSingleFormById, perfetchSingleFormById } from '@/api/forms/server';
+import { FormNav } from '@/components/apps/forms/formNav';
 import { PreviewForm } from '@/components/apps/forms/designer/previewForm';
-import { Button } from '@/components/lib/button';
 import { PageNotFound } from '@/components/lib/notFound';
 import { PageContainer } from '@/components/pageContainer';
-import { TranslatedText } from '@/translations/translatedText';
 import { createDefaultMeta, isUuid } from '@/utils/helpers';
 import { NextjsPageProps } from '@/utils/types';
 import { dehydrate, HydrationBoundary } from '@tanstack/react-query';
 import { Metadata } from 'next';
-import Link from 'next/link';
 
 export default async function FormPreview(props: NextjsPageProps<{ workspaceId: string; formId: string }>) {
 	const params = await props.params;
@@ -23,16 +21,7 @@ export default async function FormPreview(props: NextjsPageProps<{ workspaceId: 
 	return (
 		<HydrationBoundary state={dehydrate(queryClient)}>
 			<PageContainer workspaceId={params.workspaceId} bodyClassName='flex flex-col items-center gap-4'>
-				<div className='flex w-full min-w-80 max-w-[650px] justify-between'>
-					<Link href={`/app/${params.workspaceId}/forms`}>
-						<Button size='small' variant='simple'>
-							<TranslatedText text='Back to Forms' />
-						</Button>
-					</Link>
-					<Link href={`/app/${params.workspaceId}/forms/${params.formId}/designer`}>
-						<Button size='small'><TranslatedText text='Go to Designer' /></Button>
-					</Link>
-				</div>
+				<FormNav workspaceId={params.workspaceId} formId={params.formId} active='preview' className='min-w-80 max-w-[650px]' />
 
 				<PreviewForm formId={params.formId} workspaceId={params.workspaceId} />
 			</PageContainer>

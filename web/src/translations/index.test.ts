@@ -37,13 +37,13 @@ describe('translations', () => {
 		expect(hindi['Login to Continue']).not.toBe(english['Login to Continue']);
 		expect(hindi['Form title']).not.toBe(english['Form title']);
 		expect(hindi['Choose Workspace']).not.toBe(english['Choose Workspace']);
-		expect(hindi['No pending invites']).not.toBe(english['No pending invites']);
+		expect(hindi['No pending invitations']).not.toBe(english['No pending invitations']);
 		expect(hindi['Show password']).toBe('पासवर्ड दिखाएं');
 		expect(hindi['Hide password']).toBe('पासवर्ड छिपाएं');
 		expect(hindi['Brand Logo']).toBe('ब्रांड लोगो');
 		expect(hindi['Please enter your full name here']).not.toBe(english['Please enter your full name here']);
 		expect(hindi['Bare Permissions']).not.toBe(english['Bare Permissions']);
-		expect(hindi['User Details']).not.toBe(english['User Details']);
+		expect(hindi['Member Details']).not.toBe(english['Member Details']);
 		expect(hindi['Confirm']).not.toBe(english['Confirm']);
 		expect(hindi['Id']).toBe('आईडी');
 		expect(hindi['Provider']).toBe('प्रदाता');

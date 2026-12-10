@@ -2,8 +2,9 @@
 
 import { ActivityFilters, activityQueryString, useGetWorkspaceActivityQuery } from '@/api/activity';
 import { baseUrl } from '@/api/config';
-import { Button } from '@/components/lib/button';
+import { buttonSizes, buttonVariants } from '@/components/lib/button';
 import { Chip } from '@/components/lib/chip';
+import { EmptyState } from '@/components/lib/emptyState';
 import { Input } from '@/components/lib/input';
 import { PingLoader } from '@/components/lib/loaders';
 import { UnAuthorizedPage } from '@/components/lib/notFound';
@@ -12,11 +13,13 @@ import { SingleSelectInput } from '@/components/lib/singleSelectInput';
 import { useSearchParamsState } from '@/hooks/helpers';
 import { usePermission } from '@/hooks/permission';
 import { activityDetail, activityTarget, humanizeActivityCode } from '@/utils/activity';
+import { cn } from '@/utils/helpers';
 import { PERMISSION_READ, permissionObjectTypes } from '@/utils/constants';
 import { Activity } from '@/utils/types';
-import { format } from 'date-fns';
+import { useFormatDateTime } from '@/hooks/dateLocale';
+import TableCellsIcon from '@heroicons/react/24/outline/TableCellsIcon';
 import { Link } from 'next-view-transitions';
-import { FormEvent, Fragment, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 const levelStyles = ['bg-cyan-500', 'bg-orange-500', 'bg-red-500'];
@@ -24,26 +27,30 @@ const levelNames = ['Info', 'Warning', 'Error'];
 
 export function ActivityTab(props: { workspaceId: string }) {
 	const { t } = useTranslation();
+	const formatDateTime = useFormatDateTime();
 	const { hasPermission } = usePermission();
 	const [filters, setFilters] = useState<ActivityFilters>({});
+	const [userEmail, setUserEmail] = useState('');
 	const [expandedActivity, setExpandedActivity] = useState<string | null>(null);
 	const [pageParam, setPageParam] = useSearchParamsState('page', '1');
 	const page = Math.max(parseInt(pageParam) || 1, 1);
 	const setPage = (next: number) => setPageParam(String(Math.max(next, 1)));
 	const { data, isPending, isFetching } = useGetWorkspaceActivityQuery(props.workspaceId, page, 15, filters);
 
+	// typing must not fire a request per keystroke
+	useEffect(() => {
+		const timer = setTimeout(() => {
+			setFilters((prev) => ({ ...prev, userEmail: userEmail || undefined }));
+			setPage(1);
+		}, 300);
+		return () => clearTimeout(timer);
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [userEmail]);
+
 	if (!hasPermission('activity', PERMISSION_READ)) return <UnAuthorizedPage />;
 
-	function applyFilters(e: FormEvent<HTMLFormElement>) {
-		e.preventDefault();
-		const formData = Object.fromEntries(new FormData(e.currentTarget).entries()) as Record<string, string>;
-		setFilters({
-			userEmail: formData.userEmail,
-			objectType: formData.objectType,
-			logLevel: formData.logLevel,
-			from: formData.from,
-			to: formData.to,
-		});
+	function updateFilters(next: ActivityFilters) {
+		setFilters((prev) => ({ ...prev, ...next }));
 		setPage(1);
 	}
 
@@ -58,43 +65,48 @@ export function ActivityTab(props: { workspaceId: string }) {
 				</div>
 				<a
 					href={`${baseUrl}/${props.workspaceId}/activity/export?${activityQueryString(filters)}`}
-					className='inline-flex items-center justify-center rounded-md bg-success px-3 py-1.5 text-sm font-semibold text-white shadow-sm hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-success'
+					className={cn(
+						buttonVariants.sucess,
+						buttonSizes.small,
+						'inline-flex items-center justify-center gap-x-2 rounded-md font-semibold text-white shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-success'
+					)}
 				>
+					<TableCellsIcon className='h-5 w-5' />
 					{t('Export')}
 				</a>
 			</div>
 
-			<form onSubmit={applyFilters} className='grid grid-cols-1 items-end gap-3 rounded-lg p-3 ring-2 ring-gray-100 sm:grid-cols-2 lg:grid-cols-6'>
-				<Input name='userEmail' label={t('User email')} placeholder='user@example.com' />
+			<div className='grid grid-cols-1 items-end gap-3 rounded-lg p-3 ring-2 ring-gray-100 sm:grid-cols-2 lg:grid-cols-5'>
+				<Input name='userEmail' label={t('User email')} placeholder='user@example.com' value={userEmail} onChange={(e) => setUserEmail(e.target.value)} />
 				<SingleSelectInput
 					name='objectType'
 					label={t('Object type')}
-					options={[{ label: t('All object types'), value: '' }, ...permissionObjectTypes.map((value) => ({ label: t(value), value }))]}
+					value={filters.objectType || ''}
+					onChange={(value) => updateFilters({ objectType: value || undefined })}
+					options={[{ label: t('All'), value: '' }, ...permissionObjectTypes.map((value) => ({ label: t(value), value }))]}
 				/>
 				<SingleSelectInput
 					name='logLevel'
 					label={t('Level')}
+					value={filters.logLevel || ''}
+					onChange={(value) => updateFilters({ logLevel: value || undefined })}
 					options={[
-						{ label: t('All levels'), value: '' },
+						{ label: t('All'), value: '' },
 						{ label: t('Info'), value: '0' },
 						{ label: t('Warning'), value: '1' },
 						{ label: t('Error'), value: '2' },
 					]}
 				/>
-				<Input name='from' type='date' label={t('From')} />
-				<Input name='to' type='date' label={t('To')} />
-				<Button type='submit' size='small' className='justify-self-start' label={t('Apply filters')} />
-			</form>
+				<Input name='from' type='date' label={t('From')} value={filters.from || ''} onChange={(e) => updateFilters({ from: e.target.value || undefined })} />
+				<Input name='to' type='date' label={t('To')} value={filters.to || ''} onChange={(e) => updateFilters({ to: e.target.value || undefined })} />
+			</div>
 
 			{isPending || isFetching ? (
 				<div className='flex h-72 items-center justify-center'>
 					<PingLoader className='h-12 w-12 border-8' />
 				</div>
 			) : !pagination || pagination.docs.length === 0 ? (
-				<div className='flex h-72 flex-col items-center justify-center gap-4 rounded-md border-2 border-gray-200'>
-					<h3 className='text-lg font-semibold text-gray-800'>{t('No activity found')}</h3>
-					<p className='text-sm text-gray-500'>{t('Try clearing the filters')}</p>
-				</div>
+				<EmptyState title={t('No activity found')} description={t('Try clearing the filters')} />
 			) : (
 				<div className='overflow-x-auto'>
 					<table className='w-full'>
@@ -121,7 +133,7 @@ export function ActivityTab(props: { workspaceId: string }) {
 													{t(levelNames[activity.logLevel] ?? 'Info')}
 												</Chip>
 											</td>
-											<td className='whitespace-nowrap px-3 py-2 text-sm'>{format(new Date(activity.time), 'dd MMM, yyyy - hh:mm aa')}</td>
+											<td className='whitespace-nowrap px-3 py-2 text-sm'>{formatDateTime(activity.time)}</td>
 											<td className='whitespace-nowrap px-3 py-2 text-sm'>{activity.userEmail || '-'}</td>
 											<td className='px-3 py-2 text-sm'>
 												<div className='font-medium'>{t(humanizeActivityCode(activity.code))}</div>

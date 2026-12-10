@@ -53,7 +53,7 @@ export function DataListHeader(props: DataListHeaderProps) {
 						size='small'
 						LeftIcon={<PlusIcon className='h-5 w-5' />}
 						onClick={() => router.push(props.addButtonLink || '/not-found')}
-						label={`${t('Create')} ${props.title || t(props.defaultEmptyStateName || '')}`}
+						label={props.addButtonProps?.label ?? `${t('Create')} ${props.title || t(props.defaultEmptyStateName || '')}`}
 						{...props.addButtonProps}
 					/>
 				) : null}

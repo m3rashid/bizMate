@@ -11,16 +11,19 @@ import {
 } from '@/api/notifications';
 import { Button } from '@/components/lib/button';
 import { Card } from '@/components/lib/card';
+import { EmptyState } from '@/components/lib/emptyState';
 import { PageLoader } from '@/components/lib/loaders';
 import { Pagination } from '@/components/lib/pagination';
+import { PillButton, PillGroup } from '@/components/lib/tabs';
 import { cn } from '@/utils/helpers';
-import { format } from 'date-fns';
+import { useFormatDateTime } from '@/hooks/dateLocale';
 import Link from 'next/link';
 import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 
 export function NotificationsCenter(props: { workspaceId: string }) {
 	const { t } = useTranslation();
+	const formatDateTime = useFormatDateTime();
 	const [page, setPage] = useState(1);
 	const [category, setCategory] = useState('');
 
@@ -56,30 +59,25 @@ export function NotificationsCenter(props: { workspaceId: string }) {
 				</Button>
 			</div>
 
-			<div className='flex items-center gap-2'>
+			<PillGroup>
 				{[{ value: '', label: 'All' }, ...notificationCategories].map((option) => (
-					<button
+					<PillButton
 						key={option.value}
-						type='button'
-						aria-pressed={category === option.value}
+						active={category === option.value}
 						onClick={() => {
 							setCategory(option.value);
 							setPage(1);
 						}}
-						className={cn(
-							'rounded-full px-3 py-1 text-sm font-medium',
-							category === option.value ? 'bg-primary text-white' : 'hover:bg-primaryLight'
-						)}
 					>
 						{t(option.label)}
-					</button>
+					</PillButton>
 				))}
-			</div>
+			</PillGroup>
 
 			{isPending ? (
 				<PageLoader />
 			) : docs.length === 0 ? (
-				<div className='flex h-40 items-center justify-center rounded-md border-2 border-gray-200 text-sm text-disabled'>{t('No notifications yet')}</div>
+				<EmptyState title={t('No notifications yet')} className='h-40' />
 			) : (
 				<ul className='flex flex-col divide-y divide-borderColor rounded-md border border-borderColor'>
 					{docs.map((notification) => (
@@ -96,7 +94,7 @@ export function NotificationsCenter(props: { workspaceId: string }) {
 									{notification.title}
 								</Link>
 								<p className='text-sm text-disabled'>{notification.body}</p>
-								<p className='text-xs text-disabled'>{format(new Date(notification.created_at), 'dd MMM, yyyy - hh:mm aa')}</p>
+								<p className='text-xs text-disabled'>{formatDateTime(notification.created_at)}</p>
 							</div>
 							{notification.read_at ? null : (
 								<Button size='small' variant='simple' onClick={() => markRead.mutate(notification.id)}>

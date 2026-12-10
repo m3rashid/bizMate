@@ -26,7 +26,7 @@ test.describe('multi-user scenarios', () => {
 		const inviteePage = await pageAs(inviteeState);
 
 		await ownerPage.goto(`/app/${fixtures.workspace.id}/hr?tab=users&page=1`);
-		await expect(ownerPage.getByRole('heading', { name: 'Users', exact: true })).toBeVisible();
+		await expect(ownerPage.getByRole('heading', { name: 'Members', exact: true })).toBeVisible();
 
 		await inviteePage.goto(`/app?inviteToken=${encodeURIComponent(token)}`);
 		const accepted = inviteePage.waitForResponse(

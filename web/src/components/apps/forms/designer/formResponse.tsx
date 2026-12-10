@@ -3,6 +3,7 @@
 import { useGetSingleFormById } from '@/api/forms/client';
 import { useGetFormResponseQuery } from '@/api/forms/formResponses';
 import { Button } from '@/components/lib/button';
+import { EmptyState } from '@/components/lib/emptyState';
 import { Input } from '@/components/lib/input';
 import { PageLoader } from '@/components/lib/loaders';
 import { UnAuthorizedPage } from '@/components/lib/notFound';
@@ -12,15 +13,15 @@ import { SingleSelectInput } from '@/components/lib/singleSelectInput';
 import { usePermission } from '@/hooks/permission';
 import { PERMISSION_READ } from '@/utils/constants';
 import { useGetWorkspaceMembersQuery, workspaceMemberOptions } from '@/api/workspaces/client';
-import ChartBarIcon from '@heroicons/react/24/outline/ChartBarIcon';
-import Link from 'next/link';
-import { FormEvent, useEffect, useState } from 'react';
+import { useFormatDateTime } from '@/hooks/dateLocale';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FormResponseDetail } from './formResponseDetail';
 
 type FormResponseTableProps = { workspaceId: string; formId: string; initialResponseId?: string };
 export function FormResponsesTable(props: FormResponseTableProps) {
 	const { t } = useTranslation();
+	const formatDateTime = useFormatDateTime();
 	const { hasPermission } = usePermission();
 	const [page, setPage] = useState(1);
 	const [search, setSearch] = useState('');
@@ -49,17 +50,21 @@ export function FormResponsesTable(props: FormResponseTableProps) {
 		page,
 		formRes,
 		t,
+		formatDateTime,
 		{ search: appliedSearch, from, to, status, assignee }
 	);
 
+	// typing must not fire a request per keystroke
+	useEffect(() => {
+		const timer = setTimeout(() => {
+			setAppliedSearch(search);
+			setPage(1);
+		}, 300);
+		return () => clearTimeout(timer);
+	}, [search]);
+
 	if (!hasPermission('form_responses', PERMISSION_READ) || !formRes || !formResponses) return <UnAuthorizedPage />;
 	if (isFormResponseFetchPending) return <PageLoader />;
-
-	function onSearch(e: FormEvent<HTMLFormElement>) {
-		e.preventDefault();
-		setPage(1);
-		setAppliedSearch(search);
-	}
 
 	const actionsColumn = {
 		title: t('Actions'),
@@ -80,7 +85,7 @@ export function FormResponsesTable(props: FormResponseTableProps) {
 
 	return (
 		<>
-			<form className='mb-4 flex flex-wrap items-end gap-2' onSubmit={onSearch}>
+			<div className='mb-4 flex flex-wrap items-end gap-2'>
 				<Input rootClassName='max-w-xs' name='search' label={t('Search responses')} value={search} onChange={(e) => setSearch(e.target.value)} />
 				<Input
 					rootClassName='max-w-44'
@@ -104,9 +109,6 @@ export function FormResponsesTable(props: FormResponseTableProps) {
 						setTo(e.target.value);
 					}}
 				/>
-				<Button size='small' type='submit' variant='simple'>
-					{t('Search')}
-				</Button>
 				<SingleSelectInput
 					className='max-w-44'
 					name='status'
@@ -138,7 +140,7 @@ export function FormResponsesTable(props: FormResponseTableProps) {
 						...workspaceMemberOptions(workspaceMembers?.data ?? []),
 					]}
 				/>
-			</form>
+			</div>
 
 			<SimpleTable<any>
 				rootClassName='w-full'
@@ -147,21 +149,7 @@ export function FormResponsesTable(props: FormResponseTableProps) {
 				columns={[...(formResponses.tableData || []), actionsColumn]}
 				title={t('Form Responses ({{title}})', { title: formRes?.data.title })}
 				tableExportprops={{ tableName: 'form_response_table', workspaceId: props.workspaceId, formId: props.formId }}
-				otherActions={
-					<Link href={`/app/${props.workspaceId}/forms/${props.formId}/analytics`}>
-						<Button size='small' LeftIcon={<ChartBarIcon className='h-4 w-4' />}>
-							{t('Analytics')}
-						</Button>
-					</Link>
-				}
-				emptyState={
-					<div className='flex h-72 flex-col items-center justify-center gap-4 rounded-md border-2 border-gray-200'>
-						<div className='text-center'>
-							<h3 className='text-lg font-semibold text-gray-800'>{t('No responses')}</h3>
-							<p className='text-sm text-gray-500'>{t('Share the form link for your audience')}</p>
-						</div>
-					</div>
-				}
+				emptyState={<EmptyState title={t('No responses')} description={t('Share the form link for your audience')} />}
 			/>
 
 			<Pagination

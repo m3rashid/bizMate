@@ -4,6 +4,7 @@ import { useCreateWorkspaceMutation } from '@/api/workspaces/client';
 import { Button } from '@/components/lib/button';
 import { Input } from '@/components/lib/input';
 import { Modal } from '@/components/lib/modal';
+import { ModalFooter } from '@/components/lib/modalFooter';
 import { TextAreaInput } from '@/components/lib/textAreaInput';
 import { isUuid } from '@/utils/helpers';
 import { Workspace } from '@/utils/types';
@@ -73,7 +74,7 @@ export function CreateWorkspace() {
 				</span>
 			</button>
 
-			<Modal title={t('Create new workspace')} open={open} setOpen={() => setOpen(false)} className='md:max-w-xl'>
+			<Modal title={t('New workspace')} open={open} setOpen={() => setOpen(false)} className='md:max-w-xl'>
 				<form className='flex flex-col gap-4' onSubmit={handleSubmit}>
 					<div className='flex flex-col gap-4 p-4'>
 						<Input name='name' type='name' label={t('Name')} placeholder={t('BizMate Hero')} required />
@@ -81,14 +82,14 @@ export function CreateWorkspace() {
 						<TextAreaInput name='description' label={t('Description')} />
 					</div>
 
-					<div className='flex items-center justify-between border-t border-borderColor p-2'>
+					<ModalFooter className='border-t border-borderColor p-2'>
 						<Button size='small' variant='simple' type='button' onClick={() => setOpen(false)}>
-							{t('Close')}
+							{t('Cancel')}
 						</Button>
 						<Button size='small' type='submit'>
 							{t('Create workspace')}
 						</Button>
-					</div>
+					</ModalFooter>
 				</form>
 			</Modal>
 		</>

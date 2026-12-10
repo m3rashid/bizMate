@@ -25,11 +25,17 @@ import { useTaskStatusOptions } from '@/components/apps/tasks/taskMeta';
 import { AlertDialog } from '@/components/lib/alertDialog';
 import { Button } from '@/components/lib/button';
 import { Input } from '@/components/lib/input';
+import { EmptyState } from '@/components/lib/emptyState';
+import { SkeletonCardList } from '@/components/lib/loaders';
 import { Modal } from '@/components/lib/modal';
+import { ModalFooter } from '@/components/lib/modalFooter';
 import { Pagination } from '@/components/lib/pagination';
 import { SingleSelectInput } from '@/components/lib/singleSelectInput';
+import { PillButton, PillGroup } from '@/components/lib/tabs';
 import { cn } from '@/utils/helpers';
 import { Task, TaskDetail } from '@/utils/types';
+import ArrowPathIcon from '@heroicons/react/24/outline/ArrowPathIcon';
+import TableCellsIcon from '@heroicons/react/24/outline/TableCellsIcon';
 import { FormEvent, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -55,14 +61,19 @@ function LabelsModal(props: { open: boolean; setOpen: (open: boolean) => void; w
 					{(data?.data || []).map((label) => (
 						<div key={label.id} className='flex items-center justify-between rounded-md bg-pageBg px-2 py-1 text-sm'>
 							<span>{label.name}</span>
-							<button
-								type='button'
-								aria-label={`${t('Delete')} ${label.name}`}
-								className='rounded-md px-2 text-disabled hover:bg-dangerLight hover:text-danger'
-								onClick={() => deleteLabel(label.id)}
+							<AlertDialog
+								title={t('Are you sure?')}
+								description={t('This action cannot be undone.')}
+								confirmAction={() => deleteLabel(label.id)}
 							>
-								&times;
-							</button>
+								<button
+									type='button'
+									aria-label={`${t('Delete')} ${label.name}`}
+									className='rounded-md px-2 text-disabled hover:bg-dangerLight hover:text-danger'
+								>
+									&times;
+								</button>
+							</AlertDialog>
 						</div>
 					))}
 				</div>
@@ -99,7 +110,7 @@ export function ListTasks(props: { workspaceId: string }) {
 	const [selected, setSelected] = useState<string[]>([]);
 	const [bulkStatus, setBulkStatus] = useState('');
 
-	const { data, isPending } = useGetTasks(props.workspaceId, { ...filters, page, limit: boardView ? 200 : 15 });
+	const { data, isPending, isFetching, refetch } = useGetTasks(props.workspaceId, { ...filters, page, limit: boardView ? 200 : 15 });
 	const { data: savedViews } = useGetTaskSavedViews(props.workspaceId);
 	const { data: labels } = useGetTaskLabels(props.workspaceId);
 	const { data: members } = useGetTaskMembers(props.workspaceId);
@@ -117,6 +128,7 @@ export function ListTasks(props: { workspaceId: string }) {
 	});
 
 	const tasks = data?.data.docs ?? [];
+	const projectNameById = new Map((projects?.data.docs || []).map((project) => [project.id, project.name]));
 
 	// deep links open the task drawer and pre-filter the list after hydration
 	useEffect(() => {
@@ -187,7 +199,7 @@ export function ListTasks(props: { workspaceId: string }) {
 
 	return (
 		<>
-			<TaskFormModal open={formOpen} setOpen={setFormOpen} workspaceId={props.workspaceId} task={formTask} parentId={parentId} />
+			<TaskFormModal open={formOpen} setOpen={setFormOpen} workspaceId={props.workspaceId} task={formTask} parentId={parentId} defaultProjectId={filters.projectId} />
 			<TaskDetailDrawer
 				workspaceId={props.workspaceId}
 				taskId={detailTaskId}
@@ -214,18 +226,22 @@ export function ListTasks(props: { workspaceId: string }) {
 						/>
 					</label>
 					{importCsv ? <pre className='max-h-40 overflow-auto rounded bg-pageBg p-2 text-xs text-disabled'>{importCsv.slice(0, 800)}</pre> : null}
-					<Button type='submit' size='small' className='self-end' disabled={!importCsv.trim() || importing}>
-						{t('Import')}
-					</Button>
+					<ModalFooter>
+						<Button type='submit' size='small' disabled={!importCsv.trim() || importing}>
+							{t('Import')}
+						</Button>
+					</ModalFooter>
 				</form>
 			</Modal>
 
 			<Modal open={saveViewOpen} setOpen={setSaveViewOpen} title={t('Save view')}>
 				<form className='flex flex-col gap-3 p-4' onSubmit={submitSavedView}>
 					<Input name='view_name' label={t('View name')} required value={viewName} onChange={(e) => setViewName(e.target.value)} />
-					<Button type='submit' size='small' className='self-end'>
-						{t('Save')}
-					</Button>
+					<ModalFooter>
+						<Button type='submit' size='small'>
+							{t('Save')}
+						</Button>
+					</ModalFooter>
 				</form>
 			</Modal>
 
@@ -236,7 +252,15 @@ export function ListTasks(props: { workspaceId: string }) {
 						<p className='text-sm text-disabled'>{t('Plan, track and finish the work of your team')}</p>
 					</div>
 					<div className='flex flex-wrap items-center gap-2'>
-						<Button size='small' variant='simple' onClick={() => exportTasksCsv(props.workspaceId)}>
+						<Button
+							size='small'
+							variant='simple'
+							aria-label={t('Refresh')}
+							title={t('Refresh')}
+							onClick={() => refetch()}
+							LeftIcon={<ArrowPathIcon className={cn('h-[18px] w-[18px]', isFetching ? 'animate-spin' : '')} />}
+						/>
+						<Button size='small' variant='sucess' LeftIcon={<TableCellsIcon className='h-5 w-5' />} onClick={() => exportTasksCsv(props.workspaceId)}>
 							{t('Export')}
 						</Button>
 						<Button size='small' variant='simple' onClick={() => setImportOpen(true)}>
@@ -252,28 +276,17 @@ export function ListTasks(props: { workspaceId: string }) {
 				</div>
 
 				<div className='flex flex-wrap items-center gap-2'>
-					<button
-						type='button'
-						onClick={() => updateFilters({ assigneeId: undefined })}
-						className={cn('rounded-full px-3 py-1 text-sm font-medium', !filters.assigneeId ? 'bg-primary text-white' : 'hover:bg-primaryLight')}
-					>
-						{t('All tasks')}
-					</button>
-					<button
-						type='button'
-						onClick={() => updateFilters({ assigneeId: 'me' })}
-						className={cn('rounded-full px-3 py-1 text-sm font-medium', filters.assigneeId === 'me' ? 'bg-primary text-white' : 'hover:bg-primaryLight')}
-					>
-						{t('My tasks')}
-					</button>
-					<button
-						type='button'
-						onClick={() => setBoardView((prev) => !prev)}
-						className='rounded-full px-3 py-1 text-sm font-medium hover:bg-primaryLight'
-					>
-						{boardView ? t('List') : t('Board')}
-					</button>
-
+					<PillGroup>
+						<PillButton active={!filters.assigneeId} onClick={() => updateFilters({ assigneeId: undefined })}>
+							{t('All tasks')}
+						</PillButton>
+						<PillButton active={filters.assigneeId === 'me'} onClick={() => updateFilters({ assigneeId: 'me' })}>
+							{t('My tasks')}
+						</PillButton>
+						<PillButton active={boardView} onClick={() => setBoardView((prev) => !prev)}>
+							{boardView ? t('List') : t('Board')}
+						</PillButton>
+					</PillGroup>
 					<div className='ml-auto w-full sm:w-64'>
 						<Input name='search' placeholder={t('Search tasks')} value={searchInput} onChange={(e) => setSearchInput(e.target.value)} />
 					</div>
@@ -282,12 +295,14 @@ export function ListTasks(props: { workspaceId: string }) {
 				<div className='grid grid-cols-2 gap-2 lg:grid-cols-4'>
 					<SingleSelectInput
 						name='status_filter'
+						label={t('Status')}
 						value={filters.status || ''}
-						options={[{ value: '', label: t('Any status') }, ...statusOptions]}
+						options={[{ value: '', label: t('All') }, ...statusOptions]}
 						onChange={(value) => updateFilters({ status: value || undefined })}
 					/>
 					<SingleSelectInput
 						name='assignee_filter'
+						label={t('Assignee')}
 						value={filters.assigneeId || ''}
 						options={[
 							{ value: '', label: t('Anyone') },
@@ -298,17 +313,16 @@ export function ListTasks(props: { workspaceId: string }) {
 					/>
 					<SingleSelectInput
 						name='label_filter'
+						label={t('Label')}
 						value={filters.labelId || ''}
-						options={[{ value: '', label: t('Any label') }, ...(labels?.data || []).map((label) => ({ value: label.id, label: label.name }))]}
+						options={[{ value: '', label: t('All') }, ...(labels?.data || []).map((label) => ({ value: label.id, label: label.name }))]}
 						onChange={(value) => updateFilters({ labelId: value || undefined })}
 					/>
 					<SingleSelectInput
 						name='project_filter'
+						label={t('Project')}
 						value={filters.projectId || ''}
-						options={[
-							{ value: '', label: t('Any project') },
-							...(projects?.data.docs || []).map((project) => ({ value: project.id, label: project.name })),
-						]}
+						options={[{ value: '', label: t('All') }, ...(projects?.data.docs || []).map((project) => ({ value: project.id, label: project.name }))]}
 						onChange={(value) => updateFilters({ projectId: value || undefined })}
 					/>
 				</div>
@@ -319,9 +333,15 @@ export function ListTasks(props: { workspaceId: string }) {
 							<button type='button' className='hover:underline' onClick={() => applySavedView(view)}>
 								{view.name}
 							</button>
-							<button type='button' aria-label={`${t('Delete')} ${view.name}`} className='text-disabled hover:text-danger' onClick={() => deleteSavedView(view.id)}>
-								&times;
-							</button>
+							<AlertDialog
+								title={t('Are you sure?')}
+								description={t('This action cannot be undone.')}
+								confirmAction={() => deleteSavedView(view.id)}
+							>
+								<button type='button' aria-label={`${t('Delete')} ${view.name}`} className='text-disabled hover:text-danger'>
+									&times;
+								</button>
+							</AlertDialog>
 						</div>
 					))}
 					<Button size='small' variant='simple' onClick={() => setSaveViewOpen(true)}>
@@ -371,19 +391,19 @@ export function ListTasks(props: { workspaceId: string }) {
 				) : null}
 
 				{isPending ? (
-					<div className='py-16 text-center text-sm text-disabled'>{t('Loading')}...</div>
+					<SkeletonCardList contentLength={6} />
 				) : boardView ? (
-					<TaskBoard workspaceId={props.workspaceId} tasks={tasks} onOpenTask={setDetailTaskId} />
+					<TaskBoard workspaceId={props.workspaceId} tasks={tasks} onOpenTask={setDetailTaskId} projectNameById={projectNameById} />
 				) : tasks.length === 0 ? (
-					<div className='flex h-72 flex-col items-center justify-center gap-4 rounded-md border-2 border-gray-200'>
-						<div className='text-center'>
-							<h3 className='text-lg font-semibold text-gray-800'>{`${t('No')} ${t('tasks')} ${t('found')}`}</h3>
-							<p className='text-sm text-gray-500'>{t('Get started by creating one')}</p>
-						</div>
-						<Button size='small' onClick={() => openCreate()}>
-							{t('New task')}
-						</Button>
-					</div>
+					<EmptyState
+						title={`${t('No')} ${t('tasks')} ${t('found')}`}
+						description={t('Get started by creating one')}
+						action={
+							<Button size='small' onClick={() => openCreate()}>
+								{t('New task')}
+							</Button>
+						}
+					/>
 				) : (
 					<div className='grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3'>
 						{tasks.map((task) => (
@@ -391,6 +411,7 @@ export function ListTasks(props: { workspaceId: string }) {
 								key={task.id}
 								{...task}
 								workspaceId={props.workspaceId}
+								projectName={task.project_id ? projectNameById.get(task.project_id) : undefined}
 								selectable
 								selected={selected.includes(task.id)}
 								onSelect={() => toggleSelected(task.id)}

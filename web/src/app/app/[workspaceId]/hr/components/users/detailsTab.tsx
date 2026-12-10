@@ -5,15 +5,15 @@ import { AlertDialog } from '@/components/lib/alertDialog';
 import { Button } from '@/components/lib/button';
 import { usePermission } from '@/hooks/permission';
 import { PERMISSION_DELETE } from '@/utils/constants';
+import { useFormatDateTime } from '@/hooks/dateLocale';
 import { snakeCaseToSentenceCase } from '@/utils/helpers';
 import { User } from '@/utils/types';
-import { format } from 'date-fns';
-import { hi } from 'date-fns/locale';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
 
 export function UserDetails(props: { workspaceId: string; user: User }) {
-	const { t, i18n } = useTranslation();
+	const { t } = useTranslation();
+	const formatDateTime = useFormatDateTime();
 	const { hasPermission } = usePermission();
 	const { data: barePermissions } = useGetUserBarePermissions(props.workspaceId, props.user.id);
 	const { mutate: removeUserFromWorkspace } = useRemoveUserFromWorkspace(props.workspaceId, props.user.id);
@@ -52,11 +52,7 @@ export function UserDetails(props: { workspaceId: string; user: User }) {
 						return (
 							<tr key={key}>
 								<td className='py-0.5 pr-2 font-semibold'>{userDetailLabels[key] ?? t(snakeCaseToSentenceCase(key))}</td>
-								<td className='py-0.5 pl-2'>
-									{key === 'created_at'
-										? format(new Date(value as string), 'dd MMM, yyyy - hh:mm aa', { locale: i18n.language === 'hi' ? hi : undefined })
-										: value}
-								</td>
+								<td className='py-0.5 pl-2'>{key === 'created_at' ? formatDateTime(value as string) : value}</td>
 							</tr>
 						);
 					})}

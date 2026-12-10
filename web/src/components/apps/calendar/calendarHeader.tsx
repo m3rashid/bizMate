@@ -18,7 +18,7 @@ export function CalendarHeader() {
 	return (
 		<div className='flex flex-col items-center justify-between gap-4 p-2 sm:flex-row sm:p-3'>
 			<div className='flex flex-wrap items-center gap-4'>
-				<h2 className='mr-4 text-xl font-semibold'>{t('Calendar Events')}</h2>
+				<h1 className='mr-4 text-xl font-semibold'>{t('Calendar Events')}</h1>
 
 				{!isToday(getActiveDate()) ? (
 					<Button variant='simple' size='small' onClick={resetCalendar}>
@@ -31,16 +31,17 @@ export function CalendarHeader() {
 
 			<div className='flex items-center gap-4'>
 				<div className='flex items-center justify-between gap-4 rounded-md px-2 py-1 ring-1 ring-disabledLight'>
-					<button onClick={handlePrevious} className='h-6 cursor-pointer rounded-md p-1 outline-none'>
-						<ChevronLeftIcon className='h-4 w-4 text-gray-600' />
+					<button onClick={handlePrevious} aria-label={t('Previous')} className='h-6 cursor-pointer rounded-md p-1 outline-none'>
+						<ChevronLeftIcon aria-hidden='true' className='h-4 w-4 text-gray-600' />
 					</button>
 
-					<button onClick={handleNext} className='h-6 cursor-pointer rounded-md p-1 outline-none'>
-						<ChevronRightIcon className='h-4 w-4 text-gray-600' />
+					<button onClick={handleNext} aria-label={t('Next')} className='h-6 cursor-pointer rounded-md p-1 outline-none'>
+						<ChevronRightIcon aria-hidden='true' className='h-4 w-4 text-gray-600' />
 					</button>
 				</div>
 
 				<SingleSelectInput
+					label={t('View')}
 					value={calendar.view}
 					buttonClassName='min-h-7 max-h-[34px]'
 					onChange={(value) => changeCalendarView(value as any)}
@@ -48,7 +49,7 @@ export function CalendarHeader() {
 				/>
 
 				<Button size='small' onClick={openAddEditModal}>
-					{t('Add Event')}
+					{t('New event')}
 				</Button>
 			</div>
 		</div>

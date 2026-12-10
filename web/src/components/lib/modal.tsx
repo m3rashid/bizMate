@@ -13,6 +13,7 @@ export type ModalProps = PropsWithChildren & {
 	titleClassName?: string;
 };
 
+// Container rule: short create/edit forms open in a Modal, read-only or short record details in a right Drawer, and complex editors with their own data (projects, roles) stay full pages.
 export function Modal(props: ModalProps) {
 	const { t } = useTranslation();
 	return (

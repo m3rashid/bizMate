@@ -2,8 +2,8 @@
 
 import { useDeleteFormMutation } from '@/api/forms/client';
 import { ShareFormModal } from '@/components/apps/forms/shareForm';
-import { AlertDialog } from '@/components/lib/alertDialog';
 import { Chip } from '@/components/lib/chip';
+import { CardActions } from '@/components/lib/cardActions';
 import { Tooltip } from '@/components/lib/tooltip';
 import { IconButton } from '@/components/lib/iconButton';
 import { cn } from '@/utils/helpers';
@@ -16,7 +16,7 @@ import LockOpenIcon from '@heroicons/react/24/outline/LockOpenIcon';
 import PencilSquareIcon from '@heroicons/react/24/outline/PencilSquareIcon';
 import ShareIcon from '@heroicons/react/24/outline/ShareIcon';
 import TrashIcon from '@heroicons/react/24/outline/TrashIcon';
-import { format } from 'date-fns';
+import { useFormatDateTime } from '@/hooks/dateLocale';
 import Link from 'next/link';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -24,6 +24,7 @@ import { toast } from 'sonner';
 
 export function FormCard(props: Form & { onEdit: () => void; workspaceId: string }) {
 	const { t } = useTranslation();
+	const formatDateTime = useFormatDateTime();
 	const { mutate: deleteForm } = useDeleteFormMutation(props.id, props.workspaceId);
 	const [shareOpen, setShareOpen] = useState(false);
 
@@ -32,7 +33,7 @@ export function FormCard(props: Form & { onEdit: () => void; workspaceId: string
 			<ShareFormModal form={props} workspaceId={props.workspaceId} open={shareOpen} setOpen={setShareOpen} />
 			<div className='flex flex-grow gap-2'>
 				<Link
-					href={`/app/${props.workspaceId}/forms/${props.id}/preview`}
+					href={`/app/${props.workspaceId}/forms/${props.id}/designer`}
 					className={cn('font-semibold underline', props.active ? 'text-success' : 'text-danger')}
 				>
 					{props.title}
@@ -55,24 +56,21 @@ export function FormCard(props: Form & { onEdit: () => void; workspaceId: string
 				</Tooltip>
 			</div>
 
-			<div className='mb-2 text-xs text-disabled'>{`${t('Created')}: ${format(new Date(props.created_at), 'dd MMM, yyyy - hh:mm aa')}`}</div>
+			<div className='mb-2 text-xs text-disabled'>{`${t('Created')}: ${formatDateTime(props.created_at)}`}</div>
 			{props.description ? <div className='text-sm'>{props.description}</div> : null}
 
-			<div className='absolute right-1 top-1'>
-				<Tooltip label={t('Edit Form')} position='left'>
-					<IconButton label={t('Edit Form')} onClick={props.onEdit} icon={<PencilSquareIcon className='h-8 w-8 p-1.5' />} />
-				</Tooltip>
-
-				<Tooltip label={t('Delete Form')} position='left'>
-					<AlertDialog title={t('Are you sure?')} confirmAction={deleteForm} description={t('Are you sure you want to delete this form?')}>
-						<IconButton
-							label={t('Delete Form')}
-							className='hover:bg-dangerLight hover:text-danger'
-							icon={<TrashIcon className='h-8 w-8 p-1.5' />}
-						/>
-					</AlertDialog>
-				</Tooltip>
-			</div>
+			<CardActions
+				actions={[
+					{ label: t('Edit Form'), icon: <PencilSquareIcon className='h-8 w-8 p-1.5' />, onClick: props.onEdit },
+					{
+						label: t('Delete Form'),
+						icon: <TrashIcon className='h-8 w-8 p-1.5' />,
+						danger: true,
+						onClick: deleteForm,
+						confirm: { title: t('Are you sure?'), description: t('Are you sure you want to delete this form?') },
+					},
+				]}
+			/>
 
 			<div className='mt-4 flex w-full flex-wrap gap-2'>
 				<Tooltip label={t('Copy Form URL')} position='right'>
