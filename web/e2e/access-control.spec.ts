@@ -37,12 +37,6 @@ async function assertUi(page: Page, ui: UiCase, fixtures: FixturesData, role: st
 	const path = fillTemplate(ui.path, fixtures, role, suffix);
 	await page.goto(path);
 
-	if (ui.dismissDialog) {
-		// the calendar opens a beta notice modal that aria-hides the page
-		await page.getByRole('dialog').locator('svg').first().click();
-		await expect(page.getByRole('dialog')).toBeHidden();
-	}
-
 	const heading = (name: string) => page.getByRole('heading', { name, exact: true });
 
 	if (ui.expect === 'workspace-not-found') {

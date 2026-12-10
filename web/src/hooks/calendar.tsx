@@ -3,11 +3,12 @@
 import { CalendarParamsReturnType, CalendarViewType, defaultToday } from './calendarHelpers';
 import { CalendarEvent } from '@/utils/types';
 import { addWeeks } from 'date-fns';
-import { createContext, Dispatch, MouseEvent, PropsWithChildren, SetStateAction, useContext, useMemo, useState } from 'react';
+import { createContext, Dispatch, MouseEvent, PropsWithChildren, SetStateAction, useContext, useEffect, useMemo, useState } from 'react';
 
 export type CalendarGlobalState = CalendarParamsReturnType & {
 	hour: number;
 	minute: number;
+	endHour: number | null;
 	addEditModalOpen: boolean;
 	editEvent: CalendarEvent | null;
 };
@@ -15,6 +16,7 @@ export type CalendarGlobalState = CalendarParamsReturnType & {
 const calendarDefaultState: CalendarGlobalState = {
 	hour: 0,
 	minute: 0,
+	endHour: null,
 	editEvent: null,
 	addEditModalOpen: false,
 	...defaultToday,
@@ -27,8 +29,16 @@ type CalendarContextType = {
 
 const CalendarContext = createContext<CalendarContextType | null>(null);
 
-export function CalendarProvider(props: PropsWithChildren) {
-	const [calendar, setCalendar] = useState<CalendarGlobalState>(calendarDefaultState);
+export function CalendarProvider(props: PropsWithChildren<{ initialParams?: CalendarParamsReturnType }>) {
+	const [calendar, setCalendar] = useState<CalendarGlobalState>({ ...calendarDefaultState, ...props.initialParams });
+
+	// the server cannot know the browser's timezone: re-anchor the date after
+	// hydration so a UTC server does not show yesterday to a user near midnight
+	useEffect(() => {
+		const today = new Date();
+		setCalendar((prev) => ({ ...prev, day: today.getDate(), month: today.getMonth(), year: today.getFullYear() }));
+	}, []);
+
 	return <CalendarContext.Provider value={{ calendar, setCalendar }}>{props.children}</CalendarContext.Provider>;
 }
 
@@ -50,7 +60,7 @@ export function useCalendar(props?: UseCalendarProps) {
 	}
 
 	function openAddEditModal() {
-		setCalendar((prev) => ({ ...prev, addEditModalOpen: true }));
+		setCalendar((prev) => ({ ...prev, addEditModalOpen: true, endHour: null }));
 	}
 
 	function closeAddEditModal() {
@@ -139,9 +149,9 @@ export function useCalendar(props?: UseCalendarProps) {
 	}
 
 	// eslint-disable-next-line react-hooks/exhaustive-deps
-	const nexts: Record<CalendarViewType, () => void> = useMemo(() => ({ month: nextMonth, week: nextWeek, day: nextDay }), []);
+	const nexts: Record<CalendarViewType, () => void> = useMemo(() => ({ month: nextMonth, week: nextWeek, day: nextDay, agenda: nextMonth }), []);
 	// eslint-disable-next-line react-hooks/exhaustive-deps
-	const prevs: Record<CalendarViewType, () => void> = useMemo(() => ({ month: previousMonth, week: previousWeek, day: previousDay }), []);
+	const prevs: Record<CalendarViewType, () => void> = useMemo(() => ({ month: previousMonth, week: previousWeek, day: previousDay, agenda: previousMonth }), []);
 
 	function handlePrevious(e: MouseEvent<HTMLButtonElement>) {
 		e.preventDefault();

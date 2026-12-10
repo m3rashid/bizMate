@@ -19,17 +19,21 @@ type BarePermission struct {
 }
 
 type CalendarEvent struct {
-	ID             uuid.UUID          `json:"id"`
-	Deleted        *bool              `json:"deleted"`
-	CreatedAt      pgtype.Timestamptz `json:"created_at"`
-	Name           string             `json:"name"`
-	IsPrivate      *bool              `json:"is_private"`
-	StartTime      pgtype.Timestamptz `json:"start_time"`
-	EndTime        pgtype.Timestamptz `json:"end_time"`
-	RecurrenceRule *string            `json:"recurrence_rule"`
-	Description    *string            `json:"description"`
-	CreatedByID    uuid.UUID          `json:"created_by_id"`
-	WorkspaceID    uuid.UUID          `json:"workspace_id"`
+	ID              uuid.UUID          `json:"id"`
+	Deleted         *bool              `json:"deleted"`
+	CreatedAt       pgtype.Timestamptz `json:"created_at"`
+	Name            string             `json:"name"`
+	IsPrivate       *bool              `json:"is_private"`
+	StartTime       pgtype.Timestamptz `json:"start_time"`
+	EndTime         pgtype.Timestamptz `json:"end_time"`
+	RecurrenceRule  *string            `json:"recurrence_rule"`
+	Description     *string            `json:"description"`
+	CreatedByID     uuid.UUID          `json:"created_by_id"`
+	WorkspaceID     uuid.UUID          `json:"workspace_id"`
+	Location        *string            `json:"location"`
+	IsAllDay        bool               `json:"is_all_day"`
+	Color           *string            `json:"color"`
+	ReminderMinutes int32              `json:"reminder_minutes"`
 }
 
 type CalendarEventException struct {
@@ -52,6 +56,13 @@ type CalendarEventInvite struct {
 type CalendarEventParticipant struct {
 	UserID  uuid.UUID `json:"user_id"`
 	EventID uuid.UUID `json:"event_id"`
+}
+
+type CalendarEventReminderLog struct {
+	EventID        uuid.UUID          `json:"event_id"`
+	OccurrenceTime pgtype.Timestamptz `json:"occurrence_time"`
+	UserID         uuid.UUID          `json:"user_id"`
+	SentAt         pgtype.Timestamptz `json:"sent_at"`
 }
 
 type Form struct {

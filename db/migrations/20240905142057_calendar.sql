@@ -11,7 +11,11 @@ CREATE TABLE IF NOT EXISTS calendar_event (
 	recurrence_rule VARCHAR(500), -- iCal RFC 5545
 	description text,
 	created_by_id uuid NOT NULL,
-	workspace_id uuid NOT NULL
+	workspace_id uuid NOT NULL,
+	location VARCHAR(255),
+	is_all_day boolean NOT NULL DEFAULT false,
+	color VARCHAR(20),
+	reminder_minutes integer NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS calendar_event_exceptions (
@@ -37,6 +41,15 @@ CREATE TABLE IF NOT EXISTS calendar_event_invites (
 	created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
+-- one row per event occurrence and recipient, so a reminder is sent once
+CREATE TABLE IF NOT EXISTS calendar_event_reminder_log (
+	event_id uuid NOT NULL,
+	occurrence_time timestamp with time zone NOT NULL,
+	user_id uuid NOT NULL,
+	sent_at timestamp with time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
+	PRIMARY KEY (event_id, occurrence_time, user_id)
+);
+
 ALTER TABLE ONLY calendar_event ADD CONSTRAINT fk_calendar_event_created_by_user FOREIGN KEY (created_by_id) REFERENCES users(id) ON UPDATE CASCADE ON DELETE CASCADE;
 ALTER TABLE ONLY calendar_event ADD CONSTRAINT fk_calendar_event_workspace FOREIGN KEY (workspace_id) REFERENCES workspaces(id) ON UPDATE CASCADE ON DELETE CASCADE;
 
@@ -48,12 +61,20 @@ ALTER TABLE ONLY calendar_event_participants ADD CONSTRAINT fk_calendar_event_pa
 
 ALTER TABLE ONLY calendar_event_invites ADD CONSTRAINT fk_calendar_event_invite_user FOREIGN KEY (user_id) REFERENCES users(id) ON UPDATE CASCADE ON DELETE CASCADE;
 ALTER TABLE ONLY calendar_event_invites ADD CONSTRAINT fk_calendar_event_invite_event FOREIGN KEY (event_id) REFERENCES calendar_event(id) ON UPDATE CASCADE ON DELETE CASCADE;
+
+ALTER TABLE ONLY calendar_event_reminder_log ADD CONSTRAINT fk_calendar_event_reminder_log_event FOREIGN KEY (event_id) REFERENCES calendar_event(id) ON UPDATE CASCADE ON DELETE CASCADE;
+ALTER TABLE ONLY calendar_event_reminder_log ADD CONSTRAINT fk_calendar_event_reminder_log_user FOREIGN KEY (user_id) REFERENCES users(id) ON UPDATE CASCADE ON DELETE CASCADE;
+
+-- the reminder worker scans upcoming events by start time
+CREATE INDEX IF NOT EXISTS idx_calendar_event_start ON calendar_event (start_time) WHERE deleted = false;
 -- +goose StatementEnd
 
 -- +goose Down
 -- +goose StatementBegin
-DROP TABLE IF EXISTS calendar_event CASCADE;
-DROP TABLE IF EXISTS calendar_event_exceptions CASCADE;
-DROP TABLE IF EXISTS calendar_event_participants CASCADE;
+DROP TABLE IF EXISTS calendar_event_reminder_log CASCADE;
+DROP INDEX IF EXISTS idx_calendar_event_start;
 DROP TABLE IF EXISTS calendar_event_invites CASCADE;
+DROP TABLE IF EXISTS calendar_event_participants CASCADE;
+DROP TABLE IF EXISTS calendar_event_exceptions CASCADE;
+DROP TABLE IF EXISTS calendar_event CASCADE;
 -- +goose StatementEnd

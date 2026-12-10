@@ -3,7 +3,7 @@ import { endOfDay, endOfMonth, endOfWeek, getWeek, getWeekYear, startOfDay, star
 
 const weekOptions = { weekStartsOn: 0, firstWeekContainsDate: 1 } as const;
 
-export const calendarViewTypes = ['month', 'week', 'day'] as const;
+export const calendarViewTypes = ['month', 'week', 'day', 'agenda'] as const;
 export type CalendarViewType = (typeof calendarViewTypes)[number];
 
 export type CalendarPossibleQueryParams = {
@@ -39,7 +39,8 @@ export function getCalendarParams(params: CalendarPossibleQueryParams): Calendar
 export type CalendarParams =
 	| { view: 'month'; year?: number; month?: number }
 	| { view: 'week'; year?: number; month?: number; day?: number }
-	| { view: 'day'; year?: number; month?: number; day?: number };
+	| { view: 'day'; year?: number; month?: number; day?: number }
+	| { view: 'agenda'; year?: number; month?: number; day?: number };
 
 export function getCalendarUrlQuery(calendarParams: CalendarParams) {
 	const year = calendarParams.year ?? defaultToday.year;
@@ -52,7 +53,8 @@ export function getCalendarUrlQuery(calendarParams: CalendarParams) {
 	let start = startOfDay(activeDate);
 	let end = endOfDay(activeDate);
 	let viewQuery = `view=day&year=${year}&month=${month + 1}&day=${day}`;
-	if (calendarParams.view === 'month') {
+	// the agenda lists the month range; there is no /agenda API route
+	if (calendarParams.view === 'month' || calendarParams.view === 'agenda') {
 		start = startOfWeek(startOfMonth(activeDate));
 		end = endOfWeek(endOfMonth(activeDate));
 		viewQuery = `view=month&year=${year}&month=${month + 1}`;
