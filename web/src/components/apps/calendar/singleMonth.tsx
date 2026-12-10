@@ -70,7 +70,7 @@ export function SingleMonthCalendar(props: SingleMonthCalendarProps) {
 						key={day.toString()}
 						role='button'
 						tabIndex={0}
-						aria-label={format(day, 'PPP', { locale })}
+						aria-label={format(day, 'd MMMM yyyy', { locale })}
 						onKeyDown={activateOnKey(() => handleClick({ stopPropagation: () => {} } as MouseEvent<HTMLDivElement>, day))}
 						onClick={(e) => handleClick(e, day)}
 						className={cn(
