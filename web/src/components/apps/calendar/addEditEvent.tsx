@@ -6,6 +6,7 @@ import { useGetAllRolesQuery } from '@/api/permissions/client';
 import { AlertDialog } from '@/components/lib/alertDialog';
 import { Button } from '@/components/lib/button';
 import { DatePicker } from '@/components/lib/datePicker';
+import { ColorInput } from '@/components/lib/colorInput';
 import { Input } from '@/components/lib/input';
 import { Modal } from '@/components/lib/modal';
 import { ModalFooter } from '@/components/lib/modalFooter';
@@ -240,7 +241,7 @@ export function AddEditEvent(props: CreateEditEventProps & { readOnly?: boolean;
 
 						<div className='flex flex-col gap-4 sm:flex-row'>
 							<Input name='location' type='text' defaultValue={editSource?.location || ''} label={t('Location')} placeholder={t('Meeting room, address or link')} className='flex-grow' />
-							<Input name='color' type='color' defaultValue={editSource?.color || '#2563eb'} label={t('Color')} />
+							<ColorInput name='color' defaultValue={editSource?.color || '#2563eb'} label={t('Color')} />
 						</div>
 
 						<TogglerInput name='is_all_day' defaultChecked={editSource?.is_all_day} label={t('All day')} descriptionText={t('The event takes the whole day; the times are ignored.')} />
