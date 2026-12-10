@@ -26,7 +26,7 @@ type createTaskReqBody struct {
 	Assignees   []uuid.UUID `json:"assignees"`
 	LabelIDs    []uuid.UUID `json:"label_ids"`
 	SourceType  string      `json:"source_type"`
-	SourceID    *uuid.UUID  `json:"source_id"`
+	SourceID    *string     `json:"source_id"`
 }
 
 type updateTaskReqBody struct {
@@ -109,7 +109,7 @@ func createTask(ctx *fiber.Ctx) error {
 		Priority:    priority,
 		DueDate:     toPgTimestamptz(reqBody.DueDate),
 		SourceType:  sourceType,
-		SourceID:    toPgUUID(reqBody.SourceID),
+		SourceID:    toPgText(reqBody.SourceID),
 		CreatedByID: userId,
 	})
 	if err != nil {

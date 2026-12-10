@@ -151,7 +151,7 @@ type Task struct {
 	Priority    int16              `json:"priority"`
 	DueDate     pgtype.Timestamptz `json:"due_date"`
 	SourceType  string             `json:"source_type"`
-	SourceID    pgtype.UUID        `json:"source_id"`
+	SourceID    *string            `json:"source_id"`
 	CreatedByID uuid.UUID          `json:"created_by_id"`
 	UpdatedByID pgtype.UUID        `json:"updated_by_id"`
 	Deleted     bool               `json:"deleted"`
