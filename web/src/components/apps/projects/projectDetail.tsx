@@ -11,13 +11,14 @@ import { Button } from '@/components/lib/button';
 import { Chip } from '@/components/lib/chip';
 import { Pagination } from '@/components/lib/pagination';
 import { Task, TaskDetail } from '@/utils/types';
-import { format } from 'date-fns';
+import { useFormatDateTime } from '@/hooks/dateLocale';
 import Link from 'next/link';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 export function ProjectDetailView(props: { workspaceId: string; projectId: string }) {
 	const { t } = useTranslation();
+	const formatDateTime = useFormatDateTime();
 	const [editOpen, setEditOpen] = useState(false);
 	const [formOpen, setFormOpen] = useState(false);
 	const [formTask, setFormTask] = useState<TaskDetail | Task | null>(null);
@@ -87,7 +88,7 @@ export function ProjectDetailView(props: { workspaceId: string; projectId: strin
 
 							{project.description ? <p className='mt-1 text-sm text-disabled'>{project.description}</p> : null}
 							{project.target_date ? (
-								<div className='mt-2 text-xs text-disabled'>{`${t('Target date')}: ${format(new Date(project.target_date), 'dd MMM yyyy, hh:mm aa')}`}</div>
+								<div className='mt-2 text-xs text-disabled'>{`${t('Target date')}: ${formatDateTime(project.target_date)}`}</div>
 							) : null}
 
 							<div className='mt-3'>

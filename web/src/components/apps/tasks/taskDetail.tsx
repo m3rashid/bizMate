@@ -22,18 +22,12 @@ import { Input } from '@/components/lib/input';
 import { TextAreaInput } from '@/components/lib/textAreaInput';
 import { cn } from '@/utils/helpers';
 import { TaskDetail } from '@/utils/types';
-import { format } from 'date-fns';
+import { useFormatDateTime } from '@/hooks/dateLocale';
 import Link from 'next/link';
 import { FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { TaskPriorityChip, TaskStatusChip } from './taskMeta';
-
-function formatDueDate(value: string): string {
-	const date = new Date(value);
-	if (Number.isNaN(date.getTime())) return value;
-	return format(date, 'dd MMM yyyy, hh:mm aa');
-}
 
 export function TaskDetailDrawer(props: {
 	workspaceId: string;
@@ -43,6 +37,7 @@ export function TaskDetailDrawer(props: {
 	onCreateSubtask: (parentId: string) => void;
 }) {
 	const { t } = useTranslation();
+	const formatDateTime = useFormatDateTime();
 	const { data, isPending } = useGetTask(props.workspaceId, props.taskId);
 	const task = data?.data;
 	const { data: project } = useGetProject(props.workspaceId, task?.project_id);
@@ -100,7 +95,7 @@ export function TaskDetailDrawer(props: {
 								{project?.data?.name || t('Project')}
 							</Link>
 						) : null}
-						{task.due_date ? <span className='text-xs text-disabled'>{formatDueDate(task.due_date)}</span> : null}
+						{task.due_date ? <span className='text-xs text-disabled'>{formatDateTime(task.due_date)}</span> : null}
 						<div className='ml-auto flex items-center gap-2'>
 							<Button size='small' variant='simple' onClick={() => props.onEdit(task)}>
 								{t('Edit')}
@@ -214,7 +209,7 @@ export function TaskDetailDrawer(props: {
 									<div className='flex items-center justify-between'>
 										<div className='text-xs font-semibold'>{item.user_name}</div>
 										<div className='flex items-center gap-2 text-xs text-disabled'>
-											{format(new Date(item.created_at), 'dd MMM yyyy, hh:mm aa')}
+											{formatDateTime(item.created_at)}
 											<AlertDialog
 												title={t('Are you sure?')}
 												description={t('This action cannot be undone.')}

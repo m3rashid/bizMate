@@ -14,13 +14,14 @@ import { Card } from '@/components/lib/card';
 import { PageLoader } from '@/components/lib/loaders';
 import { Pagination } from '@/components/lib/pagination';
 import { cn } from '@/utils/helpers';
-import { format } from 'date-fns';
+import { useFormatDateTime } from '@/hooks/dateLocale';
 import Link from 'next/link';
 import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 
 export function NotificationsCenter(props: { workspaceId: string }) {
 	const { t } = useTranslation();
+	const formatDateTime = useFormatDateTime();
 	const [page, setPage] = useState(1);
 	const [category, setCategory] = useState('');
 
@@ -96,7 +97,7 @@ export function NotificationsCenter(props: { workspaceId: string }) {
 									{notification.title}
 								</Link>
 								<p className='text-sm text-disabled'>{notification.body}</p>
-								<p className='text-xs text-disabled'>{format(new Date(notification.created_at), 'dd MMM, yyyy - hh:mm aa')}</p>
+								<p className='text-xs text-disabled'>{formatDateTime(notification.created_at)}</p>
 							</div>
 							{notification.read_at ? null : (
 								<Button size='small' variant='simple' onClick={() => markRead.mutate(notification.id)}>

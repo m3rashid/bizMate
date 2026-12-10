@@ -19,13 +19,14 @@ import { Chip } from '@/components/lib/chip';
 import { Input } from '@/components/lib/input';
 import { PingLoader } from '@/components/lib/loaders';
 import { SingleSelectInput } from '@/components/lib/singleSelectInput';
-import { format } from 'date-fns';
+import { useFormatDateTime } from '@/hooks/dateLocale';
 import { useRouter } from 'next/navigation';
 import { FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 export function Account() {
 	const { t } = useTranslation();
+	const formatDateTime = useFormatDateTime();
 	const router = useRouter();
 	const { data } = useGetAccountQuery();
 	const { data: sessions } = useGetAccountSessionsQuery();
@@ -190,7 +191,7 @@ export function Account() {
 							<div className='min-w-0'>
 								<p className='truncate text-sm font-medium'>{session.userAgent || t('Unknown device')}</p>
 								<p className='text-xs text-disabled'>
-									{session.ip || '-'} · {format(new Date(session.lastSeenAt), 'dd MMM, yyyy - hh:mm aa')}
+									{session.ip || '-'} · {formatDateTime(session.lastSeenAt)}
 									{session.current ? ` · ${t('This device')}` : ''}
 								</p>
 							</div>

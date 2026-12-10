@@ -12,6 +12,7 @@ import { SingleSelectInput } from '@/components/lib/singleSelectInput';
 import { usePermission } from '@/hooks/permission';
 import { PERMISSION_READ } from '@/utils/constants';
 import { useGetWorkspaceMembersQuery, workspaceMemberOptions } from '@/api/workspaces/client';
+import { useFormatDateTime } from '@/hooks/dateLocale';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FormResponseDetail } from './formResponseDetail';
@@ -19,6 +20,7 @@ import { FormResponseDetail } from './formResponseDetail';
 type FormResponseTableProps = { workspaceId: string; formId: string; initialResponseId?: string };
 export function FormResponsesTable(props: FormResponseTableProps) {
 	const { t } = useTranslation();
+	const formatDateTime = useFormatDateTime();
 	const { hasPermission } = usePermission();
 	const [page, setPage] = useState(1);
 	const [search, setSearch] = useState('');
@@ -47,6 +49,7 @@ export function FormResponsesTable(props: FormResponseTableProps) {
 		page,
 		formRes,
 		t,
+		formatDateTime,
 		{ search: appliedSearch, from, to, status, assignee }
 	);
 

@@ -5,7 +5,7 @@ import { AlertDialog } from '@/components/lib/alertDialog';
 import { Button } from '@/components/lib/button';
 import { Chip } from '@/components/lib/chip';
 import { Project } from '@/utils/types';
-import { format } from 'date-fns';
+import { useFormatDateTime } from '@/hooks/dateLocale';
 import Link from 'next/link';
 import { useTranslation } from 'react-i18next';
 
@@ -18,6 +18,7 @@ export const projectStatusVariants: Record<string, 'primary' | 'success' | 'disa
 
 export function ProjectCard(props: Project & { workspaceId: string; onEdit: () => void }) {
 	const { t } = useTranslation();
+	const formatDateTime = useFormatDateTime();
 	const { mutate: deleteProject } = useDeleteProjectMutation(props.workspaceId);
 
 	return (
@@ -44,7 +45,7 @@ export function ProjectCard(props: Project & { workspaceId: string; onEdit: () =
 			</div>
 
 			{props.target_date ? (
-				<div className='mt-2 text-xs text-disabled'>{`${t('Target date')}: ${format(new Date(props.target_date), 'dd MMM yyyy, hh:mm aa')}`}</div>
+				<div className='mt-2 text-xs text-disabled'>{`${t('Target date')}: ${formatDateTime(props.target_date)}`}</div>
 			) : null}
 
 			<div className='mt-3 flex items-center justify-end gap-1'>

@@ -5,7 +5,7 @@ import { Button } from '@/components/lib/button';
 import { Modal } from '@/components/lib/modal';
 import { TableColumn } from '@/components/lib/table';
 import { CreatedBy, Form, FormResponse, PaginationResponse } from '@/utils/types';
-import { format } from 'date-fns';
+import { useFormatDateTime } from '@/hooks/dateLocale';
 import dynamic from 'next/dynamic';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -34,7 +34,8 @@ function ShowRichTextData(props: { data: any; label: string }) {
 export function parseFormResponses(
 	form: Form,
 	data: PaginationResponse<FormResponse>,
-	t: (key: string) => string
+	t: (key: string) => string,
+	formatDateTime: (value: Date | string | number, options?: { time?: boolean; year?: boolean }) => string
 ): { data: PaginationResponse<FormResponse>; tableData: Array<TableColumn<any>> } {
 	try {
 		if (!Array.isArray(form.form_body)) throw new Error('Invalid form body');
@@ -75,7 +76,7 @@ export function parseFormResponses(
 					...acc,
 				],
 				[
-					{ title: t('Created At'), dataKey: 'createdAt', render: ({ row }) => format(new Date(row.createdAt), 'dd MMM, yyyy - hh:mm aa') },
+					{ title: t('Created At'), dataKey: 'createdAt', render: ({ row }) => formatDateTime(row.createdAt) },
 					...(!form.allow_anonymous_responses
 						? [
 								{

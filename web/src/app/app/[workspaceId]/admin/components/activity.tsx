@@ -13,7 +13,7 @@ import { usePermission } from '@/hooks/permission';
 import { activityDetail, activityTarget, humanizeActivityCode } from '@/utils/activity';
 import { PERMISSION_READ, permissionObjectTypes } from '@/utils/constants';
 import { Activity } from '@/utils/types';
-import { format } from 'date-fns';
+import { useFormatDateTime } from '@/hooks/dateLocale';
 import { Link } from 'next-view-transitions';
 import { Fragment, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -23,6 +23,7 @@ const levelNames = ['Info', 'Warning', 'Error'];
 
 export function ActivityTab(props: { workspaceId: string }) {
 	const { t } = useTranslation();
+	const formatDateTime = useFormatDateTime();
 	const { hasPermission } = usePermission();
 	const [filters, setFilters] = useState<ActivityFilters>({});
 	const [userEmail, setUserEmail] = useState('');
@@ -126,7 +127,7 @@ export function ActivityTab(props: { workspaceId: string }) {
 													{t(levelNames[activity.logLevel] ?? 'Info')}
 												</Chip>
 											</td>
-											<td className='whitespace-nowrap px-3 py-2 text-sm'>{format(new Date(activity.time), 'dd MMM, yyyy - hh:mm aa')}</td>
+											<td className='whitespace-nowrap px-3 py-2 text-sm'>{formatDateTime(activity.time)}</td>
 											<td className='whitespace-nowrap px-3 py-2 text-sm'>{activity.userEmail || '-'}</td>
 											<td className='px-3 py-2 text-sm'>
 												<div className='font-medium'>{t(humanizeActivityCode(activity.code))}</div>

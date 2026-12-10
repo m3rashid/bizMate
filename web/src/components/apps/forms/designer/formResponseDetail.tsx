@@ -25,7 +25,7 @@ import { usePermission } from '@/hooks/permission';
 import { cn } from '@/utils/helpers';
 import { PERMISSION_CREATE, PERMISSION_DELETE, PERMISSION_EXPORT, PERMISSION_UPDATE } from '@/utils/constants';
 import { Form } from '@/utils/types';
-import { format } from 'date-fns';
+import { useFormatDateTime } from '@/hooks/dateLocale';
 import dynamic from 'next/dynamic';
 import { FormEvent, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -96,6 +96,7 @@ export type FormResponseDetailProps = {
 
 export function FormResponseDetail(props: FormResponseDetailProps) {
 	const { t } = useTranslation();
+	const formatDateTime = useFormatDateTime();
 	const { hasPermission } = usePermission();
 	const { data, isPending } = useGetSingleFormResponseQuery(props.workspaceId, props.formId, props.responseId);
 	const { data: workspaceMembers } = useGetWorkspaceMembersQuery(props.workspaceId);
@@ -158,7 +159,7 @@ export function FormResponseDetail(props: FormResponseDetailProps) {
 								<dl className='grid grid-cols-1 gap-2 text-sm sm:grid-cols-2'>
 									<div>
 										<dt className='text-disabled'>{t('Submitted at')}</dt>
-										<dd>{format(new Date(response.created_at), 'dd MMM, yyyy - hh:mm aa')}</dd>
+										<dd>{formatDateTime(response.created_at)}</dd>
 									</div>
 									<div>
 										<dt className='text-disabled'>{t('Submitted by')}</dt>
@@ -250,7 +251,7 @@ export function FormResponseDetail(props: FormResponseDetailProps) {
 											<div className='min-w-0'>
 												<p className='whitespace-pre-wrap break-words text-sm'>{item.body}</p>
 												<p className='mt-1 text-xs text-disabled'>
-													{format(new Date(item.created_at), 'dd MMM, yyyy - hh:mm aa')} · {item.created_by_id}
+													{formatDateTime(item.created_at)} · {item.created_by_id}
 												</p>
 											</div>
 											{canUpdate ? (

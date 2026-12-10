@@ -1,5 +1,6 @@
 'use client';
 
+import { formatDateTime, DateTimeFormatOptions } from '@/utils/date';
 import { enUS, hi, Locale } from 'date-fns/locale';
 import { useTranslation } from 'react-i18next';
 
@@ -7,4 +8,10 @@ import { useTranslation } from 'react-i18next';
 export function useDateLocale(): Locale {
 	const { i18n } = useTranslation();
 	return i18n.language?.startsWith('hi') ? hi : enUS;
+}
+
+// the shared timestamp format bound to the active UI language
+export function useFormatDateTime() {
+	const locale = useDateLocale();
+	return (value: Date | string | number, options?: Omit<DateTimeFormatOptions, 'locale'>) => formatDateTime(value, { ...options, locale });
 }

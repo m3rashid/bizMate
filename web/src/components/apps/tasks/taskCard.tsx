@@ -5,7 +5,7 @@ import { AlertDialog } from '@/components/lib/alertDialog';
 import { Button } from '@/components/lib/button';
 import { Tooltip } from '@/components/lib/tooltip';
 import { Task } from '@/utils/types';
-import { format } from 'date-fns';
+import { useFormatDateTime } from '@/hooks/dateLocale';
 import { useTranslation } from 'react-i18next';
 import { TaskPriorityChip, TaskStatusChip } from './taskMeta';
 
@@ -21,6 +21,7 @@ export function TaskCard(
 	}
 ) {
 	const { t } = useTranslation();
+	const formatDateTime = useFormatDateTime();
 	const { mutate: deleteTask } = useDeleteTaskMutation(props.workspaceId);
 
 	return (
@@ -42,7 +43,7 @@ export function TaskCard(
 				<h3 className='mt-2 font-semibold'>{props.title}</h3>
 				{props.description ? <p className='mt-1 line-clamp-2 text-sm text-disabled'>{props.description}</p> : null}
 
-				{props.due_date ? <div className='mt-2 text-xs text-disabled'>{format(new Date(props.due_date), 'dd MMM yyyy, hh:mm aa')}</div> : null}
+				{props.due_date ? <div className='mt-2 text-xs text-disabled'>{formatDateTime(props.due_date)}</div> : null}
 
 				<div className='mt-2 flex flex-wrap gap-1'>
 					{props.projectName ? <span className='rounded-md bg-pageBg px-2 py-0.5 text-xs font-medium'>{props.projectName}</span> : null}

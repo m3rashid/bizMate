@@ -16,7 +16,7 @@ import LockOpenIcon from '@heroicons/react/24/outline/LockOpenIcon';
 import PencilSquareIcon from '@heroicons/react/24/outline/PencilSquareIcon';
 import ShareIcon from '@heroicons/react/24/outline/ShareIcon';
 import TrashIcon from '@heroicons/react/24/outline/TrashIcon';
-import { format } from 'date-fns';
+import { useFormatDateTime } from '@/hooks/dateLocale';
 import Link from 'next/link';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -24,6 +24,7 @@ import { toast } from 'sonner';
 
 export function FormCard(props: Form & { onEdit: () => void; workspaceId: string }) {
 	const { t } = useTranslation();
+	const formatDateTime = useFormatDateTime();
 	const { mutate: deleteForm } = useDeleteFormMutation(props.id, props.workspaceId);
 	const [shareOpen, setShareOpen] = useState(false);
 
@@ -55,7 +56,7 @@ export function FormCard(props: Form & { onEdit: () => void; workspaceId: string
 				</Tooltip>
 			</div>
 
-			<div className='mb-2 text-xs text-disabled'>{`${t('Created')}: ${format(new Date(props.created_at), 'dd MMM, yyyy - hh:mm aa')}`}</div>
+			<div className='mb-2 text-xs text-disabled'>{`${t('Created')}: ${formatDateTime(props.created_at)}`}</div>
 			{props.description ? <div className='text-sm'>{props.description}</div> : null}
 
 			<div className='absolute right-1 top-1'>

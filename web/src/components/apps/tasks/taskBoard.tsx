@@ -6,12 +6,13 @@ import { cn } from '@/utils/helpers';
 import { Task, TaskStatus } from '@/utils/types';
 import { DndContext, DragEndEvent, KeyboardSensor, PointerSensor, closestCorners, useDraggable, useDroppable, useSensor, useSensors } from '@dnd-kit/core';
 import { CSS } from '@dnd-kit/utilities';
-import { format } from 'date-fns';
+import { useFormatDateTime } from '@/hooks/dateLocale';
 import { useTranslation } from 'react-i18next';
 import { taskStatusValues } from './taskMeta';
 
 function BoardCard(props: { task: Task; projectName?: string; onOpen: () => void }) {
 	const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({ id: props.task.id });
+	const formatDateTime = useFormatDateTime();
 
 	return (
 		<div
@@ -24,7 +25,7 @@ function BoardCard(props: { task: Task; projectName?: string; onOpen: () => void
 			<button type='button' className='w-full text-left text-sm font-semibold hover:underline' onClick={props.onOpen}>
 				{props.task.title}
 			</button>
-			{props.task.due_date ? <div className='mt-1 text-xs text-disabled'>{format(new Date(props.task.due_date), 'dd MMM yyyy')}</div> : null}
+			{props.task.due_date ? <div className='mt-1 text-xs text-disabled'>{formatDateTime(props.task.due_date, { time: false })}</div> : null}
 			<div className='mt-1 flex flex-wrap gap-1'>
 				{props.projectName ? <span className='rounded bg-pageBg px-1.5 py-0.5 text-[10px] font-medium'>{props.projectName}</span> : null}
 				{(props.task.assignees || []).map((assignee) => (

@@ -17,6 +17,7 @@ export function useGetFormResponseQuery(
 	page: number,
 	formRes: ApiResponse<Form> | null | undefined,
 	t: (key: string) => string,
+	formatDateTime: (value: Date | string | number, options?: { time?: boolean; year?: boolean }) => string,
 	filters: FormResponsesFilters = {}
 ) {
 	const params = new URLSearchParams({ page: String(page), limit: '10' });
@@ -39,7 +40,7 @@ export function useGetFormResponseQuery(
 			filters.status ?? '',
 			filters.assignee ?? '',
 		],
-		select: (data) => parseFormResponses(formRes?.data!, data.data, t),
+		select: (data) => parseFormResponses(formRes?.data!, data.data, t, formatDateTime),
 		queryFn: () => apiClient(`/${workspaceId}/forms/response/${formId}/all?${params.toString()}`),
 		staleTime: 0,
 		refetchOnMount: 'always',
