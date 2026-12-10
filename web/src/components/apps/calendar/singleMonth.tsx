@@ -2,6 +2,7 @@
 
 import { useGetCalendarEventsQuery } from '@/api/calendar/clients';
 import { useGetTasks } from '@/api/tasks/client';
+import { CalendarEmptyState } from './calendarEmptyState';
 import { useCalendar } from '@/hooks/calendar';
 import { useDateLocale } from '@/hooks/dateLocale';
 import { activateOnKey, cn } from '@/utils/helpers';
@@ -27,6 +28,8 @@ export function SingleMonthCalendar(props: SingleMonthCalendarProps) {
 		limit: 100,
 	});
 	const dueTasks = (tasksRes?.data.docs || []).filter((task) => task.due_date);
+
+	if (rawEvents.length === 0 && dueTasks.length === 0) return <CalendarEmptyState />;
 
 	const days = eachDayOfInterval({
 		start: startOfWeek(startOfMonth(getActiveDate())),

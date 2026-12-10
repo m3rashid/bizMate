@@ -17,8 +17,6 @@ export type UiCase = {
 	expect: UiExpectation;
 	heading?: string;
 	control?: ControlExpectation;
-	// pages that open a blocking modal on load (the calendar beta notice)
-	dismissDialog?: boolean;
 };
 
 export type ApiCase = {
@@ -44,7 +42,6 @@ const pages: Array<{
 	path: (fixtures: FixturesData, role: string) => string;
 	heading: string;
 	api: (fixtures: FixturesData) => string;
-	dismissDialog?: boolean;
 }> = [
 	{
 		name: 'workspace dashboard',
@@ -63,7 +60,6 @@ const pages: Array<{
 		path: (fixtures, role) => `/app/${fixtures.workspace.id}/calendar/${fixtures.users[role].id}`,
 		heading: 'Calendar Events',
 		api: (fixtures) => `/api/${fixtures.workspace.id}/calendar/month`,
-		dismissDialog: true,
 	},
 	{
 		name: 'hr users page',
@@ -94,7 +90,7 @@ export function buildMatrix(fixtures: FixturesData): MatrixRow[] {
 			rows.push({
 				name: `sees ${page.name}`,
 				role,
-				ui: { path: page.path(fixtures, role), expect: 'rendered', heading: page.heading, dismissDialog: page.dismissDialog },
+				ui: { path: page.path(fixtures, role), expect: 'rendered', heading: page.heading },
 				api: { method: 'GET', path: page.api(fixtures), expectStatus: 200 },
 			});
 		}

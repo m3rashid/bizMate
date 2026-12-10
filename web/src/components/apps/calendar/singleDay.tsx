@@ -2,6 +2,7 @@
 
 import { useGetCalendarEventsQuery } from '@/api/calendar/clients';
 import { useGetTasks } from '@/api/tasks/client';
+import { CalendarEmptyState } from './calendarEmptyState';
 import { useCalendar } from '@/hooks/calendar';
 import { useDateLocale } from '@/hooks/dateLocale';
 import { useTranslation } from 'react-i18next';
@@ -32,6 +33,8 @@ export function SingleDayCalendar(props: SingleDayCalendarProps) {
 		limit: 100,
 	});
 	const dayTasks = tasksRes?.data.docs || [];
+
+	if (dayEvents.length === 0 && dayTasks.length === 0) return <CalendarEmptyState />;
 
 	function openAddEvent(hour: number) {
 		setCalendar((prev) => ({ ...prev, hour, minute: 0, addEditModalOpen: true }));

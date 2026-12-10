@@ -3,20 +3,16 @@ import type { Page } from '@playwright/test';
 
 test.use({ storageState: authFile('owner') });
 
-// The calendar opens a beta notice that aria-hides the page until dismissed.
+// The calendar page renders its header immediately; no notice to dismiss.
 async function openCalendar(page: Page, workspaceId: string, userId: string) {
 	await page.goto(`/app/${workspaceId}/calendar/${userId}`);
-	const beta = page.getByRole('dialog');
-	await expect(beta.getByRole('heading', { name: 'Calendar is still in Beta' })).toBeVisible();
-	await beta.locator('svg').first().click();
-	await expect(beta).toBeHidden();
 	await expect(page.getByRole('heading', { name: 'Calendar Events' })).toBeVisible();
 }
 
 async function switchView(page: Page, from: string, to: string) {
-	await page.getByRole('button', { name: from, exact: true }).click();
+	await page.getByRole('button', { name: `View: ${from}`, exact: true }).click();
 	await page.getByRole('option', { name: to, exact: true }).click();
-	await expect(page.getByRole('button', { name: to, exact: true })).toBeVisible();
+	await expect(page.getByRole('button', { name: `View: ${to}`, exact: true })).toBeVisible();
 }
 
 // Opens the edit dialog for an event chip. Retried because the month grid can
@@ -44,6 +40,19 @@ test.describe('calendar views', () => {
 		await switchView(page, 'Month', 'Day');
 		await expect(page.getByText('0:00', { exact: true })).toBeVisible();
 		await expect(page.getByRole('heading', { name: /^\w+day, \d{2} \w+ \d{4}$/ })).toBeVisible();
+	});
+
+	test('@core shows an empty state for a month with nothing scheduled', async ({ page, fixtures }) => {
+		await openCalendar(page, fixtures.workspace.id, fixtures.users.owner.id);
+		await switchView(page, 'Week', 'Month');
+
+		// the seeder spreads events over ±30 days, so two months ahead is empty
+		// (two "Next" buttons exist: the header chevron and the mini calendar)
+		const next = page.getByRole('button', { name: 'Next' }).first();
+		await next.click();
+		await next.click();
+
+		await expect(page.getByRole('heading', { name: 'No events found' })).toBeVisible();
 	});
 
 	test('opens another user calendar and 404s on a malformed user id', async ({ page, fixtures }) => {

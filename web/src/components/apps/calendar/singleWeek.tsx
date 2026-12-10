@@ -1,6 +1,7 @@
 'use client';
 
 import { useGetCalendarEventsQuery } from '@/api/calendar/clients';
+import { CalendarEmptyState } from './calendarEmptyState';
 import { useCalendar } from '@/hooks/calendar';
 import { useDateLocale } from '@/hooks/dateLocale';
 import { useTranslation } from 'react-i18next';
@@ -56,6 +57,8 @@ export function SingleWeekCalendar(props: SingleWeekCalendarProps) {
 		start: new Date(event.start_time),
 		end: new Date(event.end_time),
 	}));
+
+	if (events.length === 0) return <CalendarEmptyState />;
 
 	const weekStart = startOfWeek(getActiveDate());
 	const daysInWeek = eachDayOfInterval({ start: weekStart, end: addDays(weekStart, 6) });
