@@ -16,6 +16,16 @@ test.describe('forms list', () => {
 		await expect(page.locator('a[href*="/forms/"][href$="/preview"]').first()).toBeVisible();
 	});
 
+	test('opens the designer from the form title and returns to the list', async ({ page, fixtures }) => {
+		await page.goto(`/app/${fixtures.workspace.id}/forms?page=1`);
+		await page.locator('a[href*="/forms/"][href$="/designer"]').first().click();
+		await page.waitForURL(/\/forms\/[0-9a-f-]+\/designer/);
+
+		await page.getByRole('link', { name: 'Back to Forms' }).click();
+		await page.waitForURL(new RegExp(`/app/${fixtures.workspace.id}/forms$`));
+		await expect(page.getByRole('heading', { name: 'Forms', exact: true })).toBeVisible();
+	});
+
 	test('paginates to the next page and back', async ({ page, fixtures, apiAs }, testInfo) => {
 		const suffix = uniqueSuffix(testInfo);
 		const owner = await apiAs('owner');

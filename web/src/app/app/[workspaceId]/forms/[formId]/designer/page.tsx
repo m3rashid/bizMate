@@ -3,6 +3,7 @@ import { getQueryClientForServer } from '@/api/config';
 import { perfetchSingleFormById } from '@/api/forms/server';
 import { getUserPermissionsOnServer } from '@/api/permissions/server';
 import { FormDesignerComponent } from '@/components/apps/forms/designer';
+import { FormNav } from '@/components/apps/forms/formNav';
 import { PageNotFound, UnAuthorizedPage } from '@/components/lib/notFound';
 import { PageContainer } from '@/components/pageContainer';
 import { checkPermission } from '@/hooks/checkPermission';
@@ -27,7 +28,12 @@ export default async function FormDesigner(props: NextjsPageProps<{ workspaceId:
 	return (
 		<HydrationBoundary state={dehydrate(queryClient)}>
 			<PageContainer workspaceId={params.workspaceId} bodyClassName='p-0 sm:p-0'>
-				<FormDesignerComponent formId={params.formId} workspaceId={params.workspaceId} />
+				<div className='flex h-full flex-col'>
+					<FormNav workspaceId={params.workspaceId} formId={params.formId} active='designer' className='px-3 pt-3' />
+					<div className='min-h-0 flex-1'>
+						<FormDesignerComponent formId={params.formId} workspaceId={params.workspaceId} />
+					</div>
+				</div>
 			</PageContainer>
 		</HydrationBoundary>
 	);

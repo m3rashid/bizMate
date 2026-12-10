@@ -32,7 +32,7 @@ export function FormCard(props: Form & { onEdit: () => void; workspaceId: string
 			<ShareFormModal form={props} workspaceId={props.workspaceId} open={shareOpen} setOpen={setShareOpen} />
 			<div className='flex flex-grow gap-2'>
 				<Link
-					href={`/app/${props.workspaceId}/forms/${props.id}/preview`}
+					href={`/app/${props.workspaceId}/forms/${props.id}/designer`}
 					className={cn('font-semibold underline', props.active ? 'text-success' : 'text-danger')}
 				>
 					{props.title}

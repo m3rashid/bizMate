@@ -12,8 +12,6 @@ import { SingleSelectInput } from '@/components/lib/singleSelectInput';
 import { usePermission } from '@/hooks/permission';
 import { PERMISSION_READ } from '@/utils/constants';
 import { useGetWorkspaceMembersQuery, workspaceMemberOptions } from '@/api/workspaces/client';
-import ChartBarIcon from '@heroicons/react/24/outline/ChartBarIcon';
-import Link from 'next/link';
 import { FormEvent, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FormResponseDetail } from './formResponseDetail';
@@ -147,13 +145,6 @@ export function FormResponsesTable(props: FormResponseTableProps) {
 				columns={[...(formResponses.tableData || []), actionsColumn]}
 				title={t('Form Responses ({{title}})', { title: formRes?.data.title })}
 				tableExportprops={{ tableName: 'form_response_table', workspaceId: props.workspaceId, formId: props.formId }}
-				otherActions={
-					<Link href={`/app/${props.workspaceId}/forms/${props.formId}/analytics`}>
-						<Button size='small' LeftIcon={<ChartBarIcon className='h-4 w-4' />}>
-							{t('Analytics')}
-						</Button>
-					</Link>
-				}
 				emptyState={
 					<div className='flex h-72 flex-col items-center justify-center gap-4 rounded-md border-2 border-gray-200'>
 						<div className='text-center'>

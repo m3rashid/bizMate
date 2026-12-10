@@ -184,6 +184,8 @@
   "Responses": "Responses",
   "Show form Analytics": "Show form Analytics",
   "Analytics": "Analytics",
+  "Designer": "Designer",
+  "Preview": "Preview",
   "\"{{label}}\" is a required field, it must have a value": "\"{{label}}\" is a required field, it must have a value",
   "Unable to submit response, please try again": "Unable to submit response, please try again",
   "Form not found": "Form not found",

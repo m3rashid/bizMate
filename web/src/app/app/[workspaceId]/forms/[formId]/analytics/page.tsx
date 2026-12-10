@@ -3,6 +3,7 @@ import { getSessionCookie } from '@/actions/auth';
 import { getQueryClientForServer } from '@/api/config';
 import { perfetchFormAnalytics, perfetchSingleFormById } from '@/api/forms/server';
 import { getUserPermissionsOnServer } from '@/api/permissions/server';
+import { FormNav } from '@/components/apps/forms/formNav';
 import { PageNotFound, UnAuthorizedPage } from '@/components/lib/notFound';
 import { PageContainer } from '@/components/pageContainer';
 import { checkPermission } from '@/hooks/checkPermission';
@@ -27,6 +28,7 @@ export default async function FormAnalytics(props: NextjsPageProps<{ workspaceId
 	return (
 		<HydrationBoundary state={dehydrate(queryClient)}>
 			<PageContainer workspaceId={params.workspaceId}>
+				<FormNav workspaceId={params.workspaceId} formId={params.formId} active='analytics' className='mb-4' />
 				<AnalyticsList formId={params.formId} workspaceId={params.workspaceId} />
 			</PageContainer>
 		</HydrationBoundary>

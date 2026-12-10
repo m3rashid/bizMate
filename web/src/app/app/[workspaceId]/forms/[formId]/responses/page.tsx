@@ -2,6 +2,7 @@ import { getSessionCookie } from '@/actions/auth';
 import { getQueryClientForServer } from '@/api/config';
 import { perfetchSingleFormById } from '@/api/forms/server';
 import { getUserPermissionsOnServer } from '@/api/permissions/server';
+import { FormNav } from '@/components/apps/forms/formNav';
 import { FormResponsesTable } from '@/components/apps/forms/designer/formResponse';
 import { PageNotFound, UnAuthorizedPage } from '@/components/lib/notFound';
 import { PageContainer } from '@/components/pageContainer';
@@ -29,6 +30,7 @@ export default async function FormResponses(props: NextjsPageProps<{ workspaceId
 	return (
 		<HydrationBoundary state={dehydrate(queryClient)}>
 			<PageContainer workspaceId={params.workspaceId}>
+				<FormNav workspaceId={params.workspaceId} formId={params.formId} active='responses' className='mb-4' />
 				<FormResponsesTable
 					formId={params.formId}
 					workspaceId={params.workspaceId}

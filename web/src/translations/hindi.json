@@ -184,6 +184,8 @@
   "Responses": "प्रतिक्रियाएं",
   "Show form Analytics": "फ़ॉर्म एनालिटिक्स दिखाएं",
   "Analytics": "एनालिटिक्स",
+  "Designer": "डिज़ाइनर",
+  "Preview": "पूर्वावलोकन",
   "\"{{label}}\" is a required field, it must have a value": "\"{{label}}\" आवश्यक फ़ील्ड है; इसमें कोई मान होना चाहिए",
   "Unable to submit response, please try again": "प्रतिक्रिया सबमिट नहीं हो सकी, कृपया फिर से प्रयास करें",
   "Form not found": "फ़ॉर्म नहीं मिला",
