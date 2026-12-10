@@ -39,7 +39,16 @@ export function ListWorkflows(props: { workspaceId: string }) {
 	const [templatesOpen, setTemplatesOpen] = useState(false);
 	const [historyOpen, setHistoryOpen] = useState(false);
 	const [historyWorkflowId, setHistoryWorkflowId] = useState<string | undefined>(undefined);
-	const { mutate: runWorkflow } = useRunWorkflowMutation(props.workspaceId);
+	const {
+		mutate: runWorkflow,
+		isPending: running,
+		variables: runningWorkflowId,
+	} = useRunWorkflowMutation(props.workspaceId, {
+		onViewRun: (run) => {
+			setHistoryWorkflowId(run.workflow_id);
+			setHistoryOpen(true);
+		},
+	});
 	const { mutate: deleteWorkflow } = useDeleteWorkflowMutation(props.workspaceId);
 	const { mutate: toggleWorkflow, isPending: toggling, variables: togglingWorkflow } = useToggleWorkflowMutation(props.workspaceId);
 	const canRead = hasPermission('workflow', PERMISSION_READ);
@@ -216,6 +225,7 @@ export function ListWorkflows(props: { workspaceId: string }) {
 							setBuilderOpen(true);
 						}}
 						onRun={() => runWorkflow(workflow.id)}
+						running={running && runningWorkflowId === workflow.id}
 						onToggle={(enabled) => toggleWorkflow({ workflow, enabled })}
 						toggling={toggling && togglingWorkflow?.workflow.id === workflow.id}
 						onHistory={() => {
@@ -237,6 +247,7 @@ function WorkflowCard(props: {
 	canDelete: boolean;
 	onEdit: () => void;
 	onRun: () => void;
+	running: boolean;
 	onToggle: (enabled: boolean) => void;
 	toggling: boolean;
 	onHistory: () => void;
@@ -323,7 +334,7 @@ function WorkflowCard(props: {
 
 			<div className='mt-3 flex flex-wrap gap-2'>
 				{props.canUpdate ? (
-					<Button size='small' variant='simple' onClick={props.onRun} LeftIcon={<PlayIcon className='h-4 w-4' />}>
+					<Button size='small' variant='simple' disabled={props.running} onClick={props.onRun} LeftIcon={<PlayIcon className='h-4 w-4' />}>
 						{t('Run now')}
 					</Button>
 				) : null}

@@ -183,13 +183,15 @@ export function useDeleteWorkflowMutation(workspaceId: string) {
 	});
 }
 
-export function useRunWorkflowMutation(workspaceId: string) {
+export function useRunWorkflowMutation(workspaceId: string, props: { onViewRun?: (run: WorkflowRun) => void } = {}) {
 	const { t } = useTranslation();
 	return useMutation({
 		mutationFn: (workflowId: string) => apiClient<ApiResponse<WorkflowRun>>(`/${workspaceId}/workflows/${workflowId}/run`, { method: 'POST' }),
 		onSuccess: (data) => {
 			if (data?.success) {
-				toast.success(data.message || t('Workflow run started'));
+				toast.success(data.message || t('Workflow run started'), {
+					action: props.onViewRun && data.data ? { label: t('View run'), onClick: () => props.onViewRun?.(data.data) } : undefined,
+				});
 				getQueryClient().invalidateQueries({ queryKey: [queryKeys.workflowRuns] });
 				// the card's run count and last-run time come from the workflow list
 				getQueryClient().invalidateQueries({ queryKey: [queryKeys.workflows] });
