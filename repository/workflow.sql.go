@@ -453,11 +453,13 @@ func (q *Queries) ListEnabledWorkflowsByTrigger(ctx context.Context, arg ListEna
 }
 
 const listWorkflowRuns = `-- name: ListWorkflowRuns :many
-select id, workflow_id, workspace_id, status, trigger_type, trigger_payload, idempotency_key, actions_snapshot, action_log, next_action_index, conditions_matched, depth, retry_of, error, started_at, resume_at, finished_at, created_at from workflow_runs
-where workspace_id = $1::uuid
-	and ($2::uuid is null or workflow_id = $2::uuid)
-	and ($3::text is null or status = $3::text)
-order by created_at desc
+select workflow_runs.id, workflow_runs.workflow_id, workflow_runs.workspace_id, workflow_runs.status, workflow_runs.trigger_type, workflow_runs.trigger_payload, workflow_runs.idempotency_key, workflow_runs.actions_snapshot, workflow_runs.action_log, workflow_runs.next_action_index, workflow_runs.conditions_matched, workflow_runs.depth, workflow_runs.retry_of, workflow_runs.error, workflow_runs.started_at, workflow_runs.resume_at, workflow_runs.finished_at, workflow_runs.created_at, workflows.name as workflow_name
+from workflow_runs
+join workflows on workflows.id = workflow_runs.workflow_id
+where workflow_runs.workspace_id = $1::uuid
+	and ($2::uuid is null or workflow_runs.workflow_id = $2::uuid)
+	and ($3::text is null or workflow_runs.status = $3::text)
+order by workflow_runs.created_at desc
 limit $5 offset $4
 `
 
@@ -469,7 +471,29 @@ type ListWorkflowRunsParams struct {
 	PageLimit   int32       `json:"page_limit"`
 }
 
-func (q *Queries) ListWorkflowRuns(ctx context.Context, arg ListWorkflowRunsParams) ([]WorkflowRun, error) {
+type ListWorkflowRunsRow struct {
+	ID                uuid.UUID             `json:"id"`
+	WorkflowID        uuid.UUID             `json:"workflow_id"`
+	WorkspaceID       uuid.UUID             `json:"workspace_id"`
+	Status            string                `json:"status"`
+	TriggerType       string                `json:"trigger_type"`
+	TriggerPayload    WorkflowTriggerConfig `json:"trigger_payload"`
+	IdempotencyKey    *string               `json:"idempotency_key"`
+	ActionsSnapshot   WorkflowActionList    `json:"actions_snapshot"`
+	ActionLog         WorkflowActionLogList `json:"action_log"`
+	NextActionIndex   int32                 `json:"next_action_index"`
+	ConditionsMatched *bool                 `json:"conditions_matched"`
+	Depth             int32                 `json:"depth"`
+	RetryOf           pgtype.UUID           `json:"retry_of"`
+	Error             *string               `json:"error"`
+	StartedAt         pgtype.Timestamptz    `json:"started_at"`
+	ResumeAt          pgtype.Timestamptz    `json:"resume_at"`
+	FinishedAt        pgtype.Timestamptz    `json:"finished_at"`
+	CreatedAt         pgtype.Timestamptz    `json:"created_at"`
+	WorkflowName      string                `json:"workflow_name"`
+}
+
+func (q *Queries) ListWorkflowRuns(ctx context.Context, arg ListWorkflowRunsParams) ([]ListWorkflowRunsRow, error) {
 	rows, err := q.db.Query(ctx, listWorkflowRuns,
 		arg.WorkspaceID,
 		arg.WorkflowID,
@@ -481,9 +505,9 @@ func (q *Queries) ListWorkflowRuns(ctx context.Context, arg ListWorkflowRunsPara
 		return nil, err
 	}
 	defer rows.Close()
-	var items []WorkflowRun
+	var items []ListWorkflowRunsRow
 	for rows.Next() {
-		var i WorkflowRun
+		var i ListWorkflowRunsRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.WorkflowID,
@@ -503,6 +527,7 @@ func (q *Queries) ListWorkflowRuns(ctx context.Context, arg ListWorkflowRunsPara
 			&i.ResumeAt,
 			&i.FinishedAt,
 			&i.CreatedAt,
+			&i.WorkflowName,
 		); err != nil {
 			return nil, err
 		}

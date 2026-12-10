@@ -84,7 +84,7 @@ func dispatch(ctx context.Context, workspaceID uuid.UUID, triggerType string, pa
 		if !triggerMatches(wf, payload) {
 			continue
 		}
-		run, err := startRun(ctx, queries, wf, payload, idempotencyKey, depth)
+		run, err := startRun(ctx, queries, wf, triggerType, payload, idempotencyKey, depth)
 		if err != nil || run == nil {
 			continue
 		}
@@ -112,7 +112,7 @@ func triggerMatches(wf repository.Workflow, payload map[string]interface{}) bool
 
 // startRun enforces the per-workflow rate limit and idempotency, records the
 // run and returns it. A duplicate trigger returns nil.
-func startRun(ctx context.Context, queries *repository.Queries, wf repository.Workflow, payload repository.WorkflowTriggerConfig, idempotencyKey string, depth int32) (*repository.WorkflowRun, error) {
+func startRun(ctx context.Context, queries *repository.Queries, wf repository.Workflow, triggerType string, payload repository.WorkflowTriggerConfig, idempotencyKey string, depth int32) (*repository.WorkflowRun, error) {
 	recent, err := queries.CountWorkflowRunsSince(ctx, repository.CountWorkflowRunsSinceParams{
 		WorkflowID: wf.ID,
 		CreatedAt:  pgtype.Timestamptz{Time: now().Add(-time.Minute), Valid: true},
@@ -139,7 +139,7 @@ func startRun(ctx context.Context, queries *repository.Queries, wf repository.Wo
 		WorkflowID:      wf.ID,
 		WorkspaceID:     wf.WorkspaceID,
 		Status:          RunStatusQueued,
-		TriggerType:     wf.TriggerType,
+		TriggerType:     triggerType,
 		TriggerPayload:  payload,
 		IdempotencyKey:  key,
 		ActionsSnapshot: wf.Actions,
@@ -157,7 +157,7 @@ func startRun(ctx context.Context, queries *repository.Queries, wf repository.Wo
 
 // RunNow starts a workflow by hand and returns the queued run.
 func RunNow(ctx context.Context, queries *repository.Queries, wf repository.Workflow, actorID uuid.UUID) (*repository.WorkflowRun, error) {
-	run, err := startRun(ctx, queries, wf, repository.WorkflowTriggerConfig{
+	run, err := startRun(ctx, queries, wf, TriggerManual, repository.WorkflowTriggerConfig{
 		"triggered_by": actorID.String(),
 	}, "", 0)
 	if err != nil || run == nil {
@@ -222,7 +222,7 @@ func RunScheduledWorkflows(ctx context.Context, queries *repository.Queries) {
 		}
 		key := fmt.Sprintf("schedule:%d", now().Unix()/int64(interval*60))
 		payload := repository.WorkflowTriggerConfig{"scheduled_at": now().UTC().Format(time.RFC3339)}
-		run, err := startRun(ctx, queries, wf, payload, key, 0)
+		run, err := startRun(ctx, queries, wf, TriggerSchedule, payload, key, 0)
 		if err != nil || run == nil {
 			continue
 		}
@@ -255,8 +255,9 @@ func ExecuteRun(ctx context.Context, queries *repository.Queries, wf repository.
 		matched := EvaluateConditions(wf.Conditions, run.TriggerPayload)
 		run.ConditionsMatched = &matched
 		if !matched {
-			persistRun(ctx, queries, run, RunStatusSkipped, run.ActionLog, run.NextActionIndex, pgtype.Timestamptz{}, nil, true)
-			auditRun(wf, run, RunStatusSkipped, "")
+			reason := "conditions not met"
+			persistRun(ctx, queries, run, RunStatusSkipped, run.ActionLog, run.NextActionIndex, pgtype.Timestamptz{}, &reason, true)
+			auditRun(wf, run, RunStatusSkipped, reason)
 			return
 		}
 	}

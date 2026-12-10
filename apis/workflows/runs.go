@@ -20,7 +20,7 @@ func listRuns(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusUnauthorized)
 	}
 
-	paginationRes := utils.PaginationResponse[repository.WorkflowRun]{}
+	paginationRes := utils.PaginationResponse[repository.ListWorkflowRunsRow]{}
 	if err := paginationRes.ParseQuery(ctx, 50); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Incorrect Parameters"))
 	}

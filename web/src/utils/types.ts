@@ -298,14 +298,7 @@ export type CalendarEventInvite = Required<CreatedBy> & {
 	created_at: Date;
 };
 
-export type WorkflowTriggerType =
-	| 'form_response'
-	| 'task'
-	| 'calendar_event'
-	| 'user_joined'
-	| 'invite_accepted'
-	| 'schedule'
-	| 'manual';
+export type WorkflowTriggerType = 'form_response' | 'task' | 'calendar_event' | 'user_joined' | 'invite_accepted' | 'schedule' | 'manual';
 
 export type WorkflowActionType =
 	| 'notify'
@@ -370,6 +363,7 @@ export type WorkflowRunStatus = 'queued' | 'running' | 'waiting' | 'success' | '
 
 export type WorkflowRun = BaseModel & {
 	workflow_id: ID;
+	workflow_name?: string;
 	workspace_id: ID;
 	status: WorkflowRunStatus;
 	trigger_type: WorkflowTriggerType;

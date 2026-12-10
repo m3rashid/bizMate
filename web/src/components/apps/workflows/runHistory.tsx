@@ -1,19 +1,26 @@
 'use client';
 
+import { actionLabel, triggerLabel } from './meta';
 import { useGetWorkflowRuns, useRetryWorkflowRunMutation } from '@/api/workflows/client';
 import { Button } from '@/components/lib/button';
 import { Drawer } from '@/components/lib/drawer';
 import { PageLoader } from '@/components/lib/loaders';
 import { Pagination } from '@/components/lib/pagination';
 import { SingleSelectInput } from '@/components/lib/singleSelectInput';
-import { WorkflowRun } from '@/utils/types';
+import { useFormatDateTime } from '@/hooks/dateLocale';
 import { cn } from '@/utils/helpers';
+import { WorkflowRun } from '@/utils/types';
 import ArrowPathIcon from '@heroicons/react/24/outline/ArrowPathIcon';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useFormatDateTime } from '@/hooks/dateLocale';
 
-export function WorkflowRunHistory(props: { open: boolean; setOpen: (open: boolean) => void; workspaceId: string; workflowId?: string }) {
+export function WorkflowRunHistory(props: {
+	open: boolean;
+	setOpen: (open: boolean) => void;
+	workspaceId: string;
+	workflowId?: string;
+	onWorkflowClick?: (workflowId: string) => void;
+}) {
 	const { t } = useTranslation();
 	const formatDateTime = useFormatDateTime();
 	const [page, setPage] = useState(1);
@@ -62,6 +69,7 @@ export function WorkflowRunHistory(props: { open: boolean; setOpen: (open: boole
 								open={expanded === run.id}
 								onToggle={() => setExpanded((prev) => (prev === run.id ? null : run.id))}
 								onRetry={() => retryRun(run.id)}
+								onWorkflowClick={props.onWorkflowClick}
 								retrying={retrying}
 								formatDateTime={formatDateTime}
 							/>
@@ -91,26 +99,45 @@ function RunRow(props: {
 	open: boolean;
 	onToggle: () => void;
 	onRetry: () => void;
+	onWorkflowClick?: (workflowId: string) => void;
 	retrying: boolean;
 	formatDateTime: (value: string | Date) => string;
 }) {
 	const { t } = useTranslation();
 	const run = props.run;
 	const finished = ['success', 'failed', 'skipped'].includes(run.status);
+	const skippedReason = run.error || (run.conditions_matched === false ? t('Conditions were not met') : t('No reason was recorded'));
 
 	return (
-		<div className='rounded-md border border-cardBorder p-3'>
-			<button type='button' className='flex w-full flex-wrap items-center justify-between gap-2 text-left' onClick={props.onToggle}>
-				<span className='flex items-center gap-2'>
-					<span className={cn('rounded px-2 py-0.5 text-xs font-medium capitalize', statusClassName(run.status))}>{t(capitalize(run.status))}</span>
-					<span className='text-sm'>{run.trigger_type}</span>
+		<div className='border-cardBorder rounded-md border p-3'>
+			<div className='flex w-full flex-wrap items-center justify-between gap-2'>
+				<span className='flex flex-wrap items-center gap-2'>
+					<button type='button' className='flex items-center gap-2 text-left' onClick={props.onToggle} aria-expanded={props.open}>
+						<span className={cn('rounded px-2 py-0.5 text-xs font-medium capitalize', statusClassName(run.status))}>{t(capitalize(run.status))}</span>
+						<span className='text-sm'>{triggerLabel(t, run.trigger_type)}</span>
+					</button>
+					{run.workflow_name ? (
+						<button
+							type='button'
+							className='text-sm font-medium text-primary hover:underline'
+							onClick={() => props.onWorkflowClick?.(run.workflow_id)}
+						>
+							{run.workflow_name}
+						</button>
+					) : null}
 				</span>
 				<span className='text-xs text-disabled'>{props.formatDateTime(run.created_at)}</span>
-			</button>
+			</div>
 
 			{props.open ? (
 				<div className='mt-3 flex flex-col gap-3 text-sm'>
-					{run.error ? <div className='text-danger'>{run.error}</div> : null}
+					{run.status === 'skipped' ? <div className='text-warning'>{skippedReason}</div> : null}
+					{run.error && run.status !== 'skipped' ? <div className='text-danger'>{run.error}</div> : null}
+					{run.conditions_matched !== null ? (
+						<div className='text-xs text-disabled'>
+							{t('Conditions')}: {run.conditions_matched ? t('Matched') : t('Did not match')}
+						</div>
+					) : null}
 
 					<div>
 						<div className='mb-1 font-medium'>{t('Trigger data')}</div>
@@ -125,9 +152,16 @@ function RunRow(props: {
 								<div key={index} className='rounded bg-secondary/10 p-2'>
 									<div className='flex items-center justify-between gap-2'>
 										<span className='font-medium'>
-											{index + 1}. {entry.type}
+											{index + 1}. {actionLabel(t, entry.type)}
 										</span>
-										<span className={cn('text-xs capitalize', entry.status === 'failed' ? 'text-danger' : entry.status === 'waiting' ? 'text-warning' : 'text-success')}>{entry.status}</span>
+										<span
+											className={cn(
+												'text-xs capitalize',
+												entry.status === 'failed' ? 'text-danger' : entry.status === 'waiting' ? 'text-warning' : 'text-success'
+											)}
+										>
+											{entry.status}
+										</span>
 									</div>
 									{entry.error ? <div className='mt-1 text-xs text-danger'>{entry.error}</div> : null}
 									{entry.output ? <pre className='mt-1 overflow-x-auto text-xs text-disabled'>{JSON.stringify(entry.output, null, 2)}</pre> : null}
@@ -137,7 +171,14 @@ function RunRow(props: {
 					</div>
 
 					{finished ? (
-						<Button type='button' variant='simple' size='small' disabled={props.retrying} onClick={props.onRetry} LeftIcon={<ArrowPathIcon className='h-4 w-4' />}>
+						<Button
+							type='button'
+							variant='simple'
+							size='small'
+							disabled={props.retrying}
+							onClick={props.onRetry}
+							LeftIcon={<ArrowPathIcon className='h-4 w-4' />}
+						>
 							{t('Retry run')}
 						</Button>
 					) : null}

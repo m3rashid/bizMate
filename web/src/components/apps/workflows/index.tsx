@@ -69,7 +69,13 @@ export function ListWorkflows(props: { workspaceId: string }) {
 					setBuilderOpen(true);
 				}}
 			/>
-			<WorkflowRunHistory open={historyOpen} setOpen={setHistoryOpen} workspaceId={props.workspaceId} workflowId={historyWorkflowId} />
+			<WorkflowRunHistory
+				open={historyOpen}
+				setOpen={setHistoryOpen}
+				workspaceId={props.workspaceId}
+				workflowId={historyWorkflowId}
+				onWorkflowClick={(workflowId) => setHistoryWorkflowId(workflowId)}
+			/>
 
 			<CardList<Workflow>
 				title={t('Workflows')}

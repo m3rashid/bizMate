@@ -99,11 +99,13 @@ returning *;
 select * from workflow_runs where id = $1 and workspace_id = $2;
 
 -- name: ListWorkflowRuns :many
-select * from workflow_runs
-where workspace_id = sqlc.arg(workspace_id)::uuid
-	and (sqlc.narg('workflow_id')::uuid is null or workflow_id = sqlc.narg('workflow_id')::uuid)
-	and (sqlc.narg('status')::text is null or status = sqlc.narg('status')::text)
-order by created_at desc
+select workflow_runs.*, workflows.name as workflow_name
+from workflow_runs
+join workflows on workflows.id = workflow_runs.workflow_id
+where workflow_runs.workspace_id = sqlc.arg(workspace_id)::uuid
+	and (sqlc.narg('workflow_id')::uuid is null or workflow_runs.workflow_id = sqlc.narg('workflow_id')::uuid)
+	and (sqlc.narg('status')::text is null or workflow_runs.status = sqlc.narg('status')::text)
+order by workflow_runs.created_at desc
 limit sqlc.arg('page_limit') offset sqlc.arg('page_offset');
 
 -- name: CountWorkflowRuns :one

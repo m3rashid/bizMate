@@ -13,6 +13,9 @@ export const triggerOptions = (t: TFunction) =>
 		{ value: 'manual', label: t('Manual run only') },
 	] as Array<{ value: WorkflowTriggerType; label: string }>;
 
+export const triggerLabel = (t: TFunction, trigger: string) =>
+	trigger === 'manual' ? t('Manual') : (triggerOptions(t).find((option) => option.value === trigger)?.label ?? trigger);
+
 export const actionOptions = (t: TFunction, allowBranch = true) =>
 	[
 		{ value: 'notify', label: t('Send a notification') },
@@ -26,28 +29,28 @@ export const actionOptions = (t: TFunction, allowBranch = true) =>
 		{ value: 'stop', label: t('Stop') },
 	] as Array<{ value: WorkflowActionType; label: string }>;
 
-export const operatorOptions = (t: TFunction) =>
-	[
-		{ value: 'equals', label: t('equals') },
-		{ value: 'not_equals', label: t('does not equal') },
-		{ value: 'contains', label: t('contains') },
-		{ value: 'not_contains', label: t('does not contain') },
-		{ value: 'starts_with', label: t('starts with') },
-		{ value: 'ends_with', label: t('ends with') },
-		{ value: 'gt', label: t('is greater than') },
-		{ value: 'gte', label: t('is greater than or equal') },
-		{ value: 'lt', label: t('is less than') },
-		{ value: 'lte', label: t('is less than or equal') },
-		{ value: 'in', label: t('is one of') },
-		{ value: 'exists', label: t('exists') },
-		{ value: 'not_exists', label: t('does not exist') },
-		{ value: 'is_empty', label: t('is empty') },
-	];
+export const actionLabel = (t: TFunction, action: string) => actionOptions(t).find((option) => option.value === action)?.label ?? action;
+
+export const operatorOptions = (t: TFunction) => [
+	{ value: 'equals', label: t('equals') },
+	{ value: 'not_equals', label: t('does not equal') },
+	{ value: 'contains', label: t('contains') },
+	{ value: 'not_contains', label: t('does not contain') },
+	{ value: 'starts_with', label: t('starts with') },
+	{ value: 'ends_with', label: t('ends with') },
+	{ value: 'gt', label: t('is greater than') },
+	{ value: 'gte', label: t('is greater than or equal') },
+	{ value: 'lt', label: t('is less than') },
+	{ value: 'lte', label: t('is less than or equal') },
+	{ value: 'in', label: t('is one of') },
+	{ value: 'exists', label: t('exists') },
+	{ value: 'not_exists', label: t('does not exist') },
+	{ value: 'is_empty', label: t('is empty') },
+];
 
 export const operatorsWithoutValue = ['exists', 'not_exists', 'is_empty'];
 
-export const permissionObjectTypeOptions = (t: TFunction) =>
-	permissionObjectTypes.map((value) => ({ value, label: t(value) }));
+export const permissionObjectTypeOptions = (t: TFunction) => permissionObjectTypes.map((value) => ({ value, label: t(value) }));
 
 export const permissionLevelOptions = (t: TFunction) =>
 	permissionLevelNumbers.map((value) => ({
