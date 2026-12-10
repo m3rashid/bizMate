@@ -25,6 +25,7 @@ import { useTaskStatusOptions } from '@/components/apps/tasks/taskMeta';
 import { AlertDialog } from '@/components/lib/alertDialog';
 import { Button } from '@/components/lib/button';
 import { Input } from '@/components/lib/input';
+import { SkeletonCardList } from '@/components/lib/loaders';
 import { Modal } from '@/components/lib/modal';
 import { ModalFooter } from '@/components/lib/modalFooter';
 import { Pagination } from '@/components/lib/pagination';
@@ -378,7 +379,7 @@ export function ListTasks(props: { workspaceId: string }) {
 				) : null}
 
 				{isPending ? (
-					<div className='py-16 text-center text-sm text-disabled'>{t('Loading')}...</div>
+					<SkeletonCardList contentLength={6} />
 				) : boardView ? (
 					<TaskBoard workspaceId={props.workspaceId} tasks={tasks} onOpenTask={setDetailTaskId} projectNameById={projectNameById} />
 				) : tasks.length === 0 ? (

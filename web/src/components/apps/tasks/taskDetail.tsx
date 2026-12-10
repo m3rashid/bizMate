@@ -19,6 +19,7 @@ import { AlertDialog } from '@/components/lib/alertDialog';
 import { Button } from '@/components/lib/button';
 import { Drawer } from '@/components/lib/drawer';
 import { Input } from '@/components/lib/input';
+import { PageLoader } from '@/components/lib/loaders';
 import { TextAreaInput } from '@/components/lib/textAreaInput';
 import { cn } from '@/utils/helpers';
 import { TaskDetail } from '@/utils/types';
@@ -84,7 +85,7 @@ export function TaskDetailDrawer(props: {
 	return (
 		<Drawer open={!!props.taskId} setOpen={(open) => !open && props.setTaskId(null)} from='right' title={task?.title || t('Task')} className='max-w-2xl'>
 			{isPending || !task ? (
-				<div className='p-6 text-sm text-disabled'>{t('Loading')}...</div>
+				<PageLoader />
 			) : (
 				<div className='flex flex-col gap-6 p-4 pb-16'>
 					<div className='flex flex-wrap items-center gap-2'>

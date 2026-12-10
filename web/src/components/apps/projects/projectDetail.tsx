@@ -9,6 +9,7 @@ import { TaskDetailDrawer } from '@/components/apps/tasks/taskDetail';
 import { TaskFormModal } from '@/components/apps/tasks/taskForm';
 import { Button } from '@/components/lib/button';
 import { Chip } from '@/components/lib/chip';
+import { PageLoader } from '@/components/lib/loaders';
 import { Pagination } from '@/components/lib/pagination';
 import { Task, TaskDetail } from '@/utils/types';
 import { useFormatDateTime } from '@/hooks/dateLocale';
@@ -68,7 +69,7 @@ export function ProjectDetailView(props: { workspaceId: string; projectId: strin
 				</Link>
 
 				{isPending ? (
-					<div className='py-16 text-center text-sm text-disabled'>{t('Loading')}...</div>
+					<PageLoader />
 				) : !project ? (
 					<div className='flex h-72 flex-col items-center justify-center gap-4 rounded-md border-2 border-gray-200'>
 						<h3 className='text-lg font-semibold text-gray-800'>{`${t('No')} ${t('Project')} ${t('found')}`}</h3>
