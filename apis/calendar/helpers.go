@@ -215,6 +215,17 @@ type deleteCalendarEventReqBody struct {
 	OccurrenceTime string `json:"occurrence_time"`
 }
 
+type findTimeWindow struct {
+	From string `json:"from" validate:"required"`
+	To   string `json:"to" validate:"required"`
+}
+
+type findTimeReqBody struct {
+	AttendeeIDs     []uuid.UUID      `json:"attendee_ids" validate:"required,min=1,max=50"`
+	DurationMinutes int              `json:"duration_minutes" validate:"required,min=15,max=480"`
+	Windows         []findTimeWindow `json:"windows" validate:"required,min=1,max=31"`
+}
+
 type respondCalendarInviteReqBody struct {
 	EventId  uuid.UUID `json:"event_id" validate:"required"`
 	Accepted bool      `json:"accepted"`

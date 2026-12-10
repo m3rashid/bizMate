@@ -28,6 +28,13 @@ func Setup(initialRoute string, app *fiber.App) {
 
 	app.Get(initialRoute+"/day", utils.CheckAuthMiddlewareWithWorkspace, getCalendarEventsByDay)
 
+	app.Post(
+		initialRoute+"/find-time",
+		utils.CheckAuthMiddlewareWithWorkspace,
+		permissions.CheckPermissionMiddleware(repository.CalendarEventObjectType, repository.PermissionLevelRead),
+		findCalendarTime,
+	)
+
 	app.Get(initialRoute+"/single/:eventId", utils.CheckAuthMiddlewareWithWorkspace, getSingleCalendarEventById)
 
 	app.Post(

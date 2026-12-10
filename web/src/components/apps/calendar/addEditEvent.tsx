@@ -1,6 +1,6 @@
 'use client';
 
-import { useCreateCalendarEventMutation, useDeleteCalendarEventMutation, useGetCalendarEventByIdQuery, useRespondToCalendarInviteMutation, useUpdateCalendarEventMutation } from '@/api/calendar/clients';
+import { useCreateCalendarEventMutation, useDeleteCalendarEventMutation, useFindCalendarTimeMutation, useGetCalendarEventByIdQuery, useRespondToCalendarInviteMutation, useUpdateCalendarEventMutation } from '@/api/calendar/clients';
 import { useGetWorkspaceMembersQuery, workspaceMemberOptions } from '@/api/workspaces/client';
 import { AlertDialog } from '@/components/lib/alertDialog';
 import { Button } from '@/components/lib/button';
@@ -17,7 +17,7 @@ import { useCalendar } from '@/hooks/calendar';
 import { usePermission } from '@/hooks/permission';
 import { PERMISSION_CREATE, PERMISSION_DELETE, PERMISSION_UPDATE } from '@/utils/constants';
 import { CalendarEvent, Option } from '@/utils/types';
-import { endOfDay, startOfDay, addHours, setHours } from 'date-fns';
+import { endOfDay, startOfDay, addHours, setHours, addDays, addMinutes, eachDayOfInterval, format, parseISO } from 'date-fns';
 import { useParams } from 'next/navigation';
 import { FormEvent, useEffect, useState } from 'react';
 import { toast } from 'sonner';
@@ -105,6 +105,13 @@ export function AddEditEvent(props: CreateEditEventProps & { readOnly?: boolean;
 	const [editScope, setEditScope] = useState<'this' | 'future' | 'all'>('all');
 	const [reminderMinutes, setReminderMinutes] = useState('0');
 	const [attendeeIds, setAttendeeIds] = useState<string[]>([]);
+	const [findFrom, setFindFrom] = useState(format(new Date(), 'yyyy-MM-dd'));
+	const [findTo, setFindTo] = useState(format(addDays(new Date(), 7), 'yyyy-MM-dd'));
+	const [findDuration, setFindDuration] = useState('30');
+	const [suggestedSlots, setSuggestedSlots] = useState<Date[]>([]);
+	// remounts the date pickers after a suggested slot is applied
+	const [slotKey, setSlotKey] = useState(0);
+	const findTime = useFindCalendarTimeMutation(workspaceId);
 
 	// re-initialized for every modal open; the two Dates and the repeat rule
 	// live here because their widgets are not native form inputs
@@ -177,6 +184,29 @@ export function AddEditEvent(props: CreateEditEventProps & { readOnly?: boolean;
 		clearEditEvent();
 	}
 
+	function handleFindTime() {
+		if (!findFrom || !findTo) return;
+		const days = eachDayOfInterval({ start: parseISO(findFrom), end: parseISO(findTo) }).slice(0, 31);
+		findTime.mutate(
+			{
+				attendee_ids: attendeeIds,
+				duration_minutes: Number(findDuration) || 30,
+				// the browser knows the timezone: search working hours per day
+				windows: days.map((day) => ({
+					from: setHours(startOfDay(day), 9).toISOString(),
+					to: setHours(startOfDay(day), 18).toISOString(),
+				})),
+			},
+			{ onSuccess: (res) => setSuggestedSlots((res?.data || []).map((slot) => new Date(slot))) }
+		);
+	}
+
+	function applySuggestedSlot(slot: Date) {
+		setStartTime(slot);
+		setEndTime(addMinutes(slot, Number(findDuration) || 30));
+		setSlotKey((key) => key + 1);
+	}
+
 	return (
 		<Modal
 			setOpen={closeAddEditModal}
@@ -233,6 +263,34 @@ export function AddEditEvent(props: CreateEditEventProps & { readOnly?: boolean;
 							</ul>
 						) : null}
 
+						{attendeeIds.length ? (
+							<div className='flex flex-col gap-2 rounded-md border border-borderColor p-3'>
+								<p className='font-medium'>{t('Find a time')}</p>
+								<div className='flex flex-col gap-2 sm:flex-row'>
+									<Input name='find_from' type='date' label={t('From')} value={findFrom} onChange={(e) => setFindFrom(e.target.value)} />
+									<Input name='find_to' type='date' label={t('To')} value={findTo} onChange={(e) => setFindTo(e.target.value)} />
+									<Input name='find_duration' type='number' min={15} step={15} label={t('Minutes')} value={findDuration} onChange={(e) => setFindDuration(e.target.value)} />
+								</div>
+								<Button size='small' variant='simple' type='button' onClick={handleFindTime}>
+									{t('Suggest times')}
+								</Button>
+								{suggestedSlots.length ? (
+									<div className='flex flex-wrap gap-2'>
+										{suggestedSlots.map((slot) => (
+											<button
+												key={slot.toISOString()}
+												type='button'
+												onClick={() => applySuggestedSlot(slot)}
+												className='rounded-full border border-borderColor px-3 py-1 text-sm hover:bg-primaryLight'
+											>
+												{format(slot, 'EEE d MMM, p')}
+											</button>
+										))}
+									</div>
+								) : null}
+							</div>
+						) : null}
+
 						<TogglerInput name='is_private' defaultChecked={editSource?.is_private} label={t('Is this event private on your calendar?')} />
 
 						<SingleSelectInput
@@ -263,8 +321,8 @@ export function AddEditEvent(props: CreateEditEventProps & { readOnly?: boolean;
 						) : null}
 
 						<div className='flex flex-col gap-4 sm:flex-row'>
-							<DatePicker defaultValue={startTime} hour24Clock showTime required name='start_time' label={t('Start time')} className='flex-grow' onDateChange={setStartTime} />
-							<DatePicker defaultValue={endTime} showTime required name='end_time' label={t('End time')} className='flex-grow' onDateChange={setEndTime} />
+							<DatePicker key={`start-${slotKey}`} defaultValue={startTime} hour24Clock showTime required name='start_time' label={t('Start time')} className='flex-grow' onDateChange={setStartTime} />
+							<DatePicker key={`end-${slotKey}`} defaultValue={endTime} showTime required name='end_time' label={t('End time')} className='flex-grow' onDateChange={setEndTime} />
 						</div>
 					</fieldset>
 
