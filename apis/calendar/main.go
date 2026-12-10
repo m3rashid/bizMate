@@ -18,6 +18,12 @@ func Setup(initialRoute string, app *fiber.App) {
 	app.Get(initialRoute+"/single/:eventId", utils.CheckAuthMiddlewareWithWorkspace, getSingleCalendarEventById)
 
 	app.Post(
+		initialRoute+"/invite/respond",
+		utils.CheckAuthMiddlewareWithWorkspace,
+		respondToCalendarInvite,
+	)
+
+	app.Post(
 		initialRoute+"/create",
 		utils.CheckAuthMiddlewareWithWorkspace,
 		permissions.CheckPermissionMiddleware(repository.CalendarEventObjectType, repository.PermissionLevelCreate),

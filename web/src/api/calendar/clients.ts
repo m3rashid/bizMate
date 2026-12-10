@@ -97,6 +97,20 @@ export function useUpdateCalendarEventMutation(workspaceId: string) {
 	});
 }
 
+export function useRespondToCalendarInviteMutation(workspaceId: string) {
+	const { t } = useTranslation();
+	return useMutation({
+		mutationFn: (data: { eventId: string; accepted: boolean }) =>
+			apiClient(`/${workspaceId}/calendar/invite/respond`, { method: 'POST', data: { event_id: data.eventId, accepted: data.accepted } }),
+		onSuccess: (data) => {
+			if (data && data.success) {
+				toast.success(data.message || t('Invite response saved'));
+				getQueryClient().invalidateQueries({ queryKey: [queryKeys.calendarEvents] });
+			} else toast.error(data.message || t('Could not save invite response'));
+		},
+	});
+}
+
 export function useDeleteCalendarEventMutation(workspaceId: string) {
 	const { t } = useTranslation();
 	return useMutation({

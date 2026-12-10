@@ -1,6 +1,7 @@
 package calendar
 
 import (
+	"bizMate/apis/permissions"
 	"bizMate/i18n"
 	"bizMate/repository"
 	"bizMate/utils"
@@ -151,6 +152,11 @@ type updateCalendarEventReqBody struct {
 	EventId uuid.UUID `json:"event_id" validate:"required"`
 }
 
+type respondCalendarInviteReqBody struct {
+	EventId  uuid.UUID `json:"event_id" validate:"required"`
+	Accepted bool      `json:"accepted"`
+}
+
 func getDayStartAndEnd(year int, month int, day int) (pgtype.Timestamptz, pgtype.Timestamptz) {
 	start := time.Date(year, time.Month(month), day, 0, 0, 0, 0, time.UTC)
 	end := start.AddDate(0, 0, 1).Add(-time.Nanosecond)
@@ -298,4 +304,42 @@ func saveCalendarParticipants(ctx context.Context, queries *repository.Queries, 
 		}
 	}
 	return nil
+}
+
+// saveCalendarInvites keeps one invite per attendee; an existing row keeps its
+// accepted/declined status instead of resetting to pending.
+func saveCalendarInvites(ctx context.Context, queries *repository.Queries, eventId, organizerId uuid.UUID, attendeeIds []uuid.UUID) error {
+	for _, userId := range attendeeIds {
+		if userId == organizerId || userId == uuid.Nil {
+			continue
+		}
+		id, err := utils.GenerateUuidV7()
+		if err != nil {
+			return err
+		}
+		if err := queries.EnsureCalendarEventInvite(ctx, repository.EnsureCalendarEventInviteParams{
+			ID:          id,
+			EventID:     eventId,
+			UserID:      userId,
+			CreatedByID: organizerId,
+		}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// canManageCalendarEvent lets the event creator edit or delete it; everyone
+// else needs workspace-wide admin rights.
+func canManageCalendarEvent(ctx *fiber.Ctx, creatorId, userId uuid.UUID) bool {
+	return creatorId == userId || permissions.HasPermission(ctx, repository.WorkspaceObjectType, repository.PermissionLevelAdmin)
+}
+
+// participantIds flattens participant rows to user ids.
+func participantIds(participants []repository.GetCalendarEventParticipantsByEventIdsRow) []uuid.UUID {
+	ids := make([]uuid.UUID, 0, len(participants))
+	for _, participant := range participants {
+		ids = append(ids, participant.UserID)
+	}
+	return ids
 }

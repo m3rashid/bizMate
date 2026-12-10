@@ -18,7 +18,7 @@ export function Calendar(params: CalendarParamsReturnType & { currentUserId: str
 
 	return (
 		<CalendarProvider>
-			<AddEditEvent readOnly={readOnly} />
+			<AddEditEvent readOnly={readOnly} currentUserId={params.currentUserId} />
 			<CalendarHeader readOnly={readOnly} />
 
 			<div className='flex h-full flex-col gap-4 sm:flex-row'>

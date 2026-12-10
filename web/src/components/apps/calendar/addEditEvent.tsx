@@ -1,6 +1,6 @@
 'use client';
 
-import { useCreateCalendarEventMutation, useDeleteCalendarEventMutation, useGetCalendarEventByIdQuery, useUpdateCalendarEventMutation } from '@/api/calendar/clients';
+import { useCreateCalendarEventMutation, useDeleteCalendarEventMutation, useGetCalendarEventByIdQuery, useRespondToCalendarInviteMutation, useUpdateCalendarEventMutation } from '@/api/calendar/clients';
 import { useGetWorkspaceMembersQuery, workspaceMemberOptions } from '@/api/workspaces/client';
 import { AlertDialog } from '@/components/lib/alertDialog';
 import { Button } from '@/components/lib/button';
@@ -14,6 +14,8 @@ import { SingleSelectInput } from '@/components/lib/singleSelectInput';
 import { TextAreaInput } from '@/components/lib/textAreaInput';
 import { TogglerInput } from '@/components/lib/toggle';
 import { useCalendar } from '@/hooks/calendar';
+import { usePermission } from '@/hooks/permission';
+import { PERMISSION_CREATE, PERMISSION_DELETE, PERMISSION_UPDATE } from '@/utils/constants';
 import { CalendarEvent, Option } from '@/utils/types';
 import { endOfDay, startOfDay } from 'date-fns';
 import { useParams } from 'next/navigation';
@@ -30,7 +32,7 @@ const repeatOptions: Option[] = [
 	{ label: 'Monthly', value: 'FREQ=MONTHLY' },
 ];
 
-export function AddEditEvent(props: CreateEditEventProps & { readOnly?: boolean }) {
+export function AddEditEvent(props: CreateEditEventProps & { readOnly?: boolean; currentUserId: string }) {
 	const { t } = useTranslation();
 	const { calendar, clearEditEvent, closeAddEditModal, getActiveDate } = useCalendar();
 	const params = useParams();
@@ -39,13 +41,35 @@ export function AddEditEvent(props: CreateEditEventProps & { readOnly?: boolean 
 	const createEvent = useCreateCalendarEventMutation(workspaceId);
 	const updateEvent = useUpdateCalendarEventMutation(workspaceId);
 	const deleteEvent = useDeleteCalendarEventMutation(workspaceId);
+	const respondToInvite = useRespondToCalendarInviteMutation(workspaceId);
 	const { data: members } = useGetWorkspaceMembersQuery(workspaceId);
+	const { hasPermission } = usePermission();
+	const canCreate = hasPermission('calendar_event', PERMISSION_CREATE);
+	const canUpdate = hasPermission('calendar_event', PERMISSION_UPDATE);
+	const canDelete = hasPermission('calendar_event', PERMISSION_DELETE);
 
 	// a clicked occurrence only carries its own times: for recurring events the
 	// master is fetched so the form edits the series definition, not one date
 	const editingRecurring = !!calendar.editEvent?.recurrence_rule;
 	const { data: masterRes } = useGetCalendarEventByIdQuery(workspaceId, editingRecurring ? calendar.editEvent!.id : null);
 	const editSource: CalendarEvent | undefined = editingRecurring ? masterRes?.data : calendar.editEvent || undefined;
+
+	const participants = editSource?.participants || [];
+	const myInvite = participants.find((participant) => participant.user_id === props.currentUserId && participant.invite_status !== null);
+	const invitedParticipants = participants.filter((participant) => participant.invite_status !== null && participant.invite_status !== undefined);
+	// creating needs create, editing needs update; the API enforces the same
+	const editable = props.readOnly ? false : calendar.editEvent ? canUpdate : canCreate;
+
+	function inviteStatusLabel(status: number | null) {
+		if (status === 1) return t('Accepted');
+		if (status === -1) return t('Declined');
+		return t('Pending');
+	}
+
+	function respondToInviteAndClose(accepted: boolean) {
+		if (calendar.editEvent) respondToInvite.mutate({ eventId: calendar.editEvent.id, accepted });
+		clearEditEvent();
+	}
 
 	const [startTime, setStartTime] = useState<Date>(getActiveDate());
 	const [endTime, setEndTime] = useState<Date>(getActiveDate());
@@ -102,11 +126,22 @@ export function AddEditEvent(props: CreateEditEventProps & { readOnly?: boolean 
 			open={calendar.addEditModalOpen}
 			title={calendar.editEvent ? t('Update event: {{name}}', { name: calendar.editEvent.name }) : t('New event')}
 		>
+			{myInvite && myInvite.invite_status === 0 ? (
+				<div className='flex flex-wrap items-center gap-2 px-4 pt-4'>
+					<p className='flex-1 text-sm'>{t('You are invited to this event.')}</p>
+					<Button size='small' onClick={() => respondToInviteAndClose(true)}>
+						{t('Accept')}
+					</Button>
+					<Button size='small' variant='simple' onClick={() => respondToInviteAndClose(false)}>
+						{t('Decline')}
+					</Button>
+				</div>
+			) : null}
 			{editingRecurring && !editSource ? (
 				<PageLoader />
 			) : (
 				<form key={editSource ? `${editSource.id}-${editSource.recurrence_rule || 'one-off'}` : 'new-event'} className='flex flex-col gap-4' onSubmit={handleCreateEditEvent}>
-					<fieldset disabled={props.readOnly} className='flex flex-col gap-4 p-4'>
+					<fieldset disabled={!editable} className='flex flex-col gap-4 p-4'>
 						<Input name='name' required type='text' defaultValue={editSource?.name} label={t('Event Name')} placeholder={t('Market fit discussion')} />
 						<TextAreaInput name='description' defaultValue={editSource?.description} placeholder={t('Analysis for product-market fit')} />
 
@@ -124,6 +159,14 @@ export function AddEditEvent(props: CreateEditEventProps & { readOnly?: boolean 
 							value={attendeeIds}
 							onChange={setAttendeeIds}
 						/>
+
+						{invitedParticipants.length ? (
+							<ul className='flex flex-col gap-1 text-sm text-gray-500'>
+								{invitedParticipants.map((participant) => (
+									<li key={participant.user_id}>{`${participant.name} · ${inviteStatusLabel(participant.invite_status)}`}</li>
+								))}
+							</ul>
+						) : null}
 
 						<TogglerInput name='is_private' defaultChecked={editSource?.is_private} label={t('Is this event private on your calendar?')} />
 
@@ -144,7 +187,7 @@ export function AddEditEvent(props: CreateEditEventProps & { readOnly?: boolean 
 						</div>
 					</fieldset>
 
-					<ModalFooter className='border-t border-borderColor p-2' left={calendar.editEvent && !props.readOnly ? (
+					<ModalFooter className='border-t border-borderColor p-2' left={calendar.editEvent && canDelete && !props.readOnly ? (
 							<AlertDialog title={t('Are you sure?')} description={t('This action cannot be undone.')} confirmAction={handleDelete}>
 								<Button variant='danger' size='small' type='button'>
 									{t('Delete')}
@@ -154,11 +197,11 @@ export function AddEditEvent(props: CreateEditEventProps & { readOnly?: boolean 
 						<Button variant='simple' size='small' type='button' onClick={clearEditEvent}>
 							{t('Cancel')}
 						</Button>
-						{props.readOnly ? null : (
+						{editable ? (
 							<Button variant='primary' size='small' type='submit'>
 								{t('Save')}
 							</Button>
-						)}
+						) : null}
 					</ModalFooter>
 				</form>
 			)}

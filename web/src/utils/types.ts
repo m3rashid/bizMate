@@ -264,6 +264,7 @@ export type CalendarEventParticipant = {
 	user_id: ID;
 	name: string;
 	email: string;
+	invite_status: number | null;
 };
 
 export type CalendarEvent = BaseModel &

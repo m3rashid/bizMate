@@ -90,12 +90,54 @@ func (q *Queries) DeleteCalendarEvent(ctx context.Context, arg DeleteCalendarEve
 	return err
 }
 
+const deleteCalendarEventInvitesExcept = `-- name: DeleteCalendarEventInvitesExcept :exec
+delete from calendar_event_invites
+where event_id = $1
+	and not (user_id = any($2::uuid[]))
+`
+
+type DeleteCalendarEventInvitesExceptParams struct {
+	EventID     uuid.UUID   `json:"event_id"`
+	KeepUserIds []uuid.UUID `json:"keep_user_ids"`
+}
+
+func (q *Queries) DeleteCalendarEventInvitesExcept(ctx context.Context, arg DeleteCalendarEventInvitesExceptParams) error {
+	_, err := q.db.Exec(ctx, deleteCalendarEventInvitesExcept, arg.EventID, arg.KeepUserIds)
+	return err
+}
+
 const deleteCalendarEventParticipants = `-- name: DeleteCalendarEventParticipants :exec
 delete from calendar_event_participants where event_id = $1
 `
 
 func (q *Queries) DeleteCalendarEventParticipants(ctx context.Context, eventID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, deleteCalendarEventParticipants, eventID)
+	return err
+}
+
+const ensureCalendarEventInvite = `-- name: EnsureCalendarEventInvite :exec
+insert into calendar_event_invites (id, event_id, user_id, created_by_id)
+select $1, $2, $3, $4
+where not exists (
+	select 1 from calendar_event_invites
+	where calendar_event_invites.event_id = $2 and calendar_event_invites.user_id = $3
+)
+`
+
+type EnsureCalendarEventInviteParams struct {
+	ID          uuid.UUID `json:"id"`
+	EventID     uuid.UUID `json:"event_id"`
+	UserID      uuid.UUID `json:"user_id"`
+	CreatedByID uuid.UUID `json:"created_by_id"`
+}
+
+func (q *Queries) EnsureCalendarEventInvite(ctx context.Context, arg EnsureCalendarEventInviteParams) error {
+	_, err := q.db.Exec(ctx, ensureCalendarEventInvite,
+		arg.ID,
+		arg.EventID,
+		arg.UserID,
+		arg.CreatedByID,
+	)
 	return err
 }
 
@@ -143,35 +185,49 @@ func (q *Queries) GetCalendarEventById(ctx context.Context, arg GetCalendarEvent
 	return i, err
 }
 
-const getCalendarEventCreator = `-- name: GetCalendarEventCreator :one
-select created_by_id from calendar_event where id = $1 and workspace_id = $2 and deleted = false
+const getCalendarEventMeta = `-- name: GetCalendarEventMeta :one
+select id, name, created_by_id, workspace_id from calendar_event where id = $1 and workspace_id = $2 and deleted = false
 `
 
-type GetCalendarEventCreatorParams struct {
+type GetCalendarEventMetaParams struct {
 	ID          uuid.UUID `json:"id"`
 	WorkspaceID uuid.UUID `json:"workspace_id"`
 }
 
-func (q *Queries) GetCalendarEventCreator(ctx context.Context, arg GetCalendarEventCreatorParams) (uuid.UUID, error) {
-	row := q.db.QueryRow(ctx, getCalendarEventCreator, arg.ID, arg.WorkspaceID)
-	var created_by_id uuid.UUID
-	err := row.Scan(&created_by_id)
-	return created_by_id, err
+type GetCalendarEventMetaRow struct {
+	ID          uuid.UUID `json:"id"`
+	Name        string    `json:"name"`
+	CreatedByID uuid.UUID `json:"created_by_id"`
+	WorkspaceID uuid.UUID `json:"workspace_id"`
+}
+
+func (q *Queries) GetCalendarEventMeta(ctx context.Context, arg GetCalendarEventMetaParams) (GetCalendarEventMetaRow, error) {
+	row := q.db.QueryRow(ctx, getCalendarEventMeta, arg.ID, arg.WorkspaceID)
+	var i GetCalendarEventMetaRow
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.CreatedByID,
+		&i.WorkspaceID,
+	)
+	return i, err
 }
 
 const getCalendarEventParticipantsByEventIds = `-- name: GetCalendarEventParticipantsByEventIds :many
-select cep.event_id, u.id as user_id, u.name, u.email
+select cep.event_id, u.id as user_id, u.name, u.email, ci.status as invite_status
 from calendar_event_participants cep
 join users u on u.id = cep.user_id
+left join calendar_event_invites ci on ci.event_id = cep.event_id and ci.user_id = cep.user_id
 where cep.event_id = any($1::uuid[])
 order by u.name
 `
 
 type GetCalendarEventParticipantsByEventIdsRow struct {
-	EventID uuid.UUID `json:"event_id"`
-	UserID  uuid.UUID `json:"user_id"`
-	Name    string    `json:"name"`
-	Email   string    `json:"email"`
+	EventID      uuid.UUID `json:"event_id"`
+	UserID       uuid.UUID `json:"user_id"`
+	Name         string    `json:"name"`
+	Email        string    `json:"email"`
+	InviteStatus *int32    `json:"invite_status"`
 }
 
 func (q *Queries) GetCalendarEventParticipantsByEventIds(ctx context.Context, eventIds []uuid.UUID) ([]GetCalendarEventParticipantsByEventIdsRow, error) {
@@ -188,6 +244,7 @@ func (q *Queries) GetCalendarEventParticipantsByEventIds(ctx context.Context, ev
 			&i.UserID,
 			&i.Name,
 			&i.Email,
+			&i.InviteStatus,
 		); err != nil {
 			return nil, err
 		}
@@ -312,4 +369,23 @@ func (q *Queries) UpdateCalendarEvent(ctx context.Context, arg UpdateCalendarEve
 		arg.WorkspaceID,
 	)
 	return err
+}
+
+const updateCalendarEventInviteStatus = `-- name: UpdateCalendarEventInviteStatus :execrows
+update calendar_event_invites set status = $1
+where event_id = $2 and user_id = $3
+`
+
+type UpdateCalendarEventInviteStatusParams struct {
+	Status  int32     `json:"status"`
+	EventID uuid.UUID `json:"event_id"`
+	UserID  uuid.UUID `json:"user_id"`
+}
+
+func (q *Queries) UpdateCalendarEventInviteStatus(ctx context.Context, arg UpdateCalendarEventInviteStatusParams) (int64, error) {
+	result, err := q.db.Exec(ctx, updateCalendarEventInviteStatus, arg.Status, arg.EventID, arg.UserID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }

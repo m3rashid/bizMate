@@ -6,6 +6,8 @@ import { months } from '@/components/lib/datePicker';
 import { SingleSelectInput } from '@/components/lib/singleSelectInput';
 import { useCalendar } from '@/hooks/calendar';
 import { calendarViewTypes } from '@/hooks/calendarHelpers';
+import { usePermission } from '@/hooks/permission';
+import { PERMISSION_CREATE } from '@/utils/constants';
 import { toSentenceCase } from '@/utils/helpers';
 import ChevronLeftIcon from '@heroicons/react/24/outline/ChevronLeftIcon';
 import ChevronRightIcon from '@heroicons/react/24/outline/ChevronRightIcon';
@@ -21,6 +23,8 @@ export function CalendarHeader(props: { readOnly?: boolean }) {
 	const workspaceId = params.workspaceId as string;
 	const viewedUserId = typeof params.userId === 'string' ? params.userId : '';
 	const { data: members } = useGetWorkspaceMembersQuery(workspaceId);
+	const { hasPermission } = usePermission();
+	const canCreate = hasPermission('calendar_event', PERMISSION_CREATE);
 
 	return (
 		<div className='flex flex-col items-center justify-between gap-4 p-2 sm:flex-row sm:p-3'>
@@ -63,7 +67,7 @@ export function CalendarHeader(props: { readOnly?: boolean }) {
 					options={calendarViewTypes.map((val) => ({ label: t(toSentenceCase(val)), value: val }))}
 				/>
 
-				{props.readOnly ? null : (
+				{props.readOnly || !canCreate ? null : (
 					<Button size='small' onClick={openAddEditModal}>
 						{t('New event')}
 					</Button>
