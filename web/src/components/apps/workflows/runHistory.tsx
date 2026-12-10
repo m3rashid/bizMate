@@ -119,9 +119,9 @@ function RunRow(props: {
 
 					<div>
 						<div className='mb-1 font-medium'>{t('Actions')}</div>
-						{run.action_log.length === 0 ? <p className='text-xs text-disabled'>{t('No actions ran.')}</p> : null}
+						{(run.action_log ?? []).length === 0 ? <p className='text-xs text-disabled'>{t('No actions ran.')}</p> : null}
 						<div className='flex flex-col gap-2'>
-							{run.action_log.map((entry, index) => (
+							{(run.action_log ?? []).map((entry, index) => (
 								<div key={index} className='rounded bg-secondary/10 p-2'>
 									<div className='flex items-center justify-between gap-2'>
 										<span className='font-medium'>

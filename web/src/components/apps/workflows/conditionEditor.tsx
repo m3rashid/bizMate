@@ -21,21 +21,22 @@ export function ConditionSetEditor(props: {
 	const { t } = useTranslation();
 	const listId = useId();
 	const set: WorkflowConditionSet = props.value ?? { match: 'all', groups: [] };
+	const groups = set.groups ?? [];
 
 	function updateGroup(index: number, group: WorkflowConditionGroup) {
 		props.onChange({ ...set, groups: set.groups.map((item, i) => (i === index ? group : item)) });
 	}
 
 	function addGroup() {
-		props.onChange({ ...set, groups: [...set.groups, { match: 'all', conditions: [emptyCondition] }] });
+		props.onChange({ ...set, groups: [...groups, { match: 'all', conditions: [emptyCondition] }] });
 	}
 
 	function removeGroup(index: number) {
-		props.onChange({ ...set, groups: set.groups.filter((_, i) => i !== index) });
+		props.onChange({ ...set, groups: groups.filter((_, i) => i !== index) });
 	}
 
 	function updateCondition(groupIndex: number, conditionIndex: number, condition: WorkflowCondition) {
-		const group = set.groups[groupIndex];
+		const group = groups[groupIndex];
 		updateGroup(groupIndex, {
 			...group,
 			conditions: group.conditions.map((item, i) => (i === conditionIndex ? condition : item)),
@@ -43,12 +44,12 @@ export function ConditionSetEditor(props: {
 	}
 
 	function addCondition(groupIndex: number) {
-		const group = set.groups[groupIndex];
+		const group = groups[groupIndex];
 		updateGroup(groupIndex, { ...group, conditions: [...group.conditions, emptyCondition] });
 	}
 
 	function removeCondition(groupIndex: number, conditionIndex: number) {
-		const group = set.groups[groupIndex];
+		const group = groups[groupIndex];
 		updateGroup(groupIndex, { ...group, conditions: group.conditions.filter((_, i) => i !== conditionIndex) });
 	}
 
@@ -60,7 +61,7 @@ export function ConditionSetEditor(props: {
 				))}
 			</datalist>
 
-			{set.groups.length > 1 ? (
+			{groups.length > 1 ? (
 				<SingleSelectInput
 					name='match'
 					label={t('Run when')}
@@ -73,7 +74,7 @@ export function ConditionSetEditor(props: {
 				/>
 			) : null}
 
-			{set.groups.map((group, groupIndex) => (
+			{groups.map((group, groupIndex) => (
 				<div key={groupIndex} className='rounded-md border border-cardBorder p-3'>
 					<div className='mb-2 flex items-center justify-between gap-2'>
 						<div className='flex items-center gap-2 text-sm'>

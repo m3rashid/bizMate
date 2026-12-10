@@ -36,17 +36,20 @@ type saveWorkflowReqBody struct {
 }
 
 type testWorkflowReqBody struct {
-	TriggerType    string                            `json:"trigger_type"`
-	TriggerConfig  repository.WorkflowTriggerConfig  `json:"trigger_config"`
-	Conditions     repository.WorkflowConditionSet   `json:"conditions"`
-	Actions        repository.WorkflowActionList     `json:"actions"`
-	TriggerPayload repository.WorkflowTriggerConfig  `json:"trigger_payload"`
+	TriggerType    string                           `json:"trigger_type"`
+	TriggerConfig  repository.WorkflowTriggerConfig `json:"trigger_config"`
+	Conditions     repository.WorkflowConditionSet  `json:"conditions"`
+	Actions        repository.WorkflowActionList    `json:"actions"`
+	TriggerPayload repository.WorkflowTriggerConfig `json:"trigger_payload"`
 }
 
 func (req *saveWorkflowReqBody) normalize() {
 	req.Name = strings.TrimSpace(req.Name)
 	if req.Conditions.Match == "" {
 		req.Conditions.Match = "all"
+	}
+	if req.Conditions.Groups == nil {
+		req.Conditions.Groups = []repository.WorkflowConditionGroup{}
 	}
 	if req.TriggerConfig == nil {
 		req.TriggerConfig = repository.WorkflowTriggerConfig{}

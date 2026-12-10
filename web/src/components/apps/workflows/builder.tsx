@@ -68,8 +68,8 @@ export function WorkflowBuilder(props: {
 						enabled: wf.enabled,
 						triggerType: wf.trigger_type,
 						triggerConfig: wf.trigger_config || {},
-						conditions: wf.conditions || { match: 'all', groups: [] },
-						actions: wf.actions || [],
+						conditions: { match: wf.conditions?.match || 'all', groups: wf.conditions?.groups ?? [] },
+						actions: wf.actions ?? [],
 					}
 				: emptyState
 		);

@@ -398,6 +398,9 @@ func (r *runContext) fail(err error) {
 }
 
 func persistRun(ctx context.Context, queries *repository.Queries, run repository.WorkflowRun, status string, actionLog repository.WorkflowActionLogList, index int32, resumeAt pgtype.Timestamptz, errMsg *string, finished bool) {
+	if actionLog == nil {
+		actionLog = repository.WorkflowActionLogList{}
+	}
 	var finishedAt pgtype.Timestamptz
 	if finished {
 		finishedAt = pgtype.Timestamptz{Time: now(), Valid: true}

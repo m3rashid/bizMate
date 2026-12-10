@@ -138,7 +138,7 @@ function WorkflowCard(props: {
 				<span className={workflow.enabled ? 'text-xs text-success' : 'text-xs text-disabled'}>{workflow.enabled ? t('Enabled') : t('Disabled')}</span>
 			</div>
 			<div className='mb-2 text-xs text-disabled'>
-				{trigger?.label ?? workflow.trigger_type} · {t('{{count}} actions', { count: workflow.actions.length })}
+				{trigger?.label ?? workflow.trigger_type} · {t('{{count}} actions', { count: (workflow.actions ?? []).length })}
 			</div>
 			{workflow.description ? <div className='text-sm'>{workflow.description}</div> : null}
 			<div className='mt-2 text-xs text-disabled'>
