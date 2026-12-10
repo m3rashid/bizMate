@@ -441,6 +441,7 @@ export function WorkflowBuilder(props: {
 							actions={form.actions}
 							onChange={(actions) => set('actions', actions)}
 							workspaceId={props.workspaceId}
+							fieldSuggestions={triggerConfigFields[form.triggerType]}
 							errors={errors}
 							pathPrefix='actions'
 						/>

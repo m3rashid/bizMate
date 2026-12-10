@@ -34,6 +34,7 @@ export function ActionListEditor(props: {
 	onChange: (actions: WorkflowAction[]) => void;
 	workspaceId: string;
 	depth?: number;
+	fieldSuggestions?: string[];
 	errors?: Record<string, string>;
 	pathPrefix?: string;
 }) {
@@ -122,6 +123,7 @@ export function ActionListEditor(props: {
 						workspaceId={props.workspaceId}
 						depth={depth}
 						pathPrefix={`${pathPrefix}.${index}`}
+						fieldSuggestions={props.fieldSuggestions}
 						errors={props.errors}
 						memberOptions={memberOptions}
 						roleOptions={roleOptions}
@@ -145,6 +147,7 @@ function ActionConfigFields(props: {
 	workspaceId: string;
 	depth: number;
 	pathPrefix: string;
+	fieldSuggestions?: string[];
 	errors?: Record<string, string>;
 	memberOptions: Array<{ value: string; label: string }>;
 	roleOptions: Array<{ value: string; label: string }>;
@@ -343,6 +346,7 @@ function ActionConfigFields(props: {
 						<ConditionSetEditor
 							value={{ match: condition?.match ?? 'all', groups: condition?.groups ?? [] }}
 							onChange={(value) => props.setConfig('condition', value)}
+							fieldSuggestions={props.fieldSuggestions}
 							errors={props.errors}
 							pathPrefix={`${props.pathPrefix}.condition`}
 						/>
@@ -354,6 +358,7 @@ function ActionConfigFields(props: {
 							onChange={(actions) => props.setConfig('then', actions)}
 							workspaceId={props.workspaceId}
 							depth={props.depth + 1}
+							fieldSuggestions={props.fieldSuggestions}
 							errors={props.errors}
 							pathPrefix={`${props.pathPrefix}.then`}
 						/>
@@ -365,6 +370,7 @@ function ActionConfigFields(props: {
 							onChange={(actions) => props.setConfig('else', actions)}
 							workspaceId={props.workspaceId}
 							depth={props.depth + 1}
+							fieldSuggestions={props.fieldSuggestions}
 							errors={props.errors}
 							pathPrefix={`${props.pathPrefix}.else`}
 						/>
