@@ -1,7 +1,7 @@
 'use client';
 
 import { actionLabel, triggerLabel } from './meta';
-import { useGetWorkflowRuns, useRetryWorkflowRunMutation } from '@/api/workflows/client';
+import { useGetWorkflowRuns, useGetWorkflows, useRetryWorkflowRunMutation } from '@/api/workflows/client';
 import { Button } from '@/components/lib/button';
 import { Drawer } from '@/components/lib/drawer';
 import { PageLoader } from '@/components/lib/loaders';
@@ -11,23 +11,28 @@ import { useFormatDateTime } from '@/hooks/dateLocale';
 import { cn } from '@/utils/helpers';
 import { WorkflowRun } from '@/utils/types';
 import ArrowPathIcon from '@heroicons/react/24/outline/ArrowPathIcon';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-export function WorkflowRunHistory(props: {
-	open: boolean;
-	setOpen: (open: boolean) => void;
-	workspaceId: string;
-	workflowId?: string;
-	onWorkflowClick?: (workflowId: string) => void;
-}) {
+export function WorkflowRunHistory(props: { open: boolean; setOpen: (open: boolean) => void; workspaceId: string; workflowId?: string }) {
 	const { t } = useTranslation();
 	const formatDateTime = useFormatDateTime();
 	const [page, setPage] = useState(1);
 	const [status, setStatus] = useState('');
+	const [workflowFilter, setWorkflowFilter] = useState(props.workflowId ?? '');
 	const [expanded, setExpanded] = useState<string | null>(null);
+
+	// reopening from a card starts filtered to that workflow; the filter then
+	// survives paging and status changes until the drawer is reopened
+	useEffect(() => {
+		if (!props.open) return;
+		setWorkflowFilter(props.workflowId ?? '');
+		setPage(1);
+	}, [props.open, props.workflowId]);
+
+	const { data: workflows } = useGetWorkflows(props.workspaceId, { page: 1, limit: 50 });
 	const { data, isPending } = useGetWorkflowRuns(props.workspaceId, {
-		workflowId: props.workflowId,
+		workflowId: workflowFilter || undefined,
 		status: status || undefined,
 		page,
 		limit: 20,
@@ -35,10 +40,24 @@ export function WorkflowRunHistory(props: {
 	const { mutate: retryRun, isPending: retrying } = useRetryWorkflowRunMutation(props.workspaceId);
 
 	const result = data?.data;
+	const workflowOptions = [
+		{ value: '', label: t('All workflows') },
+		...(workflows?.data?.docs ?? []).map((workflow) => ({ value: workflow.id, label: workflow.name })),
+	];
 
 	return (
 		<Drawer open={props.open} setOpen={props.setOpen} from='right' title={t('Run history')} className='w-full max-w-2xl'>
 			<div className='flex h-full flex-col gap-4 p-4'>
+				<SingleSelectInput
+					name='workflow'
+					label={t('Workflow')}
+					value={workflowFilter}
+					options={workflowOptions}
+					onChange={(value) => {
+						setWorkflowFilter(value);
+						setPage(1);
+					}}
+				/>
 				<SingleSelectInput
 					name='status'
 					label={t('Status')}
@@ -69,7 +88,7 @@ export function WorkflowRunHistory(props: {
 								open={expanded === run.id}
 								onToggle={() => setExpanded((prev) => (prev === run.id ? null : run.id))}
 								onRetry={() => retryRun(run.id)}
-								onWorkflowClick={props.onWorkflowClick}
+								onWorkflowClick={setWorkflowFilter}
 								retrying={retrying}
 								formatDateTime={formatDateTime}
 							/>
