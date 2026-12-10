@@ -935,6 +935,8 @@
 	"AM": "पूर्वाह्न",
 	"PM": "अपाराह्न",
 	"{{count}} actions": "{{count}} क्रियाएँ",
+	"{{count}} actions_one": "{{count}} क्रिया",
+	"{{count}} actions_other": "{{count}} क्रियाएँ",
 	"A POST with the trigger payload is sent to this URL.": "इस URL पर ट्रिगर डेटा के साथ POST भेजा जाता है।",
 	"Actions run in order.": "क्रियाएँ क्रम से चलती हैं।",
 	"Activity": "गतिविधि",

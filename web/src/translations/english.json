@@ -935,6 +935,8 @@
 	"AM": "AM",
 	"PM": "PM",
 	"{{count}} actions": "{{count}} actions",
+	"{{count}} actions_one": "{{count}} action",
+	"{{count}} actions_other": "{{count}} actions",
 	"A POST with the trigger payload is sent to this URL.": "A POST with the trigger payload is sent to this URL.",
 	"Actions run in order.": "Actions run in order.",
 	"Activity": "Activity",

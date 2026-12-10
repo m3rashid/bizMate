@@ -15,6 +15,17 @@ describe('translations', () => {
 		expect(Object.keys(resources.hi.translation).sort()).toEqual(Object.keys(resources.en.translation).sort());
 	});
 
+	it('pluralizes the action count', () => {
+		const englishI18n = createTranslationInstance('en');
+		expect(englishI18n.t('{{count}} actions', { count: 1 })).toBe('1 action');
+		expect(englishI18n.t('{{count}} actions', { count: 0 })).toBe('0 actions');
+		expect(englishI18n.t('{{count}} actions', { count: 2 })).toBe('2 actions');
+
+		const hindiI18n = createTranslationInstance('hi');
+		expect(hindiI18n.t('{{count}} actions', { count: 1 })).toBe('1 क्रिया');
+		expect(hindiI18n.t('{{count}} actions', { count: 2 })).toBe('2 क्रियाएँ');
+	});
+
 	it('initializes the selected locale without silently falling back for missing keys', () => {
 		const i18n = createTranslationInstance('hi');
 		expect(i18n.language).toBe('hi');
