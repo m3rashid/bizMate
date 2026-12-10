@@ -34,6 +34,8 @@ import { SingleSelectInput } from '@/components/lib/singleSelectInput';
 import { PillButton, PillGroup } from '@/components/lib/tabs';
 import { cn } from '@/utils/helpers';
 import { Task, TaskDetail } from '@/utils/types';
+import ArrowPathIcon from '@heroicons/react/24/outline/ArrowPathIcon';
+import TableCellsIcon from '@heroicons/react/24/outline/TableCellsIcon';
 import { FormEvent, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -108,7 +110,7 @@ export function ListTasks(props: { workspaceId: string }) {
 	const [selected, setSelected] = useState<string[]>([]);
 	const [bulkStatus, setBulkStatus] = useState('');
 
-	const { data, isPending } = useGetTasks(props.workspaceId, { ...filters, page, limit: boardView ? 200 : 15 });
+	const { data, isPending, isFetching, refetch } = useGetTasks(props.workspaceId, { ...filters, page, limit: boardView ? 200 : 15 });
 	const { data: savedViews } = useGetTaskSavedViews(props.workspaceId);
 	const { data: labels } = useGetTaskLabels(props.workspaceId);
 	const { data: members } = useGetTaskMembers(props.workspaceId);
@@ -250,7 +252,15 @@ export function ListTasks(props: { workspaceId: string }) {
 						<p className='text-sm text-disabled'>{t('Plan, track and finish the work of your team')}</p>
 					</div>
 					<div className='flex flex-wrap items-center gap-2'>
-						<Button size='small' variant='simple' onClick={() => exportTasksCsv(props.workspaceId)}>
+						<Button
+							size='small'
+							variant='simple'
+							aria-label={t('Refresh')}
+							title={t('Refresh')}
+							onClick={() => refetch()}
+							LeftIcon={<ArrowPathIcon className={cn('h-[18px] w-[18px]', isFetching ? 'animate-spin' : '')} />}
+						/>
+						<Button size='small' variant='sucess' LeftIcon={<TableCellsIcon className='h-5 w-5' />} onClick={() => exportTasksCsv(props.workspaceId)}>
 							{t('Export')}
 						</Button>
 						<Button size='small' variant='simple' onClick={() => setImportOpen(true)}>

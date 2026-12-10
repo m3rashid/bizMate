@@ -2,6 +2,7 @@
 
 import { ActivityFilters, activityQueryString, useGetWorkspaceActivityQuery } from '@/api/activity';
 import { baseUrl } from '@/api/config';
+import { buttonSizes, buttonVariants } from '@/components/lib/button';
 import { Chip } from '@/components/lib/chip';
 import { EmptyState } from '@/components/lib/emptyState';
 import { Input } from '@/components/lib/input';
@@ -12,9 +13,11 @@ import { SingleSelectInput } from '@/components/lib/singleSelectInput';
 import { useSearchParamsState } from '@/hooks/helpers';
 import { usePermission } from '@/hooks/permission';
 import { activityDetail, activityTarget, humanizeActivityCode } from '@/utils/activity';
+import { cn } from '@/utils/helpers';
 import { PERMISSION_READ, permissionObjectTypes } from '@/utils/constants';
 import { Activity } from '@/utils/types';
 import { useFormatDateTime } from '@/hooks/dateLocale';
+import TableCellsIcon from '@heroicons/react/24/outline/TableCellsIcon';
 import { Link } from 'next-view-transitions';
 import { Fragment, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -62,8 +65,13 @@ export function ActivityTab(props: { workspaceId: string }) {
 				</div>
 				<a
 					href={`${baseUrl}/${props.workspaceId}/activity/export?${activityQueryString(filters)}`}
-					className='inline-flex items-center justify-center rounded-md bg-success px-3 py-1.5 text-sm font-semibold text-white shadow-sm hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-success'
+					className={cn(
+						buttonVariants.sucess,
+						buttonSizes.small,
+						'inline-flex items-center justify-center gap-x-2 rounded-md font-semibold text-white shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-success'
+					)}
 				>
+					<TableCellsIcon className='h-5 w-5' />
 					{t('Export')}
 				</a>
 			</div>
