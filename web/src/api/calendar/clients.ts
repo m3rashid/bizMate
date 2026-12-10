@@ -45,6 +45,7 @@ export type CalendarEventPayload = {
 	is_all_day?: boolean;
 	color?: string;
 	attendee_ids?: string[];
+	reminder_minutes?: number;
 	edit_scope?: string;
 	occurrence_time?: string;
 };
@@ -89,6 +90,7 @@ export function useUpdateCalendarEventMutation(workspaceId: string) {
 					is_all_day: data.is_all_day,
 					color: data.color,
 					attendee_ids: data.attendee_ids,
+					reminder_minutes: data.reminder_minutes,
 					edit_scope: data.edit_scope,
 					occurrence_time: data.occurrence_time,
 				},

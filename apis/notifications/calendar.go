@@ -122,6 +122,19 @@ func NotifyCalendarUpdated(ctx context.Context, queries *repository.Queries, eve
 	}
 }
 
+// NotifyCalendarReminder reminds one recipient that an event starts soon.
+func NotifyCalendarReminder(ctx context.Context, queries *repository.Queries, event repository.CalendarEvent, recipientId uuid.UUID) {
+	sendCalendarNotification(ctx, queries, calendarNotification{
+		WorkspaceID: event.WorkspaceID,
+		UserID:      recipientId,
+		TitleKey:    "Reminder: {{.Event}}",
+		BodyKey:     "The event starts soon.",
+		Data:        map[string]interface{}{"Event": event.Name},
+		Link:        calendarLink(event.WorkspaceID, recipientId),
+		EntityID:    event.ID,
+	})
+}
+
 // NotifyCalendarCancelled tells everyone on the event that it was deleted.
 func NotifyCalendarCancelled(ctx context.Context, queries *repository.Queries, event repository.CalendarEvent, actorId uuid.UUID, recipientIds []uuid.UUID) {
 	for _, recipientId := range recipientIds {

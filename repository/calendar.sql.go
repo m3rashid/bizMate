@@ -26,6 +26,26 @@ func (q *Queries) AddCalendarEventParticipant(ctx context.Context, arg AddCalend
 	return err
 }
 
+const claimCalendarReminder = `-- name: ClaimCalendarReminder :execrows
+insert into calendar_event_reminder_log (event_id, occurrence_time, user_id)
+values ($1, $2, $3)
+on conflict (event_id, occurrence_time, user_id) do nothing
+`
+
+type ClaimCalendarReminderParams struct {
+	EventID        uuid.UUID          `json:"event_id"`
+	OccurrenceTime pgtype.Timestamptz `json:"occurrence_time"`
+	UserID         uuid.UUID          `json:"user_id"`
+}
+
+func (q *Queries) ClaimCalendarReminder(ctx context.Context, arg ClaimCalendarReminderParams) (int64, error) {
+	result, err := q.db.Exec(ctx, claimCalendarReminder, arg.EventID, arg.OccurrenceTime, arg.UserID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const createCalendarEvent = `-- name: CreateCalendarEvent :exec
 insert into calendar_event (
 	workspace_id,
@@ -39,23 +59,25 @@ insert into calendar_event (
 	created_by_id,
 	location,
 	is_all_day,
-	color
-) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+	color,
+	reminder_minutes
+) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
 `
 
 type CreateCalendarEventParams struct {
-	WorkspaceID    uuid.UUID          `json:"workspace_id"`
-	ID             uuid.UUID          `json:"id"`
-	Name           string             `json:"name"`
-	Description    *string            `json:"description"`
-	StartTime      pgtype.Timestamptz `json:"start_time"`
-	EndTime        pgtype.Timestamptz `json:"end_time"`
-	IsPrivate      *bool              `json:"is_private"`
-	RecurrenceRule *string            `json:"recurrence_rule"`
-	CreatedByID    uuid.UUID          `json:"created_by_id"`
-	Location       *string            `json:"location"`
-	IsAllDay       bool               `json:"is_all_day"`
-	Color          *string            `json:"color"`
+	WorkspaceID     uuid.UUID          `json:"workspace_id"`
+	ID              uuid.UUID          `json:"id"`
+	Name            string             `json:"name"`
+	Description     *string            `json:"description"`
+	StartTime       pgtype.Timestamptz `json:"start_time"`
+	EndTime         pgtype.Timestamptz `json:"end_time"`
+	IsPrivate       *bool              `json:"is_private"`
+	RecurrenceRule  *string            `json:"recurrence_rule"`
+	CreatedByID     uuid.UUID          `json:"created_by_id"`
+	Location        *string            `json:"location"`
+	IsAllDay        bool               `json:"is_all_day"`
+	Color           *string            `json:"color"`
+	ReminderMinutes int32              `json:"reminder_minutes"`
 }
 
 func (q *Queries) CreateCalendarEvent(ctx context.Context, arg CreateCalendarEventParams) error {
@@ -72,6 +94,7 @@ func (q *Queries) CreateCalendarEvent(ctx context.Context, arg CreateCalendarEve
 		arg.Location,
 		arg.IsAllDay,
 		arg.Color,
+		arg.ReminderMinutes,
 	)
 	return err
 }
@@ -166,7 +189,7 @@ func (q *Queries) EnsureCalendarEventInvite(ctx context.Context, arg EnsureCalen
 }
 
 const getCalendarEventById = `-- name: GetCalendarEventById :one
-select ce.id, ce.deleted, ce.created_at, ce.name, ce.is_private, ce.start_time, ce.end_time, ce.recurrence_rule, ce.description, ce.created_by_id, ce.workspace_id, ce.location, ce.is_all_day, ce.color
+select ce.id, ce.deleted, ce.created_at, ce.name, ce.is_private, ce.start_time, ce.end_time, ce.recurrence_rule, ce.description, ce.created_by_id, ce.workspace_id, ce.location, ce.is_all_day, ce.color, ce.reminder_minutes
 from calendar_event ce
 where ce.id = $1
   and ce.workspace_id = $2
@@ -205,6 +228,7 @@ func (q *Queries) GetCalendarEventById(ctx context.Context, arg GetCalendarEvent
 		&i.Location,
 		&i.IsAllDay,
 		&i.Color,
+		&i.ReminderMinutes,
 	)
 	return i, err
 }
@@ -313,7 +337,7 @@ func (q *Queries) GetCalendarEventParticipantsByEventIds(ctx context.Context, ev
 }
 
 const getCalendarEventsInRangeByWorkspace = `-- name: GetCalendarEventsInRangeByWorkspace :many
-SELECT ce.id, ce.deleted, ce.created_at, ce.name, ce.is_private, ce.start_time, ce.end_time, ce.recurrence_rule, ce.description, ce.created_by_id, ce.workspace_id, ce.location, ce.is_all_day, ce.color
+SELECT ce.id, ce.deleted, ce.created_at, ce.name, ce.is_private, ce.start_time, ce.end_time, ce.recurrence_rule, ce.description, ce.created_by_id, ce.workspace_id, ce.location, ce.is_all_day, ce.color, ce.reminder_minutes
 FROM calendar_event ce
 LEFT JOIN calendar_event_participants cep
   ON cep.event_id = ce.id AND cep.user_id = $2 -- Current user ID
@@ -371,6 +395,59 @@ func (q *Queries) GetCalendarEventsInRangeByWorkspace(ctx context.Context, arg G
 			&i.Location,
 			&i.IsAllDay,
 			&i.Color,
+			&i.ReminderMinutes,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listCalendarEventsForReminder = `-- name: ListCalendarEventsForReminder :many
+select id, deleted, created_at, name, is_private, start_time, end_time, recurrence_rule, description, created_by_id, workspace_id, location, is_all_day, color, reminder_minutes from calendar_event
+where deleted = false
+	and reminder_minutes > 0
+	and (
+		-- recurring masters are expanded by the worker, their stored time is the first occurrence
+		(recurrence_rule is not null and recurrence_rule <> '')
+		or (start_time >= $1::timestamp with time zone and start_time <= $2::timestamp with time zone)
+	)
+`
+
+type ListCalendarEventsForReminderParams struct {
+	WindowStart pgtype.Timestamptz `json:"window_start"`
+	WindowEnd   pgtype.Timestamptz `json:"window_end"`
+}
+
+func (q *Queries) ListCalendarEventsForReminder(ctx context.Context, arg ListCalendarEventsForReminderParams) ([]CalendarEvent, error) {
+	rows, err := q.db.Query(ctx, listCalendarEventsForReminder, arg.WindowStart, arg.WindowEnd)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CalendarEvent
+	for rows.Next() {
+		var i CalendarEvent
+		if err := rows.Scan(
+			&i.ID,
+			&i.Deleted,
+			&i.CreatedAt,
+			&i.Name,
+			&i.IsPrivate,
+			&i.StartTime,
+			&i.EndTime,
+			&i.RecurrenceRule,
+			&i.Description,
+			&i.CreatedByID,
+			&i.WorkspaceID,
+			&i.Location,
+			&i.IsAllDay,
+			&i.Color,
+			&i.ReminderMinutes,
 		); err != nil {
 			return nil, err
 		}
@@ -392,22 +469,24 @@ update calendar_event
 		recurrence_rule = $6,
 		location = $7,
 		is_all_day = $8,
-		color = $9
-	where id = $10 and workspace_id = $11 and deleted = false
+		color = $9,
+		reminder_minutes = $10
+	where id = $11 and workspace_id = $12 and deleted = false
 `
 
 type UpdateCalendarEventParams struct {
-	Name           string             `json:"name"`
-	Description    *string            `json:"description"`
-	StartTime      pgtype.Timestamptz `json:"start_time"`
-	EndTime        pgtype.Timestamptz `json:"end_time"`
-	IsPrivate      *bool              `json:"is_private"`
-	RecurrenceRule *string            `json:"recurrence_rule"`
-	Location       *string            `json:"location"`
-	IsAllDay       bool               `json:"is_all_day"`
-	Color          *string            `json:"color"`
-	ID             uuid.UUID          `json:"id"`
-	WorkspaceID    uuid.UUID          `json:"workspace_id"`
+	Name            string             `json:"name"`
+	Description     *string            `json:"description"`
+	StartTime       pgtype.Timestamptz `json:"start_time"`
+	EndTime         pgtype.Timestamptz `json:"end_time"`
+	IsPrivate       *bool              `json:"is_private"`
+	RecurrenceRule  *string            `json:"recurrence_rule"`
+	Location        *string            `json:"location"`
+	IsAllDay        bool               `json:"is_all_day"`
+	Color           *string            `json:"color"`
+	ReminderMinutes int32              `json:"reminder_minutes"`
+	ID              uuid.UUID          `json:"id"`
+	WorkspaceID     uuid.UUID          `json:"workspace_id"`
 }
 
 func (q *Queries) UpdateCalendarEvent(ctx context.Context, arg UpdateCalendarEventParams) error {
@@ -421,6 +500,7 @@ func (q *Queries) UpdateCalendarEvent(ctx context.Context, arg UpdateCalendarEve
 		arg.Location,
 		arg.IsAllDay,
 		arg.Color,
+		arg.ReminderMinutes,
 		arg.ID,
 		arg.WorkspaceID,
 	)

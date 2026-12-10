@@ -74,6 +74,7 @@ func main() {
 	utils.InitLogsLocalPubSub()
 	notifications.StartEmailDigestWorker()
 	notifications.StartTaskReminderWorker()
+	calendar.StartCalendarReminderWorker()
 
 	app.Get("/api", func(ctx *fiber.Ctx) error {
 		return ctx.SendString(i18n.ToLocalString(ctx, "Hello, World!"))

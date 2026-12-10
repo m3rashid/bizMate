@@ -11,8 +11,9 @@ insert into calendar_event (
 	created_by_id,
 	location,
 	is_all_day,
-	color
-) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12);
+	color,
+	reminder_minutes
+) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13);
 
 -- name: AddCalendarEventParticipant :exec
 insert into calendar_event_participants (user_id, event_id) values ($1, $2);
@@ -73,6 +74,21 @@ values ($1, $2, $3, $4, $5);
 -- name: UpdateCalendarEventRecurrenceRule :exec
 update calendar_event set recurrence_rule = $3 where id = $1 and workspace_id = $2 and deleted = false;
 
+-- name: ListCalendarEventsForReminder :many
+select * from calendar_event
+where deleted = false
+	and reminder_minutes > 0
+	and (
+		-- recurring masters are expanded by the worker, their stored time is the first occurrence
+		(recurrence_rule is not null and recurrence_rule <> '')
+		or (start_time >= sqlc.arg(window_start)::timestamp with time zone and start_time <= sqlc.arg(window_end)::timestamp with time zone)
+	);
+
+-- name: ClaimCalendarReminder :execrows
+insert into calendar_event_reminder_log (event_id, occurrence_time, user_id)
+values ($1, $2, $3)
+on conflict (event_id, occurrence_time, user_id) do nothing;
+
 -- name: UpdateCalendarEvent :exec
 update calendar_event
 	set name = sqlc.arg(name),
@@ -83,7 +99,8 @@ update calendar_event
 		recurrence_rule = sqlc.arg(recurrence_rule),
 		location = sqlc.arg(location),
 		is_all_day = sqlc.arg(is_all_day),
-		color = sqlc.arg(color)
+		color = sqlc.arg(color),
+		reminder_minutes = sqlc.arg(reminder_minutes)
 	where id = sqlc.arg(id) and workspace_id = sqlc.arg(workspace_id) and deleted = false;
 
 -- name: DeleteCalendarEvent :exec

@@ -194,6 +194,8 @@ type createCalendarEventReqBody struct {
 	IsAllDay    bool        `json:"is_all_day"`
 	Color       string      `json:"color" validate:"max=20"`
 	AttendeeIDs []uuid.UUID `json:"attendee_ids"`
+	// minutes before the event starts; 0 = no reminder
+	ReminderMinutes int32 `json:"reminder_minutes" validate:"omitempty,min=0,max=10080"`
 	// iCal-style rule, e.g. "FREQ=WEEKLY"; empty/absent = one-off event.
 	// shortcut: occurrence-level exceptions (skip/modify one date) are not
 	// implemented — editing or deleting acts on the whole series
@@ -422,6 +424,7 @@ func calendarEventParamsFromBody(workspaceId, eventId, userId uuid.UUID, body cr
 		Location:       utils.Ternary(body.Location != "", &body.Location, (*string)(nil)),
 		IsAllDay:       body.IsAllDay,
 		Color:          utils.Ternary(body.Color != "", &body.Color, (*string)(nil)),
+		ReminderMinutes: body.ReminderMinutes,
 	}
 }
 

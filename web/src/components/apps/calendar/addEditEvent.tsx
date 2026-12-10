@@ -33,6 +33,13 @@ const repeatOptions: Option[] = [
 	{ label: 'Yearly', value: 'YEARLY' },
 ];
 
+const reminderOptions: Option[] = [
+	{ label: 'No reminder', value: '0' },
+	{ label: '10 minutes before', value: '10' },
+	{ label: '1 hour before', value: '60' },
+	{ label: '1 day before', value: '1440' },
+];
+
 // stored rules are plain iCal strings; the builder edits the three parts it
 // shows and keeps the rest untouched by rebuilding from them
 function parseRepeatRule(rule: string) {
@@ -96,6 +103,7 @@ export function AddEditEvent(props: CreateEditEventProps & { readOnly?: boolean;
 	const [repeatInterval, setRepeatInterval] = useState('1');
 	const [repeatUntil, setRepeatUntil] = useState('');
 	const [editScope, setEditScope] = useState<'this' | 'future' | 'all'>('all');
+	const [reminderMinutes, setReminderMinutes] = useState('0');
 	const [attendeeIds, setAttendeeIds] = useState<string[]>([]);
 
 	// re-initialized for every modal open; the two Dates and the repeat rule
@@ -109,6 +117,7 @@ export function AddEditEvent(props: CreateEditEventProps & { readOnly?: boolean;
 		setRepeatInterval(repeat.interval);
 		setRepeatUntil(repeat.until);
 		setEditScope('all');
+		setReminderMinutes(String(source?.reminder_minutes || 0));
 		if (!source) return;
 		setStartTime(new Date(source.start_time));
 		setEndTime(new Date(source.end_time));
@@ -140,6 +149,7 @@ export function AddEditEvent(props: CreateEditEventProps & { readOnly?: boolean;
 			is_all_day: isAllDay,
 			color: formData.color || '',
 			attendee_ids: attendeeIds,
+			reminder_minutes: Number(reminderMinutes) || 0,
 			edit_scope: scoped ? editScope : undefined,
 			occurrence_time: scoped ? new Date(calendar.editEvent!.start_time).toISOString() : undefined,
 		};
@@ -191,6 +201,14 @@ export function AddEditEvent(props: CreateEditEventProps & { readOnly?: boolean;
 						</div>
 
 						<TogglerInput name='is_all_day' defaultChecked={editSource?.is_all_day} label={t('All day')} descriptionText={t('The event takes the whole day; the times are ignored.')} />
+
+						<SingleSelectInput
+							name='reminder_minutes'
+							label={t('Reminder')}
+							options={reminderOptions.map((option) => ({ ...option, label: t(option.label as string) }))}
+							value={reminderMinutes}
+							onChange={(value) => setReminderMinutes(value as string)}
+						/>
 
 						<MultiSelectInput
 							name='attendees'

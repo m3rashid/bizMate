@@ -460,6 +460,7 @@ func updateCalendarEvent(ctx *fiber.Ctx) error {
 		Location: utils.Ternary(reqBody.Location != "", &reqBody.Location, (*string)(nil)),
 		IsAllDay: reqBody.IsAllDay,
 		Color:    utils.Ternary(reqBody.Color != "", &reqBody.Color, (*string)(nil)),
+		ReminderMinutes: reqBody.ReminderMinutes,
 	}); err != nil {
 		go utils.LogError(
 			update_event,

@@ -279,6 +279,7 @@ export type CalendarEvent = BaseModel &
 		location: string | null;
 		is_all_day: boolean;
 		color: string | null;
+		reminder_minutes: number;
 		participants: CalendarEventParticipant[];
 	};
 
