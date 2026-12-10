@@ -27,7 +27,7 @@ export function SmallCalendar() {
 						key={day.toString()}
 						role='button'
 						tabIndex={0}
-						aria-label={format(day, 'PPP', { locale })}
+						aria-label={format(day, 'd MMMM yyyy', { locale })}
 						onKeyDown={activateOnKey(() => changeCalendarDay(day.getDate()))}
 						onClick={() => changeCalendarDay(day.getDate())}
 						className={cn(
@@ -36,7 +36,7 @@ export function SmallCalendar() {
 								? 'cursor-pointer bg-primary text-white hover:bg-primaryDark'
 								: isSameMonth(day, getActiveDate())
 									? 'cursor-pointer text-gray-800 hover:bg-primaryLight hover:ring-primaryLight'
-									: 'text-gray-400',
+									: 'text-gray-500',
 							isToday(day) ? 'cursor-pointer ring-primary' : ''
 						)}
 					>
@@ -53,17 +53,17 @@ export function SmallCalendar() {
 				<div className='mx-2 flex items-center justify-center gap-1 font-semibold'>{`${t(months[calendar.month])} ${calendar.year}`}</div>
 
 				<div className='flex items-center justify-between gap-4'>
-					<button onClick={previousMonth} className='h-6 cursor-pointer rounded-md p-1 outline-none focus:ring-2 focus:ring-primary'>
-						<ChevronLeftIcon className='h-4 w-4 text-gray-600' />
+					<button onClick={previousMonth} aria-label={t('Previous')} className='h-6 cursor-pointer rounded-md p-1 outline-none focus:ring-2 focus:ring-primary'>
+						<ChevronLeftIcon aria-hidden='true' className='h-4 w-4 text-gray-600' />
 					</button>
 
-					<button onClick={nextMonth} className='h-6 cursor-pointer rounded-md p-1 outline-none focus:ring-2 focus:ring-primary'>
-						<ChevronRightIcon className='h-4 w-4 text-gray-600' />
+					<button onClick={nextMonth} aria-label={t('Next')} className='h-6 cursor-pointer rounded-md p-1 outline-none focus:ring-2 focus:ring-primary'>
+						<ChevronRightIcon aria-hidden='true' className='h-4 w-4 text-gray-600' />
 					</button>
 				</div>
 			</div>
 
-			<div className='grid grid-cols-7 text-center text-gray-400'>
+			<div className='grid grid-cols-7 text-center text-gray-500'>
 				{daysOfWeek.map((day) => (
 					<div key={day} className='py-2'>
 						{t(day)}
