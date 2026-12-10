@@ -3,6 +3,7 @@ package utils
 import (
 	"encoding/json"
 	"math/rand"
+	"path/filepath"
 	"strings"
 	"unicode"
 
@@ -92,4 +93,20 @@ func StringToObjectID(id string) (primitive.ObjectID, error) {
 		return primitive.NilObjectID, err
 	}
 	return oid, nil
+}
+
+// SafeFileName keeps a stored name from splitting response headers: path
+// segments, CR, LF, quotes, backslashes and control characters are dropped.
+func SafeFileName(name string) string {
+	name = strings.Map(func(r rune) rune {
+		if r == '"' || r == '\\' || r < 32 || r == 127 {
+			return -1
+		}
+		return r
+	}, filepath.Base(name))
+	name = strings.TrimSpace(name)
+	if name == "" || name == "." || name == ".." {
+		return "file"
+	}
+	return name
 }

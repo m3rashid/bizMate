@@ -52,6 +52,12 @@ func TestDefaultRolesExplainThemselves(t *testing.T) {
 	if viewerPermissions[repository.FormObjectType]&repository.PermissionLevelRead == 0 {
 		t.Fatal("Viewer must be able to read forms")
 	}
+	if viewerPermissions[repository.TaskObjectType]&repository.PermissionLevelRead == 0 {
+		t.Fatal("Viewer must be able to read tasks")
+	}
+	if viewerPermissions[repository.ProjectObjectType]&repository.PermissionLevelRead == 0 {
+		t.Fatal("Viewer must be able to read projects")
+	}
 
 	admin, ok := byName[defaultAdminRoleName]
 	if !ok {

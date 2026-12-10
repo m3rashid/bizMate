@@ -2,6 +2,7 @@
 
 import { useGetWorkspaceDashboardData } from '@/api/dashboard/client';
 import { PropsWithChildren } from 'react';
+import Link from 'next/link';
 import { useTranslation } from 'react-i18next';
 
 function DataCard(props: PropsWithChildren<{ title: string; description: string }>) {
@@ -19,6 +20,7 @@ export function WorkspaceDashboard(props: { workspaceId: string }) {
 	const { data, isPending } = useGetWorkspaceDashboardData(props.workspaceId);
 
 	if (isPending || !data?.data) return null;
+	const tasks = data.data.tasks ?? { open: 0, dueThisWeek: 0, overdue: 0, thisWeek: [] };
 	return (
 		<div className='mx-auto mb-8 mt-4 max-w-7xl px-6 py-2 lg:px-8'>
 			<div className='flex flex-wrap gap-4'>
@@ -47,6 +49,23 @@ export function WorkspaceDashboard(props: { workspaceId: string }) {
 						<FunnelStep label={t('Forms')} value={data.data.activation.forms} />
 						<FunnelStep label={t('Responses')} value={data.data.activation.responses} />
 					</div>
+				</DataCard>
+
+				<DataCard title={t('My tasks')} description={t('Your work this week')}>
+					<div className='flex items-center justify-between gap-4'>
+						<FunnelStep label={t('Open')} value={tasks.open} />
+						<FunnelStep label={t('Due this week')} value={tasks.dueThisWeek} />
+						<FunnelStep label={t('Overdue')} value={tasks.overdue} />
+					</div>
+					{tasks.thisWeek.length > 0 ? (
+						<div className='mt-3 flex flex-col gap-1'>
+							{tasks.thisWeek.map((task) => (
+								<Link key={task.id} href={`/app/${props.workspaceId}/tasks?task=${task.id}`} className='truncate text-xs underline hover:text-primary'>
+									{task.title}
+								</Link>
+							))}
+						</div>
+					) : null}
 				</DataCard>
 
 				<DataCard title={t('Loop health')} description={t('How responses flow back to you')}>

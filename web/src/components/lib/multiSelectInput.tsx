@@ -3,7 +3,7 @@ import { Option } from '@/utils/types';
 import { Listbox, ListboxButton, ListboxOption, ListboxOptions, Transition } from '@headlessui/react';
 import CheckIcon from '@heroicons/react/24/outline/CheckIcon';
 import ChevronUpDownIcon from '@heroicons/react/24/outline/ChevronUpDownIcon';
-import { FC, Fragment, useMemo, useState } from 'react';
+import { FC, Fragment, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 export type MultiSelectInputProps = {
@@ -42,6 +42,12 @@ export function MultiSelectInput(props: MultiSelectInputProps) {
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 		[options, props.allowOther]
 	);
+
+	// controlled use: an asynchronously loaded value must reach the listbox
+	useEffect(() => {
+		if (props.value === undefined) return;
+		setSelectedOptionsValues(props.value);
+	}, [props.value]);
 
 	const selectedValuesOptions = useMemo(() => {
 		const _options: Option[] = [];

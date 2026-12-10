@@ -1,12 +1,15 @@
 package dashboard
 
 import (
+	"time"
+
 	"bizMate/i18n"
 	"bizMate/repository"
 	"bizMate/utils"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 func getWorkspaceDashboard(ctx *fiber.Ctx) error {
@@ -71,6 +74,41 @@ func getWorkspaceDashboard(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 	dashboardResponse.Loop = buildLoopHealth(formTimes, firstResponses, triageStats)
+
+	openTasks, err := queries.CountOpenTasksAssignedToUser(ctx.Context(), repository.CountOpenTasksAssignedToUserParams{WorkspaceID: workspaceId, UserID: userId})
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	weekStart, weekEnd := currentWeekRange(time.Now())
+	thisWeek, err := queries.ListTasksAssignedToUserDueBetween(ctx.Context(), repository.ListTasksAssignedToUserDueBetweenParams{
+		WorkspaceID: workspaceId,
+		UserID:      userId,
+		DueDate:     pgtype.Timestamptz{Time: weekStart, Valid: true},
+		DueDate_2:   pgtype.Timestamptz{Time: weekEnd, Valid: true},
+	})
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	overdueTasks, err := queries.CountOverdueTasksAssignedToUser(ctx.Context(), repository.CountOverdueTasksAssignedToUserParams{
+		WorkspaceID: workspaceId,
+		UserID:      userId,
+		DueDate:     pgtype.Timestamptz{Time: time.Now(), Valid: true},
+	})
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	dashboardResponse.Tasks = TaskSummaryResponse{Open: openTasks, DueThisWeek: int64(len(thisWeek)), Overdue: overdueTasks, ThisWeek: []TaskPreview{}}
+	for i, task := range thisWeek {
+		if i >= 5 {
+			break
+		}
+		preview := TaskPreview{ID: task.ID, Title: task.Title, Status: task.Status}
+		if task.DueDate.Valid {
+			due := task.DueDate.Time
+			preview.DueDate = &due
+		}
+		dashboardResponse.Tasks.ThisWeek = append(dashboardResponse.Tasks.ThisWeek, preview)
+	}
 
 	return ctx.Status(fiber.StatusOK).JSON(
 		utils.SendResponse(dashboardResponse, i18n.ToLocalString(ctx, "Dashboard data fetched successfully")),

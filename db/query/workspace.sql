@@ -64,3 +64,11 @@ update users_workspaces_relation set deleted = true where workspace_id = $1;
 
 -- name: DeleteWorkspaceInvites :exec
 delete from workspace_invites where workspace_id = $1;
+
+-- name: GetWorkspaceMemberByEmail :one
+select users.id from users
+	inner join users_workspaces_relation on users.id = users_workspaces_relation.user_id
+where lower(users.email) = lower($1)
+	and users_workspaces_relation.workspace_id = $2
+	and users_workspaces_relation.deleted = false
+	and users.deleted = false;

@@ -55,3 +55,15 @@ func TestBuildLoopHealthWithNoData(t *testing.T) {
 		t.Fatalf("empty loop = %+v, want zero values and no average", loop)
 	}
 }
+
+func TestCurrentWeekRangeStartsOnSunday(t *testing.T) {
+	// Thursday 10 Dec 2026
+	now := time.Date(2026, 12, 10, 15, 30, 0, 0, time.UTC)
+	start, end := currentWeekRange(now)
+	if start != time.Date(2026, 12, 6, 0, 0, 0, 0, time.UTC) {
+		t.Fatalf("week start = %v, want Sunday 6 Dec", start)
+	}
+	if end != time.Date(2026, 12, 13, 0, 0, 0, 0, time.UTC) {
+		t.Fatalf("week end = %v, want next Sunday", end)
+	}
+}

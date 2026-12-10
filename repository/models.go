@@ -104,6 +104,26 @@ type NotificationPreference struct {
 	Email       bool      `json:"email"`
 }
 
+type Project struct {
+	ID          uuid.UUID          `json:"id"`
+	WorkspaceID uuid.UUID          `json:"workspace_id"`
+	Name        string             `json:"name"`
+	Description string             `json:"description"`
+	Status      string             `json:"status"`
+	TargetDate  pgtype.Timestamptz `json:"target_date"`
+	CreatedByID uuid.UUID          `json:"created_by_id"`
+	UpdatedByID pgtype.UUID        `json:"updated_by_id"`
+	Deleted     bool               `json:"deleted"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
+}
+
+type ProjectMember struct {
+	ProjectID   uuid.UUID `json:"project_id"`
+	UserID      uuid.UUID `json:"user_id"`
+	WorkspaceID uuid.UUID `json:"workspace_id"`
+}
+
 type Role struct {
 	ID          uuid.UUID          `json:"id"`
 	Name        string             `json:"name"`
@@ -118,6 +138,94 @@ type RolesUsersRelation struct {
 	RoleID      uuid.UUID `json:"role_id"`
 	UserID      uuid.UUID `json:"user_id"`
 	WorkspaceID uuid.UUID `json:"workspace_id"`
+}
+
+type Task struct {
+	ID          uuid.UUID          `json:"id"`
+	WorkspaceID uuid.UUID          `json:"workspace_id"`
+	ProjectID   pgtype.UUID        `json:"project_id"`
+	ParentID    pgtype.UUID        `json:"parent_id"`
+	Title       string             `json:"title"`
+	Description string             `json:"description"`
+	Status      string             `json:"status"`
+	Priority    int16              `json:"priority"`
+	DueDate     pgtype.Timestamptz `json:"due_date"`
+	SourceType  string             `json:"source_type"`
+	SourceID    *string            `json:"source_id"`
+	CreatedByID uuid.UUID          `json:"created_by_id"`
+	UpdatedByID pgtype.UUID        `json:"updated_by_id"`
+	Deleted     bool               `json:"deleted"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
+}
+
+type TaskAssignee struct {
+	TaskID      uuid.UUID `json:"task_id"`
+	UserID      uuid.UUID `json:"user_id"`
+	WorkspaceID uuid.UUID `json:"workspace_id"`
+}
+
+type TaskAttachment struct {
+	ID          uuid.UUID          `json:"id"`
+	TaskID      uuid.UUID          `json:"task_id"`
+	WorkspaceID uuid.UUID          `json:"workspace_id"`
+	Name        string             `json:"name"`
+	ContentType string             `json:"content_type"`
+	Size        int64              `json:"size"`
+	FileID      string             `json:"file_id"`
+	CreatedByID uuid.UUID          `json:"created_by_id"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+}
+
+type TaskChecklistItem struct {
+	ID          uuid.UUID          `json:"id"`
+	TaskID      uuid.UUID          `json:"task_id"`
+	WorkspaceID uuid.UUID          `json:"workspace_id"`
+	Text        string             `json:"text"`
+	Done        bool               `json:"done"`
+	Position    int32              `json:"position"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+}
+
+type TaskComment struct {
+	ID          uuid.UUID          `json:"id"`
+	TaskID      uuid.UUID          `json:"task_id"`
+	WorkspaceID uuid.UUID          `json:"workspace_id"`
+	Body        string             `json:"body"`
+	CreatedByID uuid.UUID          `json:"created_by_id"`
+	Deleted     bool               `json:"deleted"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
+}
+
+type TaskLabel struct {
+	ID          uuid.UUID          `json:"id"`
+	WorkspaceID uuid.UUID          `json:"workspace_id"`
+	Name        string             `json:"name"`
+	Color       string             `json:"color"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+}
+
+type TaskLabelRelation struct {
+	TaskID      uuid.UUID `json:"task_id"`
+	LabelID     uuid.UUID `json:"label_id"`
+	WorkspaceID uuid.UUID `json:"workspace_id"`
+}
+
+type TaskReminderLog struct {
+	TaskID uuid.UUID          `json:"task_id"`
+	UserID uuid.UUID          `json:"user_id"`
+	Kind   string             `json:"kind"`
+	SentAt pgtype.Timestamptz `json:"sent_at"`
+}
+
+type TaskSavedView struct {
+	ID          uuid.UUID          `json:"id"`
+	WorkspaceID uuid.UUID          `json:"workspace_id"`
+	UserID      uuid.UUID          `json:"user_id"`
+	Name        string             `json:"name"`
+	Filters     string             `json:"filters"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
 }
 
 type User struct {

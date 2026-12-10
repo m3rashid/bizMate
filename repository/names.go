@@ -10,6 +10,7 @@ const (
 	FORM_FILES_COLLECTION_NAME          = "form_files"
 	FORM_DRAFTS_COLLECTION_NAME         = "form_drafts"
 	FORM_VIEWS_COLLECTION_NAME          = "form_views"
+	TASK_FILES_COLLECTION_NAME          = "task_files"
 	LOG_COLLECTION_NAME                 = "logs"
 )
 

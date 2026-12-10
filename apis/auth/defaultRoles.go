@@ -31,6 +31,8 @@ func allWorkspaceObjectTypes() []repository.ObjectType {
 		repository.RoleObjectType,
 		repository.ActivityObjectType,
 		repository.CalendarEventObjectType,
+		repository.TaskObjectType,
+		repository.ProjectObjectType,
 	}
 }
 
@@ -79,6 +81,8 @@ func defaultRoles() []defaultRole {
 					repository.FormAnalysisObjectType,
 					repository.ActivityObjectType,
 					repository.CalendarEventObjectType,
+					repository.TaskObjectType,
+					repository.ProjectObjectType,
 				},
 				repository.PermissionLevelRead,
 			),

@@ -26,7 +26,12 @@ export type Notification = {
 
 export type NotificationPreference = { category: string; in_app: boolean; email: boolean };
 
-export const notificationCategories = [{ value: 'form_response', label: 'Form responses' }];
+export const notificationCategories = [
+	{ value: 'form_response', label: 'Form responses' },
+	{ value: 'task_assigned', label: 'Task assigned' },
+	{ value: 'task_comment', label: 'Task comments' },
+	{ value: 'task_due', label: 'Task due dates' },
+];
 
 function invalidateNotifications() {
 	getQueryClient().invalidateQueries({ queryKey: [queryKeys.notifications] });

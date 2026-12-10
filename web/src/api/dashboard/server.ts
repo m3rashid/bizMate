@@ -23,6 +23,12 @@ export type GetWorkspaceDashboardDataResponse = ApiResponse<{
 		responsesActedOn: number;
 		actedOnRate: number;
 	};
+	tasks: {
+		open: number;
+		dueThisWeek: number;
+		overdue: number;
+		thisWeek: Array<{ id: string; title: string; status: string; due_date: string | null }>;
+	};
 }>;
 
 export function getWorkspaceDashboardData(workspaceId: string, sessionCookie: string) {
