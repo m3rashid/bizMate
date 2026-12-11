@@ -36,10 +36,13 @@ type Environment struct {
 	GoogleOauthCallbackUrl  string
 	GoogleOauthClientId     string
 	GoogleOauthClientSecret string
-	AuthClientCallback      string
-	FrontendUrl             string
-	FrontendOrigin          string
-	MailerEmail             string
+	// OAuthIssuerUrl swaps the Google provider for a generic OIDC one; only the
+	// e2e stack sets it (to a mock provider), never a real deployment.
+	OAuthIssuerUrl     string
+	AuthClientCallback string
+	FrontendUrl        string
+	FrontendOrigin     string
+	MailerEmail        string
 
 	StripePublicKey  string
 	StripePrivateKey string
@@ -106,6 +109,7 @@ func SetupEnv() {
 		GoogleOauthCallbackUrl:  getEnv("GOOGLE_OAUTH_CALLBACK_URL", "http://localhost:4000/auth/google/callback"),
 		GoogleOauthClientId:     getEnv("GOOGLE_OAUTH_CLIENT_ID"),
 		GoogleOauthClientSecret: getEnv("GOOGLE_OAUTH_CLIENT_SECRET"),
+		OAuthIssuerUrl:          getEnv("OAUTH_ISSUER_URL"),
 		AuthClientCallback:      getEnv("AUTH_CLIENT_CALLBACK", "http://localhost:3000/auth/login"),
 		FrontendUrl:             strings.TrimRight(frontendURL, "/"),
 		FrontendOrigin:          frontendOrigin,

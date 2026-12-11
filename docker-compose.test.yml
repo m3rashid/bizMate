@@ -56,6 +56,11 @@ services:
     volumes:
       - ./infra/test/localstack-init.sh:/etc/localstack/init/ready.d/init.sh:ro
 
+  # Interactive OIDC provider for the OAuth e2e specs: any username is a user,
+  # and the optional claims JSON becomes the id_token/userinfo claims.
+  mock-oauth2:
+    image: ghcr.io/navikt/mock-oauth2-server:2.1.10
+
   seed:
     build:
       context: .
@@ -122,6 +127,12 @@ services:
       AWS_ACCESS_KEY_ID: test
       AWS_SECRET_ACCESS_KEY: test
       MAILER_EMAIL: no-reply@bizmate.test
+      # OAuth e2e: a generic OIDC provider (mock-oauth2) replaces Google
+      OAUTH_ISSUER_URL: http://mock-oauth2:8080/default
+      GOOGLE_OAUTH_CLIENT_ID: bizmate-e2e
+      GOOGLE_OAUTH_CLIENT_SECRET: e2e-secret
+      GOOGLE_OAUTH_CALLBACK_URL: https://bizmate.test/api/auth/openid-connect/callback
+      AUTH_CLIENT_CALLBACK: https://bizmate.test/auth/login
     depends_on:
       postgres:
         condition: service_healthy
@@ -200,6 +211,8 @@ services:
     environment:
       CI: 'true'
       E2E_FIXTURES_PATH: /fixtures/fixtures.json
+      # specs backdate session rows with psql to test device-list expiry
+      POSTGRES_URI: postgres://genos:genos@postgres:5432/bizmatedb
     volumes:
       - fixtures_data:/fixtures:ro
       # reports land on the host so CI can upload them as artifacts

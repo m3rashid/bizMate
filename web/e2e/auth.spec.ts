@@ -1,5 +1,5 @@
 import { randomPassword, registerUser, totpCode } from './accounts';
-import { expect, originOf, test, uniqueSuffix } from './fixtures';
+import { expect, originOf, runSql, test, uniqueSuffix } from './fixtures';
 import { tokenFromMailbox } from './mailbox';
 import { request as playwrightRequest, type Page } from '@playwright/test';
 
@@ -227,5 +227,332 @@ test.describe('two-factor login', () => {
 		await page.getByRole('button', { name: 'Verify', exact: true }).click();
 
 		await expect.poll(async () => (await page.context().cookies()).some((cookie) => cookie.name === 'token')).toBe(true);
+	});
+});
+
+// Requests a reset email through the public API and reads its token from the
+// delivered mail, so every reset test starts from a real link.
+async function resetTokenFor(baseURL: string | undefined, email: string): Promise<string> {
+	const api = await playwrightRequest.newContext({
+		baseURL,
+		ignoreHTTPSErrors: true,
+		extraHTTPHeaders: { Origin: originOf(baseURL) },
+	});
+	try {
+		await api.post('/api/auth/forgot-password', { data: { email } });
+	} finally {
+		await api.dispose();
+	}
+	return tokenFromMailbox(email, /reset-password\?token=([^"&\s]+)/);
+}
+
+test.describe('password reset security', () => {
+	test('@core a reset link works only once', async ({ fixtures, baseURL }, testInfo) => {
+		const suffix = uniqueSuffix(testInfo);
+		const email = `e2e-ro-${suffix}@bizmate.test`;
+		await registerUser(baseURL, { name: `E2E Reset Once ${suffix}`, email, password: fixtures.password });
+		const token = await resetTokenFor(baseURL, email);
+
+		const api = await playwrightRequest.newContext({
+			baseURL,
+			ignoreHTTPSErrors: true,
+			extraHTTPHeaders: { Origin: originOf(baseURL) },
+		});
+		try {
+			expect((await api.post('/api/auth/reset-password', { data: { token, password: `First-${suffix}` } })).ok()).toBeTruthy();
+			// the link is bound to the password it was minted for: replaying it fails
+			expect((await api.post('/api/auth/reset-password', { data: { token, password: `Second-${suffix}` } })).status()).toBe(400);
+		} finally {
+			await api.dispose();
+		}
+	});
+
+	test('@core a reset works while a session is open and revokes it', async ({ fixtures, baseURL }, testInfo) => {
+		const suffix = uniqueSuffix(testInfo);
+		const email = `e2e-rs-${suffix}@bizmate.test`;
+		const user = await registerUser(baseURL, { name: `E2E Reset Session ${suffix}`, email, password: fixtures.password });
+		const token = await resetTokenFor(baseURL, email);
+
+		const api = await playwrightRequest.newContext({
+			baseURL,
+			ignoreHTTPSErrors: true,
+			extraHTTPHeaders: { Origin: originOf(baseURL) },
+		});
+		const oldSession = await playwrightRequest.newContext({
+			baseURL,
+			ignoreHTTPSErrors: true,
+			storageState: user.state,
+			extraHTTPHeaders: { Origin: originOf(baseURL) },
+		});
+		try {
+			// an open session does not block the reset
+			expect((await api.post('/api/auth/reset-password', { data: { token, password: `Reset-${suffix}` } })).ok()).toBeTruthy();
+			// and the reset kills the session opened before it
+			expect((await oldSession.get('/api/auth/account')).status()).toBe(401);
+		} finally {
+			await oldSession.dispose();
+			await api.dispose();
+		}
+	});
+
+	test('@core changing the email invalidates the old reset link', async ({ fixtures, baseURL }, testInfo) => {
+		const suffix = uniqueSuffix(testInfo);
+		const email = `e2e-ec-${suffix}@bizmate.test`;
+		const newEmail = `e2e-ec2-${suffix}@bizmate.test`;
+		const user = await registerUser(baseURL, { name: `E2E Email Change ${suffix}`, email, password: fixtures.password });
+		const token = await resetTokenFor(baseURL, email);
+
+		const session = await playwrightRequest.newContext({
+			baseURL,
+			ignoreHTTPSErrors: true,
+			storageState: user.state,
+			extraHTTPHeaders: { Origin: originOf(baseURL) },
+		});
+		try {
+			const changed = await session.post('/api/auth/account/email', { data: { email: newEmail, password: user.password } });
+			expect(changed.ok()).toBeTruthy();
+		} finally {
+			await session.dispose();
+		}
+
+		const api = await playwrightRequest.newContext({
+			baseURL,
+			ignoreHTTPSErrors: true,
+			extraHTTPHeaders: { Origin: originOf(baseURL) },
+		});
+		try {
+			expect((await api.post('/api/auth/reset-password', { data: { token, password: `Changed-${suffix}` } })).status()).toBe(400);
+		} finally {
+			await api.dispose();
+		}
+	});
+});
+
+test.describe('two-factor security', () => {
+	test('@core a pending two-factor challenge dies after a password change', async ({ baseURL }, testInfo) => {
+		const suffix = uniqueSuffix(testInfo);
+		const email = `e2e-2s-${suffix}@bizmate.test`;
+		const user = await registerUser(baseURL, { name: `E2E 2FA Stale ${suffix}`, email, password: randomPassword() });
+
+		const session = await playwrightRequest.newContext({
+			baseURL,
+			ignoreHTTPSErrors: true,
+			storageState: user.state,
+			extraHTTPHeaders: { Origin: originOf(baseURL) },
+		});
+		const loginApi = await playwrightRequest.newContext({
+			baseURL,
+			ignoreHTTPSErrors: true,
+			extraHTTPHeaders: { Origin: originOf(baseURL) },
+		});
+		try {
+			const setup = await session.post('/api/auth/account/2fa/setup', { data: { password: user.password } });
+			expect(setup.ok()).toBeTruthy();
+			const secret = (await setup.json()).data.secret as string;
+			expect((await session.post('/api/auth/account/2fa/enable', { data: { code: totpCode(secret) } })).ok()).toBeTruthy();
+
+			const login = await loginApi.post('/api/auth/login', { data: { email, password: user.password } });
+			const challenge = (await login.json()).data.challenge as string;
+			expect(challenge).toBeTruthy();
+
+			const newPassword = randomPassword();
+			expect((await session.post('/api/auth/account/password', { data: { currentPassword: user.password, newPassword } })).ok()).toBeTruthy();
+
+			// the challenge was minted for the old token version: it must not complete
+			const stale = await loginApi.post('/api/auth/login/2fa', { data: { challenge, code: totpCode(secret) } });
+			expect(stale.status()).toBe(401);
+		} finally {
+			await loginApi.dispose();
+			await session.dispose();
+		}
+	});
+
+	test('@core enables two-factor authentication from the account page', async ({ pageAs, baseURL }, testInfo) => {
+		const suffix = uniqueSuffix(testInfo);
+		const user = await registerUser(baseURL, {
+			name: `E2E 2FA UI ${suffix}`,
+			email: `e2e-2u-${suffix}@bizmate.test`,
+			password: randomPassword(),
+		});
+		const page = await pageAs(user.state);
+		await page.goto('/app/account');
+
+		const card = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Two-factor authentication' }) });
+		await card.locator('input[name="password"]').fill(user.password);
+		await card.getByRole('button', { name: 'Set up two-factor authentication' }).click();
+
+		const secret = (await card.locator('code').textContent())?.trim();
+		expect(secret).toBeTruthy();
+		await card.getByLabel('Six digit code').fill(totpCode(secret!));
+		await card.getByRole('button', { name: 'Enable two-factor authentication' }).click();
+
+		await expect(card.getByText('Enabled')).toBeVisible();
+		await expect(page.getByText('Save these recovery codes')).toBeVisible();
+	});
+});
+
+test.describe('verify email link', () => {
+	test('an invalid verify-email token shows the error state', async ({ page }) => {
+		await page.goto('/auth/verify-email?token=not-a-real-token');
+		await expect(page.getByText('This verification link is invalid or has expired.')).toBeVisible();
+	});
+});
+
+// Drives the OAuth flow through the mock OIDC provider of the e2e stack. The
+// username is the subject and the claims JSON becomes the id_token/userinfo
+// claims, so each test gets its own account.
+async function oauthLogin(page: Page, email: string) {
+	for (let attempt = 0; attempt < 3; attempt++) {
+		// a stale OAuth session cookie from a failed attempt poisons the next
+		// one, so every attempt starts from a clean jar
+		await page.context().clearCookies();
+		// the app redirects to the mock provider's login page; submit that form
+		// through the request context (the browser double-submits it, and the
+		// second callback would consume an already used code) and then follow
+		// the provider's redirect to the app callback exactly once
+		await page.goto('/api/auth/openid-connect');
+		const authorizeUrl = page.url();
+		const submitted = await page.request.post(authorizeUrl, {
+			form: { username: email, claims: JSON.stringify({ email, name: 'E2E OAuth' }) },
+			maxRedirects: 0,
+		});
+		const location = submitted.headers()['location'];
+		expect(location, 'the mock provider must redirect back with a code').toBeTruthy();
+
+		// Firefox withholds the SameSite=Lax OAuth session cookie when the
+		// callback navigation starts from the provider's origin; a same-site
+		// page first makes the callback a same-site navigation.
+		await page.goto('/auth/login');
+		await page.goto(location);
+		// a completed login bounces from /auth/login to /app; a 2FA login stays
+		await page.waitForURL((url) => url.pathname.startsWith('/app') || url.pathname.startsWith('/auth/login'));
+		if (!page.url().includes('error=auth_failed')) return;
+	}
+	throw new Error('OAuth login kept failing');
+}
+
+// Turns 2FA on from the account page and returns the TOTP secret. OAuth
+// accounts have no password, so the setup form only asks for the code.
+async function enableTwoFactorFromAccount(page: Page): Promise<string> {
+	await page.goto('/app/account');
+	const card = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Two-factor authentication' }) });
+	await card.getByRole('button', { name: 'Set up two-factor authentication' }).click();
+	const secret = (await card.locator('code').textContent())!.trim();
+	await card.getByLabel('Six digit code').fill(totpCode(secret));
+	await card.getByRole('button', { name: 'Enable two-factor authentication' }).click();
+	await expect(card.getByText('Enabled')).toBeVisible();
+	return secret;
+}
+
+test.describe('oauth security', () => {
+	// The mock OIDC provider's shared login state is not stable with several
+	// OAuth flows at once, and the redirect chain differs per engine. The
+	// product logic under test is browser-independent.
+	test.describe.configure({ mode: 'serial' });
+	test.skip(({ browserName }) => browserName !== 'chromium', 'mock OIDC provider is only stable for one serial flow');
+
+	test('@core an OAuth login with 2FA enabled asks for the second factor', async ({ page }, testInfo) => {
+		const email = `e2e-oa-${uniqueSuffix(testInfo)}@bizmate.test`;
+		await oauthLogin(page, email);
+		await expect(page).toHaveURL(/\/app/);
+		const secret = await enableTwoFactorFromAccount(page);
+
+		// a fresh OAuth round: the provider proves the identity, the second
+		// factor must still be asked for
+		await page.context().clearCookies();
+		await oauthLogin(page, email);
+		await expect(page).toHaveURL(/twoFactorRequired=true/);
+		await page.getByLabel('Two-factor code').fill(totpCode(secret));
+		await page.getByRole('button', { name: 'Verify', exact: true }).click();
+		await expect.poll(async () => (await page.context().cookies()).some((cookie) => cookie.name === 'token')).toBe(true);
+	});
+
+	test('@core an OAuth account must prove its second factor to disable 2FA', async ({ page }, testInfo) => {
+		const email = `e2e-ob-${uniqueSuffix(testInfo)}@bizmate.test`;
+		await oauthLogin(page, email);
+		await expect(page).toHaveURL(/\/app/);
+		const secret = await enableTwoFactorFromAccount(page);
+
+		await page.goto('/app/account');
+		const card = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Two-factor authentication' }) });
+		await card.getByLabel('Two-factor or recovery code').fill('000000');
+		await card.getByRole('button', { name: 'Disable two-factor authentication' }).click();
+		// the wrong code changed nothing
+		await expect(card.getByText('Enabled')).toBeVisible();
+
+		await card.getByLabel('Two-factor or recovery code').fill(totpCode(secret));
+		await card.getByRole('button', { name: 'Disable two-factor authentication' }).click();
+		await expect(card.getByText('Enabled')).toHaveCount(0);
+	});
+});
+
+test.describe('device list expiry', () => {
+	test('@core keeps live sessions and hides stale ones', async ({ baseURL }, testInfo) => {
+		const suffix = uniqueSuffix(testInfo);
+		const user = await registerUser(baseURL, {
+			name: `E2E Devices ${suffix}`,
+			email: `e2e-dv-${suffix}@bizmate.test`,
+			password: randomPassword(),
+		});
+		// the observing session stays active; the second one is aged by SQL
+		const current = await playwrightRequest.newContext({
+			baseURL,
+			ignoreHTTPSErrors: true,
+			storageState: user.state,
+			extraHTTPHeaders: { Origin: originOf(baseURL) },
+		});
+		const other = await playwrightRequest.newContext({
+			baseURL,
+			ignoreHTTPSErrors: true,
+			userAgent: 'e2e-stale-device',
+			extraHTTPHeaders: { Origin: originOf(baseURL) },
+		});
+		try {
+			expect((await other.post('/api/auth/login', { data: { email: user.email, password: user.password } })).ok()).toBeTruthy();
+
+			const sessions = async () =>
+				(await (await current.get('/api/auth/account/sessions')).json()).data as Array<{ id: string; userAgent: string }>;
+			const stale = (await sessions()).find((session) => session.userAgent === 'e2e-stale-device');
+			expect(stale).toBeTruthy();
+
+			// an old creation date alone must not hide a session that is still active
+			runSql(`update user_sessions set created_at = now() - interval '3 days' where id = '${stale!.id}'`);
+			expect((await sessions()).some((session) => session.id === stale!.id)).toBe(true);
+
+			// no activity for over a day: it drops off the active device list
+			runSql(`update user_sessions set last_seen_at = now() - interval '25 hours' where id = '${stale!.id}'`);
+			expect((await sessions()).some((session) => session.id === stale!.id)).toBe(false);
+		} finally {
+			await other.dispose();
+			await current.dispose();
+		}
+	});
+});
+
+test.describe('login lockout', () => {
+	test('@core a locked account recovers through a password reset', async ({ fixtures, baseURL }, testInfo) => {
+		const suffix = uniqueSuffix(testInfo);
+		const email = `e2e-lk-${suffix}@bizmate.test`;
+		await registerUser(baseURL, { name: `E2E Lockout ${suffix}`, email, password: fixtures.password });
+
+		const api = await playwrightRequest.newContext({
+			baseURL,
+			ignoreHTTPSErrors: true,
+			extraHTTPHeaders: { Origin: originOf(baseURL) },
+		});
+		try {
+			for (let attempt = 0; attempt < 5; attempt++) {
+				expect((await api.post('/api/auth/login', { data: { email, password: `wrong-password-${attempt}` } })).status()).toBe(401);
+			}
+			// even the right password is refused while the account is locked
+			expect((await api.post('/api/auth/login', { data: { email, password: fixtures.password } })).status()).toBe(429);
+
+			const token = await resetTokenFor(baseURL, email);
+			const newPassword = `Recovered-${suffix}`;
+			expect((await api.post('/api/auth/reset-password', { data: { token, password: newPassword } })).ok()).toBeTruthy();
+			expect((await api.post('/api/auth/login', { data: { email, password: newPassword } })).ok()).toBeTruthy();
+		} finally {
+			await api.dispose();
+		}
 	});
 });
