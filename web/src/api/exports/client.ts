@@ -31,7 +31,7 @@ export function useExportTableMutation(
 	const { t } = useTranslation();
 	return useMutation({
 		onSuccess: props.onSuccess,
-		onError: (error, variables) => {
+		onError: (error, _variables) => {
 			props.onError();
 			toast.error(getApiErrorMessage(error, t('An error occurred')));
 		},

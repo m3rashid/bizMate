@@ -60,7 +60,11 @@ export function WorkspaceDashboard(props: { workspaceId: string }) {
 					{tasks.thisWeek.length > 0 ? (
 						<div className='mt-3 flex flex-col gap-1'>
 							{tasks.thisWeek.map((task) => (
-								<Link key={task.id} href={`/app/${props.workspaceId}/tasks?task=${task.id}`} className='truncate text-xs underline hover:text-primary'>
+								<Link
+									key={task.id}
+									href={`/app/${props.workspaceId}/tasks?task=${task.id}`}
+									className='truncate text-xs underline hover:text-primary'
+								>
 									{task.title}
 								</Link>
 							))}

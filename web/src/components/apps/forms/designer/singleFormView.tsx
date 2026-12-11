@@ -6,7 +6,16 @@ import { Button } from '@/components/lib/button';
 import { Form } from '@/utils/types';
 import { FormEvent, MouseEvent, RefObject, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FormAnswers, groupIntoPages, isElementRequired, isElementVisible, nextPageIndex, previousPageIndex, prefillProps, readAnswers } from './logic';
+import {
+	FormAnswers,
+	groupIntoPages,
+	isElementRequired,
+	isElementVisible,
+	nextPageIndex,
+	previousPageIndex,
+	prefillProps,
+	readAnswers,
+} from './logic';
 
 export type FormViewProps = {
 	form?: Form;
@@ -143,9 +152,7 @@ export function FormView(props: FormViewProps) {
 					}
 				: {})}
 		>
-			{props.type === 'fill' ? (
-				<input type='text' name='_hp' tabIndex={-1} autoComplete='off' aria-hidden='true' className='hidden' />
-			) : null}
+			{props.type === 'fill' ? <input type='text' name='_hp' tabIndex={-1} autoComplete='off' aria-hidden='true' className='hidden' /> : null}
 			{isMultiPage ? (
 				<div className='flex flex-col gap-1'>
 					<div className='h-2 w-full overflow-hidden rounded-full bg-gray-200'>
@@ -164,7 +171,12 @@ export function FormView(props: FormViewProps) {
 
 			<div className='flex items-center justify-between gap-2 rounded-lg border-[1px] border-gray-200 bg-white p-4 shadow-md'>
 				{isMultiPage && page > 0 ? (
-					<Button variant='simple' type='button' label={(pages[page - 1].pageBreak?.props?.previousText as string) || t('Previous')} onClick={handlePrevious} />
+					<Button
+						variant='simple'
+						type='button'
+						label={(pages[page - 1].pageBreak?.props?.previousText as string) || t('Previous')}
+						onClick={handlePrevious}
+					/>
 				) : (
 					<Button
 						variant='simple'

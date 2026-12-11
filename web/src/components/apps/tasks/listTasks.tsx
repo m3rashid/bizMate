@@ -61,11 +61,7 @@ function LabelsModal(props: { open: boolean; setOpen: (open: boolean) => void; w
 					{(data?.data || []).map((label) => (
 						<div key={label.id} className='flex items-center justify-between rounded-md bg-pageBg px-2 py-1 text-sm'>
 							<span>{label.name}</span>
-							<AlertDialog
-								title={t('Are you sure?')}
-								description={t('This action cannot be undone.')}
-								confirmAction={() => deleteLabel(label.id)}
-							>
+							<AlertDialog title={t('Are you sure?')} description={t('This action cannot be undone.')} confirmAction={() => deleteLabel(label.id)}>
 								<button
 									type='button'
 									aria-label={`${t('Delete')} ${label.name}`}
@@ -199,7 +195,14 @@ export function ListTasks(props: { workspaceId: string }) {
 
 	return (
 		<>
-			<TaskFormModal open={formOpen} setOpen={setFormOpen} workspaceId={props.workspaceId} task={formTask} parentId={parentId} defaultProjectId={filters.projectId} />
+			<TaskFormModal
+				open={formOpen}
+				setOpen={setFormOpen}
+				workspaceId={props.workspaceId}
+				task={formTask}
+				parentId={parentId}
+				defaultProjectId={filters.projectId}
+			/>
 			<TaskDetailDrawer
 				workspaceId={props.workspaceId}
 				taskId={detailTaskId}
@@ -333,11 +336,7 @@ export function ListTasks(props: { workspaceId: string }) {
 							<button type='button' className='hover:underline' onClick={() => applySavedView(view)}>
 								{view.name}
 							</button>
-							<AlertDialog
-								title={t('Are you sure?')}
-								description={t('This action cannot be undone.')}
-								confirmAction={() => deleteSavedView(view.id)}
-							>
+							<AlertDialog title={t('Are you sure?')} description={t('This action cannot be undone.')} confirmAction={() => deleteSavedView(view.id)}>
 								<button type='button' aria-label={`${t('Delete')} ${view.name}`} className='text-disabled hover:text-danger'>
 									&times;
 								</button>

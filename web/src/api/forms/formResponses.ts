@@ -4,7 +4,7 @@ import { apiClient } from '@/api/config';
 import { getQueryClient } from '@/api/provider';
 import { queryKeys } from '@/api/queryKeys';
 import { parseFormResponses } from '@/components/apps/forms/designer/parseFormResponses';
-import { ApiResponse, Form, FormResponse, FormResponseNote, PaginationResponse } from '@/utils/types';
+import { ApiResponse, Form, FormResponse, FormResponseNote } from '@/utils/types';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
@@ -86,7 +86,8 @@ export function useUpdateFormResponseMutation(workspaceId: string, formId: strin
 export function useAddFormResponseNoteMutation(workspaceId: string, formId: string, responseId: string) {
 	const { t } = useTranslation();
 	return useMutation({
-		mutationFn: (note: string) => apiClient<ApiResponse<FormResponseNote>>(`/${workspaceId}/forms/response/${formId}/${responseId}/notes`, { method: 'POST', data: { note } }),
+		mutationFn: (note: string) =>
+			apiClient<ApiResponse<FormResponseNote>>(`/${workspaceId}/forms/response/${formId}/${responseId}/notes`, { method: 'POST', data: { note } }),
 		onSuccess: (data) => {
 			if (data && data.success) {
 				toast.success(data.message || t('Note added successfully'));

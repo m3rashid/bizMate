@@ -114,24 +114,27 @@ export function SelectListInput(props: SelectListInputProps) {
 		})
 	);
 
-	const validateOptions = useCallback((opts: string[]) => {
-		if (opts.length !== 0) {
-			if (opts[opts.length - 1] === '') {
-				toast.error(t('Select option cannot have empty values'));
-				return false;
+	const validateOptions = useCallback(
+		(opts: string[]) => {
+			if (opts.length !== 0) {
+				if (opts[opts.length - 1] === '') {
+					toast.error(t('Select option cannot have empty values'));
+					return false;
+				}
+
+				const optionsValues = new Set();
+				for (let i = 0; i < opts.length; i++) optionsValues.add(opts[i]);
+				if (optionsValues.size !== opts.length) {
+					toast.error(t('Option values need to be unique'));
+					return false;
+				}
 			}
 
-			const optionsValues = new Set();
-			for (let i = 0; i < opts.length; i++) optionsValues.add(opts[i]);
-			if (optionsValues.size !== opts.length) {
-				toast.error(t('Option values need to be unique'));
-				return false;
-			}
-		}
-
-		return true;
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [t]);
+			return true;
+			// eslint-disable-next-line react-hooks/exhaustive-deps
+		},
+		[t]
+	);
 
 	function onRemove(option: string) {
 		setOptions((prev) => prev.filter((opt) => opt !== option));

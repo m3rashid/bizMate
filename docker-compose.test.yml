@@ -70,7 +70,7 @@ services:
     # migrates, seeds, marks itself ready, and idles until the stack is torn down
     entrypoint: ['sh', '-c']
     command:
-      - /usr/local/bin/e2e-seed && exec tail -f /dev/null
+      - /usr/local/bin/seed && exec tail -f /dev/null
     environment:
       POSTGRES_URI: postgres://genos:genos@postgres:5432/bizmatedb
       MONGO_URI: mongodb://genos:genos@mongo:27017/bizmatedb?ssl=false&authSource=admin

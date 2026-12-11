@@ -23,7 +23,6 @@ import { PillButton, PillGroup } from '@/components/lib/tabs';
 import { TextAreaInput } from '@/components/lib/textAreaInput';
 import { FormElementType } from '@/components/apps/forms/renderer/types';
 import { usePermission } from '@/hooks/permission';
-import { cn } from '@/utils/helpers';
 import { PERMISSION_CREATE, PERMISSION_DELETE, PERMISSION_EXPORT, PERMISSION_UPDATE } from '@/utils/constants';
 import { Form } from '@/utils/types';
 import { useFormatDateTime } from '@/hooks/dateLocale';
@@ -140,7 +139,13 @@ export function FormResponseDetail(props: FormResponseDetailProps) {
 			return;
 		}
 		createEvent.mutate(
-			{ name: formData.name, description: formData.description || '', is_private: false, start_time: start.toISOString(), end_time: end.toISOString() },
+			{
+				name: formData.name,
+				description: formData.description || '',
+				is_private: false,
+				start_time: start.toISOString(),
+				end_time: end.toISOString(),
+			},
 			{ onSuccess: (created) => (created && created.success ? setSchedule(null) : undefined) }
 		);
 	}
@@ -198,10 +203,7 @@ export function FormResponseDetail(props: FormResponseDetailProps) {
 									disabled={!canUpdate}
 									value={response.assignee_id ?? ''}
 									onChange={(value) => updateResponse.mutate({ assignee_id: value })}
-									options={[
-										{ label: t('Unassigned'), value: '' },
-										...workspaceMemberOptions(workspaceMembers?.data ?? []),
-									]}
+									options={[{ label: t('Unassigned'), value: '' }, ...workspaceMemberOptions(workspaceMembers?.data ?? [])]}
 								/>
 							</section>
 
@@ -219,7 +221,12 @@ export function FormResponseDetail(props: FormResponseDetailProps) {
 												<p className='whitespace-pre-wrap break-words text-sm'>{renderAnswer(value, t)}</p>
 											)}
 											{canSchedule ? (
-												<Button size='small' variant='simple' className='mt-2' onClick={() => setSchedule({ label, start: new Date(value as string) })}>
+												<Button
+													size='small'
+													variant='simple'
+													className='mt-2'
+													onClick={() => setSchedule({ label, start: new Date(value as string) })}
+												>
 													{t('Schedule to calendar')}
 												</Button>
 											) : null}
@@ -334,13 +341,7 @@ export function FormResponseDetail(props: FormResponseDetailProps) {
 				{schedule ? (
 					<form className='flex flex-col gap-3 p-4' onSubmit={onSchedule}>
 						<Input name='name' label={t('Event name')} defaultValue={`${props.form.title} - ${schedule.label}`} required maxLength={100} />
-						<Input
-							name='start_time'
-							type='datetime-local'
-							label={t('Start time')}
-							defaultValue={toDateTimeLocal(schedule.start)}
-							required
-						/>
+						<Input name='start_time' type='datetime-local' label={t('Start time')} defaultValue={toDateTimeLocal(schedule.start)} required />
 						<Input
 							name='end_time'
 							type='datetime-local'

@@ -10,7 +10,15 @@ import { Metadata } from 'next';
 export default function ChangelogsPage() {
 	return (
 		<PageContainer bodyClassName='flex items-center flex-col'>
-			<FeedSequence items={changelogs} itemRender={ChangelogItem} title={<h1 className='mb-8 text-2xl font-semibold'><TranslatedText text='Changelogs' /></h1>} />
+			<FeedSequence
+				items={changelogs}
+				itemRender={ChangelogItem}
+				title={
+					<h1 className='mb-8 text-2xl font-semibold'>
+						<TranslatedText text='Changelogs' />
+					</h1>
+				}
+			/>
 			<Footer currentRoute='/changelogs' />
 		</PageContainer>
 	);

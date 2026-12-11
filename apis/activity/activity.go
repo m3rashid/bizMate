@@ -173,6 +173,20 @@ func logLevelName(level repository.LogLevel) string {
 	}
 }
 
+// activityCsvRow is one export line. Every column is user-controlled, so each
+// one goes through SafeCsvCell to stop spreadsheet formula injection.
+func activityCsvRow(log repository.Log) []string {
+	data, _ := json.Marshal(log.Data)
+	return []string{
+		utils.SafeCsvCell(log.Time.Format(time.RFC3339)),
+		utils.SafeCsvCell(log.UserEmail),
+		utils.SafeCsvCell(logLevelName(log.LogLevel)),
+		utils.SafeCsvCell(log.ObjectType),
+		utils.SafeCsvCell(log.Code),
+		utils.SafeCsvCell(string(data)),
+	}
+}
+
 func exportWorkspaceActivity(ctx *fiber.Ctx) error {
 	_, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 	if workspaceId == uuid.Nil {
@@ -197,15 +211,7 @@ func exportWorkspaceActivity(ctx *fiber.Ctx) error {
 	writer := csv.NewWriter(buffer)
 	_ = writer.Write([]string{"time", "user", "level", "objectType", "code", "data"})
 	for _, log := range logs {
-		data, _ := json.Marshal(log.Data)
-		_ = writer.Write([]string{
-			utils.SafeCsvCell(log.Time.Format(time.RFC3339)),
-			utils.SafeCsvCell(log.UserEmail),
-			utils.SafeCsvCell(logLevelName(log.LogLevel)),
-			utils.SafeCsvCell(log.ObjectType),
-			utils.SafeCsvCell(log.Code),
-			utils.SafeCsvCell(string(data)),
-		})
+		_ = writer.Write(activityCsvRow(log))
 	}
 	writer.Flush()
 

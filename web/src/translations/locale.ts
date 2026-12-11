@@ -1,9 +1,10 @@
-export const supportedLanguages = ['en', 'hi'] as const;
+export const supportedLanguages = ['en', 'hi', 'ur'] as const;
 export type SupportedLanguage = (typeof supportedLanguages)[number];
 export type TextDirection = 'ltr' | 'rtl';
 export const localeDirections: Record<string, TextDirection> = {
 	en: 'ltr',
 	hi: 'ltr',
+	ur: 'rtl',
 	ar: 'rtl', // Direction-only fixture; Arabic translations are not included.
 };
 export const languageCookie = 'bizmate-locale';

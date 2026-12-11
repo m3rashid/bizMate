@@ -78,9 +78,12 @@ export const FormFillup = (props: FormFillupProps) => {
 		void deleteFormDraft(props.workspaceId, props.formId, draftToken).catch(() => {});
 	}, [formResponseSubmitted, draftToken, props.workspaceId, props.formId]);
 
-	useEffect(() => () => {
-		if (saveTimer.current) clearTimeout(saveTimer.current);
-	}, []);
+	useEffect(
+		() => () => {
+			if (saveTimer.current) clearTimeout(saveTimer.current);
+		},
+		[]
+	);
 
 	const handleAnswersChange = useCallback(
 		(answers: FormAnswers) => {
@@ -158,7 +161,7 @@ export const FormFillup = (props: FormFillupProps) => {
 					if (formData[name] === '__other__') {
 						formData[name] = formData[`${name}__other`] ?? '';
 					} else if (Array.isArray(formData[name]) && formData[name].includes('__other__')) {
-						formData[name] = formData[name].map((item: string) => (item === '__other__' ? formData[`${name}__other`] ?? '' : item)).filter(Boolean);
+						formData[name] = formData[name].map((item: string) => (item === '__other__' ? (formData[`${name}__other`] ?? '') : item)).filter(Boolean);
 					}
 					delete formData[`${name}__other`];
 				}

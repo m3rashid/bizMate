@@ -53,9 +53,7 @@ export function FormDesignerProvider(props: PropsWithChildren) {
 	const [past, setPast] = useState<FormDesigner[]>([]);
 	const [future, setFuture] = useState<FormDesigner[]>([]);
 
-	return (
-		<FormDesignerContext.Provider value={{ state, setState, past, setPast, future, setFuture }}>{props.children}</FormDesignerContext.Provider>
-	);
+	return <FormDesignerContext.Provider value={{ state, setState, past, setPast, future, setFuture }}>{props.children}</FormDesignerContext.Provider>;
 }
 
 export function useFormDesigner() {

@@ -11,9 +11,7 @@ import { MouseEvent } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 
-export type SingleMonthCalendarProps = {};
-
-export function SingleMonthCalendar(props: SingleMonthCalendarProps) {
+export function SingleMonthCalendar() {
 	const { getActiveDate, setCalendar, setEditEvent } = useCalendar();
 	const locale = useDateLocale();
 	const params = useParams();

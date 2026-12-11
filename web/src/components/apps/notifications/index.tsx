@@ -82,7 +82,10 @@ export function NotificationsCenter(props: { workspaceId: string }) {
 				<ul className='flex flex-col divide-y divide-borderColor rounded-md border border-borderColor'>
 					{docs.map((notification) => (
 						<li key={notification.id} className={cn('flex items-start gap-3 p-3', !notification.read_at && 'bg-primaryLight/10')}>
-							<span className={cn('mt-1.5 h-2 w-2 flex-shrink-0 rounded-full', notification.read_at ? 'bg-transparent' : 'bg-primary')} aria-hidden='true' />
+							<span
+								className={cn('mt-1.5 h-2 w-2 flex-shrink-0 rounded-full', notification.read_at ? 'bg-transparent' : 'bg-primary')}
+								aria-hidden='true'
+							/>
 							<div className='min-w-0 flex-grow'>
 								<Link
 									href={notification.link}

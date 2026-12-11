@@ -73,14 +73,18 @@ export function activityTarget(activity: Activity, workspaceId: string): { label
 
 	switch (activity.objectType) {
 		case 'form':
-			return formId ? { label: 'Open form', href: `/app/${workspaceId}/forms/${formId}` } : { label: 'Open forms', href: `/app/${workspaceId}/forms?page=1` };
+			return formId
+				? { label: 'Open form', href: `/app/${workspaceId}/forms/${formId}` }
+				: { label: 'Open forms', href: `/app/${workspaceId}/forms?page=1` };
 		case 'form_responses':
 			return formId
 				? { label: 'Open responses', href: `/app/${workspaceId}/forms/${formId}/responses` }
 				: { label: 'Open forms', href: `/app/${workspaceId}/forms?page=1` };
 		case 'role': {
 			const roleId = firstString(data, ['role_id', 'roleId']);
-			return roleId ? { label: 'Open role', href: `/app/${workspaceId}/hr/edit-role/${roleId}` } : { label: 'Open roles', href: `/app/${workspaceId}/hr?tab=roles&page=1` };
+			return roleId
+				? { label: 'Open role', href: `/app/${workspaceId}/hr/edit-role/${roleId}` }
+				: { label: 'Open roles', href: `/app/${workspaceId}/hr?tab=roles&page=1` };
 		}
 		case 'workspace_invite':
 			return { label: 'Open invitations', href: `/app/${workspaceId}/hr?tab=invitations` };

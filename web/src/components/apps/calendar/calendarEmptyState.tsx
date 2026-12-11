@@ -8,16 +8,18 @@ import { useTranslation } from 'react-i18next';
 // shown in place of a view's grid when the visible range has nothing scheduled
 export function CalendarEmptyState() {
 	const { t } = useTranslation();
-	const { openAddEditModal } = useCalendar();
+	const { calendar, openAddEditModal } = useCalendar();
 
 	return (
 		<EmptyState
 			title={t('No events found')}
 			description={t('Get started by creating one')}
 			action={
-				<Button size='small' onClick={openAddEditModal}>
-					{t('New event')}
-				</Button>
+				calendar.readOnly ? undefined : (
+					<Button size='small' onClick={openAddEditModal}>
+						{t('New event')}
+					</Button>
+				)
 			}
 		/>
 	);

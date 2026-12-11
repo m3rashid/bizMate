@@ -77,7 +77,13 @@ export function ActivityTab(props: { workspaceId: string }) {
 			</div>
 
 			<div className='grid grid-cols-1 items-end gap-3 rounded-lg p-3 ring-2 ring-gray-100 sm:grid-cols-2 lg:grid-cols-5'>
-				<Input name='userEmail' label={t('User email')} placeholder='user@example.com' value={userEmail} onChange={(e) => setUserEmail(e.target.value)} />
+				<Input
+					name='userEmail'
+					label={t('User email')}
+					placeholder='user@example.com'
+					value={userEmail}
+					onChange={(e) => setUserEmail(e.target.value)}
+				/>
 				<SingleSelectInput
 					name='objectType'
 					label={t('Object type')}
@@ -97,7 +103,13 @@ export function ActivityTab(props: { workspaceId: string }) {
 						{ label: t('Error'), value: '2' },
 					]}
 				/>
-				<Input name='from' type='date' label={t('From')} value={filters.from || ''} onChange={(e) => updateFilters({ from: e.target.value || undefined })} />
+				<Input
+					name='from'
+					type='date'
+					label={t('From')}
+					value={filters.from || ''}
+					onChange={(e) => updateFilters({ from: e.target.value || undefined })}
+				/>
 				<Input name='to' type='date' label={t('To')} value={filters.to || ''} onChange={(e) => updateFilters({ to: e.target.value || undefined })} />
 			</div>
 

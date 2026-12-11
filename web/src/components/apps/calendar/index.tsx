@@ -17,7 +17,7 @@ export function Calendar(params: CalendarParamsReturnType & { currentUserId: str
 	const readOnly = viewedUserId !== '' && viewedUserId !== params.currentUserId;
 
 	return (
-		<CalendarProvider initialParams={{ view: params.view, day: params.day, month: params.month, year: params.year }}>
+		<CalendarProvider initialParams={{ view: params.view, day: params.day, month: params.month, year: params.year, readOnly }}>
 			<AddEditEvent readOnly={readOnly} currentUserId={params.currentUserId} />
 			<CalendarHeader readOnly={readOnly} />
 

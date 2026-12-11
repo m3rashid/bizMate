@@ -1,6 +1,13 @@
 'use client';
 
-import { useCreateCalendarEventMutation, useDeleteCalendarEventMutation, useFindCalendarTimeMutation, useGetCalendarEventByIdQuery, useRespondToCalendarInviteMutation, useUpdateCalendarEventMutation } from '@/api/calendar/clients';
+import {
+	useCreateCalendarEventMutation,
+	useDeleteCalendarEventMutation,
+	useFindCalendarTimeMutation,
+	useGetCalendarEventByIdQuery,
+	useRespondToCalendarInviteMutation,
+	useUpdateCalendarEventMutation,
+} from '@/api/calendar/clients';
 import { useGetWorkspaceMembersQuery, workspaceMemberOptions } from '@/api/workspaces/client';
 import { useGetAllRolesQuery } from '@/api/permissions/client';
 import { AlertDialog } from '@/components/lib/alertDialog';
@@ -234,17 +241,40 @@ export function AddEditEvent(props: CreateEditEventProps & { readOnly?: boolean;
 			{editingRecurring && !editSource ? (
 				<PageLoader />
 			) : (
-				<form key={editSource ? `${editSource.id}-${editSource.recurrence_rule || 'one-off'}` : 'new-event'} className='flex flex-col gap-4' onSubmit={handleCreateEditEvent}>
+				<form
+					key={editSource ? `${editSource.id}-${editSource.recurrence_rule || 'one-off'}` : 'new-event'}
+					className='flex flex-col gap-4'
+					onSubmit={handleCreateEditEvent}
+				>
 					<fieldset disabled={!editable} className='flex flex-col gap-4 p-4'>
-						<Input name='name' required type='text' defaultValue={editSource?.name} label={t('Event Name')} placeholder={t('Market fit discussion')} />
+						<Input
+							name='name'
+							required
+							type='text'
+							defaultValue={editSource?.name}
+							label={t('Event Name')}
+							placeholder={t('Market fit discussion')}
+						/>
 						<TextAreaInput name='description' defaultValue={editSource?.description} placeholder={t('Analysis for product-market fit')} />
 
 						<div className='flex flex-col gap-4 sm:flex-row'>
-							<Input name='location' type='text' defaultValue={editSource?.location || ''} label={t('Location')} placeholder={t('Meeting room, address or link')} className='flex-grow' />
+							<Input
+								name='location'
+								type='text'
+								defaultValue={editSource?.location || ''}
+								label={t('Location')}
+								placeholder={t('Meeting room, address or link')}
+								className='flex-grow'
+							/>
 							<ColorInput name='color' defaultValue={editSource?.color || '#2563eb'} label={t('Color')} />
 						</div>
 
-						<TogglerInput name='is_all_day' defaultChecked={editSource?.is_all_day} label={t('All day')} descriptionText={t('The event takes the whole day; the times are ignored.')} />
+						<TogglerInput
+							name='is_all_day'
+							defaultChecked={editSource?.is_all_day}
+							label={t('All day')}
+							descriptionText={t('The event takes the whole day; the times are ignored.')}
+						/>
 
 						<SingleSelectInput
 							name='reminder_minutes'
@@ -285,7 +315,15 @@ export function AddEditEvent(props: CreateEditEventProps & { readOnly?: boolean;
 								<div className='flex flex-col gap-2 sm:flex-row'>
 									<Input name='find_from' type='date' label={t('From')} value={findFrom} onChange={(e) => setFindFrom(e.target.value)} />
 									<Input name='find_to' type='date' label={t('To')} value={findTo} onChange={(e) => setFindTo(e.target.value)} />
-									<Input name='find_duration' type='number' min={15} step={15} label={t('Minutes')} value={findDuration} onChange={(e) => setFindDuration(e.target.value)} />
+									<Input
+										name='find_duration'
+										type='number'
+										min={15}
+										step={15}
+										label={t('Minutes')}
+										value={findDuration}
+										onChange={(e) => setFindDuration(e.target.value)}
+									/>
 								</div>
 								<Button size='small' variant='simple' type='button' onClick={handleFindTime}>
 									{t('Suggest times')}
@@ -318,7 +356,14 @@ export function AddEditEvent(props: CreateEditEventProps & { readOnly?: boolean;
 						/>
 						{repeatFrequency ? (
 							<div className='flex flex-col gap-4 sm:flex-row'>
-								<Input name='repeat_interval' type='number' min={1} label={t('Every')} value={repeatInterval} onChange={(e) => setRepeatInterval(e.target.value)} />
+								<Input
+									name='repeat_interval'
+									type='number'
+									min={1}
+									label={t('Every')}
+									value={repeatInterval}
+									onChange={(e) => setRepeatInterval(e.target.value)}
+								/>
 								<Input name='repeat_until' type='date' label={t('Until')} value={repeatUntil} onChange={(e) => setRepeatUntil(e.target.value)} />
 							</div>
 						) : null}
@@ -337,18 +382,42 @@ export function AddEditEvent(props: CreateEditEventProps & { readOnly?: boolean;
 						) : null}
 
 						<div className='flex flex-col gap-4 sm:flex-row'>
-							<DatePicker key={`start-${slotKey}`} defaultValue={startTime} hour24Clock showTime required name='start_time' label={t('Start time')} className='flex-grow' onDateChange={setStartTime} />
-							<DatePicker key={`end-${slotKey}`} defaultValue={endTime} showTime required name='end_time' label={t('End time')} className='flex-grow' onDateChange={setEndTime} />
+							<DatePicker
+								key={`start-${slotKey}`}
+								defaultValue={startTime}
+								hour24Clock
+								showTime
+								required
+								name='start_time'
+								label={t('Start time')}
+								className='flex-grow'
+								onDateChange={setStartTime}
+							/>
+							<DatePicker
+								key={`end-${slotKey}`}
+								defaultValue={endTime}
+								showTime
+								required
+								name='end_time'
+								label={t('End time')}
+								className='flex-grow'
+								onDateChange={setEndTime}
+							/>
 						</div>
 					</fieldset>
 
-					<ModalFooter className='border-t border-borderColor p-2' left={calendar.editEvent && canDelete && !props.readOnly ? (
-							<AlertDialog title={t('Are you sure?')} description={t('This action cannot be undone.')} confirmAction={handleDelete}>
-								<Button variant='danger' size='small' type='button'>
-									{t('Delete')}
-								</Button>
-							</AlertDialog>
-						) : undefined}>
+					<ModalFooter
+						className='border-t border-borderColor p-2'
+						left={
+							calendar.editEvent && canDelete && !props.readOnly ? (
+								<AlertDialog title={t('Are you sure?')} description={t('This action cannot be undone.')} confirmAction={handleDelete}>
+									<Button variant='danger' size='small' type='button'>
+										{t('Delete')}
+									</Button>
+								</AlertDialog>
+							) : undefined
+						}
+					>
 						<Button variant='simple' size='small' type='button' onClick={clearEditEvent}>
 							{t('Cancel')}
 						</Button>

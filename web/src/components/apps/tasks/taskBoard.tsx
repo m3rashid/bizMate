@@ -4,7 +4,17 @@ import { useUpdateTaskStatusMutation } from '@/api/tasks/client';
 import { TaskStatusChip } from '@/components/apps/tasks/taskMeta';
 import { cn } from '@/utils/helpers';
 import { Task, TaskStatus } from '@/utils/types';
-import { DndContext, DragEndEvent, KeyboardSensor, PointerSensor, closestCorners, useDraggable, useDroppable, useSensor, useSensors } from '@dnd-kit/core';
+import {
+	DndContext,
+	DragEndEvent,
+	KeyboardSensor,
+	PointerSensor,
+	closestCorners,
+	useDraggable,
+	useDroppable,
+	useSensor,
+	useSensors,
+} from '@dnd-kit/core';
 import { CSS } from '@dnd-kit/utilities';
 import { useFormatDateTime } from '@/hooks/dateLocale';
 import { useTranslation } from 'react-i18next';
@@ -50,7 +60,12 @@ function BoardColumn(props: { status: TaskStatus; tasks: Task[]; projectNameById
 			</div>
 			{props.tasks.length === 0 ? <div className='px-1 text-xs text-disabled'>{t('Drop tasks here')}</div> : null}
 			{props.tasks.map((task) => (
-				<BoardCard key={task.id} task={task} projectName={task.project_id ? props.projectNameById.get(task.project_id) : undefined} onOpen={() => props.onOpenTask(task.id)} />
+				<BoardCard
+					key={task.id}
+					task={task}
+					projectName={task.project_id ? props.projectNameById.get(task.project_id) : undefined}
+					onOpen={() => props.onOpenTask(task.id)}
+				/>
 			))}
 		</div>
 	);

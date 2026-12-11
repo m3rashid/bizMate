@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"bizMate/repository"
 	"bizMate/utils"
 )
 
@@ -90,5 +91,23 @@ func TestRecoveryCodeHashIgnoresCaseAndDashes(t *testing.T) {
 	}
 	if hashRecoveryCode("ab12-cd34") == hashRecoveryCode("ab12-cd35") {
 		t.Fatal("different recovery codes must not share a hash")
+	}
+}
+
+func TestTwoFactorChallengeOnlyMatchesTheCurrentAccount(t *testing.T) {
+	user := repository.User{Email: "User@Example.com", TokenVersion: 3, EmailVerified: true}
+	if !twoFactorChallengeMatches(user, "user@example.com", 3) {
+		t.Fatal("a challenge for the current account should match")
+	}
+	if twoFactorChallengeMatches(user, "user@example.com", 2) {
+		t.Fatal("a challenge from an older token version must not match")
+	}
+	if twoFactorChallengeMatches(user, "other@example.com", 3) {
+		t.Fatal("a challenge for another email must not match")
+	}
+	unverified := user
+	unverified.EmailVerified = false
+	if twoFactorChallengeMatches(unverified, "user@example.com", 3) {
+		t.Fatal("an unverified account must not complete a 2fa login")
 	}
 }

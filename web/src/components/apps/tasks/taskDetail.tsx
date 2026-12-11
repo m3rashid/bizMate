@@ -83,7 +83,13 @@ export function TaskDetailDrawer(props: {
 	}
 
 	return (
-		<Drawer open={!!props.taskId} setOpen={(open) => !open && props.setTaskId(null)} from='right' title={task?.title || t('Task')} className='max-w-2xl'>
+		<Drawer
+			open={!!props.taskId}
+			setOpen={(open) => !open && props.setTaskId(null)}
+			from='right'
+			title={task?.title || t('Task')}
+			className='max-w-2xl'
+		>
 			{isPending || !task ? (
 				<PageLoader />
 			) : (
@@ -92,7 +98,10 @@ export function TaskDetailDrawer(props: {
 						<TaskStatusChip status={task.status} />
 						<TaskPriorityChip priority={task.priority} />
 						{task.project_id ? (
-							<Link href={`/app/${props.workspaceId}/projects/${task.project_id}`} className='rounded-md bg-pageBg px-2 py-0.5 text-xs hover:text-primary'>
+							<Link
+								href={`/app/${props.workspaceId}/projects/${task.project_id}`}
+								className='rounded-md bg-pageBg px-2 py-0.5 text-xs hover:text-primary'
+							>
 								{project?.data?.name || t('Project')}
 							</Link>
 						) : null}
@@ -172,7 +181,12 @@ export function TaskDetailDrawer(props: {
 							))}
 						</div>
 						<form className='mt-2 flex items-center gap-2' onSubmit={submitChecklistItem}>
-							<Input name='checklist_item' value={checklistText} onChange={(e) => setChecklistText(e.target.value)} placeholder={t('Add checklist item')} />
+							<Input
+								name='checklist_item'
+								value={checklistText}
+								onChange={(e) => setChecklistText(e.target.value)}
+								placeholder={t('Add checklist item')}
+							/>
 							<Button type='submit' size='small' variant='simple'>
 								{t('Add')}
 							</Button>
@@ -227,7 +241,13 @@ export function TaskDetailDrawer(props: {
 							))}
 						</div>
 						<form className='mt-2 flex flex-col gap-2' onSubmit={submitComment}>
-							<TextAreaInput name='comment' rows={2} value={comment} onChange={(e) => setComment(e.target.value)} placeholder={t('Write a comment')} />
+							<TextAreaInput
+								name='comment'
+								rows={2}
+								value={comment}
+								onChange={(e) => setComment(e.target.value)}
+								placeholder={t('Write a comment')}
+							/>
 							<Button type='submit' size='small' variant='simple' className='self-end'>
 								{t('Add comment')}
 							</Button>

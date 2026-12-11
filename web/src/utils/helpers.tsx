@@ -46,7 +46,7 @@ export function safeJsonParse(content: string, defaultReturn: any, validations?:
 		const res = JSON.parse(content);
 		if (validations && !validations(res)) throw new Error('Validations failed');
 		return res;
-	} catch (err: any) {
+	} catch {
 		return defaultReturn;
 	}
 }
@@ -57,7 +57,7 @@ export function safeParseNumber(num: string | undefined, defaultReturn: number) 
 		const res = parseInt(num, 10);
 		if (isNaN(res)) throw new Error('NaN');
 		return res;
-	} catch (err) {
+	} catch {
 		return defaultReturn;
 	}
 }
@@ -100,7 +100,7 @@ export function sessionTokenExpired(sessionCookie: string) {
 		const tokenTime = tokenTimeToDate(payload.exp);
 		const currentTime = new Date();
 		return currentTime > tokenTime;
-	} catch (err) {
+	} catch {
 		return true;
 	}
 }

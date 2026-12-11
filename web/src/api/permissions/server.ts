@@ -19,7 +19,8 @@ export function prefetchRoleById(queryClient: QueryClient, workspaceId: string, 
 	if (!sessionCookie) return;
 	return queryClient.prefetchQuery({
 		queryKey: [queryKeys.roles, roleId],
-		queryFn: () => serverApiClient<ApiResponse<Role>>(`/${workspaceId}/permissions/roles/one/${roleId}`, { headers: { Authorization: sessionCookie } }),
+		queryFn: () =>
+			serverApiClient<ApiResponse<Role>>(`/${workspaceId}/permissions/roles/one/${roleId}`, { headers: { Authorization: sessionCookie } }),
 	});
 }
 

@@ -119,7 +119,9 @@ export function SingleSelectInput(props: SingleSelectInputProps) {
 									<ListboxOption
 										key={option.value}
 										value={option}
-										className={({ focus }) => cn('relative cursor-default select-none py-1 pl-3 pr-9', focus ? 'bg-primary text-white' : 'text-gray-900')}
+										className={({ focus }) =>
+											cn('relative cursor-default select-none py-1 pl-3 pr-9', focus ? 'bg-primary text-white' : 'text-gray-900')
+										}
 									>
 										{({ selected, focus }) => (
 											<Fragment>

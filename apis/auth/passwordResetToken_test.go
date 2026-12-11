@@ -18,11 +18,15 @@ import (
 
 func setPasswordResetTestEnv() {
 	isProduction := false
-	utils.Env = utils.Environment{
-		SessionSecret: "0123456789abcdef0123456789abcdef",
-		FrontendUrl:   "http://localhost:3000",
-		IsProduction:  &isProduction,
+	// keep values the handler harness already set: overwriting the session
+	// secret would invalidate every token minted before this helper ran
+	if utils.Env.SessionSecret == "" {
+		utils.Env.SessionSecret = "0123456789abcdef0123456789abcdef"
 	}
+	if utils.Env.FrontendUrl == "" {
+		utils.Env.FrontendUrl = "http://localhost:3000"
+	}
+	utils.Env.IsProduction = &isProduction
 }
 
 func testPasswordResetUser(passwordHash string) repository.User {

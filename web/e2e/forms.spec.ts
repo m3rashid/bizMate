@@ -197,7 +197,10 @@ test.describe('form responses and analytics', () => {
 			await expect(page.getByText('Notification settings')).toBeVisible();
 
 			// the notification deep-links to the response that caused it
-			await page.getByRole('link', { name: `New response to E2E Fill ${suffix}` }).first().click();
+			await page
+				.getByRole('link', { name: `New response to E2E Fill ${suffix}` })
+				.first()
+				.click();
 			await expect(page).toHaveURL(new RegExp(`/forms/${formId}/responses\\?response=`));
 			const deepLinked = page.getByRole('dialog');
 			await expect(deepLinked.getByRole('heading', { name: 'Response details' })).toBeVisible();
@@ -298,10 +301,11 @@ test.describe('rich field types', () => {
 			// zero is a valid required number, and an untouched optional number is omitted
 			await page.getByLabel('Guests').fill('0');
 			// the radio itself is visually hidden: click its wrapping label
-			await page.locator('label').filter({ has: page.getByRole('radio', { name: '4' }) }).click();
 			await page
-				.getByLabel('Resume')
-				.setInputFiles({ name: 'resume.txt', mimeType: 'text/plain', buffer: Buffer.from('hello from e2e') });
+				.locator('label')
+				.filter({ has: page.getByRole('radio', { name: '4' }) })
+				.click();
+			await page.getByLabel('Resume').setInputFiles({ name: 'resume.txt', mimeType: 'text/plain', buffer: Buffer.from('hello from e2e') });
 
 			// every active control must be valid before the click can submit
 			expect(
@@ -357,7 +361,11 @@ test.describe('conditional logic and pages', () => {
 				},
 				{ id: 'e2e-personal', name: 'input', props: { name: 'personalNote', label: 'Personal note' } },
 				{ id: 'e2e-p2', name: 'pageBreak', props: {} },
-				{ id: 'e2e-company', name: 'input', props: { name: 'company', label: 'Company', required: true, showIfField: 'kind', showIfValue: 'business' } },
+				{
+					id: 'e2e-company',
+					name: 'input',
+					props: { name: 'company', label: 'Company', required: true, showIfField: 'kind', showIfValue: 'business' },
+				},
 				{ id: 'e2e-reason', name: 'input', props: { name: 'reason', label: 'Reason', requiredIfField: 'kind', requiredIfValue: 'business' } },
 				{
 					id: 'e2e-source',
@@ -601,7 +609,7 @@ test.describe('validation and abuse control', () => {
 
 			expect((await submit({ email: 'once@example.com' })).status()).toBe(201);
 			expect((await submit({ email: 'once@example.com' })).status()).toBe(409);
-			expect((await submit({})) .status()).toBe(400);
+			expect((await submit({})).status()).toBe(400);
 		} finally {
 			await deleteForm(owner, fixtures.workspace.id, formId);
 		}

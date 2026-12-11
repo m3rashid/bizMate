@@ -60,9 +60,7 @@ export function ProjectCard(props: Project & { workspaceId: string; onEdit: () =
 				</div>
 			</div>
 
-			{props.target_date ? (
-				<div className='mt-2 text-xs text-disabled'>{`${t('Target date')}: ${formatDateTime(props.target_date)}`}</div>
-			) : null}
+			{props.target_date ? <div className='mt-2 text-xs text-disabled'>{`${t('Target date')}: ${formatDateTime(props.target_date)}`}</div> : null}
 		</div>
 	);
 }

@@ -17,6 +17,7 @@ services:
     environment:
       POSTGRES_URI: postgres://genos:genos@postgresdb:5432/bizmatedb
       MONGO_URI: mongodb://genos:genos@mongodb:27017/bizmatedb?ssl=false&authSource=admin
+      AWS_ENDPOINT_URL_SES: http://localstack:4566
     volumes:
       - .:/app
     ports:
@@ -27,6 +28,8 @@ services:
         condition: service_healthy
       mongodb:
         condition: service_healthy
+      localstack:
+        condition: service_started
 
   postgresdb:
     image: pgvector/pgvector:pg18
@@ -61,6 +64,17 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+
+  # SES mail catcher for local mail: sent mail is listed at http://localhost:4566/_aws/ses
+  localstack:
+    image: localstack/localstack:4
+    environment:
+      SERVICES: ses
+      AWS_DEFAULT_REGION: us-east-1
+    ports:
+      - 4566:4566
+    volumes:
+      - ./infra/test/localstack-init.sh:/etc/localstack/init/ready.d/init.sh:ro
 
 volumes:
   pgdata:

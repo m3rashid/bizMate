@@ -80,6 +80,8 @@ test.describe('workflows', () => {
 			const card = page.getByText(name, { exact: true }).locator('../..');
 			await card.getByRole('button', { name: 'Run now' }).click();
 			await expect(page.getByText('Workflow run started')).toBeVisible();
+			// the card counters refresh from the run mutation, without a manual reload
+			await expect(card.getByText('Runs: 1')).toBeVisible({ timeout: 30_000 });
 			await page.getByRole('button', { name: 'View run' }).click();
 
 			const drawer = page.getByRole('dialog');
@@ -201,4 +203,217 @@ test.describe('workflows', () => {
 			for (const id of created) await deleteWorkflow(api, fixtures.workspace.id, id);
 		}
 	});
+
+	test('@core explains an unmatched test run and blocks an empty condition', async ({ pageAs, fixtures }) => {
+		const page = await pageAs('owner');
+		await openWorkflows(page, fixtures.workspace.id);
+		await page.getByRole('button', { name: 'New workflow' }).first().click();
+		const dialog = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: 'New workflow' }) });
+		await waitForSettled(dialog.getByRole('heading', { name: 'New workflow' }));
+		await dialog.getByLabel(/^Name/).fill('E2E condition test');
+
+		// an empty condition field is a builder error, not a server toast
+		await dialog.getByRole('button', { name: 'Add condition group' }).click();
+		await expect(dialog.getByText('Field is required')).toBeVisible();
+		await expect(dialog.getByRole('button', { name: 'Create', exact: true })).toBeDisabled();
+
+		await dialog.locator('input[name="field-0-0"]').fill('event');
+		await dialog.locator('input[name="value-0-0"]').fill('nope');
+		await dialog.getByRole('button', { name: 'Add action' }).click();
+
+		// a failing condition is explained with its field, operator, expected and actual value
+		await dialog.getByRole('button', { name: 'Run test' }).click();
+		await expect(dialog.getByText('Conditions did not match')).toBeVisible();
+		await expect(dialog.getByText('event equals "nope" → "created"')).toBeVisible();
+
+		await dialog.locator('input[name="value-0-0"]').fill('created');
+		await dialog.getByRole('button', { name: 'Run test' }).click();
+		await expect(dialog.getByText('Conditions matched')).toBeVisible();
+		// the result names the action in human form; the raw config stays behind a disclosure
+		await expect(dialog.getByText('1. Send a notification')).toBeVisible();
+		await expect(dialog.getByText('Raw config')).toBeVisible();
+		await expect(dialog.locator('details pre')).toBeHidden();
+
+		await dialog.getByRole('button', { name: 'Cancel' }).click();
+		await page.getByRole('dialog').filter({ hasText: 'Discard this workflow?' }).getByRole('button', { name: 'Discard', exact: true }).click();
+	});
+
+	test('@core branch conditions suggest the trigger fields', async ({ pageAs, fixtures }) => {
+		const page = await pageAs('owner');
+		await openWorkflows(page, fixtures.workspace.id);
+		await page.getByRole('button', { name: 'New workflow' }).first().click();
+		const dialog = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: 'New workflow' }) });
+		await waitForSettled(dialog.getByRole('heading', { name: 'New workflow' }));
+		await dialog.getByLabel(/^Name/).fill('E2E branch suggestions');
+		// the suggestions come from the trigger payload fields: use a form trigger
+		await dialog.locator('#trigger').click();
+		await page.getByRole('option', { name: 'Form response', exact: true }).click();
+
+		await dialog.getByRole('button', { name: 'Add action' }).click();
+		await dialog.locator('#action-type-0').click();
+		await page.getByRole('option', { name: 'Branch on a condition', exact: true }).click();
+
+		// the branch starts with no condition rows: add a group inside it (the last
+		// "Add condition group" belongs to the nested editor)
+		await dialog.getByRole('button', { name: 'Add condition group' }).last().click();
+
+		// the condition editor nested in the branch gets the same datalist as the top level
+		const field = dialog.locator('input[name="field-0-0"]');
+		await expect(field).toBeVisible();
+		expect(await field.getAttribute('list')).toBeTruthy();
+		const suggestions = await dialog.locator('datalist option').evaluateAll((options) => options.map((option) => option.getAttribute('value')));
+		expect(suggestions).toEqual(expect.arrayContaining(['response', 'form_id', 'event']));
+
+		await dialog.getByRole('button', { name: 'Cancel' }).click();
+		await page.getByRole('dialog').filter({ hasText: 'Discard this workflow?' }).getByRole('button', { name: 'Discard', exact: true }).click();
+	});
+
+	test('@core a failed run shows on the card and is retryable from history', async ({ pageAs, fixtures, apiAs }, testInfo) => {
+		const suffix = uniqueSuffix(testInfo);
+		const name = `E2E failing ${suffix}`;
+		const api = await apiAs('owner');
+		let id: string | undefined;
+		try {
+			id = await createWorkflow(api, fixtures.workspace.id, {
+				...workflowBody(name),
+				enabled: true,
+				// nothing listens there: the webhook action fails and the run records it
+				actions: [{ type: 'webhook', config: { url: 'http://127.0.0.1:9/unreachable' } }],
+			});
+			const run = await api.post(`/api/${fixtures.workspace.id}/workflows/${id}/run`);
+			expect(run.ok()).toBeTruthy();
+
+			await expect
+				.poll(
+					async () => {
+						const runs = await (await api.get(`/api/${fixtures.workspace.id}/workflows/runs/all?workflow_id=${id}&limit=5`)).json();
+						return (runs.data.docs as Array<{ status: string }>)[0]?.status;
+					},
+					{ timeout: 60_000 }
+				)
+				.toBe('failed');
+
+			const page = await pageAs('owner');
+			await openWorkflows(page, fixtures.workspace.id);
+			const card = page.getByText(name, { exact: true }).locator('../..');
+			// the failure is visible without opening the drawer: status, count and error
+			await expect(card.getByText('Last run: Failed')).toBeVisible();
+			await expect(card.getByText('Runs: 1')).toBeVisible();
+			await expect(card.locator('div.text-danger[title]')).toBeVisible();
+
+			await card.getByRole('button', { name: 'History' }).click();
+			const drawer = page.getByRole('dialog');
+			await expect(drawer.getByRole('heading', { name: 'Run history' })).toBeVisible();
+			await drawer
+				.getByRole('button', { name: /Failed/ })
+				.first()
+				.click();
+			await expect(drawer.getByText('Trigger data')).toBeVisible();
+
+			// retrying a failed run warns before repeating its side effects
+			await drawer.getByRole('button', { name: 'Retry run' }).click();
+			await expect(drawer.getByText('Retrying runs the actions again and can repeat their side effects.')).toBeVisible();
+			await drawer.getByRole('button', { name: 'Cancel' }).click();
+		} finally {
+			await deleteWorkflow(api, fixtures.workspace.id, id);
+		}
+	});
+
+	test('@core filters the global run history by workflow', async ({ pageAs, fixtures, apiAs }, testInfo) => {
+		const suffix = uniqueSuffix(testInfo);
+		const ran = `E2E history ran ${suffix}`;
+		const idle = `E2E history idle ${suffix}`;
+		const api = await apiAs('owner');
+		const ids: string[] = [];
+		try {
+			ids.push(await createWorkflow(api, fixtures.workspace.id, workflowBody(ran)));
+			ids.push(await createWorkflow(api, fixtures.workspace.id, workflowBody(idle)));
+			const run = await api.post(`/api/${fixtures.workspace.id}/workflows/${ids[0]}/run`);
+			expect(run.ok()).toBeTruthy();
+
+			const page = await pageAs('owner');
+			await openWorkflows(page, fixtures.workspace.id);
+			await page.getByRole('button', { name: 'Run history' }).click();
+			const drawer = page.getByRole('dialog');
+			await expect(drawer.getByRole('heading', { name: 'Run history' })).toBeVisible();
+
+			await drawer.locator('#workflow').click();
+			await page.getByRole('option', { name: idle, exact: true }).click();
+			await expect(drawer.getByText('No runs yet.')).toBeVisible();
+
+			await drawer.locator('#workflow').click();
+			await page.getByRole('option', { name: ran, exact: true }).click();
+			await expect(drawer.getByText('No runs yet.')).toHaveCount(0);
+			await expect(drawer.getByText('Manual', { exact: true }).first()).toBeVisible();
+		} finally {
+			for (const id of ids) await deleteWorkflow(api, fixtures.workspace.id, id);
+		}
+	});
+
+	test('@core cards show the trigger config and a singular action count', async ({ pageAs, fixtures, apiAs }, testInfo) => {
+		const suffix = uniqueSuffix(testInfo);
+		const name = `E2E card ${suffix}`;
+		const api = await apiAs('owner');
+		let id: string | undefined;
+		try {
+			id = await createWorkflow(api, fixtures.workspace.id, {
+				...workflowBody(name),
+				trigger_type: 'form_response',
+				trigger_config: { form_id: fixtures.sampleFormId, event: 'created' },
+			});
+			const page = await pageAs('owner');
+			await openWorkflows(page, fixtures.workspace.id);
+			const card = page.getByText(name, { exact: true }).locator('../..');
+			// the card names the form and the activity, not only the trigger type
+			await expect(card.getByText(/^Form response · .+ · Created · 1 action$/)).toBeVisible();
+			await expect(card.getByText(/1 actions/)).toHaveCount(0);
+		} finally {
+			await deleteWorkflow(api, fixtures.workspace.id, id);
+		}
+	});
+
+	test('@core an empty workspace offers create and templates', async ({ pageAs, apiAs, fixtures }, testInfo) => {
+		const suffix = uniqueSuffix(testInfo);
+		const owner = await apiAs('owner');
+		const created = await owner.post('/api/auth/workspaces/create', { data: { name: `E2E Empty ${suffix}`, color: '#123456', description: '' } });
+		expect(created.ok()).toBeTruthy();
+		const workspaceId = (await created.json()).data.id as string;
+
+		try {
+			const page = await pageAs('owner');
+			await page.goto(`/app/${workspaceId}/workflows`);
+			await expect(page.getByRole('heading', { name: 'No workflows yet' })).toBeVisible();
+			await expect(page.getByText('Create one from scratch or start from a ready-made template.')).toBeVisible();
+			await expect(page.getByRole('button', { name: 'New workflow' }).first()).toBeVisible();
+			await page.getByRole('button', { name: 'Browse templates' }).click();
+			await expect(page.getByRole('heading', { name: 'Workflow templates' })).toBeVisible();
+		} finally {
+			await owner.post(`/api/auth/${workspaceId}/workspace/delete`, { data: { password: fixtures.password } });
+		}
+	});
+
+	test('@core the template gallery shows an error with retry, then an empty state', async ({ pageAs, fixtures }) => {
+		const page = await pageAs('owner');
+		// the gallery is mounted (and fetches) with the page, so intercept before navigating
+		await page.route('**/workflows/templates/all*', (route) =>
+			route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ success: false, message: 'boom' }) })
+		);
+		await openWorkflows(page, fixtures.workspace.id);
+		await page.getByRole('button', { name: 'Templates' }).first().click();
+		const gallery = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: 'Workflow templates' }) });
+		await expect(gallery.getByText('Could not load the templates.')).toBeVisible();
+
+		await page.unroute('**/workflows/templates/all*');
+		await page.route('**/workflows/templates/all*', (route) =>
+			route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ success: true, data: [] }) })
+		);
+		await gallery.getByRole('button', { name: 'Try again' }).click();
+		await expect(gallery.getByText('No templates available yet.')).toBeVisible();
+	});
 });
+
+async function createWorkflow(api: APIRequestContext, workspaceId: string, body: Record<string, unknown>) {
+	const response = await api.post(`/api/${workspaceId}/workflows/create`, { data: body });
+	expect(response.ok()).toBeTruthy();
+	return (await response.json()).data.id as string;
+}

@@ -173,6 +173,40 @@ func TestTenantIsolation(t *testing.T) {
 		}
 	})
 
+	t.Run("device list only shows recent, unrevoked sessions", func(t *testing.T) {
+		freshID, staleID, revokedID := mustUuidV7(t), mustUuidV7(t), mustUuidV7(t)
+		for _, id := range []uuid.UUID{freshID, staleID, revokedID} {
+			if err := queries.CreateUserSession(ctx, CreateUserSessionParams{ID: id, UserID: userA, UserAgent: "test", Ip: "127.0.0.1"}); err != nil {
+				t.Fatalf("create session: %v", err)
+			}
+		}
+		// older than the 24h JWT lifetime: still usable by nobody, so not a device
+		if _, err := pool.Exec(ctx, `update user_sessions set last_seen_at = CURRENT_TIMESTAMP - interval '25 hours' where id = $1`, staleID); err != nil {
+			t.Fatalf("age session: %v", err)
+		}
+		if _, err := pool.Exec(ctx, `update user_sessions set revoked = true where id = $1`, revokedID); err != nil {
+			t.Fatalf("revoke session: %v", err)
+		}
+
+		sessions, err := queries.ListUserSessions(ctx, userA)
+		if err != nil {
+			t.Fatalf("list sessions: %v", err)
+		}
+		listed := map[uuid.UUID]bool{}
+		for _, session := range sessions {
+			listed[session.ID] = true
+		}
+		if !listed[freshID] {
+			t.Fatal("an active session must be listed")
+		}
+		if listed[staleID] {
+			t.Fatal("a session past the JWT lifetime must not be listed")
+		}
+		if listed[revokedID] {
+			t.Fatal("a revoked session must not be listed")
+		}
+	})
+
 	t.Run("role assignments are workspace-scoped", func(t *testing.T) {
 		roleAID, roleBID := mustUuidV7(t), mustUuidV7(t)
 		roleDescription := "tenancy role"

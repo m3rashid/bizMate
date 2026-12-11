@@ -1,6 +1,6 @@
 'use client';
 
-import { getCookieLanguage, isSupportedLanguage, languageCookie, SupportedLanguage } from '@/translations';
+import { getCookieLanguage, getLocaleDirection, isSupportedLanguage, languageCookie, SupportedLanguage } from '@/translations';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -17,7 +17,7 @@ export function LanguageSwitcher() {
 		const savedLanguage = getCookieLanguage(document.cookie) ?? i18n.resolvedLanguage ?? i18n.language;
 		syncLanguage(savedLanguage);
 		document.documentElement.lang = savedLanguage;
-		document.documentElement.dir = 'ltr';
+		document.documentElement.dir = getLocaleDirection(savedLanguage);
 		i18n.changeLanguage(savedLanguage);
 		i18n.on('languageChanged', syncLanguage);
 		return () => {
@@ -39,6 +39,7 @@ export function LanguageSwitcher() {
 		>
 			<option value='en'>English</option>
 			<option value='hi'>हिन्दी</option>
+			<option value='ur'>اردو</option>
 		</select>
 	);
 }

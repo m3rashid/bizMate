@@ -14,15 +14,16 @@ import (
 const (
 	English = "en"
 	Hindi   = "hi"
+	Urdu    = "ur"
 )
 
 var (
-	supportedLanguages    = []language.Tag{language.English, language.Hindi}
-	supportedLanguagesStr = []string{English, Hindi}
+	supportedLanguages    = []language.Tag{language.English, language.Hindi, language.Urdu}
+	supportedLanguagesStr = []string{English, Hindi, Urdu}
 	languageMatcher       = language.NewMatcher(supportedLanguages)
 )
 
-//go:embed en.json hi.json
+//go:embed en.json hi.json ur.json
 var bundleFiles embed.FS
 
 var (

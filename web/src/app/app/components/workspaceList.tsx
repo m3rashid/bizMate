@@ -23,5 +23,11 @@ export function WorkspaceList() {
 		return null;
 	}
 
-	return <>{data?.data.map((workspace) => <WorkspaceCard key={workspace.id} {...workspace} />)}</>;
+	return (
+		<>
+			{data?.data.map((workspace) => (
+				<WorkspaceCard key={workspace.id} {...workspace} />
+			))}
+		</>
+	);
 }

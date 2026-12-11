@@ -1,8 +1,9 @@
-# e2e-seed
+# seed
 
 Deterministic dataset for the production-mode E2E stack in
-`docker-compose.test.yml`. It applies the goose migrations, bulk-loads
-Postgres and Mongo, and writes `fixtures.json` for Playwright.
+`docker-compose.test.yml` and for local development (`make seed`). It applies
+the goose migrations, bulk-loads Postgres and Mongo, and writes
+`fixtures.json` for Playwright.
 
 ## Scale
 
@@ -97,8 +98,9 @@ For a bigger dataset:
 E2E_SEED_SCALE=500 docker compose -f docker-compose.test.yml up --build --exit-code-from playwright
 ```
 
-Against local dev services (`docker compose up -d postgresdb mongodb`):
+Against local dev services (`docker compose up -d`), `make seed` runs it with
+dev-sized defaults, or run it directly:
 
 ```sh
-go run ./infra/test/e2e-seed
+go run ./infra/seed
 ```

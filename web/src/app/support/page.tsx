@@ -11,8 +11,12 @@ export default function SupportPage() {
 	return (
 		<PageContainer bodyClassName='flex flex-col'>
 			<div className='mx-auto w-full max-w-3xl flex-1 px-6 py-16 sm:py-24 lg:px-8'>
-				<p className='text-base font-semibold text-primary'><TranslatedText text='Support' /></p>
-				<h1 className='mt-4 text-3xl font-bold tracking-tight text-gray-900 sm:text-5xl'><TranslatedText text='How can we help?' /></h1>
+				<p className='text-base font-semibold text-primary'>
+					<TranslatedText text='Support' />
+				</p>
+				<h1 className='mt-4 text-3xl font-bold tracking-tight text-gray-900 sm:text-5xl'>
+					<TranslatedText text='How can we help?' />
+				</h1>
 				<p className='mt-6 text-lg leading-8 text-gray-600'>
 					<TranslatedText text='We can help with account access, workspace and permission issues, forms and responses, and anything that looks broken.' />
 				</p>

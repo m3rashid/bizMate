@@ -28,7 +28,8 @@ export function activityQueryString(filters: ActivityFilters, pagination?: { pag
 export function useGetWorkspaceActivityQuery(workspaceId: string, page: number, limit: number, filters: ActivityFilters = {}) {
 	return useQuery({
 		queryKey: [queryKeys.workspaceActivity, workspaceId, page, limit, filters],
-		queryFn: () => apiClient<ApiResponse<PaginationResponse<Activity>>>(`/${workspaceId}/activity/all?${activityQueryString(filters, { page, limit })}`),
+		queryFn: () =>
+			apiClient<ApiResponse<PaginationResponse<Activity>>>(`/${workspaceId}/activity/all?${activityQueryString(filters, { page, limit })}`),
 		staleTime: 0,
 		refetchOnMount: 'always',
 		refetchOnWindowFocus: true,

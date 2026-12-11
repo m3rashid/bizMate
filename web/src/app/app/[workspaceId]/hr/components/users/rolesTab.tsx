@@ -67,9 +67,7 @@ export function UserRoles(props: { userId: string; workspaceId: string }) {
 
 	return (
 		<div className='px-2 pb-2 sm:px-4 sm:pb-4'>
-			{(userRoles.data || []).length === 0 ? (
-				<p className='px-2 pt-2 text-sm text-gray-500'>{t('No role assigned. Assign a role below.')}</p>
-			) : null}
+			{(userRoles.data || []).length === 0 ? <p className='px-2 pt-2 text-sm text-gray-500'>{t('No role assigned. Assign a role below.')}</p> : null}
 
 			{acceptedRoles.map((role) => (
 				<div key={role.id} className='flex items-center justify-between px-2 py-2'>

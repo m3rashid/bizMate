@@ -33,7 +33,7 @@ export function VerifyEmailForm(props: { token?: string }) {
 					method: 'POST',
 					credentials: 'include',
 					body: JSON.stringify({ token: props.token }),
-					headers: { 'Content-Type': 'application/json', 'Accept-Language': getCookieLanguage(document.cookie) ?? 'en' }
+					headers: { 'Content-Type': 'application/json', 'Accept-Language': getCookieLanguage(document.cookie) ?? 'en' },
 				});
 				const data = await res.json();
 				setState(data?.success ? 'verified' : 'invalid');
@@ -53,7 +53,7 @@ export function VerifyEmailForm(props: { token?: string }) {
 				method: 'POST',
 				credentials: 'include',
 				body: JSON.stringify(formData),
-				headers: { 'Content-Type': 'application/json', 'Accept-Language': getCookieLanguage(document.cookie) ?? 'en' }
+				headers: { 'Content-Type': 'application/json', 'Accept-Language': getCookieLanguage(document.cookie) ?? 'en' },
 			});
 		} catch {
 			// deliberately ignored: the response must not reveal whether the account exists
@@ -76,9 +76,7 @@ export function VerifyEmailForm(props: { token?: string }) {
 					</div>
 				) : null}
 
-				{state === 'verified' ? (
-					<p className='text-sm text-gray-700'>{t('Your email address has been verified. You can now log in.')}</p>
-				) : null}
+				{state === 'verified' ? <p className='text-sm text-gray-700'>{t('Your email address has been verified. You can now log in.')}</p> : null}
 
 				{state === 'invalid' ? (
 					<div className='flex flex-col gap-3'>
@@ -88,12 +86,7 @@ export function VerifyEmailForm(props: { token?: string }) {
 						) : (
 							<form className='flex w-full flex-col gap-4' onSubmit={onResend}>
 								<Input name='email' type='email' label={t('Email')} placeholder={t('rashid@bizmate.com')} required />
-								<Button
-									type='submit'
-									className='mt-2'
-									{...(loading ? { RightIcon: <PingLoader /> } : {})}
-									label={t('Resend verification email')}
-								/>
+								<Button type='submit' className='mt-2' {...(loading ? { RightIcon: <PingLoader /> } : {})} label={t('Resend verification email')} />
 							</form>
 						)}
 					</div>

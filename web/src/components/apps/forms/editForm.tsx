@@ -72,14 +72,7 @@ function AddEditForm(props: AddEditFormProps) {
 			['thank_you_message', props.form?.thank_you_message || '', t('Thank-you message'), 'textareaInput'],
 			['redirect_url', props.form?.redirect_url || '', t('Redirect after submit URL'), 'input'],
 			['max_responses', props.form?.max_responses || '', t('Maximum responses (0 = unlimited)'), 'input', false, { type: 'number', min: 0 }],
-			[
-				'closes_at',
-				props.form?.closes_at ? toLocalDateTime(props.form.closes_at) : '',
-				t('Closes at'),
-				'input',
-				false,
-				{ type: 'datetime-local' },
-			],
+			['closes_at', props.form?.closes_at ? toLocalDateTime(props.form.closes_at) : '', t('Closes at'), 'input', false, { type: 'datetime-local' }],
 			[
 				'one_response_per_email',
 				props.form?.one_response_per_email ? 'on' : 'off',
@@ -157,15 +150,18 @@ function AddEditForm(props: AddEditFormProps) {
 	}
 
 	return (
-		<Modal
-			open={props.open}
-			setOpen={props.onClose}
-			title={props.form ? t('Edit Form ({{title}})', { title: props.form.title }) : t('New form')}
-		>
+		<Modal open={props.open} setOpen={props.onClose} title={props.form ? t('Edit Form ({{title}})', { title: props.form.title }) : t('New form')}>
 			<form className='h-full' onSubmit={handleAddEditForm}>
 				<FormRenderer formBody={formBody} className='flex h-full max-h-96 flex-grow flex-col gap-4 overflow-y-auto p-4' />
 
-				<ModalFooter className='flex-grow-0 border-t border-borderColor px-3 py-2' left={<Button variant='simple' type='reset'>{t('Reset')}</Button>}>
+				<ModalFooter
+					className='flex-grow-0 border-t border-borderColor px-3 py-2'
+					left={
+						<Button variant='simple' type='reset'>
+							{t('Reset')}
+						</Button>
+					}
+				>
 					<Button type='submit'>{t('Save')}</Button>
 				</ModalFooter>
 			</form>

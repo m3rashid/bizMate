@@ -97,11 +97,29 @@ export function ProjectFormModal(props: {
 		<Modal open={props.open} setOpen={props.setOpen} title={props.project ? t('Edit project') : t('New project')}>
 			<form className='flex h-full max-h-[75vh] flex-col gap-4 overflow-y-auto p-4' onSubmit={handleSubmit}>
 				<Input name='name' label={t('Name')} required value={form.name} onChange={(e) => set('name', e.target.value)} />
-				<TextAreaInput name='description' label={t('Description')} rows={3} value={form.description} onChange={(e) => set('description', e.target.value)} />
+				<TextAreaInput
+					name='description'
+					label={t('Description')}
+					rows={3}
+					value={form.description}
+					onChange={(e) => set('description', e.target.value)}
+				/>
 
 				<div className='grid grid-cols-1 gap-4 sm:grid-cols-2'>
-					<SingleSelectInput label={t('Status')} name='status' value={form.status} options={statusOptions} onChange={(value) => set('status', value)} />
-					<Input name='target_date' type='datetime-local' label={t('Target date')} value={form.targetDate} onChange={(e) => set('targetDate', e.target.value)} />
+					<SingleSelectInput
+						label={t('Status')}
+						name='status'
+						value={form.status}
+						options={statusOptions}
+						onChange={(value) => set('status', value)}
+					/>
+					<Input
+						name='target_date'
+						type='datetime-local'
+						label={t('Target date')}
+						value={form.targetDate}
+						onChange={(e) => set('targetDate', e.target.value)}
+					/>
 				</div>
 
 				<ModalFooter>

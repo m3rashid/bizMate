@@ -34,7 +34,16 @@ type TaskFormState = {
 	labelIds: string[];
 };
 
-const emptyForm: TaskFormState = { title: '', description: '', status: 'todo', priority: '0', dueDate: '', projectId: '', assignees: [], labelIds: [] };
+const emptyForm: TaskFormState = {
+	title: '',
+	description: '',
+	status: 'todo',
+	priority: '0',
+	dueDate: '',
+	projectId: '',
+	assignees: [],
+	labelIds: [],
+};
 
 export function TaskFormModal(props: {
 	open: boolean;
@@ -110,26 +119,41 @@ export function TaskFormModal(props: {
 		<Modal open={props.open} setOpen={props.setOpen} title={props.task ? t('Edit task') : t('New task')}>
 			<form className='flex h-full max-h-[75vh] flex-col gap-4 overflow-y-auto p-4' onSubmit={handleSubmit}>
 				<Input name='title' label={t('Title')} required value={form.title} onChange={(e) => set('title', e.target.value)} />
-				<TextAreaInput name='description' label={t('Description')} rows={3} value={form.description} onChange={(e) => set('description', e.target.value)} />
+				<TextAreaInput
+					name='description'
+					label={t('Description')}
+					rows={3}
+					value={form.description}
+					onChange={(e) => set('description', e.target.value)}
+				/>
 
 				<div className='grid grid-cols-1 gap-4 sm:grid-cols-2'>
-					<SingleSelectInput label={t('Status')} name='status' value={form.status} options={statusOptions} onChange={(value) => set('status', value)} />
-					<SingleSelectInput label={t('Priority')} name='priority' value={form.priority} options={priorityOptions} onChange={(value) => set('priority', value)} />
+					<SingleSelectInput
+						label={t('Status')}
+						name='status'
+						value={form.status}
+						options={statusOptions}
+						onChange={(value) => set('status', value)}
+					/>
+					<SingleSelectInput
+						label={t('Priority')}
+						name='priority'
+						value={form.priority}
+						options={priorityOptions}
+						onChange={(value) => set('priority', value)}
+					/>
 				</div>
 
 				<div className='grid grid-cols-1 gap-4 sm:grid-cols-2'>
-					<Input
-						name='due_date'
-						type='datetime-local'
-						label={t('Due date')}
-						value={form.dueDate}
-						onChange={(e) => set('dueDate', e.target.value)}
-					/>
+					<Input name='due_date' type='datetime-local' label={t('Due date')} value={form.dueDate} onChange={(e) => set('dueDate', e.target.value)} />
 					<SingleSelectInput
 						label={t('Project')}
 						name='project_id'
 						value={form.projectId}
-						options={[{ value: '', label: t('No project') }, ...(projects?.data.docs || []).map((project) => ({ value: project.id, label: project.name }))]}
+						options={[
+							{ value: '', label: t('No project') },
+							...(projects?.data.docs || []).map((project) => ({ value: project.id, label: project.name })),
+						]}
 						onChange={(value) => set('projectId', value)}
 					/>
 				</div>

@@ -1,6 +1,8 @@
 import english from './english.json';
 import hindi from './hindi.json';
+import urdu from './urdu.json';
 import { getLocaleDirection, isSupportedLanguage } from './locale';
+import type { SupportedLanguage } from './locale';
 import i18next, { createInstance } from 'i18next';
 import { initReactI18next } from 'react-i18next';
 
@@ -10,9 +12,10 @@ export type { SupportedLanguage, TextDirection } from './locale';
 export const resources = {
 	en: { translation: english },
 	hi: { translation: hindi },
+	ur: { translation: urdu },
 };
 
-export function createTranslationInstance(language: 'en' | 'hi') {
+export function createTranslationInstance(language: SupportedLanguage) {
 	const instance = createInstance();
 	instance.use(initReactI18next).init({
 		lng: language,

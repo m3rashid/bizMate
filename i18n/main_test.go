@@ -16,9 +16,9 @@ import (
 	"golang.org/x/text/language"
 )
 
-func TestGoTranslationKeysExistInBothBundles(t *testing.T) {
+func TestGoTranslationKeysExistInAllBundles(t *testing.T) {
 	bundles := make(map[string]map[string]string)
-	for _, locale := range []string{"en", "hi"} {
+	for _, locale := range []string{"en", "hi", "ur"} {
 		data, err := os.ReadFile(filepath.Join("..", "i18n", locale+".json"))
 		if err != nil {
 			t.Fatal(err)
@@ -63,7 +63,7 @@ func TestGoTranslationKeysExistInBothBundles(t *testing.T) {
 			if err != nil {
 				t.Fatalf("bad quoted key %q in %s: %v", match[1], path, err)
 			}
-			for _, locale := range []string{"en", "hi"} {
+			for _, locale := range []string{"en", "hi", "ur"} {
 				if _, ok := bundles[locale][key]; !ok {
 					t.Errorf("%s is missing from i18n/%s.json (used in %s)", key, locale, path)
 				}
@@ -82,7 +82,7 @@ func TestAcceptLanguageSelectsStaticResponseLocale(t *testing.T) {
 		FormatBundleFile: "json",
 		RootPath:         "../i18n",
 		DefaultLanguage:  language.English,
-		AcceptLanguages:  []language.Tag{language.English, language.Hindi},
+		AcceptLanguages:  []language.Tag{language.English, language.Hindi, language.Urdu},
 	}))
 	app.Get("/", func(ctx *fiber.Ctx) error {
 		return ctx.SendString(ToLocalString(ctx, "Hello, World!"))
@@ -94,6 +94,7 @@ func TestAcceptLanguageSelectsStaticResponseLocale(t *testing.T) {
 	}{
 		{language: "en", want: "Hello, World!"},
 		{language: "hi", want: "हैलो वर्ल्ड!"},
+		{language: "ur", want: "ہیلو، دنیا!"},
 	} {
 		t.Run(test.language, func(t *testing.T) {
 			req, err := http.NewRequest(http.MethodGet, "/", nil)
@@ -117,13 +118,13 @@ func TestAcceptLanguageSelectsStaticResponseLocale(t *testing.T) {
 	}
 }
 
-func TestValidatedFieldLabelsExistInBothBundles(t *testing.T) {
+func TestValidatedFieldLabelsExistInAllBundles(t *testing.T) {
 	bundles := readBundles(t)
 	fieldPattern := regexp.MustCompile(`(?m)^\s*([A-Z][A-Za-z0-9_]*)[ \t]+[^\n]*validate:"`)
 	err := walkGoFiles(func(path string, source []byte) error {
 		for _, match := range fieldPattern.FindAllSubmatch(source, -1) {
 			field := string(match[1])
-			for _, locale := range []string{"en", "hi"} {
+			for _, locale := range []string{"en", "hi", "ur"} {
 				if _, ok := bundles[locale][field]; !ok {
 					t.Errorf("validated field %q is missing from i18n/%s.json (used in %s)", field, locale, path)
 				}
@@ -155,12 +156,19 @@ func TestNoRawEnglishResponseLiterals(t *testing.T) {
 }
 
 func TestToLocalStringInLang(t *testing.T) {
-	if got := ToLocalStringInLang("hi", "Role created successfully", nil); got != "भूमिका सफलतापूर्वक बनाई गई" {
+	if got := ToLocalStringInLang("hi", "Role created successfully", nil); got != "भूमिका बन गई" {
 		t.Fatalf("hindi message = %q", got)
 	}
 	got := ToLocalStringInLang("hi", "missing required field: {{.Name}}", map[string]interface{}{"Name": "email"})
 	if got != "आवश्यक फ़ील्ड गायब है: email" {
 		t.Fatalf("hindi template = %q", got)
+	}
+	if got := ToLocalStringInLang("ur", "Role created successfully", nil); got != "کردار کامیابی سے بن گیا" {
+		t.Fatalf("urdu message = %q", got)
+	}
+	got = ToLocalStringInLang("ur", "missing required field: {{.Name}}", map[string]interface{}{"Name": "email"})
+	if got != "لازمی فیلڈ موجود نہیں: email" {
+		t.Fatalf("urdu template = %q", got)
 	}
 }
 
@@ -212,7 +220,7 @@ func hasRawMessageArgument(line string) bool {
 func readBundles(t *testing.T) map[string]map[string]string {
 	t.Helper()
 	bundles := make(map[string]map[string]string)
-	for _, locale := range []string{"en", "hi"} {
+	for _, locale := range []string{"en", "hi", "ur"} {
 		data, err := os.ReadFile(filepath.Join("..", "i18n", locale+".json"))
 		if err != nil {
 			t.Fatal(err)
@@ -249,6 +257,8 @@ func TestMatchLangNormalizesRegionalTags(t *testing.T) {
 	for raw, want := range map[string]string{
 		"hi":     Hindi,
 		"hi-IN":  Hindi,
+		"ur":     Urdu,
+		"ur-PK":  Urdu,
 		"en-US":  English,
 		"fr":     English,
 		"":       English,

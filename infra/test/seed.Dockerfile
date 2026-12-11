@@ -3,8 +3,8 @@ WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
-RUN CGO_ENABLED=0 go build -trimpath -o /out/e2e-seed ./infra/test/e2e-seed
+RUN CGO_ENABLED=0 go build -trimpath -o /out/seed ./infra/seed
 
 FROM alpine:3.21
-COPY --from=builder /out/e2e-seed /usr/local/bin/e2e-seed
-ENTRYPOINT ["/usr/local/bin/e2e-seed"]
+COPY --from=builder /out/seed /usr/local/bin/seed
+ENTRYPOINT ["/usr/local/bin/seed"]

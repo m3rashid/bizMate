@@ -1,13 +1,5 @@
 import { FormElementType } from '@/components/apps/forms/renderer/types';
-import {
-	answerMatches,
-	groupIntoPages,
-	isElementRequired,
-	isElementVisible,
-	nextPageIndex,
-	previousPageIndex,
-	validateFormBody,
-} from './logic';
+import { answerMatches, groupIntoPages, isElementRequired, isElementVisible, nextPageIndex, previousPageIndex, validateFormBody } from './logic';
 import { describe, expect, it } from 'vitest';
 
 function element(name: string, props: Record<string, unknown>): FormElementType {

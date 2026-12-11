@@ -286,7 +286,7 @@ export const DatePicker = (props: DatePickerProps) => {
 												role='button'
 												tabIndex={0}
 												onKeyDown={activateOnKey(() => dispatch({ type: 'SELECT_MINUTE', minute }))}
-												onClick={(e) => dispatch({ type: 'SELECT_MINUTE', minute })}
+												onClick={() => dispatch({ type: 'SELECT_MINUTE', minute })}
 												className='cursor-pointer rounded-md px-1 py-0.5 text-center hover:bg-gray-200'
 											>
 												{minute}
@@ -302,7 +302,7 @@ export const DatePicker = (props: DatePickerProps) => {
 													role='button'
 													tabIndex={0}
 													onKeyDown={activateOnKey(() => dispatch({ type: 'SELECT_AM_PM', value }))}
-													onClick={(e) => dispatch({ type: 'SELECT_AM_PM', value })}
+													onClick={() => dispatch({ type: 'SELECT_AM_PM', value })}
 													className='cursor-pointer rounded-md p-1 text-center hover:bg-gray-200'
 												>
 													{value}

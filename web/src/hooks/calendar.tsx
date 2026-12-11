@@ -11,6 +11,7 @@ export type CalendarGlobalState = CalendarParamsReturnType & {
 	endHour: number | null;
 	addEditModalOpen: boolean;
 	editEvent: CalendarEvent | null;
+	readOnly: boolean;
 };
 
 const calendarDefaultState: CalendarGlobalState = {
@@ -19,6 +20,7 @@ const calendarDefaultState: CalendarGlobalState = {
 	endHour: null,
 	editEvent: null,
 	addEditModalOpen: false,
+	readOnly: false,
 	...defaultToday,
 };
 
@@ -29,7 +31,7 @@ type CalendarContextType = {
 
 const CalendarContext = createContext<CalendarContextType | null>(null);
 
-export function CalendarProvider(props: PropsWithChildren<{ initialParams?: CalendarParamsReturnType }>) {
+export function CalendarProvider(props: PropsWithChildren<{ initialParams?: CalendarParamsReturnType & { readOnly?: boolean } }>) {
 	const [calendar, setCalendar] = useState<CalendarGlobalState>({ ...calendarDefaultState, ...props.initialParams });
 
 	// the server cannot know the browser's timezone: re-anchor the date after
@@ -46,7 +48,7 @@ export type UseCalendarProps = {
 	initParams?: CalendarParamsReturnType;
 };
 
-export function useCalendar(props?: UseCalendarProps) {
+export function useCalendar(/* props?: UseCalendarProps */) {
 	const context = useContext(CalendarContext);
 	if (!context) throw new Error('useCalendar must be used within CalendarProvider');
 	const { calendar, setCalendar } = context;
@@ -148,10 +150,13 @@ export function useCalendar(props?: UseCalendarProps) {
 		return date;
 	}
 
-	// eslint-disable-next-line react-hooks/exhaustive-deps
+	// oxlint-disable-next-line react-hooks/exhaustive-deps
 	const nexts: Record<CalendarViewType, () => void> = useMemo(() => ({ month: nextMonth, week: nextWeek, day: nextDay, agenda: nextMonth }), []);
-	// eslint-disable-next-line react-hooks/exhaustive-deps
-	const prevs: Record<CalendarViewType, () => void> = useMemo(() => ({ month: previousMonth, week: previousWeek, day: previousDay, agenda: previousMonth }), []);
+	const prevs: Record<CalendarViewType, () => void> = useMemo(
+		() => ({ month: previousMonth, week: previousWeek, day: previousDay, agenda: previousMonth }),
+		// oxlint-disable-next-line react-hooks/exhaustive-deps
+		[]
+	);
 
 	function handlePrevious(e: MouseEvent<HTMLButtonElement>) {
 		e.preventDefault();

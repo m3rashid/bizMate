@@ -25,7 +25,7 @@ export function ForgotPasswordForm() {
 				method: 'POST',
 				credentials: 'include',
 				body: JSON.stringify(formData),
-				headers: { 'Content-Type': 'application/json', 'Accept-Language': getCookieLanguage(document.cookie) ?? 'en' }
+				headers: { 'Content-Type': 'application/json', 'Accept-Language': getCookieLanguage(document.cookie) ?? 'en' },
 			});
 		} catch {
 			// deliberately ignored: the response must not reveal whether the account exists
