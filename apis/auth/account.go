@@ -594,9 +594,7 @@ func twoFactorLogin(ctx *fiber.Ctx) error {
 	if !user.TwoFactorEnabled {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Two-factor authentication is not enabled"))
 	}
-	// a challenge issued before an email or password change must not finish a
-	// login with the account's new state
-	if user.TokenVersion != tokenVersion || normalizeEmail(user.Email) != normalizeEmail(email) || !user.EmailVerified {
+	if !twoFactorChallengeMatches(user, email, tokenVersion) {
 		return fiber.NewError(fiber.StatusUnauthorized, i18n.ToLocalString(ctx, "Invalid or expired login challenge"))
 	}
 

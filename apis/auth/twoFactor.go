@@ -192,6 +192,13 @@ func generateTwoFactorChallenge(user repository.User) (string, error) {
 	return token.SignedString([]byte(utils.Env.SessionSecret))
 }
 
+// twoFactorChallengeMatches rejects a challenge issued before an email, password
+// or verification change: the account's current state must still be the one the
+// challenge was minted for.
+func twoFactorChallengeMatches(user repository.User, email string, tokenVersion int64) bool {
+	return user.TokenVersion == tokenVersion && normalizeEmail(user.Email) == normalizeEmail(email) && user.EmailVerified
+}
+
 func parseTwoFactorChallenge(token string) (uuid.UUID, string, int64, error) {
 	claims := &twoFactorChallengeClaims{}
 	parsed, err := jwt.ParseWithClaims(token, claims, func(token *jwt.Token) (interface{}, error) {
