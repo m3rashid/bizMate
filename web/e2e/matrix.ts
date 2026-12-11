@@ -108,6 +108,16 @@ export function buildMatrix(fixtures: FixturesData): MatrixRow[] {
 		}
 	}
 
+	// Analytics checks its own object type (MD-76): every default role may read
+	// the analysis of the seeded sample form.
+	for (const role of memberRoles) {
+		rows.push({
+			name: 'can read form analytics',
+			role,
+			api: { method: 'GET', path: `/api/${workspaceId}/forms/analysis/${fixtures.sampleFormId}`, expectStatus: 200 },
+		});
+	}
+
 	// The invite form and the add-role page are hidden from read-only roles.
 	for (const role of ['owner', 'admin']) {
 		rows.push({
