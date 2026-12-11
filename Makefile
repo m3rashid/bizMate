@@ -5,6 +5,8 @@ E2E_COMPOSE := docker compose -f docker-compose.test.yml
 E2E_PORTS := /tmp/bizmate-e2e-ports.yml
 E2E_FIXTURES := /tmp/bizmate-e2e-fixtures.json
 E2E_HOST := bizmate.test
+# Host-run Playwright reads SES mail through the published LocalStack port.
+E2E_MAILBOX_URL ?= http://localhost:4566/_aws/ses
 E2E_ARGS ?=
 # Local-dev seed size (rows are multiplied by this; 1 ≈ 20 users, 5 workspaces)
 SEED_SCALE ?= 1
@@ -47,7 +49,7 @@ e2e:
 
 e2e-stack:
 	@grep -q '$(E2E_HOST)' /etc/hosts || { echo "$(E2E_HOST) is missing from /etc/hosts; add it first: echo '127.0.0.1 $(E2E_HOST)' | sudo tee -a /etc/hosts"; exit 1; }
-	@printf 'services:\n  caddy:\n    ports:\n      - "443:443"\n' > $(E2E_PORTS)
+	@printf 'services:\n  caddy:\n    ports:\n      - "443:443"\n  localstack:\n    ports:\n      - "4566:4566"\n' > $(E2E_PORTS)
 	$(E2E_COMPOSE) -f $(E2E_PORTS) up --build -d postgres mongo localstack seed backend caddy frontend
 	$(E2E_COMPOSE) cp seed:/fixtures/fixtures.json $(E2E_FIXTURES)
 	cd web && pnpm exec playwright install chromium
@@ -55,11 +57,11 @@ e2e-stack:
 # Watch the suite in Playwright UI mode; interactive test runs
 # Narrow it down with: make e2e-ui E2E_ARGS="e2e/smoke.spec.ts"
 e2e-ui: e2e-stack
-	cd web && E2E_FIXTURES_PATH=$(E2E_FIXTURES) pnpm exec playwright test --ui --project=chromium $(E2E_ARGS)
+	cd web && E2E_MAILBOX_URL=$(E2E_MAILBOX_URL) E2E_FIXTURES_PATH=$(E2E_FIXTURES) pnpm exec playwright test --ui --project=chromium $(E2E_ARGS)
 
 # Same as e2e-ui, with visible browser windows and non-interactive test-runs.
 e2e-headed: e2e-stack
-	cd web && E2E_FIXTURES_PATH=$(E2E_FIXTURES) pnpm exec playwright test --headed --project=chromium $(E2E_ARGS)
+	cd web && E2E_MAILBOX_URL=$(E2E_MAILBOX_URL) E2E_FIXTURES_PATH=$(E2E_FIXTURES) pnpm exec playwright test --headed --project=chromium $(E2E_ARGS)
 
 # Tear down the E2E stack.
 e2e-stop:
