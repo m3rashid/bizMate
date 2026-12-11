@@ -38,7 +38,7 @@ export function ForgotPasswordForm() {
 	return (
 		<div className='flex h-full items-center justify-center bg-pageBg'>
 			<div className='relative flex w-full max-w-96 flex-col gap-4 rounded-lg bg-white px-6 pb-12 pt-[90px] shadow-lg'>
-				<BrandLogo className='absolute -top-6 left-6' />
+				<BrandLogo className='absolute -top-6 left-6' viewTransitionName='brandLogoImage' />
 				<h1 className='absolute left-[132px] top-6 text-xl font-semibold'>{t('Forgot password')}</h1>
 
 				{submitted ? (

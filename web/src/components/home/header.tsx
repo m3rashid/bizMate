@@ -19,7 +19,7 @@ export async function Header(props: { workspaceId?: string }) {
 					href={props.workspaceId ? `/app/${props.workspaceId}` : '/'}
 					className='flex cursor-pointer select-none items-center gap-1 hover:text-primary'
 				>
-					<BrandLogo imgClassName='h-7 w-7' />
+					<BrandLogo imgClassName='h-7 w-7' viewTransitionName='brandLogoImage' />
 					<h2 className='m-0 hidden p-0 text-xl font-bold sm:block'>Bizmate</h2>
 				</Link>
 			</div>
