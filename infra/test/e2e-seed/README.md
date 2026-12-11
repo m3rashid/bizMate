@@ -100,5 +100,5 @@ E2E_SEED_SCALE=500 docker compose -f docker-compose.test.yml up --build --exit-c
 Against local dev services (`docker compose up -d postgresdb mongodb`):
 
 ```sh
-go run ./cmd/e2e-seed
+go run ./infra/test/e2e-seed
 ```
