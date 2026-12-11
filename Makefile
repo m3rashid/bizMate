@@ -11,7 +11,7 @@ E2E_ARGS ?=
 # Local-dev seed size (rows are multiplied by this; 1 ≈ 20 users, 5 workspaces)
 SEED_SCALE ?= 1
 
-.PHONY: up down gen new-migration migrate-up migrate-down clean build seed \
+.PHONY: up down status gen new-migration migrate-up migrate-down clean build seed \
 	e2e e2e-stack e2e-ui e2e-headed e2e-stop
 
 up:
@@ -19,6 +19,22 @@ up:
 
 down:
 	docker compose down
+
+# Snapshot of both compose stacks: services, health, resources and volumes.
+status:
+	@printf '\n\033[1mDev stack\033[0m\n'
+	@docker compose ps --all --format 'table {{.Service}}\t{{.Status}}\t{{.Ports}}'
+	@printf '\n\033[1mE2E stack\033[0m\n'
+	@$(E2E_COMPOSE) ps --all --format 'table {{.Service}}\t{{.Status}}\t{{.Ports}}'
+	@printf '\n\033[1mResources\033[0m\n'
+	@ids="$$(docker compose ps -q; $(E2E_COMPOSE) ps -q)"; \
+	if [ -n "$$ids" ]; then \
+		docker stats --no-stream --format 'table {{.Name}}\t{{.CPUPerc}}\t{{.MemUsage}}\t{{.MemPerc}}' $$ids; \
+	else \
+		echo "no running containers (start a stack: make up or make e2e-stack)"; \
+	fi
+	@printf '\n\033[1mVolumes\033[0m\n'
+	@docker volume ls --filter name=bizmate --format 'table {{.Name}}\t{{.Driver}}'
 
 gen:
 	sqlc generate
