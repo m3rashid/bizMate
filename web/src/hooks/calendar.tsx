@@ -11,6 +11,7 @@ export type CalendarGlobalState = CalendarParamsReturnType & {
 	endHour: number | null;
 	addEditModalOpen: boolean;
 	editEvent: CalendarEvent | null;
+	readOnly: boolean;
 };
 
 const calendarDefaultState: CalendarGlobalState = {
@@ -19,6 +20,7 @@ const calendarDefaultState: CalendarGlobalState = {
 	endHour: null,
 	editEvent: null,
 	addEditModalOpen: false,
+	readOnly: false,
 	...defaultToday,
 };
 
@@ -29,7 +31,7 @@ type CalendarContextType = {
 
 const CalendarContext = createContext<CalendarContextType | null>(null);
 
-export function CalendarProvider(props: PropsWithChildren<{ initialParams?: CalendarParamsReturnType }>) {
+export function CalendarProvider(props: PropsWithChildren<{ initialParams?: CalendarParamsReturnType & { readOnly?: boolean } }>) {
 	const [calendar, setCalendar] = useState<CalendarGlobalState>({ ...calendarDefaultState, ...props.initialParams });
 
 	// the server cannot know the browser's timezone: re-anchor the date after
