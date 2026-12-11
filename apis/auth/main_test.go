@@ -2,12 +2,20 @@ package auth
 
 import (
 	"net/http/httptest"
+	"os"
 	"testing"
 
+	"bizMate/infra/test/harness"
 	"bizMate/utils"
 
 	"github.com/gofiber/fiber/v2"
 )
+
+func TestMain(m *testing.M) {
+	os.Exit(harness.Main(m, func(env *harness.Env) {
+		Setup("/api/auth", env.App)
+	}))
+}
 
 func TestLogoutIsPostAndRejectsForeignOrigin(t *testing.T) {
 	prevEnv := utils.Env

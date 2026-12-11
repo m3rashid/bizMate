@@ -18,6 +18,13 @@ import (
 	"go.mongodb.org/mongo-driver/mongo"
 )
 
+// getFormForResponseRecheck is a var so tests can simulate a database error
+// exactly at the post-save re-check.
+var getFormForResponseRecheck = func(ctx context.Context, queries *repository.Queries, form repository.Form) error {
+	_, err := queries.GetFormById(ctx, repository.GetFormByIdParams{ID: form.ID, WorkspaceID: form.WorkspaceID})
+	return err
+}
+
 func submitFormResponse(ctx *fiber.Ctx) error {
 	formId := ctx.Params("formId")
 	formUid, err := utils.StringToUuid(formId)
@@ -271,10 +278,7 @@ func submitFormResponse(ctx *fiber.Ctx) error {
 	// that lands after it. Re-check the form and remove the response if it is
 	// gone; when it is gone every remaining response of that form is condemned,
 	// so re-running the idempotent purge is the cleanup.
-	if _, err := queries.GetFormById(ctx.Context(), repository.GetFormByIdParams{
-		ID:          form.ID,
-		WorkspaceID: form.WorkspaceID,
-	}); err != nil {
+	if err := getFormForResponseRecheck(ctx.Context(), queries, form); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			if cleanupErr := repository.DeleteFormResponsesByFormId(ctx.Context(), mongoDb, repository.GetAllFormResponsesParams{
 				FormID:      form.ID,
