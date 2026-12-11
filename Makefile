@@ -12,7 +12,7 @@ E2E_ARGS ?=
 SEED_SCALE ?= 1
 
 .PHONY: up down start status gen new-migration migrate-up migrate-down clean build seed \
-	stack-up e2e e2e-stack e2e-ui e2e-headed e2e-stop
+	e2e e2e-stack e2e-ui e2e-headed e2e-stop
 
 up:
 	docker compose up -d --wait
@@ -67,14 +67,12 @@ e2e:
 start: up migrate-up
 	cd web && pnpm dev
 
-# Bring up the full app stack (no Playwright) and publish Caddy/LocalStack.
-stack-up:
+# Full app stack in Docker (no Playwright), with Caddy/LocalStack published.
+e2e-stack:
 	@grep -q '$(E2E_HOST)' /etc/hosts || { echo "$(E2E_HOST) is missing from /etc/hosts; add it first: echo '127.0.0.1 $(E2E_HOST)' | sudo tee -a /etc/hosts"; exit 1; }
 	@printf 'services:\n  caddy:\n    ports:\n      - "443:443"\n  localstack:\n    ports:\n      - "4566:4566"\n' > $(E2E_PORTS)
 	$(E2E_COMPOSE) -f $(E2E_PORTS) up --build -d postgres mongo localstack seed backend caddy frontend
 	$(E2E_COMPOSE) cp seed:/fixtures/fixtures.json $(E2E_FIXTURES)
-
-e2e-stack: stack-up
 	cd web && pnpm exec playwright install chromium
 
 # Watch the suite in Playwright UI mode; interactive test runs
