@@ -25,7 +25,7 @@ export default async function ChooseWorkspace(props: NextjsPageProps<{}, { invit
 
 	return (
 		<HydrationBoundary state={dehydrate(queryClient)}>
-			<PageContainer>
+			<PageContainer hideGotoApp>
 				<h1 className='mb-8 text-2xl font-bold'>
 					<TranslatedText text='Choose Workspace' />
 				</h1>

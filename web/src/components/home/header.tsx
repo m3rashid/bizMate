@@ -8,7 +8,7 @@ import { PopoverMenu } from '@/components/lib/popoverMenu';
 import { TranslatedText } from '@/translations/translatedText';
 import { Link } from 'next-view-transitions';
 
-export async function Header(props: { workspaceId?: string }) {
+export async function Header(props: { workspaceId?: string; hideGotoApp?: boolean }) {
 	const user = await getUserFromCookie();
 
 	return (
@@ -42,13 +42,13 @@ export async function Header(props: { workspaceId?: string }) {
 					</>
 				) : (
 					<div className='flex gap-2'>
-						{user && user.userId ? (
-							<Link href='/app'>
-								<TranslatedText text='Goto App' />
-							</Link>
-						) : (
+						{!user || !user.userId ? (
 							<Link href='/auth/login'>
 								<TranslatedText text='Login' />
+							</Link>
+						) : props.hideGotoApp ? null : (
+							<Link href='/app'>
+								<TranslatedText text='Goto App' />
 							</Link>
 						)}
 					</div>
