@@ -1,0 +1,42 @@
+{
+	"$schema": "./node_modules/oxlint/configuration_schema.json",
+	"plugins": ["react", "nextjs", "jsx-a11y", "import", "typescript", "unicorn", "oxc", "promise"],
+	"env": {
+		"browser": true,
+		"node": true
+	},
+	"categories": {
+		"correctness": "error"
+	},
+	"rules": {
+		"react/rules-of-hooks": "error",
+		"react/exhaustive-deps": "warn",
+		"react/react-in-jsx-scope": "off",
+		"nextjs/no-img-element": "warn",
+		"import/no-anonymous-default-export": "warn",
+		"eslint/no-unused-vars": [
+			"warn",
+			{
+				"argsIgnorePattern": "^_",
+				"varsIgnorePattern": "^_",
+				"caughtErrorsIgnorePattern": "^_"
+			}
+		],
+		"typescript/no-non-null-asserted-optional-chain": "warn",
+		"eslint/no-constant-binary-expression": "warn",
+		"eslint/no-empty-pattern": "warn",
+		"eslint/no-extra-boolean-cast": "off",
+		"react/set-state-in-effect": "off",
+		"react/purity": "off",
+		"react/refs": "off",
+		"jsx-a11y/prefer-tag-over-role": "off",
+		"jsx-a11y/no-static-element-interactions": "off",
+		"jsx-a11y/click-events-have-key-events": "off",
+		"jsx-a11y/control-has-associated-label": "off",
+		"jsx-a11y/no-redundant-roles": "off",
+		"unicorn/no-useless-fallback-in-spread": "off",
+		"unicorn/no-useless-spread": "off",
+		"unicorn/no-thenable": "off"
+	},
+	"ignorePatterns": [".next/**", "node_modules/**", "playwright-report/**", "test-results/**", "e2e/.auth/**"]
+}
