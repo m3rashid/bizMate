@@ -31,7 +31,9 @@ func InitLogsLocalPubSub() {
 	go func() {
 		for {
 			time.Sleep(1 * time.Second)
-			if len(logsPs.logs) >= max_logs_cache_size/2 {
+			// flush every pending log: waiting for a half-full buffer can strand
+			// the last few entries indefinitely on a quiet instance
+			if len(logsPs.logs) > 0 {
 				insertLogsToDatabase()
 			}
 		}

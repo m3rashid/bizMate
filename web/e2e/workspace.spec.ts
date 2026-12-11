@@ -13,7 +13,7 @@ test.describe('workspace chooser', () => {
 			await page.getByRole('button', { name: fixtures.workspace.name }).click();
 			await expect(page).toHaveURL(new RegExp(`/app/${fixtures.workspace.id}$`), { timeout: 3_000 });
 		}).toPass({ timeout: 30_000 });
-		await expect(page.getByRole('heading', { name: 'People', exact: true })).toBeVisible();
+		await expect(page.getByRole('heading', { name: 'Members', exact: true })).toBeVisible();
 	});
 
 	test('creates a workspace and opens it', async ({ page, apiAs }, testInfo) => {
@@ -51,7 +51,7 @@ test.describe('workspace chooser', () => {
 			await card.click();
 			await expect(page).toHaveURL(new RegExp(`/app/${createdId}$`), { timeout: 3_000 });
 		}).toPass({ timeout: 30_000 });
-		await expect(page.getByRole('heading', { name: 'People', exact: true })).toBeVisible();
+		await expect(page.getByRole('heading', { name: 'Members', exact: true })).toBeVisible();
 	});
 });
 
