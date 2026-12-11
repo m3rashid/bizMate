@@ -6,8 +6,10 @@ E2E_PORTS := /tmp/bizmate-e2e-ports.yml
 E2E_FIXTURES := /tmp/bizmate-e2e-fixtures.json
 E2E_HOST := bizmate.test
 E2E_ARGS ?=
+# Local-dev seed size (rows are multiplied by this; 1 ≈ 20 users, 5 workspaces)
+SEED_SCALE ?= 1
 
-.PHONY: up down gen new-migration migrate-up migrate-down clean build \
+.PHONY: up down gen new-migration migrate-up migrate-down clean build seed \
 	e2e e2e-stack e2e-ui e2e-headed e2e-stop
 
 up:
@@ -27,6 +29,10 @@ migrate-up:
 
 migrate-down:
 	goose -dir db/migrations postgres $(POSTGRES_URI) down
+
+# Local-dev seed against `make up`; bigger dataset: SEED_SCALE=5 make seed
+seed:
+	E2E_SEED_SCALE=$(SEED_SCALE) E2E_FIXTURES_PATH=tmp/fixtures.json go run ./infra/seed
 
 clean:
 	docker compose down && sudo rm -rf .data tmp bin && sqlc generate

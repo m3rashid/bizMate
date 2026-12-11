@@ -77,7 +77,15 @@ docker compose up -d
 make migrate-up
 ```
 
-7. Start the frontend:
+7. Seed a small demo dataset (optional; the stack from step 5 must be up):
+
+```bash
+make seed
+```
+
+Every seeded account logs in with `SEED_DEFAULT_PASSWORD` (`password123` by default), e.g. `e2e-owner@bizmate.test`. Re-seeding needs an empty database, so run `docker compose down -v` first.
+
+8. Start the frontend:
 
 ```bash
 cd web
@@ -86,7 +94,7 @@ cp .env.example .env.local
 pnpm dev
 ```
 
-8. Open http://localhost:3000 and register a user at `/auth/register` (backend API runs on http://localhost:4000).
+9. Open http://localhost:3000 and register a user at `/auth/register` (backend API runs on http://localhost:4000).
 
 #### Deployment
 

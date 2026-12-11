@@ -5,7 +5,7 @@ Thanks for considering a contribution!
 ## Getting started
 
 1. Fork, then clone the repo and follow the [installation steps in the README](README.md#installation).
-2. `make up` starts the databases and API; `make migrate-up` applies migrations.
+2. `make up` starts the databases and API; `make migrate-up` applies migrations. `make seed` loads a small demo dataset (log in as `e2e-owner@bizmate.test` with `SEED_DEFAULT_PASSWORD`, `password123` by default); run `docker compose down -v` before re-seeding.
 3. The backend is Go + Fiber at the repo root, the frontend is Next.js in `web/`.
 
 ## End-to-end tests
