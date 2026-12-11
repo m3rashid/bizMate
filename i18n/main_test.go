@@ -155,7 +155,7 @@ func TestNoRawEnglishResponseLiterals(t *testing.T) {
 }
 
 func TestToLocalStringInLang(t *testing.T) {
-	if got := ToLocalStringInLang("hi", "Role created successfully", nil); got != "भूमिका सफलतापूर्वक बनाई गई" {
+	if got := ToLocalStringInLang("hi", "Role created successfully", nil); got != "भूमिका बन गई" {
 		t.Fatalf("hindi message = %q", got)
 	}
 	got := ToLocalStringInLang("hi", "missing required field: {{.Name}}", map[string]interface{}{"Name": "email"})
