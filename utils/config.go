@@ -260,7 +260,7 @@ func getI18nConfig(exeDir string) fiberi18n.Config {
 		FormatBundleFile: "json",
 		RootPath:         Ternary(*Env.IsProduction, filepath.Join(exeDir, "i18n"), "./i18n"),
 		DefaultLanguage:  language.English,
-		AcceptLanguages:  []language.Tag{language.English, language.Hindi},
+		AcceptLanguages:  []language.Tag{language.English, language.Hindi, language.Urdu},
 		// normalize regional tags (hi-IN) the same way stored user locales are
 		LangHandler: func(ctx *fiber.Ctx, _ string) string {
 			return i18n.LangFromCtx(ctx)

@@ -9,7 +9,7 @@ import InformationCircleIcon from '@heroicons/react/20/solid/InformationCircleIc
 import XCircleIcon from '@heroicons/react/20/solid/XCircleIcon';
 import type { Metadata } from 'next';
 import { ViewTransitions } from 'next-view-transitions';
-import { Inter, Noto_Sans_Devanagari } from 'next/font/google';
+import { Inter, Noto_Sans_Arabic, Noto_Sans_Devanagari } from 'next/font/google';
 import { cookies } from 'next/headers';
 import NextTopLoader from 'nextjs-toploader';
 import { PropsWithChildren } from 'react';
@@ -17,6 +17,8 @@ import { Toaster } from 'sonner';
 
 const inter = Inter({ subsets: ['latin'], variable: '--font-inter' });
 const devanagari = Noto_Sans_Devanagari({ subsets: ['devanagari'], display: 'swap', variable: '--font-devanagari' });
+// Naskh rather than Nastaliq: legible at UI sizes without extra line height
+const arabic = Noto_Sans_Arabic({ subsets: ['arabic'], display: 'swap', variable: '--font-arabic' });
 
 export const metadata: Metadata = {
 	title: 'Bizmate',
@@ -30,7 +32,7 @@ export default async function RootLayout({ children }: Readonly<PropsWithChildre
 	return (
 		<ViewTransitions>
 			<html lang={language} dir={getLocaleDirection(language)}>
-				<body className={`${inter.variable} ${devanagari.variable} font-sans`}>
+				<body className={`${inter.variable} ${devanagari.variable} ${arabic.variable} font-sans`}>
 					<TranslationProvider language={language}>
 						<TanstackQueryProvider>
 							<NextTopLoader color={getTailwindColor('primary')} />

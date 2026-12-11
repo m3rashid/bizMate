@@ -118,6 +118,7 @@ export function Account() {
 						options={[
 							{ label: 'English', value: 'en' },
 							{ label: 'हिन्दी', value: 'hi' },
+							{ label: 'اردو', value: 'ur' },
 						]}
 					/>
 					<Button type='submit' className='self-start' label={t('Save changes')} />

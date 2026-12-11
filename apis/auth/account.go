@@ -70,7 +70,7 @@ type updateAccountProfileReq struct {
 	Name   string `json:"name" validate:"required,min=1,max=50"`
 	Phone  string `json:"phone" validate:"max=15"`
 	Avatar string `json:"avatar" validate:"max=500"`
-	Locale string `json:"locale" validate:"required,oneof=en hi"`
+	Locale string `json:"locale" validate:"required,oneof=en hi ur"`
 }
 
 func updateAccountProfile(ctx *fiber.Ctx) error {

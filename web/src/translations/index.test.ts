@@ -1,6 +1,6 @@
 import english from './english.json';
 import hindi from './hindi.json';
-import { createTranslationInstance, resources } from './index';
+import { createTranslationInstance, resources, supportedLanguages } from './index';
 import { getCookieLanguage, getLocaleDirection, isSupportedLanguage } from './locale';
 import { features } from '@/app/(home)/components/featureList';
 import { changelogs } from '@/app/changelogs/components/data';
@@ -11,8 +11,10 @@ import * as ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
 describe('translations', () => {
-	it('provides Hindi for every English resource key', () => {
-		expect(Object.keys(resources.hi.translation).sort()).toEqual(Object.keys(resources.en.translation).sort());
+	it('provides every supported locale for every English resource key', () => {
+		for (const language of supportedLanguages) {
+			expect(Object.keys(resources[language].translation).sort(), language).toEqual(Object.keys(resources.en.translation).sort());
+		}
 	});
 
 	it('pluralizes the action count', () => {
@@ -24,6 +26,10 @@ describe('translations', () => {
 		const hindiI18n = createTranslationInstance('hi');
 		expect(hindiI18n.t('{{count}} actions', { count: 1 })).toBe('1 क्रिया');
 		expect(hindiI18n.t('{{count}} actions', { count: 2 })).toBe('2 क्रियाएँ');
+
+		const urduI18n = createTranslationInstance('ur');
+		expect(urduI18n.t('{{count}} actions', { count: 1 })).toBe('1 کارروائی');
+		expect(urduI18n.t('{{count}} actions', { count: 2 })).toBe('2 کارروائیاں');
 	});
 
 	it('initializes the selected locale without silently falling back for missing keys', () => {
@@ -38,6 +44,8 @@ describe('translations', () => {
 		expect(i18n.t('Manage your organization with confidence')).toBe(english['Manage your organization with confidence']);
 		await i18n.changeLanguage('hi');
 		expect(i18n.t('Manage your organization with confidence')).toBe(hindi['Manage your organization with confidence']);
+		await i18n.changeLanguage('ur');
+		expect(i18n.t('Manage your organization with confidence')).toBe(resources.ur.translation['Manage your organization with confidence']);
 	});
 });
 
@@ -79,6 +87,7 @@ describe('frontend translation references', () => {
 		];
 		expect(messages.filter((message) => !(message in english))).toEqual([]);
 		expect(messages.filter((message) => !(message in hindi))).toEqual([]);
+		expect(messages.filter((message) => !(message in resources.ur.translation))).toEqual([]);
 	});
 
 	it('includes every statically referenced translation key in both locales', () => {
@@ -116,13 +125,15 @@ describe('frontend translation references', () => {
 
 		expect([...keys].filter((key) => !(key in english))).toEqual([]);
 		expect([...keys].filter((key) => !(key in hindi))).toEqual([]);
+		expect([...keys].filter((key) => !(key in resources.ur.translation))).toEqual([]);
 	});
 });
 
 describe('locale direction', () => {
-	it('keeps translated locales LTR and provides an RTL-only Arabic fixture', () => {
+	it('marks Urdu RTL and keeps Arabic as an unsupported RTL fixture', () => {
 		expect(getLocaleDirection('en')).toBe('ltr');
 		expect(getLocaleDirection('hi')).toBe('ltr');
+		expect(getLocaleDirection('ur')).toBe('rtl');
 		expect(getLocaleDirection('ar')).toBe('rtl');
 		expect(getLocaleDirection('toString')).toBe('ltr');
 		expect(isSupportedLanguage('ar')).toBe(false);
@@ -133,6 +144,7 @@ describe('locale direction', () => {
 describe('getCookieLanguage', () => {
 	it('reads supported locales from cookies', () => {
 		expect(getCookieLanguage('session=abc; bizmate-locale=hi')).toBe('hi');
+		expect(getCookieLanguage('bizmate-locale=ur')).toBe('ur');
 		expect(getCookieLanguage('bizmate-locale=en')).toBe('en');
 	});
 
