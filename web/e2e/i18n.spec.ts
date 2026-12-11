@@ -1,4 +1,6 @@
 import { authFile, expect, test, uniqueSuffix } from './fixtures';
+import { format } from 'date-fns';
+import { hi } from 'date-fns/locale';
 
 test.use({ storageState: authFile('owner') });
 
@@ -54,9 +56,15 @@ test('@core activity action labels are translated', async ({ page, apiAs, fixtur
 			await expect(page.getByRole('heading', { name: 'वर्कस्पेस चुनें' })).toBeVisible({ timeout: 2_000 });
 		}).toPass({ timeout: 30_000 });
 
-		await page.goto(`/app/${workspaceId}/admin?tab=activity`);
+		// the workspace-created log is written asynchronously: reload until it lands
+		await expect(async () => {
+			await page.goto(`/app/${workspaceId}/admin?tab=activity`);
+			await expect(page.getByText('वर्कस्पेस बनाया').first()).toBeVisible({ timeout: 5_000 });
+		}).toPass({ timeout: 30_000 });
 		await expect(page.getByRole('heading', { name: 'वर्कस्पेस गतिविधि' })).toBeVisible();
-		await expect(page.getByText('वर्कस्पेस बनाया').first()).toBeVisible();
+		// timestamps go through the one shared formatter and follow the language
+		const hindiMonth = format(new Date(), 'MMM', { locale: hi });
+		await expect(page.getByText(new RegExp(`\\d{2} ${hindiMonth} \\d{4}`)).first()).toBeVisible();
 	} finally {
 		await owner.post(`/api/auth/${workspaceId}/workspace/delete`, { data: { password: fixtures.password } });
 	}

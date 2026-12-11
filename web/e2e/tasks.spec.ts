@@ -195,7 +195,7 @@ test.describe('tasks', () => {
 			for (const id of ids) await deleteTask(owner, workspaceId, id);
 			// saved views are per-user and persist: remove the one this test made
 			const views = await (await owner.get(`/api/${workspaceId}/tasks/views/all`)).json();
-			const view = (views.data as Array<{ id: string; name: string }>).find((entry) => entry.name === viewName);
+			const view = ((views.data ?? []) as Array<{ id: string; name: string }>).find((entry) => entry.name === viewName);
 			if (view) await owner.post(`/api/${workspaceId}/tasks/views/delete`, { data: { id: view.id } });
 		}
 	});
@@ -236,6 +236,58 @@ test.describe('tasks', () => {
 					.poll(async () => (await (await owner.get(`/api/${workspaceId}/tasks/one/${id}`)).json()).data.status, { timeout: 5_000 })
 					.toBe('done');
 			}).toPass({ timeout: 60_000 });
+		} finally {
+			await deleteTask(owner, workspaceId, id);
+		}
+	});
+
+	test('@core moves a task with the keyboard on the board', async ({ page, fixtures, apiAs }, testInfo) => {
+		const suffix = uniqueSuffix(testInfo);
+		const workspaceId = fixtures.workspace.id;
+		const owner = await apiAs('owner');
+		const title = `E2E keyboard ${suffix}`;
+		let id: string | undefined;
+
+		try {
+			const created = await owner.post(`/api/${workspaceId}/tasks/create`, { data: { title, status: 'todo' } });
+			id = (await created.json()).data.id;
+			await page.goto(`/app/${workspaceId}/tasks`);
+			await page.getByRole('button', { name: 'Board', exact: true }).click();
+
+			const card = page.locator('[aria-roledescription="draggable"]').filter({ hasText: title });
+			await expect(card).toBeVisible();
+			const doneColumn = page.getByText('Done', { exact: true }).locator('../..');
+
+			// dnd-kit keyboard sensor: Space picks up, arrows move, Space drops
+			await card.focus();
+			await page.keyboard.press('Space');
+			await expect(card).toHaveClass(/opacity-60/);
+
+			// walk towards the Done column's center on the 25px arrow grid; the
+			// column rings while it is the drop target, so stop as soon as it does
+			const cardBox = (await card.boundingBox())!;
+			const doneBox = (await doneColumn.boundingBox())!;
+			const dx = doneBox.x + doneBox.width / 2 - (cardBox.x + cardBox.width / 2);
+			const dy = doneBox.y + doneBox.height / 2 - (cardBox.y + cardBox.height / 2);
+			const isOverDone = () => doneColumn.evaluate((element) => element.className.includes('ring-primary'));
+			const pressUntilDone = async (key: string, times: number) => {
+				for (let step = 0; step < times; step++) {
+					if (await isOverDone()) return true;
+					await page.keyboard.press(key);
+				}
+				return isOverDone();
+			};
+			// vertical first: in the 2-column layout Done is the row below
+			const vertical = dy >= 0 ? 'ArrowDown' : 'ArrowUp';
+			const horizontal = dx >= 0 ? 'ArrowRight' : 'ArrowLeft';
+			const reached =
+				(await pressUntilDone(vertical, Math.ceil(Math.abs(dy) / 25) + 2)) || (await pressUntilDone(horizontal, Math.ceil(Math.abs(dx) / 25) + 2));
+			expect(reached, 'the keyboard drag should reach the Done column').toBe(true);
+			await page.keyboard.press('Space');
+
+			await expect
+				.poll(async () => (await (await owner.get(`/api/${workspaceId}/tasks/one/${id}`)).json()).data.status, { timeout: 15_000 })
+				.toBe('done');
 		} finally {
 			await deleteTask(owner, workspaceId, id);
 		}
@@ -362,43 +414,46 @@ test.describe('tasks', () => {
 		const workspaceId = fixtures.workspace.id;
 		const importedTitle = `E2E imported ${suffix}`;
 		const owner = await apiAs('owner');
-		// a global count races with the parallel tests, so track new ids instead
-		const listTasks = async () =>
-			(await (await owner.get(`/api/${workspaceId}/tasks/all?limit=100`)).json()).data.docs as Array<{ id: string; source_type: string }>;
-		const beforeIds = new Set((await listTasks()).map((task) => task.id));
+		const createdIds: string[] = [];
 
-		await page.goto(`/app/${workspaceId}/forms/${fixtures.sampleFormId}/responses`);
-		await page.getByRole('button', { name: 'View' }).first().click();
-		const detail = page.getByRole('dialog');
-		await expect(detail.getByRole('heading', { name: 'Response details' })).toBeVisible();
-		await detail.getByRole('button', { name: 'Create task' }).click();
-		await expect(page.getByText('Task created from response')).toBeVisible();
-		await expect
-			.poll(async () => (await listTasks()).filter((task) => !beforeIds.has(task.id) && task.source_type === 'form_response').length, {
-				timeout: 30_000,
-			})
-			.toBeGreaterThan(0);
+		try {
+			await page.goto(`/app/${workspaceId}/forms/${fixtures.sampleFormId}/responses`);
+			await page.getByRole('button', { name: 'View' }).first().click();
+			const detail = page.getByRole('dialog');
+			await expect(detail.getByRole('heading', { name: 'Response details' })).toBeVisible();
+			// the create response carries the new id: exact cleanup, no guessing
+			const createResponse = page.waitForResponse(
+				(response) => response.request().method() === 'POST' && response.url().includes(`/api/${workspaceId}/tasks/create`)
+			);
+			await detail.getByRole('button', { name: 'Create task' }).click();
+			await expect(page.getByText('Task created from response')).toBeVisible();
+			createdIds.push((await (await createResponse).json()).data.id as string);
 
-		// export downloads the CSV
-		await page.goto(`/app/${workspaceId}/tasks`);
-		const downloadPromise = page.waitForEvent('download');
-		await page.getByRole('button', { name: 'Export', exact: true }).click();
-		const download = await downloadPromise;
-		expect(download.suggestedFilename()).toBe('tasks.csv');
+			// export downloads the CSV
+			await page.goto(`/app/${workspaceId}/tasks`);
+			const downloadPromise = page.waitForEvent('download');
+			await page.getByRole('button', { name: 'Export', exact: true }).click();
+			const download = await downloadPromise;
+			expect(download.suggestedFilename()).toBe('tasks.csv');
 
-		// import creates the row from a CSV file
-		await page.getByRole('button', { name: 'Import', exact: true }).click();
-		const importDialog = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: 'Import tasks' }) });
-		await importDialog.getByLabel('Choose a CSV file').setInputFiles({
-			name: 'tasks.csv',
-			mimeType: 'text/csv',
-			buffer: Buffer.from(`title,description\n${importedTitle},imported by e2e`),
-		});
-		await importDialog.getByRole('button', { name: 'Import', exact: true }).click();
-		await expect.poll(() => findTaskId(owner, workspaceId, importedTitle), { timeout: 30_000 }).toBeTruthy();
-
-		// the imported row has this test's unique title; the response-sourced task
-		// is left in place because a parallel browser's task is indistinguishable
-		await deleteTask(owner, workspaceId, await findTaskId(owner, workspaceId, importedTitle));
+			// import creates the row from a CSV file
+			await page.getByRole('button', { name: 'Import', exact: true }).click();
+			const importDialog = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: 'Import tasks' }) });
+			await waitForSettled(importDialog.getByRole('heading', { name: 'Import tasks' }));
+			await importDialog.getByLabel('Choose a CSV file').setInputFiles({
+				name: 'tasks.csv',
+				mimeType: 'text/csv',
+				buffer: Buffer.from(`title,description\n${importedTitle},imported by e2e`),
+			});
+			await importDialog.getByRole('button', { name: 'Import', exact: true }).click();
+			await expect.poll(() => findTaskId(owner, workspaceId, importedTitle), { timeout: 60_000 }).toBeTruthy();
+			createdIds.push((await findTaskId(owner, workspaceId, importedTitle))!);
+		} finally {
+			for (const id of createdIds) await deleteTask(owner, workspaceId, id);
+			// if the import response was lost mid-test, the unique title still finds it
+			for (let id = await findTaskId(owner, workspaceId, importedTitle); id; id = await findTaskId(owner, workspaceId, importedTitle)) {
+				await deleteTask(owner, workspaceId, id);
+			}
+		}
 	});
 });

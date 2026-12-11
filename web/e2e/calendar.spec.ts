@@ -271,3 +271,63 @@ test.describe('calendar interop and team calendars', () => {
 		}
 	});
 });
+
+test.describe('calendar scheduling', () => {
+	test('@core find a time suggests slots for the chosen attendees', async ({ page, fixtures }) => {
+		await openCalendar(page, fixtures.workspace.id, fixtures.users.owner.id);
+		await page.getByRole('button', { name: 'New event' }).click();
+		const modal = page.getByRole('dialog');
+		await expect(modal.getByRole('heading', { name: 'New event' })).toBeVisible();
+		await modal.getByLabel('Event Name').fill('E2E find a time');
+
+		// the panel only exists once the event has an attendee
+		await modal.getByRole('button', { name: 'Attendees', exact: true }).click();
+		await page.getByRole('option', { name: fixtures.users.member.name, exact: true }).click();
+		await page.keyboard.press('Escape');
+		await expect(modal.getByText('Find a time')).toBeVisible();
+
+		await modal.getByRole('button', { name: 'Suggest times' }).click();
+		// slots render as "Fri 11 Dec, 9:00 AM" pills; the seeded events leave free hours
+		await expect(modal.getByRole('button', { name: /^\w{3} \d{1,2} \w{3}, \d{1,2}:\d{2} [AP]M$/ }).first()).toBeVisible();
+	});
+
+	test('@core an invitee accepts a calendar invite', async ({ fixtures, apiAs, pageAs }, testInfo) => {
+		const suffix = uniqueSuffix(testInfo);
+		const name = `E2E invite ${suffix}`;
+		const owner = await apiAs('owner');
+		const start = new Date();
+		start.setHours(15, 0, 0, 0);
+		const created = await owner.post(`/api/${fixtures.workspace.id}/calendar/create`, {
+			data: {
+				name,
+				is_private: false,
+				start_time: start.toISOString(),
+				end_time: new Date(start.getTime() + 60 * 60 * 1000).toISOString(),
+				recurrence_rule: '',
+				attendee_ids: [fixtures.users.member.id],
+			},
+		});
+		expect(created.status()).toBe(200);
+		const eventId = (await created.json()).data as string;
+
+		try {
+			const member = await pageAs('member');
+			await openCalendar(member, fixtures.workspace.id, fixtures.users.member.id);
+			await switchView(member, 'Week', 'Month');
+			await openEvent(member, name);
+			const modal = member.getByRole('dialog');
+			await expect(modal.getByText('You are invited to this event.')).toBeVisible();
+			await modal.getByRole('button', { name: 'Accept' }).click();
+
+			await expect
+				.poll(async () => {
+					const single = await (await owner.get(`/api/${fixtures.workspace.id}/calendar/single/${eventId}`)).json();
+					const participants = single.data?.participants as Array<{ user_id: string; invite_status: number }>;
+					return participants.find((participant) => participant.user_id === fixtures.users.member.id)?.invite_status;
+				})
+				.toBe(1);
+		} finally {
+			await owner.post(`/api/${fixtures.workspace.id}/calendar/delete/${eventId}`);
+		}
+	});
+});
