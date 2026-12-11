@@ -130,7 +130,7 @@ func TestLocalizeDefaultRoleKeepsStoredName(t *testing.T) {
 	if got.DisplayName != "सदस्य" {
 		t.Fatalf("display name = %q, want the Hindi label", got.DisplayName)
 	}
-	if got.DisplayDescription == nil || *got.DisplayDescription != "आमंत्रित कार्यक्षेत्र सदस्यों के लिए डिफ़ॉल्ट भूमिका" {
+	if got.DisplayDescription == nil || *got.DisplayDescription != "आमंत्रित वर्कस्पेस सदस्यों के लिए डिफ़ॉल्ट भूमिका" {
 		t.Fatalf("display description = %v, want the Hindi label", got.DisplayDescription)
 	}
 }

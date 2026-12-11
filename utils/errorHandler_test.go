@@ -39,7 +39,7 @@ func TestErrorHandlerLocalizesMessages(t *testing.T) {
 	}{
 		{"explicit localized error", "/specific", "अमान्य भूमिका आईडी"},
 		{"default status text", "/bare", "अनधिकृत"},
-		{"internal errors never leak", "/internal", "कुछ गलत हो गया!"},
+		{"internal errors never leak", "/internal", "कुछ गड़बड़ हो गई!"},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
