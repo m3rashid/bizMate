@@ -20,6 +20,14 @@ docker compose -f docker-compose.test.yml up --build --exit-code-from playwright
 docker compose -f docker-compose.test.yml down -v
 ```
 
+The host-side watch modes (`make e2e-ui`, `make e2e-headed`) need `bizmate.test` to
+resolve to localhost. It is a reserved TLD with no public DNS, so map it in
+`/etc/hosts` once (root-owned, hence sudo; the entry is left in place):
+
+```bash
+echo '127.0.0.1 bizmate.test' | sudo tee -a /etc/hosts
+```
+
 `E2E_SEED_SCALE` controls how much data is seeded (default `100`; CI uses `500`), and
 `E2E_SEED` fixes the seed for reproducible runs. Failures leave traces, videos and
 screenshots in `web/test-results/` (the HTML report goes to `web/playwright-report/`).
