@@ -1,6 +1,11 @@
 package utils
 
-import "testing"
+import (
+	"os"
+	"os/exec"
+	"strings"
+	"testing"
+)
 
 func TestFrontendOriginFromURL(t *testing.T) {
 	origin, err := frontendOriginFromURL("https://APP.example.com:8443/app")
@@ -48,5 +53,41 @@ func TestCorsUsesConfiguredFrontendOrigin(t *testing.T) {
 	config := getCorsConfig()
 	if !config.AllowCredentials || config.AllowOrigins != Env.FrontendOrigin {
 		t.Fatalf("unexpected CORS config: %#v", config)
+	}
+}
+
+// A production server behind the proxy but without TRUSTED_PROXIES sees one IP
+// for every client, collapsing the rate limiter into a single bucket, so it
+// must refuse to start (MD-81). SetupEnv exits the process, hence the
+// re-executed test binary.
+func TestProductionStartupRequiresTrustedProxies(t *testing.T) {
+	if os.Getenv("SETUP_ENV_HELPER") == "1" {
+		SetupEnv()
+		return
+	}
+	run := func(trustedProxies string) (string, error) {
+		cmd := exec.Command(os.Args[0], "-test.run=TestProductionStartupRequiresTrustedProxies")
+		cmd.Env = append(os.Environ(),
+			"SETUP_ENV_HELPER=1",
+			"SERVER_MODE=production",
+			"TRUSTED_PROXIES="+trustedProxies,
+			"SESSION_SECRET="+strings.Repeat("s", 32),
+			"MAILER_EMAIL=mailer@example.com",
+			"FRONTEND_URL=https://app.example.com",
+		)
+		out, err := cmd.CombinedOutput()
+		return string(out), err
+	}
+
+	output, err := run("")
+	if err == nil {
+		t.Fatal("production startup without TRUSTED_PROXIES must exit")
+	}
+	if !strings.Contains(output, "TRUSTED_PROXIES") {
+		t.Fatalf("the failure should name TRUSTED_PROXIES, got: %s", output)
+	}
+
+	if output, err := run("127.0.0.1"); err != nil {
+		t.Fatalf("production startup with a trusted proxy must succeed: %v\n%s", err, output)
 	}
 }
