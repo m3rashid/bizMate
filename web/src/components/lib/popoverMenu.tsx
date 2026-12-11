@@ -22,20 +22,12 @@ export function PopoverMenu(props: PopoverMenuProps) {
 
 			<PopoverPanel
 				transition
-				className={cn(
-					'absolute z-10 mt-1.5 flex transition data-[closed]:-translate-y-4 data-[closed]:opacity-0 data-[enter]:duration-200 data-[leave]:duration-150 data-[enter]:ease-out data-[leave]:ease-in',
-					props.position === 'left' && 'right-0',
-					props.position === 'center' && 'left-1/2 -translate-x-1/2'
-				)}
+				anchor={{ to: props.position === 'left' ? 'bottom end' : props.position === 'right' ? 'bottom start' : 'bottom', gap: 6 }}
+				// elevation lives on the panel: the anchored panel gets an inline
+				// overflow and would clip a shadow painted by a child
+				className='z-10 flex rounded-lg bg-white text-sm leading-6 shadow-lg ring-1 ring-primary ring-opacity-25 transition data-[closed]:-translate-y-4 data-[closed]:opacity-0 data-[enter]:duration-200 data-[leave]:duration-150 data-[enter]:ease-out data-[leave]:ease-in'
 			>
-				<div
-					className={cn(
-						'flex-auto overflow-hidden rounded-lg bg-white p-4 text-sm leading-6 shadow-lg ring-1 ring-primary ring-opacity-25',
-						props.popoverPanelClassName
-					)}
-				>
-					{props.children}
-				</div>
+				<div className={cn('flex-auto overflow-hidden rounded-lg', props.popoverPanelClassName)}>{props.children}</div>
 			</PopoverPanel>
 		</Popover>
 	);
