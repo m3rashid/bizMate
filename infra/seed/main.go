@@ -1,5 +1,5 @@
-// Command e2e-seed builds the deterministic dataset the E2E stack runs
-// against: it applies the goose migrations, bulk-loads Postgres and Mongo,
+// Command seed builds the deterministic dataset the E2E stack and local dev
+// run against: it applies the goose migrations, bulk-loads Postgres and Mongo,
 // writes fixtures.json for Playwright, and (when E2E_SEED_READY_FILE is set)
 // touches the seed container's ready marker.
 package main

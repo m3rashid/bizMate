@@ -11,7 +11,7 @@ import (
 )
 
 // fixtures.json is the contract between the seeder and Playwright specs.
-// Schema (also documented in infra/test/e2e-seed/README.md):
+// Schema (also documented in infra/seed/README.md):
 //
 //	{
 //	  "version": 1, "scale": 100, "seed": 20261208,
