@@ -12,7 +12,7 @@ test('@core an invited user accepts from the emailed link and joins with the Mem
 
 	await ownerPage.goto(`/app/${fixtures.workspace.id}/hr?tab=invitations`);
 	await ownerPage.getByLabel('Member email').fill(email);
-	await ownerPage.getByRole('button', { name: 'Send Invite' }).click();
+	await ownerPage.getByRole('button', { name: 'Send invitation' }).click();
 	await expect(ownerPage.getByText('Invite sent successfully')).toBeVisible();
 
 	// the invite email is really sent: read its token from the LocalStack mailbox
@@ -26,7 +26,7 @@ test('@core an invited user accepts from the emailed link and joins with the Mem
 
 	await expect(inviteePage.getByRole('button', { name: fixtures.workspace.name })).toBeVisible();
 	await inviteePage.goto(`/app/${fixtures.workspace.id}`);
-	await expect(inviteePage.getByRole('heading', { name: 'People', exact: true })).toBeVisible();
+	await expect(inviteePage.getByRole('heading', { name: 'Members', exact: true })).toBeVisible();
 
 	// and the default Member role was assigned, not just the membership row
 	const inviteeApi = await apiAs(invitee.state);
@@ -43,7 +43,7 @@ test('an invited user rejects and does not join the workspace', async ({ fixture
 
 	await inviter.goto(`/app/${fixtures.workspace.id}/hr?tab=invitations`);
 	await inviter.getByLabel('Member email').fill(email);
-	await inviter.getByRole('button', { name: 'Send Invite' }).click();
+	await inviter.getByRole('button', { name: 'Send invitation' }).click();
 	await expect(inviter.getByText('Invite sent successfully')).toBeVisible();
 
 	const token = await tokenFromMailbox(email, /inviteToken=([^"&\s]+)/);

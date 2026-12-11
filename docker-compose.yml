@@ -38,7 +38,7 @@ services:
     ports:
       - 5432:5432
     volumes:
-      - ./.data/postgresDb:/var/lib/postgresql
+      - pgdata:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U genos -d bizmatedb"]
       interval: 5s
@@ -55,9 +55,13 @@ services:
     ports:
       - 27017:27017
     volumes:
-      - ./.data/mongoDb:/data/db
+      - mongodata:/data/db
     healthcheck:
       test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
       interval: 5s
       timeout: 3s
       retries: 10
+
+volumes:
+  pgdata:
+  mongodata:

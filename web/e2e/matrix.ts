@@ -46,7 +46,7 @@ const pages: Array<{
 	{
 		name: 'workspace dashboard',
 		path: (fixtures) => `/app/${fixtures.workspace.id}`,
-		heading: 'People',
+		heading: 'Members',
 		api: (fixtures) => `/api/${fixtures.workspace.id}/dashboard/workspace-home`,
 	},
 	{
@@ -173,7 +173,7 @@ export function buildMatrix(fixtures: FixturesData): MatrixRow[] {
 		ui: {
 			path: `/app/${workspaceId}`,
 			expect: 'rendered',
-			control: { kind: 'heading', name: 'People', visible: false },
+			control: { kind: 'heading', name: 'Members', visible: false },
 		},
 		api: { method: 'GET', path: `/api/${workspaceId}/dashboard/workspace-home`, expectStatus: 401 },
 	});

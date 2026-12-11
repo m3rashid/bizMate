@@ -11,7 +11,7 @@ import {
 import fs from 'node:fs';
 import path from 'node:path';
 
-// fixtures.json is written by cmd/e2e-seed and mounted read-only into the
+// fixtures.json is written by infra/test/e2e-seed and mounted read-only into the
 // Playwright container (see docker-compose.test.yml).
 export const FIXTURES_PATH = process.env.E2E_FIXTURES_PATH ?? '/fixtures/fixtures.json';
 

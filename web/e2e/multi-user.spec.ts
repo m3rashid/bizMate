@@ -54,7 +54,7 @@ test.describe('multi-user scenarios', () => {
 		expect(forms.status()).toBe(200);
 
 		await inviteePage.goto(`/app/${fixtures.workspace.id}`);
-		await expect(inviteePage.getByRole('heading', { name: 'People', exact: true })).toBeVisible();
+		await expect(inviteePage.getByRole('heading', { name: 'Members', exact: true })).toBeVisible();
 	});
 
 	test('admin assigns a role while the member is browsing', async ({ fixtures, pageAs, apiAs }, testInfo) => {
