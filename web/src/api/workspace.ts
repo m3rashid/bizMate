@@ -1,6 +1,5 @@
 import { apiClient } from './config';
 import { useMutation } from '@tanstack/react-query';
-import { getIronSession } from 'iron-session';
 
 const assetKey = ['workspaces'];
 

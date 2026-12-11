@@ -97,7 +97,7 @@ export function useRespondToWorkspaceInviteMutation() {
 		mutationFn: (data: { inviteId: string; accepted: boolean; token?: string }) => apiClient('/auth/invites/respond', { method: 'POST', data }),
 		onSuccess: (res, data) => {
 			if (res && res.success) {
-				toast.success(res.message || (t(data.accepted ? 'You accepted the invite' : 'You rejected the invite')));
+				toast.success(res.message || t(data.accepted ? 'You accepted the invite' : 'You rejected the invite'));
 				getQueryClient().invalidateQueries({ queryKey: [queryKeys.workspaceInvites] });
 				getQueryClient().invalidateQueries({ queryKey: [queryKeys.workspaces] });
 			} else toast.error(res.message || t('Failed to respond to this invite'));
@@ -142,8 +142,7 @@ export function useTransferWorkspaceOwnershipMutation(workspaceId: string) {
 	const { t } = useTranslation();
 	return useMutation({
 		mutationKey: [queryKeys.workspaces],
-		mutationFn: (data: { userId: string }) =>
-			apiClient(`/auth/${workspaceId}/workspace/transfer-ownership`, { method: 'POST', data }),
+		mutationFn: (data: { userId: string }) => apiClient(`/auth/${workspaceId}/workspace/transfer-ownership`, { method: 'POST', data }),
 		onSuccess: (data) => {
 			if (data && data.success) {
 				toast.success(data.message || t('Workspace ownership transferred successfully'));

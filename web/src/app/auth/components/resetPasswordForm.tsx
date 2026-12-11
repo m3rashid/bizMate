@@ -36,7 +36,7 @@ export function ResetPasswordForm(props: { token?: string }) {
 				method: 'POST',
 				credentials: 'include',
 				body: JSON.stringify({ token: props.token, password: formData.password }),
-				headers: { 'Content-Type': 'application/json', 'Accept-Language': getCookieLanguage(document.cookie) ?? 'en' }
+				headers: { 'Content-Type': 'application/json', 'Accept-Language': getCookieLanguage(document.cookie) ?? 'en' },
 			});
 			const data = await res.json();
 

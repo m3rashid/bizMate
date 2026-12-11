@@ -39,7 +39,12 @@ export function Account() {
 	const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null);
 	const [deletePassword, setDeletePassword] = useState('');
 	const setupTwoFactor = useSetupTwoFactorMutation({ onSuccess: (secret, otpauthUri) => setSetupData({ secret, otpauthUri }) });
-	const enableTwoFactor = useEnableTwoFactorMutation({ onSuccess: (codes) => { setRecoveryCodes(codes); setSetupData(null); } });
+	const enableTwoFactor = useEnableTwoFactorMutation({
+		onSuccess: (codes) => {
+			setRecoveryCodes(codes);
+			setSetupData(null);
+		},
+	});
 	const disableTwoFactor = useDisableTwoFactorMutation();
 
 	const account = data?.data;
@@ -173,7 +178,7 @@ export function Account() {
 				)}
 
 				{recoveryCodes ? (
-					<div className='flex flex-col gap-2 rounded-md bg-warning/10 p-3'>
+					<div className='bg-warning/10 flex flex-col gap-2 rounded-md p-3'>
 						<p className='text-sm font-semibold'>{t('Save these recovery codes. Each code works once.')}</p>
 						<div className='grid grid-cols-2 gap-1 font-mono text-sm sm:grid-cols-4'>
 							{recoveryCodes.map((code) => (
@@ -210,7 +215,14 @@ export function Account() {
 			<Card title={t('Danger zone')} description={t('Delete your account permanently. This cannot be undone.')}>
 				<div className='flex flex-col gap-4'>
 					{account.provider === 'credentials' ? (
-						<Input name='deletePassword' type='password' label={t('Password')} required value={deletePassword} onChange={(e) => setDeletePassword(e.target.value)} />
+						<Input
+							name='deletePassword'
+							type='password'
+							label={t('Password')}
+							required
+							value={deletePassword}
+							onChange={(e) => setDeletePassword(e.target.value)}
+						/>
 					) : account.twoFactorEnabled ? (
 						<Input
 							name='deletePassword'

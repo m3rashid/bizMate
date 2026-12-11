@@ -39,9 +39,7 @@ export function ListProjects(props: { workspaceId: string }) {
 						{t('New project')}
 					</Button>
 				}
-				cardRenderer={(project) => (
-					<ProjectCard {...project} workspaceId={props.workspaceId} onEdit={() => openEdit(project)} />
-				)}
+				cardRenderer={(project) => <ProjectCard {...project} workspaceId={props.workspaceId} onEdit={() => openEdit(project)} />}
 			/>
 		</>
 	);

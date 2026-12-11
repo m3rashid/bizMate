@@ -47,7 +47,9 @@ export function WorkspaceInviteItem(invite: WorkspaceInviteItemProps) {
 			<div className='mb-2 p-2.5 text-sm font-semibold'>
 				{invite.workspace_name}
 				{invite.inviteToken ? null : (
-					<p className='mt-1 text-xs font-normal text-gray-500'>{t('Open the invitation link we emailed to {{email}} to verify your email.', { email: invite.email })}</p>
+					<p className='mt-1 text-xs font-normal text-gray-500'>
+						{t('Open the invitation link we emailed to {{email}} to verify your email.', { email: invite.email })}
+					</p>
 				)}
 			</div>
 			<div className='flex w-full items-center rounded-lg'>

@@ -162,10 +162,10 @@ export function useDeleteCalendarEventMutation(workspaceId: string) {
 	const { t } = useTranslation();
 	return useMutation({
 		mutationFn: (data: { eventId: string; delete_scope?: string; occurrence_time?: string }) =>
-		apiClient(`/${workspaceId}/calendar/delete/${data.eventId}`, {
-			method: 'POST',
-			data: { delete_scope: data.delete_scope, occurrence_time: data.occurrence_time },
-		}),
+			apiClient(`/${workspaceId}/calendar/delete/${data.eventId}`, {
+				method: 'POST',
+				data: { delete_scope: data.delete_scope, occurrence_time: data.occurrence_time },
+			}),
 		onSuccess: (data) => {
 			if (data && data.success) {
 				toast.success(data.message || t('Event deleted successfully'));

@@ -87,8 +87,7 @@ export function useGetNotificationPreferencesQuery(workspaceId: string) {
 export function useUpdateNotificationPreferenceMutation(workspaceId: string) {
 	const { t } = useTranslation();
 	return useMutation({
-		mutationFn: (preference: NotificationPreference) =>
-			apiClient(`/${workspaceId}/notifications/preferences`, { method: 'POST', data: preference }),
+		mutationFn: (preference: NotificationPreference) => apiClient(`/${workspaceId}/notifications/preferences`, { method: 'POST', data: preference }),
 		onSuccess: () => {
 			toast.success(t('Notification preference updated successfully'));
 			getQueryClient().invalidateQueries({ queryKey: [queryKeys.notificationPreferences], exact: false });

@@ -25,14 +25,7 @@ export function RatingInput({ name, label, required, max = 5, descriptionText, d
 			<div className='mt-1 flex items-center gap-1'>
 				{stars.map((star) => (
 					<label key={star} className='cursor-pointer'>
-						<input
-							type='radio'
-							name={name}
-							value={star}
-							required={required}
-							defaultChecked={defaultValue === star}
-							className='peer sr-only'
-						/>
+						<input type='radio' name={name} value={star} required={required} defaultChecked={defaultValue === star} className='peer sr-only' />
 						<StarIcon className='h-8 w-8 text-gray-300 transition-colors hover:text-yellow-300 peer-checked:text-yellow-400' />
 						<span className='sr-only'>{star}</span>
 					</label>

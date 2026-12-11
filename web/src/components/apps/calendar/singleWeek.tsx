@@ -11,8 +11,6 @@ import { addDays, eachDayOfInterval, format, isSameDay, startOfWeek } from 'date
 import { useParams } from 'next/navigation';
 import { MouseEvent, useState } from 'react';
 
-export type SingleWeekCalendarProps = {};
-
 type CalendarEventBox = {
 	id: string;
 	title: string;
@@ -45,7 +43,7 @@ const getEventStyles = (event: CalendarEventBox) => {
 	};
 };
 
-export function SingleWeekCalendar(props: SingleWeekCalendarProps) {
+export function SingleWeekCalendar() {
 	const { getActiveDate, changeCalendarDay, setCalendar, setEditEvent } = useCalendar();
 	const locale = useDateLocale();
 	const { t } = useTranslation();
@@ -151,26 +149,28 @@ export function SingleWeekCalendar(props: SingleWeekCalendarProps) {
 		<div className='ml-14 pb-12'>
 			<div className='grid grid-cols-7'>
 				{daysInWeek.map((day) => {
-				return (
-					<div key={day.toString()} className='col-span-1 flex flex-col items-center justify-center gap-1 pb-2 text-center'>
-						<button type='button' className='font-semibold' onClick={() => changeCalendarDay(day.getDate())}>
-							{format(day, 'EEE', { locale })}
-						</button>
-						<div
-							role='button'
-							tabIndex={0}
-							aria-label={format(day, 'd MMMM yyyy', { locale })}
-							onKeyDown={activateOnKey(() => changeCalendarDay(day.getDate()))}
-							onClick={() => changeCalendarDay(day.getDate())}
-							className={cn(
-								'flex h-8 w-8 cursor-pointer items-center justify-center rounded-full ring-1',
-								isSameDay(day, getActiveDate()) ? 'bg-primary text-white ring-primary hover:bg-primaryDark' : 'ring-disabled hover:bg-primaryLight hover:ring-primaryLight'
-							)}
-						>
-							{format(day, 'd')}
+					return (
+						<div key={day.toString()} className='col-span-1 flex flex-col items-center justify-center gap-1 pb-2 text-center'>
+							<button type='button' className='font-semibold' onClick={() => changeCalendarDay(day.getDate())}>
+								{format(day, 'EEE', { locale })}
+							</button>
+							<div
+								role='button'
+								tabIndex={0}
+								aria-label={format(day, 'd MMMM yyyy', { locale })}
+								onKeyDown={activateOnKey(() => changeCalendarDay(day.getDate()))}
+								onClick={() => changeCalendarDay(day.getDate())}
+								className={cn(
+									'flex h-8 w-8 cursor-pointer items-center justify-center rounded-full ring-1',
+									isSameDay(day, getActiveDate())
+										? 'bg-primary text-white ring-primary hover:bg-primaryDark'
+										: 'ring-disabled hover:bg-primaryLight hover:ring-primaryLight'
+								)}
+							>
+								{format(day, 'd')}
+							</div>
 						</div>
-					</div>
-				);
+					);
 				})}
 			</div>
 

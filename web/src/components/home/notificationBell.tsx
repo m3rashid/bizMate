@@ -78,7 +78,10 @@ export function NotificationBell(props: { workspaceId: string }) {
 					</ul>
 				)}
 
-				<Link href={`/app/${props.workspaceId}/notifications`} className='block border-t border-borderColor p-2 text-center text-primary hover:bg-gray-50'>
+				<Link
+					href={`/app/${props.workspaceId}/notifications`}
+					className='block border-t border-borderColor p-2 text-center text-primary hover:bg-gray-50'
+				>
 					{t('View all notifications')}
 				</Link>
 			</PopoverPanel>

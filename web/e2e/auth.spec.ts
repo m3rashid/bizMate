@@ -1,5 +1,5 @@
 import { randomPassword, registerUser, totpCode } from './accounts';
-import { authFile, expect, originOf, test, uniqueSuffix } from './fixtures';
+import { expect, originOf, test, uniqueSuffix } from './fixtures';
 import { tokenFromMailbox } from './mailbox';
 import { request as playwrightRequest, type Page } from '@playwright/test';
 

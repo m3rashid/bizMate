@@ -5,7 +5,6 @@ import { Button } from '@/components/lib/button';
 import { Modal } from '@/components/lib/modal';
 import { TableColumn } from '@/components/lib/table';
 import { CreatedBy, Form, FormResponse, PaginationResponse } from '@/utils/types';
-import { useFormatDateTime } from '@/hooks/dateLocale';
 import dynamic from 'next/dynamic';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -95,7 +94,7 @@ export function parseFormResponses(
 				]
 			),
 		};
-	} catch (err) {
+	} catch {
 		return { data: data, tableData: [] };
 	}
 }

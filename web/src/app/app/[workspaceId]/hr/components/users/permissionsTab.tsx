@@ -103,7 +103,13 @@ export function UserBarePermissions(props: { userId: string; workspaceId: string
 				className='flex h-full w-full flex-col items-stretch justify-center gap-4 p-4 pt-2 sm:flex-row sm:items-end sm:justify-end'
 				onSubmit={handleAddBarePermission}
 			>
-				<SingleSelectInput required name='object_type' label={t('Object Type')} className='flex-grow' options={permissionObjectTypes.map((value) => ({ label: t(value), value }))} />
+				<SingleSelectInput
+					required
+					name='object_type'
+					label={t('Object Type')}
+					className='flex-grow'
+					options={permissionObjectTypes.map((value) => ({ label: t(value), value }))}
+				/>
 
 				<SingleSelectInput
 					required

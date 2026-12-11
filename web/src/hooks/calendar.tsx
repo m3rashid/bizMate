@@ -46,7 +46,7 @@ export type UseCalendarProps = {
 	initParams?: CalendarParamsReturnType;
 };
 
-export function useCalendar(props?: UseCalendarProps) {
+export function useCalendar(/* props?: UseCalendarProps */) {
 	const context = useContext(CalendarContext);
 	if (!context) throw new Error('useCalendar must be used within CalendarProvider');
 	const { calendar, setCalendar } = context;
@@ -148,10 +148,13 @@ export function useCalendar(props?: UseCalendarProps) {
 		return date;
 	}
 
-	// eslint-disable-next-line react-hooks/exhaustive-deps
+	// oxlint-disable-next-line react-hooks/exhaustive-deps
 	const nexts: Record<CalendarViewType, () => void> = useMemo(() => ({ month: nextMonth, week: nextWeek, day: nextDay, agenda: nextMonth }), []);
-	// eslint-disable-next-line react-hooks/exhaustive-deps
-	const prevs: Record<CalendarViewType, () => void> = useMemo(() => ({ month: previousMonth, week: previousWeek, day: previousDay, agenda: previousMonth }), []);
+	const prevs: Record<CalendarViewType, () => void> = useMemo(
+		() => ({ month: previousMonth, week: previousWeek, day: previousDay, agenda: previousMonth }),
+		// oxlint-disable-next-line react-hooks/exhaustive-deps
+		[]
+	);
 
 	function handlePrevious(e: MouseEvent<HTMLButtonElement>) {
 		e.preventDefault();

@@ -162,6 +162,6 @@ export function useRemoveUserFromWorkspace(workspaceId: string, userId: string) 
 				getQueryClient().invalidateQueries({ queryKey: [queryKeys.users] });
 			} else toast.error(t('Could not remove user from workspace'));
 		},
-		onError: (error) => {},
+		onError: () => {},
 	});
 }

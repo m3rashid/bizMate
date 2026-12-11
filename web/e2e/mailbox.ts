@@ -29,9 +29,7 @@ export async function mailBodyTo(email: string, pattern: RegExp): Promise<string
 	const mail = [...messages]
 		.reverse()
 		.find(
-			(message) =>
-				(message.Destination?.ToAddresses ?? []).includes(email) &&
-				pattern.test(message.Body?.html_part ?? message.Body?.text_part ?? '')
+			(message) => (message.Destination?.ToAddresses ?? []).includes(email) && pattern.test(message.Body?.html_part ?? message.Body?.text_part ?? '')
 		);
 	return mail ? (mail.Body?.html_part ?? mail.Body?.text_part) : undefined;
 }

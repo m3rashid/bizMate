@@ -157,9 +157,7 @@ export function readAnswers(form: HTMLFormElement, formBody: FormElementType[]):
 			}
 			// live conditions must see the same answer the submission stores
 			if (element.props?.allowOther) {
-				values = values
-					.map((item) => (item === '__other__' ? String(answers[`${name}__other`] ?? '') : item))
-					.filter(Boolean);
+				values = values.map((item) => (item === '__other__' ? String(answers[`${name}__other`] ?? '') : item)).filter(Boolean);
 			}
 			answers[name] = values;
 		}

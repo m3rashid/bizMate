@@ -82,7 +82,8 @@ export function useCreateTaskMutation(workspaceId: string, props: { onSuccess: (
 	const { t } = useTranslation();
 	return useMutation({
 		mutationKey: [queryKeys.tasks],
-		mutationFn: (body: TaskWriteBody & { parent_id?: string }) => apiClient<ApiResponse<TaskDetail>>(`/${workspaceId}/tasks/create`, { method: 'POST', data: body }),
+		mutationFn: (body: TaskWriteBody & { parent_id?: string }) =>
+			apiClient<ApiResponse<TaskDetail>>(`/${workspaceId}/tasks/create`, { method: 'POST', data: body }),
 		onSuccess: (data) => {
 			if (data?.success) {
 				toast.success(data.message || t('Task created successfully'));
@@ -101,7 +102,8 @@ export function useUpdateTaskMutation(workspaceId: string, props: { onSuccess: (
 	const { t } = useTranslation();
 	return useMutation({
 		mutationKey: [queryKeys.tasks],
-		mutationFn: (body: TaskWriteBody & { id: string }) => apiClient<ApiResponse<TaskDetail>>(`/${workspaceId}/tasks/update`, { method: 'POST', data: body }),
+		mutationFn: (body: TaskWriteBody & { id: string }) =>
+			apiClient<ApiResponse<TaskDetail>>(`/${workspaceId}/tasks/update`, { method: 'POST', data: body }),
 		onSuccess: (data) => {
 			if (data?.success) {
 				toast.success(data.message || t('Task updated successfully'));
@@ -280,8 +282,13 @@ export function useDeleteTaskSavedViewMutation(workspaceId: string) {
 export function useBulkUpdateTasksMutation(workspaceId: string) {
 	const { t } = useTranslation();
 	return useMutation({
-		mutationFn: (body: { ids: string[]; action: 'status' | 'priority' | 'project'; status?: string; priority?: number; project_id?: string | null }) =>
-			apiClient(`/${workspaceId}/tasks/bulk`, { method: 'POST', data: body }),
+		mutationFn: (body: {
+			ids: string[];
+			action: 'status' | 'priority' | 'project';
+			status?: string;
+			priority?: number;
+			project_id?: string | null;
+		}) => apiClient(`/${workspaceId}/tasks/bulk`, { method: 'POST', data: body }),
 		onSuccess: (data) => {
 			if (data?.success) {
 				toast.success(data.message || t('Tasks updated successfully'));

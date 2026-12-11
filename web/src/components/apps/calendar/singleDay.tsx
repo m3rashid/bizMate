@@ -9,16 +9,14 @@ import { useTranslation } from 'react-i18next';
 import { activateOnKey } from '@/utils/helpers';
 import { CalendarEvent } from '@/utils/types';
 import { endOfDay, format, isSameDay, startOfDay } from 'date-fns';
-import { MouseEvent, useState } from 'react';
+import { useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-
-export type SingleDayCalendarProps = {};
 
 const hourHeight = 36.9;
 const maxBoxHeight = 24 * hourHeight;
 
-export function SingleDayCalendar(props: SingleDayCalendarProps) {
+export function SingleDayCalendar() {
 	const { getActiveDate, setCalendar, setEditEvent } = useCalendar();
 	const locale = useDateLocale();
 	const { t } = useTranslation();
@@ -146,36 +144,36 @@ export function SingleDayCalendar(props: SingleDayCalendarProps) {
 				) : null}
 
 				{dayEvents.map((event) => {
-				const start = new Date(event.start_time);
-				const end = new Date(event.end_time);
-				const startHour = start.getHours() + start.getMinutes() / 60;
-				const durationHours = (end.getTime() - start.getTime()) / (1000 * 60 * 60);
-				const top = Math.min(startHour * hourHeight, maxBoxHeight);
-				return (
-					<div
-						key={`${event.id}-${event.start_time}`}
-						role='button'
-						tabIndex={0}
-						draggable
-						onDragStart={() => setDraggedEventId(event.id)}
-						onDragEnd={() => setDraggedEventId(null)}
-						onKeyDown={activateOnKey(() => setEditEvent(event))}
-						onClick={(e) => {
-							e.stopPropagation();
-							setEditEvent(event);
-						}}
-						className='absolute cursor-pointer overflow-hidden rounded bg-blue-600 p-2 text-white'
-						style={{
-							top: `${top}px`,
-							height: `${Math.max(hourHeight * durationHours, 18)}px`,
-							left: '0px',
-							width: '95%',
-							backgroundColor: event.color || undefined,
-						}}
-					>
-						{event.name}
-					</div>
-				);
+					const start = new Date(event.start_time);
+					const end = new Date(event.end_time);
+					const startHour = start.getHours() + start.getMinutes() / 60;
+					const durationHours = (end.getTime() - start.getTime()) / (1000 * 60 * 60);
+					const top = Math.min(startHour * hourHeight, maxBoxHeight);
+					return (
+						<div
+							key={`${event.id}-${event.start_time}`}
+							role='button'
+							tabIndex={0}
+							draggable
+							onDragStart={() => setDraggedEventId(event.id)}
+							onDragEnd={() => setDraggedEventId(null)}
+							onKeyDown={activateOnKey(() => setEditEvent(event))}
+							onClick={(e) => {
+								e.stopPropagation();
+								setEditEvent(event);
+							}}
+							className='absolute cursor-pointer overflow-hidden rounded bg-blue-600 p-2 text-white'
+							style={{
+								top: `${top}px`,
+								height: `${Math.max(hourHeight * durationHours, 18)}px`,
+								left: '0px',
+								width: '95%',
+								backgroundColor: event.color || undefined,
+							}}
+						>
+							{event.name}
+						</div>
+					);
 				})}
 			</div>
 		</div>

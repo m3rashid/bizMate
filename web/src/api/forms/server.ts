@@ -6,7 +6,10 @@ import { QueryClient } from '@tanstack/react-query';
 
 export function getSingleFormById(workspaceId: string, formId: string, sessionCookie?: string) {
 	return () =>
-		serverApiClient<ApiResponse<Form>>(`/${workspaceId}/forms/one/${formId}`, sessionCookie ? { headers: { Authorization: sessionCookie } } : undefined);
+		serverApiClient<ApiResponse<Form>>(
+			`/${workspaceId}/forms/one/${formId}`,
+			sessionCookie ? { headers: { Authorization: sessionCookie } } : undefined
+		);
 }
 
 export async function perfetchSingleFormById(queryClient: QueryClient, workspaceId: string, formId: string, sessionCookie?: string) {

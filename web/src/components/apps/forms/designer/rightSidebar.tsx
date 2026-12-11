@@ -102,7 +102,11 @@ export function RightSidebar() {
 					name: 'singleSelectInput',
 					props: { name: 'jumpIfField', label: t('Jump to page when field'), options: fieldOptions, default: selectedNode.props.jumpIfField },
 				},
-				{ id: id('jumpIfValue'), name: 'input', props: { name: 'jumpIfValue', label: t('Jump to page when value'), defaultValue: selectedNode.props.jumpIfValue } },
+				{
+					id: id('jumpIfValue'),
+					name: 'input',
+					props: { name: 'jumpIfValue', label: t('Jump to page when value'), defaultValue: selectedNode.props.jumpIfValue },
+				},
 				{
 					id: id('jumpToPage'),
 					name: 'input',
@@ -118,13 +122,21 @@ export function RightSidebar() {
 				name: 'singleSelectInput',
 				props: { name: 'showIfField', label: t('Show only when field'), options: fieldOptions, default: selectedNode.props.showIfField },
 			},
-			{ id: id('showIfValue'), name: 'input', props: { name: 'showIfValue', label: t('Show only when value'), defaultValue: selectedNode.props.showIfValue } },
+			{
+				id: id('showIfValue'),
+				name: 'input',
+				props: { name: 'showIfValue', label: t('Show only when value'), defaultValue: selectedNode.props.showIfValue },
+			},
 			{
 				id: id('requiredIfField'),
 				name: 'singleSelectInput',
 				props: { name: 'requiredIfField', label: t('Required when field'), options: fieldOptions, default: selectedNode.props.requiredIfField },
 			},
-			{ id: id('requiredIfValue'), name: 'input', props: { name: 'requiredIfValue', label: t('Required when value'), defaultValue: selectedNode.props.requiredIfValue } }
+			{
+				id: id('requiredIfValue'),
+				name: 'input',
+				props: { name: 'requiredIfValue', label: t('Required when value'), defaultValue: selectedNode.props.requiredIfValue },
+			}
 		);
 
 		if (['singleSelectInput', 'radioInput', 'multiSelectInput'].includes(selectedNode.name)) {
@@ -167,7 +179,7 @@ export function RightSidebar() {
 			if (selectedNode.name === 'singleSelectInput' || selectedNode.name === 'radioInput' || selectedNode.name === 'multiSelectInput') {
 				try {
 					options = JSON.parse(formData.options);
-				} catch (err) {
+				} catch {
 					options = [];
 				}
 				formData.options = options;
