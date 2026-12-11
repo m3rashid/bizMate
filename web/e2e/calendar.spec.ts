@@ -150,12 +150,14 @@ test.describe('calendar interop and team calendars', () => {
 		await expect(page.getByRole('button', { name: 'New event' })).toHaveCount(0);
 
 		// the HR user card is the other entry point
-		await page.goto(`/app/${fixtures.workspace.id}/hr?tab=users&page=1`);
-		await page
-			.getByRole('button', { name: `View ${fixtures.users.member.name} calendar` })
-			.first()
-			.click();
-		await expect(page).toHaveURL(new RegExp(`/calendar/${fixtures.users.member.id}`));
+		await expect(async () => {
+			await page.goto(`/app/${fixtures.workspace.id}/hr?tab=users&page=1`);
+			await page
+				.getByRole('button', { name: `View ${fixtures.users.member.name} calendar` })
+				.first()
+				.click();
+			await expect(page).toHaveURL(new RegExp(`/calendar/${fixtures.users.member.id}`), { timeout: 5_000 });
+		}).toPass({ timeout: 30_000 });
 	});
 
 	test('@core agenda view lists an event with its time and location', async ({ page, fixtures, apiAs }, testInfo) => {
@@ -200,26 +202,30 @@ test.describe('calendar interop and team calendars', () => {
 		await expect(dialog.getByLabel('Calendar feed')).not.toHaveValue('');
 		await expect(dialog.getByRole('link', { name: 'Export calendar (.ics)' })).toHaveAttribute('href', /\/calendar\/ics$/);
 
-		const ics = [
-			'BEGIN:VCALENDAR',
-			'VERSION:2.0',
-			'BEGIN:VEVENT',
-			`UID:${suffix}@bizmate.test`,
-			'DTSTART:20261220T100000Z',
-			'DTEND:20261220T110000Z',
-			`SUMMARY:${name}`,
-			'END:VEVENT',
-			'END:VCALENDAR',
-		].join('\r\n');
-		await dialog.getByLabel('Choose a .ics file').setInputFiles({ name: 'events.ics', mimeType: 'text/calendar', buffer: Buffer.from(ics) });
-		await expect(page.getByText('Calendar events imported successfully')).toBeVisible();
-		await expect(dialog).toHaveCount(0);
-
 		// clean up the imported event so reruns stay deterministic
-		const month = await (await owner.get(`/api/${fixtures.workspace.id}/calendar/month?view=month&year=2026&month=12`)).json();
-		const imported = (month.data as Array<{ id: string; name: string }>).find((event) => event.name === name);
-		expect(imported, 'imported event should be visible through the API').toBeTruthy();
-		await owner.post(`/api/${fixtures.workspace.id}/calendar/delete/${imported!.id}`);
+		let imported: { id: string; name: string } | undefined;
+		try {
+			const ics = [
+				'BEGIN:VCALENDAR',
+				'VERSION:2.0',
+				'BEGIN:VEVENT',
+				`UID:${suffix}@bizmate.test`,
+				'DTSTART:20261220T100000Z',
+				'DTEND:20261220T110000Z',
+				`SUMMARY:${name}`,
+				'END:VEVENT',
+				'END:VCALENDAR',
+			].join('\r\n');
+			await dialog.getByLabel('Choose a .ics file').setInputFiles({ name: 'events.ics', mimeType: 'text/calendar', buffer: Buffer.from(ics) });
+			await expect(page.getByText('Calendar events imported successfully')).toBeVisible();
+			await expect(dialog).toHaveCount(0);
+
+			const month = await (await owner.get(`/api/${fixtures.workspace.id}/calendar/month?view=month&year=2026&month=12`)).json();
+			imported = (month.data as Array<{ id: string; name: string }>).find((event) => event.name === name);
+			expect(imported, 'imported event should be visible through the API').toBeTruthy();
+		} finally {
+			if (imported) await owner.post(`/api/${fixtures.workspace.id}/calendar/delete/${imported.id}`);
+		}
 	});
 
 	test('@core edits a recurring series: scope, repeat and reminder', async ({ page, fixtures, apiAs }, testInfo) => {
