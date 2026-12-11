@@ -1,0 +1,423 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Mailbox</title>
+		<style>
+			:root {
+				--border: #e5e7eb;
+				--muted: #6b7280;
+				--accent: #7c3aed;
+				--accent-soft: #f3e8ff;
+				--bg: #f9fafb;
+			}
+			* {
+				box-sizing: border-box;
+			}
+			body {
+				margin: 0;
+				height: 100vh;
+				display: flex;
+				flex-direction: column;
+				font: 14px/1.5 system-ui, -apple-system, 'Segoe UI', sans-serif;
+				color: #111827;
+				background: var(--bg);
+			}
+			header {
+				display: flex;
+				flex-wrap: wrap;
+				align-items: center;
+				gap: 12px;
+				padding: 10px 16px;
+				background: #fff;
+				border-bottom: 1px solid var(--border);
+			}
+			h1 {
+				font-size: 16px;
+				margin: 0;
+			}
+			#count {
+				color: var(--muted);
+				font-size: 12px;
+				white-space: nowrap;
+			}
+			#filter {
+				flex: 1;
+				max-width: 420px;
+				padding: 6px 10px;
+				border: 1px solid var(--border);
+				border-radius: 8px;
+				font: inherit;
+			}
+			label {
+				display: flex;
+				align-items: center;
+				gap: 6px;
+				color: var(--muted);
+				font-size: 13px;
+				white-space: nowrap;
+			}
+			button {
+				padding: 6px 12px;
+				border: 1px solid var(--border);
+				border-radius: 8px;
+				background: #fff;
+				font: inherit;
+				cursor: pointer;
+			}
+			button:hover {
+				border-color: var(--accent);
+				color: var(--accent);
+			}
+			#error {
+				margin: 10px 16px 0;
+				padding: 8px 12px;
+				border: 1px solid #fecaca;
+				border-radius: 8px;
+				background: #fef2f2;
+				color: #b91c1c;
+				font-size: 13px;
+			}
+			#error[hidden] {
+				display: none;
+			}
+			main {
+				flex: 1;
+				min-height: 0;
+				display: flex;
+			}
+			#list {
+				width: 360px;
+				min-width: 260px;
+				margin: 0;
+				padding: 0;
+				list-style: none;
+				overflow: auto;
+				background: #fff;
+				border-right: 1px solid var(--border);
+			}
+			.mail {
+				padding: 10px 14px;
+				border-bottom: 1px solid var(--border);
+				cursor: pointer;
+			}
+			.mail:hover {
+				background: var(--bg);
+			}
+			.mail.selected {
+				padding-left: 11px;
+				border-left: 3px solid var(--accent);
+				background: var(--accent-soft);
+			}
+			.mail .subject {
+				font-weight: 600;
+				overflow: hidden;
+				text-overflow: ellipsis;
+				white-space: nowrap;
+			}
+			.mail .meta,
+			.mail .time {
+				color: var(--muted);
+				font-size: 12px;
+				overflow: hidden;
+				text-overflow: ellipsis;
+				white-space: nowrap;
+			}
+			#detail {
+				flex: 1;
+				min-width: 0;
+				overflow: auto;
+				padding: 16px 20px;
+			}
+			.detail-header h2 {
+				margin: 0 0 4px;
+				font-size: 18px;
+			}
+			.detail-header .meta {
+				color: var(--muted);
+				font-size: 12px;
+			}
+			.tabs {
+				display: flex;
+				gap: 4px;
+				margin: 14px 0;
+				border-bottom: 1px solid var(--border);
+			}
+			.tab {
+				padding: 6px 10px;
+				border: none;
+				border-bottom: 2px solid transparent;
+				border-radius: 0;
+				background: none;
+				color: var(--muted);
+			}
+			.tab:hover {
+				border-color: transparent;
+				color: var(--accent);
+			}
+			.tab.active {
+				border-bottom-color: var(--accent);
+				color: var(--accent);
+				font-weight: 600;
+			}
+			iframe {
+				width: 100%;
+				height: 520px;
+				border: 1px solid var(--border);
+				border-radius: 8px;
+				background: #fff;
+			}
+			pre {
+				margin: 0 0 12px;
+				padding: 12px;
+				border: 1px solid var(--border);
+				border-radius: 8px;
+				background: #fff;
+				white-space: pre-wrap;
+				word-break: break-word;
+				font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+			}
+			.empty {
+				padding: 16px;
+				color: var(--muted);
+			}
+			.link-row {
+				display: flex;
+				align-items: center;
+				gap: 8px;
+				margin-bottom: 8px;
+			}
+			.link-row code {
+				flex: 1;
+				padding: 8px 10px;
+				border: 1px solid var(--border);
+				border-radius: 8px;
+				background: #fff;
+				overflow-wrap: anywhere;
+				font-size: 12px;
+			}
+			.copy {
+				white-space: nowrap;
+			}
+		</style>
+	</head>
+	<body>
+		<header>
+			<h1>Mailbox</h1>
+			<span id="count"></span>
+			<input id="filter" type="search" placeholder="Filter by subject, sender, recipient or body" />
+			<label><input id="auto" type="checkbox" checked /> Auto-refresh</label>
+			<button id="refresh" type="button">Refresh</button>
+		</header>
+		<div id="error" hidden></div>
+		<main>
+			<ul id="list"></ul>
+			<section id="detail"></section>
+		</main>
+
+		<script>
+			const state = { mails: [], selectedId: null, filter: '', tab: 'preview', error: null };
+			const SES_URL = 'http://localhost:4566/_aws/ses';
+
+			const $ = (id) => document.getElementById(id);
+
+			async function load() {
+				try {
+					const res = await fetch(SES_URL);
+					if (!res.ok) throw new Error(`HTTP ${res.status} ${res.statusText}`);
+					const data = await res.json();
+					state.mails = (data.messages ?? []).slice().reverse();
+					state.error = null;
+				} catch (err) {
+					state.error = err.message || String(err);
+				}
+				if (state.selectedId && !state.mails.some((mail) => mail.Id === state.selectedId)) {
+					state.selectedId = null;
+					renderDetail();
+				}
+				renderList();
+			}
+
+			function visibleMails() {
+				const query = state.filter.trim().toLowerCase();
+				if (!query) return state.mails;
+				return state.mails.filter((mail) =>
+					[mail.Subject, mail.Source, ...(mail.Destination?.ToAddresses ?? []), mail.Body?.text_part, mail.Body?.html_part]
+						.filter(Boolean)
+						.join(' ')
+						.toLowerCase()
+						.includes(query)
+				);
+			}
+
+			function el(tag, className, text) {
+				const node = document.createElement(tag);
+				if (className) node.className = className;
+				if (text !== undefined) node.textContent = text;
+				return node;
+			}
+
+			function formatTime(timestamp) {
+				if (!timestamp) return '';
+				// LocalStack returns UTC without a zone marker
+				const date = new Date(timestamp.endsWith('Z') ? timestamp : `${timestamp}Z`);
+				return isNaN(date) ? timestamp : date.toLocaleString();
+			}
+
+			function renderList() {
+				const list = $('list');
+				list.replaceChildren();
+				const mails = visibleMails();
+				const total = state.mails.length;
+				$('count').textContent = `${mails.length} of ${total} mail${total === 1 ? '' : 's'}`;
+				$('error').hidden = !state.error;
+				$('error').textContent = state.error
+					? `Cannot read the mailbox: ${state.error}. Is LocalStack running? (docker compose up -d localstack)`
+					: '';
+
+				if (!mails.length) {
+					list.append(el('li', 'empty', total ? 'No mail matches the filter.' : 'No mail yet. Send something from the app and it will show up here.'));
+					return;
+				}
+
+				for (const mail of mails) {
+					const item = el('li', 'mail' + (mail.Id === state.selectedId ? ' selected' : ''));
+					item.tabIndex = 0;
+					item.append(el('div', 'subject', mail.Subject || '(no subject)'));
+					item.append(el('div', 'meta', `${(mail.Destination?.ToAddresses ?? []).join(', ') || '(no recipient)'} ← ${mail.Source || 'unknown sender'}`));
+					item.append(el('div', 'time', formatTime(mail.Timestamp)));
+					item.addEventListener('click', () => select(mail.Id));
+					item.addEventListener('keydown', (event) => {
+						if (event.key === 'Enter' || event.key === ' ') {
+							event.preventDefault();
+							select(mail.Id);
+						}
+					});
+					list.append(item);
+				}
+			}
+
+			function select(id) {
+				state.selectedId = id;
+				state.tab = 'preview';
+				renderList();
+				renderDetail();
+			}
+
+			function selectedMail() {
+				return state.mails.find((mail) => mail.Id === state.selectedId) ?? null;
+			}
+
+			function renderDetail() {
+				const detail = $('detail');
+				detail.replaceChildren();
+				const mail = selectedMail();
+				if (!mail) {
+					detail.append(el('p', 'empty', 'Select a mail to read it.'));
+					return;
+				}
+
+				const header = el('div', 'detail-header');
+				header.append(el('h2', '', mail.Subject || '(no subject)'));
+				header.append(el('div', 'meta', `From: ${mail.Source || 'unknown'}`));
+				header.append(el('div', 'meta', `To: ${(mail.Destination?.ToAddresses ?? []).join(', ') || 'unknown'}`));
+				header.append(el('div', 'meta', formatTime(mail.Timestamp)));
+				detail.append(header);
+
+				const html = mail.Body?.html_part ?? '';
+				const text = mail.Body?.text_part ?? '';
+				const links = extractLinks(html, text);
+
+				const tabs = [
+					['preview', 'Preview'],
+					['text', 'Text'],
+					['links', `Links (${links.length})`],
+					['html', 'HTML'],
+					['json', 'JSON'],
+				];
+				const tabBar = el('div', 'tabs');
+				for (const [key, label] of tabs) {
+					const tab = el('button', 'tab' + (state.tab === key ? ' active' : ''), label);
+					tab.type = 'button';
+					tab.addEventListener('click', () => {
+						state.tab = key;
+						renderDetail();
+					});
+					tabBar.append(tab);
+				}
+				detail.append(tabBar);
+
+				const panel = el('div', 'panel active');
+				if (state.tab === 'preview') {
+					if (html) {
+						const frame = document.createElement('iframe');
+						frame.setAttribute('sandbox', '');
+						frame.srcdoc = html;
+						panel.append(frame);
+					} else {
+						panel.append(el('pre', '', text || 'This mail has no HTML body.'));
+					}
+				} else if (state.tab === 'text') {
+					panel.append(el('pre', '', text || 'This mail has no text body.'));
+				} else if (state.tab === 'links') {
+					if (!links.length) panel.append(el('p', 'empty', 'No links in this mail.'));
+					for (const link of links) {
+						const row = el('div', 'link-row');
+						row.append(el('code', '', link));
+						const copy = el('button', 'copy', 'Copy');
+						copy.type = 'button';
+						copy.addEventListener('click', async () => {
+							await copyText(link);
+							copy.textContent = 'Copied';
+							setTimeout(() => (copy.textContent = 'Copy'), 1200);
+						});
+						row.append(copy);
+						panel.append(row);
+					}
+				} else if (state.tab === 'html') {
+					panel.append(el('pre', '', html || 'This mail has no HTML body.'));
+				} else {
+					panel.append(el('pre', '', JSON.stringify(mail, null, 2)));
+				}
+				detail.append(panel);
+			}
+
+			function extractLinks(html, text) {
+				const found = new Set();
+				for (const match of html.matchAll(/href\s*=\s*["']([^"']+)["']/gi)) found.add(match[1]);
+				for (const match of text.matchAll(/https?:\/\/[^\s<>"']+/g)) found.add(match[0]);
+				return [...found].filter((link) => /^https?:\/\//i.test(link));
+			}
+
+			async function copyText(value) {
+				try {
+					await navigator.clipboard.writeText(value);
+					return;
+				} catch {}
+				const area = document.createElement('textarea');
+				area.value = value;
+				document.body.append(area);
+				area.select();
+				document.execCommand('copy');
+				area.remove();
+			}
+
+			let timer;
+			function startAutoRefresh() {
+				clearInterval(timer);
+				if ($('auto').checked) timer = setInterval(() => document.hidden || load(), 5000);
+			}
+
+			$('filter').addEventListener('input', (event) => {
+				state.filter = event.target.value;
+				renderList();
+			});
+			$('refresh').addEventListener('click', load);
+			$('auto').addEventListener('change', startAutoRefresh);
+
+			load();
+			startAutoRefresh();
+		</script>
+	</body>
+</html>

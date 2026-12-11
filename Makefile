@@ -64,7 +64,9 @@ e2e:
 	$(E2E_COMPOSE) up --build --exit-code-from playwright; status=$$?; $(E2E_COMPOSE) down -v; exit $$status
 
 # Daily dev: containers with hot reload (air), migrations, then Next dev (HMR).
+# Also serves the SES mailbox UI on :7777 (allowed by EXTRA_CORS_ALLOWED_ORIGINS).
 start: up migrate-up
+	@python3 -m http.server 7777 --directory infra/mailbox >/dev/null 2>&1 & echo "Mailbox UI: http://localhost:7777"
 	cd web && pnpm dev
 
 # Full app stack in Docker (no Playwright), with Caddy/LocalStack published.
