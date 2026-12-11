@@ -79,6 +79,18 @@ const pages: Array<{
 		heading: 'Workspace Activity',
 		api: (fixtures) => `/api/${fixtures.workspace.id}/activity/all?page=1&limit=15`,
 	},
+	{
+		name: 'tasks page',
+		path: (fixtures) => `/app/${fixtures.workspace.id}/tasks`,
+		heading: 'Tasks',
+		api: (fixtures) => `/api/${fixtures.workspace.id}/tasks/all?page=1&limit=15`,
+	},
+	{
+		name: 'projects page',
+		path: (fixtures) => `/app/${fixtures.workspace.id}/projects?page=1`,
+		heading: 'Projects',
+		api: (fixtures) => `/api/${fixtures.workspace.id}/projects/all?page=1&limit=15`,
+	},
 ];
 
 export function buildMatrix(fixtures: FixturesData): MatrixRow[] {
@@ -159,6 +171,30 @@ export function buildMatrix(fixtures: FixturesData): MatrixRow[] {
 					workspaceId: '{{workspaceId}}',
 					permissions: [{ object_type: 'form', level: 2 }],
 				},
+				expectStatus: 401,
+			},
+		});
+	}
+
+	// Read-only roles can open the pages but cannot write through their APIs.
+	for (const role of ['member', 'viewer']) {
+		rows.push({
+			name: 'cannot create tasks',
+			role,
+			api: {
+				method: 'POST',
+				path: `/api/${workspaceId}/tasks/create`,
+				data: { title: 'E2E Matrix task {{suffix}}' },
+				expectStatus: 401,
+			},
+		});
+		rows.push({
+			name: 'cannot create projects',
+			role,
+			api: {
+				method: 'POST',
+				path: `/api/${workspaceId}/projects/create`,
+				data: { name: 'E2E Matrix project {{suffix}}' },
 				expectStatus: 401,
 			},
 		});
