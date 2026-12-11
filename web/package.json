@@ -9,6 +9,8 @@
 		"lint": "oxlint",
 		"lint:fix": "oxlint --fix",
 		"test": "vitest run",
+		"perf": "node scripts/check-perf-budget.mjs",
+		"perf:update": "node scripts/check-perf-budget.mjs --write",
 		"format": "oxfmt --check --ignore-path ../.gitignore .",
 		"format:fix": "oxfmt --write --ignore-path ../.gitignore ."
 	},
