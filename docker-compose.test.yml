@@ -51,7 +51,7 @@ services:
   localstack:
     image: localstack/localstack:4
     environment:
-      SERVICES: ses
+      SERVICES: ses,sqs
       AWS_DEFAULT_REGION: us-east-1
     volumes:
       - ./infra/test/localstack-init.sh:/etc/localstack/init/ready.d/init.sh:ro
@@ -127,6 +127,9 @@ services:
       RATE_LIMIT_MAX: '100000'
       AWS_REGION: us-east-1
       AWS_ENDPOINT_URL: http://localstack:4566
+      AWS_ENDPOINT_URL_SQS: http://localstack:4566
+      WORKFLOW_JOBS_QUEUE_URL: http://localstack:4566/000000000000/workflow-jobs
+      WORKFLOW_COMMANDS_QUEUE_URL: http://localstack:4566/000000000000/workflow-commands
       AWS_ACCESS_KEY_ID: test
       AWS_SECRET_ACCESS_KEY: test
       MAILER_EMAIL: no-reply@bizmate.test
