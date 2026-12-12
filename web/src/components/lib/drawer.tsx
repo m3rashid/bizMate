@@ -22,10 +22,10 @@ export function Drawer(props: DrawerProps) {
 		<Transition show={props.open}>
 			<Dialog className='relative z-10' onClose={props.setOpen}>
 				<TransitionChild
-					enter='ease-in-out duration-300'
+					enter='ease-out duration-200'
 					enterFrom='opacity-0'
 					enterTo='opacity-100'
-					leave='ease-in-out duration-200'
+					leave='ease-in duration-150'
 					leaveFrom='opacity-100'
 					leaveTo='opacity-0'
 				>
@@ -35,10 +35,10 @@ export function Drawer(props: DrawerProps) {
 				<div className='fixed inset-0 z-10 overflow-hidden'>
 					<div className={cn('pointer-events-none fixed inset-y-0 flex max-w-full', props.from === 'left' ? 'left-0' : 'right-0')}>
 						<TransitionChild
-							enter='transform transition ease-in-out duration-300'
+							enter='transform transition ease-out duration-200'
 							enterFrom={props.from === 'left' ? '-translate-x-full' : 'translate-x-full'}
 							enterTo='translate-x-0'
-							leave='transform transition ease-in-out duration-200'
+							leave='transform transition ease-in duration-150'
 							leaveFrom='translate-x-0'
 							leaveTo={props.from === 'left' ? '-translate-x-full' : 'translate-x-full'}
 						>

@@ -32,7 +32,7 @@ export function Button({ LeftIcon, RightIcon, variant, label, size, ...props }: 
 		<button
 			{...props}
 			className={cn(
-				'inline-flex items-center justify-center gap-x-2 rounded-md font-semibold text-white shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2',
+				'inline-flex items-center justify-center gap-x-2 rounded-md font-semibold text-white shadow-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2',
 				buttonVariants[variant ?? 'primary'],
 				buttonSizes[size ?? 'medium'],
 				props.disabled ? `${buttonVariants['disabled']} cursor-not-allowed` : '',

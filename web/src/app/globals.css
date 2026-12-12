@@ -22,3 +22,27 @@
 @view-transition {
 	navigation: auto;
 }
+
+::view-transition-old(root) {
+	animation-duration: 150ms;
+}
+::view-transition-new(root) {
+	animation-duration: 200ms;
+}
+
+/* Respect the OS setting: no animation or transition, including view transitions. */
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		animation-duration: 0.01ms !important;
+		animation-iteration-count: 1 !important;
+		transition-duration: 0.01ms !important;
+		scroll-behavior: auto !important;
+	}
+	::view-transition-group(*),
+	::view-transition-old(*),
+	::view-transition-new(*) {
+		animation: none !important;
+	}
+}

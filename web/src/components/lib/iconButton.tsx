@@ -18,7 +18,7 @@ export function IconButton({ label, icon, className, ...props }: IconButtonProps
 			title={label}
 			{...props}
 			className={cn(
-				'inline-flex items-center justify-center rounded-md text-disabled hover:bg-primaryLight hover:text-gray-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
+				'inline-flex items-center justify-center rounded-md text-disabled transition-colors hover:bg-primaryLight hover:text-gray-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
 				className
 			)}
 		>
