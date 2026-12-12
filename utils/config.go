@@ -54,8 +54,17 @@ type Environment struct {
 
 	SeedDefaultPassword string
 	SessionSecret       string
-	CookieDomain        string
-	TrustedProxies      []string
+	// TwoFactorEncryptionKey encrypts 2FA secrets and signs 2FA challenges,
+	// trusted-device tokens and WebAuthn ceremonies. It is deliberately
+	// independent of SessionSecret so rotating the session key cannot lock
+	// 2FA users out of their accounts.
+	TwoFactorEncryptionKey string
+	CookieDomain           string
+	TrustedProxies         []string
+
+	PasskeysEnabled bool
+	WebauthnRpID    string
+	WebauthnOrigins []string
 }
 
 var Env Environment
@@ -82,6 +91,18 @@ func SetupEnv() {
 	if err != nil {
 		log.Fatal("FRONTEND_URL must be an absolute URL with a scheme and host")
 	}
+	frontendHost := ""
+	if parsed, err := url.Parse(frontendURL); err == nil {
+		frontendHost = parsed.Hostname()
+	}
+	webauthnRpID := getEnv("WEBAUTHN_RP_ID", frontendHost)
+	webauthnOrigins := []string{}
+	for _, origin := range strings.Split(getEnv("WEBAUTHN_RP_ORIGINS", frontendOrigin), ",") {
+		if origin = strings.TrimSpace(origin); origin != "" {
+			webauthnOrigins = append(webauthnOrigins, origin)
+		}
+	}
+
 	trustedProxies := []string{}
 	for _, proxy := range strings.Split(getEnv("TRUSTED_PROXIES"), ",") {
 		if proxy = strings.TrimSpace(proxy); proxy != "" {
@@ -123,16 +144,31 @@ func SetupEnv() {
 		AwsAccessKeyId:     getEnv("AWS_ACCESS_KEY_ID"),
 		AwsSecretAccessKey: getEnv("AWS_SECRET_ACCESS_KEY"),
 
-		SeedDefaultPassword: getEnv("SEED_DEFAULT_PASSWORD"),
-		SessionSecret:       getEnv("SESSION_SECRET"),
-		CookieDomain:        getEnv("COOKIE_DOMAIN"),
-		TrustedProxies:      trustedProxies,
+		SeedDefaultPassword:    getEnv("SEED_DEFAULT_PASSWORD"),
+		SessionSecret:          getEnv("SESSION_SECRET"),
+		TwoFactorEncryptionKey: getEnv("TWO_FACTOR_ENCRYPTION_KEY"),
+		CookieDomain:           getEnv("COOKIE_DOMAIN"),
+		TrustedProxies:         trustedProxies,
+		PasskeysEnabled:        getEnv("PASSKEYS_ENABLED", "false") == "true",
+		WebauthnRpID:           webauthnRpID,
+		WebauthnOrigins:        webauthnOrigins,
 	}
 	Env = serverEnv
 
 	// signing JWTs with a weak/empty secret lets anyone forge admin sessions
 	if len(Env.SessionSecret) < 32 {
 		log.Fatal("SESSION_SECRET must be set to at least 32 characters of entropy — generate one with: openssl rand -base64 32")
+	}
+
+	// 2FA secrets, login challenges and trusted devices are keyed off this
+	// secret; a weak one would make them forgeable and an empty one would
+	// silently fall back to predictable key material
+	if len(Env.TwoFactorEncryptionKey) < 32 {
+		log.Fatal("TWO_FACTOR_ENCRYPTION_KEY must be set to at least 32 characters of entropy — generate one with: openssl rand -base64 32")
+	}
+
+	if Env.PasskeysEnabled && Env.WebauthnRpID == "" {
+		log.Fatal("PASSKEYS_ENABLED requires a WebAuthn relying-party id: set FRONTEND_URL or WEBAUTHN_RP_ID")
 	}
 
 	// an empty trusted-proxy list behind a reverse proxy means every client

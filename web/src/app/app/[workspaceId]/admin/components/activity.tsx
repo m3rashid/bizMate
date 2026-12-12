@@ -12,7 +12,7 @@ import { Pagination } from '@/components/lib/pagination';
 import { SingleSelectInput } from '@/components/lib/singleSelectInput';
 import { useSearchParamsState } from '@/hooks/helpers';
 import { usePermission } from '@/hooks/permission';
-import { activityDetail, activityTarget, humanizeActivityCode } from '@/utils/activity';
+import { activityDetail, activityTarget, humanizeActivityCode, knownActivityCodes } from '@/utils/activity';
 import { cn } from '@/utils/helpers';
 import { PERMISSION_READ, permissionObjectTypes } from '@/utils/constants';
 import { Activity } from '@/utils/types';
@@ -101,7 +101,7 @@ export function ActivityTab(props: { workspaceId: string }) {
 			</div>
 
 			<div
-				className={cn('grid grid-cols-1 items-end gap-3 rounded-lg p-3 ring-1 ring-gray-100 sm:grid-cols-2 lg:grid-cols-5', !filtersOpen && 'hidden')}
+				className={cn('grid grid-cols-1 items-end gap-3 rounded-lg p-3 ring-1 ring-gray-100 sm:grid-cols-2 lg:grid-cols-6', !filtersOpen && 'hidden')}
 			>
 				<Input
 					name='userEmail'
@@ -128,6 +128,13 @@ export function ActivityTab(props: { workspaceId: string }) {
 						{ label: t('Warning'), value: '1' },
 						{ label: t('Error'), value: '2' },
 					]}
+				/>
+				<SingleSelectInput
+					name='code'
+					label={t('Event')}
+					value={filters.code || ''}
+					onChange={(value) => updateFilters({ code: value || undefined })}
+					options={[{ label: t('All'), value: '' }, ...knownActivityCodes.map((code) => ({ label: t(humanizeActivityCode(code)), value: code }))]}
 				/>
 				<Input
 					name='from'

@@ -18,6 +18,7 @@ type activityFilterQuery struct {
 	UserEmail  string `query:"userEmail"`
 	ObjectType string `query:"objectType"`
 	LogLevel   *int   `query:"logLevel"`
+	Code       string `query:"code"`
 	From       string `query:"from"`
 	To         string `query:"to"`
 }
@@ -40,7 +41,7 @@ func parseActivityFilters(ctx *fiber.Ctx) (repository.ActivityFilters, error) {
 		return repository.ActivityFilters{}, fiber.NewError(fiber.StatusBadRequest)
 	}
 
-	filters := repository.ActivityFilters{UserEmail: query.UserEmail, ObjectType: query.ObjectType}
+	filters := repository.ActivityFilters{UserEmail: query.UserEmail, ObjectType: query.ObjectType, Code: query.Code}
 	if query.LogLevel != nil {
 		level := repository.LogLevel(*query.LogLevel)
 		if level < repository.LogLevelInfo || level > repository.LogLevelError {

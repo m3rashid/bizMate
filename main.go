@@ -84,6 +84,7 @@ func main() {
 	})
 
 	auth.Setup("/api/auth", app)
+	go auth.MigrateTwoFactorSecrets()
 	export.Setup("/api/:workspaceId/export", app)
 	forms.Setup("/api/:workspaceId/forms", app)
 	payments.Setup("/api/:workspaceId/payments", app)

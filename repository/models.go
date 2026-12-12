@@ -258,6 +258,25 @@ type User struct {
 	TwoFactorEnabled bool               `json:"two_factor_enabled"`
 }
 
+type UserEmailOtp struct {
+	ID        uuid.UUID          `json:"id"`
+	UserID    uuid.UUID          `json:"user_id"`
+	CodeHash  string             `json:"code_hash"`
+	ExpiresAt pgtype.Timestamptz `json:"expires_at"`
+	Used      bool               `json:"used"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+}
+
+type UserPasskey struct {
+	ID           uuid.UUID          `json:"id"`
+	UserID       uuid.UUID          `json:"user_id"`
+	CredentialID []byte             `json:"credential_id"`
+	Credential   string             `json:"credential"`
+	Name         string             `json:"name"`
+	CreatedAt    pgtype.Timestamptz `json:"created_at"`
+	LastUsedAt   pgtype.Timestamptz `json:"last_used_at"`
+}
+
 type UserRecoveryCode struct {
 	UserID    uuid.UUID          `json:"user_id"`
 	CodeHash  string             `json:"code_hash"`

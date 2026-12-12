@@ -72,6 +72,7 @@ func TestProductionStartupRequiresTrustedProxies(t *testing.T) {
 			"SERVER_MODE=production",
 			"TRUSTED_PROXIES="+trustedProxies,
 			"SESSION_SECRET="+strings.Repeat("s", 32),
+			"TWO_FACTOR_ENCRYPTION_KEY="+strings.Repeat("k", 32),
 			"MAILER_EMAIL=mailer@example.com",
 			"FRONTEND_URL=https://app.example.com",
 		)
@@ -89,5 +90,40 @@ func TestProductionStartupRequiresTrustedProxies(t *testing.T) {
 
 	if output, err := run("127.0.0.1"); err != nil {
 		t.Fatalf("production startup with a trusted proxy must succeed: %v\n%s", err, output)
+	}
+}
+
+// 2FA secrets and challenges are keyed off TWO_FACTOR_ENCRYPTION_KEY: starting
+// without it would silently use predictable key material, so every environment
+// (development included) must refuse to start.
+func TestStartupRequiresTwoFactorEncryptionKey(t *testing.T) {
+	if os.Getenv("SETUP_ENV_2FA_HELPER") == "1" {
+		SetupEnv()
+		return
+	}
+	run := func(key string) (string, error) {
+		cmd := exec.Command(os.Args[0], "-test.run=TestStartupRequiresTwoFactorEncryptionKey")
+		cmd.Env = append(os.Environ(),
+			"SETUP_ENV_2FA_HELPER=1",
+			"SERVER_MODE=development",
+			"TRUSTED_PROXIES=127.0.0.1",
+			"SESSION_SECRET="+strings.Repeat("s", 32),
+			"TWO_FACTOR_ENCRYPTION_KEY="+key,
+			"FRONTEND_URL=http://localhost:3000",
+		)
+		out, err := cmd.CombinedOutput()
+		return string(out), err
+	}
+
+	output, err := run("")
+	if err == nil {
+		t.Fatal("startup without TWO_FACTOR_ENCRYPTION_KEY must exit")
+	}
+	if !strings.Contains(output, "TWO_FACTOR_ENCRYPTION_KEY") {
+		t.Fatalf("the failure should name TWO_FACTOR_ENCRYPTION_KEY, got: %s", output)
+	}
+
+	if output, err := run(strings.Repeat("k", 32)); err != nil {
+		t.Fatalf("startup with TWO_FACTOR_ENCRYPTION_KEY must succeed: %v\n%s", err, output)
 	}
 }

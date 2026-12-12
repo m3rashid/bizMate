@@ -49,8 +49,14 @@ const actionLabels: Record<string, string> = {
 	setup_2fa: 'Started two-factor setup',
 	enable_2fa: 'Enabled two-factor authentication',
 	disable_2fa: 'Disabled two-factor authentication',
+	regenerate_recovery_codes: 'Regenerated recovery codes',
 	two_factor_login: 'Failed a two-factor login',
+	add_passkey: 'Added a passkey',
+	remove_passkey: 'Removed a passkey',
+	passkey_login: 'Signed in with a passkey',
 };
+
+export const knownActivityCodes = Object.keys(actionLabels);
 
 export function humanizeActivityCode(code: string) {
 	if (actionLabels[code]) return actionLabels[code];

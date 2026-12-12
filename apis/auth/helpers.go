@@ -149,17 +149,25 @@ func toPartialUser(user repository.User) partialUser {
 	}
 }
 
-func setTokenCookie(ctx *fiber.Ctx, token string) {
+func setAuthCookie(ctx *fiber.Ctx, name, value string, maxAge int) {
 	ctx.Cookie(&fiber.Cookie{
 		HTTPOnly: true,
-		Name:     "token",
-		Value:    "Bearer " + token,
+		Name:     name,
+		Value:    value,
 		Secure:   *utils.Env.IsProduction,
 		Domain:   utils.Ternary(*utils.Env.IsProduction, utils.Env.CookieDomain, "localhost"),
 		Path:     "/",
 		SameSite: "Lax",
-		MaxAge:   24 * 60 * 60,
+		MaxAge:   maxAge,
 	})
+}
+
+func removeAuthCookie(ctx *fiber.Ctx, name string) {
+	setAuthCookie(ctx, name, "", -1)
+}
+
+func setTokenCookie(ctx *fiber.Ctx, token string) {
+	setAuthCookie(ctx, "token", "Bearer "+token, 24*60*60)
 }
 
 func removeCookie(ctx *fiber.Ctx) {

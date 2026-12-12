@@ -145,15 +145,19 @@ func newEnv(baseURI, mongoURI string) (*Env, func(), error) {
 	// point the app globals at the scratch databases before anything connects
 	isProduction := false
 	utils.Env = utils.Environment{
-		AppName:           "bizMate-test",
-		ServerMode:        "test",
-		IsProduction:      &isProduction,
-		PostgresUrl:       scratchURI,
-		MongoUrl:          mongoURI,
-		MongoDatabaseName: scratch,
-		SessionSecret:     strings.Repeat("handler-test-secret-", 3),
-		FrontendUrl:       "http://localhost:3000",
-		FrontendOrigin:    "http://localhost:3000",
+		AppName:                "bizMate-test",
+		ServerMode:             "test",
+		IsProduction:           &isProduction,
+		PostgresUrl:            scratchURI,
+		MongoUrl:               mongoURI,
+		MongoDatabaseName:      scratch,
+		SessionSecret:          strings.Repeat("handler-test-secret-", 3),
+		TwoFactorEncryptionKey: strings.Repeat("handler-test-2fa-key-", 3),
+		FrontendUrl:            "http://localhost:3000",
+		FrontendOrigin:         "http://localhost:3000",
+		PasskeysEnabled:        true,
+		WebauthnRpID:           "localhost",
+		WebauthnOrigins:        []string{"http://localhost:3000"},
 	}
 
 	pool, err := utils.GetPostgresDB()

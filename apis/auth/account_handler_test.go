@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"net/http"
 	"testing"
-	"time"
 
 	"bizMate/infra/test/harness"
 	"bizMate/repository"
@@ -46,7 +45,7 @@ func TestOAuthTwoFactorDisableRequiresTheSecondFactor(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create oauth user: %v", err)
 	}
-	secret, err := generateTwoFactorSecret()
+	secret, _, err := generateTwoFactorSecret(user.Email)
 	if err != nil {
 		t.Fatalf("generate secret: %v", err)
 	}
@@ -78,11 +77,7 @@ func TestOAuthTwoFactorDisableRequiresTheSecondFactor(t *testing.T) {
 		t.Fatalf("2fa must stay enabled after a failed proof, enabled = %v (%v)", reloaded.TwoFactorEnabled, err)
 	}
 
-	code, err := totpCode(secret, time.Now())
-	if err != nil {
-		t.Fatalf("totp: %v", err)
-	}
-	ok := env.DoAs(t, oauth, http.MethodPost, "/api/auth/account/2fa/disable", map[string]any{"password": code})
+	ok := env.DoAs(t, oauth, http.MethodPost, "/api/auth/account/2fa/disable", map[string]any{"password": testTOTP(t, secret)})
 	if ok.Status != http.StatusOK {
 		t.Fatalf("disable with the current code = %d, want 200 (%s)", ok.Status, ok.Raw)
 	}
@@ -104,7 +99,7 @@ func TestTwoFactorLoginNeedsTheCurrentAccountAndCode(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create user: %v", err)
 	}
-	secret, err := generateTwoFactorSecret()
+	secret, _, err := generateTwoFactorSecret(user.Email)
 	if err != nil {
 		t.Fatalf("generate secret: %v", err)
 	}
@@ -126,10 +121,7 @@ func TestTwoFactorLoginNeedsTheCurrentAccountAndCode(t *testing.T) {
 	if err != nil {
 		t.Fatalf("challenge: %v", err)
 	}
-	code, err := totpCode(secret, time.Now())
-	if err != nil {
-		t.Fatalf("totp: %v", err)
-	}
+	code := testTOTP(t, secret)
 
 	if ok := env.Post(t, "/api/auth/login/2fa", map[string]any{"challenge": challenge, "code": code}); ok.Status != http.StatusOK {
 		t.Fatalf("valid 2fa login = %d, want 200 (%s)", ok.Status, ok.Raw)
@@ -144,6 +136,81 @@ func TestTwoFactorLoginNeedsTheCurrentAccountAndCode(t *testing.T) {
 	}
 	if stale := env.Post(t, "/api/auth/login/2fa", map[string]any{"challenge": challenge, "code": code}); stale.Status != http.StatusUnauthorized {
 		t.Fatalf("challenge for the old email = %d, want 401 (%s)", stale.Status, stale.Raw)
+	}
+}
+
+// Regenerating recovery codes must atomically replace the old set: a leaked
+// old code can never work again (MD-217).
+func TestRegeneratingRecoveryCodesInvalidatesTheOldOnes(t *testing.T) {
+	env := harness.Require(t)
+	ctx := context.Background()
+
+	password := "regen-password-123"
+	hashed, err := hashPassword(password)
+	if err != nil {
+		t.Fatalf("hash password: %v", err)
+	}
+	userID := uuid.Must(uuid.NewV7())
+	user, err := env.Queries.CreateUser(ctx, repository.CreateUserParams{
+		ID: userID, Email: fmt.Sprintf("regen-%s@t.io", userID), Password: hashed,
+		Name: "Regen User", Provider: repository.PROVIDER_CREDENTIALS, EmailVerified: true,
+	})
+	if err != nil {
+		t.Fatalf("create user: %v", err)
+	}
+	secret, _, err := generateTwoFactorSecret(user.Email)
+	if err != nil {
+		t.Fatalf("generate secret: %v", err)
+	}
+	encrypted, err := encryptTwoFactorSecret(secret)
+	if err != nil {
+		t.Fatalf("encrypt secret: %v", err)
+	}
+	if err := env.Queries.SetUserTwoFactorSecret(ctx, repository.SetUserTwoFactorSecretParams{ID: userID, TwoFactorSecret: &encrypted}); err != nil {
+		t.Fatalf("store secret: %v", err)
+	}
+	if err := env.Queries.EnableUserTwoFactor(ctx, userID); err != nil {
+		t.Fatalf("enable 2fa: %v", err)
+	}
+	oldCodes, err := rotateRecoveryCodes(ctx, env.Pool, env.Queries, userID, false)
+	if err != nil {
+		t.Fatalf("seed codes: %v", err)
+	}
+	sessionID := uuid.Must(uuid.NewV7())
+	if err := env.Queries.CreateUserSession(ctx, repository.CreateUserSessionParams{ID: sessionID, UserID: userID, UserAgent: "harness", Ip: "127.0.0.1"}); err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+	token, err := utils.GenerateJWT(userID, user.Email, user.Avatar, user.TokenVersion, sessionID)
+	if err != nil {
+		t.Fatalf("mint token: %v", err)
+	}
+	member := harness.Member{User: user, SessionID: sessionID, Token: token}
+
+	res := env.DoAs(t, member, http.MethodPost, "/api/auth/account/2fa/recovery-codes", map[string]any{"password": password})
+	if res.Status != http.StatusOK {
+		t.Fatalf("regenerate = %d, want 200 (%s)", res.Status, res.Raw)
+	}
+	newCodes := []string{}
+	for _, raw := range res.Data().(map[string]any)["recoveryCodes"].([]any) {
+		newCodes = append(newCodes, raw.(string))
+	}
+	if len(newCodes) != 8 {
+		t.Fatalf("regenerated %d codes, want 8", len(newCodes))
+	}
+	for _, code := range oldCodes {
+		rows, err := env.Queries.ConsumeRecoveryCode(ctx, repository.ConsumeRecoveryCodeParams{UserID: userID, CodeHash: hashRecoveryCode(code)})
+		if err != nil || rows != 0 {
+			t.Fatalf("an old recovery code must be gone, rows = %d (%v)", rows, err)
+		}
+	}
+	rows, err := env.Queries.ConsumeRecoveryCode(ctx, repository.ConsumeRecoveryCodeParams{UserID: userID, CodeHash: hashRecoveryCode(newCodes[0])})
+	if err != nil || rows != 1 {
+		t.Fatalf("a new recovery code must work, rows = %d (%v)", rows, err)
+	}
+
+	account := env.DoAs(t, member, http.MethodGet, "/api/auth/account", nil)
+	if remaining := account.Data().(map[string]any)["recoveryCodesRemaining"]; remaining != float64(7) {
+		t.Fatalf("remaining recovery codes = %v, want 7", remaining)
 	}
 }
 

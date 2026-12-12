@@ -1,12 +1,21 @@
 'use client';
 
-import { baseUrl } from '@/api/config';
+import { baseUrl, getApiErrorMessage } from '@/api/config';
+import {
+	useBeginPasskeyLoginMutation,
+	useBeginPasskeyPrimaryLoginMutation,
+	useFinishPasskeyLoginMutation,
+	useFinishPasskeyPrimaryLoginMutation,
+	usePublicConfigQuery,
+	useRequestEmailOtpMutation,
+} from '@/api/account';
 import { Button } from '@/components/lib/button';
 import { Input } from '@/components/lib/input';
 import { PingLoader } from '@/components/lib/loaders';
 import { PhoneNumberInput } from '@/components/lib/phoneNumberInput';
 import { getCookieLanguage } from '@/translations/locale';
 import LockClosedIcon from '@heroicons/react/20/solid/LockClosedIcon';
+import { startAuthentication } from '@simplewebauthn/browser';
 import { Link } from 'next-view-transitions';
 import { useRouter } from 'next/navigation';
 import { FormEvent, useState } from 'react';
@@ -23,9 +32,18 @@ export function CredentialsAuthForm(props: CredentialsAuthFormProps) {
 	const { t } = useTranslation();
 	const router = useRouter();
 	const [loading, setLoading] = useState(false);
+	const [passkeyBusy, setPasskeyBusy] = useState(false);
 	const [registerError, setRegisterError] = useState('');
 	const [twoFactorChallenge, setTwoFactorChallenge] = useState(props.twoFactorChallenge ?? '');
 	const loginHref = `/auth/login${props.next ? `?next=${encodeURIComponent(props.next)}` : ''}`;
+
+	const { data: publicConfig } = usePublicConfigQuery();
+	const passkeysEnabled = publicConfig?.data?.passkeysEnabled ?? false;
+	const beginPasskeyLogin = useBeginPasskeyLoginMutation();
+	const finishPasskeyLogin = useFinishPasskeyLoginMutation();
+	const beginPasskeyPrimaryLogin = useBeginPasskeyPrimaryLoginMutation();
+	const finishPasskeyPrimaryLogin = useFinishPasskeyPrimaryLoginMutation();
+	const requestEmailOtp = useRequestEmailOtpMutation();
 
 	async function onSubmit(e: FormEvent<HTMLFormElement>) {
 		e.preventDefault();
@@ -37,7 +55,9 @@ export function CredentialsAuthForm(props: CredentialsAuthFormProps) {
 			const res = await fetch(baseUrl + (twoFactorChallenge ? '/auth/login/2fa' : props.type === 'login' ? '/auth/login' : '/auth/register'), {
 				method: 'POST',
 				credentials: 'include',
-				body: JSON.stringify(twoFactorChallenge ? { challenge: twoFactorChallenge, code: formData.code } : formData),
+				body: JSON.stringify(
+					twoFactorChallenge ? { challenge: twoFactorChallenge, code: formData.code, rememberDevice: formData.rememberDevice === 'on' } : formData
+				),
 				headers: { 'Content-Type': 'application/json', 'Accept-Language': getCookieLanguage(document.cookie) ?? 'en' },
 			});
 
@@ -64,11 +84,56 @@ export function CredentialsAuthForm(props: CredentialsAuthFormProps) {
 		}
 	}
 
+	async function onPasskeyLogin() {
+		setPasskeyBusy(true);
+		try {
+			const begin = twoFactorChallenge
+				? await beginPasskeyLogin.mutateAsync({ challenge: twoFactorChallenge })
+				: await beginPasskeyPrimaryLogin.mutateAsync();
+			const credential = await startAuthentication({ optionsJSON: begin.publicKey });
+			const result = twoFactorChallenge ? await finishPasskeyLogin.mutateAsync(credential) : await finishPasskeyPrimaryLogin.mutateAsync(credential);
+
+			if (result?.success && result.data?.twoFactorRequired) {
+				setTwoFactorChallenge(result.data.challenge);
+				toast.info(result.message);
+			} else if (result?.success && result.data) {
+				toast.success(t('Successfully Logged in'));
+				router.refresh();
+			} else {
+				toast.error(result?.message || t('Login failed'));
+			}
+		} catch (err: any) {
+			// closing the browser prompt is not an error worth shouting about
+			if (err?.name !== 'NotAllowedError' && err?.name !== 'AbortError') {
+				toast.error(getApiErrorMessage(err, t('Passkey login failed')));
+			}
+		} finally {
+			setPasskeyBusy(false);
+		}
+	}
+
+	async function onEmailOtp() {
+		if (!twoFactorChallenge) return;
+		try {
+			const result = await requestEmailOtp.mutateAsync({ challenge: twoFactorChallenge });
+			if (result?.success) toast.success(result.message);
+			else toast.error(result?.message || t('Could not send the code'));
+		} catch (err) {
+			toast.error(getApiErrorMessage(err, t('Could not send the code')));
+		}
+	}
+
 	return (
 		<>
 			<form className='flex w-full flex-col gap-4' onSubmit={onSubmit} onChange={() => setRegisterError('')}>
 				{twoFactorChallenge ? (
-					<Input name='code' label={t('Two-factor code')} inputMode='numeric' autoComplete='one-time-code' maxLength={9} required />
+					<>
+						<Input name='code' label={t('Two-factor code')} inputMode='numeric' autoComplete='one-time-code' maxLength={9} required />
+						<label className='flex items-center gap-2 text-sm text-gray-700'>
+							<input type='checkbox' name='rememberDevice' className='h-4 w-4' />
+							{t('Trust this device for 30 days')}
+						</label>
+					</>
 				) : (
 					<>
 						{props.type === 'register' ? <Input name='name' type='name' label={t('Name')} placeholder={t('BizMate Hero')} required /> : null}
@@ -104,6 +169,31 @@ export function CredentialsAuthForm(props: CredentialsAuthFormProps) {
 					LeftIcon={<LockClosedIcon className='h-5 w-5' />}
 					label={twoFactorChallenge ? t('Verify') : t(props.type === 'register' ? 'Register' : 'Login')}
 				/>
+
+				{twoFactorChallenge && passkeysEnabled ? (
+					<Button
+						type='button'
+						variant='simple'
+						disabled={passkeyBusy}
+						{...(passkeyBusy ? { RightIcon: <PingLoader /> } : {})}
+						label={t('Use a passkey instead')}
+						onClick={onPasskeyLogin}
+					/>
+				) : null}
+
+				{twoFactorChallenge ? <Button type='button' variant='simple' label={t('Email me a code instead')} onClick={onEmailOtp} /> : null}
+
+				{!twoFactorChallenge && props.type === 'login' && passkeysEnabled ? (
+					<Button
+						type='button'
+						variant='simple'
+						disabled={passkeyBusy}
+						{...(passkeyBusy ? { RightIcon: <PingLoader /> } : {})}
+						label={t('Sign in with a passkey')}
+						onClick={onPasskeyLogin}
+					/>
+				) : null}
+
 				{twoFactorChallenge ? (
 					<button type='button' className='text-sm text-primary hover:text-danger' onClick={() => setTwoFactorChallenge('')}>
 						{t('Back to login')}

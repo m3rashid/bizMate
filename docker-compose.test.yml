@@ -81,6 +81,7 @@ services:
       MONGO_URI: mongodb://genos:genos@mongo:27017/bizmatedb?ssl=false&authSource=admin
       MONGO_DATABASE_NAME: bizmatedb
       SESSION_SECRET: test-session-secret-0123456789abcdef
+      TWO_FACTOR_ENCRYPTION_KEY: test-two-factor-encryption-key-0123456789
       SEED_DEFAULT_PASSWORD: password123
       FRONTEND_URL: https://bizmate.test
       E2E_SEED_SCALE: ${E2E_SEED_SCALE:-100}
@@ -117,6 +118,8 @@ services:
       MONGO_URI: mongodb://genos:genos@mongo:27017/bizmatedb?ssl=false&authSource=admin
       MONGO_DATABASE_NAME: bizmatedb
       SESSION_SECRET: test-session-secret-0123456789abcdef
+      TWO_FACTOR_ENCRYPTION_KEY: test-two-factor-encryption-key-0123456789
+      PASSKEYS_ENABLED: 'true'
       SEED_DEFAULT_PASSWORD: password123
       FRONTEND_URL: https://bizmate.test
       TRUSTED_PROXIES: 172.28.0.10

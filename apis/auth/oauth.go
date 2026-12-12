@@ -110,7 +110,7 @@ func authCallback(ctx *fiber.Ctx) error {
 
 	// the OAuth provider proves who the user is, but an enabled second factor
 	// must still be asked for: hand the login page a challenge instead of a session
-	if dbUser.TwoFactorEnabled {
+	if dbUser.TwoFactorEnabled && !isTrustedDevice(ctx, dbUser) {
 		challenge, err := generateTwoFactorChallenge(dbUser)
 		if err != nil {
 			return ctx.Redirect(getRedirectUrl(false, "error=internal_server_error"))
