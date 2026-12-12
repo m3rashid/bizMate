@@ -1108,5 +1108,14 @@
 	"Name is required": "نام لازمی ہے",
 	"View run": "رن دیکھیں",
 	"Raw config": "خام کنفیگ",
-	"Choose a form, or explicitly choose Any form": "فارم منتخب کریں، یا واضح طور پر کوئی بھی فارم منتخب کریں"
+	"Choose a form, or explicitly choose Any form": "فارم منتخب کریں، یا واضح طور پر کوئی بھی فارم منتخب کریں",
+	"Saving...": "محفوظ کیا جا رہا ہے...",
+	"Saved": "محفوظ ہو گیا",
+	"Unsaved changes": "غیر محفوظ تبدیلیاں",
+	"Could not save": "محفوظ نہیں ہو سکا",
+	"No checklist items": "ابھی کوئی چیک لسٹ آئٹم نہیں",
+	"No subtasks yet": "ابھی کوئی ذیلی ٹاسک نہیں",
+	"No comments yet": "ابھی کوئی تبصرہ نہیں",
+	"No attachments yet": "ابھی کوئی منسلکہ نہیں",
+	"Could not load the task": "ٹاسک لوڈ نہیں ہو سکا"
 }

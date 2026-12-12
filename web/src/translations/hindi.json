@@ -1108,5 +1108,14 @@
 	"Name is required": "नाम आवश्यक है",
 	"View run": "रन देखें",
 	"Raw config": "मूल कॉन्फ़िग",
-	"Choose a form, or explicitly choose Any form": "फ़ॉर्म चुनें, या स्पष्ट रूप से कोई भी फ़ॉर्म चुनें"
+	"Choose a form, or explicitly choose Any form": "फ़ॉर्म चुनें, या स्पष्ट रूप से कोई भी फ़ॉर्म चुनें",
+	"Saving...": "सहेजा जा रहा है...",
+	"Saved": "सहेजा गया",
+	"Unsaved changes": "बिना सहेजे बदलाव",
+	"Could not save": "सहेजा नहीं जा सका",
+	"No checklist items": "अभी कोई चेकलिस्ट आइटम नहीं",
+	"No subtasks yet": "अभी कोई उप-कार्य नहीं",
+	"No comments yet": "अभी कोई टिप्पणी नहीं",
+	"No attachments yet": "अभी कोई अटैचमेंट नहीं",
+	"Could not load the task": "कार्य लोड नहीं हो सका"
 }

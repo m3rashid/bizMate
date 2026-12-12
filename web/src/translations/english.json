@@ -1108,5 +1108,14 @@
 	"Name is required": "Name is required",
 	"View run": "View run",
 	"Raw config": "Raw config",
-	"Choose a form, or explicitly choose Any form": "Choose a form, or explicitly choose Any form"
+	"Choose a form, or explicitly choose Any form": "Choose a form, or explicitly choose Any form",
+	"Saving...": "Saving...",
+	"Saved": "Saved",
+	"Unsaved changes": "Unsaved changes",
+	"Could not save": "Could not save",
+	"No checklist items": "No checklist items",
+	"No subtasks yet": "No subtasks yet",
+	"No comments yet": "No comments yet",
+	"No attachments yet": "No attachments yet",
+	"Could not load the task": "Could not load the task"
 }
