@@ -287,15 +287,19 @@ export function ListTasks(props: { workspaceId: string }) {
 						<PillButton active={filters.assigneeId === 'me'} onClick={() => updateFilters({ assigneeId: 'me' })}>
 							{t('My tasks')}
 						</PillButton>
-						<PillButton active={boardView} onClick={() => setBoardView((prev) => !prev)}>
-							{boardView ? t('List') : t('Board')}
-						</PillButton>
-						<PillButton active={filtersOpen} onClick={() => setFiltersOpen((prev) => !prev)}>
-							{activeFilterCount ? `${t('Filters')} (${activeFilterCount})` : t('Filters')}
-						</PillButton>
 					</PillGroup>
-					<div className='ml-auto w-full sm:w-64'>
-						<Input name='search' placeholder={t('Search tasks')} value={searchInput} onChange={(e) => setSearchInput(e.target.value)} />
+					<div className='ml-auto flex flex-wrap items-center gap-2'>
+						<PillGroup>
+							<PillButton active={boardView} onClick={() => setBoardView((prev) => !prev)}>
+								{boardView ? t('List') : t('Board')}
+							</PillButton>
+							<PillButton active={filtersOpen} onClick={() => setFiltersOpen((prev) => !prev)}>
+								{activeFilterCount ? `${t('Filters')} (${activeFilterCount})` : t('Filters')}
+							</PillButton>
+						</PillGroup>
+						<div className='w-full sm:w-64'>
+							<Input name='search' placeholder={t('Search tasks')} value={searchInput} onChange={(e) => setSearchInput(e.target.value)} />
+						</div>
 					</div>
 				</div>
 
