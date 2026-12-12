@@ -509,7 +509,7 @@ export function WorkflowBuilder(props: {
 									{testResult.conditions_matched ? t('Conditions matched') : t('Conditions did not match')}
 								</div>
 								{!testResult.conditions_matched && (testResult.failed_conditions ?? []).length > 0 ? (
-									<ul className='list-disc pl-5 text-xs text-danger'>
+									<ul className='list-disc ps-5 text-xs text-danger'>
 										{(testResult.failed_conditions ?? []).map((check, index) => (
 											<li key={index}>
 												{check.field} {operatorOptions(t).find((option) => option.value === check.operator)?.label ?? check.operator}{' '}
