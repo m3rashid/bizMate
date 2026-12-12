@@ -24,6 +24,7 @@ import { TaskFormModal } from '@/components/apps/tasks/taskForm';
 import { useTaskStatusOptions } from '@/components/apps/tasks/taskMeta';
 import { AlertDialog } from '@/components/lib/alertDialog';
 import { Button } from '@/components/lib/button';
+import { DataListHeader } from '@/components/lib/dataListHeader';
 import { Input } from '@/components/lib/input';
 import { EmptyState } from '@/components/lib/emptyState';
 import { SkeletonCardList } from '@/components/lib/loaders';
@@ -32,9 +33,7 @@ import { ModalFooter } from '@/components/lib/modalFooter';
 import { Pagination } from '@/components/lib/pagination';
 import { SingleSelectInput } from '@/components/lib/singleSelectInput';
 import { PillButton, PillGroup } from '@/components/lib/tabs';
-import { cn } from '@/utils/helpers';
 import { Task, TaskDetail } from '@/utils/types';
-import ArrowPathIcon from '@heroicons/react/24/outline/ArrowPathIcon';
 import TableCellsIcon from '@heroicons/react/24/outline/TableCellsIcon';
 import { FormEvent, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -100,6 +99,7 @@ export function ListTasks(props: { workspaceId: string }) {
 	const [importCsv, setImportCsv] = useState('');
 
 	const [filters, setFilters] = useState<TaskFilters>({});
+	const [filtersOpen, setFiltersOpen] = useState(false);
 	const [boardView, setBoardView] = useState(false);
 	const [page, setPage] = useState(1);
 	const [searchInput, setSearchInput] = useState('');
@@ -125,6 +125,7 @@ export function ListTasks(props: { workspaceId: string }) {
 
 	const tasks = data?.data.docs ?? [];
 	const projectNameById = new Map((projects?.data.docs || []).map((project) => [project.id, project.name]));
+	const activeFilterCount = [filters.status, filters.assigneeId, filters.labelId, filters.projectId].filter(Boolean).length;
 
 	// deep links open the task drawer and pre-filter the list after hydration
 	useEffect(() => {
@@ -249,34 +250,34 @@ export function ListTasks(props: { workspaceId: string }) {
 			</Modal>
 
 			<div className='flex flex-col gap-4 py-2'>
-				<div className='flex flex-wrap items-center justify-between gap-2'>
-					<div>
-						<h1 className='text-2xl font-bold'>{t('Tasks')}</h1>
-						<p className='text-sm text-disabled'>{t('Plan, track and finish the work of your team')}</p>
-					</div>
-					<div className='flex flex-wrap items-center gap-2'>
-						<Button
-							size='small'
-							variant='simple'
-							aria-label={t('Refresh')}
-							title={t('Refresh')}
-							onClick={() => refetch()}
-							LeftIcon={<ArrowPathIcon className={cn('h-[18px] w-[18px]', isFetching ? 'animate-spin' : '')} />}
-						/>
-						<Button size='small' variant='sucess' LeftIcon={<TableCellsIcon className='h-5 w-5' />} onClick={() => exportTasksCsv(props.workspaceId)}>
-							{t('Export')}
-						</Button>
-						<Button size='small' variant='simple' onClick={() => setImportOpen(true)}>
-							{t('Import')}
-						</Button>
-						<Button size='small' variant='simple' onClick={() => setLabelsOpen(true)}>
-							{t('Labels')}
-						</Button>
-						<Button size='small' onClick={() => openCreate()}>
-							{t('New task')}
-						</Button>
-					</div>
-				</div>
+				<DataListHeader
+					title={t('Tasks')}
+					description={t('Plan, track and finish the work of your team')}
+					workspaceId={props.workspaceId}
+					isFetching={isFetching}
+					refetch={refetch}
+					otherActions={
+						<div className='flex flex-wrap items-center gap-2'>
+							<Button
+								size='small'
+								variant='sucess'
+								LeftIcon={<TableCellsIcon className='h-5 w-5' />}
+								onClick={() => exportTasksCsv(props.workspaceId)}
+							>
+								{t('Export')}
+							</Button>
+							<Button size='small' variant='simple' onClick={() => setImportOpen(true)}>
+								{t('Import')}
+							</Button>
+							<Button size='small' variant='simple' onClick={() => setLabelsOpen(true)}>
+								{t('Labels')}
+							</Button>
+							<Button size='small' onClick={() => openCreate()}>
+								{t('New task')}
+							</Button>
+						</div>
+					}
+				/>
 
 				<div className='flex flex-wrap items-center gap-2'>
 					<PillGroup>
@@ -289,46 +290,54 @@ export function ListTasks(props: { workspaceId: string }) {
 						<PillButton active={boardView} onClick={() => setBoardView((prev) => !prev)}>
 							{boardView ? t('List') : t('Board')}
 						</PillButton>
+						<PillButton active={filtersOpen} onClick={() => setFiltersOpen((prev) => !prev)}>
+							{activeFilterCount ? `${t('Filters')} (${activeFilterCount})` : t('Filters')}
+						</PillButton>
 					</PillGroup>
 					<div className='ml-auto w-full sm:w-64'>
 						<Input name='search' placeholder={t('Search tasks')} value={searchInput} onChange={(e) => setSearchInput(e.target.value)} />
 					</div>
 				</div>
 
-				<div className='grid grid-cols-2 gap-2 lg:grid-cols-4'>
-					<SingleSelectInput
-						name='status_filter'
-						label={t('Status')}
-						value={filters.status || ''}
-						options={[{ value: '', label: t('All') }, ...statusOptions]}
-						onChange={(value) => updateFilters({ status: value || undefined })}
-					/>
-					<SingleSelectInput
-						name='assignee_filter'
-						label={t('Assignee')}
-						value={filters.assigneeId || ''}
-						options={[
-							{ value: '', label: t('Anyone') },
-							{ value: 'me', label: t('Me') },
-							...(members?.data || []).map((member) => ({ value: member.id, label: member.name })),
-						]}
-						onChange={(value) => updateFilters({ assigneeId: value || undefined })}
-					/>
-					<SingleSelectInput
-						name='label_filter'
-						label={t('Label')}
-						value={filters.labelId || ''}
-						options={[{ value: '', label: t('All') }, ...(labels?.data || []).map((label) => ({ value: label.id, label: label.name }))]}
-						onChange={(value) => updateFilters({ labelId: value || undefined })}
-					/>
-					<SingleSelectInput
-						name='project_filter'
-						label={t('Project')}
-						value={filters.projectId || ''}
-						options={[{ value: '', label: t('All') }, ...(projects?.data.docs || []).map((project) => ({ value: project.id, label: project.name }))]}
-						onChange={(value) => updateFilters({ projectId: value || undefined })}
-					/>
-				</div>
+				{filtersOpen ? (
+					<div className='grid grid-cols-2 gap-2 rounded-lg border border-gray-200 p-3 lg:grid-cols-4'>
+						<SingleSelectInput
+							name='status_filter'
+							label={t('Status')}
+							value={filters.status || ''}
+							options={[{ value: '', label: t('All') }, ...statusOptions]}
+							onChange={(value) => updateFilters({ status: value || undefined })}
+						/>
+						<SingleSelectInput
+							name='assignee_filter'
+							label={t('Assignee')}
+							value={filters.assigneeId || ''}
+							options={[
+								{ value: '', label: t('Anyone') },
+								{ value: 'me', label: t('Me') },
+								...(members?.data || []).map((member) => ({ value: member.id, label: member.name })),
+							]}
+							onChange={(value) => updateFilters({ assigneeId: value || undefined })}
+						/>
+						<SingleSelectInput
+							name='label_filter'
+							label={t('Label')}
+							value={filters.labelId || ''}
+							options={[{ value: '', label: t('All') }, ...(labels?.data || []).map((label) => ({ value: label.id, label: label.name }))]}
+							onChange={(value) => updateFilters({ labelId: value || undefined })}
+						/>
+						<SingleSelectInput
+							name='project_filter'
+							label={t('Project')}
+							value={filters.projectId || ''}
+							options={[
+								{ value: '', label: t('All') },
+								...(projects?.data.docs || []).map((project) => ({ value: project.id, label: project.name })),
+							]}
+							onChange={(value) => updateFilters({ projectId: value || undefined })}
+						/>
+					</div>
+				) : null}
 
 				<div className='flex flex-wrap items-center gap-2'>
 					{(savedViews?.data || []).map((view) => (

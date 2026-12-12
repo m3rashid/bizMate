@@ -1,6 +1,7 @@
 'use client';
 
 import { useUpdateTaskStatusMutation } from '@/api/tasks/client';
+import { TaskCard } from '@/components/apps/tasks/taskCard';
 import { TaskStatusChip } from '@/components/apps/tasks/taskMeta';
 import { cn } from '@/utils/helpers';
 import { Task, TaskStatus } from '@/utils/types';
@@ -16,13 +17,11 @@ import {
 	useSensors,
 } from '@dnd-kit/core';
 import { CSS } from '@dnd-kit/utilities';
-import { useFormatDateTime } from '@/hooks/dateLocale';
 import { useTranslation } from 'react-i18next';
 import { taskStatusValues } from './taskMeta';
 
-function BoardCard(props: { task: Task; projectName?: string; onOpen: () => void }) {
+function BoardCard(props: { task: Task; workspaceId: string; projectName?: string; onOpen: () => void }) {
 	const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({ id: props.task.id });
-	const formatDateTime = useFormatDateTime();
 
 	return (
 		<div
@@ -30,39 +29,38 @@ function BoardCard(props: { task: Task; projectName?: string; onOpen: () => void
 			{...listeners}
 			{...attributes}
 			style={{ transform: CSS.Translate.toString(transform) }}
-			className={cn('cursor-grab rounded-lg bg-white p-2.5 shadow ring-1 ring-gray-200', isDragging ? 'opacity-60' : '')}
+			className={cn('cursor-grab', isDragging ? 'opacity-60' : '')}
 		>
-			<button type='button' className='w-full text-left text-sm font-semibold hover:underline' onClick={props.onOpen}>
-				{props.task.title}
-			</button>
-			{props.task.due_date ? <div className='mt-1 text-xs text-disabled'>{formatDateTime(props.task.due_date)}</div> : null}
-			<div className='mt-1 flex flex-wrap gap-1'>
-				{props.projectName ? <span className='rounded bg-pageBg px-1.5 py-0.5 text-[10px] font-medium'>{props.projectName}</span> : null}
-				{(props.task.assignees || []).map((assignee) => (
-					<span key={assignee.id} className='rounded bg-pageBg px-1.5 py-0.5 text-[10px]'>
-						{assignee.name}
-					</span>
-				))}
-			</div>
+			<TaskCard {...props.task} workspaceId={props.workspaceId} projectName={props.projectName} compact onOpen={props.onOpen} />
 		</div>
 	);
 }
 
-function BoardColumn(props: { status: TaskStatus; tasks: Task[]; projectNameById: Map<string, string>; onOpenTask: (taskId: string) => void }) {
+function BoardColumn(props: {
+	status: TaskStatus;
+	tasks: Task[];
+	workspaceId: string;
+	projectNameById: Map<string, string>;
+	onOpenTask: (taskId: string) => void;
+}) {
 	const { t } = useTranslation();
 	const { setNodeRef, isOver } = useDroppable({ id: props.status });
 
 	return (
-		<div ref={setNodeRef} className={cn('flex min-h-64 flex-col gap-2 rounded-lg bg-pageBg p-2', isOver ? 'ring-2 ring-primary' : '')}>
+		<div
+			ref={setNodeRef}
+			className={cn('flex min-h-64 flex-col gap-2 rounded-lg bg-gray-50 p-2 ring-1 ring-gray-200', isOver ? 'ring-2 ring-primary' : '')}
+		>
 			<div className='flex items-center justify-between px-1'>
 				<TaskStatusChip status={props.status} />
-				<span className='text-xs text-disabled'>{props.tasks.length}</span>
+				<span className='rounded-full bg-white px-2 text-xs font-medium text-disabled ring-1 ring-gray-200'>{props.tasks.length}</span>
 			</div>
-			{props.tasks.length === 0 ? <div className='px-1 text-xs text-disabled'>{t('Drop tasks here')}</div> : null}
+			{props.tasks.length === 0 ? <div className='px-1 py-2 text-xs text-disabled'>{t('Drop tasks here')}</div> : null}
 			{props.tasks.map((task) => (
 				<BoardCard
 					key={task.id}
 					task={task}
+					workspaceId={props.workspaceId}
 					projectName={task.project_id ? props.projectNameById.get(task.project_id) : undefined}
 					onOpen={() => props.onOpenTask(task.id)}
 				/>
@@ -90,6 +88,7 @@ export function TaskBoard(props: { workspaceId: string; tasks: Task[]; onOpenTas
 					<BoardColumn
 						key={status}
 						status={status}
+						workspaceId={props.workspaceId}
 						tasks={props.tasks.filter((task) => task.status === status)}
 						projectNameById={props.projectNameById}
 						onOpenTask={props.onOpenTask}
