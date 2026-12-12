@@ -137,19 +137,20 @@ export function useUpdateFormMutation(workspaceId: string, props: { onSuccess: (
 	});
 }
 
-export function useUpdateFormBodyMutation(workspaceId: string, formId: string, props: { onSuccess: () => void }) {
+export function useUpdateFormBodyMutation(workspaceId: string, formId: string, props: { onSuccess?: () => void; silent?: boolean }) {
 	const { t } = useTranslation();
 	return useMutation({
 		mutationKey: [queryKeys.forms],
 		mutationFn: async (data: any) => apiClient(`/${workspaceId}/forms/${formId}/update-form-body`, { method: 'POST', data: data }),
+		onError: props.silent ? () => {} : undefined,
 		onSuccess: (data, variables) => {
 			if (data && data.success) {
-				toast.success(data.message || t('Form updated successfully'));
+				if (!props.silent) toast.success(data.message || t('Form updated successfully'));
 				getQueryClient().setQueryData<ApiResponse<Form>>([queryKeys.singleForm, workspaceId, formId], (old) =>
 					old ? { ...old, data: { ...old.data, form_body: variables.form_body } } : old
 				);
-				props.onSuccess();
-			} else toast.error(data.message || t('An Error occured in updating form'));
+				props.onSuccess?.();
+			} else if (!props.silent) toast.error(data.message || t('An Error occured in updating form'));
 		},
 	});
 }

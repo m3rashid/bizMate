@@ -17,6 +17,7 @@ import { cn } from '@/utils/helpers';
 import { PERMISSION_READ, permissionObjectTypes } from '@/utils/constants';
 import { Activity } from '@/utils/types';
 import { useFormatDateTime } from '@/hooks/dateLocale';
+import FunnelIcon from '@heroicons/react/24/outline/FunnelIcon';
 import TableCellsIcon from '@heroicons/react/24/outline/TableCellsIcon';
 import { Link } from 'next-view-transitions';
 import { Fragment, useEffect, useState } from 'react';
@@ -25,11 +26,19 @@ import { useTranslation } from 'react-i18next';
 const levelStyles = ['bg-cyan-500', 'bg-orange-500', 'bg-red-500'];
 const levelNames = ['Info', 'Warning', 'Error'];
 
+// activity data is a flat-ish JSON object: show it as readable key/value rows
+function detailValue(value: unknown) {
+	if (value === null || value === undefined || value === '') return '-';
+	if (typeof value === 'object') return JSON.stringify(value);
+	return String(value);
+}
+
 export function ActivityTab(props: { workspaceId: string }) {
 	const { t } = useTranslation();
 	const formatDateTime = useFormatDateTime();
 	const { hasPermission } = usePermission();
 	const [filters, setFilters] = useState<ActivityFilters>({});
+	const [filtersOpen, setFiltersOpen] = useState(false);
 	const [userEmail, setUserEmail] = useState('');
 	const [expandedActivity, setExpandedActivity] = useState<string | null>(null);
 	const [pageParam, setPageParam] = useSearchParamsState('page', '1');
@@ -63,20 +72,37 @@ export function ActivityTab(props: { workspaceId: string }) {
 					<h1 className='text-2xl font-semibold leading-6 text-gray-900'>{t('Workspace Activity')}</h1>
 					<p className='mt-2 text-sm text-gray-700'>{t('Who changed what and when, across the workspace')}</p>
 				</div>
-				<a
-					href={`${baseUrl}/${props.workspaceId}/activity/export?${activityQueryString(filters)}`}
-					className={cn(
-						buttonVariants.sucess,
-						buttonSizes.small,
-						'inline-flex items-center justify-center gap-x-2 rounded-md font-semibold text-white shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-success'
-					)}
-				>
-					<TableCellsIcon className='h-5 w-5' />
-					{t('Export')}
-				</a>
+				<div className='flex flex-wrap items-center gap-2'>
+					<button
+						type='button'
+						aria-expanded={filtersOpen}
+						onClick={() => setFiltersOpen((open) => !open)}
+						className={cn(
+							buttonVariants.simple,
+							buttonSizes.small,
+							'inline-flex items-center justify-center gap-x-2 rounded-md font-semibold shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-200'
+						)}
+					>
+						<FunnelIcon className='h-4 w-4' />
+						{t('Filters')}
+					</button>
+					<a
+						href={`${baseUrl}/${props.workspaceId}/activity/export?${activityQueryString(filters)}`}
+						className={cn(
+							buttonVariants.sucess,
+							buttonSizes.small,
+							'inline-flex items-center justify-center gap-x-2 rounded-md font-semibold text-white shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-success'
+						)}
+					>
+						<TableCellsIcon className='h-5 w-5' />
+						{t('Export')}
+					</a>
+				</div>
 			</div>
 
-			<div className='grid grid-cols-1 items-end gap-3 rounded-lg p-3 ring-2 ring-gray-100 sm:grid-cols-2 lg:grid-cols-5'>
+			<div
+				className={cn('grid grid-cols-1 items-end gap-3 rounded-lg p-3 ring-1 ring-gray-100 sm:grid-cols-2 lg:grid-cols-5', !filtersOpen && 'hidden')}
+			>
 				<Input
 					name='userEmail'
 					label={t('User email')}
@@ -174,7 +200,14 @@ export function ActivityTab(props: { workspaceId: string }) {
 										{expanded && activity.data ? (
 											<tr className='border-t border-borderColor bg-gray-50'>
 												<td colSpan={5} className='px-3 py-2'>
-													<pre className='max-h-64 overflow-auto text-xs text-gray-700'>{JSON.stringify(activity.data, null, 2)}</pre>
+													<dl className='grid max-h-64 grid-cols-[minmax(0,auto)_minmax(0,1fr)] gap-x-6 gap-y-1 overflow-auto text-xs'>
+														{Object.entries(activity.data).map(([key, value]) => (
+															<Fragment key={key}>
+																<dt className='font-medium text-gray-500'>{key}</dt>
+																<dd className='break-all text-gray-700'>{detailValue(value)}</dd>
+															</Fragment>
+														))}
+													</dl>
 												</td>
 											</tr>
 										) : null}

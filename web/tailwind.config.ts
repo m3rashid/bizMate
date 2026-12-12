@@ -28,6 +28,9 @@ const config: Config = {
 				pageBg: '#e5e7eb', // gray-200
 				borderColor: '#d1d5db', // gray-300
 
+				// set per workspace from its chosen color; brand violet elsewhere
+				workspace: 'var(--workspace-color, #7c3aed)',
+
 				textColor: '#111827', // gray-900
 
 				linkVisited: '#9333ea', // purple-600

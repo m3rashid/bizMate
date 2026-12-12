@@ -89,6 +89,21 @@ test.describe('form creation validation', () => {
 		expect(response.ok()).toBe(false);
 	});
 
+	test('rejects an element with no name and a select with no options', async ({ apiAs, fixtures }) => {
+		const owner = await apiAs('owner');
+		const base = { title: 'Invalid body', submit_text: 'Submit', cancel_text: 'Cancel' };
+
+		const nameless = await owner.post(`/api/${fixtures.workspace.id}/forms/create`, {
+			data: { ...base, form_body: [{ id: 'e2e-nameless', name: 'input', props: { label: 'No name' } }] },
+		});
+		expect(nameless.status()).toBe(400);
+
+		const optionless = await owner.post(`/api/${fixtures.workspace.id}/forms/create`, {
+			data: { ...base, form_body: [{ id: 'e2e-optionless', name: 'singleSelectInput', props: { name: 'choice', label: 'Choice', options: [] } }] },
+		});
+		expect(optionless.status()).toBe(400);
+	});
+
 	test('a new form starts with one element so it is never empty', async ({ page, fixtures, apiAs }, testInfo) => {
 		const owner = await apiAs('owner');
 		await page.goto(`/app/${fixtures.workspace.id}/forms?page=1`);

@@ -158,6 +158,8 @@ test.describe('tasks', () => {
 			await expect(page.getByRole('heading', { name: alpha })).toBeVisible();
 			await page.getByPlaceholder('Search tasks').fill('');
 
+			// filters live behind the Filters pill now
+			await page.getByRole('button', { name: 'Filters' }).click();
 			await page.getByRole('button', { name: 'Status: All' }).click();
 			await page.getByRole('option', { name: 'Done', exact: true }).click();
 			await expect(page.getByRole('heading', { name: beta })).toBeVisible();

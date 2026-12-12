@@ -99,6 +99,16 @@ export function prefillProps(element: FormElementType, initial: unknown): Record
 // elements that carry no answer and therefore need no name
 const layoutElements = new Set(['text', 'sectionHeading', 'divider', 'pageBreak', 'image', 'link', 'code', 'paragraph']);
 
+// native checkboxes submit 'on' and the stored body may already hold booleans:
+// normalize before sending so a re-save never flips required back to false
+export function toFormBodyPayload(formBody: FormElementType[]): FormElementType[] {
+	return formBody.map((element) => {
+		const required = (element.props as Record<string, unknown>)?.required;
+		if (!required) return element;
+		return { ...element, props: { ...element.props, required: required === true || required === 'on' } };
+	});
+}
+
 // validateFormBody catches the mistakes that would otherwise only surface as
 // a backend error after a save round-trip.
 export function validateFormBody(formBody: FormElementType[], t: (key: string, options?: Record<string, unknown>) => string): string | null {

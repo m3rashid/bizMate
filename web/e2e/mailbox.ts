@@ -34,6 +34,16 @@ export async function mailBodyTo(email: string, pattern: RegExp): Promise<string
 	return mail ? (mail.Body?.html_part ?? mail.Body?.text_part) : undefined;
 }
 
+// Counts the delivered emails to `email` whose body matches `pattern`, so a
+// throttle test can assert that a second request sent no second mail.
+export async function mailCountTo(email: string, pattern: RegExp): Promise<number> {
+	const messages = await readMailbox();
+	return messages.filter(
+		(message) =>
+			(message.Destination?.ToAddresses ?? []).includes(email) && pattern.test(message.Body?.html_part ?? message.Body?.text_part ?? '')
+	).length;
+}
+
 // Returns the first capture group of `pattern` from the newest email sent to
 // `email`, url-decoded (tokens are url-encoded in links).
 export async function tokenFromMailbox(email: string, pattern: RegExp): Promise<string> {

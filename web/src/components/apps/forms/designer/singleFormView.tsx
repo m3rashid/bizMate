@@ -165,11 +165,11 @@ export function FormView(props: FormViewProps) {
 				</div>
 			) : null}
 
-			{isMultiPage && pageTitle ? <h2 className='text-xl font-semibold text-gray-900'>{pageTitle}</h2> : null}
+			{isMultiPage && pageTitle ? <h2 className='text-lg font-semibold text-gray-900'>{pageTitle}</h2> : null}
 
-			<FormBuilder formBody={decorate(formBody)} className='flex flex-col gap-4 rounded-lg border-[1px] border-gray-200 bg-white p-4 shadow-md' />
+			<FormBuilder formBody={decorate(formBody)} className='flex flex-col gap-4 rounded-lg border-[1px] border-gray-200 bg-white p-3 shadow-sm' />
 
-			<div className='flex items-center justify-between gap-2 rounded-lg border-[1px] border-gray-200 bg-white p-4 shadow-md'>
+			<div className='flex items-center justify-between gap-2 rounded-lg border-[1px] border-gray-200 bg-white p-3 shadow-sm'>
 				{isMultiPage && page > 0 ? (
 					<Button
 						variant='simple'

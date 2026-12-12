@@ -212,10 +212,10 @@ export function RightSidebar() {
 	}
 
 	return (
-		<div className='w-full shrink-0 bg-gray-100 shadow-sm lg:min-w-80 lg:max-w-96'>
+		<div className='w-full shrink-0 bg-gray-100 shadow-sm lg:min-w-72 lg:max-w-80'>
 			<form ref={formRef} className='flex h-full flex-col' onSubmit={handleSave}>
-				<div className='flex items-center justify-between gap-2 border-b-2 border-b-gray-200 px-4 py-2.5'>
-					<h2 className='text-lg font-semibold'>{selectedNode ? t('Element settings') : t('Form Settings')}</h2>
+				<div className='flex items-center justify-between gap-2 border-b border-b-gray-200 px-3 py-2'>
+					<h2 className='text-base font-semibold'>{selectedNode ? t('Element settings') : t('Form Settings')}</h2>
 					{selectedNode ? (
 						<Button size='small' type='button' variant='simple' className='py-1' onClick={() => duplicateNode(selectedNode.id)}>
 							{t('Duplicate')}
@@ -223,10 +223,10 @@ export function RightSidebar() {
 					) : null}
 				</div>
 
-				<FormRenderer formBody={formBody} className='flex h-full max-h-[calc(100vh-100px)] flex-grow flex-col gap-4 overflow-y-auto p-4' />
+				<FormRenderer formBody={formBody} className='flex min-h-0 flex-grow flex-col gap-3 overflow-y-auto p-3' />
 
 				<ModalFooter
-					className='border-t-2 border-t-gray-200 px-4 py-2.5'
+					className='border-t border-t-gray-200 px-3 py-2'
 					left={
 						<Button size='small' type='button' variant='simple' onClick={handleReset} className='py-1'>
 							{t('Reset')}

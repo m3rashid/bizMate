@@ -18,6 +18,7 @@ import {
 import { AlertDialog } from '@/components/lib/alertDialog';
 import { Button } from '@/components/lib/button';
 import { Drawer } from '@/components/lib/drawer';
+import { EmptyState } from '@/components/lib/emptyState';
 import { Input } from '@/components/lib/input';
 import { PageLoader } from '@/components/lib/loaders';
 import { TextAreaInput } from '@/components/lib/textAreaInput';
@@ -41,7 +42,7 @@ export function TaskDetailDrawer(props: {
 	const formatDateTime = useFormatDateTime();
 	const { data, isPending } = useGetTask(props.workspaceId, props.taskId);
 	const task = data?.data;
-	const { data: project } = useGetProject(props.workspaceId, task?.project_id);
+	const { data: project } = useGetProject(props.workspaceId, task?.project_id || undefined);
 	const [comment, setComment] = useState('');
 	const [checklistText, setChecklistText] = useState('');
 	const [uploading, setUploading] = useState(false);
@@ -82,6 +83,9 @@ export function TaskDetailDrawer(props: {
 		}
 	}
 
+	const checklistDone = task?.checklist.filter((item) => item.done).length ?? 0;
+	const checklistTotal = task?.checklist.length ?? 0;
+
 	return (
 		<Drawer
 			open={!!props.taskId}
@@ -90,17 +94,21 @@ export function TaskDetailDrawer(props: {
 			title={task?.title || t('Task')}
 			className='max-w-2xl'
 		>
-			{isPending || !task ? (
+			{isPending ? (
 				<PageLoader />
+			) : !task ? (
+				<div className='p-6'>
+					<EmptyState title={t('Could not load the task')} />
+				</div>
 			) : (
-				<div className='flex flex-col gap-6 p-4 pb-16'>
-					<div className='flex flex-wrap items-center gap-2'>
+				<div className='flex flex-col gap-5 p-4 pb-16'>
+					<div className='flex flex-wrap items-center gap-2 rounded-lg bg-gray-50 p-2.5 ring-1 ring-gray-100'>
 						<TaskStatusChip status={task.status} />
 						<TaskPriorityChip priority={task.priority} />
 						{task.project_id ? (
 							<Link
 								href={`/app/${props.workspaceId}/projects/${task.project_id}`}
-								className='rounded-md bg-pageBg px-2 py-0.5 text-xs hover:text-primary'
+								className='rounded-md bg-white px-2 py-0.5 text-xs ring-1 ring-gray-200 hover:text-primary'
 							>
 								{project?.data?.name || t('Project')}
 							</Link>
@@ -125,42 +133,54 @@ export function TaskDetailDrawer(props: {
 						</div>
 					</div>
 
-					{task.description ? <p className='whitespace-pre-wrap text-sm'>{task.description}</p> : null}
+					{task.description ? <p className='whitespace-pre-wrap text-sm leading-6'>{task.description}</p> : null}
 
-					<div className='flex flex-wrap gap-4 text-sm'>
+					<dl className='grid grid-cols-1 gap-3 sm:grid-cols-2'>
 						<div>
-							<div className='mb-1 text-xs font-semibold uppercase text-disabled'>{t('Assignees')}</div>
-							<div className='flex flex-wrap gap-1'>
-								{task.assignees.length === 0 ? <span className='text-disabled'>-</span> : null}
+							<dt className='mb-1 text-xs font-semibold uppercase text-disabled'>{t('Assignees')}</dt>
+							<dd className='flex flex-wrap gap-1'>
+								{task.assignees.length === 0 ? <span className='text-sm text-disabled'>-</span> : null}
 								{task.assignees.map((assignee) => (
 									<span key={assignee.id} className='rounded-md bg-pageBg px-2 py-1 text-xs'>
 										{assignee.name}
 									</span>
 								))}
-							</div>
+							</dd>
 						</div>
 						<div>
-							<div className='mb-1 text-xs font-semibold uppercase text-disabled'>{t('Labels')}</div>
-							<div className='flex flex-wrap gap-1'>
-								{task.labels.length === 0 ? <span className='text-disabled'>-</span> : null}
+							<dt className='mb-1 text-xs font-semibold uppercase text-disabled'>{t('Labels')}</dt>
+							<dd className='flex flex-wrap gap-1'>
+								{task.labels.length === 0 ? <span className='text-sm text-disabled'>-</span> : null}
 								{task.labels.map((label) => (
-									<span key={label.id} className='rounded-md bg-pageBg px-2 py-1 text-xs'>
+									<span key={label.id} className='rounded-md bg-primaryLight px-2 py-1 text-xs'>
 										{label.name}
 									</span>
 								))}
-							</div>
+							</dd>
 						</div>
-					</div>
+					</dl>
+
+					<hr className='border-gray-200' />
 
 					<section>
-						<h3 className='mb-2 text-sm font-semibold'>{t('Checklist')}</h3>
+						<div className='mb-2 flex items-center justify-between'>
+							<h3 className='text-sm font-semibold'>{t('Checklist')}</h3>
+							{checklistTotal > 0 ? <span className='text-xs text-disabled'>{`${checklistDone}/${checklistTotal}`}</span> : null}
+						</div>
+						{checklistTotal > 0 ? (
+							<div className='mb-2 h-1.5 w-full overflow-hidden rounded-full bg-skeletonLight'>
+								<div className='h-full rounded-full bg-primary' style={{ width: `${Math.round((checklistDone / checklistTotal) * 100)}%` }} />
+							</div>
+						) : null}
 						<div className='flex flex-col gap-1'>
+							{task.checklist.length === 0 ? <span className='text-sm text-disabled'>{t('No checklist items')}</span> : null}
 							{task.checklist.map((item) => (
-								<div key={item.id} className='flex items-center gap-2'>
+								<div key={item.id} className='flex items-center gap-2 rounded-md px-1 py-1 hover:bg-gray-50'>
 									<input
 										type='checkbox'
 										checked={item.done}
 										aria-label={item.text}
+										className='cursor-pointer'
 										onChange={() => updateChecklistItem({ id: item.id, text: item.text, done: !item.done, position: item.position })}
 									/>
 									<span className={cn('flex-1 text-sm', item.done ? 'text-disabled line-through' : '')}>{item.text}</span>
@@ -180,7 +200,7 @@ export function TaskDetailDrawer(props: {
 								</div>
 							))}
 						</div>
-						<form className='mt-2 flex items-center gap-2' onSubmit={submitChecklistItem}>
+						<form className='mt-2 flex items-end gap-2' onSubmit={submitChecklistItem}>
 							<Input
 								name='checklist_item'
 								value={checklistText}
@@ -201,16 +221,16 @@ export function TaskDetailDrawer(props: {
 							</Button>
 						</div>
 						<div className='flex flex-col gap-1'>
-							{task.subtasks.length === 0 ? <span className='text-sm text-disabled'>-</span> : null}
+							{task.subtasks.length === 0 ? <span className='text-sm text-disabled'>{t('No subtasks yet')}</span> : null}
 							{task.subtasks.map((subtask) => (
 								<button
 									key={subtask.id}
 									type='button'
 									onClick={() => props.setTaskId(subtask.id)}
-									className='flex items-center gap-2 rounded-md px-2 py-1 text-left text-sm hover:bg-pageBg'
+									className='flex items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm ring-1 ring-gray-100 hover:bg-gray-50'
 								>
 									<TaskStatusChip status={subtask.status} />
-									<span className='flex-1'>{subtask.title}</span>
+									<span className='flex-1 truncate'>{subtask.title}</span>
 								</button>
 							))}
 						</div>
@@ -219,9 +239,10 @@ export function TaskDetailDrawer(props: {
 					<section>
 						<h3 className='mb-2 text-sm font-semibold'>{t('Comments')}</h3>
 						<div className='flex flex-col gap-2'>
+							{task.comments.length === 0 ? <span className='text-sm text-disabled'>{t('No comments yet')}</span> : null}
 							{task.comments.map((item) => (
-								<div key={item.id} className='rounded-md bg-pageBg p-2'>
-									<div className='flex items-center justify-between'>
+								<div key={item.id} className='rounded-lg bg-gray-50 p-3 ring-1 ring-gray-100'>
+									<div className='flex items-center justify-between gap-2'>
 										<div className='text-xs font-semibold'>{item.user_name}</div>
 										<div className='flex items-center gap-2 text-xs text-disabled'>
 											{formatDateTime(item.created_at)}
@@ -257,11 +278,12 @@ export function TaskDetailDrawer(props: {
 					<section>
 						<h3 className='mb-2 text-sm font-semibold'>{t('Attachments')}</h3>
 						<div className='flex flex-col gap-1'>
+							{task.attachments.length === 0 ? <span className='text-sm text-disabled'>{t('No attachments yet')}</span> : null}
 							{task.attachments.map((attachment) => (
-								<div key={attachment.id} className='flex items-center justify-between gap-2 text-sm'>
+								<div key={attachment.id} className='flex items-center justify-between gap-2 rounded-md px-1 py-1 text-sm hover:bg-gray-50'>
 									<button
 										type='button'
-										className='truncate text-left underline hover:text-primary'
+										className='truncate text-left text-primary hover:underline'
 										onClick={() => downloadTaskAttachment(props.workspaceId, task.id, attachment.id, attachment.name)}
 									>
 										{attachment.name}

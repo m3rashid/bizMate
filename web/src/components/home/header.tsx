@@ -3,12 +3,13 @@ import { AppDrawer } from '@/components/home/appDrawer';
 import { LanguageSwitcher } from '@/components/home/languageSwitcher';
 import { NotificationBell } from '@/components/home/notificationBell';
 import { Logout } from '@/components/home/logout';
+import { WorkspaceBadge } from '@/components/home/workspaceAccent';
 import { BrandLogo } from '@/components/lib/brandLogo';
 import { PopoverMenu } from '@/components/lib/popoverMenu';
 import { TranslatedText } from '@/translations/translatedText';
 import { Link } from 'next-view-transitions';
 
-export async function Header(props: { workspaceId?: string }) {
+export async function Header(props: { workspaceId?: string; hideGotoApp?: boolean }) {
 	const user = await getUserFromCookie();
 
 	return (
@@ -19,9 +20,17 @@ export async function Header(props: { workspaceId?: string }) {
 					href={props.workspaceId ? `/app/${props.workspaceId}` : '/'}
 					className='flex cursor-pointer select-none items-center gap-1 hover:text-primary'
 				>
-					<BrandLogo imgClassName='h-7 w-7' />
+					<BrandLogo imgClassName='h-7 w-7' viewTransitionName='brandLogoImage' />
 					<h2 className='m-0 hidden p-0 text-xl font-bold sm:block'>Bizmate</h2>
 				</Link>
+				{!!props.workspaceId ? (
+					<>
+						<span aria-hidden className='self-center text-disabled'>
+							/
+						</span>
+						<WorkspaceBadge workspaceId={props.workspaceId} />
+					</>
+				) : null}
 			</div>
 
 			<div className='flex items-center gap-2'>
@@ -42,13 +51,13 @@ export async function Header(props: { workspaceId?: string }) {
 					</>
 				) : (
 					<div className='flex gap-2'>
-						{user && user.userId ? (
-							<Link href='/app'>
-								<TranslatedText text='Goto App' />
-							</Link>
-						) : (
+						{!user || !user.userId ? (
 							<Link href='/auth/login'>
 								<TranslatedText text='Login' />
+							</Link>
+						) : props.hideGotoApp ? null : (
+							<Link href='/app'>
+								<TranslatedText text='Goto App' />
 							</Link>
 						)}
 					</div>

@@ -43,7 +43,7 @@ export function WorkspaceInviteItem(invite: WorkspaceInviteItemProps) {
 	const { mutate: revokeInvite, isPending: revokeInvitePending } = useRevokeWorkspaceInviteMutation(invite.currentWorkspaceId);
 
 	return (
-		<div className='mb-6 rounded-lg shadow-lg ring-2 ring-gray-100'>
+		<div className='mb-6 rounded-lg shadow-sm ring-1 ring-gray-100'>
 			<div className='mb-2 p-2.5 text-sm font-semibold'>
 				{invite.workspace_name}
 				{invite.inviteToken ? null : (
@@ -105,8 +105,8 @@ export function WorkspaceInvites(props: { currentUserId: string; inviteToken?: s
 	if (!workspaceInvites) return <PingLoader className='mt-8 h-12 w-12 border-8' />;
 	if (workspaceInvites.data.length === 0) {
 		return (
-			<div className='w-full flex-grow cursor-not-allowed rounded-lg border-2 border-dashed border-gray-300 p-12 text-center sm:min-w-80 md:max-w-lg'>
-				<UserPlusIcon className='mx-auto h-8 w-8 text-gray-400' />
+			<div className='w-full flex-grow cursor-not-allowed rounded-lg border border-dashed border-gray-300 p-8 text-center sm:min-w-80 md:max-w-lg'>
+				<UserPlusIcon className='mx-auto h-7 w-7 text-gray-400' />
 				<span className='mt-2 block text-sm font-semibold text-gray-900'>{t('No pending invitations')}</span>
 			</div>
 		);
@@ -159,6 +159,7 @@ export function SendWorkspaceInvite() {
 			<form className='flex flex-col items-end justify-center gap-4 sm:max-w-xl lg:flex-row' onSubmit={onSubmit} ref={formRef}>
 				<Input name='email' type='email' label={t('Member email')} placeholder='rashid@bizmate.com' required className='w-full flex-grow' />
 				<Button
+					size='small'
 					type='submit'
 					className='h-[35px] w-44'
 					label={t('Send invitation')}

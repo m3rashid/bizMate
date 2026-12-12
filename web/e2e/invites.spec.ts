@@ -36,6 +36,29 @@ test('@core an invited user accepts from the emailed link and joins with the Mem
 	expect(roleNames).toContain('Member');
 });
 
+test('@core an invite link survives sign-in', async ({ fixtures, page, pageAs, baseURL }, testInfo) => {
+	const suffix = uniqueSuffix(testInfo);
+	const email = `e2e-in-${suffix}@bizmate.test`;
+	await registerUser(baseURL, { name: `E2E Invite Next ${suffix}`, email, password: fixtures.password });
+
+	const ownerPage = await pageAs('owner');
+	await ownerPage.goto(`/app/${fixtures.workspace.id}/hr?tab=invitations`);
+	await ownerPage.getByLabel('Member email').fill(email);
+	await ownerPage.getByRole('button', { name: 'Send invitation' }).click();
+	await expect(ownerPage.getByText('Invite sent successfully')).toBeVisible();
+	const token = await tokenFromMailbox(email, /inviteToken=([^"&\s]+)/);
+
+	// signed out: the invite URL must be kept as the post-login destination
+	await page.goto(`/app?inviteToken=${encodeURIComponent(token)}`);
+	await expect(page).toHaveURL(/\/auth\/login\?next=/);
+	await page.getByLabel(/^Email/).fill(email);
+	await page.getByLabel(/^Password/).fill(fixtures.password);
+	await page.getByRole('button', { name: 'Login', exact: true }).click();
+
+	await expect(page).toHaveURL(/inviteToken=/);
+	await expect(page.getByRole('button', { name: 'Accept', exact: true })).toBeVisible();
+});
+
 test('an invited user rejects and does not join the workspace', async ({ fixtures, pageAs, apiAs, baseURL }, testInfo) => {
 	const suffix = uniqueSuffix(testInfo);
 	const email = `e2e-reject-${suffix}@bizmate.test`;

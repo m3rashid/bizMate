@@ -24,7 +24,7 @@ export function ElementWrapper(props: ElementWrapperProps) {
 			{...attributes}
 			{...listeners}
 			className={cn(
-				'relative my-2 rounded-md border-2 border-gray-200 px-3 py-2',
+				'relative my-1.5 rounded-md border border-gray-200 px-2.5 py-1.5',
 				selectedNode?.id === props.item.id ? 'ring-2 ring-danger' : 'bg-gray-100',
 				isDragging ? 'cursor-grab' : ''
 			)}
@@ -45,7 +45,7 @@ export function ElementWrapper(props: ElementWrapperProps) {
 							duplicateNode(props.item.id);
 						}}
 					>
-						<DocumentDuplicateIcon className='-mr-0.5 h-6 w-6' />
+						<DocumentDuplicateIcon className='-mr-0.5 h-5 w-5' />
 					</button>
 				</Tooltip>
 
@@ -61,7 +61,7 @@ export function ElementWrapper(props: ElementWrapperProps) {
 							removeNode(props.item.id);
 						}}
 					>
-						<XMarkIcon className='-mr-0.5 h-6 w-6' />
+						<XMarkIcon className='-mr-0.5 h-5 w-5' />
 					</button>
 				</Tooltip>
 			</div>

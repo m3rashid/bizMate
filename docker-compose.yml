@@ -66,11 +66,14 @@ services:
       retries: 10
 
   # SES mail catcher for local mail: sent mail is listed at http://localhost:4566/_aws/ses
+  # (open http://localhost:7777 for a UI; `make start` serves it).
   localstack:
     image: localstack/localstack:4
     environment:
       SERVICES: ses
       AWS_DEFAULT_REGION: us-east-1
+      # the mailbox UI is served from :7777 and reads the SES dump in the browser
+      EXTRA_CORS_ALLOWED_ORIGINS: http://localhost:7777
     ports:
       - 4566:4566
     volumes:
