@@ -9,7 +9,6 @@ import (
 	"context"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const countFormsInWorkspace = `-- name: CountFormsInWorkspace :many
@@ -50,54 +49,4 @@ func (q *Queries) CountUsersInWorkspace(ctx context.Context, workspaceID uuid.UU
 	var count int64
 	err := row.Scan(&count)
 	return count, err
-}
-
-const getWorkspaceOnboardingCounts = `-- name: GetWorkspaceOnboardingCounts :one
-select
-	(select count(*) from users_workspaces_relation where users_workspaces_relation.workspace_id = $1 and users_workspaces_relation.deleted = false) as members,
-	(select count(*) from workspace_invites where workspace_invites.workspace_id = $1) as pending_invites,
-	(select count(*) from forms where forms.workspace_id = $1 and forms.deleted = false) as forms
-`
-
-type GetWorkspaceOnboardingCountsRow struct {
-	Members        int64 `json:"members"`
-	PendingInvites int64 `json:"pending_invites"`
-	Forms          int64 `json:"forms"`
-}
-
-func (q *Queries) GetWorkspaceOnboardingCounts(ctx context.Context, workspaceID uuid.UUID) (GetWorkspaceOnboardingCountsRow, error) {
-	row := q.db.QueryRow(ctx, getWorkspaceOnboardingCounts, workspaceID)
-	var i GetWorkspaceOnboardingCountsRow
-	err := row.Scan(&i.Members, &i.PendingInvites, &i.Forms)
-	return i, err
-}
-
-const listWorkspaceFormTimes = `-- name: ListWorkspaceFormTimes :many
-select id, created_at, first_viewed_at from forms where workspace_id = $1 and deleted = false
-`
-
-type ListWorkspaceFormTimesRow struct {
-	ID            uuid.UUID          `json:"id"`
-	CreatedAt     pgtype.Timestamptz `json:"created_at"`
-	FirstViewedAt pgtype.Timestamptz `json:"first_viewed_at"`
-}
-
-func (q *Queries) ListWorkspaceFormTimes(ctx context.Context, workspaceID uuid.UUID) ([]ListWorkspaceFormTimesRow, error) {
-	rows, err := q.db.Query(ctx, listWorkspaceFormTimes, workspaceID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ListWorkspaceFormTimesRow
-	for rows.Next() {
-		var i ListWorkspaceFormTimesRow
-		if err := rows.Scan(&i.ID, &i.CreatedAt, &i.FirstViewedAt); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
 }

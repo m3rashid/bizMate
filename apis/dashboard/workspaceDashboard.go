@@ -38,43 +38,6 @@ func getWorkspaceDashboard(ctx *fiber.Ctx) error {
 	}
 	dashboardResponse.Users = usersCount
 
-	onboardingCounts, err := queries.GetWorkspaceOnboardingCounts(ctx.Context(), workspaceId)
-	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
-	}
-
-	mongoConn, err := utils.GetMongoDB()
-	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
-	}
-	responseStats, err := repository.GetWorkspaceResponseStats(ctx.Context(), mongoConn, workspaceId)
-	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
-	}
-
-	dashboardResponse.Activation = ActivationResponse{
-		Members:         onboardingCounts.Members,
-		PendingInvites:  onboardingCounts.PendingInvites,
-		Forms:           onboardingCounts.Forms,
-		Responses:       responseStats.Count,
-		Activated:       responseStats.FirstAt != nil,
-		FirstResponseAt: responseStats.FirstAt,
-	}
-
-	formTimes, err := queries.ListWorkspaceFormTimes(ctx.Context(), workspaceId)
-	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
-	}
-	firstResponses, err := repository.GetFormFirstResponses(ctx.Context(), mongoConn, workspaceId)
-	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
-	}
-	triageStats, err := repository.GetFormResponseTriageStats(ctx.Context(), mongoConn, workspaceId)
-	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
-	}
-	dashboardResponse.Loop = buildLoopHealth(formTimes, firstResponses, triageStats)
-
 	openTasks, err := queries.CountOpenTasksAssignedToUser(ctx.Context(), repository.CountOpenTasksAssignedToUserParams{WorkspaceID: workspaceId, UserID: userId})
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)

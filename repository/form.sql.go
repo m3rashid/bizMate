@@ -255,21 +255,6 @@ func (q *Queries) PaginateForms(ctx context.Context, arg PaginateFormsParams) ([
 	return items, nil
 }
 
-const recordFormFirstView = `-- name: RecordFormFirstView :exec
-update forms set first_viewed_at = CURRENT_TIMESTAMP
-where id = $1 and workspace_id = $2 and first_viewed_at is null
-`
-
-type RecordFormFirstViewParams struct {
-	ID          uuid.UUID `json:"id"`
-	WorkspaceID uuid.UUID `json:"workspace_id"`
-}
-
-func (q *Queries) RecordFormFirstView(ctx context.Context, arg RecordFormFirstViewParams) error {
-	_, err := q.db.Exec(ctx, recordFormFirstView, arg.ID, arg.WorkspaceID)
-	return err
-}
-
 const updateForm = `-- name: UpdateForm :exec
 update forms set
 	title = $3,

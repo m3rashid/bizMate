@@ -10,12 +10,6 @@ test.describe('workspace dashboard', () => {
 		await expect(page.getByText('Number of members in the workspace')).toBeVisible();
 		await expect(page.getByRole('heading', { name: 'Apps and Services' })).toBeVisible();
 
-		// loop health combines views, responses and triage
-		await expect(page.getByText('How responses flow back to you')).toBeVisible();
-		await expect(page.getByText('Viewed within 24h')).toBeVisible();
-		await expect(page.getByText('Time to first response')).toBeVisible();
-		await expect(page.getByText('Acted on')).toBeVisible();
-
 		// the public form page records a view (204, anonymous-friendly)
 		const owner = await apiAs('owner');
 		const viewed = await owner.post(`/api/${fixtures.workspace.id}/forms/${fixtures.sampleFormId}/viewed`);

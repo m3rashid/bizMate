@@ -48,9 +48,9 @@ func viewDevice(userAgent string) string {
 	}
 }
 
-// recordFormView stores one public view of a form. Views feed the loop
-// metric "share viewed within 24h"; the caller is anonymous, so the form is
-// resolved by URL and a failed insert never blocks the form page.
+// recordFormView stores one public view of a form for the form analytics
+// page; the caller is anonymous, so the form is resolved by URL and a failed
+// insert never blocks the form page.
 func recordFormView(ctx *fiber.Ctx) error {
 	formId, err := utils.StringToUuid(ctx.Params("formId"))
 	if err != nil {
@@ -104,12 +104,6 @@ func recordFormView(ctx *fiber.Ctx) error {
 		Source:      viewSource(ctx.Get(fiber.HeaderReferer)),
 		Device:      viewDevice(ctx.Get(fiber.HeaderUserAgent)),
 	}); err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
-	}
-
-	// the lasting first-view record lives on the form row: expiring viewer
-	// documents must never erase the loop metric's history
-	if err := queries.RecordFormFirstView(ctx.Context(), repository.RecordFormFirstViewParams{ID: formId, WorkspaceID: workspaceId}); err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
