@@ -51,6 +51,14 @@ type Environment struct {
 	AwsBucketName      string
 	AwsAccessKeyId     string
 	AwsSecretAccessKey string
+	// AwsSqsEndpoint points the SQS client at localstack in dev; empty means
+	// the real AWS endpoint from the region.
+	AwsSqsEndpoint string
+
+	WorkflowQueueEnabled      bool
+	WorkflowJobsQueueUrl      string
+	WorkflowCommandsQueueUrl  string
+	WorkflowWorkerConcurrency int
 
 	SeedDefaultPassword string
 	SessionSecret       string
@@ -75,6 +83,14 @@ func getEnv(key string, defaultValue ...string) string {
 		return defaultValue[0]
 	}
 
+	return value
+}
+
+func getEnvInt(key string, fallback int) int {
+	value, err := strconv.Atoi(os.Getenv(key))
+	if err != nil || value < 1 {
+		return fallback
+	}
 	return value
 }
 
@@ -143,6 +159,12 @@ func SetupEnv() {
 		AwsBucketName:      getEnv("AWS_BUCKET_NAME"),
 		AwsAccessKeyId:     getEnv("AWS_ACCESS_KEY_ID"),
 		AwsSecretAccessKey: getEnv("AWS_SECRET_ACCESS_KEY"),
+		AwsSqsEndpoint:     getEnv("AWS_ENDPOINT_URL_SQS"),
+
+		WorkflowQueueEnabled:      getEnv("WORKFLOW_QUEUE_ENABLED", "false") == "true",
+		WorkflowJobsQueueUrl:      getEnv("WORKFLOW_JOBS_QUEUE_URL"),
+		WorkflowCommandsQueueUrl:  getEnv("WORKFLOW_COMMANDS_QUEUE_URL"),
+		WorkflowWorkerConcurrency: getEnvInt("WORKFLOW_WORKER_CONCURRENCY", 5),
 
 		SeedDefaultPassword:    getEnv("SEED_DEFAULT_PASSWORD"),
 		SessionSecret:          getEnv("SESSION_SECRET"),

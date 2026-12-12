@@ -7,6 +7,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
+	"github.com/aws/aws-sdk-go-v2/service/sqs"
 )
 
 var awsConfig *aws.Config
@@ -21,6 +22,19 @@ func newConfig() (aws.Config, error) {
 	}
 
 	return *awsConfig, nil
+}
+
+// GetSqsClient builds the SQS client, pointed at localstack when configured.
+func GetSqsClient() (*sqs.Client, error) {
+	cfg, err := newConfig()
+	if err != nil {
+		return nil, err
+	}
+	return sqs.NewFromConfig(cfg, func(options *sqs.Options) {
+		if Env.AwsSqsEndpoint != "" {
+			options.BaseEndpoint = aws.String(Env.AwsSqsEndpoint)
+		}
+	}), nil
 }
 
 func GetPresignURL() (string, error) {
