@@ -101,7 +101,7 @@ test.describe('logout', () => {
 		await api.dispose();
 
 		await page.goto(`/app/${fixtures.workspace.id}`);
-		await page.getByRole('button', { name: 'Actions' }).click();
+		await page.getByRole('button', { name: fixtures.users.owner.email }).click();
 		await page.getByRole('button', { name: 'Logout' }).click();
 
 		await expect.poll(async () => (await page.context().cookies()).some((cookie) => cookie.name === 'token')).toBe(false);
