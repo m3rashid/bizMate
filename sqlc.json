@@ -72,6 +72,22 @@
             {
               "column": "workflow_runs.action_log",
               "go_type": { "type": "WorkflowActionLogList" }
+            },
+            {
+              "column": "workflow_commands.output",
+              "go_type": { "type": "WorkflowTriggerConfig" }
+            },
+            {
+              "column": "workflows.graph",
+              "go_type": { "type": "WorkflowGraph" }
+            },
+            {
+              "column": "workflow_runs.graph_snapshot",
+              "go_type": { "type": "WorkflowGraph" }
+            },
+            {
+              "column": "workflow_run_nodes.output",
+              "go_type": { "type": "WorkflowTriggerConfig" }
             }
           ]
         }

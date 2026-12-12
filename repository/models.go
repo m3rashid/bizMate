@@ -320,6 +320,21 @@ type Workflow struct {
 	UpdatedAt     pgtype.Timestamptz    `json:"updated_at"`
 	LastRunStatus *string               `json:"last_run_status"`
 	LastRunError  *string               `json:"last_run_error"`
+	Graph         WorkflowGraph         `json:"graph"`
+}
+
+type WorkflowCommand struct {
+	CommandID   string                `json:"command_id"`
+	RunID       uuid.UUID             `json:"run_id"`
+	WorkspaceID uuid.UUID             `json:"workspace_id"`
+	ActionIndex int32                 `json:"action_index"`
+	Type        string                `json:"type"`
+	Status      string                `json:"status"`
+	Output      WorkflowTriggerConfig `json:"output"`
+	Error       *string               `json:"error"`
+	CreatedAt   pgtype.Timestamptz    `json:"created_at"`
+	AppliedAt   pgtype.Timestamptz    `json:"applied_at"`
+	NodeID      *string               `json:"node_id"`
 }
 
 type WorkflowRun struct {
@@ -341,6 +356,23 @@ type WorkflowRun struct {
 	ResumeAt          pgtype.Timestamptz    `json:"resume_at"`
 	FinishedAt        pgtype.Timestamptz    `json:"finished_at"`
 	CreatedAt         pgtype.Timestamptz    `json:"created_at"`
+	ClaimedAt         pgtype.Timestamptz    `json:"claimed_at"`
+	SourceType        *string               `json:"source_type"`
+	SourceID          *string               `json:"source_id"`
+	CancelRequestedAt pgtype.Timestamptz    `json:"cancel_requested_at"`
+	GraphSnapshot     WorkflowGraph         `json:"graph_snapshot"`
+}
+
+type WorkflowRunNode struct {
+	RunID      uuid.UUID             `json:"run_id"`
+	NodeID     string                `json:"node_id"`
+	Status     string                `json:"status"`
+	Attempt    int32                 `json:"attempt"`
+	Output     WorkflowTriggerConfig `json:"output"`
+	Error      *string               `json:"error"`
+	StartedAt  pgtype.Timestamptz    `json:"started_at"`
+	FinishedAt pgtype.Timestamptz    `json:"finished_at"`
+	ResumeAt   pgtype.Timestamptz    `json:"resume_at"`
 }
 
 type Workspace struct {
