@@ -37,7 +37,7 @@ services:
 
   # Executes workflow runs pulled from SQS. No ports: it only talks to Postgres
   # and the queues. Same image as the API, different entrypoint.
-  worker:
+  workflow-worker:
     build:
       context: .
       dockerfile: dev.Dockerfile
@@ -53,7 +53,7 @@ services:
       WORKFLOW_COMMANDS_QUEUE_URL: http://localstack:4566/000000000000/workflow-commands
     volumes:
       - .:/app
-    command: go run ./cmd/worker
+    command: go run ./cmd/workflow-worker
     depends_on:
       postgresdb:
         condition: service_healthy

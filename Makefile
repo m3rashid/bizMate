@@ -59,7 +59,7 @@ build:
 	(rm -rf bin/backend || true) && go build -o bin/backend ./cmd/api
 
 build-worker:
-	go build -o bin/worker ./cmd/worker
+	go build -o bin/worker ./cmd/workflow-worker
 
 # Full E2E suite in Docker (headless)
 # Seed knobs pass through the environment, e.g. E2E_SEED_SCALE=500 make e2e
