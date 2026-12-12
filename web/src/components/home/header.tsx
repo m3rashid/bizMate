@@ -3,6 +3,7 @@ import { AppDrawer } from '@/components/home/appDrawer';
 import { LanguageSwitcher } from '@/components/home/languageSwitcher';
 import { NotificationBell } from '@/components/home/notificationBell';
 import { Logout } from '@/components/home/logout';
+import { WorkspaceBadge } from '@/components/home/workspaceAccent';
 import { BrandLogo } from '@/components/lib/brandLogo';
 import { PopoverMenu } from '@/components/lib/popoverMenu';
 import { TranslatedText } from '@/translations/translatedText';
@@ -22,6 +23,14 @@ export async function Header(props: { workspaceId?: string; hideGotoApp?: boolea
 					<BrandLogo imgClassName='h-7 w-7' viewTransitionName='brandLogoImage' />
 					<h2 className='m-0 hidden p-0 text-xl font-bold sm:block'>Bizmate</h2>
 				</Link>
+				{!!props.workspaceId ? (
+					<>
+						<span aria-hidden className='self-center text-disabled'>
+							/
+						</span>
+						<WorkspaceBadge workspaceId={props.workspaceId} />
+					</>
+				) : null}
 			</div>
 
 			<div className='flex items-center gap-2'>
