@@ -6,7 +6,7 @@ import { FormElementType, Props } from '@/components/apps/forms/renderer/types';
 import { generateRandomString } from '@/utils/helpers';
 import { DragEndEvent, UniqueIdentifier } from '@dnd-kit/core';
 import { arrayMove } from '@dnd-kit/sortable';
-import { createContext, Dispatch, PropsWithChildren, SetStateAction, useContext, useState } from 'react';
+import { createContext, Dispatch, PropsWithChildren, SetStateAction, useContext, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 const propsNodeNotSelected: Props = {
@@ -20,14 +20,12 @@ export type FormDesigner = {
 		submitText: string;
 		cancelText: string;
 	};
-	viewType: 'build' | 'preview';
 	formBody: FormElementType[];
 	selectedNode: FormElementType | null;
 };
 
 const formDesignerDefaultState: FormDesigner = {
 	formBody: [],
-	viewType: 'build',
 	selectedNode: null,
 	rootProps: {
 		cancelText: 'Back',
@@ -60,8 +58,10 @@ export function useFormDesigner() {
 	const context = useContext(FormDesignerContext);
 	if (!context) throw new Error('useFormDesigner must be used within FormDesignerProvider');
 	const { state, setState: setFormDesigner, past, setPast, future, setFuture } = context;
-	const { formBody, viewType, selectedNode, rootProps } = state;
+	const { formBody, selectedNode, rootProps } = state;
 	const defaultFormDesignerFormBody = getDefaultFormBody(t);
+	// the settings panel applies on every keystroke: coalesce a typing burst into one undo step
+	const lastPropEdit = useRef(0);
 
 	function __setInitialFormBody(formBody: FormElementType[], cancelText: string, submitText: string) {
 		if (formBody.length !== 0) {
@@ -115,14 +115,17 @@ export function useFormDesigner() {
 		});
 	}
 
-	function changeViewType(viewType?: FormDesigner['viewType']) {
-		setFormDesigner((prev) => ({ ...prev, viewType: viewType || (prev.viewType === 'build' ? 'preview' : 'build') }));
-	}
-
 	function insertNewNode(newNode: Omit<FormElementType, 'id'>) {
 		pushHistory();
 		const node: FormElementType = { ...newNode, props: {}, id: generateRandomString() };
-		if (newNode.name === 'singleSelectInput' || newNode.name === 'radioInput' || newNode.name === 'multiSelectInput') node.props = { options: [] };
+		const widget = supportedWidgets.find((w) => w.name === newNode.name);
+		const defaultProps: Record<string, any> = { label: t(widget?.label ?? newNode.name) };
+		if (widget && 'name' in widget.props) {
+			const sameTypeCount = formBody.filter((n) => n.name === newNode.name).length + 1;
+			defaultProps.name = `${newNode.name}_${sameTypeCount}`;
+		}
+		if (newNode.name === 'singleSelectInput' || newNode.name === 'radioInput' || newNode.name === 'multiSelectInput') defaultProps.options = [];
+		node.props = { ...node.props, ...defaultProps };
 		setFormDesigner((prev) => ({ ...prev, selectedNode: node, formBody: [...prev.formBody, node] }));
 	}
 
@@ -148,8 +151,9 @@ export function useFormDesigner() {
 	}
 
 	function updateNode(nodeKey: string, props: Props) {
-		pushHistory();
-		// no toast here: the designer autosaves, so every edit would spam one
+		const now = Date.now();
+		if (now - lastPropEdit.current > 1000) pushHistory();
+		lastPropEdit.current = now;
 		setFormDesigner((prev) => ({ ...prev, formBody: prev.formBody.map((node) => ({ ...node, props: node.id === nodeKey ? props : node.props })) }));
 	}
 
@@ -160,7 +164,6 @@ export function useFormDesigner() {
 
 	return {
 		formBody,
-		viewType,
 		rootProps,
 		removeNode,
 		duplicateNode,
@@ -172,7 +175,6 @@ export function useFormDesigner() {
 		selectedNode,
 		insertNewNode,
 		handleDragEnd,
-		changeViewType,
 		setFormDesigner,
 		__setInitialFormBody,
 		getSelectedNodeProps,

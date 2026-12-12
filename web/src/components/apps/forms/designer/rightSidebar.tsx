@@ -2,12 +2,10 @@ import FormRenderer from '@/components/apps/forms/renderer';
 import { FormElementType, Props } from '@/components/apps/forms/renderer/types';
 import { flattenFormBody } from '@/components/apps/forms/designer/logic';
 import { Button } from '@/components/lib/button';
-import { ModalFooter } from '@/components/lib/modalFooter';
 import { useFormDesigner } from '@/hooks/formDesigner';
-import { camelCaseToSentenceCase, generateRandomString } from '@/utils/helpers';
-import { FormEvent, MouseEvent, useMemo, useRef } from 'react';
+import { camelCaseToSentenceCase } from '@/utils/helpers';
+import { useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { toast } from 'sonner';
 
 type PropsToFormBodyProps = { _props: Props; values: Record<string, any>; t: (key: string) => string };
 function propsToFormBody({ _props, values, t }: PropsToFormBodyProps): FormElementType[] {
@@ -16,7 +14,9 @@ function propsToFormBody({ _props, values, t }: PropsToFormBodyProps): FormEleme
 	const props = Object.entries(_props);
 	for (let i = 0; i < props.length; i++) {
 		const [key, [required, description, value]] = props[i];
-		const id = generateRandomString();
+		// the field id is also its React key: it must stay stable while the form
+		// re-renders live on every keystroke, or the inputs remount and lose focus
+		const id = key;
 		if (value === 'string') {
 			formBody.push({
 				id,
@@ -83,9 +83,10 @@ export function RightSidebar() {
 	const formRef = useRef<HTMLFormElement>(null);
 
 	// eslint-disable-next-line react-hooks/exhaustive-deps
-	const formBody = useMemo(() => {
-		const body = propsToFormBody({ ...getSelectedNodeProps(), t });
-		if (!selectedNode) return body;
+	const { formBody, logicBody } = useMemo(() => {
+		const baseBody = propsToFormBody({ ...getSelectedNodeProps(), t });
+		const conditions: FormElementType[] = [];
+		if (!selectedNode) return { formBody: baseBody, logicBody: conditions };
 
 		const id = (key: string) => `logic-${key}`;
 		const fieldOptions = [
@@ -96,7 +97,7 @@ export function RightSidebar() {
 		];
 
 		if (selectedNode.name === 'pageBreak') {
-			body.push(
+			conditions.push(
 				{
 					id: id('jumpIfField'),
 					name: 'singleSelectInput',
@@ -113,10 +114,10 @@ export function RightSidebar() {
 					props: { name: 'jumpToPage', label: t('Jump to page number'), type: 'number', min: 1, defaultValue: selectedNode.props.jumpToPage },
 				}
 			);
-			return body;
+			return { formBody: baseBody, logicBody: conditions };
 		}
 
-		body.push(
+		conditions.push(
 			{
 				id: id('showIfField'),
 				name: 'singleSelectInput',
@@ -140,29 +141,21 @@ export function RightSidebar() {
 		);
 
 		if (['singleSelectInput', 'radioInput', 'multiSelectInput'].includes(selectedNode.name)) {
-			body.push({
+			conditions.push({
 				id: id('allowOther'),
 				name: 'togglerInput',
 				props: { name: 'allowOther', label: t('Allow "Other" option with free text'), defaultChecked: !!selectedNode.props.allowOther },
 			});
 		}
-		return body;
+		return { formBody: baseBody, logicBody: conditions };
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [selectedNode, t, designerFormBody]);
 
-	function handleReset(e: MouseEvent<HTMLButtonElement>) {
-		e.stopPropagation();
-		e.preventDefault();
-		formRef.current?.reset();
-		if (selectedNode) updateNode(selectedNode.id, {});
-		else setFormDesigner((prev) => ({ ...prev, previousText: 'Previous', nextText: 'Next' }));
-	}
+	function applyChanges() {
+		const form = formRef.current;
+		if (!form) return;
 
-	function handleSave(e: FormEvent<HTMLFormElement>) {
-		e.preventDefault();
-		e.stopPropagation();
-
-		const formData = Object.fromEntries(new FormData(e.target as HTMLFormElement).entries()) as any;
+		const formData = Object.fromEntries(new FormData(form).entries()) as any;
 		// native checkboxes submit 'on' and native numbers submit strings: convert
 		// every designer prop back to the type the form body stores
 		const { _props } = getSelectedNodeProps();
@@ -194,18 +187,11 @@ export function RightSidebar() {
 
 			updateNode(selectedNode.id, formData);
 		} else {
-			toast.success(t('Form Settings updated'));
 			setFormDesigner((prev) => ({
 				...prev,
 				rootProps: {
-					title: formData.title,
-					cancelText: formData.previousText,
-					submitText: formData.nextText,
-					description: formData.description,
-					sendResponseEmail: formData.sendResponseEmail,
-					allowResponseUpdate: formData.allowResponseUpdate,
-					allowMultipleResponse: formData.allowMultipleResponse,
-					allowAnonymousResponse: formData.allowAnonymousResponse,
+					cancelText: formData.cancelText || prev.rootProps.cancelText,
+					submitText: formData.submitText || prev.rootProps.submitText,
 				},
 			}));
 		}
@@ -213,7 +199,7 @@ export function RightSidebar() {
 
 	return (
 		<div className='w-full shrink-0 bg-gray-100 shadow-sm lg:min-w-72 lg:max-w-80'>
-			<form ref={formRef} className='flex h-full flex-col' onSubmit={handleSave}>
+			<form ref={formRef} className='flex h-full flex-col' onChange={applyChanges} onSubmit={(e) => e.preventDefault()}>
 				<div className='flex items-center justify-between gap-2 border-b border-b-gray-200 px-3 py-2'>
 					<h2 className='text-base font-semibold'>{selectedNode ? t('Element settings') : t('Form Settings')}</h2>
 					{selectedNode ? (
@@ -223,20 +209,15 @@ export function RightSidebar() {
 					) : null}
 				</div>
 
-				<FormRenderer formBody={formBody} className='flex min-h-0 flex-grow flex-col gap-3 overflow-y-auto p-3' />
-
-				<ModalFooter
-					className='border-t border-t-gray-200 px-3 py-2'
-					left={
-						<Button size='small' type='button' variant='simple' onClick={handleReset} className='py-1'>
-							{t('Reset')}
-						</Button>
-					}
-				>
-					<Button size='small' type='submit' className='py-1'>
-						{t('Save')}
-					</Button>
-				</ModalFooter>
+				<div className='flex min-h-0 flex-grow flex-col gap-3 overflow-y-auto p-3'>
+					<FormRenderer formBody={formBody} className='flex flex-col gap-3' />
+					{logicBody.length > 0 ? (
+						<details className='rounded-md border border-gray-200 bg-white px-3 py-2'>
+							<summary className='cursor-pointer select-none text-sm font-medium text-gray-700'>{t('Logic')}</summary>
+							<FormRenderer formBody={logicBody} className='mt-3 flex flex-col gap-3' />
+						</details>
+					) : null}
+				</div>
 			</form>
 		</div>
 	);

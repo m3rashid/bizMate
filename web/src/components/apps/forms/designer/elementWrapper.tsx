@@ -24,7 +24,7 @@ export function ElementWrapper(props: ElementWrapperProps) {
 			{...attributes}
 			{...listeners}
 			className={cn(
-				'relative my-1.5 rounded-md border border-gray-200 px-2.5 py-1.5',
+				'group relative my-1.5 rounded-md border border-gray-200 px-2.5 py-1.5',
 				selectedNode?.id === props.item.id ? 'ring-2 ring-danger' : 'bg-gray-100',
 				isDragging ? 'cursor-grab' : ''
 			)}
@@ -32,7 +32,13 @@ export function ElementWrapper(props: ElementWrapperProps) {
 			style={{ transition, transform: CSS.Transform.toString(transform), viewTransitionName: `form-wrapper-${props.item.id}` }}
 		>
 			{props.children}
-			<div className='absolute -right-3 -top-3 z-10 flex gap-1'>
+			<div
+				className={cn(
+					'absolute -right-3 -top-3 z-10 flex gap-1 transition-opacity',
+					selectedNode?.id === props.item.id ? 'opacity-100' : 'pointer-events-none opacity-0',
+					'group-hover:pointer-events-auto group-hover:opacity-100 focus-within:pointer-events-auto focus-within:opacity-100'
+				)}
+			>
 				<Tooltip position='right' label={t('Duplicate element')}>
 					<button
 						type='button'
@@ -49,7 +55,7 @@ export function ElementWrapper(props: ElementWrapperProps) {
 					</button>
 				</Tooltip>
 
-				<Tooltip position='right' label={t('Double Click to remove')}>
+				<Tooltip position='right' label={t('Remove element')}>
 					<button
 						type='button'
 						aria-label={t('Remove element')}

@@ -8,6 +8,8 @@ import { Tooltip } from '@/components/lib/tooltip';
 import { useFormDesigner } from '@/hooks/formDesigner';
 import { usePermission } from '@/hooks/permission';
 import { PERMISSION_UPDATE } from '@/utils/constants';
+import ArrowUturnLeftIcon from '@heroicons/react/24/outline/ArrowUturnLeftIcon';
+import ArrowUturnRightIcon from '@heroicons/react/24/outline/ArrowUturnRightIcon';
 import InformationCircleIcon from '@heroicons/react/24/outline/InformationCircleIcon';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
@@ -27,14 +29,14 @@ export function FormDesignerTopBar(props: FormDesignerTopBarProps) {
 	const router = useRouter();
 	const { t } = useTranslation();
 	const { hasPermission } = usePermission();
-	const { viewType, changeViewType, formBody, undo, redo, canUndo, canRedo } = useFormDesigner();
+	const { formBody, rootProps, undo, redo, canUndo, canRedo } = useFormDesigner();
 
 	const { mutateAsync: autosave } = useUpdateFormBodyMutation(props.workspaceId, props.formId, { silent: true });
 
 	const [saveState, setSaveState] = useState<SaveState>('idle');
 	const lastSaved = useRef<string | null>(null);
 	const debounceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-	const pending = useRef<FormElementType[] | null>(null);
+	const pending = useRef<{ formBody: FormElementType[]; submitText: string; cancelText: string } | null>(null);
 	const saving = useRef(false);
 	const navigateAfterSave = useRef(false);
 
@@ -48,7 +50,7 @@ export function FormDesignerTopBar(props: FormDesignerTopBarProps) {
 				const body = pending.current;
 				pending.current = null;
 
-				const problem = validateFormBody(body, t);
+				const problem = validateFormBody(body.formBody, t);
 				if (problem) {
 					// an incomplete edit is not a failure: keep it as unsaved and
 					// let the explicit Save button surface the validation message
@@ -58,7 +60,7 @@ export function FormDesignerTopBar(props: FormDesignerTopBarProps) {
 				}
 
 				setSaveState('saving');
-				await autosave({ form_body: toFormBodyPayload(body) });
+				await autosave({ form_body: toFormBodyPayload(body.formBody), submit_text: body.submitText, cancel_text: body.cancelText });
 				lastSaved.current = JSON.stringify(body);
 				setSaveState('saved');
 			}
@@ -76,7 +78,8 @@ export function FormDesignerTopBar(props: FormDesignerTopBarProps) {
 	}
 
 	useEffect(() => {
-		const serialized = JSON.stringify(formBody);
+		const snapshot = { formBody, submitText: rootProps.submitText, cancelText: rootProps.cancelText };
+		const serialized = JSON.stringify(snapshot);
 		// the body that arrives from the server is the baseline, not an edit
 		if (lastSaved.current === null) {
 			if (formBody.length === 0) return;
@@ -87,14 +90,14 @@ export function FormDesignerTopBar(props: FormDesignerTopBarProps) {
 
 		setSaveState('unsaved');
 		debounceTimer.current = setTimeout(() => {
-			pending.current = formBody;
+			pending.current = snapshot;
 			void flush();
 		}, AUTOSAVE_DELAY_MS);
 		return () => {
 			if (debounceTimer.current) clearTimeout(debounceTimer.current);
 		};
 		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [formBody]);
+	}, [formBody, rootProps]);
 
 	// a pending edit should still warn when the tab is closed mid-debounce
 	useEffect(() => {
@@ -135,7 +138,7 @@ export function FormDesignerTopBar(props: FormDesignerTopBarProps) {
 
 		if (debounceTimer.current) clearTimeout(debounceTimer.current);
 		navigateAfterSave.current = true;
-		pending.current = formBody;
+		pending.current = { formBody, submitText: rootProps.submitText, cancelText: rootProps.cancelText };
 		void flush();
 	}
 
@@ -150,22 +153,14 @@ export function FormDesignerTopBar(props: FormDesignerTopBarProps) {
 	return (
 		<div className='mb-2 flex w-full flex-wrap items-center justify-between gap-2 rounded-md border border-gray-200 bg-gray-100 px-3 py-2 shadow-sm'>
 			<div className='flex items-center gap-2'>
-				<Button
-					size='small'
-					variant='simple'
-					disabled={saveState === 'saving'}
-					onClick={() => changeViewType()}
-					label={t(viewType === 'build' ? 'Show Preview' : 'Designer View')}
-				/>
-
 				<Tooltip label={t('Undo')}>
 					<Button size='small' variant='simple' aria-label={t('Undo')} disabled={!canUndo} onClick={undo}>
-						↶
+						<ArrowUturnLeftIcon className='h-5 w-5' />
 					</Button>
 				</Tooltip>
 				<Tooltip label={t('Redo')}>
 					<Button size='small' variant='simple' aria-label={t('Redo')} disabled={!canRedo} onClick={redo}>
-						↷
+						<ArrowUturnRightIcon className='h-5 w-5' />
 					</Button>
 				</Tooltip>
 			</div>
@@ -183,8 +178,8 @@ export function FormDesignerTopBar(props: FormDesignerTopBarProps) {
 				/>
 				<Tooltip
 					label={
-						<ul className='block list-disc pl-4'>
-							<li className='list-item'>{t('Double click on any element to select')}</li>
+						<ul className='block list-disc ps-4'>
+							<li className='list-item'>{t('Click on any element to select')}</li>
 							<li className='list-item'>{t('Click on the elements in the left panel to add to form')}</li>
 							<li className='list-item'>{t('Drag elements to re-order')}</li>
 							<li className='list-item'>{t('Set Extra properties for elements in the right panel')}</li>

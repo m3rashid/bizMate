@@ -137,18 +137,24 @@ test.describe('form designer and preview', () => {
 		const formId = page.url().match(/forms\/([0-9a-f-]+)\/designer/)![1];
 
 		try {
+			// form-level button texts are edited with nothing selected and must persist
+			await page.locator('input[name="submitText"]').fill('Send it now');
+			await page.locator('input[name="cancelText"]').fill('Go back');
+
 			await page.getByText('Text Input', { exact: true }).click();
 			await expect(page.getByRole('heading', { name: 'Element settings' })).toBeVisible();
 			const sidebar = page.locator('form').filter({ has: page.getByRole('heading', { name: 'Element settings' }) });
 			// ids repeat between the designer canvas and the sidebar, so target inputs directly
 			await sidebar.locator('input[name="name"]').fill('e2eField');
 			await sidebar.locator('input[name="label"]').fill('E2E Field Label');
-			await sidebar.getByRole('button', { name: 'Save', exact: true }).click();
-			await expect(page.getByText('Updated Element')).toBeVisible();
+			// settings apply live: the canvas has the label before saving
+			await expect(page.locator('form').first().getByText('E2E Field Label')).toBeVisible();
 
 			await page.getByRole('button', { name: 'Save form' }).click();
 			await page.waitForURL(/\/preview/);
 			await expect(page.getByLabel('E2E Field Label')).toBeVisible();
+			await expect(page.getByRole('button', { name: 'Send it now' })).toBeVisible();
+			await expect(page.getByRole('button', { name: 'Go back' })).toBeVisible();
 		} finally {
 			await deleteForm(await apiAs('owner'), fixtures.workspace.id, formId);
 		}
