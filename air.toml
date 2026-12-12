@@ -5,7 +5,7 @@ tmp_dir = "tmp"
 [build]
 args_bin = []
 bin = "./tmp/bizmate"
-cmd = "go build -o ./tmp/bizmate ."
+cmd = "go build -o ./tmp/bizmate ./cmd/api"
 delay = 1000
 exclude_dir = [
 	"assets",

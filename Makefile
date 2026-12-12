@@ -56,7 +56,7 @@ clean:
 	docker compose down && sudo rm -rf .data tmp bin && sqlc generate
 
 build:
-	(rm -rf bin/backend || true) && go build -o bin/backend .
+	(rm -rf bin/backend || true) && go build -o bin/backend ./cmd/api
 
 build-worker:
 	go build -o bin/worker ./cmd/worker

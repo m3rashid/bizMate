@@ -5,7 +5,7 @@ COPY go.mod go.sum ./
 RUN go mod download
 
 COPY . .
-RUN CGO_ENABLED=0 go build -o /app/backend .
+RUN CGO_ENABLED=0 go build -o /app/backend ./cmd/api
 
 FROM alpine:3.21
 WORKDIR /app
