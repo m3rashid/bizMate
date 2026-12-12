@@ -27,7 +27,7 @@ export function TaskCard(
 	const { mutate: deleteTask } = useDeleteTaskMutation(props.workspaceId);
 
 	return (
-		<div className='relative h-min select-none rounded-lg p-2.5 shadow-lg ring-2 ring-gray-100 hover:ring-primary'>
+		<div className='relative h-min select-none rounded-lg p-2.5 shadow-sm ring-1 ring-gray-100 hover:ring-primary'>
 			<CardActions
 				actions={[
 					{ label: t('Edit task'), icon: <PencilSquareIcon className='h-8 w-8 p-1.5' />, onClick: props.onEdit },

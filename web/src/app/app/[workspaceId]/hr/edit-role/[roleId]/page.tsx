@@ -22,7 +22,7 @@ export default async function EditRole(props: NextjsPageProps<{ workspaceId: str
 
 	return (
 		<HydrationBoundary state={dehydrate(queryClient)}>
-			<PageContainer workspaceId={params.workspaceId}>
+			<PageContainer workspaceId={params.workspaceId} bodyClassName='flex flex-col'>
 				<EditRoleComponent workspaceId={params.workspaceId} roleId={params.roleId} />
 			</PageContainer>
 		</HydrationBoundary>

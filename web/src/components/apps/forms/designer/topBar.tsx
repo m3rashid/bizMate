@@ -70,7 +70,7 @@ export function FormDesignerTopBar(props: FormDesignerTopBarProps) {
 	}
 
 	return (
-		<div className='mb-2 flex w-full flex-wrap items-center justify-between gap-2 rounded-md border border-gray-200 bg-gray-100 px-3 py-2 shadow-sm'>
+		<div className='mb-2 flex w-full max-w-[650px] flex-wrap items-center justify-between gap-2 rounded-md border border-gray-200 bg-gray-100 px-2.5 py-1.5 shadow-sm'>
 			<div className='flex items-center gap-2'>
 				<Button
 					size='small'
@@ -92,7 +92,7 @@ export function FormDesignerTopBar(props: FormDesignerTopBarProps) {
 				</Tooltip>
 			</div>
 
-			<div className='flex items-center gap-4'>
+			<div className='flex items-center gap-2'>
 				<Button
 					size='small'
 					label={t('Save form')}
@@ -109,7 +109,7 @@ export function FormDesignerTopBar(props: FormDesignerTopBarProps) {
 						</ul>
 					}
 				>
-					<InformationCircleIcon className='h-8 w-8' />
+					<InformationCircleIcon className='h-5 w-5' />
 				</Tooltip>
 			</div>
 		</div>

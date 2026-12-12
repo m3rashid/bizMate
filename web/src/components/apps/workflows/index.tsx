@@ -264,7 +264,7 @@ function WorkflowCard(props: {
 	);
 
 	return (
-		<div className='relative h-min select-none rounded-lg p-2.5 shadow-lg ring-2 ring-gray-100 hover:ring-primary'>
+		<div className='relative h-min select-none rounded-lg p-2.5 shadow-sm ring-1 ring-gray-100 hover:ring-primary'>
 			<div className='mb-1 flex flex-wrap items-center gap-2 pr-20'>
 				<BoltIcon className='h-4 w-4 text-primary' />
 				<span className='font-semibold'>{workflow.name}</span>

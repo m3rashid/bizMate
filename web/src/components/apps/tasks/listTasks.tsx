@@ -248,7 +248,7 @@ export function ListTasks(props: { workspaceId: string }) {
 				</form>
 			</Modal>
 
-			<div className='mx-auto flex max-w-7xl flex-col gap-4 px-2 py-2 sm:px-6 lg:px-8'>
+			<div className='flex flex-col gap-4 py-2'>
 				<div className='flex flex-wrap items-center justify-between gap-2'>
 					<div>
 						<h1 className='text-2xl font-bold'>{t('Tasks')}</h1>

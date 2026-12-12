@@ -150,8 +150,8 @@ export function AddEditRole(props: AddEditRoleProps) {
 				</form>
 			</Modal>
 
-			<form onSubmit={handleAddEditRole}>
-				<div className='flex flex-grow flex-col gap-8 overflow-y-auto md:flex-row'>
+			<form className='flex min-h-0 flex-grow flex-col' onSubmit={handleAddEditRole}>
+				<div className='flex min-h-0 flex-grow flex-col gap-8 overflow-y-auto md:flex-row'>
 					<div className='max-w-md flex-grow'>
 						<Input name='name' required label={t('Name')} defaultValue={props.role?.name} />
 						<TextAreaInput name='description' label={t('Description')} defaultValue={props.role?.description} />
@@ -171,7 +171,7 @@ export function AddEditRole(props: AddEditRoleProps) {
 						</div>
 
 						{permissions.length === 0 ? (
-							<div className='flex h-80 items-center justify-center rounded-lg border-2 border-dashed border-disabled'>
+							<div className='flex h-60 items-center justify-center rounded-lg border border-dashed border-disabled'>
 								<Button type='button' size='small' onClick={openAddPermissionModal}>
 									{t('Add Permissions')}
 								</Button>
@@ -222,7 +222,7 @@ export function AddEditRole(props: AddEditRoleProps) {
 					</div>
 				</div>
 
-				<div className='flex flex-grow-0 items-center justify-between border-t border-borderColor px-3 py-2'>
+				<div className='flex shrink-0 items-center justify-between border-t border-borderColor bg-white px-3 py-2'>
 					<Button variant='simple' type='reset'>
 						{t('Reset')}
 					</Button>

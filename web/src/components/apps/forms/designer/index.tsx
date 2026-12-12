@@ -93,15 +93,15 @@ export function FormDesignerComponentInner(form: Form) {
 	return (
 		<DndContext sensors={sensors} collisionDetection={closestCorners} onDragEnd={handleDragEnd}>
 			<div className='flex h-full flex-col overflow-auto lg:flex-row lg:overflow-hidden'>
-				<div className='w-full shrink-0 overflow-y-auto bg-gray-100 p-3 drop-shadow-sm lg:min-w-80 lg:max-w-96'>
-					<div className='grid grid-cols-2 gap-3'>
+				<div className='w-full shrink-0 overflow-y-auto bg-gray-100 p-2.5 drop-shadow-sm lg:min-w-64 lg:max-w-72'>
+					<div className='grid grid-cols-2 gap-2'>
 						{supportedWidgets.map((widgetConfig) => (
 							<FormWidgetItem key={widgetConfig.name} {...widgetConfig} />
 						))}
 					</div>
 				</div>
 
-				<div className='flex min-w-0 flex-1 flex-col items-center overflow-hidden bg-white p-4 pb-10 hover:overflow-auto'>
+				<div className='flex min-w-0 flex-1 flex-col items-center overflow-hidden bg-white p-3 pb-8 hover:overflow-auto'>
 					<FormDesignerTopBar workspaceId={form.workspace_id} formId={form.id} />
 					<FormDesignerCore />
 				</div>
