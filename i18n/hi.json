@@ -452,6 +452,7 @@
   "Workflow fetched successfully": "वर्कफ़्लो प्राप्त हुआ",
   "Workflow meta fetched successfully": "वर्कफ़्लो मेटा प्राप्त हुआ",
   "Workflow not found": "वर्कफ़्लो नहीं मिला",
+  "Workflow run canceled": "वर्कफ़्लो रन रद्द किया गया",
   "Workflow run fetched successfully": "वर्कफ़्लो रन प्राप्त हुआ",
   "Workflow run not found": "वर्कफ़्लो रन नहीं मिला",
   "Workflow run retried": "वर्कफ़्लो रन दोबारा चलाया गया",

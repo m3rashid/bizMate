@@ -451,6 +451,7 @@
   "Workflow fetched successfully": "ورک فلو کامیابی سے حاصل ہو گیا",
   "Workflow meta fetched successfully": "ورک فلو میٹا کامیابی سے حاصل ہو گیا",
   "Workflow not found": "ورک فلو نہیں ملا",
+  "Workflow run canceled": "ورک فلو رن منسوخ کر دی گئی",
   "Workflow run fetched successfully": "ورک فلو رن کامیابی سے حاصل ہو گئی",
   "Workflow run not found": "ورک فلو رن نہیں ملی",
   "Workflow run retried": "ورک فلو رن دوبارہ چلائی گئی",

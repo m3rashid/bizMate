@@ -86,6 +86,13 @@ func Setup(initialRoute string, app *fiber.App) {
 		retryRun,
 	)
 
+	app.Post(
+		initialRoute+"/runs/:runId/cancel",
+		utils.CheckAuthMiddlewareWithWorkspace,
+		permissions.CheckPermissionMiddleware(repository.WorkflowObjectType, repository.PermissionLevelUpdate),
+		cancelRun,
+	)
+
 	app.Get(
 		initialRoute+"/templates/all",
 		utils.CheckAuthMiddlewareWithWorkspace,

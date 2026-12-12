@@ -452,6 +452,7 @@
   "Workflow fetched successfully": "Workflow fetched successfully",
   "Workflow meta fetched successfully": "Workflow meta fetched successfully",
   "Workflow not found": "Workflow not found",
+  "Workflow run canceled": "Workflow run canceled",
   "Workflow run fetched successfully": "Workflow run fetched successfully",
   "Workflow run not found": "Workflow run not found",
   "Workflow run retried": "Workflow run retried",
