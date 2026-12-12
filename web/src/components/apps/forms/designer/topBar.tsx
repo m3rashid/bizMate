@@ -1,17 +1,16 @@
 'use client';
 
 import { useUpdateFormBodyMutation } from '@/api/forms/client';
-import { validateFormBody } from '@/components/apps/forms/designer/logic';
+import { toFormBodyPayload, validateFormBody } from '@/components/apps/forms/designer/logic';
 import { FormElementType } from '@/components/apps/forms/renderer/types';
 import { Button } from '@/components/lib/button';
 import { Tooltip } from '@/components/lib/tooltip';
 import { useFormDesigner } from '@/hooks/formDesigner';
 import { usePermission } from '@/hooks/permission';
 import { PERMISSION_UPDATE } from '@/utils/constants';
-import { StringBoolean } from '@/utils/types';
 import InformationCircleIcon from '@heroicons/react/24/outline/InformationCircleIcon';
 import { useRouter } from 'next/navigation';
-import { useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 
@@ -20,18 +19,91 @@ type FormDesignerTopBarProps = {
 	formId: string;
 };
 
+type SaveState = 'idle' | 'unsaved' | 'saving' | 'saved' | 'error';
+
+const AUTOSAVE_DELAY_MS = 1000;
+
 export function FormDesignerTopBar(props: FormDesignerTopBarProps) {
 	const router = useRouter();
 	const { t } = useTranslation();
 	const { hasPermission } = usePermission();
 	const { viewType, changeViewType, formBody, undo, redo, canUndo, canRedo } = useFormDesigner();
 
-	const { isPending, mutate: saveForm } = useUpdateFormBodyMutation(props.workspaceId, props.formId, {
-		onSuccess: () => {
-			window.localStorage.removeItem(`bizmate-form-designer-${props.formId}`);
-			router.push(`/app/${props.workspaceId}/forms/${props.formId}/preview?page=1`);
-		},
-	});
+	const { mutateAsync: autosave } = useUpdateFormBodyMutation(props.workspaceId, props.formId, { silent: true });
+
+	const [saveState, setSaveState] = useState<SaveState>('idle');
+	const lastSaved = useRef<string | null>(null);
+	const debounceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+	const pending = useRef<FormElementType[] | null>(null);
+	const saving = useRef(false);
+	const navigateAfterSave = useRef(false);
+
+	// one save at a time: a newer body waits until the in-flight request settles,
+	// so an older response can never overwrite a newer one
+	async function flush() {
+		if (saving.current || !pending.current) return;
+		saving.current = true;
+		try {
+			while (pending.current) {
+				const body = pending.current;
+				pending.current = null;
+
+				const problem = validateFormBody(body, t);
+				if (problem) {
+					// an incomplete edit is not a failure: keep it as unsaved and
+					// let the explicit Save button surface the validation message
+					setSaveState('unsaved');
+					navigateAfterSave.current = false;
+					return;
+				}
+
+				setSaveState('saving');
+				await autosave({ form_body: toFormBodyPayload(body) });
+				lastSaved.current = JSON.stringify(body);
+				setSaveState('saved');
+			}
+
+			if (navigateAfterSave.current) {
+				navigateAfterSave.current = false;
+				router.push(`/app/${props.workspaceId}/forms/${props.formId}/preview?page=1`);
+			}
+		} catch {
+			setSaveState('error');
+			navigateAfterSave.current = false;
+		} finally {
+			saving.current = false;
+		}
+	}
+
+	useEffect(() => {
+		const serialized = JSON.stringify(formBody);
+		// the body that arrives from the server is the baseline, not an edit
+		if (lastSaved.current === null) {
+			if (formBody.length === 0) return;
+			lastSaved.current = serialized;
+			return;
+		}
+		if (serialized === lastSaved.current || formBody.length === 0) return;
+
+		setSaveState('unsaved');
+		debounceTimer.current = setTimeout(() => {
+			pending.current = formBody;
+			void flush();
+		}, AUTOSAVE_DELAY_MS);
+		return () => {
+			if (debounceTimer.current) clearTimeout(debounceTimer.current);
+		};
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [formBody]);
+
+	// a pending edit should still warn when the tab is closed mid-debounce
+	useEffect(() => {
+		function onBeforeUnload(e: BeforeUnloadEvent) {
+			if (pending.current || saving.current) e.preventDefault();
+		}
+		window.addEventListener('beforeunload', onBeforeUnload);
+		return () => window.removeEventListener('beforeunload', onBeforeUnload);
+	}, []);
 
 	useEffect(() => {
 		function onKeyDown(e: KeyboardEvent) {
@@ -61,21 +133,27 @@ export function FormDesignerTopBar(props: FormDesignerTopBarProps) {
 			return;
 		}
 
-		const checkCondition = (val?: StringBoolean | undefined) => (val && val === 'on' ? true : false);
-		const form_body: FormElementType[] = formBody.map((el) => ({
-			...el,
-			props: { ...el.props, ...(el.props.required ? { required: checkCondition(el.props.required) } : {}) },
-		}));
-		saveForm({ form_body });
+		if (debounceTimer.current) clearTimeout(debounceTimer.current);
+		navigateAfterSave.current = true;
+		pending.current = formBody;
+		void flush();
 	}
 
+	const saveStateLabel: Record<SaveState, string> = {
+		idle: '',
+		unsaved: t('Unsaved changes'),
+		saving: t('Saving...'),
+		saved: t('Saved'),
+		error: t('Could not save'),
+	};
+
 	return (
-		<div className='mb-2 flex w-full max-w-[650px] flex-wrap items-center justify-between gap-2 rounded-md border border-gray-200 bg-gray-100 px-2.5 py-1.5 shadow-sm'>
+		<div className='mb-2 flex w-full flex-wrap items-center justify-between gap-2 rounded-md border border-gray-200 bg-gray-100 px-3 py-2 shadow-sm'>
 			<div className='flex items-center gap-2'>
 				<Button
 					size='small'
 					variant='simple'
-					disabled={isPending}
+					disabled={saveState === 'saving'}
 					onClick={() => changeViewType()}
 					label={t(viewType === 'build' ? 'Show Preview' : 'Designer View')}
 				/>
@@ -92,11 +170,15 @@ export function FormDesignerTopBar(props: FormDesignerTopBarProps) {
 				</Tooltip>
 			</div>
 
-			<div className='flex items-center gap-2'>
+			<div className='flex items-center gap-4'>
+				<span aria-live='polite' className={saveState === 'error' ? 'text-xs font-medium text-danger' : 'text-xs text-disabled'}>
+					{saveStateLabel[saveState]}
+				</span>
+
 				<Button
 					size='small'
 					label={t('Save form')}
-					disabled={!hasPermission('form', PERMISSION_UPDATE) || isPending || formBody.length === 0}
+					disabled={!hasPermission('form', PERMISSION_UPDATE) || saveState === 'saving' || formBody.length === 0}
 					onClick={handleSaveForm}
 				/>
 				<Tooltip
@@ -109,7 +191,7 @@ export function FormDesignerTopBar(props: FormDesignerTopBarProps) {
 						</ul>
 					}
 				>
-					<InformationCircleIcon className='h-5 w-5' />
+					<InformationCircleIcon className='h-8 w-8' />
 				</Tooltip>
 			</div>
 		</div>

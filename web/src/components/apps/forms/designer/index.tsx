@@ -17,7 +17,6 @@ import { sortableKeyboardCoordinates } from '@dnd-kit/sortable';
 import FaceFrownIcon from '@heroicons/react/24/outline/FaceFrownIcon';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { toast } from 'sonner';
 
 export type FormDesignerComponentProps = {
 	formId: string;
@@ -51,36 +50,12 @@ export function FormDesignerComponent(props: FormDesignerComponentProps) {
 }
 
 export function FormDesignerComponentInner(form: Form) {
-	const { t } = useTranslation();
-	const { handleDragEnd, __setInitialFormBody, formBody, setFormDesigner } = useFormDesigner();
-	const draftKey = `bizmate-form-designer-${form.id}`;
+	const { handleDragEnd, __setInitialFormBody } = useFormDesigner();
 
 	useEffect(() => {
 		__setInitialFormBody(form.form_body, form.cancel_text, form.submit_text);
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, []);
-
-	// restore an autosaved draft after the server body is in place
-	useEffect(() => {
-		const saved = window.localStorage.getItem(draftKey);
-		if (!saved) return;
-		try {
-			const parsed = JSON.parse(saved);
-			if (Array.isArray(parsed) && parsed.length > 0 && JSON.stringify(parsed) !== JSON.stringify(form.form_body)) {
-				setFormDesigner((prev) => ({ ...prev, formBody: parsed }));
-				toast.info(t('Restored the unsaved draft'));
-			}
-		} catch {
-			window.localStorage.removeItem(draftKey);
-		}
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, []);
-
-	// keep the draft fresh so a closed tab does not lose edits
-	useEffect(() => {
-		const timer = setTimeout(() => window.localStorage.setItem(draftKey, JSON.stringify(formBody)), 500);
-		return () => clearTimeout(timer);
-	}, [draftKey, formBody]);
 
 	const sensors = useSensors(
 		// a plain click must select, not start a drag: only move after 8px

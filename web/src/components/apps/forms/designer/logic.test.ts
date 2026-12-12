@@ -1,5 +1,5 @@
 import { FormElementType } from '@/components/apps/forms/renderer/types';
-import { answerMatches, groupIntoPages, isElementRequired, isElementVisible, nextPageIndex, previousPageIndex, validateFormBody } from './logic';
+import { answerMatches, groupIntoPages, isElementRequired, isElementVisible, nextPageIndex, previousPageIndex, toFormBodyPayload, validateFormBody } from './logic';
 import { describe, expect, it } from 'vitest';
 
 function element(name: string, props: Record<string, unknown>): FormElementType {
@@ -70,6 +70,19 @@ describe('conditional form logic', () => {
 	it('never lands on an empty trailing page', () => {
 		const pages = groupIntoPages([element('input', { name: 'a' }), element('pageBreak', {})], {});
 		expect(nextPageIndex(pages, 0, {})).toBe(0);
+	});
+
+	it('normalizes required to a boolean when building the save payload', () => {
+		const payload = toFormBodyPayload([
+			element('input', { name: 'a', required: 'on' }),
+			element('input', { name: 'b', required: true }),
+			element('input', { name: 'c', required: 'off' }),
+			element('input', { name: 'd' }),
+		]);
+		expect(payload[0].props.required).toBe(true);
+		expect(payload[1].props.required).toBe(true);
+		expect(payload[2].props.required).toBe(false);
+		expect(payload[3].props.required).toBeUndefined();
 	});
 
 	it('validates the designer body before saving', () => {

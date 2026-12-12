@@ -8,7 +8,6 @@ import { DragEndEvent, UniqueIdentifier } from '@dnd-kit/core';
 import { arrayMove } from '@dnd-kit/sortable';
 import { createContext, Dispatch, PropsWithChildren, SetStateAction, useContext, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { toast } from 'sonner';
 
 const propsNodeNotSelected: Props = {
 	cancelText: [true, 'Text on the cancel button', 'string'],
@@ -150,7 +149,7 @@ export function useFormDesigner() {
 
 	function updateNode(nodeKey: string, props: Props) {
 		pushHistory();
-		toast.success(t('Updated Element'));
+		// no toast here: the designer autosaves, so every edit would spam one
 		setFormDesigner((prev) => ({ ...prev, formBody: prev.formBody.map((node) => ({ ...node, props: node.id === nodeKey ? props : node.props })) }));
 	}
 
