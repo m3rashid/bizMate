@@ -203,7 +203,9 @@ export const FormFillup = (props: FormFillupProps) => {
 		formRef.current?.reset();
 	}
 
-	if (isLoading || (draftToken && (draftPending || minePending))) return <PageLoader />;
+	// wait for the draft token and its query: mounting the form before them
+	// unmounts it again when the draft loads, wiping what the user typed
+	if (isLoading || !draftToken || draftPending || minePending) return <PageLoader />;
 
 	if (!formRes || !formRes.data.active || (!props.loggedIn && !formRes.data.allow_anonymous_responses)) {
 		return (
