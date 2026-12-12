@@ -376,6 +376,20 @@ func TestExplainConditions(t *testing.T) {
 	}
 }
 
+func TestWithStepResult(t *testing.T) {
+	payload := map[string]interface{}{"name": "Ada"}
+	payload = withStepResult(payload, 0, map[string]interface{}{"task_id": "t-1"})
+	payload = withStepResult(payload, 2, map[string]interface{}{"status_code": float64(200)})
+	payload = withStepResult(payload, 1, nil) // a step without output adds nothing
+
+	if got := RenderTemplate("{{steps.1.task_id}}/{{steps.3.status_code}}", payload); got != "t-1/200" {
+		t.Fatalf("steps context rendered %q", got)
+	}
+	if EvaluateCondition(condition("steps.1.task_id", "equals", "t-1"), payload) != true {
+		t.Fatal("a condition could not see an earlier step's output")
+	}
+}
+
 func TestGetTemplate(t *testing.T) {
 	for _, template := range Templates {
 		if _, ok := GetTemplate(template.ID); !ok {
