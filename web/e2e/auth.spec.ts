@@ -106,6 +106,8 @@ test.describe('logout', () => {
 
 		await expect.poll(async () => (await page.context().cookies()).some((cookie) => cookie.name === 'token')).toBe(false);
 
+		// logout ends with a full navigation; let it land before visiting /app again
+		await page.waitForURL(/\/auth\/login/);
 		await page.goto('/app');
 		await expect(page).toHaveURL(/\/auth\/login/);
 		await expect(page.getByRole('heading', { name: 'Login to continue' })).toBeVisible();

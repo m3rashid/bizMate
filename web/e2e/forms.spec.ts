@@ -839,18 +839,14 @@ test.describe('form designer UX', () => {
 			await page.getByRole('button', { name: 'Redo' }).click();
 			await expect(fields).toHaveCount(2);
 
-			// the autosaved draft survives a reload
-			await expect
-				.poll(() =>
-					page.evaluate((key) => {
-						const raw = window.localStorage.getItem(key);
-						return raw ? (JSON.parse(raw) as unknown[]).length : 0;
-					}, `bizmate-form-designer-${formId}`)
-				)
-				.toBe(2);
+			// a duplicated element keeps the same field name; rename it so the body validates
+			await page.getByRole('textbox', { name: 'Name *' }).fill('fullName2');
+
+			// the debounced autosave persists the draft on the server and survives a reload
+			await expect(page.getByText('Saved', { exact: true })).toBeVisible();
 			await page.reload();
-			await expect(page.getByText('Restored the unsaved draft')).toBeVisible();
-			await expect(page.locator('input[name="fullName"]')).toHaveCount(2);
+			await expect(page.locator('input[name="fullName"]')).toHaveCount(1);
+			await expect(page.locator('input[name="fullName2"]')).toHaveCount(1);
 		} finally {
 			await deleteForm(owner, fixtures.workspace.id, formId);
 		}
