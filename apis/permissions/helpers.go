@@ -3,6 +3,7 @@ package permissions
 import (
 	"bizMate/i18n"
 	"bizMate/repository"
+	permissionservice "bizMate/services/permissions"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
@@ -56,57 +57,9 @@ func hasObjectScopedPermissions(permissions repository.RolePermissions) bool {
 	return false
 }
 
-// grantableLevels are the individually assignable permission bits.
-var grantableLevels = []repository.PermissionLevel{
-	repository.PermissionLevelRead,
-	repository.PermissionLevelCreate,
-	repository.PermissionLevelUpdate,
-	repository.PermissionLevelDelete,
-	repository.PermissionLevelExport,
-	repository.PermissionLevelAdmin,
-}
-
-// CanGrantPermissions reports whether every requested permission is covered by
-// the grantor's own held permissions — nobody may mint a grant they do not
-// hold themselves. A workspace-admin grant covers everything, mirroring the
-// middleware bypass in middleware.go.
+// CanGrantPermissions delegates to the shared, fiber-free implementation.
 func CanGrantPermissions(held, requested repository.RolePermissions) bool {
-	workspaceAdmin := false
-	for _, permission := range held {
-		if permission.ObjectID == uuid.Nil &&
-			permission.ObjectType == repository.WorkspaceObjectType &&
-			permission.Level&repository.PermissionLevelAdmin != 0 {
-			workspaceAdmin = true
-			break
-		}
-	}
-
-	for _, request := range requested {
-		if request.ObjectID != uuid.Nil {
-			return false // scoped grants are not supported anywhere else either
-		}
-		if workspaceAdmin {
-			continue
-		}
-		// a combined level (e.g. create|update) requires holding every bit of it
-		for _, level := range grantableLevels {
-			if request.Level&level != 0 && !holdsLevel(held, request.ObjectType, level) {
-				return false
-			}
-		}
-	}
-	return true
-}
-
-func holdsLevel(held repository.RolePermissions, objectType repository.ObjectType, level repository.PermissionLevel) bool {
-	for _, permission := range held {
-		if permission.ObjectID == uuid.Nil &&
-			permission.ObjectType == objectType &&
-			permission.Level&level != 0 {
-			return true
-		}
-	}
-	return false
+	return permissionservice.CanGrantPermissions(held, requested)
 }
 
 // requireCanGrant fetches the caller's own permissions and refuses the request

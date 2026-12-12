@@ -3,6 +3,7 @@ package permissions
 import (
 	"bizMate/i18n"
 	"bizMate/repository"
+	permissionservice "bizMate/services/permissions"
 	"bizMate/utils"
 	"context"
 
@@ -55,49 +56,7 @@ func getUserBarePermissionsOnly(ctx *fiber.Ctx) error {
 }
 
 func getUserPermissionsHelper(ctx context.Context, userId uuid.UUID, workspaceId uuid.UUID) (repository.RolePermissions, error) {
-	pgConn, err := utils.GetPostgresDB()
-	if err != nil {
-		return nil, err
-	}
-
-	queries := repository.New(pgConn)
-	roles, err := queries.GetRolesByUserId(
-		ctx,
-		repository.GetRolesByUserIdParams{
-			UserID:      userId,
-			WorkspaceID: workspaceId,
-		},
-	)
-	if err != nil {
-		return nil, err
-	}
-
-	barePermissions, err := queries.GetUserBarePermissions(
-		ctx,
-		repository.GetUserBarePermissionsParams{
-			UserID:      userId,
-			WorkspaceID: workspaceId,
-		},
-	)
-	if err != nil {
-		return nil, err
-	}
-
-	permissions := repository.RolePermissions{}
-	for _, barePermission := range barePermissions {
-		permissions = append(permissions, repository.SingleRolePermission{
-			ObjectType: barePermission.ObjectType,
-			ObjectID:   barePermission.ObjectID,
-			UserID:     barePermission.UserID,
-			Level:      barePermission.Level,
-		})
-	}
-
-	for _, role := range roles {
-		permissions = append(permissions, role.Permissions...)
-	}
-
-	return permissions, nil
+	return permissionservice.GetUserPermissions(ctx, userId, workspaceId)
 }
 
 func getUserPermissions(ctx *fiber.Ctx) error {
@@ -139,10 +98,4 @@ func HasPermission(ctx *fiber.Ctx, objectType repository.ObjectType, level repos
 		}
 	}
 	return false
-}
-
-// GetUserPermissions exposes the effective permission set for callers outside
-// this package: the workflow engine runs actions with the builder's own access.
-func GetUserPermissions(ctx context.Context, userId uuid.UUID, workspaceId uuid.UUID) (repository.RolePermissions, error) {
-	return getUserPermissionsHelper(ctx, userId, workspaceId)
 }
