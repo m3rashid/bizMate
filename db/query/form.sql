@@ -73,7 +73,11 @@ update forms set
 where id = $1 and workspace_id = $2 and deleted = false;
 
 -- name: UpdateFormBody :exec
-update forms set form_body = $3 where id = $1 and workspace_id = $2 and deleted = false;
+update forms set
+	form_body = $3,
+	submit_text = coalesce($4, submit_text),
+	cancel_text = coalesce($5, cancel_text)
+where id = $1 and workspace_id = $2 and deleted = false;
 
 -- name: DeleteForm :exec
 update forms set deleted = true where id = $1 and workspace_id = $2;

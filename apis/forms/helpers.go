@@ -196,7 +196,9 @@ type formResponseReqBody struct {
 }
 
 type FormBodyReqBody struct {
-	FormBody repository.FormBody `json:"form_body" validate:"required"`
+	FormBody   repository.FormBody `json:"form_body" validate:"required"`
+	SubmitText *string             `json:"submit_text" validate:"omitempty,max=50"`
+	CancelText *string             `json:"cancel_text" validate:"omitempty,max=50"`
 }
 
 type AnalysisFieldType = string

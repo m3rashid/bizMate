@@ -81,6 +81,8 @@ func updateFormBody(ctx *fiber.Ctx) error {
 		ID:          form.ID,
 		WorkspaceID: workspaceId,
 		FormBody:    reqBody.FormBody,
+		SubmitText:  reqBody.SubmitText,
+		CancelText:  reqBody.CancelText,
 	}); err != nil {
 		go utils.LogError(
 			update_form_body,

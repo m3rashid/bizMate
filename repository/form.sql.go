@@ -337,16 +337,28 @@ func (q *Queries) UpdateForm(ctx context.Context, arg UpdateFormParams) error {
 }
 
 const updateFormBody = `-- name: UpdateFormBody :exec
-update forms set form_body = $3 where id = $1 and workspace_id = $2 and deleted = false
+update forms set
+	form_body = $3,
+	submit_text = coalesce($4, submit_text),
+	cancel_text = coalesce($5, cancel_text)
+where id = $1 and workspace_id = $2 and deleted = false
 `
 
 type UpdateFormBodyParams struct {
 	ID          uuid.UUID `json:"id"`
 	WorkspaceID uuid.UUID `json:"workspace_id"`
 	FormBody    FormBody  `json:"form_body"`
+	SubmitText  *string   `json:"submit_text"`
+	CancelText  *string   `json:"cancel_text"`
 }
 
 func (q *Queries) UpdateFormBody(ctx context.Context, arg UpdateFormBodyParams) error {
-	_, err := q.db.Exec(ctx, updateFormBody, arg.ID, arg.WorkspaceID, arg.FormBody)
+	_, err := q.db.Exec(ctx, updateFormBody,
+		arg.ID,
+		arg.WorkspaceID,
+		arg.FormBody,
+		arg.SubmitText,
+		arg.CancelText,
+	)
 	return err
 }

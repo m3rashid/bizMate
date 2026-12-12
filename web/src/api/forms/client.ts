@@ -147,7 +147,7 @@ export function useUpdateFormBodyMutation(workspaceId: string, formId: string, p
 			if (data && data.success) {
 				if (!props.silent) toast.success(data.message || t('Form updated successfully'));
 				getQueryClient().setQueryData<ApiResponse<Form>>([queryKeys.singleForm, workspaceId, formId], (old) =>
-					old ? { ...old, data: { ...old.data, form_body: variables.form_body } } : old
+					old ? { ...old, data: { ...old.data, ...variables } } : old
 				);
 				props.onSuccess?.();
 			} else if (!props.silent) toast.error(data.message || t('An Error occured in updating form'));
