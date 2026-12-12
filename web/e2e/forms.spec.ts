@@ -378,16 +378,39 @@ test.describe('conditional logic and pages', () => {
 				{
 					id: 'e2e-p1',
 					name: 'pageBreak',
-					props: { title: 'Step two', jumpIfField: 'kind', jumpIfValue: 'business', jumpToPage: 3 },
+					props: {
+						title: 'Step two',
+						logic: {
+							jumps: [
+								{
+									condition: { match: 'all', groups: [{ match: 'all', conditions: [{ field: 'kind', operator: 'equals', value: 'business' }] }] },
+									target: 3,
+								},
+							],
+						},
+					},
 				},
 				{ id: 'e2e-personal', name: 'input', props: { name: 'personalNote', label: 'Personal note' } },
 				{ id: 'e2e-p2', name: 'pageBreak', props: {} },
 				{
 					id: 'e2e-company',
 					name: 'input',
-					props: { name: 'company', label: 'Company', required: true, showIfField: 'kind', showIfValue: 'business' },
+					props: {
+						name: 'company',
+						label: 'Company',
+						required: true,
+						logic: { show: { match: 'all', groups: [{ match: 'all', conditions: [{ field: 'kind', operator: 'equals', value: 'business' }] }] } },
+					},
 				},
-				{ id: 'e2e-reason', name: 'input', props: { name: 'reason', label: 'Reason', requiredIfField: 'kind', requiredIfValue: 'business' } },
+				{
+					id: 'e2e-reason',
+					name: 'input',
+					props: {
+						name: 'reason',
+						label: 'Reason',
+						logic: { require: { match: 'all', groups: [{ match: 'all', conditions: [{ field: 'kind', operator: 'equals', value: 'business' }] }] } },
+					},
+				},
 				{
 					id: 'e2e-source',
 					name: 'singleSelectInput',

@@ -12,7 +12,7 @@ import { Bar, Pie } from 'react-chartjs-2';
 import { useTranslation } from 'react-i18next';
 
 export type ChartType = 'pie' | 'bar';
-export type Analysis = { name: string; label: string; counts: Record<string, number> };
+export type Analysis = { name: string; label: string; counts: Record<string, number>; shown?: number; answered?: number };
 
 type AnalyticsCardProps = {
 	analytics: Analysis;
@@ -30,7 +30,14 @@ export function AnalyticsCard(props: AnalyticsCardProps) {
 	return (
 		<div className='relative flex h-full flex-col justify-between'>
 			<div className={props.position === 'card' ? 'flex w-full items-center justify-between' : 'relative'}>
-				{props.position === 'card' ? <h3 className='mb-1.5 mt-1.5 font-semibold text-disabled'>{props.analytics.label}</h3> : null}
+				{props.position === 'card' ? (
+					<div className='mb-1.5 mt-1.5'>
+						<h3 className='font-semibold text-disabled'>{props.analytics.label}</h3>
+						<p className='text-xs text-disabled'>
+							{t('Shown')}: {props.analytics.shown ?? 0} · {t('Answered')}: {props.analytics.answered ?? 0}
+						</p>
+					</div>
+				) : null}
 
 				<div className={props.position === 'card' ? 'flex items-center gap-2' : 'absolute right-0'}>
 					<Tooltip label={t(chartType === 'pie' ? 'Switch to bar chart' : 'Switch to pie chart')}>

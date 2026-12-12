@@ -69,7 +69,8 @@ update forms set
 	max_responses = $15,
 	closes_at = $16,
 	one_response_per_email = $17,
-	allow_response_update = $18
+	allow_response_update = $18,
+	notification_rules = $19
 where id = $1 and workspace_id = $2 and deleted = false;
 
 -- name: UpdateFormBody :exec

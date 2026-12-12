@@ -2,6 +2,21 @@ package repository
 
 import "time"
 
+// ConditionOperators are the comparisons a condition can use.
+var ConditionOperators = []string{
+	"equals", "not_equals", "contains", "not_contains", "starts_with", "ends_with",
+	"gt", "gte", "lt", "lte", "in", "exists", "not_exists", "is_empty",
+}
+
+func IsValidConditionOperator(operator string) bool {
+	for _, op := range ConditionOperators {
+		if op == operator {
+			return true
+		}
+	}
+	return false
+}
+
 // WorkflowTriggerConfig is the free-form trigger setup (form id, task event,
 // schedule interval) stored with the workflow.
 type WorkflowTriggerConfig map[string]interface{}

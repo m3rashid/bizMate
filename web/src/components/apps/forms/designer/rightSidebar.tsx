@@ -1,6 +1,7 @@
 import FormRenderer from '@/components/apps/forms/renderer';
 import { FormElementType, Props } from '@/components/apps/forms/renderer/types';
-import { flattenFormBody } from '@/components/apps/forms/designer/logic';
+import { elementLogic, lintLogic } from '@/components/apps/forms/designer/logic';
+import { LogicEditor, logicFields, LogicIssues, pruneLogic } from '@/components/apps/forms/designer/logicEditor';
 import { Button } from '@/components/lib/button';
 import { useFormDesigner } from '@/hooks/formDesigner';
 import { camelCaseToSentenceCase } from '@/utils/helpers';
@@ -83,73 +84,24 @@ export function RightSidebar() {
 	const formRef = useRef<HTMLFormElement>(null);
 
 	// eslint-disable-next-line react-hooks/exhaustive-deps
-	const { formBody, logicBody } = useMemo(() => {
+	const formBody = useMemo(() => {
 		const baseBody = propsToFormBody({ ...getSelectedNodeProps(), t });
-		const conditions: FormElementType[] = [];
-		if (!selectedNode) return { formBody: baseBody, logicBody: conditions };
+		if (!selectedNode) return baseBody;
 
-		const id = (key: string) => `logic-${key}`;
-		const fieldOptions = [
-			{ label: t('Always'), value: '' },
-			...flattenFormBody(designerFormBody)
-				.filter((element) => element.props?.name && element.id !== selectedNode.id)
-				.map((element) => ({ label: String(element.props.label || element.props.name), value: String(element.props.name) })),
-		];
-
-		if (selectedNode.name === 'pageBreak') {
-			conditions.push(
-				{
-					id: id('jumpIfField'),
-					name: 'singleSelectInput',
-					props: { name: 'jumpIfField', label: t('Jump to page when field'), options: fieldOptions, default: selectedNode.props.jumpIfField },
-				},
-				{
-					id: id('jumpIfValue'),
-					name: 'input',
-					props: { name: 'jumpIfValue', label: t('Jump to page when value'), defaultValue: selectedNode.props.jumpIfValue },
-				},
-				{
-					id: id('jumpToPage'),
-					name: 'input',
-					props: { name: 'jumpToPage', label: t('Jump to page number'), type: 'number', min: 1, defaultValue: selectedNode.props.jumpToPage },
-				}
-			);
-			return { formBody: baseBody, logicBody: conditions };
-		}
-
-		conditions.push(
-			{
-				id: id('showIfField'),
-				name: 'singleSelectInput',
-				props: { name: 'showIfField', label: t('Show only when field'), options: fieldOptions, default: selectedNode.props.showIfField },
-			},
-			{
-				id: id('showIfValue'),
-				name: 'input',
-				props: { name: 'showIfValue', label: t('Show only when value'), defaultValue: selectedNode.props.showIfValue },
-			},
-			{
-				id: id('requiredIfField'),
-				name: 'singleSelectInput',
-				props: { name: 'requiredIfField', label: t('Required when field'), options: fieldOptions, default: selectedNode.props.requiredIfField },
-			},
-			{
-				id: id('requiredIfValue'),
-				name: 'input',
-				props: { name: 'requiredIfValue', label: t('Required when value'), defaultValue: selectedNode.props.requiredIfValue },
-			}
-		);
-
-		if (['singleSelectInput', 'radioInput', 'multiSelectInput'].includes(selectedNode.name)) {
-			conditions.push({
-				id: id('allowOther'),
+		if (selectedNode.name !== 'pageBreak' && ['singleSelectInput', 'radioInput', 'multiSelectInput'].includes(selectedNode.name)) {
+			const id = 'logic-allowOther';
+			baseBody.push({
+				id,
 				name: 'togglerInput',
 				props: { name: 'allowOther', label: t('Allow "Other" option with free text'), defaultChecked: !!selectedNode.props.allowOther },
 			});
 		}
-		return { formBody: baseBody, logicBody: conditions };
+		return baseBody;
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [selectedNode, t, designerFormBody]);
+
+	const logicIssues = useMemo(() => lintLogic(designerFormBody), [designerFormBody]);
+	const pageCount = useMemo(() => designerFormBody.filter((element) => element.name === 'pageBreak').length + 1, [designerFormBody]);
 
 	function applyChanges() {
 		const form = formRef.current;
@@ -178,11 +130,9 @@ export function RightSidebar() {
 				formData.options = options;
 			}
 
-			// logic props are rendered outside the widget prop schema
-			for (const key of ['showIfField', 'showIfValue', 'requiredIfField', 'requiredIfValue', 'jumpIfField', 'jumpIfValue', 'jumpToPage']) {
-				if (formData[key] === '' || formData[key] === undefined) delete formData[key];
-			}
-			if (formData.jumpToPage !== undefined) formData.jumpToPage = Number(formData.jumpToPage);
+			// logic is edited by its own editor, not through FormData: keep it
+			// on the node when the rest of the props are re-saved
+			if (selectedNode.props.logic !== undefined) formData.logic = selectedNode.props.logic;
 			if (formData.allowOther !== undefined) formData.allowOther = formData.allowOther === 'on';
 
 			updateNode(selectedNode.id, formData);
@@ -211,10 +161,34 @@ export function RightSidebar() {
 
 				<div className='flex min-h-0 flex-grow flex-col gap-3 overflow-y-auto p-3'>
 					<FormRenderer formBody={formBody} className='flex flex-col gap-3' />
-					{logicBody.length > 0 ? (
-						<details className='rounded-md border border-gray-200 bg-white px-3 py-2'>
+					{selectedNode ? (
+						<details className='rounded-md border border-gray-200 bg-white px-3 py-2' open>
 							<summary className='cursor-pointer select-none text-sm font-medium text-gray-700'>{t('Logic')}</summary>
-							<FormRenderer formBody={logicBody} className='mt-3 flex flex-col gap-3' />
+							{/* logic edits keep their own state: without this the form-wide
+							    onChange would re-save the props captured before the edit */}
+							<div className='mt-3 flex flex-col gap-4' onChange={(event) => event.stopPropagation()}>
+								<LogicEditor
+									value={elementLogic(selectedNode)}
+									onChange={(logic) => {
+										const pruned = pruneLogic(logic);
+										const nextProps = { ...selectedNode.props };
+										if (Object.keys(pruned).length > 0) nextProps.logic = pruned;
+										else delete nextProps.logic;
+										updateNode(selectedNode.id, nextProps);
+									}}
+									fields={logicFields(designerFormBody, selectedNode.id)}
+									pageCount={pageCount}
+									isPageBreak={selectedNode.name === 'pageBreak'}
+								/>
+							</div>
+						</details>
+					) : null}
+					{logicIssues.length > 0 ? (
+						<details className='rounded-md border border-gray-200 bg-white px-3 py-2'>
+							<summary className='cursor-pointer select-none text-sm font-medium text-gray-700'>{t('Logic health')}</summary>
+							<div className='mt-3'>
+								<LogicIssues issues={logicIssues} />
+							</div>
 						</details>
 					) : null}
 				</div>

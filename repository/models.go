@@ -66,29 +66,30 @@ type CalendarEventReminderLog struct {
 }
 
 type Form struct {
-	ID                      uuid.UUID          `json:"id"`
-	Deleted                 *bool              `json:"deleted"`
-	CreatedAt               pgtype.Timestamptz `json:"created_at"`
-	WorkspaceID             uuid.UUID          `json:"workspace_id"`
-	CreatedByID             uuid.UUID          `json:"created_by_id"`
-	Title                   string             `json:"title"`
-	Description             string             `json:"description"`
-	FormBody                FormBody           `json:"form_body"`
-	Active                  *bool              `json:"active"`
-	SubmitText              *string            `json:"submit_text"`
-	CancelText              *string            `json:"cancel_text"`
-	SendResponseEmail       *bool              `json:"send_response_email"`
-	AllowAnonymousResponses *bool              `json:"allow_anonymous_responses"`
-	AllowMultipleResponses  *bool              `json:"allow_multiple_responses"`
-	FirstViewedAt           pgtype.Timestamptz `json:"first_viewed_at"`
-	LogoUrl                 string             `json:"logo_url"`
-	PrimaryColor            string             `json:"primary_color"`
-	ThankYouMessage         string             `json:"thank_you_message"`
-	RedirectUrl             string             `json:"redirect_url"`
-	MaxResponses            int32              `json:"max_responses"`
-	ClosesAt                pgtype.Timestamptz `json:"closes_at"`
-	OneResponsePerEmail     bool               `json:"one_response_per_email"`
-	AllowResponseUpdate     bool               `json:"allow_response_update"`
+	ID                      uuid.UUID                `json:"id"`
+	Deleted                 *bool                    `json:"deleted"`
+	CreatedAt               pgtype.Timestamptz       `json:"created_at"`
+	WorkspaceID             uuid.UUID                `json:"workspace_id"`
+	CreatedByID             uuid.UUID                `json:"created_by_id"`
+	Title                   string                   `json:"title"`
+	Description             string                   `json:"description"`
+	FormBody                FormBody                 `json:"form_body"`
+	Active                  *bool                    `json:"active"`
+	SubmitText              *string                  `json:"submit_text"`
+	CancelText              *string                  `json:"cancel_text"`
+	SendResponseEmail       *bool                    `json:"send_response_email"`
+	AllowAnonymousResponses *bool                    `json:"allow_anonymous_responses"`
+	AllowMultipleResponses  *bool                    `json:"allow_multiple_responses"`
+	FirstViewedAt           pgtype.Timestamptz       `json:"first_viewed_at"`
+	LogoUrl                 string                   `json:"logo_url"`
+	PrimaryColor            string                   `json:"primary_color"`
+	ThankYouMessage         string                   `json:"thank_you_message"`
+	RedirectUrl             string                   `json:"redirect_url"`
+	MaxResponses            int32                    `json:"max_responses"`
+	ClosesAt                pgtype.Timestamptz       `json:"closes_at"`
+	OneResponsePerEmail     bool                     `json:"one_response_per_email"`
+	AllowResponseUpdate     bool                     `json:"allow_response_update"`
+	NotificationRules       FormNotificationRuleList `json:"notification_rules"`
 }
 
 type Notification struct {

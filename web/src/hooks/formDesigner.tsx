@@ -154,7 +154,11 @@ export function useFormDesigner() {
 		const now = Date.now();
 		if (now - lastPropEdit.current > 1000) pushHistory();
 		lastPropEdit.current = now;
-		setFormDesigner((prev) => ({ ...prev, formBody: prev.formBody.map((node) => ({ ...node, props: node.id === nodeKey ? props : node.props })) }));
+		setFormDesigner((prev) => ({
+			...prev,
+			formBody: prev.formBody.map((node) => ({ ...node, props: node.id === nodeKey ? props : node.props })),
+			selectedNode: prev.selectedNode?.id === nodeKey ? { ...prev.selectedNode, props } : prev.selectedNode,
+		}));
 	}
 
 	function removeNode(nodeKey: string) {

@@ -26,6 +26,10 @@
               "go_type": { "type": "FormBody" }
             },
             {
+              "column": "forms.notification_rules",
+              "go_type": { "type": "FormNotificationRuleList" }
+            },
+            {
               "column": "bare_permissions.object_id",
               "go_type": { "import": "github.com/google/uuid", "type": "UUID" }
             },

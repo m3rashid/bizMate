@@ -487,5 +487,14 @@
   "Two-factor authentication was turned on for your Bizmate account.": "آپ کے Bizmate اکاؤنٹ کے لیے دو مرحلہ تصدیق فعال کر دی گئی ہے۔",
   "Two-factor authentication was turned off for your Bizmate account.": "آپ کے Bizmate اکاؤنٹ کے لیے دو مرحلہ تصدیق غیر فعال کر دی گئی ہے۔",
   "You will be asked for a code from your authenticator app (or a recovery code) the next time you log in.": "اگلی بار لاگ ان کرتے وقت آپ سے تصدیق کنندہ ایپ کا کوڈ (یا ریکوری کوڈ) مانگا جائے گا۔",
-  "If you did not do this, your account may be compromised: reset your password and contact support.": "اگر آپ نے یہ نہیں کیا تو آپ کا اکاؤنٹ خطرے میں ہو سکتا ہے: اپنا پاس ورڈ ری سیٹ کریں اور سپورٹ سے رابطہ کریں۔"
+  "If you did not do this, your account may be compromised: reset your password and contact support.": "اگر آپ نے یہ نہیں کیا تو آپ کا اکاؤنٹ خطرے میں ہو سکتا ہے: اپنا پاس ورڈ ری سیٹ کریں اور سپورٹ سے رابطہ کریں۔",
+  "condition match must be all or any": "condition match must be all or any",
+  "a condition needs a field": "a condition needs a field",
+  "a condition references unknown field {{.Field}}": "a condition references unknown field {{.Field}}",
+  "unknown condition operator {{.Operator}}": "unknown condition operator {{.Operator}}",
+  "invalid logic for {{.Element}}": "invalid logic for {{.Element}}",
+  "a jump needs a page number or an end target": "a jump needs a page number or an end target",
+  "a jump must point at an existing page": "a jump must point at an existing page",
+  "only a page break can jump": "only a page break can jump",
+  "invalid notification recipient": "invalid notification recipient"
 }

@@ -188,7 +188,7 @@ func validateConditions(set repository.WorkflowConditionSet) error {
 			if strings.TrimSpace(condition.Field) == "" {
 				return fmt.Errorf("condition field is required")
 			}
-			if !isValidOperator(condition.Operator) {
+			if !repository.IsValidConditionOperator(condition.Operator) {
 				return fmt.Errorf("unknown condition operator %q", condition.Operator)
 			}
 		}

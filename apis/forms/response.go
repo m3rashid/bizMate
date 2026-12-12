@@ -310,7 +310,20 @@ func submitFormResponse(ctx *fiber.Ctx) error {
 
 	// notify the owner in-app and queue the digest email; never blocks the save
 	responseID, _ := createResponseRes.InsertedID.(primitive.ObjectID)
-	notifications.NotifyFormResponse(ctx.Context(), queries, form, responseID.Hex())
+	// notify the owner and every member matched by the form's routing rules;
+	// never blocks the save
+	extraRecipients := []uuid.UUID{}
+	for _, rule := range form.NotificationRules {
+		if !workflow.EvaluateConditions(rule.Condition, reqBody.Responses) {
+			continue
+		}
+		for _, rawUserID := range rule.UserIDs {
+			if userID, err := uuid.Parse(rawUserID); err == nil {
+				extraRecipients = append(extraRecipients, userID)
+			}
+		}
+	}
+	notifications.NotifyFormResponse(ctx.Context(), queries, form, responseID.Hex(), extraRecipients)
 	go workflow.Dispatch(context.Background(), form.WorkspaceID, workflow.TriggerFormResponse, repository.WorkflowTriggerConfig{
 		"event":           "created",
 		"form_id":         form.ID.String(),
@@ -420,6 +433,7 @@ func getFormResponseAnalysis(ctx *fiber.Ctx) error {
 		WorkspaceID: form.WorkspaceID,
 	}, func(response repository.FormResponse) error {
 		addFormResponseToAnalysis(formAnalysis, response)
+		addShownToAnalysis(formAnalysis, form.FormBody, response.Response)
 		counters.add(response, formAnalysis)
 		return nil
 	})

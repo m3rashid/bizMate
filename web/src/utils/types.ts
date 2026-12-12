@@ -88,7 +88,15 @@ export type Form = BaseModel &
 		closes_at: string | null;
 		one_response_per_email: boolean;
 		allow_response_update: boolean;
+		notification_rules?: FormNotificationRule[];
 	};
+
+// FormNotificationRule routes a response to the listed workspace members when
+// its condition matches the answers.
+export type FormNotificationRule = {
+	condition: WorkflowConditionSet;
+	user_ids: string[];
+};
 
 export type FormResponseNote = {
 	id: ID;

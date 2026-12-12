@@ -186,7 +186,8 @@ type FormAnalysisSummary struct {
 
 type UpdateFormReqBody struct {
 	CreateFormReqBody
-	ID uuid.UUID `json:"id" validate:"required"`
+	ID                uuid.UUID                           `json:"id" validate:"required"`
+	NotificationRules repository.FormNotificationRuleList `json:"notification_rules"`
 }
 
 type formResponseReqBody struct {
@@ -222,4 +223,8 @@ type Field struct {
 type Analysis struct {
 	Field
 	Counts map[string]int `json:"counts"`
+	// Shown and Answered count the responses where the field's logic
+	// displayed it, and where it was actually answered.
+	Shown    int `json:"shown"`
+	Answered int `json:"answered"`
 }

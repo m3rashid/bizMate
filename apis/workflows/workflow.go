@@ -128,7 +128,7 @@ func getWorkflowMeta(ctx *fiber.Ctx) error {
 	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(fiber.Map{
 		"triggers":  workflow.TriggerTypes,
 		"actions":   workflow.ActionTypes,
-		"operators": workflow.ConditionOperators,
+		"operators": repository.ConditionOperators,
 	}, i18n.ToLocalString(ctx, "Workflow meta fetched successfully")))
 }
 

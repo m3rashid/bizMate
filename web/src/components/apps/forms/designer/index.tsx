@@ -2,6 +2,7 @@
 
 import { useGetSingleFormById } from '@/api/forms/client';
 import { FormDesignerCore } from '@/components/apps/forms/designer/designerCore';
+import { LogicPreview } from '@/components/apps/forms/designer/logicPreview';
 import { FormWidgetItem } from '@/components/apps/forms/designer/formWidgetItem';
 import { RightSidebar } from '@/components/apps/forms/designer/rightSidebar';
 import { FormDesignerTopBar } from '@/components/apps/forms/designer/topBar';
@@ -103,6 +104,7 @@ export function FormDesignerComponentInner(form: Form) {
 				<div className='flex min-w-0 flex-1 flex-col items-center overflow-hidden bg-white p-3 pb-8 hover:overflow-auto'>
 					<FormDesignerTopBar workspaceId={form.workspace_id} formId={form.id} />
 					<FormDesignerCore />
+					<LogicPreview />
 				</div>
 
 				<RightSidebar />

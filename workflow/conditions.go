@@ -9,21 +9,6 @@ import (
 	"bizMate/repository"
 )
 
-// ConditionOperators are the comparisons a condition can use.
-var ConditionOperators = []string{
-	"equals", "not_equals", "contains", "not_contains", "starts_with", "ends_with",
-	"gt", "gte", "lt", "lte", "in", "exists", "not_exists", "is_empty",
-}
-
-func isValidOperator(operator string) bool {
-	for _, op := range ConditionOperators {
-		if op == operator {
-			return true
-		}
-	}
-	return false
-}
-
 // LookupPath resolves a dotted path ("response.score", "trigger.task_id")
 // against the trigger payload. The "trigger." prefix is optional.
 func LookupPath(payload map[string]interface{}, path string) (interface{}, bool) {

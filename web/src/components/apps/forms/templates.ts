@@ -119,4 +119,32 @@ export const formTemplates: FormTemplate[] = [
 			field('event-date', 'dateInput', { name: 'arrival', label: 'Arrival date' }),
 		],
 	},
+	{
+		name: 'Support intake',
+		description: 'Route a support request with conditional questions.',
+		body: [
+			field('support-heading', 'sectionHeading', { text: 'How can we help?' }),
+			field('support-name', 'input', { name: 'name', label: 'Your name', required: true }),
+			field('support-email', 'input', { name: 'email', label: 'Email', type: 'email', required: true }),
+			field('support-kind', 'radioInput', { name: 'kind', label: 'What is this about?', required: true, options: ['Billing', 'Shipping', 'Praise'] }),
+			field('support-order', 'input', {
+				name: 'order_number',
+				label: 'Order number',
+				required: true,
+				logic: {
+					show: {
+						match: 'all',
+						groups: [{ match: 'any', conditions: [{ field: 'kind', operator: 'equals', value: 'Billing' }, { field: 'kind', operator: 'equals', value: 'Shipping' }] }],
+					},
+				},
+			}),
+			field('support-amount', 'numberInput', { name: 'amount', label: 'Amount involved', min: 0 }),
+			field('support-reason', 'textareaInput', {
+				name: 'reason',
+				label: 'What happened?',
+				logic: { require: { match: 'all', groups: [{ match: 'all', conditions: [{ field: 'amount', operator: 'gt', value: 100 }] }] } },
+			}),
+			field('support-notes', 'textareaInput', { name: 'notes', label: 'Anything else?' }),
+		],
+	},
 ];

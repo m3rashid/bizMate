@@ -1,0 +1,288 @@
+{
+	"visibility": [
+		{
+			"name": "any group matches owner or admin",
+			"body": [
+				{ "id": "role", "name": "input", "props": { "name": "role" } },
+				{
+					"id": "secret",
+					"name": "input",
+					"props": {
+						"name": "secret",
+						"logic": {
+							"show": {
+								"match": "any",
+								"groups": [
+									{ "match": "all", "conditions": [{ "field": "role", "operator": "equals", "value": "owner" }] },
+									{ "match": "all", "conditions": [{ "field": "role", "operator": "equals", "value": "admin" }] }
+								]
+							}
+						}
+					}
+				}
+			],
+			"answers": { "role": "owner" },
+			"field": "secret",
+			"expect": true
+		},
+		{
+			"name": "any group rejects a non member",
+			"body": [
+				{ "id": "role", "name": "input", "props": { "name": "role" } },
+				{
+					"id": "secret",
+					"name": "input",
+					"props": {
+						"name": "secret",
+						"logic": {
+							"show": {
+								"match": "any",
+								"groups": [
+									{ "match": "all", "conditions": [{ "field": "role", "operator": "equals", "value": "owner" }] },
+									{ "match": "all", "conditions": [{ "field": "role", "operator": "equals", "value": "admin" }] }
+								]
+							}
+						}
+					}
+				}
+			],
+			"answers": { "role": "member" },
+			"field": "secret",
+			"expect": false
+		},
+		{
+			"name": "a number compares numerically, not as text",
+			"body": [
+				{ "id": "amount", "name": "numberInput", "props": { "name": "amount" } },
+				{
+					"id": "approval",
+					"name": "input",
+					"props": {
+						"name": "approval",
+						"logic": { "show": { "match": "all", "groups": [{ "match": "all", "conditions": [{ "field": "amount", "operator": "gt", "value": 1000 }] }] } }
+					}
+				}
+			],
+			"answers": { "amount": 1500 },
+			"field": "approval",
+			"expect": true
+		},
+		{
+			"name": "a number below the threshold is hidden",
+			"body": [
+				{ "id": "amount", "name": "numberInput", "props": { "name": "amount" } },
+				{
+					"id": "approval",
+					"name": "input",
+					"props": {
+						"name": "approval",
+						"logic": { "show": { "match": "all", "groups": [{ "match": "all", "conditions": [{ "field": "amount", "operator": "gt", "value": 1000 }] }] } }
+					}
+				}
+			],
+			"answers": { "amount": 500 },
+			"field": "approval",
+			"expect": false
+		},
+		{
+			"name": "is_empty matches a missing answer",
+			"body": [
+				{ "id": "nickname", "name": "input", "props": { "name": "nickname" } },
+				{
+					"id": "formal",
+					"name": "input",
+					"props": { "name": "formal", "logic": { "show": { "match": "all", "groups": [{ "match": "all", "conditions": [{ "field": "nickname", "operator": "is_empty" }] }] } } }
+				}
+			],
+			"answers": {},
+			"field": "formal",
+			"expect": true
+		},
+		{
+			"name": "is_empty rejects an answered field",
+			"body": [
+				{ "id": "nickname", "name": "input", "props": { "name": "nickname" } },
+				{
+					"id": "formal",
+					"name": "input",
+					"props": { "name": "formal", "logic": { "show": { "match": "all", "groups": [{ "match": "all", "conditions": [{ "field": "nickname", "operator": "is_empty" }] }] } } }
+				}
+			],
+			"answers": { "nickname": "Ada" },
+			"field": "formal",
+			"expect": false
+		},
+		{
+			"name": "in matches a list of allowed values",
+			"body": [
+				{ "id": "role", "name": "input", "props": { "name": "role" } },
+				{
+					"id": "secret",
+					"name": "input",
+					"props": { "name": "secret", "logic": { "show": { "match": "all", "groups": [{ "match": "all", "conditions": [{ "field": "role", "operator": "in", "value": ["owner", "admin"] }] }] } } }
+				}
+			],
+			"answers": { "role": "admin" },
+			"field": "secret",
+			"expect": true
+		},
+		{
+			"name": "contains matches inside a multi-select answer",
+			"body": [
+				{ "id": "skills", "name": "multiSelectInput", "props": { "name": "skills", "options": ["go", "ts"] } },
+				{
+					"id": "golang",
+					"name": "input",
+					"props": { "name": "golang", "logic": { "show": { "match": "all", "groups": [{ "match": "all", "conditions": [{ "field": "skills", "operator": "contains", "value": "go" }] }] } } }
+				}
+			],
+			"answers": { "skills": ["go", "ts"] },
+			"field": "golang",
+			"expect": true
+		},
+		{
+			"name": "a toggler compares as a boolean",
+			"body": [
+				{ "id": "subscribe", "name": "togglerInput", "props": { "name": "subscribe" } },
+				{
+					"id": "email",
+					"name": "input",
+					"props": { "name": "email", "logic": { "show": { "match": "all", "groups": [{ "match": "all", "conditions": [{ "field": "subscribe", "operator": "equals", "value": true }] }] } } }
+				}
+			],
+			"answers": { "subscribe": true },
+			"field": "email",
+			"expect": true
+		},
+		{
+			"name": "a toggler compares equal to its text form",
+			"body": [
+				{ "id": "subscribe", "name": "togglerInput", "props": { "name": "subscribe" } },
+				{
+					"id": "email",
+					"name": "input",
+					"props": { "name": "email", "logic": { "show": { "match": "all", "groups": [{ "match": "all", "conditions": [{ "field": "subscribe", "operator": "equals", "value": "true" }] }] } } }
+				}
+			],
+			"answers": { "subscribe": true },
+			"field": "email",
+			"expect": true
+		}
+	],
+	"required": [
+		{
+			"name": "a required-if condition applies when it matches",
+			"body": [
+				{ "id": "amount", "name": "numberInput", "props": { "name": "amount" } },
+				{ "id": "approval", "name": "input", "props": { "name": "approval", "logic": { "require": { "match": "all", "groups": [{ "match": "all", "conditions": [{ "field": "amount", "operator": "gt", "value": 1000 }] }] } } } }
+			],
+			"answers": { "amount": 1500 },
+			"field": "approval",
+			"expect": true
+		},
+		{
+			"name": "a required-if condition does not apply when it misses",
+			"body": [
+				{ "id": "amount", "name": "numberInput", "props": { "name": "amount" } },
+				{ "id": "approval", "name": "input", "props": { "name": "approval", "logic": { "require": { "match": "all", "groups": [{ "match": "all", "conditions": [{ "field": "amount", "operator": "gt", "value": 1000 }] }] } } } }
+			],
+			"answers": { "amount": 10 },
+			"field": "approval",
+			"expect": false
+		},
+		{
+			"name": "a hidden field is never required",
+			"body": [
+				{ "id": "kind", "name": "input", "props": { "name": "kind" } },
+				{
+					"id": "company",
+					"name": "input",
+					"props": {
+						"name": "company",
+						"required": true,
+						"logic": { "show": { "match": "all", "groups": [{ "match": "all", "conditions": [{ "field": "kind", "operator": "equals", "value": "business" }] }] } }
+					}
+				}
+			],
+			"answers": { "kind": "personal" },
+			"field": "company",
+			"expect": false
+		}
+	],
+	"pages": [
+		{
+			"name": "a forward jump skips a page",
+			"body": [
+				{ "id": "kind", "name": "input", "props": { "name": "kind" } },
+				{ "id": "b1", "name": "pageBreak", "props": { "logic": { "jumps": [{ "condition": { "match": "all", "groups": [{ "match": "all", "conditions": [{ "field": "kind", "operator": "equals", "value": "business" }] }] }, "target": 3 }] } } },
+				{ "id": "personal", "name": "input", "props": { "name": "personal" } },
+				{ "id": "b2", "name": "pageBreak", "props": {} },
+				{ "id": "company", "name": "input", "props": { "name": "company" } }
+			],
+			"answers": { "kind": "business" },
+			"from": 0,
+			"expect": 2
+		},
+		{
+			"name": "without a matching jump the next page is used",
+			"body": [
+				{ "id": "kind", "name": "input", "props": { "name": "kind" } },
+				{ "id": "b1", "name": "pageBreak", "props": { "logic": { "jumps": [{ "condition": { "match": "all", "groups": [{ "match": "all", "conditions": [{ "field": "kind", "operator": "equals", "value": "business" }] }] }, "target": 3 }] } } },
+				{ "id": "personal", "name": "input", "props": { "name": "personal" } },
+				{ "id": "b2", "name": "pageBreak", "props": {} },
+				{ "id": "company", "name": "input", "props": { "name": "company" } }
+			],
+			"answers": { "kind": "personal" },
+			"from": 0,
+			"expect": 1
+		},
+		{
+			"name": "a backward jump moves to an earlier page",
+			"body": [
+				{ "id": "a", "name": "input", "props": { "name": "a" } },
+				{ "id": "b1", "name": "pageBreak", "props": {} },
+				{ "id": "b", "name": "input", "props": { "name": "b" } },
+				{ "id": "b2", "name": "pageBreak", "props": { "logic": { "jumps": [{ "condition": { "match": "all", "groups": [{ "match": "all", "conditions": [{ "field": "back", "operator": "equals", "value": "yes" }] }] }, "target": 1 }] } } },
+				{ "id": "c", "name": "input", "props": { "name": "c" } }
+			],
+			"answers": { "back": "yes" },
+			"from": 1,
+			"expect": 0
+		},
+		{
+			"name": "an end jump finishes the form",
+			"body": [
+				{ "id": "kind", "name": "input", "props": { "name": "kind" } },
+				{ "id": "b1", "name": "pageBreak", "props": { "logic": { "jumps": [{ "condition": { "match": "all", "groups": [{ "match": "all", "conditions": [{ "field": "kind", "operator": "equals", "value": "personal" }] }] }, "target": "end" }] } } },
+				{ "id": "company", "name": "input", "props": { "name": "company" } }
+			],
+			"answers": { "kind": "personal" },
+			"from": 0,
+			"expect": -1
+		},
+		{
+			"name": "a hidden page is skipped",
+			"body": [
+				{ "id": "a", "name": "input", "props": { "name": "a" } },
+				{ "id": "b1", "name": "pageBreak", "props": {} },
+				{ "id": "b", "name": "input", "props": { "name": "b" } },
+				{ "id": "b2", "name": "pageBreak", "props": { "logic": { "show": { "match": "all", "groups": [{ "match": "all", "conditions": [{ "field": "a", "operator": "equals", "value": "show" }] }] } } } },
+				{ "id": "c", "name": "input", "props": { "name": "c" } }
+			],
+			"answers": { "a": "skip" },
+			"from": 0,
+			"expect": 2
+		},
+		{
+			"name": "a jump to the current page advances instead of stalling",
+			"body": [
+				{ "id": "a", "name": "input", "props": { "name": "a" } },
+				{ "id": "b1", "name": "pageBreak", "props": { "logic": { "jumps": [{ "condition": { "match": "all", "groups": [{ "match": "all", "conditions": [{ "field": "a", "operator": "exists" }] }] }, "target": 1 }] } } },
+				{ "id": "b", "name": "input", "props": { "name": "b" } }
+			],
+			"answers": { "a": "x" },
+			"from": 0,
+			"expect": 1
+		}
+	]
+}

@@ -10,10 +10,11 @@ import { RefObject } from 'react';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
 
-export function useGetSingleFormById(workspaceId: string, formId: string) {
+export function useGetSingleFormById(workspaceId: string, formId: string, enabled = true) {
 	return useQuery({
 		queryKey: [queryKeys.singleForm, workspaceId, formId],
 		queryFn: () => apiClient<ApiResponse<Form>>(`/${workspaceId}/forms/one/${formId}`),
+		enabled,
 	});
 }
 

@@ -3,6 +3,7 @@ package forms
 import (
 	"bizMate/i18n"
 	"bizMate/repository"
+	"bizMate/workflow"
 	"fmt"
 	"math"
 	"regexp"
@@ -35,37 +36,12 @@ func isEmptyResponse(value interface{}) bool {
 	}
 }
 
-// matchesExpected compares one answer with the value a condition expects.
-// Lists match when they contain the expected value; an empty expectation only
-// asks that the field was answered.
-func matchesExpected(value interface{}, expected string) bool {
-	switch typed := value.(type) {
-	case []interface{}:
-		if expected == "" {
-			return len(typed) > 0
-		}
-		for _, item := range typed {
-			if fmt.Sprint(item) == expected {
-				return true
-			}
-		}
-		return false
-	default:
-		return expected == "" || fmt.Sprint(typed) == expected
-	}
-}
-
 func elementIsVisible(element repository.FormElementType, responses map[string]interface{}) bool {
-	field, _ := element.Props["showIfField"].(string)
-	if field == "" {
+	logic := repository.ParseFormLogic(element)
+	if logic.Show == nil {
 		return true
 	}
-	value, answered := responses[field]
-	if !answered || isEmptyResponse(value) {
-		return false
-	}
-	expected, _ := element.Props["showIfValue"].(string)
-	return matchesExpected(value, expected)
+	return workflow.EvaluateConditions(*logic.Show, responses)
 }
 
 func elementIsRequired(element repository.FormElementType, responses map[string]interface{}) bool {
@@ -75,16 +51,11 @@ func elementIsRequired(element repository.FormElementType, responses map[string]
 	if required, ok := element.Props["required"].(bool); ok && required {
 		return true
 	}
-	field, _ := element.Props["requiredIfField"].(string)
-	if field == "" {
+	logic := repository.ParseFormLogic(element)
+	if logic.Require == nil {
 		return false
 	}
-	value, answered := responses[field]
-	if !answered || isEmptyResponse(value) {
-		return false
-	}
-	expected, _ := element.Props["requiredIfValue"].(string)
-	return matchesExpected(value, expected)
+	return workflow.EvaluateConditions(*logic.Require, responses)
 }
 
 func elementAllowsOther(element repository.FormElementType) bool {
@@ -207,10 +178,50 @@ func visibleElementCount(elements []repository.FormElementType, responses map[st
 	return count
 }
 
-// reachableFieldNames follows the page flow, including jumps, from the
-// submitted answers and returns the fields on the pages that were visited.
-// It returns nil for a form without page breaks, where everything is asked.
-func reachableFieldNames(formBody repository.FormBody, responses map[string]interface{}) map[string]bool {
+// nextPageIndex mirrors the browser: the first matching jump on the page
+// break wins, may move forward or backward, and returns -1 to end the form.
+// Pages hidden by their own condition are skipped.
+func nextPageIndex(pages []logicPage, current int, responses map[string]interface{}) int {
+	target := current + 1
+	jumped := false
+	if pageBreak := pages[current].pageBreak; pageBreak != nil {
+		for _, jump := range repository.ParseFormLogic(*pageBreak).Jumps {
+			if !workflow.EvaluateConditions(jump.Condition, responses) {
+				continue
+			}
+			if jump.EndForm() {
+				return -1
+			}
+			target = jump.TargetPage() - 1
+			jumped = true
+			break
+		}
+	}
+	if jumped && target == current {
+		target = current + 1
+	}
+	if target < 0 {
+		target = 0
+	}
+	if target > len(pages)-1 {
+		target = len(pages) - 1
+	}
+	// mirror the browser's page selection: skip empty or hidden pages,
+	// preferring the first one at or after the target
+	for index := target; index < len(pages); index++ {
+		if pageIsDisplayable(pages[index], responses) {
+			return index
+		}
+	}
+	for index := target - 1; index >= 0; index-- {
+		if pageIsDisplayable(pages[index], responses) {
+			return index
+		}
+	}
+	return current
+}
+
+func formPages(formBody repository.FormBody) []logicPage {
 	pages := []logicPage{{}}
 	for index := range formBody {
 		element := formBody[index]
@@ -221,6 +232,38 @@ func reachableFieldNames(formBody repository.FormBody, responses map[string]inte
 		}
 		pages[len(pages)-1].elements = append(pages[len(pages)-1].elements, element)
 	}
+	return pages
+}
+
+// pageIsDisplayable: a page shows when its own page break is not hidden and
+// at least one of its elements is visible.
+func pageIsDisplayable(page logicPage, responses map[string]interface{}) bool {
+	if page.pageBreak != nil {
+		logic := repository.ParseFormLogic(*page.pageBreak)
+		if logic.Show != nil && !workflow.EvaluateConditions(*logic.Show, responses) {
+			return false
+		}
+	}
+	return visibleElementCount(page.elements, responses) > 0
+}
+
+func firstPageIndex(pages []logicPage, responses map[string]interface{}) int {
+	for index := 0; index < len(pages); index++ {
+		if pageIsDisplayable(pages[index], responses) {
+			return index
+		}
+	}
+	return 0
+}
+
+// reachableFieldNames follows the page flow, including jumps and early ends,
+// from the submitted answers and returns the fields on the pages that were
+// visited. It returns nil for a form without page breaks, where everything is asked.
+// shortcut: a backward jump revisits a page with the same final answers, so the
+// walk stops there; answers from a later pass are pruned. Upgrade if respondents
+// need to change answers between passes.
+func reachableFieldNames(formBody repository.FormBody, responses map[string]interface{}) map[string]bool {
+	pages := formPages(formBody)
 	if len(pages) == 1 {
 		return nil
 	}
@@ -237,48 +280,9 @@ func reachableFieldNames(formBody repository.FormBody, responses map[string]inte
 	}
 
 	visited := map[int]bool{}
-	for page := 0; page >= 0 && page < len(pages) && !visited[page]; {
+	for page := firstPageIndex(pages, responses); page >= 0 && !visited[page]; page = nextPageIndex(pages, page, responses) {
 		visited[page] = true
 		collect(pages[page].elements)
-
-		target := page + 1
-		if pageBreak := pages[page].pageBreak; pageBreak != nil {
-			if field, ok := pageBreak.Props["jumpIfField"].(string); ok && field != "" {
-				expected, _ := pageBreak.Props["jumpIfValue"].(string)
-				if value, answered := responses[field]; answered && !isEmptyResponse(value) && matchesExpected(value, expected) {
-					if jump, ok := numberProp(pageBreak.Props["jumpToPage"]); ok && int(jump) > page+1 {
-						target = int(jump) - 1
-					}
-				}
-			}
-		}
-
-		// mirror the browser's page selection: clamp to a real page and skip
-		// pages without visible elements, so an outdated jump cannot hide the
-		// last page from validation
-		clamped := target
-		if clamped < page+1 {
-			clamped = page + 1
-		}
-		if clamped > len(pages)-1 {
-			clamped = len(pages) - 1
-		}
-		next := page
-		for index := clamped; index < len(pages); index++ {
-			if visibleElementCount(pages[index].elements, responses) > 0 {
-				next = index
-				break
-			}
-		}
-		if next == page {
-			for index := clamped - 1; index > page; index-- {
-				if visibleElementCount(pages[index].elements, responses) > 0 {
-					next = index
-					break
-				}
-			}
-		}
-		page = next
 	}
 	return reachable
 }
@@ -295,6 +299,25 @@ func pruneUnreachableResponses(formBody repository.FormBody, responses map[strin
 			delete(responses, name)
 		}
 	}
+}
+
+// hiddenByAncestor marks elements inside a hidden parent: hiding a section
+// hides everything it contains.
+func hiddenByAncestor(formBody repository.FormBody, responses map[string]interface{}) map[string]bool {
+	hidden := map[string]bool{}
+	var walk func(items []repository.FormElementType, ancestorHidden bool)
+	walk = func(items []repository.FormElementType, ancestorHidden bool) {
+		for _, element := range items {
+			if ancestorHidden {
+				if name, ok := element.Props["name"].(string); ok && name != "" {
+					hidden[name] = true
+				}
+			}
+			walk(element.Children, ancestorHidden || !elementIsVisible(element, responses))
+		}
+	}
+	walk(formBody, false)
+	return hidden
 }
 
 // validateFormResponses checks a submission against the form definition:
@@ -318,8 +341,9 @@ func validateFormResponses(lang string, formBody repository.FormBody, responses 
 		if reachable != nil && !reachable[name] {
 			continue
 		}
-		// hidden fields are not asked for: a stale answer must not fail the form
-		if !elementIsVisible(element, responses) {
+		// hidden fields are not asked for, but an answer given before the field
+		// hid is kept: validate it like any other answer, and never require it
+		if !elementIsVisible(element, responses) && isEmptyResponse(value) {
 			continue
 		}
 
@@ -451,8 +475,12 @@ func validateFormResponses(lang string, formBody repository.FormBody, responses 
 		}
 	}
 
+	hiddenParents := hiddenByAncestor(formBody, responses)
 	for name, element := range elements {
 		if reachable != nil && !reachable[name] {
+			continue
+		}
+		if hiddenParents[name] {
 			continue
 		}
 		// any element can be marked required by the designer, including widgets

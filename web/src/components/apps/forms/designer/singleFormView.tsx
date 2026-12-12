@@ -15,6 +15,7 @@ import {
 	previousPageIndex,
 	prefillProps,
 	readAnswers,
+	resolvePageIndex,
 } from './logic';
 
 export type FormViewProps = {
@@ -68,28 +69,31 @@ export function FormView(props: FormViewProps) {
 
 	if (!props.form) return null;
 
-	const pages = groupIntoPages(formBody, answers);
-	const page = Math.min(currentPage, Math.max(pages.length - 1, 0));
+	const pages = groupIntoPages(formBody);
+	const page = resolvePageIndex(pages, Math.min(currentPage, Math.max(pages.length - 1, 0)), answers);
 	const isMultiPage = pages.length > 1;
-	const isLastPage = nextPageIndex(pages, page, answers) === page;
+	// a jump can end the form early: that page submits instead of advancing
+	const next = nextPageIndex(pages, page, answers);
+	const isLastPage = next === page || next === -1;
 	// the page break that opened this step carries its title
 	const pageTitle = page > 0 ? (pages[page - 1].pageBreak?.props?.title as string | undefined) : undefined;
 
 	const pageOf = new Map<string, number>();
 	pages.forEach((formPage, index) => formPage.elements.forEach((element) => pageOf.set(element.id, index)));
 
-	function decorate(elements: FormElementType[], ownerPage?: number): FormElementType[] {
+	function decorate(elements: FormElementType[], ownerPage?: number, parentVisible = true): FormElementType[] {
 		const decorated: FormElementType[] = [];
 		for (const element of elements) {
 			if (element.name === 'pageBreak') continue;
 			const elementPage = ownerPage ?? pageOf.get(element.id);
 			const onCurrentPage = elementPage === undefined || elementPage === page;
+			const visible = parentVisible && isElementVisible(element, answers);
 			// a stable wrapper component keeps the real widget mounted, so its
 			// uncontrolled value survives every answers update
 			decorated.push({
 				id: `${element.id}-section`,
 				name: 'pageSection',
-				props: { hidden: !(isElementVisible(element, answers) && onCurrentPage), inactive: !(isElementVisible(element, answers) && onCurrentPage) },
+				props: { hidden: !(visible && onCurrentPage), inactive: !(visible && onCurrentPage) },
 				children: [
 					{
 						...element,
@@ -99,7 +103,7 @@ export function FormView(props: FormViewProps) {
 							// native validation must never block on a hidden page or field
 							required: element.props?.required ? isElementRequired(element, answers) && onCurrentPage : undefined,
 						},
-						children: element.children?.length ? decorate(element.children, elementPage) : element.children,
+						children: element.children?.length ? decorate(element.children, elementPage, visible) : element.children,
 					},
 				],
 			});
@@ -129,12 +133,13 @@ export function FormView(props: FormViewProps) {
 		if (props.type === 'fill' && !validateActiveControls()) return;
 		const freshAnswers = formRef.current ? readAnswers(formRef.current, formBody) : answers;
 		setAnswers(freshAnswers);
-		setCurrentPage(nextPageIndex(groupIntoPages(formBody, freshAnswers), page, freshAnswers));
+		const target = nextPageIndex(groupIntoPages(formBody), page, freshAnswers);
+		if (target >= 0) setCurrentPage(target);
 	}
 
 	function handlePrevious(e: MouseEvent<HTMLButtonElement>) {
 		e.preventDefault();
-		setCurrentPage(previousPageIndex(pages, page));
+		setCurrentPage(previousPageIndex(pages, page, answers));
 	}
 
 	return (
