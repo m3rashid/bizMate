@@ -58,20 +58,28 @@ var ActionTypes = []string{
 
 // Run statuses.
 const (
-	RunStatusQueued  = "queued"
-	RunStatusRunning = "running"
-	RunStatusWaiting = "waiting"
-	RunStatusSuccess = "success"
-	RunStatusFailed  = "failed"
-	RunStatusSkipped = "skipped"
+	RunStatusQueued   = "queued"
+	RunStatusRunning  = "running"
+	RunStatusWaiting  = "waiting"
+	RunStatusSuccess  = "success"
+	RunStatusFailed   = "failed"
+	RunStatusSkipped  = "skipped"
+	RunStatusCanceled = "canceled"
 )
 
 const (
-	maxDepth          = 3
+	maxDepth          = 5
 	maxRunsPerMinute  = 30
 	maxActionsPerRun  = 50
 	maxWebhookTimeout = 10
 )
+
+// Source identifies the object that fired a trigger, so a run links back to
+// the form response, task, event or invite it came from.
+type Source struct {
+	Type string
+	ID   string
+}
 
 func IsValidTrigger(trigger string) bool {
 	for _, t := range TriggerTypes {

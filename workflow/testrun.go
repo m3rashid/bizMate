@@ -2,6 +2,8 @@ package workflow
 
 import (
 	"fmt"
+	"sort"
+	"strings"
 
 	"bizMate/repository"
 )
@@ -43,8 +45,58 @@ func TestWorkflow(wf repository.Workflow, payload repository.WorkflowTriggerConf
 		result.FailedConditions = ExplainConditions(wf.Conditions, payload)
 		return result
 	}
+	if !wf.Graph.IsEmpty() {
+		simulateGraph(&result, wf.Graph, payload)
+		return result
+	}
 	simulateActions(&result, wf.Actions, payload, 0)
 	return result
+}
+
+// simulateGraph walks the graph in topological order and lists what would run.
+// Edge guards and joins are noted but not fully decided: a test run has no
+// action outputs.
+func simulateGraph(result *TestRunResult, graph WorkflowGraph, payload map[string]interface{}) {
+	indegree := map[string]int{}
+	for _, node := range graph.Nodes {
+		indegree[node.ID] = 0
+	}
+	for _, edge := range graph.Edges {
+		indegree[edge.To]++
+	}
+	ready := []string{}
+	for id, degree := range indegree {
+		if degree == 0 {
+			ready = append(ready, id)
+		}
+	}
+	sort.Strings(ready)
+	for steps := 0; len(ready) > 0 && steps < maxActionsPerRun; steps++ {
+		id := ready[0]
+		ready = ready[1:]
+		node, _ := graph.Node(id)
+		rendered := renderConfig(node.Config, payload)
+		status := "would_run"
+		note := ""
+		if node.Join == "any" {
+			note = "joins on any incoming edge"
+		}
+		result.Actions = append(result.Actions, TestAction{Type: node.Type, Status: status, Config: rendered, Note: note})
+		for _, edge := range graph.Outgoing(id) {
+			if edge.When != nil {
+				if conditionSetReferencesSteps(*edge.When) {
+					continue
+				}
+				if !EvaluateConditions(*edge.When, payload) {
+					continue
+				}
+			}
+			indegree[edge.To]--
+			if indegree[edge.To] == 0 {
+				ready = append(ready, edge.To)
+			}
+		}
+	}
 }
 
 // ExplainConditions lists the conditions that did not match, so a failed test
@@ -79,6 +131,13 @@ func simulateActions(result *TestRunResult, actions repository.WorkflowActionLis
 		switch action.Type {
 		case ActionBranch:
 			condition, _ := configConditionSet(action.Config, "condition")
+			if conditionSetReferencesSteps(condition) {
+				result.Actions = append(result.Actions, TestAction{
+					Type: action.Type, Status: "would_run", Config: rendered,
+					Note: "branch depends on an earlier action's result; not evaluated in a test run",
+				})
+				continue
+			}
 			taken := "else"
 			nested := configActions(action.Config, "else")
 			if EvaluateConditions(condition, payload) {
@@ -102,6 +161,17 @@ func simulateActions(result *TestRunResult, actions repository.WorkflowActionLis
 			result.Actions = append(result.Actions, TestAction{Type: action.Type, Status: "would_run", Config: rendered})
 		}
 	}
+}
+
+func conditionSetReferencesSteps(set repository.WorkflowConditionSet) bool {
+	for _, group := range set.Groups {
+		for _, condition := range group.Conditions {
+			if strings.HasPrefix(strings.TrimSpace(condition.Field), "steps.") {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func renderConfig(config map[string]interface{}, payload map[string]interface{}) map[string]interface{} {

@@ -199,6 +199,22 @@ func toString(value interface{}) string {
 	}
 }
 
+// withStepResult exposes an action's output to later conditions and templates
+// as steps.<1-based action number>.<key>. The action number matches the run
+// history, and log indexes are stable even after a branch splices its actions.
+func withStepResult(payload map[string]interface{}, index int, output map[string]interface{}) map[string]interface{} {
+	if len(output) == 0 {
+		return payload
+	}
+	steps, ok := payload["steps"].(map[string]interface{})
+	if !ok {
+		steps = map[string]interface{}{}
+		payload["steps"] = steps
+	}
+	steps[strconv.Itoa(index+1)] = output
+	return payload
+}
+
 // RenderTemplate substitutes {{path}} with a payload value; unknown paths are
 // left empty rather than failing the action.
 func RenderTemplate(template string, payload map[string]interface{}) string {

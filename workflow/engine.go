@@ -12,9 +12,9 @@ import (
 	"strings"
 	"time"
 
-	"bizMate/apis/notifications"
-	"bizMate/apis/permissions"
 	"bizMate/repository"
+	notificationservice "bizMate/services/notifications"
+	permissionservice "bizMate/services/permissions"
 	"bizMate/utils"
 
 	"github.com/google/uuid"
@@ -55,10 +55,28 @@ func StartWorker() {
 // Dispatch starts every enabled workflow matching a trigger. It is
 // best-effort: callers fire it in a goroutine after their write succeeded.
 func Dispatch(ctx context.Context, workspaceID uuid.UUID, triggerType string, payload repository.WorkflowTriggerConfig, idempotencyKey string) {
-	dispatch(ctx, workspaceID, triggerType, payload, idempotencyKey, 0)
+	dispatch(ctx, workspaceID, triggerType, sourceFromTrigger(triggerType, payload), payload, idempotencyKey, 0)
 }
 
-func dispatch(ctx context.Context, workspaceID uuid.UUID, triggerType string, payload repository.WorkflowTriggerConfig, idempotencyKey string, depth int32) {
+// sourceFromTrigger links the run to the object in the trigger payload. The
+// payload is the canonical event data, so every dispatch site gets this without
+// passing the source again.
+func sourceFromTrigger(triggerType string, payload repository.WorkflowTriggerConfig) Source {
+	key := map[string]string{
+		TriggerFormResponse:   "response_id",
+		TriggerTask:           "task_id",
+		TriggerCalendarEvent:  "event_id",
+		TriggerInviteAccepted: "invite_id",
+		TriggerUserJoined:     "user_id",
+		TriggerManual:         "triggered_by",
+	}[triggerType]
+	if key == "" {
+		return Source{}
+	}
+	return Source{Type: triggerType, ID: toString(payload[key])}
+}
+
+func dispatch(ctx context.Context, workspaceID uuid.UUID, triggerType string, source Source, payload repository.WorkflowTriggerConfig, idempotencyKey string, depth int32) {
 	// loop protection: automation-created objects do not re-emit triggers, and
 	// anything that does chain is cut off after maxDepth hops
 	if depth > maxDepth {
@@ -84,12 +102,25 @@ func dispatch(ctx context.Context, workspaceID uuid.UUID, triggerType string, pa
 		if !triggerMatches(wf, payload) {
 			continue
 		}
-		run, err := startRun(ctx, queries, wf, triggerType, payload, idempotencyKey, depth)
+		run, err := startRun(ctx, queries, wf, triggerType, source, payload, idempotencyKey, depth)
 		if err != nil || run == nil {
 			continue
 		}
-		go ExecuteRun(context.Background(), queries, wf, *run)
+		if err := executeOrEnqueue(*run, queries, wf); err != nil {
+			logWarning("workflow_enqueue_failed", "", wf.WorkspaceID, repository.WorkflowObjectType, repository.LogData{"error": err.Error(), "run_id": run.ID.String()})
+		}
 	}
+}
+
+// executeOrEnqueue hands the run to the queue when one is configured, otherwise
+// executes it in this process. A run that could not be enqueued stays queued and
+// is re-sent by the reconciler, so it is never executed inline as a fallback.
+func executeOrEnqueue(run repository.WorkflowRun, queries *repository.Queries, wf repository.Workflow) error {
+	if jobQueue != nil {
+		return enqueueRun(run)
+	}
+	go ExecuteRun(context.Background(), queries, wf, run)
+	return nil
 }
 
 // triggerMatches applies the workflow's trigger config (a form id, a task
@@ -112,7 +143,7 @@ func triggerMatches(wf repository.Workflow, payload map[string]interface{}) bool
 
 // startRun enforces the per-workflow rate limit and idempotency, records the
 // run and returns it. A duplicate trigger returns nil.
-func startRun(ctx context.Context, queries *repository.Queries, wf repository.Workflow, triggerType string, payload repository.WorkflowTriggerConfig, idempotencyKey string, depth int32) (*repository.WorkflowRun, error) {
+func startRun(ctx context.Context, queries *repository.Queries, wf repository.Workflow, triggerType string, source Source, payload repository.WorkflowTriggerConfig, idempotencyKey string, depth int32) (*repository.WorkflowRun, error) {
 	recent, err := queries.CountWorkflowRunsSince(ctx, repository.CountWorkflowRunsSinceParams{
 		WorkflowID: wf.ID,
 		CreatedAt:  pgtype.Timestamptz{Time: now().Add(-time.Minute), Valid: true},
@@ -134,6 +165,7 @@ func startRun(ctx context.Context, queries *repository.Queries, wf repository.Wo
 		k := idempotencyKey
 		key = &k
 	}
+	sourceType, sourceID := sourceParams(source)
 	runs, err := queries.CreateWorkflowRun(ctx, repository.CreateWorkflowRunParams{
 		ID:              id,
 		WorkflowID:      wf.ID,
@@ -143,7 +175,10 @@ func startRun(ctx context.Context, queries *repository.Queries, wf repository.Wo
 		TriggerPayload:  payload,
 		IdempotencyKey:  key,
 		ActionsSnapshot: wf.Actions,
+		GraphSnapshot:   wf.Graph,
 		Depth:           depth,
+		SourceType:      sourceType,
+		SourceID:        sourceID,
 	})
 	if err != nil {
 		return nil, err
@@ -155,15 +190,25 @@ func startRun(ctx context.Context, queries *repository.Queries, wf repository.Wo
 	return &runs[0], nil
 }
 
+// sourceParams turns an optional source into the nullable columns of a run.
+func sourceParams(source Source) (*string, *string) {
+	if source.Type == "" || source.ID == "" {
+		return nil, nil
+	}
+	return &source.Type, &source.ID
+}
+
 // RunNow starts a workflow by hand and returns the queued run.
 func RunNow(ctx context.Context, queries *repository.Queries, wf repository.Workflow, actorID uuid.UUID) (*repository.WorkflowRun, error) {
-	run, err := startRun(ctx, queries, wf, TriggerManual, repository.WorkflowTriggerConfig{
+	run, err := startRun(ctx, queries, wf, TriggerManual, Source{Type: "user", ID: actorID.String()}, repository.WorkflowTriggerConfig{
 		"triggered_by": actorID.String(),
 	}, "", 0)
 	if err != nil || run == nil {
 		return run, err
 	}
-	go ExecuteRun(context.Background(), queries, wf, *run)
+	if err := executeOrEnqueue(*run, queries, wf); err != nil {
+		logWarning("workflow_enqueue_failed", "", wf.WorkspaceID, repository.WorkflowObjectType, repository.LogData{"error": err.Error(), "run_id": run.ID.String()})
+	}
 	return run, nil
 }
 
@@ -182,14 +227,19 @@ func RetryRun(ctx context.Context, queries *repository.Queries, wf repository.Wo
 		TriggerType:     original.TriggerType,
 		TriggerPayload:  original.TriggerPayload,
 		ActionsSnapshot: original.ActionsSnapshot,
+		GraphSnapshot:   original.GraphSnapshot,
 		Depth:           original.Depth,
 		RetryOf:         pgtype.UUID{Bytes: original.ID, Valid: true},
+		SourceType:      original.SourceType,
+		SourceID:        original.SourceID,
 	})
 	if err != nil || len(runs) == 0 {
 		return nil, err
 	}
 	_ = queries.RecordWorkflowRun(ctx, repository.RecordWorkflowRunParams{ID: wf.ID, WorkspaceID: wf.WorkspaceID})
-	go ExecuteRun(context.Background(), queries, wf, runs[0])
+	if err := executeOrEnqueue(runs[0], queries, wf); err != nil {
+		logWarning("workflow_enqueue_failed", "", wf.WorkspaceID, repository.WorkflowObjectType, repository.LogData{"error": err.Error(), "run_id": runs[0].ID.String()})
+	}
 	return &runs[0], nil
 }
 
@@ -200,6 +250,11 @@ func ResumeWaitingRuns(ctx context.Context, queries *repository.Queries) {
 		return
 	}
 	for _, run := range runs {
+		if jobQueue != nil {
+			// claim accepts a waiting run only once resume_at has passed
+			_ = enqueueRun(run)
+			continue
+		}
 		wf, err := queries.GetWorkflowById(ctx, repository.GetWorkflowByIdParams{ID: run.WorkflowID, WorkspaceID: run.WorkspaceID})
 		if err != nil {
 			continue
@@ -221,11 +276,13 @@ func RunScheduledWorkflows(ctx context.Context, queries *repository.Queries) {
 			continue
 		}
 		payload := repository.WorkflowTriggerConfig{"scheduled_at": now().UTC().Format(time.RFC3339)}
-		run, err := startRun(ctx, queries, wf, TriggerSchedule, payload, key, 0)
+		run, err := startRun(ctx, queries, wf, TriggerSchedule, Source{}, payload, key, 0)
 		if err != nil || run == nil {
 			continue
 		}
-		go ExecuteRun(context.Background(), queries, wf, *run)
+		if err := executeOrEnqueue(*run, queries, wf); err != nil {
+			logWarning("workflow_enqueue_failed", "", wf.WorkspaceID, repository.WorkflowObjectType, repository.LogData{"error": err.Error(), "run_id": run.ID.String()})
+		}
 	}
 }
 
@@ -308,13 +365,20 @@ type runContext struct {
 	actions  repository.WorkflowActionList
 	log      repository.WorkflowActionLogList
 	index    int32
-	held     repository.RolePermissions
+	// nodeID is set when one graph node executes; it names the command instead
+	// of the action index.
+	nodeID string
+	held   repository.RolePermissions
 }
 
 // ExecuteRun evaluates conditions and executes the remaining actions of a
 // run. It is safe to call again for a waiting run: it resumes at the stored
 // action index.
 func ExecuteRun(ctx context.Context, queries *repository.Queries, wf repository.Workflow, run repository.WorkflowRun) {
+	if !run.GraphSnapshot.IsEmpty() {
+		executeGraphInline(ctx, queries, wf, run)
+		return
+	}
 	if !run.StartedAt.Valid {
 		run.StartedAt = pgtype.Timestamptz{Time: now(), Valid: true}
 	}
@@ -341,7 +405,7 @@ func ExecuteRun(ctx context.Context, queries *repository.Queries, wf repository.
 		auditRun(ctx, queries, wf, run, RunStatusFailed, msg)
 		return
 	}
-	held, err := permissions.GetUserPermissions(ctx, wf.CreatedByID, wf.WorkspaceID)
+	held, err := permissionservice.GetUserPermissions(ctx, wf.CreatedByID, wf.WorkspaceID)
 	if err != nil {
 		msg := "could not load the workflow owner's permissions"
 		persistRun(ctx, queries, run, RunStatusFailed, run.ActionLog, run.NextActionIndex, pgtype.Timestamptz{}, &msg, true)
@@ -360,11 +424,20 @@ func ExecuteRun(ctx context.Context, queries *repository.Queries, wf repository.
 		index:    run.NextActionIndex,
 		held:     held,
 	}
+	// a resumed run rebuilds the steps context from the persisted action log
+	for _, entry := range run.ActionLog {
+		runner.payload = withStepResult(runner.payload, entry.Index, entry.Output)
+	}
 	runner.loop()
 }
 
 func (r *runContext) loop() {
 	for int(r.index) < len(r.actions) {
+		// cancel can arrive while the run executes; check before each action
+		if progress, err := r.queries.GetWorkflowRunById(r.ctx, repository.GetWorkflowRunByIdParams{ID: r.run.ID, WorkspaceID: r.run.WorkspaceID}); err == nil && progress.CancelRequestedAt.Valid {
+			r.cancel()
+			return
+		}
 		action := r.actions[r.index]
 		entry := repository.WorkflowActionLog{
 			Index:     len(r.log),
@@ -404,6 +477,7 @@ func (r *runContext) loop() {
 			entry.Output = map[string]interface{}{"taken": taken, "actions": len(nested)}
 			entry.FinishedAt = now()
 			r.log = append(r.log, entry)
+			r.payload = withStepResult(r.payload, entry.Index, entry.Output)
 			r.splice(nested)
 			continue
 
@@ -415,7 +489,13 @@ func (r *runContext) loop() {
 			return
 
 		default:
-			output, err := r.perform(action)
+			var output map[string]interface{}
+			var err error
+			if isCommandAction(action.Type) {
+				output, err = r.runCommand(action)
+			} else {
+				output, err = r.perform(action)
+			}
 			entry.FinishedAt = now()
 			if err != nil {
 				entry.Status = "failed"
@@ -427,6 +507,7 @@ func (r *runContext) loop() {
 			entry.Status = "success"
 			entry.Output = output
 			r.log = append(r.log, entry)
+			r.payload = withStepResult(r.payload, entry.Index, entry.Output)
 			r.index++
 			r.persist(RunStatusRunning, pgtype.Timestamptz{}, nil, false)
 		}
@@ -464,6 +545,12 @@ func (r *runContext) fail(err error) {
 	msg := err.Error()
 	r.persist(RunStatusFailed, pgtype.Timestamptz{}, &msg, true)
 	auditRun(r.ctx, r.queries, r.workflow, r.run, RunStatusFailed, msg)
+}
+
+func (r *runContext) cancel() {
+	msg := "run was canceled"
+	r.persist(RunStatusCanceled, pgtype.Timestamptz{}, &msg, true)
+	auditRun(r.ctx, r.queries, r.workflow, r.run, RunStatusCanceled, msg)
 }
 
 func persistRun(ctx context.Context, queries *repository.Queries, run repository.WorkflowRun, status string, actionLog repository.WorkflowActionLogList, index int32, resumeAt pgtype.Timestamptz, errMsg *string, finished bool) {
@@ -511,7 +598,7 @@ func auditRun(ctx context.Context, queries *repository.Queries, wf repository.Wo
 	// a failed automation is the one outcome nobody watches for, so tell the
 	// owner in their inbox instead of only in the run history
 	if status == RunStatusFailed {
-		notifications.NotifyWorkflowAction(
+		notificationservice.NotifyWorkflowAction(
 			ctx,
 			queries,
 			wf.WorkspaceID,
@@ -605,7 +692,7 @@ func (r *runContext) notify(config map[string]interface{}) (map[string]interface
 		link = fmt.Sprintf("/app/%s/workflows", r.workflow.WorkspaceID)
 	}
 
-	notifications.NotifyWorkflowAction(r.ctx, r.queries, r.workflow.WorkspaceID, recipients, title, body, link, r.workflow.ID)
+	notificationservice.NotifyWorkflowAction(r.ctx, r.queries, r.workflow.WorkspaceID, recipients, title, body, link, r.workflow.ID)
 	return map[string]interface{}{"notified": len(recipients)}, nil
 }
 
@@ -758,7 +845,7 @@ func (r *runContext) assignRole(config map[string]interface{}) (map[string]inter
 		}
 	}
 
-	if !permissions.CanGrantPermissions(r.held, role.Permissions) {
+	if !permissionservice.CanGrantPermissions(r.held, role.Permissions) {
 		return nil, errors.New("workflow owner cannot grant this role")
 	}
 	rows, err := r.queries.AddUserToRole(r.ctx, repository.AddUserToRoleParams{
@@ -787,7 +874,7 @@ func (r *runContext) assignPermission(config map[string]interface{}) (map[string
 		return nil, errors.New("invalid permission level")
 	}
 	requested := repository.RolePermissions{{ObjectType: objectType, Level: level}}
-	if !permissions.CanGrantPermissions(r.held, requested) {
+	if !permissionservice.CanGrantPermissions(r.held, requested) {
 		return nil, errors.New("workflow owner cannot grant this permission")
 	}
 	member, err := r.queries.IsUserWorkspaceMember(r.ctx, repository.IsUserWorkspaceMemberParams{
