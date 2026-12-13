@@ -23,7 +23,8 @@ CREATE TABLE IF NOT EXISTS forms (
   max_responses integer NOT NULL DEFAULT 0,
   closes_at timestamp with time zone,
   one_response_per_email boolean NOT NULL DEFAULT false,
-  allow_response_update boolean NOT NULL DEFAULT false
+  allow_response_update boolean NOT NULL DEFAULT false,
+  notification_rules jsonb NOT NULL DEFAULT '[]'::jsonb
 );
 
 ALTER TABLE ONLY forms ADD CONSTRAINT fk_forms_workspace FOREIGN KEY (workspace_id) REFERENCES workspaces(id) ON UPDATE CASCADE ON DELETE CASCADE;
