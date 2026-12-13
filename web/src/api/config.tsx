@@ -15,7 +15,11 @@ axios.interceptors.response.use(undefined, async (err) => {
 			credentials: 'include',
 			headers: { 'Accept-Language': getCookieLanguage(document.cookie) ?? 'en' },
 		});
-		if (res.status === 401) window.location.replace('/auth/login');
+		if (res.status === 401) {
+			// keep the current page so the user lands back where they were
+			const next = window.location.pathname + window.location.search;
+			window.location.replace('/auth/login?next=' + encodeURIComponent(next));
+		}
 	}
 	return Promise.reject(err);
 });
