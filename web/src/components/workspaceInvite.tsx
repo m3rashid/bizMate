@@ -7,6 +7,8 @@ import {
 	useRevokeWorkspaceInviteMutation,
 	useSendWorkspaceInviteMutation,
 } from '@/api/workspaces/client';
+import { apiClient } from '@/api/config';
+import { getQueryClient } from '@/api/provider';
 import { Button } from '@/components/lib/button';
 import { Input } from '@/components/lib/input';
 import { PingLoader } from '@/components/lib/loaders';
@@ -26,13 +28,16 @@ import { toast } from 'sonner';
 export type WorkspaceInviteItemProps = WorkspaceInvite & { currentUserId: string; currentWorkspaceId?: string; inviteToken?: string };
 
 // UI hint only: the API verifies the signature before adding any membership.
-function getInviteIdFromToken(token?: string) {
+function getInviteClaimsFromToken(token?: string) {
 	if (!token) return null;
 	try {
 		const payload = token.split('.')[1];
 		const encoded = payload.replace(/-/g, '+').replace(/_/g, '/');
 		const claims = JSON.parse(atob(encoded.padEnd(Math.ceil(encoded.length / 4) * 4, '=')));
-		return typeof claims.inviteId === 'string' ? claims.inviteId : null;
+		return {
+			inviteId: typeof claims.inviteId === 'string' ? (claims.inviteId as string) : null,
+			email: typeof claims.email === 'string' ? (claims.email as string) : null,
+		};
 	} catch {
 		return null;
 	}
@@ -98,11 +103,43 @@ export function WorkspaceInviteItem(invite: WorkspaceInviteItemProps) {
 	);
 }
 
-export function WorkspaceInvites(props: { currentUserId: string; inviteToken?: string }) {
+export function WorkspaceInvites(props: { currentUserId: string; currentUserEmail?: string; inviteToken?: string }) {
 	const { t } = useTranslation();
 	const params = useParams();
 	const { data: workspaceInvites } = useGetWorkspaceInviteListQuery();
-	const verifiedInviteId = getInviteIdFromToken(props.inviteToken);
+	const claims = getInviteClaimsFromToken(props.inviteToken);
+	const verifiedInviteId = claims?.inviteId;
+
+	// the invite list only holds invitations for the signed-in address: tell the
+	// user when the link they opened belongs to a different account
+	const inviteForOtherAccount =
+		claims?.email && props.currentUserEmail && claims.email.toLowerCase() !== props.currentUserEmail.toLowerCase();
+
+	if (inviteForOtherAccount) {
+		return (
+			<div className='w-full grow rounded-lg border border-dashed border-gray-300 p-8 text-center sm:min-w-80 md:max-w-lg'>
+				<UserPlusIcon className='mx-auto h-7 w-7 text-gray-400' />
+				<span className='mt-2 block text-sm font-semibold text-gray-900'>{t('This invitation is for {{email}}', { email: claims.email })}</span>
+				<p className='mt-1 text-sm text-gray-500'>
+					{t('You are signed in as {{current}}. Sign in with the invited account to accept it.', { current: props.currentUserEmail })}
+				</p>
+				<button
+					type='button'
+					className='mt-4 cursor-pointer rounded-lg bg-primary px-4 py-2 text-sm text-white hover:opacity-90'
+					onClick={async () => {
+						try {
+							await apiClient('/auth/logout', { method: 'POST' });
+						} finally {
+							getQueryClient().clear();
+							window.location.assign(`/auth/login?next=${encodeURIComponent(`/app?inviteToken=${props.inviteToken}`)}`);
+						}
+					}}
+				>
+					{t('Switch account')}
+				</button>
+			</div>
+		);
+	}
 
 	if (!workspaceInvites) return <PingLoader className='mt-8 h-12 w-12 border-8' />;
 	if (workspaceInvites.data.length === 0) {
