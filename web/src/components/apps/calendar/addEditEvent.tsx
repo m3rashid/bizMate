@@ -396,6 +396,7 @@ export function AddEditEvent(props: CreateEditEventProps & { readOnly?: boolean;
 							<DatePicker
 								key={`end-${slotKey}`}
 								defaultValue={endTime}
+								hour24Clock
 								showTime
 								required
 								name='end_time'

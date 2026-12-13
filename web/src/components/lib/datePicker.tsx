@@ -182,7 +182,7 @@ export const DatePicker = (props: DatePickerProps) => {
 						<div className='relative w-full'>
 							<ListboxButton className='relative w-full rounded-md shadow-xs'>
 								<div className='block w-full rounded-md border-0 px-3 py-1.5 pr-10 text-gray-900 ring-1 ring-inset ring-gray-300 placeholder:text-disabled sm:text-sm sm:leading-6'>
-									{format(state.selectedDate, 'EEEE dd MMM - yyyy', { locale })}
+									{format(state.selectedDate, 'EEEE, dd MMM yyyy', { locale })}
 								</div>
 
 								<div className='pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3'>
