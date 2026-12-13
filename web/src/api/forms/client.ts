@@ -140,6 +140,7 @@ export function useUpdateFormMutation(workspaceId: string, props: { onSuccess: (
 			if (data && data.success) {
 				toast.success(data.message || t('Form updated successfully'));
 				getQueryClient().invalidateQueries({ queryKey: [queryKeys.forms] });
+				getQueryClient().invalidateQueries({ queryKey: [queryKeys.singleForm] });
 				props.onSuccess();
 			} else toast.error(data.message || t('An Error occured in updating form'));
 		},

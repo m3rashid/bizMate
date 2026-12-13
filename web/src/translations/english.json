@@ -200,6 +200,7 @@
 	"Unable to submit response, please try again": "Unable to submit response, please try again",
 	"Form not found": "Form not found",
 	"This Form is not accepting responses": "This Form is not accepting responses",
+	"Accepting responses": "Accepting responses",
 	"You need to be logged in to fill this form": "You need to be logged in to fill this form",
 	"Your response was recorded": "Your response was recorded",
 	"Unable to fetch form data": "Unable to fetch form data",

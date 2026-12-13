@@ -200,6 +200,7 @@
 	"Unable to submit response, please try again": "उत्तर सबमिट नहीं हो सका, कृपया फिर से कोशिश करें",
 	"Form not found": "फ़ॉर्म नहीं मिला",
 	"This Form is not accepting responses": "यह फ़ॉर्म अब उत्तर नहीं ले रहा",
+	"Accepting responses": "उत्तर स्वीकार कर रहा है",
 	"You need to be logged in to fill this form": "यह फ़ॉर्म भरने के लिए आपको लॉगिन करना होगा",
 	"Your response was recorded": "आपका उत्तर दर्ज कर लिया गया है",
 	"Unable to fetch form data": "फ़ॉर्म डेटा प्राप्त नहीं हो सका",
