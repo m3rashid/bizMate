@@ -12,6 +12,144 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const cancelWorkflowRunNodes = `-- name: CancelWorkflowRunNodes :exec
+update workflow_run_nodes set status = 'canceled', finished_at = CURRENT_TIMESTAMP
+where run_id = $1 and status in ('pending', 'queued', 'waiting')
+`
+
+func (q *Queries) CancelWorkflowRunNodes(ctx context.Context, runID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, cancelWorkflowRunNodes, runID)
+	return err
+}
+
+const claimWorkflowRun = `-- name: ClaimWorkflowRun :one
+update workflow_runs set
+	status = 'running',
+	claimed_at = CURRENT_TIMESTAMP
+where id = $1 and workspace_id = $2
+	and cancel_requested_at is null
+	and (
+		status = 'queued'
+		or (status = 'waiting' and resume_at <= now())
+		or (status = 'running' and claimed_at <= now() - interval '15 minutes')
+	)
+returning id, workflow_id, workspace_id, status, trigger_type, trigger_payload, idempotency_key, actions_snapshot, action_log, next_action_index, conditions_matched, depth, retry_of, error, started_at, resume_at, finished_at, created_at, claimed_at, source_type, source_id, cancel_requested_at, graph_snapshot, deadline_at, outcome_recorded, retry_attempt
+`
+
+type ClaimWorkflowRunParams struct {
+	ID          uuid.UUID `json:"id"`
+	WorkspaceID uuid.UUID `json:"workspace_id"`
+}
+
+// the single point that makes an at-least-once queue safe: only one worker can
+// move a run out of queued (or a due waiting run) and execute it. A running run
+// whose worker died is reclaimed after 15 minutes, past the run time cap.
+func (q *Queries) ClaimWorkflowRun(ctx context.Context, arg ClaimWorkflowRunParams) (WorkflowRun, error) {
+	row := q.db.QueryRow(ctx, claimWorkflowRun, arg.ID, arg.WorkspaceID)
+	var i WorkflowRun
+	err := row.Scan(
+		&i.ID,
+		&i.WorkflowID,
+		&i.WorkspaceID,
+		&i.Status,
+		&i.TriggerType,
+		&i.TriggerPayload,
+		&i.IdempotencyKey,
+		&i.ActionsSnapshot,
+		&i.ActionLog,
+		&i.NextActionIndex,
+		&i.ConditionsMatched,
+		&i.Depth,
+		&i.RetryOf,
+		&i.Error,
+		&i.StartedAt,
+		&i.ResumeAt,
+		&i.FinishedAt,
+		&i.CreatedAt,
+		&i.ClaimedAt,
+		&i.SourceType,
+		&i.SourceID,
+		&i.CancelRequestedAt,
+		&i.GraphSnapshot,
+		&i.DeadlineAt,
+		&i.OutcomeRecorded,
+		&i.RetryAttempt,
+	)
+	return i, err
+}
+
+const claimWorkflowRunNode = `-- name: ClaimWorkflowRunNode :one
+update workflow_run_nodes set
+	status = 'running',
+	attempt = attempt + 1,
+	started_at = COALESCE(started_at, CURRENT_TIMESTAMP)
+where run_id = $1 and node_id = $2 and status = 'queued'
+returning run_id, node_id, status, attempt, output, error, started_at, finished_at, resume_at
+`
+
+type ClaimWorkflowRunNodeParams struct {
+	RunID  uuid.UUID `json:"run_id"`
+	NodeID string    `json:"node_id"`
+}
+
+// one message per node: only the worker that flips queued to running executes it
+func (q *Queries) ClaimWorkflowRunNode(ctx context.Context, arg ClaimWorkflowRunNodeParams) (WorkflowRunNode, error) {
+	row := q.db.QueryRow(ctx, claimWorkflowRunNode, arg.RunID, arg.NodeID)
+	var i WorkflowRunNode
+	err := row.Scan(
+		&i.RunID,
+		&i.NodeID,
+		&i.Status,
+		&i.Attempt,
+		&i.Output,
+		&i.Error,
+		&i.StartedAt,
+		&i.FinishedAt,
+		&i.ResumeAt,
+	)
+	return i, err
+}
+
+const clearWorkflowDraft = `-- name: ClearWorkflowDraft :exec
+update workflows set draft = '{}'::jsonb where id = $1 and workspace_id = $2
+`
+
+type ClearWorkflowDraftParams struct {
+	ID          uuid.UUID `json:"id"`
+	WorkspaceID uuid.UUID `json:"workspace_id"`
+}
+
+func (q *Queries) ClearWorkflowDraft(ctx context.Context, arg ClearWorkflowDraftParams) error {
+	_, err := q.db.Exec(ctx, clearWorkflowDraft, arg.ID, arg.WorkspaceID)
+	return err
+}
+
+const completeWorkflowCommand = `-- name: CompleteWorkflowCommand :exec
+update workflow_commands set
+	status = $1,
+	output = $2,
+	error = $3,
+	applied_at = CURRENT_TIMESTAMP
+where command_id = $4 and status = 'pending'
+`
+
+type CompleteWorkflowCommandParams struct {
+	Status    string                `json:"status"`
+	Output    WorkflowTriggerConfig `json:"output"`
+	Error     *string               `json:"error"`
+	CommandID string                `json:"command_id"`
+}
+
+func (q *Queries) CompleteWorkflowCommand(ctx context.Context, arg CompleteWorkflowCommandParams) error {
+	_, err := q.db.Exec(ctx, completeWorkflowCommand,
+		arg.Status,
+		arg.Output,
+		arg.Error,
+		arg.CommandID,
+	)
+	return err
+}
+
 const countWorkflowRuns = `-- name: CountWorkflowRuns :one
 select count(*) from workflow_runs
 where workspace_id = $1::uuid
@@ -91,9 +229,10 @@ insert into workflows (
 	trigger_config,
 	conditions,
 	actions,
+	graph,
 	created_by_id
-) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-returning id, workspace_id, name, description, enabled, trigger_type, trigger_config, conditions, actions, created_by_id, updated_by_id, run_count, last_run_at, deleted, created_at, updated_at, last_run_status, last_run_error
+) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+returning id, workspace_id, name, description, enabled, trigger_type, trigger_config, conditions, actions, created_by_id, updated_by_id, run_count, last_run_at, deleted, created_at, updated_at, last_run_status, last_run_error, graph, consecutive_failures, draft
 `
 
 type CreateWorkflowParams struct {
@@ -106,6 +245,7 @@ type CreateWorkflowParams struct {
 	TriggerConfig WorkflowTriggerConfig `json:"trigger_config"`
 	Conditions    WorkflowConditionSet  `json:"conditions"`
 	Actions       WorkflowActionList    `json:"actions"`
+	Graph         WorkflowGraph         `json:"graph"`
 	CreatedByID   uuid.UUID             `json:"created_by_id"`
 }
 
@@ -120,6 +260,7 @@ func (q *Queries) CreateWorkflow(ctx context.Context, arg CreateWorkflowParams) 
 		arg.TriggerConfig,
 		arg.Conditions,
 		arg.Actions,
+		arg.Graph,
 		arg.CreatedByID,
 	)
 	var i Workflow
@@ -142,6 +283,51 @@ func (q *Queries) CreateWorkflow(ctx context.Context, arg CreateWorkflowParams) 
 		&i.UpdatedAt,
 		&i.LastRunStatus,
 		&i.LastRunError,
+		&i.Graph,
+		&i.ConsecutiveFailures,
+		&i.Draft,
+	)
+	return i, err
+}
+
+const createWorkflowCommand = `-- name: CreateWorkflowCommand :one
+insert into workflow_commands (command_id, run_id, workspace_id, action_index, type, node_id)
+values ($1, $2, $3, $4, $5, $6)
+on conflict (command_id) do nothing
+returning command_id, run_id, workspace_id, action_index, type, status, output, error, created_at, applied_at, node_id
+`
+
+type CreateWorkflowCommandParams struct {
+	CommandID   string    `json:"command_id"`
+	RunID       uuid.UUID `json:"run_id"`
+	WorkspaceID uuid.UUID `json:"workspace_id"`
+	ActionIndex int32     `json:"action_index"`
+	Type        string    `json:"type"`
+	NodeID      *string   `json:"node_id"`
+}
+
+func (q *Queries) CreateWorkflowCommand(ctx context.Context, arg CreateWorkflowCommandParams) (WorkflowCommand, error) {
+	row := q.db.QueryRow(ctx, createWorkflowCommand,
+		arg.CommandID,
+		arg.RunID,
+		arg.WorkspaceID,
+		arg.ActionIndex,
+		arg.Type,
+		arg.NodeID,
+	)
+	var i WorkflowCommand
+	err := row.Scan(
+		&i.CommandID,
+		&i.RunID,
+		&i.WorkspaceID,
+		&i.ActionIndex,
+		&i.Type,
+		&i.Status,
+		&i.Output,
+		&i.Error,
+		&i.CreatedAt,
+		&i.AppliedAt,
+		&i.NodeID,
 	)
 	return i, err
 }
@@ -158,10 +344,13 @@ insert into workflow_runs (
 	actions_snapshot,
 	conditions_matched,
 	depth,
-	retry_of
-) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+	retry_of,
+	source_type,
+	source_id,
+	graph_snapshot
+) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
 on conflict do nothing
-returning id, workflow_id, workspace_id, status, trigger_type, trigger_payload, idempotency_key, actions_snapshot, action_log, next_action_index, conditions_matched, depth, retry_of, error, started_at, resume_at, finished_at, created_at
+returning id, workflow_id, workspace_id, status, trigger_type, trigger_payload, idempotency_key, actions_snapshot, action_log, next_action_index, conditions_matched, depth, retry_of, error, started_at, resume_at, finished_at, created_at, claimed_at, source_type, source_id, cancel_requested_at, graph_snapshot, deadline_at, outcome_recorded, retry_attempt
 `
 
 type CreateWorkflowRunParams struct {
@@ -176,6 +365,9 @@ type CreateWorkflowRunParams struct {
 	ConditionsMatched *bool                 `json:"conditions_matched"`
 	Depth             int32                 `json:"depth"`
 	RetryOf           pgtype.UUID           `json:"retry_of"`
+	SourceType        *string               `json:"source_type"`
+	SourceID          *string               `json:"source_id"`
+	GraphSnapshot     WorkflowGraph         `json:"graph_snapshot"`
 }
 
 func (q *Queries) CreateWorkflowRun(ctx context.Context, arg CreateWorkflowRunParams) ([]WorkflowRun, error) {
@@ -191,6 +383,9 @@ func (q *Queries) CreateWorkflowRun(ctx context.Context, arg CreateWorkflowRunPa
 		arg.ConditionsMatched,
 		arg.Depth,
 		arg.RetryOf,
+		arg.SourceType,
+		arg.SourceID,
+		arg.GraphSnapshot,
 	)
 	if err != nil {
 		return nil, err
@@ -218,6 +413,14 @@ func (q *Queries) CreateWorkflowRun(ctx context.Context, arg CreateWorkflowRunPa
 			&i.ResumeAt,
 			&i.FinishedAt,
 			&i.CreatedAt,
+			&i.ClaimedAt,
+			&i.SourceType,
+			&i.SourceID,
+			&i.CancelRequestedAt,
+			&i.GraphSnapshot,
+			&i.DeadlineAt,
+			&i.OutcomeRecorded,
+			&i.RetryAttempt,
 		); err != nil {
 			return nil, err
 		}
@@ -227,6 +430,55 @@ func (q *Queries) CreateWorkflowRun(ctx context.Context, arg CreateWorkflowRunPa
 		return nil, err
 	}
 	return items, nil
+}
+
+const createWorkflowRunNode = `-- name: CreateWorkflowRunNode :exec
+insert into workflow_run_nodes (run_id, node_id) values ($1, $2)
+on conflict do nothing
+`
+
+type CreateWorkflowRunNodeParams struct {
+	RunID  uuid.UUID `json:"run_id"`
+	NodeID string    `json:"node_id"`
+}
+
+func (q *Queries) CreateWorkflowRunNode(ctx context.Context, arg CreateWorkflowRunNodeParams) error {
+	_, err := q.db.Exec(ctx, createWorkflowRunNode, arg.RunID, arg.NodeID)
+	return err
+}
+
+const createWorkflowVersion = `-- name: CreateWorkflowVersion :one
+insert into workflow_versions (id, workflow_id, workspace_id, definition, created_by_id)
+values ($1, $2, $3, $4, $5)
+returning id, workflow_id, workspace_id, definition, created_by_id, created_at
+`
+
+type CreateWorkflowVersionParams struct {
+	ID          uuid.UUID          `json:"id"`
+	WorkflowID  uuid.UUID          `json:"workflow_id"`
+	WorkspaceID uuid.UUID          `json:"workspace_id"`
+	Definition  WorkflowDefinition `json:"definition"`
+	CreatedByID uuid.UUID          `json:"created_by_id"`
+}
+
+func (q *Queries) CreateWorkflowVersion(ctx context.Context, arg CreateWorkflowVersionParams) (WorkflowVersion, error) {
+	row := q.db.QueryRow(ctx, createWorkflowVersion,
+		arg.ID,
+		arg.WorkflowID,
+		arg.WorkspaceID,
+		arg.Definition,
+		arg.CreatedByID,
+	)
+	var i WorkflowVersion
+	err := row.Scan(
+		&i.ID,
+		&i.WorkflowID,
+		&i.WorkspaceID,
+		&i.Definition,
+		&i.CreatedByID,
+		&i.CreatedAt,
+	)
+	return i, err
 }
 
 const deleteWorkflow = `-- name: DeleteWorkflow :exec
@@ -244,8 +496,75 @@ func (q *Queries) DeleteWorkflow(ctx context.Context, arg DeleteWorkflowParams) 
 	return err
 }
 
+const failAbandonedWorkflowCommands = `-- name: FailAbandonedWorkflowCommands :exec
+update workflow_commands c set
+	status = 'failed',
+	error = 'run is no longer active',
+	applied_at = CURRENT_TIMESTAMP
+from workflow_runs r
+where c.run_id = r.id
+	and c.status = 'pending'
+	and c.created_at <= now() - interval '10 minutes'
+	and r.status not in ('queued', 'running', 'waiting')
+`
+
+// a command whose run is already finished can never be applied (the consumer
+// refuses non-running runs), so stop showing it as pending
+func (q *Queries) FailAbandonedWorkflowCommands(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, failAbandonedWorkflowCommands)
+	return err
+}
+
+const failWorkflowRun = `-- name: FailWorkflowRun :exec
+update workflow_runs set
+	status = 'failed',
+	error = $1,
+	finished_at = CURRENT_TIMESTAMP
+where id = $2 and workspace_id = $3
+	and status in ('queued', 'running', 'waiting')
+`
+
+type FailWorkflowRunParams struct {
+	Error       *string   `json:"error"`
+	ID          uuid.UUID `json:"id"`
+	WorkspaceID uuid.UUID `json:"workspace_id"`
+}
+
+func (q *Queries) FailWorkflowRun(ctx context.Context, arg FailWorkflowRunParams) error {
+	_, err := q.db.Exec(ctx, failWorkflowRun, arg.Error, arg.ID, arg.WorkspaceID)
+	return err
+}
+
+const finishWorkflowRunNode = `-- name: FinishWorkflowRunNode :exec
+update workflow_run_nodes set
+	status = $1,
+	output = $2,
+	error = $3,
+	finished_at = CURRENT_TIMESTAMP
+where run_id = $4 and node_id = $5
+`
+
+type FinishWorkflowRunNodeParams struct {
+	Status string                `json:"status"`
+	Output WorkflowTriggerConfig `json:"output"`
+	Error  *string               `json:"error"`
+	RunID  uuid.UUID             `json:"run_id"`
+	NodeID string                `json:"node_id"`
+}
+
+func (q *Queries) FinishWorkflowRunNode(ctx context.Context, arg FinishWorkflowRunNodeParams) error {
+	_, err := q.db.Exec(ctx, finishWorkflowRunNode,
+		arg.Status,
+		arg.Output,
+		arg.Error,
+		arg.RunID,
+		arg.NodeID,
+	)
+	return err
+}
+
 const getWorkflowById = `-- name: GetWorkflowById :one
-select id, workspace_id, name, description, enabled, trigger_type, trigger_config, conditions, actions, created_by_id, updated_by_id, run_count, last_run_at, deleted, created_at, updated_at, last_run_status, last_run_error from workflows where id = $1 and workspace_id = $2 and deleted = false
+select id, workspace_id, name, description, enabled, trigger_type, trigger_config, conditions, actions, created_by_id, updated_by_id, run_count, last_run_at, deleted, created_at, updated_at, last_run_status, last_run_error, graph, consecutive_failures, draft from workflows where id = $1 and workspace_id = $2 and deleted = false
 `
 
 type GetWorkflowByIdParams struct {
@@ -275,12 +594,158 @@ func (q *Queries) GetWorkflowById(ctx context.Context, arg GetWorkflowByIdParams
 		&i.UpdatedAt,
 		&i.LastRunStatus,
 		&i.LastRunError,
+		&i.Graph,
+		&i.ConsecutiveFailures,
+		&i.Draft,
 	)
 	return i, err
 }
 
+const getWorkflowCommand = `-- name: GetWorkflowCommand :one
+select command_id, run_id, workspace_id, action_index, type, status, output, error, created_at, applied_at, node_id from workflow_commands where command_id = $1
+`
+
+func (q *Queries) GetWorkflowCommand(ctx context.Context, commandID string) (WorkflowCommand, error) {
+	row := q.db.QueryRow(ctx, getWorkflowCommand, commandID)
+	var i WorkflowCommand
+	err := row.Scan(
+		&i.CommandID,
+		&i.RunID,
+		&i.WorkspaceID,
+		&i.ActionIndex,
+		&i.Type,
+		&i.Status,
+		&i.Output,
+		&i.Error,
+		&i.CreatedAt,
+		&i.AppliedAt,
+		&i.NodeID,
+	)
+	return i, err
+}
+
+const getWorkflowCommandForUpdate = `-- name: GetWorkflowCommandForUpdate :one
+select command_id, run_id, workspace_id, action_index, type, status, output, error, created_at, applied_at, node_id from workflow_commands where command_id = $1 for update
+`
+
+func (q *Queries) GetWorkflowCommandForUpdate(ctx context.Context, commandID string) (WorkflowCommand, error) {
+	row := q.db.QueryRow(ctx, getWorkflowCommandForUpdate, commandID)
+	var i WorkflowCommand
+	err := row.Scan(
+		&i.CommandID,
+		&i.RunID,
+		&i.WorkspaceID,
+		&i.ActionIndex,
+		&i.Type,
+		&i.Status,
+		&i.Output,
+		&i.Error,
+		&i.CreatedAt,
+		&i.AppliedAt,
+		&i.NodeID,
+	)
+	return i, err
+}
+
+const getWorkflowFailureReasons = `-- name: GetWorkflowFailureReasons :many
+select workflow_id, error, count(*)::bigint as failures
+from workflow_runs
+where workspace_id = $1::uuid
+	and status = 'failed' and error is not null
+	and ($2::uuid is null or workflow_id = $2::uuid)
+group by workflow_id, error
+order by failures desc
+limit 100
+`
+
+type GetWorkflowFailureReasonsParams struct {
+	WorkspaceID uuid.UUID   `json:"workspace_id"`
+	WorkflowID  pgtype.UUID `json:"workflow_id"`
+}
+
+type GetWorkflowFailureReasonsRow struct {
+	WorkflowID uuid.UUID `json:"workflow_id"`
+	Error      *string   `json:"error"`
+	Failures   int64     `json:"failures"`
+}
+
+func (q *Queries) GetWorkflowFailureReasons(ctx context.Context, arg GetWorkflowFailureReasonsParams) ([]GetWorkflowFailureReasonsRow, error) {
+	rows, err := q.db.Query(ctx, getWorkflowFailureReasons, arg.WorkspaceID, arg.WorkflowID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []GetWorkflowFailureReasonsRow
+	for rows.Next() {
+		var i GetWorkflowFailureReasonsRow
+		if err := rows.Scan(&i.WorkflowID, &i.Error, &i.Failures); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const getWorkflowRunAnalytics = `-- name: GetWorkflowRunAnalytics :many
+select
+	workflow_id,
+	count(*)::bigint as total_runs,
+	count(*) filter (where status = 'success')::bigint as succeeded,
+	count(*) filter (where status = 'failed')::bigint as failed,
+	count(*) filter (where status = 'canceled')::bigint as canceled,
+	coalesce(avg(extract(epoch from (finished_at - started_at))) filter (where finished_at is not null and started_at is not null), 0)::double precision as avg_seconds
+from workflow_runs
+where workspace_id = $1::uuid
+	and ($2::uuid is null or workflow_id = $2::uuid)
+group by workflow_id
+`
+
+type GetWorkflowRunAnalyticsParams struct {
+	WorkspaceID uuid.UUID   `json:"workspace_id"`
+	WorkflowID  pgtype.UUID `json:"workflow_id"`
+}
+
+type GetWorkflowRunAnalyticsRow struct {
+	WorkflowID uuid.UUID `json:"workflow_id"`
+	TotalRuns  int64     `json:"total_runs"`
+	Succeeded  int64     `json:"succeeded"`
+	Failed     int64     `json:"failed"`
+	Canceled   int64     `json:"canceled"`
+	AvgSeconds float64   `json:"avg_seconds"`
+}
+
+func (q *Queries) GetWorkflowRunAnalytics(ctx context.Context, arg GetWorkflowRunAnalyticsParams) ([]GetWorkflowRunAnalyticsRow, error) {
+	rows, err := q.db.Query(ctx, getWorkflowRunAnalytics, arg.WorkspaceID, arg.WorkflowID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []GetWorkflowRunAnalyticsRow
+	for rows.Next() {
+		var i GetWorkflowRunAnalyticsRow
+		if err := rows.Scan(
+			&i.WorkflowID,
+			&i.TotalRuns,
+			&i.Succeeded,
+			&i.Failed,
+			&i.Canceled,
+			&i.AvgSeconds,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getWorkflowRunById = `-- name: GetWorkflowRunById :one
-select id, workflow_id, workspace_id, status, trigger_type, trigger_payload, idempotency_key, actions_snapshot, action_log, next_action_index, conditions_matched, depth, retry_of, error, started_at, resume_at, finished_at, created_at from workflow_runs where id = $1 and workspace_id = $2
+select id, workflow_id, workspace_id, status, trigger_type, trigger_payload, idempotency_key, actions_snapshot, action_log, next_action_index, conditions_matched, depth, retry_of, error, started_at, resume_at, finished_at, created_at, claimed_at, source_type, source_id, cancel_requested_at, graph_snapshot, deadline_at, outcome_recorded, retry_attempt from workflow_runs where id = $1 and workspace_id = $2
 `
 
 type GetWorkflowRunByIdParams struct {
@@ -310,12 +775,104 @@ func (q *Queries) GetWorkflowRunById(ctx context.Context, arg GetWorkflowRunById
 		&i.ResumeAt,
 		&i.FinishedAt,
 		&i.CreatedAt,
+		&i.ClaimedAt,
+		&i.SourceType,
+		&i.SourceID,
+		&i.CancelRequestedAt,
+		&i.GraphSnapshot,
+		&i.DeadlineAt,
+		&i.OutcomeRecorded,
+		&i.RetryAttempt,
 	)
 	return i, err
 }
 
+const getWorkflowRunNode = `-- name: GetWorkflowRunNode :one
+select run_id, node_id, status, attempt, output, error, started_at, finished_at, resume_at from workflow_run_nodes where run_id = $1 and node_id = $2
+`
+
+type GetWorkflowRunNodeParams struct {
+	RunID  uuid.UUID `json:"run_id"`
+	NodeID string    `json:"node_id"`
+}
+
+func (q *Queries) GetWorkflowRunNode(ctx context.Context, arg GetWorkflowRunNodeParams) (WorkflowRunNode, error) {
+	row := q.db.QueryRow(ctx, getWorkflowRunNode, arg.RunID, arg.NodeID)
+	var i WorkflowRunNode
+	err := row.Scan(
+		&i.RunID,
+		&i.NodeID,
+		&i.Status,
+		&i.Attempt,
+		&i.Output,
+		&i.Error,
+		&i.StartedAt,
+		&i.FinishedAt,
+		&i.ResumeAt,
+	)
+	return i, err
+}
+
+const getWorkflowVersion = `-- name: GetWorkflowVersion :one
+select id, workflow_id, workspace_id, definition, created_by_id, created_at from workflow_versions where id = $1 and workspace_id = $2
+`
+
+type GetWorkflowVersionParams struct {
+	ID          uuid.UUID `json:"id"`
+	WorkspaceID uuid.UUID `json:"workspace_id"`
+}
+
+func (q *Queries) GetWorkflowVersion(ctx context.Context, arg GetWorkflowVersionParams) (WorkflowVersion, error) {
+	row := q.db.QueryRow(ctx, getWorkflowVersion, arg.ID, arg.WorkspaceID)
+	var i WorkflowVersion
+	err := row.Scan(
+		&i.ID,
+		&i.WorkflowID,
+		&i.WorkspaceID,
+		&i.Definition,
+		&i.CreatedByID,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const listDueWorkflowRunNodes = `-- name: ListDueWorkflowRunNodes :many
+select n.run_id, n.node_id, r.workspace_id
+from workflow_run_nodes n
+join workflow_runs r on r.id = n.run_id
+where n.status = 'waiting' and n.resume_at is not null and n.resume_at <= now()
+order by n.resume_at asc
+limit 50
+`
+
+type ListDueWorkflowRunNodesRow struct {
+	RunID       uuid.UUID `json:"run_id"`
+	NodeID      string    `json:"node_id"`
+	WorkspaceID uuid.UUID `json:"workspace_id"`
+}
+
+func (q *Queries) ListDueWorkflowRunNodes(ctx context.Context) ([]ListDueWorkflowRunNodesRow, error) {
+	rows, err := q.db.Query(ctx, listDueWorkflowRunNodes)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListDueWorkflowRunNodesRow
+	for rows.Next() {
+		var i ListDueWorkflowRunNodesRow
+		if err := rows.Scan(&i.RunID, &i.NodeID, &i.WorkspaceID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listDueWorkflowRuns = `-- name: ListDueWorkflowRuns :many
-select id, workflow_id, workspace_id, status, trigger_type, trigger_payload, idempotency_key, actions_snapshot, action_log, next_action_index, conditions_matched, depth, retry_of, error, started_at, resume_at, finished_at, created_at from workflow_runs
+select id, workflow_id, workspace_id, status, trigger_type, trigger_payload, idempotency_key, actions_snapshot, action_log, next_action_index, conditions_matched, depth, retry_of, error, started_at, resume_at, finished_at, created_at, claimed_at, source_type, source_id, cancel_requested_at, graph_snapshot, deadline_at, outcome_recorded, retry_attempt from workflow_runs
 where status = 'waiting' and resume_at is not null and resume_at <= now()
 order by resume_at asc
 limit 50
@@ -349,6 +906,14 @@ func (q *Queries) ListDueWorkflowRuns(ctx context.Context) ([]WorkflowRun, error
 			&i.ResumeAt,
 			&i.FinishedAt,
 			&i.CreatedAt,
+			&i.ClaimedAt,
+			&i.SourceType,
+			&i.SourceID,
+			&i.CancelRequestedAt,
+			&i.GraphSnapshot,
+			&i.DeadlineAt,
+			&i.OutcomeRecorded,
+			&i.RetryAttempt,
 		); err != nil {
 			return nil, err
 		}
@@ -361,7 +926,7 @@ func (q *Queries) ListDueWorkflowRuns(ctx context.Context) ([]WorkflowRun, error
 }
 
 const listEnabledScheduledWorkflows = `-- name: ListEnabledScheduledWorkflows :many
-select id, workspace_id, name, description, enabled, trigger_type, trigger_config, conditions, actions, created_by_id, updated_by_id, run_count, last_run_at, deleted, created_at, updated_at, last_run_status, last_run_error from workflows
+select id, workspace_id, name, description, enabled, trigger_type, trigger_config, conditions, actions, created_by_id, updated_by_id, run_count, last_run_at, deleted, created_at, updated_at, last_run_status, last_run_error, graph, consecutive_failures, draft from workflows
 where trigger_type = 'schedule' and enabled = true and deleted = false
 order by created_at asc
 limit 500
@@ -395,6 +960,9 @@ func (q *Queries) ListEnabledScheduledWorkflows(ctx context.Context) ([]Workflow
 			&i.UpdatedAt,
 			&i.LastRunStatus,
 			&i.LastRunError,
+			&i.Graph,
+			&i.ConsecutiveFailures,
+			&i.Draft,
 		); err != nil {
 			return nil, err
 		}
@@ -407,7 +975,7 @@ func (q *Queries) ListEnabledScheduledWorkflows(ctx context.Context) ([]Workflow
 }
 
 const listEnabledWorkflowsByTrigger = `-- name: ListEnabledWorkflowsByTrigger :many
-select id, workspace_id, name, description, enabled, trigger_type, trigger_config, conditions, actions, created_by_id, updated_by_id, run_count, last_run_at, deleted, created_at, updated_at, last_run_status, last_run_error from workflows
+select id, workspace_id, name, description, enabled, trigger_type, trigger_config, conditions, actions, created_by_id, updated_by_id, run_count, last_run_at, deleted, created_at, updated_at, last_run_status, last_run_error, graph, consecutive_failures, draft from workflows
 where workspace_id = $1 and trigger_type = $2 and enabled = true and deleted = false
 order by created_at asc
 `
@@ -445,6 +1013,98 @@ func (q *Queries) ListEnabledWorkflowsByTrigger(ctx context.Context, arg ListEna
 			&i.UpdatedAt,
 			&i.LastRunStatus,
 			&i.LastRunError,
+			&i.Graph,
+			&i.ConsecutiveFailures,
+			&i.Draft,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listStaleQueuedWorkflowRuns = `-- name: ListStaleQueuedWorkflowRuns :many
+select id, workflow_id, workspace_id, status, trigger_type, trigger_payload, idempotency_key, actions_snapshot, action_log, next_action_index, conditions_matched, depth, retry_of, error, started_at, resume_at, finished_at, created_at, claimed_at, source_type, source_id, cancel_requested_at, graph_snapshot, deadline_at, outcome_recorded, retry_attempt from workflow_runs
+where status = 'queued' and created_at <= now() - interval '60 seconds'
+order by created_at asc
+limit 100
+`
+
+// runs whose queue message was lost between the run insert and the send
+func (q *Queries) ListStaleQueuedWorkflowRuns(ctx context.Context) ([]WorkflowRun, error) {
+	rows, err := q.db.Query(ctx, listStaleQueuedWorkflowRuns)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []WorkflowRun
+	for rows.Next() {
+		var i WorkflowRun
+		if err := rows.Scan(
+			&i.ID,
+			&i.WorkflowID,
+			&i.WorkspaceID,
+			&i.Status,
+			&i.TriggerType,
+			&i.TriggerPayload,
+			&i.IdempotencyKey,
+			&i.ActionsSnapshot,
+			&i.ActionLog,
+			&i.NextActionIndex,
+			&i.ConditionsMatched,
+			&i.Depth,
+			&i.RetryOf,
+			&i.Error,
+			&i.StartedAt,
+			&i.ResumeAt,
+			&i.FinishedAt,
+			&i.CreatedAt,
+			&i.ClaimedAt,
+			&i.SourceType,
+			&i.SourceID,
+			&i.CancelRequestedAt,
+			&i.GraphSnapshot,
+			&i.DeadlineAt,
+			&i.OutcomeRecorded,
+			&i.RetryAttempt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listWorkflowRunNodes = `-- name: ListWorkflowRunNodes :many
+select run_id, node_id, status, attempt, output, error, started_at, finished_at, resume_at from workflow_run_nodes where run_id = $1 order by node_id
+`
+
+func (q *Queries) ListWorkflowRunNodes(ctx context.Context, runID uuid.UUID) ([]WorkflowRunNode, error) {
+	rows, err := q.db.Query(ctx, listWorkflowRunNodes, runID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []WorkflowRunNode
+	for rows.Next() {
+		var i WorkflowRunNode
+		if err := rows.Scan(
+			&i.RunID,
+			&i.NodeID,
+			&i.Status,
+			&i.Attempt,
+			&i.Output,
+			&i.Error,
+			&i.StartedAt,
+			&i.FinishedAt,
+			&i.ResumeAt,
 		); err != nil {
 			return nil, err
 		}
@@ -457,7 +1117,7 @@ func (q *Queries) ListEnabledWorkflowsByTrigger(ctx context.Context, arg ListEna
 }
 
 const listWorkflowRuns = `-- name: ListWorkflowRuns :many
-select workflow_runs.id, workflow_runs.workflow_id, workflow_runs.workspace_id, workflow_runs.status, workflow_runs.trigger_type, workflow_runs.trigger_payload, workflow_runs.idempotency_key, workflow_runs.actions_snapshot, workflow_runs.action_log, workflow_runs.next_action_index, workflow_runs.conditions_matched, workflow_runs.depth, workflow_runs.retry_of, workflow_runs.error, workflow_runs.started_at, workflow_runs.resume_at, workflow_runs.finished_at, workflow_runs.created_at, workflows.name as workflow_name
+select workflow_runs.id, workflow_runs.workflow_id, workflow_runs.workspace_id, workflow_runs.status, workflow_runs.trigger_type, workflow_runs.trigger_payload, workflow_runs.idempotency_key, workflow_runs.actions_snapshot, workflow_runs.action_log, workflow_runs.next_action_index, workflow_runs.conditions_matched, workflow_runs.depth, workflow_runs.retry_of, workflow_runs.error, workflow_runs.started_at, workflow_runs.resume_at, workflow_runs.finished_at, workflow_runs.created_at, workflow_runs.claimed_at, workflow_runs.source_type, workflow_runs.source_id, workflow_runs.cancel_requested_at, workflow_runs.graph_snapshot, workflow_runs.deadline_at, workflow_runs.outcome_recorded, workflow_runs.retry_attempt, workflows.name as workflow_name
 from workflow_runs
 join workflows on workflows.id = workflow_runs.workflow_id
 where workflow_runs.workspace_id = $1::uuid
@@ -494,6 +1154,14 @@ type ListWorkflowRunsRow struct {
 	ResumeAt          pgtype.Timestamptz    `json:"resume_at"`
 	FinishedAt        pgtype.Timestamptz    `json:"finished_at"`
 	CreatedAt         pgtype.Timestamptz    `json:"created_at"`
+	ClaimedAt         pgtype.Timestamptz    `json:"claimed_at"`
+	SourceType        *string               `json:"source_type"`
+	SourceID          *string               `json:"source_id"`
+	CancelRequestedAt pgtype.Timestamptz    `json:"cancel_requested_at"`
+	GraphSnapshot     WorkflowGraph         `json:"graph_snapshot"`
+	DeadlineAt        pgtype.Timestamptz    `json:"deadline_at"`
+	OutcomeRecorded   bool                  `json:"outcome_recorded"`
+	RetryAttempt      int32                 `json:"retry_attempt"`
 	WorkflowName      string                `json:"workflow_name"`
 }
 
@@ -531,6 +1199,14 @@ func (q *Queries) ListWorkflowRuns(ctx context.Context, arg ListWorkflowRunsPara
 			&i.ResumeAt,
 			&i.FinishedAt,
 			&i.CreatedAt,
+			&i.ClaimedAt,
+			&i.SourceType,
+			&i.SourceID,
+			&i.CancelRequestedAt,
+			&i.GraphSnapshot,
+			&i.DeadlineAt,
+			&i.OutcomeRecorded,
+			&i.RetryAttempt,
 			&i.WorkflowName,
 		); err != nil {
 			return nil, err
@@ -543,8 +1219,47 @@ func (q *Queries) ListWorkflowRuns(ctx context.Context, arg ListWorkflowRunsPara
 	return items, nil
 }
 
+const listWorkflowVersions = `-- name: ListWorkflowVersions :many
+select id, workflow_id, workspace_id, definition, created_by_id, created_at from workflow_versions
+where workflow_id = $1 and workspace_id = $2
+order by created_at desc
+limit 50
+`
+
+type ListWorkflowVersionsParams struct {
+	WorkflowID  uuid.UUID `json:"workflow_id"`
+	WorkspaceID uuid.UUID `json:"workspace_id"`
+}
+
+func (q *Queries) ListWorkflowVersions(ctx context.Context, arg ListWorkflowVersionsParams) ([]WorkflowVersion, error) {
+	rows, err := q.db.Query(ctx, listWorkflowVersions, arg.WorkflowID, arg.WorkspaceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []WorkflowVersion
+	for rows.Next() {
+		var i WorkflowVersion
+		if err := rows.Scan(
+			&i.ID,
+			&i.WorkflowID,
+			&i.WorkspaceID,
+			&i.Definition,
+			&i.CreatedByID,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listWorkflows = `-- name: ListWorkflows :many
-select id, workspace_id, name, description, enabled, trigger_type, trigger_config, conditions, actions, created_by_id, updated_by_id, run_count, last_run_at, deleted, created_at, updated_at, last_run_status, last_run_error from workflows
+select id, workspace_id, name, description, enabled, trigger_type, trigger_config, conditions, actions, created_by_id, updated_by_id, run_count, last_run_at, deleted, created_at, updated_at, last_run_status, last_run_error, graph, consecutive_failures, draft from workflows
 where workspace_id = $1::uuid
 	and deleted = false
 	and ($2::boolean is null or enabled = $2::boolean)
@@ -602,6 +1317,9 @@ func (q *Queries) ListWorkflows(ctx context.Context, arg ListWorkflowsParams) ([
 			&i.UpdatedAt,
 			&i.LastRunStatus,
 			&i.LastRunError,
+			&i.Graph,
+			&i.ConsecutiveFailures,
+			&i.Draft,
 		); err != nil {
 			return nil, err
 		}
@@ -611,6 +1329,80 @@ func (q *Queries) ListWorkflows(ctx context.Context, arg ListWorkflowsParams) ([
 		return nil, err
 	}
 	return items, nil
+}
+
+const markWorkflowRunOutcomeRecorded = `-- name: MarkWorkflowRunOutcomeRecorded :one
+update workflow_runs set outcome_recorded = true
+where id = $1 and workspace_id = $2 and outcome_recorded = false
+returning id
+`
+
+type MarkWorkflowRunOutcomeRecordedParams struct {
+	ID          uuid.UUID `json:"id"`
+	WorkspaceID uuid.UUID `json:"workspace_id"`
+}
+
+func (q *Queries) MarkWorkflowRunOutcomeRecorded(ctx context.Context, arg MarkWorkflowRunOutcomeRecordedParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, markWorkflowRunOutcomeRecorded, arg.ID, arg.WorkspaceID)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
+const queueWaitingWorkflowRunNode = `-- name: QueueWaitingWorkflowRunNode :one
+update workflow_run_nodes set status = 'queued'
+where run_id = $1 and node_id = $2 and status = 'waiting' and resume_at <= now()
+returning run_id, node_id, status, attempt, output, error, started_at, finished_at, resume_at
+`
+
+type QueueWaitingWorkflowRunNodeParams struct {
+	RunID  uuid.UUID `json:"run_id"`
+	NodeID string    `json:"node_id"`
+}
+
+func (q *Queries) QueueWaitingWorkflowRunNode(ctx context.Context, arg QueueWaitingWorkflowRunNodeParams) (WorkflowRunNode, error) {
+	row := q.db.QueryRow(ctx, queueWaitingWorkflowRunNode, arg.RunID, arg.NodeID)
+	var i WorkflowRunNode
+	err := row.Scan(
+		&i.RunID,
+		&i.NodeID,
+		&i.Status,
+		&i.Attempt,
+		&i.Output,
+		&i.Error,
+		&i.StartedAt,
+		&i.FinishedAt,
+		&i.ResumeAt,
+	)
+	return i, err
+}
+
+const queueWorkflowRunNode = `-- name: QueueWorkflowRunNode :one
+update workflow_run_nodes set status = 'queued'
+where run_id = $1 and node_id = $2 and status = 'pending'
+returning run_id, node_id, status, attempt, output, error, started_at, finished_at, resume_at
+`
+
+type QueueWorkflowRunNodeParams struct {
+	RunID  uuid.UUID `json:"run_id"`
+	NodeID string    `json:"node_id"`
+}
+
+func (q *Queries) QueueWorkflowRunNode(ctx context.Context, arg QueueWorkflowRunNodeParams) (WorkflowRunNode, error) {
+	row := q.db.QueryRow(ctx, queueWorkflowRunNode, arg.RunID, arg.NodeID)
+	var i WorkflowRunNode
+	err := row.Scan(
+		&i.RunID,
+		&i.NodeID,
+		&i.Status,
+		&i.Attempt,
+		&i.Output,
+		&i.Error,
+		&i.StartedAt,
+		&i.FinishedAt,
+		&i.ResumeAt,
+	)
+	return i, err
 }
 
 const recordWorkflowRun = `-- name: RecordWorkflowRun :exec
@@ -625,6 +1417,120 @@ type RecordWorkflowRunParams struct {
 
 func (q *Queries) RecordWorkflowRun(ctx context.Context, arg RecordWorkflowRunParams) error {
 	_, err := q.db.Exec(ctx, recordWorkflowRun, arg.ID, arg.WorkspaceID)
+	return err
+}
+
+const recordWorkflowRunOutcome = `-- name: RecordWorkflowRunOutcome :one
+update workflows set
+	consecutive_failures = case when $1::boolean then consecutive_failures + 1 else 0 end
+where id = $2 and workspace_id = $3
+returning consecutive_failures
+`
+
+type RecordWorkflowRunOutcomeParams struct {
+	Failed      bool      `json:"failed"`
+	ID          uuid.UUID `json:"id"`
+	WorkspaceID uuid.UUID `json:"workspace_id"`
+}
+
+func (q *Queries) RecordWorkflowRunOutcome(ctx context.Context, arg RecordWorkflowRunOutcomeParams) (int32, error) {
+	row := q.db.QueryRow(ctx, recordWorkflowRunOutcome, arg.Failed, arg.ID, arg.WorkspaceID)
+	var consecutive_failures int32
+	err := row.Scan(&consecutive_failures)
+	return consecutive_failures, err
+}
+
+const reopenWorkflowRun = `-- name: ReopenWorkflowRun :exec
+update workflow_runs set status = 'running', error = null, finished_at = null
+where id = $1 and workspace_id = $2 and status in ('failed', 'skipped', 'canceled')
+`
+
+type ReopenWorkflowRunParams struct {
+	ID          uuid.UUID `json:"id"`
+	WorkspaceID uuid.UUID `json:"workspace_id"`
+}
+
+func (q *Queries) ReopenWorkflowRun(ctx context.Context, arg ReopenWorkflowRunParams) error {
+	_, err := q.db.Exec(ctx, reopenWorkflowRun, arg.ID, arg.WorkspaceID)
+	return err
+}
+
+const requestCancelWorkflowRun = `-- name: RequestCancelWorkflowRun :exec
+update workflow_runs set
+	cancel_requested_at = CURRENT_TIMESTAMP,
+	status = case when status in ('queued', 'waiting') then 'canceled' else status end
+where id = $1 and workspace_id = $2
+	and status in ('queued', 'running', 'waiting')
+`
+
+type RequestCancelWorkflowRunParams struct {
+	ID          uuid.UUID `json:"id"`
+	WorkspaceID uuid.UUID `json:"workspace_id"`
+}
+
+func (q *Queries) RequestCancelWorkflowRun(ctx context.Context, arg RequestCancelWorkflowRunParams) error {
+	_, err := q.db.Exec(ctx, requestCancelWorkflowRun, arg.ID, arg.WorkspaceID)
+	return err
+}
+
+const resetWorkflowRunNode = `-- name: ResetWorkflowRunNode :one
+update workflow_run_nodes set
+	status = 'queued',
+	attempt = 0,
+	output = null,
+	error = null,
+	started_at = null,
+	finished_at = null,
+	resume_at = null
+where run_id = $1 and node_id = $2
+	and status in ('failed', 'skipped', 'canceled')
+returning run_id, node_id, status, attempt, output, error, started_at, finished_at, resume_at
+`
+
+type ResetWorkflowRunNodeParams struct {
+	RunID  uuid.UUID `json:"run_id"`
+	NodeID string    `json:"node_id"`
+}
+
+func (q *Queries) ResetWorkflowRunNode(ctx context.Context, arg ResetWorkflowRunNodeParams) (WorkflowRunNode, error) {
+	row := q.db.QueryRow(ctx, resetWorkflowRunNode, arg.RunID, arg.NodeID)
+	var i WorkflowRunNode
+	err := row.Scan(
+		&i.RunID,
+		&i.NodeID,
+		&i.Status,
+		&i.Attempt,
+		&i.Output,
+		&i.Error,
+		&i.StartedAt,
+		&i.FinishedAt,
+		&i.ResumeAt,
+	)
+	return i, err
+}
+
+const saveWorkflowDraft = `-- name: SaveWorkflowDraft :exec
+update workflows set
+	draft = $1,
+	updated_by_id = $2,
+	updated_at = CURRENT_TIMESTAMP
+where id = $3 and workspace_id = $4 and deleted = false
+`
+
+type SaveWorkflowDraftParams struct {
+	Draft       WorkflowDefinition `json:"draft"`
+	UpdatedByID pgtype.UUID        `json:"updated_by_id"`
+	ID          uuid.UUID          `json:"id"`
+	WorkspaceID uuid.UUID          `json:"workspace_id"`
+}
+
+func (q *Queries) SaveWorkflowDraft(ctx context.Context, arg SaveWorkflowDraftParams) error {
+	_, err := q.db.Exec(ctx, saveWorkflowDraft,
+		arg.Draft,
+		arg.UpdatedByID,
+		arg.ID,
+		arg.WorkspaceID,
+	)
 	return err
 }
 
@@ -650,6 +1556,61 @@ func (q *Queries) SetWorkflowLastRunStatus(ctx context.Context, arg SetWorkflowL
 	return err
 }
 
+const setWorkflowRunStatus = `-- name: SetWorkflowRunStatus :exec
+update workflow_runs set
+	status = $1,
+	error = $2,
+	finished_at = case when $3::boolean then CURRENT_TIMESTAMP else finished_at end
+where id = $4 and workspace_id = $5
+`
+
+type SetWorkflowRunStatusParams struct {
+	Status      string    `json:"status"`
+	Error       *string   `json:"error"`
+	Finished    bool      `json:"finished"`
+	ID          uuid.UUID `json:"id"`
+	WorkspaceID uuid.UUID `json:"workspace_id"`
+}
+
+func (q *Queries) SetWorkflowRunStatus(ctx context.Context, arg SetWorkflowRunStatusParams) error {
+	_, err := q.db.Exec(ctx, setWorkflowRunStatus,
+		arg.Status,
+		arg.Error,
+		arg.Finished,
+		arg.ID,
+		arg.WorkspaceID,
+	)
+	return err
+}
+
+const skipPendingWorkflowRunNodes = `-- name: SkipPendingWorkflowRunNodes :exec
+update workflow_run_nodes set status = 'skipped', finished_at = CURRENT_TIMESTAMP
+where run_id = $1 and status = 'pending'
+`
+
+// no active node can make these ready anymore
+func (q *Queries) SkipPendingWorkflowRunNodes(ctx context.Context, runID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, skipPendingWorkflowRunNodes, runID)
+	return err
+}
+
+const touchWorkflowRun = `-- name: TouchWorkflowRun :exec
+update workflow_runs set claimed_at = CURRENT_TIMESTAMP
+where id = $1 and workspace_id = $2 and status = 'running'
+`
+
+type TouchWorkflowRunParams struct {
+	ID          uuid.UUID `json:"id"`
+	WorkspaceID uuid.UUID `json:"workspace_id"`
+}
+
+// the worker's heartbeat keeps a live run from being reclaimed by a duplicate
+// message; a crashed worker stops touching and the claim takes the run back
+func (q *Queries) TouchWorkflowRun(ctx context.Context, arg TouchWorkflowRunParams) error {
+	_, err := q.db.Exec(ctx, touchWorkflowRun, arg.ID, arg.WorkspaceID)
+	return err
+}
+
 const updateWorkflow = `-- name: UpdateWorkflow :exec
 update workflows set
 	name = $1,
@@ -659,9 +1620,10 @@ update workflows set
 	trigger_config = $5,
 	conditions = $6,
 	actions = $7,
-	updated_by_id = $8,
+	graph = $8,
+	updated_by_id = $9,
 	updated_at = CURRENT_TIMESTAMP
-where id = $9 and workspace_id = $10 and deleted = false
+where id = $10 and workspace_id = $11 and deleted = false
 `
 
 type UpdateWorkflowParams struct {
@@ -672,6 +1634,7 @@ type UpdateWorkflowParams struct {
 	TriggerConfig WorkflowTriggerConfig `json:"trigger_config"`
 	Conditions    WorkflowConditionSet  `json:"conditions"`
 	Actions       WorkflowActionList    `json:"actions"`
+	Graph         WorkflowGraph         `json:"graph"`
 	UpdatedByID   pgtype.UUID           `json:"updated_by_id"`
 	ID            uuid.UUID             `json:"id"`
 	WorkspaceID   uuid.UUID             `json:"workspace_id"`
@@ -686,6 +1649,7 @@ func (q *Queries) UpdateWorkflow(ctx context.Context, arg UpdateWorkflowParams) 
 		arg.TriggerConfig,
 		arg.Conditions,
 		arg.Actions,
+		arg.Graph,
 		arg.UpdatedByID,
 		arg.ID,
 		arg.WorkspaceID,
@@ -702,8 +1666,9 @@ update workflow_runs set
 	error = $5,
 	started_at = $6,
 	resume_at = $7,
-	finished_at = $8
-where id = $9 and workspace_id = $10
+	retry_attempt = $8,
+	finished_at = $9
+where id = $10 and workspace_id = $11
 `
 
 type UpdateWorkflowRunParams struct {
@@ -714,6 +1679,7 @@ type UpdateWorkflowRunParams struct {
 	Error             *string               `json:"error"`
 	StartedAt         pgtype.Timestamptz    `json:"started_at"`
 	ResumeAt          pgtype.Timestamptz    `json:"resume_at"`
+	RetryAttempt      int32                 `json:"retry_attempt"`
 	FinishedAt        pgtype.Timestamptz    `json:"finished_at"`
 	ID                uuid.UUID             `json:"id"`
 	WorkspaceID       uuid.UUID             `json:"workspace_id"`
@@ -728,6 +1694,7 @@ func (q *Queries) UpdateWorkflowRun(ctx context.Context, arg UpdateWorkflowRunPa
 		arg.Error,
 		arg.StartedAt,
 		arg.ResumeAt,
+		arg.RetryAttempt,
 		arg.FinishedAt,
 		arg.ID,
 		arg.WorkspaceID,
@@ -754,5 +1721,21 @@ func (q *Queries) UpdateWorkflowRunActions(ctx context.Context, arg UpdateWorkfl
 		arg.ID,
 		arg.WorkspaceID,
 	)
+	return err
+}
+
+const waitWorkflowRunNode = `-- name: WaitWorkflowRunNode :exec
+update workflow_run_nodes set status = 'waiting', resume_at = $1, finished_at = null
+where run_id = $2 and node_id = $3
+`
+
+type WaitWorkflowRunNodeParams struct {
+	ResumeAt pgtype.Timestamptz `json:"resume_at"`
+	RunID    uuid.UUID          `json:"run_id"`
+	NodeID   string             `json:"node_id"`
+}
+
+func (q *Queries) WaitWorkflowRunNode(ctx context.Context, arg WaitWorkflowRunNodeParams) error {
+	_, err := q.db.Exec(ctx, waitWorkflowRunNode, arg.ResumeAt, arg.RunID, arg.NodeID)
 	return err
 }

@@ -1,9 +1,12 @@
 package notifications
 
-import "bizMate/repository"
+import (
+	"bizMate/repository"
+	notificationservice "bizMate/services/notifications"
+)
 
 const FormResponseCategory = "form_response"
-const WorkflowCategory = "workflow"
+const WorkflowCategory = notificationservice.WorkflowCategory
 
 const notify_form_response = "notify_form_response"
 
@@ -19,12 +22,7 @@ type NotificationPreference struct {
 // resolveNotificationDelivery returns the media a user wants for a category.
 // A missing row falls back to both in-app and email.
 func resolveNotificationDelivery(stored []repository.NotificationPreference, category string) (inApp, email bool) {
-	for _, pref := range stored {
-		if pref.Category == category {
-			return pref.InApp, pref.Email
-		}
-	}
-	return true, true
+	return notificationservice.ResolveNotificationDelivery(stored, category)
 }
 
 func isNotificationCategory(category string) bool {

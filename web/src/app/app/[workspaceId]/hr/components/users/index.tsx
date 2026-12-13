@@ -20,7 +20,7 @@ function UserCard({ workspaceId, onShowDetail, ...user }: User & { workspaceId: 
 	const { t } = useTranslation();
 	const router = useRouter();
 	return (
-		<div className='relative h-min select-none rounded-lg p-2.5 shadow-lg ring-2 ring-gray-100 hover:ring-primary'>
+		<div className='relative h-min select-none rounded-lg p-2.5 shadow-sm ring-1 ring-gray-100 hover:ring-primary'>
 			<div>
 				<button
 					type='button'

@@ -170,6 +170,13 @@ func Setup(initialRoute string, app *fiber.App) {
 	)
 
 	app.Post(
+		initialRoute+"/:taskId/attachments/upload-url",
+		utils.CheckAuthMiddlewareWithWorkspace,
+		permissions.CheckPermissionMiddleware(repository.TaskObjectType, repository.PermissionLevelUpdate),
+		createTaskAttachmentUploadUrl,
+	)
+
+	app.Post(
 		initialRoute+"/:taskId/attachments",
 		utils.CheckAuthMiddlewareWithWorkspace,
 		permissions.CheckPermissionMiddleware(repository.TaskObjectType, repository.PermissionLevelUpdate),

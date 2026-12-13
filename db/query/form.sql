@@ -69,18 +69,19 @@ update forms set
 	max_responses = $15,
 	closes_at = $16,
 	one_response_per_email = $17,
-	allow_response_update = $18
+	allow_response_update = $18,
+	notification_rules = $19
 where id = $1 and workspace_id = $2 and deleted = false;
 
 -- name: UpdateFormBody :exec
-update forms set form_body = $3 where id = $1 and workspace_id = $2 and deleted = false;
+update forms set
+	form_body = $3,
+	submit_text = coalesce($4, submit_text),
+	cancel_text = coalesce($5, cancel_text)
+where id = $1 and workspace_id = $2 and deleted = false;
 
 -- name: DeleteForm :exec
 update forms set deleted = true where id = $1 and workspace_id = $2;
 
 -- name: DeleteWorkspaceForms :exec
 update forms set deleted = true, active = false where workspace_id = $1 and deleted = false;
-
--- name: RecordFormFirstView :exec
-update forms set first_viewed_at = CURRENT_TIMESTAMP
-where id = $1 and workspace_id = $2 and first_viewed_at is null;

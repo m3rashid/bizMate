@@ -2,6 +2,7 @@ package forms
 
 import (
 	"bizMate/apis/notifications"
+	"bizMate/assets"
 	"bizMate/i18n"
 	"bizMate/repository"
 	"bizMate/utils"
@@ -113,19 +114,18 @@ func submitFormResponse(ctx *fiber.Ctx) error {
 	// answers on a page the branch skipped are never stored: they saw no checks
 	pruneUnreachableResponses(form.FormBody, reqBody.Responses)
 
-	// a file answer must point at a file uploaded for this form: never another
-	// form's (or another response's) attachment
+	// a file answer must point at an asset uploaded for this form: never
+	// another form's (or another response's) attachment
 	for _, name := range formFileFieldNames(form.FormBody) {
-		fileId, ok := reqBody.Responses[name].(string)
-		if !ok || fileId == "" {
+		raw, ok := reqBody.Responses[name].(string)
+		if !ok || raw == "" {
 			continue
 		}
-		objectId, err := primitive.ObjectIDFromHex(fileId)
+		assetId, err := uuid.Parse(raw)
 		if err != nil {
 			return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Unknown file"))
 		}
-		stored, err := repository.GetFormFile(ctx.Context(), mongoDb, form.WorkspaceID, objectId)
-		if err != nil || stored.FormID != form.ID.String() {
+		if _, err := assets.ValidateForAttach(ctx.Context(), queries, assetId, form.WorkspaceID, &form.ID); err != nil {
 			return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Unknown file"))
 		}
 	}
@@ -158,8 +158,8 @@ func submitFormResponse(ctx *fiber.Ctx) error {
 			if !updated {
 				return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Unknown response"))
 			}
-			if fileIds := responseFileIds(form.FormBody, reqBody.Responses); len(fileIds) > 0 {
-				if err := repository.MarkFormFilesAttached(ctx.Context(), mongoDb, form.WorkspaceID, fileIds, existing.ID); err != nil {
+			if assetIds := responseAssetIds(form.FormBody, reqBody.Responses); len(assetIds) > 0 {
+				if err := assets.AttachMany(ctx.Context(), queries, assetIds, form.WorkspaceID); err != nil {
 					go utils.LogError(create_form_response, userEmail, form.WorkspaceID, repository.FormResponsesObjectType,
 						repository.LogData{"error": "could not attach files to the edited response: " + err.Error()})
 				}
@@ -263,13 +263,12 @@ func submitFormResponse(ctx *fiber.Ctx) error {
 
 	clearDraft(ctx, form, reqBody.DraftToken)
 
-	// pin the uploaded files to the stored response: they now live and die with it
-	if responseID, ok := createResponseRes.InsertedID.(primitive.ObjectID); ok {
-		if fileIds := responseFileIds(form.FormBody, reqBody.Responses); len(fileIds) > 0 {
-			if err := repository.MarkFormFilesAttached(ctx.Context(), mongoDb, form.WorkspaceID, fileIds, responseID); err != nil {
-				go utils.LogError(create_form_response, userEmail, form.WorkspaceID, repository.FormResponsesObjectType,
-					repository.LogData{"error": "could not attach files to the response: " + err.Error(), "form_id": form.ID.String()})
-			}
+	// pin the uploaded assets to the stored response: they now live and die
+	// with it
+	if assetIds := responseAssetIds(form.FormBody, reqBody.Responses); len(assetIds) > 0 {
+		if err := assets.AttachMany(ctx.Context(), queries, assetIds, form.WorkspaceID); err != nil {
+			go utils.LogError(create_form_response, userEmail, form.WorkspaceID, repository.FormResponsesObjectType,
+				repository.LogData{"error": "could not attach files to the response: " + err.Error(), "form_id": form.ID.String()})
 		}
 	}
 
@@ -310,7 +309,20 @@ func submitFormResponse(ctx *fiber.Ctx) error {
 
 	// notify the owner in-app and queue the digest email; never blocks the save
 	responseID, _ := createResponseRes.InsertedID.(primitive.ObjectID)
-	notifications.NotifyFormResponse(ctx.Context(), queries, form, responseID.Hex())
+	// notify the owner and every member matched by the form's routing rules;
+	// never blocks the save
+	extraRecipients := []uuid.UUID{}
+	for _, rule := range form.NotificationRules {
+		if !workflow.EvaluateConditions(rule.Condition, reqBody.Responses) {
+			continue
+		}
+		for _, rawUserID := range rule.UserIDs {
+			if userID, err := uuid.Parse(rawUserID); err == nil {
+				extraRecipients = append(extraRecipients, userID)
+			}
+		}
+	}
+	notifications.NotifyFormResponse(ctx.Context(), queries, form, responseID.Hex(), extraRecipients)
 	go workflow.Dispatch(context.Background(), form.WorkspaceID, workflow.TriggerFormResponse, repository.WorkflowTriggerConfig{
 		"event":           "created",
 		"form_id":         form.ID.String(),
@@ -420,6 +432,7 @@ func getFormResponseAnalysis(ctx *fiber.Ctx) error {
 		WorkspaceID: form.WorkspaceID,
 	}, func(response repository.FormResponse) error {
 		addFormResponseToAnalysis(formAnalysis, response)
+		addShownToAnalysis(formAnalysis, form.FormBody, response.Response)
 		counters.add(response, formAnalysis)
 		return nil
 	})
@@ -596,13 +609,16 @@ func deleteFormResponse(ctx *fiber.Ctx) error {
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
-	form, err := repository.New(pgConn).GetFormById(ctx.Context(), repository.GetFormByIdParams{ID: ref.FormID, WorkspaceID: ref.WorkspaceID})
+	queries := repository.New(pgConn)
+	form, err := queries.GetFormById(ctx.Context(), repository.GetFormByIdParams{ID: ref.FormID, WorkspaceID: ref.WorkspaceID})
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
-	fileIds := []primitive.ObjectID{}
+	assetIds := []uuid.UUID{}
+	legacyFileIds := []primitive.ObjectID{}
 	if response, err := repository.GetFormResponseById(ctx.Context(), mongoDb, ref); err == nil {
-		fileIds = responseFileIds(form.FormBody, response.Response)
+		assetIds = responseAssetIds(form.FormBody, response.Response)
+		legacyFileIds = responseFileIds(form.FormBody, response.Response)
 	}
 
 	deleted, err := repository.DeleteFormResponse(ctx.Context(), mongoDb, ref)
@@ -615,26 +631,43 @@ func deleteFormResponse(ctx *fiber.Ctx) error {
 
 	// remove an attachment only when no other live response still references
 	// it: a submitted answer can name a file that another response owns
-	if len(fileIds) > 0 {
-		referenced := map[primitive.ObjectID]bool{}
+	if len(assetIds) > 0 || len(legacyFileIds) > 0 {
+		referencedAssets := map[uuid.UUID]bool{}
+		referencedFiles := map[primitive.ObjectID]bool{}
 		if err := repository.ForEachFormResponse(ctx.Context(), mongoDb, repository.GetAllFormResponsesParams{
 			FormID: ref.FormID, WorkspaceID: ref.WorkspaceID,
 		}, func(other repository.FormResponse) error {
+			for _, id := range responseAssetIds(form.FormBody, other.Response) {
+				referencedAssets[id] = true
+			}
 			for _, id := range responseFileIds(form.FormBody, other.Response) {
-				referenced[id] = true
+				referencedFiles[id] = true
 			}
 			return nil
 		}); err != nil {
 			return fiber.NewError(fiber.StatusInternalServerError)
 		}
 
-		removable := []primitive.ObjectID{}
-		for _, id := range fileIds {
-			if !referenced[id] {
-				removable = append(removable, id)
+		removableAssets := []repository.Asset{}
+		seenAssets := map[uuid.UUID]bool{}
+		for _, id := range assetIds {
+			if referencedAssets[id] || seenAssets[id] {
+				continue
+			}
+			seenAssets[id] = true
+			if asset, err := queries.GetAsset(ctx.Context(), repository.GetAssetParams{ID: id, WorkspaceID: ref.WorkspaceID}); err == nil {
+				removableAssets = append(removableAssets, asset)
 			}
 		}
-		if err := repository.DeleteFormFilesByIds(ctx.Context(), mongoDb, ref.WorkspaceID, removable); err != nil {
+		assets.DeleteMany(ctx.Context(), queries, removableAssets)
+
+		removableFiles := []primitive.ObjectID{}
+		for _, id := range legacyFileIds {
+			if !referencedFiles[id] {
+				removableFiles = append(removableFiles, id)
+			}
+		}
+		if err := repository.DeleteFormFilesByIds(ctx.Context(), mongoDb, ref.WorkspaceID, removableFiles); err != nil {
 			return fiber.NewError(fiber.StatusInternalServerError)
 		}
 	}

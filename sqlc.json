@@ -26,6 +26,10 @@
               "go_type": { "type": "FormBody" }
             },
             {
+              "column": "forms.notification_rules",
+              "go_type": { "type": "FormNotificationRuleList" }
+            },
+            {
               "column": "bare_permissions.object_id",
               "go_type": { "import": "github.com/google/uuid", "type": "UUID" }
             },
@@ -68,6 +72,30 @@
             {
               "column": "workflow_runs.action_log",
               "go_type": { "type": "WorkflowActionLogList" }
+            },
+            {
+              "column": "workflow_commands.output",
+              "go_type": { "type": "WorkflowTriggerConfig" }
+            },
+            {
+              "column": "workflows.graph",
+              "go_type": { "type": "WorkflowGraph" }
+            },
+            {
+              "column": "workflow_runs.graph_snapshot",
+              "go_type": { "type": "WorkflowGraph" }
+            },
+            {
+              "column": "workflow_run_nodes.output",
+              "go_type": { "type": "WorkflowTriggerConfig" }
+            },
+            {
+              "column": "workflows.draft",
+              "go_type": { "type": "WorkflowDefinition" }
+            },
+            {
+              "column": "workflow_versions.definition",
+              "go_type": { "type": "WorkflowDefinition" }
             }
           ]
         }

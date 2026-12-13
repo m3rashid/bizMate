@@ -5,7 +5,7 @@ import { Metadata } from 'next';
 
 export default function AccountPage() {
 	return (
-		<PageContainer>
+		<PageContainer currentPage='account'>
 			<Account />
 		</PageContainer>
 	);

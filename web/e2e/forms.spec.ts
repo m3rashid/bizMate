@@ -89,6 +89,21 @@ test.describe('form creation validation', () => {
 		expect(response.ok()).toBe(false);
 	});
 
+	test('rejects an element with no name and a select with no options', async ({ apiAs, fixtures }) => {
+		const owner = await apiAs('owner');
+		const base = { title: 'Invalid body', submit_text: 'Submit', cancel_text: 'Cancel' };
+
+		const nameless = await owner.post(`/api/${fixtures.workspace.id}/forms/create`, {
+			data: { ...base, form_body: [{ id: 'e2e-nameless', name: 'input', props: { label: 'No name' } }] },
+		});
+		expect(nameless.status()).toBe(400);
+
+		const optionless = await owner.post(`/api/${fixtures.workspace.id}/forms/create`, {
+			data: { ...base, form_body: [{ id: 'e2e-optionless', name: 'singleSelectInput', props: { name: 'choice', label: 'Choice', options: [] } }] },
+		});
+		expect(optionless.status()).toBe(400);
+	});
+
 	test('a new form starts with one element so it is never empty', async ({ page, fixtures, apiAs }, testInfo) => {
 		const owner = await apiAs('owner');
 		await page.goto(`/app/${fixtures.workspace.id}/forms?page=1`);
@@ -122,18 +137,24 @@ test.describe('form designer and preview', () => {
 		const formId = page.url().match(/forms\/([0-9a-f-]+)\/designer/)![1];
 
 		try {
+			// form-level button texts are edited with nothing selected and must persist
+			await page.locator('input[name="submitText"]').fill('Send it now');
+			await page.locator('input[name="cancelText"]').fill('Go back');
+
 			await page.getByText('Text Input', { exact: true }).click();
 			await expect(page.getByRole('heading', { name: 'Element settings' })).toBeVisible();
 			const sidebar = page.locator('form').filter({ has: page.getByRole('heading', { name: 'Element settings' }) });
 			// ids repeat between the designer canvas and the sidebar, so target inputs directly
 			await sidebar.locator('input[name="name"]').fill('e2eField');
 			await sidebar.locator('input[name="label"]').fill('E2E Field Label');
-			await sidebar.getByRole('button', { name: 'Save', exact: true }).click();
-			await expect(page.getByText('Updated Element')).toBeVisible();
+			// settings apply live: the canvas has the label before saving
+			await expect(page.locator('form').first().getByText('E2E Field Label')).toBeVisible();
 
 			await page.getByRole('button', { name: 'Save form' }).click();
 			await page.waitForURL(/\/preview/);
 			await expect(page.getByLabel('E2E Field Label')).toBeVisible();
+			await expect(page.getByRole('button', { name: 'Send it now' })).toBeVisible();
+			await expect(page.getByRole('button', { name: 'Go back' })).toBeVisible();
 		} finally {
 			await deleteForm(await apiAs('owner'), fixtures.workspace.id, formId);
 		}
@@ -331,7 +352,7 @@ test.describe('rich field types', () => {
 			expect(answer.budget).toBeUndefined();
 			expect(answer.rating).toBe(4);
 			expect(answer.source).toBe('e2e');
-			expect(answer.resume).toHaveLength(24);
+			expect(answer.resume).toMatch(/^[0-9a-f-]{36}$/);
 
 			// the uploaded file is downloadable from the response detail
 			await page.goto(`/app/${fixtures.workspace.id}/forms/${formId}/responses`);
@@ -357,16 +378,39 @@ test.describe('conditional logic and pages', () => {
 				{
 					id: 'e2e-p1',
 					name: 'pageBreak',
-					props: { title: 'Step two', jumpIfField: 'kind', jumpIfValue: 'business', jumpToPage: 3 },
+					props: {
+						title: 'Step two',
+						logic: {
+							jumps: [
+								{
+									condition: { match: 'all', groups: [{ match: 'all', conditions: [{ field: 'kind', operator: 'equals', value: 'business' }] }] },
+									target: 3,
+								},
+							],
+						},
+					},
 				},
 				{ id: 'e2e-personal', name: 'input', props: { name: 'personalNote', label: 'Personal note' } },
 				{ id: 'e2e-p2', name: 'pageBreak', props: {} },
 				{
 					id: 'e2e-company',
 					name: 'input',
-					props: { name: 'company', label: 'Company', required: true, showIfField: 'kind', showIfValue: 'business' },
+					props: {
+						name: 'company',
+						label: 'Company',
+						required: true,
+						logic: { show: { match: 'all', groups: [{ match: 'all', conditions: [{ field: 'kind', operator: 'equals', value: 'business' }] }] } },
+					},
 				},
-				{ id: 'e2e-reason', name: 'input', props: { name: 'reason', label: 'Reason', requiredIfField: 'kind', requiredIfValue: 'business' } },
+				{
+					id: 'e2e-reason',
+					name: 'input',
+					props: {
+						name: 'reason',
+						label: 'Reason',
+						logic: { require: { match: 'all', groups: [{ match: 'all', conditions: [{ field: 'kind', operator: 'equals', value: 'business' }] }] } },
+					},
+				},
 				{
 					id: 'e2e-source',
 					name: 'singleSelectInput',
@@ -818,18 +862,14 @@ test.describe('form designer UX', () => {
 			await page.getByRole('button', { name: 'Redo' }).click();
 			await expect(fields).toHaveCount(2);
 
-			// the autosaved draft survives a reload
-			await expect
-				.poll(() =>
-					page.evaluate((key) => {
-						const raw = window.localStorage.getItem(key);
-						return raw ? (JSON.parse(raw) as unknown[]).length : 0;
-					}, `bizmate-form-designer-${formId}`)
-				)
-				.toBe(2);
+			// a duplicated element keeps the same field name; rename it so the body validates
+			await page.getByRole('textbox', { name: 'Name *' }).fill('fullName2');
+
+			// the debounced autosave persists the draft on the server and survives a reload
+			await expect(page.getByText('Saved', { exact: true })).toBeVisible();
 			await page.reload();
-			await expect(page.getByText('Restored the unsaved draft')).toBeVisible();
-			await expect(page.locator('input[name="fullName"]')).toHaveCount(2);
+			await expect(page.locator('input[name="fullName"]')).toHaveCount(1);
+			await expect(page.locator('input[name="fullName2"]')).toHaveCount(1);
 		} finally {
 			await deleteForm(owner, fixtures.workspace.id, formId);
 		}
@@ -845,11 +885,14 @@ test.describe('file answer ownership', () => {
 		const formB = await createForm(owner, fixtures.workspace.id, { title: `E2E File B ${suffix}`, body: fileBody });
 
 		try {
-			const upload = await owner.post(`/api/${fixtures.workspace.id}/forms/upload`, {
-				multipart: { form_id: formA, file: { name: 'resume.txt', mimeType: 'text/plain', buffer: Buffer.from('hello') } },
+			const presign = await owner.post(`/api/${fixtures.workspace.id}/forms/${formA}/upload-url`, {
+				data: { name: 'resume.txt', content_type: 'text/plain', size: 5 },
 			});
-			expect(upload.status()).toBe(201);
-			const fileId = (await upload.json()).data as string;
+			expect(presign.status()).toBe(201);
+			const upload = (await presign.json()).data as { asset_id: string; upload_url: string; headers: Record<string, string> };
+			const put = await owner.put(upload.upload_url, { headers: upload.headers, data: 'hello' });
+			expect(put.status()).toBe(200);
+			const fileId = upload.asset_id;
 
 			// a file uploaded for A cannot be attached to B
 			const crossForm = await owner.post(`/api/${fixtures.workspace.id}/forms/response/${formB}/submit`, {

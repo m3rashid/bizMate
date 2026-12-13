@@ -3,6 +3,7 @@ import { SyntheticEvent } from 'react';
 
 type ImageProps = {
 	src: string;
+	alt?: string;
 	defaultImgUrl?: string;
 	className?: string;
 };

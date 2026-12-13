@@ -1,6 +1,6 @@
 'use client';
 
-import { apiClient } from '../config';
+import { apiClient, baseUrl } from '../config';
 import { getQueryClient } from '../provider';
 import { queryKeys } from '@/api/queryKeys';
 import { ApiResponse, PaginationResponse, Task, TaskAssignee, TaskDetail, TaskLabel } from '@/utils/types';
@@ -219,12 +219,24 @@ export function useDeleteChecklistItemMutation(workspaceId: string, taskId: stri
 }
 
 export async function uploadTaskAttachment(workspaceId: string, taskId: string, file: File) {
-	const data = new FormData();
-	data.append('file', file);
+	const contentType = file.type || 'application/octet-stream';
+	const presign = await apiClient<ApiResponse<{ asset_id: string; upload_url: string; headers: Record<string, string> }>>(
+		`/${workspaceId}/tasks/${taskId}/attachments/upload-url`,
+		{ method: 'POST', data: { name: file.name, content_type: contentType, size: file.size } }
+	);
+	if (!presign?.success || !presign.data?.upload_url) throw new Error(presign?.message || 'File upload failed');
+
+	const upload = await fetch(presign.data.upload_url, {
+		method: 'PUT',
+		headers: presign.data.headers,
+		body: file,
+		credentials: 'omit',
+	});
+	if (!upload.ok) throw new Error('File upload failed');
+
 	const res = await apiClient<ApiResponse<unknown>>(`/${workspaceId}/tasks/${taskId}/attachments`, {
 		method: 'POST',
-		data,
-		headers: { 'Content-Type': 'multipart/form-data' },
+		data: { asset_id: presign.data.asset_id },
 	});
 	if (!res?.success) throw new Error(res?.message || 'File upload failed');
 	return res.data;
@@ -237,10 +249,9 @@ export function useDeleteTaskAttachmentMutation(workspaceId: string, taskId: str
 	});
 }
 
-export async function downloadTaskAttachment(workspaceId: string, taskId: string, attachmentId: string, fileName: string) {
-	return apiClient(`/${workspaceId}/tasks/${taskId}/attachments/${attachmentId}/download`, undefined, {
-		downloadableContent: { fileName },
-	});
+// the API redirects to a short-lived S3 URL, so a normal navigation works
+export function downloadTaskAttachment(workspaceId: string, taskId: string, attachmentId: string) {
+	window.open(`${baseUrl}/${workspaceId}/tasks/${taskId}/attachments/${attachmentId}/download`, '_blank', 'noopener');
 }
 
 export type SavedTaskView = {

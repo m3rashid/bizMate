@@ -42,6 +42,7 @@ export function Input({ label, Icon, errorText, labelClassName, descriptionText,
 					{...props}
 					id={props.name}
 					type={props.type === 'password' ? inputType : props.type}
+					{...(props.type === "password" ? { autoComplete: "new-password" }: {})}
 					className={cn(
 						'block w-full rounded-md border-0 px-3 py-1.5 text-gray-900 ring-1 ring-inset ring-gray-300 placeholder:text-disabled sm:text-sm sm:leading-6',
 						!Icon ? '' : 'pl-10',

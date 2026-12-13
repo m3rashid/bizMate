@@ -169,19 +169,13 @@ var pageBreakProps = Props{
 	"title":        formString,
 	"nextText":     formString,
 	"previousText": formString,
-	"jumpIfField":  formString,
-	"jumpIfValue":  formString,
-	"jumpToPage":   formNumber,
 }
 
-// conditionalProps are valid on every input element: they drive show/hide,
-// required-if and the free-text "Other" choice without a per-type schema.
+// conditionalProps are valid on every input element: they drive the free-text
+// "Other" choice without a per-type schema. Conditional logic lives in the
+// structured "logic" prop shared by every element.
 var conditionalProps = Props{
-	"showIfField":     formString,
-	"showIfValue":     formString,
-	"requiredIfField": formString,
-	"requiredIfValue": formString,
-	"allowOther":      formBoolean,
+	"allowOther": formBoolean,
 }
 
 func init() {
@@ -344,33 +338,7 @@ func collectElementNames(els []FormElementType, names map[string]bool) {
 	}
 }
 
-// validateLogicReferences rejects conditions that point at a field the form
-// does not contain: they would silently never match.
-func (el FormElementType) validateLogicReferences(lang string, names map[string]bool, pageCount int) []string {
-	errorArr := []string{}
-	for _, key := range []string{"showIfField", "requiredIfField", "jumpIfField"} {
-		field, ok := el.Props[key].(string)
-		if !ok || field == "" {
-			continue
-		}
-		if !names[field] {
-			errorArr = append(errorArr, i18n.ToLocalStringInLang(lang, "{{.Condition}} references unknown field {{.Field}}",
-				map[string]interface{}{"Condition": key, "Field": field}))
-		}
-	}
-	if target, ok := el.Props["jumpToPage"].(float64); ok {
-		if target < 1 {
-			errorArr = append(errorArr, i18n.ToLocalStringInLang(lang, "jumpToPage must be a page number starting at 1", nil))
-		} else if int(target) > pageCount {
-			errorArr = append(errorArr, i18n.ToLocalStringInLang(lang, "jumpToPage must point at an existing page", nil))
-		}
-	}
-	for _, formElement := range el.Children {
-		errorArr = append(errorArr, formElement.validateLogicReferences(lang, names, pageCount)...)
-	}
-	return errorArr
-}
-
+// countPages counts the pages a form body renders as: one more than its page breaks.
 func countPages(els []FormElementType) int {
 	pages := 1
 	var walk func([]FormElementType)
@@ -395,7 +363,7 @@ func ValidateFormBodyMeta(lang string, els []FormElementType) [][]string {
 
 	for _, elementInstance := range els {
 		validErr := elementInstance.validateFormElementInstance(lang)
-		validErr = append(validErr, elementInstance.validateLogicReferences(lang, names, pageCount)...)
+		validErr = append(validErr, elementInstance.validateLogic(lang, names, pageCount)...)
 		if len(validErr) > 0 {
 			validationErrors = append(validationErrors, validErr)
 		}

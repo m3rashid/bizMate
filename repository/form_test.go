@@ -28,15 +28,68 @@ func TestSelectFormElementsRequireValidOptions(t *testing.T) {
 func TestPageJumpMustTargetAnExistingPage(t *testing.T) {
 	body := FormBody{
 		{ID: "a", Name: Input, Props: map[string]interface{}{"name": "a"}},
-		{ID: "b", Name: PageBreak, Props: map[string]interface{}{"jumpToPage": float64(3)}},
+		{ID: "b", Name: PageBreak, Props: map[string]interface{}{"logic": map[string]interface{}{
+			"jumps": []interface{}{map[string]interface{}{"condition": map[string]interface{}{}, "target": float64(3)}},
+		}}},
 		{ID: "c", Name: Input, Props: map[string]interface{}{"name": "c"}},
 	}
 	if errs := ValidateFormBodyMeta("en", body); len(errs) == 0 {
 		t.Fatal("a jump past the last page must be rejected")
 	}
 
-	body[1].Props["jumpToPage"] = float64(2)
+	body[1].Props["logic"] = map[string]interface{}{
+		"jumps": []interface{}{map[string]interface{}{"condition": map[string]interface{}{}, "target": float64(2)}},
+	}
 	if errs := ValidateFormBodyMeta("en", body); len(errs) != 0 {
 		t.Fatalf("a jump to the second page must pass, got %v", errs)
+	}
+
+	body[1].Props["logic"] = map[string]interface{}{
+		"jumps": []interface{}{map[string]interface{}{"condition": map[string]interface{}{}, "target": "end"}},
+	}
+	if errs := ValidateFormBodyMeta("en", body); len(errs) != 0 {
+		t.Fatalf("ending the form must pass, got %v", errs)
+	}
+}
+
+func TestLogicConditionsMustReferenceExistingFields(t *testing.T) {
+	body := FormBody{
+		{ID: "a", Name: Input, Props: map[string]interface{}{"name": "a"}},
+		{ID: "b", Name: Input, Props: map[string]interface{}{"name": "b", "logic": map[string]interface{}{
+			"show": map[string]interface{}{
+				"match": "any",
+				"groups": []interface{}{map[string]interface{}{
+					"match":      "all",
+					"conditions": []interface{}{map[string]interface{}{"field": "missing", "operator": "equals", "value": "x"}},
+				}},
+			},
+		}}},
+	}
+	if errs := ValidateFormBodyMeta("en", body); len(errs) == 0 {
+		t.Fatal("a condition on a missing field must be rejected")
+	}
+
+	body[1].Props["logic"] = map[string]interface{}{
+		"show": map[string]interface{}{
+			"match": "any",
+			"groups": []interface{}{map[string]interface{}{
+				"match":      "all",
+				"conditions": []interface{}{map[string]interface{}{"field": "a", "operator": "equals", "value": "x"}},
+			}},
+		},
+	}
+	if errs := ValidateFormBodyMeta("en", body); len(errs) != 0 {
+		t.Fatalf("a condition on an existing field must pass, got %v", errs)
+	}
+
+	body[1].Props["logic"].(map[string]interface{})["show"] = map[string]interface{}{
+		"match": "any",
+		"groups": []interface{}{map[string]interface{}{
+			"match":      "all",
+			"conditions": []interface{}{map[string]interface{}{"field": "a", "operator": "bogus"}},
+		}},
+	}
+	if errs := ValidateFormBodyMeta("en", body); len(errs) == 0 {
+		t.Fatal("an unknown operator must be rejected")
 	}
 }

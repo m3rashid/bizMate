@@ -2,11 +2,13 @@ package utils
 
 import (
 	"context"
+	"net/http"
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
+	"github.com/aws/aws-sdk-go-v2/service/sqs"
 )
 
 var awsConfig *aws.Config
@@ -23,44 +25,112 @@ func newConfig() (aws.Config, error) {
 	return *awsConfig, nil
 }
 
-func GetPresignURL() (string, error) {
+// GetSqsClient builds the SQS client, pointed at localstack when configured.
+func GetSqsClient() (*sqs.Client, error) {
 	cfg, err := newConfig()
 	if err != nil {
-		return "", err
+		return nil, err
 	}
-
-	s3client := s3.NewFromConfig(cfg)
-	presignClient := s3.NewPresignClient(s3client)
-
-	presignedUrl, err := presignClient.PresignGetObject(context.Background(), &s3.GetObjectInput{
-		Bucket: aws.String(Env.AwsBucketName),
-		Key:    aws.String(RandomString32()),
-	}, s3.WithPresignExpires(time.Minute*15))
-
-	if err != nil {
-		return "", err
-	}
-
-	return presignedUrl.URL, nil
+	return sqs.NewFromConfig(cfg, func(options *sqs.Options) {
+		if Env.AwsSqsEndpoint != "" {
+			options.BaseEndpoint = aws.String(Env.AwsSqsEndpoint)
+		}
+	}), nil
 }
 
-func PutPresignURL(key string) (string, error) {
+// newS3Client points the client at an S3-compatible endpoint (localstack,
+// minio) when one is configured, using path-style addressing which those
+// implementations require. An empty endpoint means real AWS S3.
+func newS3Client(endpoint string) (*s3.Client, error) {
 	cfg, err := newConfig()
 	if err != nil {
-		return "", err
+		return nil, err
+	}
+	return s3.NewFromConfig(cfg, func(options *s3.Options) {
+		if endpoint != "" {
+			options.BaseEndpoint = aws.String(endpoint)
+			options.UsePathStyle = true
+		}
+	}), nil
+}
+
+// GetS3Client is the client for server-side S3 calls (head, delete).
+func GetS3Client() (*s3.Client, error) {
+	return newS3Client(Env.AwsS3Endpoint)
+}
+
+// PresignPutObject signs a direct browser upload for one object key. The
+// content type and length are part of the signature, so S3 refuses a different
+// file than the one the API authorized. The URL expires in 15 minutes.
+func PresignPutObject(key, contentType string, contentLength int64) (string, http.Header, error) {
+	// presigning makes no network call, so the browser-facing endpoint is used
+	// only so the signed host is the one the browser will actually reach
+	client, err := newS3Client(Env.AwsS3PublicEndpoint)
+	if err != nil {
+		return "", nil, err
+	}
+	presigned, err := s3.NewPresignClient(client).PresignPutObject(context.Background(), &s3.PutObjectInput{
+		Bucket:        aws.String(Env.AwsBucketName),
+		Key:           aws.String(key),
+		ContentType:   aws.String(contentType),
+		ContentLength: aws.Int64(contentLength),
+	}, s3.WithPresignExpires(15*time.Minute))
+	if err != nil {
+		return "", nil, err
 	}
 
-	s3client := s3.NewFromConfig(cfg)
-	presignClient := s3.NewPresignClient(s3client)
+	headers := http.Header{}
+	headers.Set("Content-Type", contentType)
+	return presigned.URL, headers, nil
+}
 
-	presignedUrl, err := presignClient.PresignPutObject(context.Background(), &s3.PutObjectInput{
-		Bucket: aws.String(Env.AwsBucketName),
-		Key:    aws.String(key),
-	}, s3.WithPresignExpires(time.Minute*15))
-
+// PresignGetObject signs a short-lived download. The disposition and type are
+// forced on the response so an uploaded HTML file can never render from the
+// bucket's origin.
+func PresignGetObject(key, fileName, contentType string) (string, error) {
+	client, err := newS3Client(Env.AwsS3PublicEndpoint)
 	if err != nil {
 		return "", err
 	}
+	input := &s3.GetObjectInput{
+		Bucket:                     aws.String(Env.AwsBucketName),
+		Key:                        aws.String(key),
+		ResponseContentDisposition: aws.String(`attachment; filename="` + SafeFileName(fileName) + `"`),
+	}
+	if contentType != "" {
+		input.ResponseContentType = aws.String(contentType)
+	}
+	presigned, err := s3.NewPresignClient(client).PresignGetObject(context.Background(), input, s3.WithPresignExpires(5*time.Minute))
+	if err != nil {
+		return "", err
+	}
+	return presigned.URL, nil
+}
 
-	return presignedUrl.URL, nil
+// HeadS3Object returns the stored size and content type of one object.
+func HeadS3Object(key string) (int64, string, error) {
+	client, err := GetS3Client()
+	if err != nil {
+		return 0, "", err
+	}
+	head, err := client.HeadObject(context.Background(), &s3.HeadObjectInput{
+		Bucket: aws.String(Env.AwsBucketName),
+		Key:    aws.String(key),
+	})
+	if err != nil {
+		return 0, "", err
+	}
+	return aws.ToInt64(head.ContentLength), aws.ToString(head.ContentType), nil
+}
+
+func DeleteS3Object(key string) error {
+	client, err := GetS3Client()
+	if err != nil {
+		return err
+	}
+	_, err = client.DeleteObject(context.Background(), &s3.DeleteObjectInput{
+		Bucket: aws.String(Env.AwsBucketName),
+		Key:    aws.String(key),
+	})
+	return err
 }

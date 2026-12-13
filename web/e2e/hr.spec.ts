@@ -46,6 +46,29 @@ test.describe('hr as a workspace admin', () => {
 		}).toPass({ timeout: 30_000 });
 	});
 
+	test('@core a Hindi edit keeps a default role name canonical', async ({ page, fixtures, apiAs }) => {
+		const owner = await apiAs('owner');
+		// switch the app to Hindi without going through the picker
+		await page.context().addCookies([{ name: 'bizmate-locale', value: 'hi', domain: 'bizmate.test', path: '/' }]);
+
+		const rolesUrl = `/api/${fixtures.workspace.id}/permissions/roles/all?page=1&limit=100`;
+		const roles = await (await owner.get(rolesUrl)).json();
+		const member = (roles.data.docs as Array<{ id: string; name: string }>).find((role) => role.name === 'Member');
+		expect(member).toBeDefined();
+
+		await page.goto(`/app/${fixtures.workspace.id}/hr/edit-role/${member!.id}`);
+		const nameInput = page.locator('input[name="name"]');
+		await expect(nameInput).toHaveValue('Member');
+
+		// save untouched: the localized label must never become the stored name
+		await page.locator('form').filter({ has: nameInput }).locator('button[type="submit"]').click();
+		await page.waitForURL(/\/hr\?tab=roles/);
+
+		const after = await (await owner.get(rolesUrl)).json();
+		const memberRoles = (after.data.docs as Array<{ name: string }>).filter((role) => role.name === 'Member');
+		expect(memberRoles).toHaveLength(1);
+	});
+
 	test('@core creates a role with a permission through the UI', async ({ page, fixtures, apiAs }, testInfo) => {
 		const suffix = uniqueSuffix(testInfo);
 		const roleName = `E2E Role ${suffix}`;

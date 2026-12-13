@@ -1,6 +1,7 @@
 package forms
 
 import (
+	"bizMate/assets"
 	"bizMate/i18n"
 	"bizMate/repository"
 	"bizMate/utils"
@@ -179,18 +180,25 @@ func getOneForm(ctx *fiber.Ctx) error {
 	}
 
 	// inactive forms are members-only; anonymous or cross-workspace visitors get a 404
-	if form.Active == nil || !*form.Active {
-		userId, _ := utils.GetUserAndWorkspaceIdsOrZero(ctx)
-		member := false
-		if userId != uuid.Nil {
-			member, err = queries.IsUserWorkspaceMember(ctx.Context(), repository.IsUserWorkspaceMemberParams{
-				UserID:      userId,
-				WorkspaceID: workspaceId,
-			})
+	userId, _ := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+	member := false
+	if userId != uuid.Nil {
+		member, err = queries.IsUserWorkspaceMember(ctx.Context(), repository.IsUserWorkspaceMemberParams{
+			UserID:      userId,
+			WorkspaceID: workspaceId,
+		})
+		if err != nil {
+			member = false
 		}
-		if err != nil || !member {
+	}
+	if form.Active == nil || !*form.Active {
+		if !member {
 			return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Unknown form"))
 		}
+	}
+	// notification routing names workspace members: respondents must not see it
+	if !member {
+		form.NotificationRules = nil
 	}
 
 	return ctx.Status(fiber.StatusOK).JSON(
@@ -234,6 +242,19 @@ func updateFormById(ctx *fiber.Ctx) error {
 	}
 
 	queries := repository.New(pgConn)
+	form, err := queries.GetFormById(ctx.Context(), repository.GetFormByIdParams{ID: reqBody.ID, WorkspaceID: workspaceId})
+	if err != nil || form.ID == uuid.Nil {
+		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Form not found"))
+	}
+	rules := reqBody.NotificationRules
+	if rules == nil {
+		// an older client may omit the rules: keep what the form already has
+		rules = form.NotificationRules
+	}
+	if validationErrors := repository.ValidateNotificationRules(i18n.LangFromCtx(ctx), rules, form.FormBody); len(validationErrors) > 0 {
+		jsonStr, _ := json.Marshal(validationErrors)
+		return fiber.NewError(fiber.StatusBadRequest, string(jsonStr))
+	}
 	if err = queries.UpdateForm(ctx.Context(), repository.UpdateFormParams{
 		ID:                      reqBody.ID,
 		WorkspaceID:             workspaceId,
@@ -253,6 +274,7 @@ func updateFormById(ctx *fiber.Ctx) error {
 		ClosesAt:                closesAt,
 		OneResponsePerEmail:     reqBody.OneResponsePerEmail,
 		AllowResponseUpdate:     reqBody.AllowResponseUpdate,
+		NotificationRules:       rules,
 	}); err != nil {
 		go utils.LogError(
 			update_form,
@@ -339,7 +361,20 @@ func deleteFormById(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
-	// uploaded files are as sensitive as the responses that reference them
+	// assets are the new home of uploaded files: delete their S3 objects and
+	// rows together with the form
+	if err := assets.DeleteForForm(ctx.Context(), queries, formId, workspaceId); err != nil {
+		go utils.LogError(
+			delete_form,
+			userEmail,
+			workspaceId,
+			repository.FormObjectType,
+			repository.LogData{"error": "cascade delete of assets failed: " + err.Error(), "formId": formId.String()},
+		)
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+
+	// legacy uploaded files are as sensitive as the responses that reference them
 	if err := repository.DeleteFormFilesByFormId(ctx.Context(), mongoDb, repository.GetAllFormResponsesParams{
 		FormID:      formId,
 		WorkspaceID: workspaceId,

@@ -9,8 +9,9 @@ insert into workflows (
 	trigger_config,
 	conditions,
 	actions,
+	graph,
 	created_by_id
-) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
 returning *;
 
 -- name: GetWorkflowById :one
@@ -51,6 +52,7 @@ update workflows set
 	trigger_config = sqlc.arg(trigger_config),
 	conditions = sqlc.arg(conditions),
 	actions = sqlc.arg(actions),
+	graph = sqlc.arg(graph),
 	updated_by_id = sqlc.arg(updated_by_id),
 	updated_at = CURRENT_TIMESTAMP
 where id = sqlc.arg(id) and workspace_id = sqlc.arg(workspace_id) and deleted = false;
@@ -90,8 +92,11 @@ insert into workflow_runs (
 	actions_snapshot,
 	conditions_matched,
 	depth,
-	retry_of
-) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+	retry_of,
+	source_type,
+	source_id,
+	graph_snapshot
+) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
 on conflict do nothing
 returning *;
 
@@ -126,6 +131,7 @@ update workflow_runs set
 	error = sqlc.arg(error),
 	started_at = sqlc.arg(started_at),
 	resume_at = sqlc.arg(resume_at),
+	retry_attempt = sqlc.arg(retry_attempt),
 	finished_at = sqlc.arg(finished_at)
 where id = sqlc.arg(id) and workspace_id = sqlc.arg(workspace_id);
 
@@ -138,3 +144,220 @@ select * from workflow_runs
 where status = 'waiting' and resume_at is not null and resume_at <= now()
 order by resume_at asc
 limit 50;
+
+-- name: ClaimWorkflowRun :one
+-- the single point that makes an at-least-once queue safe: only one worker can
+-- move a run out of queued (or a due waiting run) and execute it. A running run
+-- whose worker died is reclaimed after 15 minutes, past the run time cap.
+update workflow_runs set
+	status = 'running',
+	claimed_at = CURRENT_TIMESTAMP
+where id = sqlc.arg(id) and workspace_id = sqlc.arg(workspace_id)
+	and cancel_requested_at is null
+	and (
+		status = 'queued'
+		or (status = 'waiting' and resume_at <= now())
+		or (status = 'running' and claimed_at <= now() - interval '15 minutes')
+	)
+returning *;
+
+-- name: RequestCancelWorkflowRun :exec
+update workflow_runs set
+	cancel_requested_at = CURRENT_TIMESTAMP,
+	status = case when status in ('queued', 'waiting') then 'canceled' else status end
+where id = sqlc.arg(id) and workspace_id = sqlc.arg(workspace_id)
+	and status in ('queued', 'running', 'waiting');
+
+-- name: ListStaleQueuedWorkflowRuns :many
+-- runs whose queue message was lost between the run insert and the send
+select * from workflow_runs
+where status = 'queued' and created_at <= now() - interval '60 seconds'
+order by created_at asc
+limit 100;
+
+-- name: FailWorkflowRun :exec
+update workflow_runs set
+	status = 'failed',
+	error = sqlc.arg(error),
+	finished_at = CURRENT_TIMESTAMP
+where id = sqlc.arg(id) and workspace_id = sqlc.arg(workspace_id)
+	and status in ('queued', 'running', 'waiting');
+
+-- name: TouchWorkflowRun :exec
+-- the worker's heartbeat keeps a live run from being reclaimed by a duplicate
+-- message; a crashed worker stops touching and the claim takes the run back
+update workflow_runs set claimed_at = CURRENT_TIMESTAMP
+where id = $1 and workspace_id = $2 and status = 'running';
+
+-- name: CreateWorkflowCommand :one
+insert into workflow_commands (command_id, run_id, workspace_id, action_index, type, node_id)
+values ($1, $2, $3, $4, $5, $6)
+on conflict (command_id) do nothing
+returning *;
+
+-- name: GetWorkflowCommand :one
+select * from workflow_commands where command_id = $1;
+
+-- name: GetWorkflowCommandForUpdate :one
+select * from workflow_commands where command_id = $1 for update;
+
+-- name: CompleteWorkflowCommand :exec
+update workflow_commands set
+	status = sqlc.arg(status),
+	output = sqlc.arg(output),
+	error = sqlc.narg(error),
+	applied_at = CURRENT_TIMESTAMP
+where command_id = sqlc.arg(command_id) and status = 'pending';
+
+-- name: FailAbandonedWorkflowCommands :exec
+-- a command whose run is already finished can never be applied (the consumer
+-- refuses non-running runs), so stop showing it as pending
+update workflow_commands c set
+	status = 'failed',
+	error = 'run is no longer active',
+	applied_at = CURRENT_TIMESTAMP
+from workflow_runs r
+where c.run_id = r.id
+	and c.status = 'pending'
+	and c.created_at <= now() - interval '10 minutes'
+	and r.status not in ('queued', 'running', 'waiting');
+
+-- name: CreateWorkflowRunNode :exec
+insert into workflow_run_nodes (run_id, node_id) values ($1, $2)
+on conflict do nothing;
+
+-- name: GetWorkflowRunNode :one
+select * from workflow_run_nodes where run_id = $1 and node_id = $2;
+
+-- name: ListWorkflowRunNodes :many
+select * from workflow_run_nodes where run_id = $1 order by node_id;
+
+-- name: ClaimWorkflowRunNode :one
+-- one message per node: only the worker that flips queued to running executes it
+update workflow_run_nodes set
+	status = 'running',
+	attempt = attempt + 1,
+	started_at = COALESCE(started_at, CURRENT_TIMESTAMP)
+where run_id = sqlc.arg(run_id) and node_id = sqlc.arg(node_id) and status = 'queued'
+returning *;
+
+-- name: QueueWorkflowRunNode :one
+update workflow_run_nodes set status = 'queued'
+where run_id = sqlc.arg(run_id) and node_id = sqlc.arg(node_id) and status = 'pending'
+returning *;
+
+-- name: QueueWaitingWorkflowRunNode :one
+update workflow_run_nodes set status = 'queued'
+where run_id = sqlc.arg(run_id) and node_id = sqlc.arg(node_id) and status = 'waiting' and resume_at <= now()
+returning *;
+
+-- name: WaitWorkflowRunNode :exec
+update workflow_run_nodes set status = 'waiting', resume_at = sqlc.arg(resume_at), finished_at = null
+where run_id = sqlc.arg(run_id) and node_id = sqlc.arg(node_id);
+
+-- name: FinishWorkflowRunNode :exec
+update workflow_run_nodes set
+	status = sqlc.arg(status),
+	output = sqlc.narg(output),
+	error = sqlc.narg(error),
+	finished_at = CURRENT_TIMESTAMP
+where run_id = sqlc.arg(run_id) and node_id = sqlc.arg(node_id);
+
+-- name: CancelWorkflowRunNodes :exec
+update workflow_run_nodes set status = 'canceled', finished_at = CURRENT_TIMESTAMP
+where run_id = $1 and status in ('pending', 'queued', 'waiting');
+
+-- name: ResetWorkflowRunNode :one
+update workflow_run_nodes set
+	status = 'queued',
+	attempt = 0,
+	output = null,
+	error = null,
+	started_at = null,
+	finished_at = null,
+	resume_at = null
+where run_id = sqlc.arg(run_id) and node_id = sqlc.arg(node_id)
+	and status in ('failed', 'skipped', 'canceled')
+returning *;
+
+-- name: ReopenWorkflowRun :exec
+update workflow_runs set status = 'running', error = null, finished_at = null
+where id = $1 and workspace_id = $2 and status in ('failed', 'skipped', 'canceled');
+
+-- name: SkipPendingWorkflowRunNodes :exec
+-- no active node can make these ready anymore
+update workflow_run_nodes set status = 'skipped', finished_at = CURRENT_TIMESTAMP
+where run_id = $1 and status = 'pending';
+
+-- name: ListDueWorkflowRunNodes :many
+select n.run_id, n.node_id, r.workspace_id
+from workflow_run_nodes n
+join workflow_runs r on r.id = n.run_id
+where n.status = 'waiting' and n.resume_at is not null and n.resume_at <= now()
+order by n.resume_at asc
+limit 50;
+
+-- name: SetWorkflowRunStatus :exec
+update workflow_runs set
+	status = sqlc.arg(status),
+	error = sqlc.narg(error),
+	finished_at = case when sqlc.arg(finished)::boolean then CURRENT_TIMESTAMP else finished_at end
+where id = sqlc.arg(id) and workspace_id = sqlc.arg(workspace_id);
+
+-- name: MarkWorkflowRunOutcomeRecorded :one
+update workflow_runs set outcome_recorded = true
+where id = sqlc.arg(id) and workspace_id = sqlc.arg(workspace_id) and outcome_recorded = false
+returning id;
+
+-- name: RecordWorkflowRunOutcome :one
+update workflows set
+	consecutive_failures = case when sqlc.arg(failed)::boolean then consecutive_failures + 1 else 0 end
+where id = sqlc.arg(id) and workspace_id = sqlc.arg(workspace_id)
+returning consecutive_failures;
+
+-- name: GetWorkflowRunAnalytics :many
+select
+	workflow_id,
+	count(*)::bigint as total_runs,
+	count(*) filter (where status = 'success')::bigint as succeeded,
+	count(*) filter (where status = 'failed')::bigint as failed,
+	count(*) filter (where status = 'canceled')::bigint as canceled,
+	coalesce(avg(extract(epoch from (finished_at - started_at))) filter (where finished_at is not null and started_at is not null), 0)::double precision as avg_seconds
+from workflow_runs
+where workspace_id = sqlc.arg(workspace_id)::uuid
+	and (sqlc.narg('workflow_id')::uuid is null or workflow_id = sqlc.narg('workflow_id')::uuid)
+group by workflow_id;
+
+-- name: GetWorkflowFailureReasons :many
+select workflow_id, error, count(*)::bigint as failures
+from workflow_runs
+where workspace_id = sqlc.arg(workspace_id)::uuid
+	and status = 'failed' and error is not null
+	and (sqlc.narg('workflow_id')::uuid is null or workflow_id = sqlc.narg('workflow_id')::uuid)
+group by workflow_id, error
+order by failures desc
+limit 100;
+
+-- name: SaveWorkflowDraft :exec
+update workflows set
+	draft = sqlc.arg(draft),
+	updated_by_id = sqlc.arg(updated_by_id),
+	updated_at = CURRENT_TIMESTAMP
+where id = sqlc.arg(id) and workspace_id = sqlc.arg(workspace_id) and deleted = false;
+
+-- name: ClearWorkflowDraft :exec
+update workflows set draft = '{}'::jsonb where id = $1 and workspace_id = $2;
+
+-- name: CreateWorkflowVersion :one
+insert into workflow_versions (id, workflow_id, workspace_id, definition, created_by_id)
+values ($1, $2, $3, $4, $5)
+returning *;
+
+-- name: ListWorkflowVersions :many
+select * from workflow_versions
+where workflow_id = $1 and workspace_id = $2
+order by created_at desc
+limit 50;
+
+-- name: GetWorkflowVersion :one
+select * from workflow_versions where id = $1 and workspace_id = $2;

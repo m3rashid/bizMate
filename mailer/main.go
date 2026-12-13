@@ -16,6 +16,34 @@ func EmailVerificationWithOtpToUser(lang, recipientEmail, recipientName, otp str
 	}
 }
 
+func EmailLoginCodeToUser(lang, recipientEmail, recipientName, code string) Mail {
+	emailSubject := tr(lang, "Your Bizmate login code", nil)
+	emailBody := loginCodeToUserPartial(lang, recipientName, code)
+	emailHtml := generateTransactionalMailBody(lang, recipientEmail, emailBody)
+	return Mail{
+		To:       []string{recipientEmail},
+		Subject:  emailSubject,
+		BodyText: emailSubject,
+		BodyHtml: emailHtml,
+	}
+}
+
+func EmailTwoFactorStatusToUser(lang, recipientEmail, recipientName string, enabled bool) Mail {
+	subjectKey := "Two-factor authentication was turned off"
+	if enabled {
+		subjectKey = "Two-factor authentication was turned on"
+	}
+	emailSubject := tr(lang, subjectKey, nil)
+	emailBody := twoFactorStatusToUserPartial(lang, recipientName, enabled)
+	emailHtml := generateTransactionalMailBody(lang, recipientEmail, emailBody)
+	return Mail{
+		To:       []string{recipientEmail},
+		Subject:  emailSubject,
+		BodyText: emailSubject,
+		BodyHtml: emailHtml,
+	}
+}
+
 func EmailRolesUpdateToUser(
 	lang string,
 	recipientEmail string,

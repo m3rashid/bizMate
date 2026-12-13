@@ -7,10 +7,10 @@ import { useTranslation } from 'react-i18next';
 
 function DataCard(props: PropsWithChildren<{ title: string; description: string }>) {
 	return (
-		<div className='relative h-min w-full select-none rounded-lg px-6 py-4 shadow-lg ring-2 ring-gray-100 hover:ring-primary sm:w-max sm:min-w-72'>
-			<h3 className='text-md mb-4 font-semibold'>{props.title}</h3>
+		<div className='relative h-min w-full select-none rounded-lg px-4 py-3 shadow-sm ring-1 ring-gray-100 hover:ring-primary sm:w-max sm:min-w-72'>
+			<h3 className='mb-3 flex items-center gap-2 text-base font-semibold'>{props.title}</h3>
 			{props.children}
-			<p className='mt-4 text-sm text-disabled'>{props.description}</p>
+			<p className='mt-3 text-sm text-disabled'>{props.description}</p>
 		</div>
 	);
 }
@@ -22,33 +22,24 @@ export function WorkspaceDashboard(props: { workspaceId: string }) {
 	if (isPending || !data?.data) return null;
 	const tasks = data.data.tasks ?? { open: 0, dueThisWeek: 0, overdue: 0, thisWeek: [] };
 	return (
-		<div className='mx-auto mb-8 mt-4 max-w-7xl px-6 py-2 lg:px-8'>
+		<div className='mb-8 mt-4 py-2'>
 			<div className='flex flex-wrap gap-4'>
 				<DataCard title={t('Forms')} description={t('View your active/inactive forms')}>
 					<div className='flex items-center justify-between gap-2'>
 						<div className='flex items-baseline gap-2'>
-							<div className='text-4xl font-semibold text-success'>{data.data.form.active}</div>
+							<div className='text-3xl font-semibold text-success'>{data.data.form.active}</div>
 							<div className='text-disabled'>{t('Active')}</div>
 						</div>
 
 						<div className='flex items-baseline gap-2'>
-							<div className='text-4xl font-semibold text-danger'>{data.data.form.inactive}</div>
+							<div className='text-3xl font-semibold text-danger'>{data.data.form.inactive}</div>
 							<div className='text-disabled'>{t('Inactive')}</div>
 						</div>
 					</div>
 				</DataCard>
 
 				<DataCard title={t('Members')} description={t('Number of members in the workspace')}>
-					<div className='text-center text-4xl font-semibold'>{data.data.users}</div>
-				</DataCard>
-
-				<DataCard title={t('Activation')} description={t('How your workspace is progressing')}>
-					<div className='flex items-center justify-between gap-4'>
-						<FunnelStep label={t('Members')} value={data.data.activation.members} />
-						<FunnelStep label={t('Pending invitations')} value={data.data.activation.pendingInvites} />
-						<FunnelStep label={t('Forms')} value={data.data.activation.forms} />
-						<FunnelStep label={t('Responses')} value={data.data.activation.responses} />
-					</div>
+					<div className='text-center text-3xl font-semibold'>{data.data.users}</div>
 				</DataCard>
 
 				<DataCard title={t('My tasks')} description={t('Your work this week')}>
@@ -71,25 +62,9 @@ export function WorkspaceDashboard(props: { workspaceId: string }) {
 						</div>
 					) : null}
 				</DataCard>
-
-				<DataCard title={t('Loop health')} description={t('How responses flow back to you')}>
-					<div className='flex items-center justify-between gap-4'>
-						<FunnelStep label={t('Viewed within 24h')} value={`${data.data.loop.viewRate}%`} />
-						<FunnelStep label={t('Time to first response')} value={formatDuration(data.data.loop.avgTimeToFirstResponseSeconds)} />
-						<FunnelStep label={t('Acted on')} value={`${data.data.loop.actedOnRate}%`} />
-					</div>
-				</DataCard>
 			</div>
 		</div>
 	);
-}
-
-function formatDuration(seconds: number | null): string {
-	if (seconds === null) return '-';
-	if (seconds < 60) return `${seconds}s`;
-	const minutes = Math.floor(seconds / 60);
-	if (minutes < 60) return `${minutes}m`;
-	return `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
 }
 
 function FunnelStep(props: { label: string; value: number | string }) {

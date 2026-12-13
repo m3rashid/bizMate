@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 
 function StatCard({ label, value }: { label: string; value: string | number }) {
 	return (
-		<div className='rounded-md border-2 border-white bg-white p-4 shadow-lg'>
+		<div className='rounded-md border-2 border-white bg-white p-4 shadow-sm'>
 			<p className='text-xs font-semibold uppercase text-disabled'>{label}</p>
 			<p className='text-2xl font-bold text-gray-900'>{value}</p>
 		</div>
@@ -15,7 +15,7 @@ function StatCard({ label, value }: { label: string; value: string | number }) {
 function CountList({ title, counts, emptyLabel }: { title: string; counts: Record<string, number>; emptyLabel: string }) {
 	const entries = Object.entries(counts).sort((a, b) => b[1] - a[1]);
 	return (
-		<div className='rounded-md border-2 border-white bg-white p-4 shadow-lg'>
+		<div className='rounded-md border-2 border-white bg-white p-4 shadow-sm'>
 			<h3 className='mb-2 font-semibold text-disabled'>{title}</h3>
 			{entries.length === 0 ? (
 				<p className='text-sm text-disabled'>{emptyLabel}</p>
@@ -46,7 +46,7 @@ export function FormAnalyticsSummaryCards({ summary }: { summary: FormAnalyticsS
 			</div>
 
 			{summary.responses_over_time.length ? (
-				<div className='rounded-md border-2 border-white bg-white p-4 shadow-lg'>
+				<div className='rounded-md border-2 border-white bg-white p-4 shadow-sm'>
 					<h3 className='mb-2 font-semibold text-disabled'>{t('Responses over time')}</h3>
 					<div className='flex h-40 items-end gap-1 overflow-x-auto'>
 						{summary.responses_over_time.map((bucket) => (
@@ -70,7 +70,7 @@ export function FormAnalyticsSummaryCards({ summary }: { summary: FormAnalyticsS
 			</div>
 
 			{summary.drop_off.length ? (
-				<div className='rounded-md border-2 border-white bg-white p-4 shadow-lg'>
+				<div className='rounded-md border-2 border-white bg-white p-4 shadow-sm'>
 					<h3 className='mb-2 font-semibold text-disabled'>{t('Drop-off per question')}</h3>
 					<div className='overflow-x-auto'>
 						<table className='w-full text-sm'>

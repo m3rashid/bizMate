@@ -2,6 +2,8 @@ package forms
 
 import (
 	"bizMate/repository"
+	"encoding/json"
+	"os"
 	"testing"
 )
 
@@ -189,6 +191,34 @@ func TestValidateFormResponsesForNewFieldTypes(t *testing.T) {
 	}
 }
 
+func condition(field, operator string, value interface{}) map[string]interface{} {
+	return map[string]interface{}{"field": field, "operator": operator, "value": value}
+}
+
+func conditionList(conditions []map[string]interface{}) []interface{} {
+	items := make([]interface{}, len(conditions))
+	for index, item := range conditions {
+		items[index] = item
+	}
+	return items
+}
+
+// anyOf matches when any of the conditions does: the root joins one all-group per condition.
+func anyOf(conditions ...map[string]interface{}) map[string]interface{} {
+	groups := []interface{}{}
+	for _, item := range conditions {
+		groups = append(groups, map[string]interface{}{"match": "all", "conditions": []interface{}{item}})
+	}
+	return map[string]interface{}{"match": "any", "groups": groups}
+}
+
+func allOf(conditions ...map[string]interface{}) map[string]interface{} {
+	return map[string]interface{}{
+		"match":  "all",
+		"groups": []interface{}{map[string]interface{}{"match": "all", "conditions": conditionList(conditions)}},
+	}
+}
+
 func TestValidateFormResponsesWithLogic(t *testing.T) {
 	formBody := repository.FormBody{
 		{ID: "el-1", Name: repository.RadioInput, Props: map[string]interface{}{
@@ -196,15 +226,22 @@ func TestValidateFormResponsesWithLogic(t *testing.T) {
 		}},
 		{ID: "el-2", Name: repository.Input, Props: map[string]interface{}{
 			"name": "company", "label": "Company", "required": true,
-			"showIfField": "kind", "showIfValue": "business",
+			"logic": map[string]interface{}{"show": allOf(condition("kind", "equals", "business"))},
 		}},
 		{ID: "el-3", Name: repository.Input, Props: map[string]interface{}{
 			"name": "reason", "label": "Reason",
-			"requiredIfField": "kind", "requiredIfValue": "business",
+			"logic": map[string]interface{}{"require": allOf(condition("kind", "equals", "business"))},
 		}},
 		{ID: "el-4", Name: repository.SingleSelectInput, Props: map[string]interface{}{
 			"name": "source", "label": "Source", "allowOther": true,
 			"options": []interface{}{"friend"},
+		}},
+		{ID: "el-5", Name: repository.NumberInput, Props: map[string]interface{}{
+			"name": "amount", "label": "Amount",
+		}},
+		{ID: "el-6", Name: repository.Input, Props: map[string]interface{}{
+			"name": "approval", "label": "Approval",
+			"logic": map[string]interface{}{"require": allOf(condition("amount", "gt", float64(1000)))},
 		}},
 	}
 
@@ -222,12 +259,44 @@ func TestValidateFormResponsesWithLogic(t *testing.T) {
 		}
 	})
 
-	t.Run("stale answers to hidden fields are ignored", func(t *testing.T) {
-		errs := validateFormResponses("en", formBody, map[string]interface{}{
-			"kind": "personal", "company": 42,
-		})
+	t.Run("a number comparison makes a field required", func(t *testing.T) {
+		errs := validateFormResponses("en", formBody, map[string]interface{}{"kind": "personal", "amount": float64(1500)})
+		if len(errs) != 1 {
+			t.Fatalf("approval must be required over the threshold, got %v", errs)
+		}
+		errs = validateFormResponses("en", formBody, map[string]interface{}{"kind": "personal", "amount": float64(500)})
 		if len(errs) != 0 {
-			t.Fatalf("hidden field value must not be validated, got %v", errs)
+			t.Fatalf("approval must not be required under the threshold, got %v", errs)
+		}
+	})
+
+	t.Run("a hidden answer is kept but still validated", func(t *testing.T) {
+		errs := validateFormResponses("en", formBody, map[string]interface{}{"kind": "personal", "company": 42})
+		if len(errs) != 1 {
+			t.Fatalf("a malformed hidden answer must be rejected, got %v", errs)
+		}
+		errs = validateFormResponses("en", formBody, map[string]interface{}{"kind": "personal", "company": "Acme"})
+		if len(errs) != 0 {
+			t.Fatalf("a valid hidden answer must pass, got %v", errs)
+		}
+	})
+
+	t.Run("any group matches owner or admin", func(t *testing.T) {
+		body := repository.FormBody{
+			{ID: "role", Name: repository.Input, Props: map[string]interface{}{"name": "role"}},
+			{ID: "secret", Name: repository.Input, Props: map[string]interface{}{
+				"name": "secret", "required": true,
+				"logic": map[string]interface{}{"show": anyOf(condition("role", "equals", "owner"), condition("role", "equals", "admin"))},
+			}},
+		}
+		if errs := validateFormResponses("en", body, map[string]interface{}{"role": "owner"}); len(errs) != 1 {
+			t.Fatalf("owner must see the field, got %v", errs)
+		}
+		if errs := validateFormResponses("en", body, map[string]interface{}{"role": "admin"}); len(errs) != 1 {
+			t.Fatalf("admin must see the field, got %v", errs)
+		}
+		if errs := validateFormResponses("en", body, map[string]interface{}{"role": "member"}); len(errs) != 0 {
+			t.Fatalf("member must not see the field, got %v", errs)
 		}
 	})
 
@@ -241,7 +310,10 @@ func TestValidateFormResponsesWithLogic(t *testing.T) {
 
 func TestValidateFormBodyMetaRejectsUnknownLogicField(t *testing.T) {
 	body := repository.FormBody{
-		{ID: "el-1", Name: repository.Input, Props: map[string]interface{}{"name": "company", "label": "Company", "showIfField": "missing"}},
+		{ID: "el-1", Name: repository.Input, Props: map[string]interface{}{
+			"name": "company", "label": "Company",
+			"logic": map[string]interface{}{"show": allOf(condition("missing", "equals", "x"))},
+		}},
 	}
 	if errs := repository.ValidateFormBodyMeta("en", body); len(errs) == 0 {
 		t.Fatal("a condition referencing a missing field must be rejected")
@@ -289,9 +361,14 @@ func TestValidateFormResponsesForConstraints(t *testing.T) {
 }
 
 func TestValidateFormResponsesSkipsUnvisitedPages(t *testing.T) {
+	jump := func(condition map[string]interface{}, target interface{}) map[string]interface{} {
+		return map[string]interface{}{"logic": map[string]interface{}{
+			"jumps": []interface{}{map[string]interface{}{"condition": condition, "target": target}},
+		}}
+	}
 	formBody := repository.FormBody{
 		{ID: "p1", Name: repository.Input, Props: map[string]interface{}{"name": "kind", "label": "Kind"}},
-		{ID: "b1", Name: repository.PageBreak, Props: map[string]interface{}{"jumpIfField": "kind", "jumpIfValue": "business", "jumpToPage": float64(3)}},
+		{ID: "b1", Name: repository.PageBreak, Props: jump(allOf(condition("kind", "equals", "business")), float64(3))},
 		{ID: "p2", Name: repository.Input, Props: map[string]interface{}{"name": "personal", "label": "Personal", "required": true}},
 		{ID: "b2", Name: repository.PageBreak, Props: map[string]interface{}{}},
 		{ID: "p3", Name: repository.Input, Props: map[string]interface{}{"name": "company", "label": "Company"}},
@@ -305,16 +382,54 @@ func TestValidateFormResponsesSkipsUnvisitedPages(t *testing.T) {
 	}
 }
 
+func TestPageCanEndTheFormEarly(t *testing.T) {
+	formBody := repository.FormBody{
+		{ID: "p1", Name: repository.Input, Props: map[string]interface{}{"name": "kind"}},
+		{ID: "b1", Name: repository.PageBreak, Props: map[string]interface{}{"logic": map[string]interface{}{
+			"jumps": []interface{}{map[string]interface{}{"condition": allOf(condition("kind", "equals", "personal")), "target": "end"}},
+		}}},
+		{ID: "p2", Name: repository.Input, Props: map[string]interface{}{"name": "company", "required": true}},
+		{ID: "b2", Name: repository.PageBreak, Props: map[string]interface{}{}},
+		{ID: "p3", Name: repository.Input, Props: map[string]interface{}{"name": "extra"}},
+	}
+
+	if errs := validateFormResponses("en", formBody, map[string]interface{}{"kind": "personal"}); len(errs) != 0 {
+		t.Fatalf("pages after an early end must not require their fields, got %v", errs)
+	}
+	if errs := validateFormResponses("en", formBody, map[string]interface{}{"kind": "business"}); len(errs) != 1 {
+		t.Fatalf("pages before the end must still be validated, got %v", errs)
+	}
+}
+
+func TestBackwardJumpStopsOnARevisitedPage(t *testing.T) {
+	formBody := repository.FormBody{
+		{ID: "p1", Name: repository.Input, Props: map[string]interface{}{"name": "kind"}},
+		{ID: "b1", Name: repository.PageBreak, Props: map[string]interface{}{}},
+		{ID: "p2", Name: repository.Input, Props: map[string]interface{}{"name": "middle"}},
+		{ID: "b2", Name: repository.PageBreak, Props: map[string]interface{}{"logic": map[string]interface{}{
+			"jumps": []interface{}{map[string]interface{}{"condition": map[string]interface{}{}, "target": float64(1)}},
+		}}},
+		{ID: "p3", Name: repository.Input, Props: map[string]interface{}{"name": "last"}},
+	}
+
+	reachable := reachableFieldNames(formBody, map[string]interface{}{})
+	if reachable == nil || !reachable["middle"] || reachable["last"] {
+		t.Fatalf("the walk must stop when a backward jump revisits a page, got %v", reachable)
+	}
+}
+
 func TestPruneUnreachableResponses(t *testing.T) {
 	formBody := repository.FormBody{
 		{ID: "p1", Name: repository.Input, Props: map[string]interface{}{"name": "kind"}},
-		{ID: "b1", Name: repository.PageBreak, Props: map[string]interface{}{"jumpIfField": "kind", "jumpIfValue": "business", "jumpToPage": float64(3)}},
+		{ID: "b1", Name: repository.PageBreak, Props: map[string]interface{}{"logic": map[string]interface{}{
+			"jumps": []interface{}{map[string]interface{}{"condition": allOf(condition("kind", "equals", "business")), "target": float64(3)}},
+		}}},
 		{ID: "p2", Name: repository.Input, Props: map[string]interface{}{"name": "personal"}},
 		{ID: "b2", Name: repository.PageBreak, Props: map[string]interface{}{}},
 		{ID: "p3", Name: repository.Input, Props: map[string]interface{}{"name": "company"}},
 	}
 
-	responses := map[string]interface{}{"kind": "business", "personal": map[string]interface{}{"junk": "x"}, "company": "Acme"}
+	responses := map[string]interface{}{"kind": "business", "personal": "junk", "company": "Acme"}
 	pruneUnreachableResponses(formBody, responses)
 	if _, ok := responses["personal"]; ok {
 		t.Fatal("answers to a skipped page must be dropped before storing")
@@ -327,7 +442,9 @@ func TestPruneUnreachableResponses(t *testing.T) {
 func TestReachableFieldsClampsOutOfRangeJump(t *testing.T) {
 	formBody := repository.FormBody{
 		{ID: "p1", Name: repository.Input, Props: map[string]interface{}{"name": "kind"}},
-		{ID: "b1", Name: repository.PageBreak, Props: map[string]interface{}{"jumpIfField": "kind", "jumpIfValue": "x", "jumpToPage": float64(99)}},
+		{ID: "b1", Name: repository.PageBreak, Props: map[string]interface{}{"logic": map[string]interface{}{
+			"jumps": []interface{}{map[string]interface{}{"condition": allOf(condition("kind", "equals", "x")), "target": float64(99)}},
+		}}},
 		{ID: "p2", Name: repository.Input, Props: map[string]interface{}{"name": "middle"}},
 		{ID: "b2", Name: repository.PageBreak, Props: map[string]interface{}{}},
 		{ID: "p3", Name: repository.Input, Props: map[string]interface{}{"name": "last"}},
@@ -341,15 +458,103 @@ func TestReachableFieldsClampsOutOfRangeJump(t *testing.T) {
 func TestPruneKeepsAnswersOnThePageTheBrowserShows(t *testing.T) {
 	formBody := repository.FormBody{
 		{ID: "p1", Name: repository.Input, Props: map[string]interface{}{"name": "kind"}},
-		{ID: "b1", Name: repository.PageBreak, Props: map[string]interface{}{"jumpIfField": "kind", "jumpIfValue": "x", "jumpToPage": float64(3)}},
+		{ID: "b1", Name: repository.PageBreak, Props: map[string]interface{}{"logic": map[string]interface{}{
+			"jumps": []interface{}{map[string]interface{}{"condition": allOf(condition("kind", "equals", "x")), "target": float64(3)}},
+		}}},
 		{ID: "p2", Name: repository.Input, Props: map[string]interface{}{"name": "personal"}},
 		{ID: "b2", Name: repository.PageBreak, Props: map[string]interface{}{}},
-		{ID: "p3", Name: repository.Input, Props: map[string]interface{}{"name": "company", "showIfField": "kind", "showIfValue": "never"}},
+		{ID: "p3", Name: repository.Input, Props: map[string]interface{}{"name": "company", "logic": map[string]interface{}{
+			"show": allOf(condition("kind", "equals", "never")),
+		}}},
 	}
 
 	responses := map[string]interface{}{"kind": "x", "personal": "keep me"}
 	pruneUnreachableResponses(formBody, responses)
 	if responses["personal"] != "keep me" {
 		t.Fatal("an answer on the page the browser actually shows must not be pruned")
+	}
+}
+
+func TestHiddenPageIsSkipped(t *testing.T) {
+	formBody := repository.FormBody{
+		{ID: "p1", Name: repository.Input, Props: map[string]interface{}{"name": "kind"}},
+		{ID: "b1", Name: repository.PageBreak, Props: map[string]interface{}{}},
+		{ID: "p2", Name: repository.Input, Props: map[string]interface{}{"name": "hiddenPage", "required": true}},
+		{ID: "b2", Name: repository.PageBreak, Props: map[string]interface{}{"logic": map[string]interface{}{
+			"show": allOf(condition("kind", "equals", "show-me")),
+		}}},
+		{ID: "p3", Name: repository.Input, Props: map[string]interface{}{"name": "last"}},
+	}
+
+	if errs := validateFormResponses("en", formBody, map[string]interface{}{"kind": "skip"}); len(errs) != 0 {
+		t.Fatalf("a hidden page must not require its fields, got %v", errs)
+	}
+	if errs := validateFormResponses("en", formBody, map[string]interface{}{"kind": "show-me"}); len(errs) != 1 {
+		t.Fatalf("a shown page must require its fields, got %v", errs)
+	}
+}
+
+// TestLogicFixtures runs the same cases as the web test: the fixture file is
+// the contract between the server evaluator and the browser preview.
+func TestLogicFixtures(t *testing.T) {
+	raw, err := os.ReadFile("../../web/src/components/apps/forms/designer/logicFixtures.json")
+	if err != nil {
+		t.Fatalf("read fixtures: %v", err)
+	}
+	var fixtures struct {
+		Visibility []struct {
+			Name    string                 `json:"name"`
+			Body    repository.FormBody    `json:"body"`
+			Answers map[string]interface{} `json:"answers"`
+			Field   string                 `json:"field"`
+			Expect  bool                   `json:"expect"`
+		} `json:"visibility"`
+		Required []struct {
+			Name    string                 `json:"name"`
+			Body    repository.FormBody    `json:"body"`
+			Answers map[string]interface{} `json:"answers"`
+			Field   string                 `json:"field"`
+			Expect  bool                   `json:"expect"`
+		} `json:"required"`
+		Pages []struct {
+			Name    string                 `json:"name"`
+			Body    repository.FormBody    `json:"body"`
+			Answers map[string]interface{} `json:"answers"`
+			From    int                    `json:"from"`
+			Expect  int                    `json:"expect"`
+		} `json:"pages"`
+	}
+	if err := json.Unmarshal(raw, &fixtures); err != nil {
+		t.Fatalf("parse fixtures: %v", err)
+	}
+
+	elementByName := func(body repository.FormBody, name string) repository.FormElementType {
+		elements := map[string]repository.FormElementType{}
+		collectFormElements(body, elements)
+		return elements[name]
+	}
+
+	for _, testCase := range fixtures.Visibility {
+		t.Run("visible: "+testCase.Name, func(t *testing.T) {
+			if got := elementIsVisible(elementByName(testCase.Body, testCase.Field), testCase.Answers); got != testCase.Expect {
+				t.Fatalf("elementIsVisible() = %v, want %v", got, testCase.Expect)
+			}
+		})
+	}
+
+	for _, testCase := range fixtures.Required {
+		t.Run("required: "+testCase.Name, func(t *testing.T) {
+			if got := elementIsRequired(elementByName(testCase.Body, testCase.Field), testCase.Answers); got != testCase.Expect {
+				t.Fatalf("elementIsRequired() = %v, want %v", got, testCase.Expect)
+			}
+		})
+	}
+
+	for _, testCase := range fixtures.Pages {
+		t.Run("page: "+testCase.Name, func(t *testing.T) {
+			if got := nextPageIndex(formPages(testCase.Body), testCase.From, testCase.Answers); got != testCase.Expect {
+				t.Fatalf("nextPageIndex() = %v, want %v", got, testCase.Expect)
+			}
+		})
 	}
 }

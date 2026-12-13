@@ -49,9 +49,14 @@ cd bizMate
 3. Configuration
 
 ```bash
-# Copy the sample env file and generate a session secret for JWT signing
+# Copy the sample env file and generate the two secrets
 cp .env.sample .env.local
-# then set SESSION_SECRET in .env.local, e.g. output of: openssl rand -base64 32
+# then set SESSION_SECRET and TWO_FACTOR_ENCRYPTION_KEY in .env.local, each e.g.:
+#   openssl rand -base64 32
+# TWO_FACTOR_ENCRYPTION_KEY is required in every environment: it encrypts 2FA
+# secrets and signs 2FA challenges, trusted devices and passkey ceremonies.
+# Keep it separate from SESSION_SECRET so rotating the session key cannot lock
+# 2FA users out.
 # and set MAILER_EMAIL to a verified SES sender: signup verification and
 # password recovery emails need it, and registration is refused without it
 ```
@@ -130,6 +135,18 @@ docker compose exec -T mongodb mongodump -u genos -p genos --authenticationDatab
 ```
 
 Restore with `psql -U genos <databasename> < backup.sql` / `mongorestore --archive < backup.mongo.archive`.
+
+#### Two-factor authentication recovery
+
+When a user loses their authenticator app, they can still get in, in this order:
+
+1. **Recovery code** at the login challenge. Codes are one-time and the remaining count is shown on the account page. After signing in, regenerate them there (it asks for the password or another factor) and download the new set.
+2. **Email one-time code**, requested from the login challenge ("Email me a code instead"). It needs `MAILER_EMAIL` configured, expires in 10 minutes and works once.
+3. **A registered passkey** ("Use a passkey instead" / "Sign in with a passkey"), when passkeys are enabled.
+
+If all factors are lost, an administrator must disable 2FA for that user directly in the database (`update users set two_factor_enabled = false, two_factor_secret = null where email = '...'`) after verifying the person's identity out of band, then the user can log in and re-enable it. The same statement is the recovery path if `TWO_FACTOR_ENCRYPTION_KEY` is ever lost: secrets become unreadable, so every 2FA user needs to re-enroll.
+
+Rotating `SESSION_SECRET` is safe: 2FA secrets and pending challenges use `TWO_FACTOR_ENCRYPTION_KEY`. Rotating `TWO_FACTOR_ENCRYPTION_KEY` invalidates every 2FA secret, trusted device and pending passkey ceremony, so plan it as a forced re-enrollment.
 
 #### Contributions
 

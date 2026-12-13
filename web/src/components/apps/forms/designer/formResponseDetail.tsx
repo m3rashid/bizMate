@@ -22,6 +22,7 @@ import { SingleSelectInput } from '@/components/lib/singleSelectInput';
 import { PillButton, PillGroup } from '@/components/lib/tabs';
 import { TextAreaInput } from '@/components/lib/textAreaInput';
 import { FormElementType } from '@/components/apps/forms/renderer/types';
+import { flattenFormBody, isElementVisible } from '@/components/apps/forms/designer/logic';
 import { usePermission } from '@/hooks/permission';
 import { PERMISSION_CREATE, PERMISSION_DELETE, PERMISSION_EXPORT, PERMISSION_UPDATE } from '@/utils/constants';
 import { Form } from '@/utils/types';
@@ -113,6 +114,17 @@ export function FormResponseDetail(props: FormResponseDetailProps) {
 	const dateFields = useMemo(() => dateFieldNames(props.form.form_body), [props.form.form_body]);
 	const fileFields = useMemo(() => fileFieldNames(props.form.form_body), [props.form.form_body]);
 	const response = data?.data;
+	const answers = useMemo(() => parseResponseAnswers(response?.response) ?? {}, [response?.response]);
+	// answers to fields hidden by the submitted answers are kept: mark them so
+	// reviewers can tell them apart from what the respondent was asked
+	const hiddenFields = useMemo(() => {
+		const hidden = new Set<string>();
+		for (const element of flattenFormBody(props.form.form_body)) {
+			const name = element.props?.name as string | undefined;
+			if (name && !isElementVisible(element, answers)) hidden.add(name);
+		}
+		return hidden;
+	}, [props.form.form_body, answers]);
 	const status = response?.status || 'new';
 	const canUpdate = hasPermission('form_responses', PERMISSION_UPDATE);
 	const canDelete = hasPermission('form_responses', PERMISSION_DELETE);
@@ -212,9 +224,18 @@ export function FormResponseDetail(props: FormResponseDetailProps) {
 								{Object.entries(formFields).map(([name, [label, , isRichTextField]]) => {
 									const value = (response.response as Record<string, unknown>)?.[name];
 									const canSchedule = dateFields.has(name) && typeof value === 'string' && !Number.isNaN(new Date(value).getTime());
+									const hiddenButAnswered = hiddenFields.has(name) && value !== undefined && value !== '';
 									return (
-										<div key={name} className='rounded-md border border-borderColor p-3'>
-											<p className='text-xs font-semibold text-disabled'>{label}</p>
+										<div
+											key={name}
+											className={`rounded-md border p-3 ${hiddenButAnswered ? 'border-dashed border-borderColor bg-gray-50' : 'border-borderColor'}`}
+										>
+											<p className='text-xs font-semibold text-disabled'>
+												{label}
+												{hiddenButAnswered ? (
+													<span className='ml-2 rounded bg-gray-200 px-1.5 py-0.5 text-[10px] uppercase'>{t('Hidden by logic')}</span>
+												) : null}
+											</p>
 											{isRichTextField && typeof value === 'string' ? (
 												<ShowRichText data={value} className='my-0 border-0 p-0 shadow-none' />
 											) : (
@@ -234,8 +255,6 @@ export function FormResponseDetail(props: FormResponseDetailProps) {
 												<a
 													className='mt-2 inline-block text-sm font-medium text-primary hover:underline'
 													href={`${baseUrl}/${props.workspaceId}/forms/file/${value}`}
-													target='_blank'
-													rel='noreferrer'
 												>
 													{t('Download file')}
 												</a>

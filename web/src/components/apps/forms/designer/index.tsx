@@ -2,10 +2,12 @@
 
 import { useGetSingleFormById } from '@/api/forms/client';
 import { FormDesignerCore } from '@/components/apps/forms/designer/designerCore';
+import { LogicPreview } from '@/components/apps/forms/designer/logicPreview';
 import { FormWidgetItem } from '@/components/apps/forms/designer/formWidgetItem';
 import { RightSidebar } from '@/components/apps/forms/designer/rightSidebar';
 import { FormDesignerTopBar } from '@/components/apps/forms/designer/topBar';
 import { supportedWidgets } from '@/components/apps/forms/renderer/constants';
+import { WidgetGroup } from '@/components/apps/forms/renderer/types';
 import { PageLoader } from '@/components/lib/loaders';
 import { UnAuthorizedPage } from '@/components/lib/notFound';
 import { FormDesignerProvider, useFormDesigner } from '@/hooks/formDesigner';
@@ -14,10 +16,17 @@ import { PERMISSION_UPDATE } from '@/utils/constants';
 import { Form } from '@/utils/types';
 import { closestCorners, DndContext, KeyboardSensor, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
 import { sortableKeyboardCoordinates } from '@dnd-kit/sortable';
+import ArrowLeftIcon from '@heroicons/react/24/outline/ArrowLeftIcon';
 import FaceFrownIcon from '@heroicons/react/24/outline/FaceFrownIcon';
+import Link from 'next/link';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { toast } from 'sonner';
+
+const widgetGroups: { id: WidgetGroup; label: string }[] = [
+	{ id: 'inputs', label: 'Inputs' },
+	{ id: 'content', label: 'Content' },
+	{ id: 'layout', label: 'Layout' },
+];
 
 export type FormDesignerComponentProps = {
 	formId: string;
@@ -52,35 +61,12 @@ export function FormDesignerComponent(props: FormDesignerComponentProps) {
 
 export function FormDesignerComponentInner(form: Form) {
 	const { t } = useTranslation();
-	const { handleDragEnd, __setInitialFormBody, formBody, setFormDesigner } = useFormDesigner();
-	const draftKey = `bizmate-form-designer-${form.id}`;
+	const { handleDragEnd, __setInitialFormBody } = useFormDesigner();
 
 	useEffect(() => {
 		__setInitialFormBody(form.form_body, form.cancel_text, form.submit_text);
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, []);
-
-	// restore an autosaved draft after the server body is in place
-	useEffect(() => {
-		const saved = window.localStorage.getItem(draftKey);
-		if (!saved) return;
-		try {
-			const parsed = JSON.parse(saved);
-			if (Array.isArray(parsed) && parsed.length > 0 && JSON.stringify(parsed) !== JSON.stringify(form.form_body)) {
-				setFormDesigner((prev) => ({ ...prev, formBody: parsed }));
-				toast.info(t('Restored the unsaved draft'));
-			}
-		} catch {
-			window.localStorage.removeItem(draftKey);
-		}
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, []);
-
-	// keep the draft fresh so a closed tab does not lose edits
-	useEffect(() => {
-		const timer = setTimeout(() => window.localStorage.setItem(draftKey, JSON.stringify(formBody)), 500);
-		return () => clearTimeout(timer);
-	}, [draftKey, formBody]);
 
 	const sensors = useSensors(
 		// a plain click must select, not start a drag: only move after 8px
@@ -93,17 +79,32 @@ export function FormDesignerComponentInner(form: Form) {
 	return (
 		<DndContext sensors={sensors} collisionDetection={closestCorners} onDragEnd={handleDragEnd}>
 			<div className='flex h-full flex-col overflow-auto lg:flex-row lg:overflow-hidden'>
-				<div className='w-full shrink-0 overflow-y-auto bg-gray-100 p-3 drop-shadow-sm lg:min-w-80 lg:max-w-96'>
-					<div className='grid grid-cols-2 gap-3'>
-						{supportedWidgets.map((widgetConfig) => (
-							<FormWidgetItem key={widgetConfig.name} {...widgetConfig} />
-						))}
-					</div>
+				<div className='w-full shrink-0 overflow-y-auto bg-gray-100 p-2.5 drop-shadow-sm lg:min-w-64 lg:max-w-72'>
+					<Link
+						href={`/app/${form.workspace_id}/forms`}
+						className='mb-2 inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-sm font-medium text-gray-600 hover:bg-white hover:text-primary'
+					>
+						<ArrowLeftIcon className='h-4 w-4' />
+						{t('Back to Forms')}
+					</Link>
+					{widgetGroups.map((group) => (
+						<details key={group.id} open={group.id === 'inputs'} className='mb-2 rounded-md bg-white/70 px-2 py-1'>
+							<summary className='cursor-pointer select-none py-1 text-sm font-semibold text-gray-700'>{t(group.label)}</summary>
+							<div className='mt-1 grid grid-cols-2 gap-2'>
+								{supportedWidgets
+									.filter((widgetConfig) => widgetConfig.group === group.id)
+									.map((widgetConfig) => (
+										<FormWidgetItem key={widgetConfig.name} {...widgetConfig} />
+									))}
+							</div>
+						</details>
+					))}
 				</div>
 
-				<div className='flex min-w-0 flex-1 flex-col items-center overflow-hidden bg-white p-4 pb-10 hover:overflow-auto'>
+				<div className='flex min-w-0 flex-1 flex-col items-center overflow-hidden bg-white p-3 pb-8 hover:overflow-auto'>
 					<FormDesignerTopBar workspaceId={form.workspace_id} formId={form.id} />
 					<FormDesignerCore />
+					<LogicPreview />
 				</div>
 
 				<RightSidebar />

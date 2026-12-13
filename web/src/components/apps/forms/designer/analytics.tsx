@@ -32,7 +32,7 @@ export function FormAnalyticsGraphs(props: { analysis: Analysis[]; summary?: For
 					return (
 						<div
 							key={dataPoint.name}
-							className='min-h-64 w-full select-none rounded-md border-2 border-white bg-white p-2 shadow-lg hover:border-primary sm:max-w-xs md:max-w-md'
+							className='min-h-64 w-full select-none rounded-md border-2 border-white bg-white p-2 shadow-sm hover:border-primary sm:max-w-xs md:max-w-md'
 						>
 							<AnalyticsCard position='card' analytics={dataPoint} maximize={(chartType) => setDetailAnalytic({ chartType, analysis: dataPoint })} />
 						</div>

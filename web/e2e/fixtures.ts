@@ -8,6 +8,7 @@ import {
 	type Page,
 	type TestInfo,
 } from '@playwright/test';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -54,6 +55,14 @@ export type Session = string | StorageState;
 
 export function loadFixtures(): FixturesData {
 	return JSON.parse(fs.readFileSync(FIXTURES_PATH, 'utf8')) as FixturesData;
+}
+
+// Runs one statement against the stack's Postgres (psql ships in the e2e
+// image). Used to backdate rows a test cannot age through the clock.
+export function runSql(sql: string) {
+	const uri = process.env.POSTGRES_URI;
+	if (!uri) throw new Error('POSTGRES_URI is not set');
+	execFileSync('psql', [uri, '-v', 'ON_ERROR_STOP=1', '-c', sql], { stdio: 'pipe' });
 }
 
 // Role keys come from the seeder's users map: owner, admin, member, viewer, invitee, ...

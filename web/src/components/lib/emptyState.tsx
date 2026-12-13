@@ -11,9 +11,9 @@ export type EmptyStateProps = {
 // one layout for every "nothing here" state, with per-entity copy and an optional CTA
 export function EmptyState(props: EmptyStateProps) {
 	return (
-		<div className={cn('flex h-72 flex-col items-center justify-center gap-4 rounded-md border-2 border-gray-200', props.className)}>
+		<div className={cn('flex h-60 w-full flex-col items-center justify-center gap-4 rounded-md border-2 border-gray-200', props.className)}>
 			<div className='text-center'>
-				<h3 className='text-lg font-semibold text-gray-800'>{props.title}</h3>
+				<h3 className='text-base font-semibold text-gray-800'>{props.title}</h3>
 				{props.description ? <p className='text-sm text-gray-500'>{props.description}</p> : null}
 			</div>
 			{props.action}

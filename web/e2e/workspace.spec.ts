@@ -1,4 +1,7 @@
+import { registerUser } from './accounts';
 import { authFile, expect, test, uniqueSuffix } from './fixtures';
+import { createForm } from './formFactory';
+import { tokenFromMailbox } from './mailbox';
 
 test.describe('workspace chooser', () => {
 	test.use({ storageState: authFile('owner') });
@@ -174,6 +177,57 @@ test.describe('workspace home hydration', () => {
 		await expect(page.getByRole('heading', { name: 'Apps and Services' })).toBeVisible();
 
 		expect(errors.filter((error) => /hydrat|Minified React error #(418|423|425)/i.test(error))).toEqual([]);
+	});
+});
+
+test.describe('workspace lifecycle', () => {
+	test.use({ storageState: authFile('owner') });
+
+	test('@core deleting a workspace closes its forms', async ({ page, fixtures, apiAs }, testInfo) => {
+		const owner = await apiAs('owner');
+		const name = `E2E Closed Forms ${uniqueSuffix(testInfo)}`;
+		const created = await owner.post('/api/auth/workspaces/create', { data: { name, color: '#123456', description: '' } });
+		expect(created.ok()).toBeTruthy();
+		const workspaceId = (await created.json()).data.id as string;
+
+		const formId = await createForm(owner, workspaceId, { title: 'E2E closing form' });
+		await page.goto(`/app/${workspaceId}/forms/${formId}`);
+		await expect(page.getByLabel('Full name')).toBeVisible();
+
+		expect((await owner.post(`/api/auth/${workspaceId}/workspace/delete`, { data: { password: fixtures.password } })).ok()).toBeTruthy();
+
+		// the anonymous link must stop serving the form
+		await page.goto(`/app/${workspaceId}/forms/${formId}`);
+		await expect(page.getByLabel('Full name')).toHaveCount(0);
+		expect((await owner.get(`/api/${workspaceId}/forms/one/${formId}`)).status()).not.toBe(200);
+	});
+
+	test('@core transferring ownership keeps every member', async ({ fixtures, apiAs, baseURL }, testInfo) => {
+		const suffix = uniqueSuffix(testInfo);
+		const owner = await apiAs('owner');
+		const created = await owner.post('/api/auth/workspaces/create', { data: { name: `E2E Transfer ${suffix}`, color: '#123456', description: '' } });
+		expect(created.ok()).toBeTruthy();
+		const workspaceId = (await created.json()).data.id as string;
+
+		const email = `e2e-tr-${suffix}@bizmate.test`;
+		expect((await owner.post(`/api/auth/${workspaceId}/invites/send`, { data: { email } })).ok()).toBeTruthy();
+		const token = await tokenFromMailbox(email, /inviteToken=([^"&\s]+)/);
+		const invitee = await registerUser(baseURL, { name: `E2E Transfer Invitee ${suffix}`, email, password: fixtures.password });
+		const inviteeApi = await apiAs(invitee.state);
+
+		const invites = await (await inviteeApi.get('/api/auth/invites/all')).json();
+		const inviteId = (invites.data as Array<{ invite_id: string }>)[0].invite_id;
+		expect((await inviteeApi.post('/api/auth/invites/respond', { data: { inviteId, token, accepted: true } })).ok()).toBeTruthy();
+
+		expect((await owner.post(`/api/auth/${workspaceId}/workspace/transfer-ownership`, { data: { userId: invitee.id } })).ok()).toBeTruthy();
+
+		// the old owner stays a member: only the owner changes
+		const users = await (await inviteeApi.get(`/api/auth/${workspaceId}/users/all?page=1&limit=15`)).json();
+		const emails = (users.data.docs as Array<{ email: string }>).map((user) => user.email);
+		expect(emails).toEqual(expect.arrayContaining([fixtures.users.owner.email, email]));
+
+		// cleanup as the new owner
+		await inviteeApi.post(`/api/auth/${workspaceId}/workspace/delete`, { data: { password: fixtures.password } });
 	});
 });
 

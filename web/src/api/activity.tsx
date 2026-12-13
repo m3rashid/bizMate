@@ -9,6 +9,7 @@ export type ActivityFilters = {
 	userEmail?: string;
 	objectType?: string;
 	logLevel?: string;
+	code?: string;
 	from?: string;
 	to?: string;
 };

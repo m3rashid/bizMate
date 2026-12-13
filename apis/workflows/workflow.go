@@ -32,7 +32,8 @@ type saveWorkflowReqBody struct {
 	TriggerType   string                           `json:"trigger_type" validate:"required"`
 	TriggerConfig repository.WorkflowTriggerConfig `json:"trigger_config"`
 	Conditions    repository.WorkflowConditionSet  `json:"conditions"`
-	Actions       repository.WorkflowActionList    `json:"actions" validate:"required"`
+	Actions       repository.WorkflowActionList    `json:"actions"`
+	Graph         repository.WorkflowGraph         `json:"graph"`
 }
 
 type testWorkflowReqBody struct {
@@ -40,6 +41,7 @@ type testWorkflowReqBody struct {
 	TriggerConfig  repository.WorkflowTriggerConfig `json:"trigger_config"`
 	Conditions     repository.WorkflowConditionSet  `json:"conditions"`
 	Actions        repository.WorkflowActionList    `json:"actions"`
+	Graph          repository.WorkflowGraph         `json:"graph"`
 	TriggerPayload repository.WorkflowTriggerConfig `json:"trigger_payload"`
 }
 
@@ -64,6 +66,12 @@ func (req *saveWorkflowReqBody) normalize() {
 func (req saveWorkflowReqBody) validate() error {
 	if req.Name == "" {
 		return errors.New("name is required")
+	}
+	if !req.Graph.IsEmpty() {
+		if len(req.Actions) > 0 {
+			return errors.New("a workflow uses actions or a graph, not both")
+		}
+		return workflow.ValidateGraphWorkflow(req.TriggerType, req.TriggerConfig, req.Conditions, req.Graph)
 	}
 	return workflow.ValidateWorkflow(req.TriggerType, req.TriggerConfig, req.Conditions, req.Actions)
 }
@@ -128,7 +136,7 @@ func getWorkflowMeta(ctx *fiber.Ctx) error {
 	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(fiber.Map{
 		"triggers":  workflow.TriggerTypes,
 		"actions":   workflow.ActionTypes,
-		"operators": workflow.ConditionOperators,
+		"operators": repository.ConditionOperators,
 	}, i18n.ToLocalString(ctx, "Workflow meta fetched successfully")))
 }
 
@@ -185,6 +193,7 @@ func createWorkflow(ctx *fiber.Ctx) error {
 		TriggerConfig: reqBody.TriggerConfig,
 		Conditions:    reqBody.Conditions,
 		Actions:       reqBody.Actions,
+		Graph:         reqBody.Graph,
 		CreatedByID:   userId,
 	})
 	if err != nil {
@@ -236,6 +245,7 @@ func updateWorkflow(ctx *fiber.Ctx) error {
 		TriggerConfig: reqBody.TriggerConfig,
 		Conditions:    reqBody.Conditions,
 		Actions:       reqBody.Actions,
+		Graph:         reqBody.Graph,
 		UpdatedByID:   pgtype.UUID{Bytes: userId, Valid: true},
 	}); err != nil {
 		go utils.LogError(update_workflow, userEmail, workspaceId, repository.WorkflowObjectType, repository.LogData{"error": err.Error()})
@@ -312,7 +322,14 @@ func testWorkflow(ctx *fiber.Ctx) error {
 	}
 
 	if err := workflow.ValidateWorkflow(reqBody.TriggerType, reqBody.TriggerConfig, reqBody.Conditions, reqBody.Actions); err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+		if reqBody.Graph.IsEmpty() {
+			return fiber.NewError(fiber.StatusBadRequest, err.Error())
+		}
+	}
+	if !reqBody.Graph.IsEmpty() {
+		if err := workflow.ValidateGraphWorkflow(reqBody.TriggerType, reqBody.TriggerConfig, reqBody.Conditions, reqBody.Graph); err != nil {
+			return fiber.NewError(fiber.StatusBadRequest, err.Error())
+		}
 	}
 
 	wf := repository.Workflow{
@@ -320,6 +337,7 @@ func testWorkflow(ctx *fiber.Ctx) error {
 		TriggerConfig: reqBody.TriggerConfig,
 		Conditions:    reqBody.Conditions,
 		Actions:       reqBody.Actions,
+		Graph:         reqBody.Graph,
 	}
 	result := workflow.TestWorkflow(wf, reqBody.TriggerPayload)
 	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(result, i18n.ToLocalString(ctx, "Test run finished")))

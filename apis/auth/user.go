@@ -159,7 +159,7 @@ func credentialsLogin(ctx *fiber.Ctx) error {
 		)
 	}
 
-	if user.TwoFactorEnabled {
+	if user.TwoFactorEnabled && !isTrustedDevice(ctx, user) {
 		challenge, err := generateTwoFactorChallenge(user)
 		if err != nil {
 			return fiber.NewError(fiber.StatusInternalServerError)

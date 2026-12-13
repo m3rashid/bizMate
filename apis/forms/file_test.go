@@ -4,6 +4,7 @@ import (
 	"bizMate/repository"
 	"testing"
 
+	"github.com/google/uuid"
 	"go.mongodb.org/mongo-driver/bson/primitive"
 )
 
@@ -22,22 +23,36 @@ func TestSafeFileNameStripsHeaderBytes(t *testing.T) {
 	}
 }
 
-func TestResponseFileIdsOnlyReadsFileFields(t *testing.T) {
+func TestResponseAssetIdsOnlyReadsFileFields(t *testing.T) {
 	formBody := repository.FormBody{
 		{Name: repository.FileUploadInput, Props: map[string]interface{}{"name": "resume"}},
 		{Name: repository.Input, Props: map[string]interface{}{"name": "note"}},
 	}
-	fileId := primitive.NewObjectID()
-	ids := responseFileIds(formBody, map[string]interface{}{
-		"resume": fileId.Hex(),
-		"note":   "65f000000000000000000000", // a text answer that looks like an id is ignored
+	assetId := uuid.Must(uuid.NewV7())
+	ids := responseAssetIds(formBody, map[string]interface{}{
+		"resume": assetId.String(),
+		"note":   uuid.Must(uuid.NewV7()).String(), // a text answer that looks like an id is ignored
 	})
-	if len(ids) != 1 || ids[0] != fileId {
-		t.Fatalf("file ids = %v, want [%s]", ids, fileId.Hex())
+	if len(ids) != 1 || ids[0] != assetId {
+		t.Fatalf("asset ids = %v, want [%s]", ids, assetId)
 	}
 
-	if ids := responseFileIds(formBody, map[string]interface{}{"resume": "not-an-id"}); len(ids) != 0 {
-		t.Fatalf("malformed file id must be ignored, got %v", ids)
+	if ids := responseAssetIds(formBody, map[string]interface{}{"resume": "not-an-id"}); len(ids) != 0 {
+		t.Fatalf("malformed asset id must be ignored, got %v", ids)
+	}
+}
+
+func TestResponseFileIdsReadsLegacyMongoIds(t *testing.T) {
+	formBody := repository.FormBody{
+		{Name: repository.FileUploadInput, Props: map[string]interface{}{"name": "resume"}},
+	}
+	fileId := primitive.NewObjectID()
+	if ids := responseFileIds(formBody, map[string]interface{}{"resume": fileId.Hex()}); len(ids) != 1 || ids[0] != fileId {
+		t.Fatalf("legacy file ids = %v, want [%s]", ids, fileId.Hex())
+	}
+	// a new asset id is not a legacy id
+	if ids := responseFileIds(formBody, map[string]interface{}{"resume": uuid.Must(uuid.NewV7()).String()}); len(ids) != 0 {
+		t.Fatalf("asset id must not parse as a legacy file id, got %v", ids)
 	}
 }
 

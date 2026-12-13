@@ -158,6 +158,8 @@ test.describe('tasks', () => {
 			await expect(page.getByRole('heading', { name: alpha })).toBeVisible();
 			await page.getByPlaceholder('Search tasks').fill('');
 
+			// filters live behind the Filters pill now
+			await page.getByRole('button', { name: 'Filters' }).click();
 			await page.getByRole('button', { name: 'Status: All' }).click();
 			await page.getByRole('option', { name: 'Done', exact: true }).click();
 			await expect(page.getByRole('heading', { name: beta })).toBeVisible();
@@ -214,14 +216,19 @@ test.describe('tasks', () => {
 			await page.getByRole('button', { name: 'Board', exact: true }).click();
 
 			// columns are chip + count, not headings
-			for (const column of ['To do', 'In progress', 'Done', 'Canceled']) {
-				await expect(page.getByText(column, { exact: true })).toBeVisible();
+			for (const [column, status] of [
+				['To do', 'todo'],
+				['In progress', 'in_progress'],
+				['Done', 'done'],
+				['Canceled', 'canceled'],
+			] as const) {
+				await expect(page.getByTestId(`board-column-${status}`).getByText(column, { exact: true }).first()).toBeVisible();
 			}
 			const card = page.locator('[aria-roledescription="draggable"]').filter({ hasText: title });
 			await expect(card).toBeVisible();
 
 			// dnd-kit uses a pointer sensor: a real mouse drag with an activation move
-			const doneColumn = page.getByText('Done', { exact: true }).locator('../..');
+			const doneColumn = page.getByTestId('board-column-done');
 			await expect(async () => {
 				const before = await (await owner.get(`/api/${workspaceId}/tasks/one/${id}`)).json();
 				if (before.data.status === 'done') return;
@@ -256,12 +263,12 @@ test.describe('tasks', () => {
 
 			const card = page.locator('[aria-roledescription="draggable"]').filter({ hasText: title });
 			await expect(card).toBeVisible();
-			const doneColumn = page.getByText('Done', { exact: true }).locator('../..');
+			const doneColumn = page.getByTestId('board-column-done');
 
 			// dnd-kit keyboard sensor: Space picks up, arrows move, Space drops
 			await card.focus();
 			await page.keyboard.press('Space');
-			await expect(card).toHaveClass(/opacity-60/);
+			await expect(card).toHaveClass(/opacity-40/);
 
 			// walk towards the Done column's center on the 25px arrow grid; the
 			// column rings while it is the drop target, so stop as soon as it does
@@ -269,7 +276,7 @@ test.describe('tasks', () => {
 			const doneBox = (await doneColumn.boundingBox())!;
 			const dx = doneBox.x + doneBox.width / 2 - (cardBox.x + cardBox.width / 2);
 			const dy = doneBox.y + doneBox.height / 2 - (cardBox.y + cardBox.height / 2);
-			const isOverDone = () => doneColumn.evaluate((element) => element.className.includes('ring-primary'));
+			const isOverDone = () => doneColumn.evaluate((element) => element.className.includes('border-primary'));
 			const pressUntilDone = async (key: string, times: number) => {
 				for (let step = 0; step < times; step++) {
 					if (await isOverDone()) return true;

@@ -1,14 +1,18 @@
-import { useCreateFormMutation, useUpdateFormMutation } from '@/api/forms/client';
+import { useCreateFormMutation, useGetSingleFormById, useUpdateFormMutation } from '@/api/forms/client';
+import { useGetWorkspaceMembersQuery, workspaceMemberOptions } from '@/api/workspaces/client';
 import { getDefaultFormBody } from '@/components/apps/forms/defaultFormBody';
+import { LogicConditionSet } from '@/components/apps/forms/designer/logic';
+import { ConditionSetEditor, emptyConditionSet, LogicSelect, logicFields } from '@/components/apps/forms/designer/logicEditor';
 import { FormElementType as FormElementInstance, SupportedWidgetName } from '@/components/apps/forms/renderer/types';
 import { Button } from '@/components/lib/button';
 import { Modal } from '@/components/lib/modal';
 import { ModalFooter } from '@/components/lib/modalFooter';
 import { snakeCaseToSentenceCase } from '@/utils/helpers';
-import { Form, StringBoolean } from '@/utils/types';
+import { Form, FormNotificationRule, StringBoolean, WorkflowConditionSet } from '@/utils/types';
+import TrashIcon from '@heroicons/react/24/outline/TrashIcon';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
-import { FormEvent, useMemo } from 'react';
+import { FormEvent, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 
@@ -60,6 +64,23 @@ function AddEditForm(props: AddEditFormProps) {
 	});
 
 	const { mutate: updateForm } = useUpdateFormMutation(props.workspaceId, { onSuccess: props.onClose });
+
+	// the list row omits the body and the routing rules: load the full form
+	const { data: fullFormRes } = useGetSingleFormById(props.workspaceId, props.form?.id ?? '', !!props.form);
+	const fullForm = fullFormRes?.data ?? props.form;
+
+	// rules are local edits keyed to the form: a refetch must not overwrite them
+	const [rulesState, setRulesState] = useState<{ formId?: string; rules: FormNotificationRule[] }>({ rules: [] });
+	if (fullForm && rulesState.formId !== fullForm.id) {
+		setRulesState({ formId: fullForm.id, rules: fullForm.notification_rules ?? [] });
+	}
+	const notificationRules = rulesState.rules;
+	const setNotificationRules = (updater: (previous: FormNotificationRule[]) => FormNotificationRule[]) =>
+		setRulesState((previous) => ({ ...previous, rules: updater(previous.rules) }));
+
+	const { data: workspaceMembers } = useGetWorkspaceMembersQuery(props.workspaceId);
+	const memberOptions = workspaceMemberOptions(workspaceMembers?.data ?? []);
+	const conditionFields = fullForm?.form_body ? logicFields(fullForm.form_body) : [];
 
 	const formBody = useMemo(() => {
 		const _formBody: EditFormBody = [
@@ -144,6 +165,7 @@ function AddEditForm(props: AddEditFormProps) {
 			allow_anonymous_responses: handleStringBoolean(formData.allow_anonymous_responses),
 			allow_multiple_responses: handleStringBoolean(formData.allow_multiple_responses),
 			active: handleStringBoolean(formData.active),
+			...(props.form && rulesState.formId === props.form.id ? { notification_rules: notificationRules } : {}),
 		};
 		if (!props.form) createForm(form);
 		else updateForm(form);
@@ -152,7 +174,60 @@ function AddEditForm(props: AddEditFormProps) {
 	return (
 		<Modal open={props.open} setOpen={props.onClose} title={props.form ? t('Edit Form ({{title}})', { title: props.form.title }) : t('New form')}>
 			<form className='h-full' onSubmit={handleAddEditForm}>
-				<FormRenderer formBody={formBody} className='flex h-full max-h-96 flex-grow flex-col gap-4 overflow-y-auto p-4' />
+				<div className='flex max-h-96 flex-col overflow-y-auto'>
+					<FormRenderer formBody={formBody} className='flex flex-grow flex-col gap-4 p-4' />
+					{props.form ? (
+						<div className='flex flex-col gap-3 border-t border-borderColor px-4 py-3'>
+							<div className='flex items-start justify-between gap-2'>
+								<div>
+									<p className='text-sm font-semibold'>{t('Route response notifications')}</p>
+									<p className='text-xs text-gray-500'>{t('The owner is always notified. Each matching rule also notifies its member.')}</p>
+								</div>
+								<Button
+									type='button'
+									size='small'
+									variant='simple'
+									onClick={() => setNotificationRules((previous) => [...previous, { condition: emptyConditionSet() as unknown as WorkflowConditionSet, user_ids: [] }])}
+								>
+									{t('Add rule')}
+								</Button>
+							</div>
+							{notificationRules.map((rule, index) => (
+								<div key={index} className='flex flex-col gap-2 rounded-md border border-borderColor p-2'>
+									<div className='flex items-center justify-between'>
+										<span className='text-xs font-medium'>{t('Rule {{index}}', { index: index + 1 })}</span>
+										<Button
+											type='button'
+											size='small'
+											variant='simple'
+											aria-label={t('Remove rule')}
+											onClick={() => setNotificationRules((previous) => previous.filter((_, i) => i !== index))}
+											LeftIcon={<TrashIcon className='h-4 w-4' />}
+										/>
+									</div>
+									<ConditionSetEditor
+										value={rule.condition as unknown as LogicConditionSet}
+										onChange={(condition) =>
+											setNotificationRules((previous) =>
+												previous.map((item, i) => (i === index ? { ...item, condition: condition as unknown as WorkflowConditionSet } : item))
+											)
+										}
+										fields={conditionFields}
+									/>
+									<LogicSelect
+										name={`notify-${index}`}
+										label={t('Notify member')}
+										value={rule.user_ids[0] ?? ''}
+										options={[{ value: '', label: t('Nobody') }, ...memberOptions]}
+										onChange={(value) =>
+											setNotificationRules((previous) => previous.map((item, i) => (i === index ? { ...item, user_ids: value ? [value] : [] } : item)))
+										}
+									/>
+								</div>
+							))}
+						</div>
+					) : null}
+				</div>
 
 				<ModalFooter
 					className='flex-grow-0 border-t border-borderColor px-3 py-2'

@@ -15,7 +15,7 @@ import { useTranslation } from 'react-i18next';
 function RoleCard({ workspaceId, ...role }: Role & { workspaceId: string; onEdit: () => void }) {
 	const { t } = useTranslation();
 	return (
-		<div className='relative h-min select-none rounded-lg p-2.5 shadow-lg ring-2 ring-gray-100 hover:ring-primary'>
+		<div className='relative h-min select-none rounded-lg p-2.5 shadow-sm ring-1 ring-gray-100 hover:ring-primary'>
 			<CardActions actions={[{ label: t('Edit role'), icon: <PencilSquareIcon className='h-8 w-8 p-1.5' />, onClick: role.onEdit }]} />
 			<div>
 				<p className='font-semibold text-gray-800'>{role.display_name ?? role.name}</p>

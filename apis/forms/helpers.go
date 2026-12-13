@@ -61,7 +61,21 @@ func formFileFieldNames(formBody repository.FormBody) []string {
 	return names
 }
 
-// responseFileIds returns the uploaded file ids referenced by one response.
+// responseAssetIds returns the asset ids referenced by one response.
+func responseAssetIds(formBody repository.FormBody, response map[string]interface{}) []uuid.UUID {
+	ids := []uuid.UUID{}
+	for _, name := range formFileFieldNames(formBody) {
+		if value, ok := response[name].(string); ok {
+			if id, err := uuid.Parse(value); err == nil {
+				ids = append(ids, id)
+			}
+		}
+	}
+	return ids
+}
+
+// responseFileIds returns the legacy Mongo file ids referenced by one
+// response, from before uploads moved to the assets table.
 func responseFileIds(formBody repository.FormBody, response map[string]interface{}) []primitive.ObjectID {
 	ids := []primitive.ObjectID{}
 	for _, name := range formFileFieldNames(formBody) {
@@ -186,7 +200,8 @@ type FormAnalysisSummary struct {
 
 type UpdateFormReqBody struct {
 	CreateFormReqBody
-	ID uuid.UUID `json:"id" validate:"required"`
+	ID                uuid.UUID                           `json:"id" validate:"required"`
+	NotificationRules repository.FormNotificationRuleList `json:"notification_rules"`
 }
 
 type formResponseReqBody struct {
@@ -196,7 +211,9 @@ type formResponseReqBody struct {
 }
 
 type FormBodyReqBody struct {
-	FormBody repository.FormBody `json:"form_body" validate:"required"`
+	FormBody   repository.FormBody `json:"form_body" validate:"required"`
+	SubmitText *string             `json:"submit_text" validate:"omitempty,max=50"`
+	CancelText *string             `json:"cancel_text" validate:"omitempty,max=50"`
 }
 
 type AnalysisFieldType = string
@@ -220,4 +237,8 @@ type Field struct {
 type Analysis struct {
 	Field
 	Counts map[string]int `json:"counts"`
+	// Shown and Answered count the responses where the field's logic
+	// displayed it, and where it was actually answered.
+	Shown    int `json:"shown"`
+	Answered int `json:"answered"`
 }

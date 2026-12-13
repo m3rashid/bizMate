@@ -1,13 +1,12 @@
 import FormRenderer from '@/components/apps/forms/renderer';
 import { FormElementType, Props } from '@/components/apps/forms/renderer/types';
-import { flattenFormBody } from '@/components/apps/forms/designer/logic';
+import { elementLogic, lintLogic } from '@/components/apps/forms/designer/logic';
+import { LogicEditor, logicFields, LogicIssues, pruneLogic } from '@/components/apps/forms/designer/logicEditor';
 import { Button } from '@/components/lib/button';
-import { ModalFooter } from '@/components/lib/modalFooter';
 import { useFormDesigner } from '@/hooks/formDesigner';
-import { camelCaseToSentenceCase, generateRandomString } from '@/utils/helpers';
-import { FormEvent, MouseEvent, useMemo, useRef } from 'react';
+import { camelCaseToSentenceCase } from '@/utils/helpers';
+import { useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { toast } from 'sonner';
 
 type PropsToFormBodyProps = { _props: Props; values: Record<string, any>; t: (key: string) => string };
 function propsToFormBody({ _props, values, t }: PropsToFormBodyProps): FormElementType[] {
@@ -16,7 +15,9 @@ function propsToFormBody({ _props, values, t }: PropsToFormBodyProps): FormEleme
 	const props = Object.entries(_props);
 	for (let i = 0; i < props.length; i++) {
 		const [key, [required, description, value]] = props[i];
-		const id = generateRandomString();
+		// the field id is also its React key: it must stay stable while the form
+		// re-renders live on every keystroke, or the inputs remount and lose focus
+		const id = key;
 		if (value === 'string') {
 			formBody.push({
 				id,
@@ -84,85 +85,29 @@ export function RightSidebar() {
 
 	// eslint-disable-next-line react-hooks/exhaustive-deps
 	const formBody = useMemo(() => {
-		const body = propsToFormBody({ ...getSelectedNodeProps(), t });
-		if (!selectedNode) return body;
+		const baseBody = propsToFormBody({ ...getSelectedNodeProps(), t });
+		if (!selectedNode) return baseBody;
 
-		const id = (key: string) => `logic-${key}`;
-		const fieldOptions = [
-			{ label: t('Always'), value: '' },
-			...flattenFormBody(designerFormBody)
-				.filter((element) => element.props?.name && element.id !== selectedNode.id)
-				.map((element) => ({ label: String(element.props.label || element.props.name), value: String(element.props.name) })),
-		];
-
-		if (selectedNode.name === 'pageBreak') {
-			body.push(
-				{
-					id: id('jumpIfField'),
-					name: 'singleSelectInput',
-					props: { name: 'jumpIfField', label: t('Jump to page when field'), options: fieldOptions, default: selectedNode.props.jumpIfField },
-				},
-				{
-					id: id('jumpIfValue'),
-					name: 'input',
-					props: { name: 'jumpIfValue', label: t('Jump to page when value'), defaultValue: selectedNode.props.jumpIfValue },
-				},
-				{
-					id: id('jumpToPage'),
-					name: 'input',
-					props: { name: 'jumpToPage', label: t('Jump to page number'), type: 'number', min: 1, defaultValue: selectedNode.props.jumpToPage },
-				}
-			);
-			return body;
-		}
-
-		body.push(
-			{
-				id: id('showIfField'),
-				name: 'singleSelectInput',
-				props: { name: 'showIfField', label: t('Show only when field'), options: fieldOptions, default: selectedNode.props.showIfField },
-			},
-			{
-				id: id('showIfValue'),
-				name: 'input',
-				props: { name: 'showIfValue', label: t('Show only when value'), defaultValue: selectedNode.props.showIfValue },
-			},
-			{
-				id: id('requiredIfField'),
-				name: 'singleSelectInput',
-				props: { name: 'requiredIfField', label: t('Required when field'), options: fieldOptions, default: selectedNode.props.requiredIfField },
-			},
-			{
-				id: id('requiredIfValue'),
-				name: 'input',
-				props: { name: 'requiredIfValue', label: t('Required when value'), defaultValue: selectedNode.props.requiredIfValue },
-			}
-		);
-
-		if (['singleSelectInput', 'radioInput', 'multiSelectInput'].includes(selectedNode.name)) {
-			body.push({
-				id: id('allowOther'),
+		if (selectedNode.name !== 'pageBreak' && ['singleSelectInput', 'radioInput', 'multiSelectInput'].includes(selectedNode.name)) {
+			const id = 'logic-allowOther';
+			baseBody.push({
+				id,
 				name: 'togglerInput',
 				props: { name: 'allowOther', label: t('Allow "Other" option with free text'), defaultChecked: !!selectedNode.props.allowOther },
 			});
 		}
-		return body;
+		return baseBody;
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [selectedNode, t, designerFormBody]);
 
-	function handleReset(e: MouseEvent<HTMLButtonElement>) {
-		e.stopPropagation();
-		e.preventDefault();
-		formRef.current?.reset();
-		if (selectedNode) updateNode(selectedNode.id, {});
-		else setFormDesigner((prev) => ({ ...prev, previousText: 'Previous', nextText: 'Next' }));
-	}
+	const logicIssues = useMemo(() => lintLogic(designerFormBody), [designerFormBody]);
+	const pageCount = useMemo(() => designerFormBody.filter((element) => element.name === 'pageBreak').length + 1, [designerFormBody]);
 
-	function handleSave(e: FormEvent<HTMLFormElement>) {
-		e.preventDefault();
-		e.stopPropagation();
+	function applyChanges() {
+		const form = formRef.current;
+		if (!form) return;
 
-		const formData = Object.fromEntries(new FormData(e.target as HTMLFormElement).entries()) as any;
+		const formData = Object.fromEntries(new FormData(form).entries()) as any;
 		// native checkboxes submit 'on' and native numbers submit strings: convert
 		// every designer prop back to the type the form body stores
 		const { _props } = getSelectedNodeProps();
@@ -185,37 +130,28 @@ export function RightSidebar() {
 				formData.options = options;
 			}
 
-			// logic props are rendered outside the widget prop schema
-			for (const key of ['showIfField', 'showIfValue', 'requiredIfField', 'requiredIfValue', 'jumpIfField', 'jumpIfValue', 'jumpToPage']) {
-				if (formData[key] === '' || formData[key] === undefined) delete formData[key];
-			}
-			if (formData.jumpToPage !== undefined) formData.jumpToPage = Number(formData.jumpToPage);
+			// logic is edited by its own editor, not through FormData: keep it
+			// on the node when the rest of the props are re-saved
+			if (selectedNode.props.logic !== undefined) formData.logic = selectedNode.props.logic;
 			if (formData.allowOther !== undefined) formData.allowOther = formData.allowOther === 'on';
 
 			updateNode(selectedNode.id, formData);
 		} else {
-			toast.success(t('Form Settings updated'));
 			setFormDesigner((prev) => ({
 				...prev,
 				rootProps: {
-					title: formData.title,
-					cancelText: formData.previousText,
-					submitText: formData.nextText,
-					description: formData.description,
-					sendResponseEmail: formData.sendResponseEmail,
-					allowResponseUpdate: formData.allowResponseUpdate,
-					allowMultipleResponse: formData.allowMultipleResponse,
-					allowAnonymousResponse: formData.allowAnonymousResponse,
+					cancelText: formData.cancelText || prev.rootProps.cancelText,
+					submitText: formData.submitText || prev.rootProps.submitText,
 				},
 			}));
 		}
 	}
 
 	return (
-		<div className='w-full shrink-0 bg-gray-100 shadow-sm lg:min-w-80 lg:max-w-96'>
-			<form ref={formRef} className='flex h-full flex-col' onSubmit={handleSave}>
-				<div className='flex items-center justify-between gap-2 border-b-2 border-b-gray-200 px-4 py-2.5'>
-					<h2 className='text-lg font-semibold'>{selectedNode ? t('Element settings') : t('Form Settings')}</h2>
+		<div className='w-full shrink-0 bg-gray-100 shadow-sm lg:min-w-72 lg:max-w-80'>
+			<form ref={formRef} className='flex h-full flex-col' onChange={applyChanges} onSubmit={(e) => e.preventDefault()}>
+				<div className='flex items-center justify-between gap-2 border-b border-b-gray-200 px-3 py-2'>
+					<h2 className='text-base font-semibold'>{selectedNode ? t('Element settings') : t('Form Settings')}</h2>
 					{selectedNode ? (
 						<Button size='small' type='button' variant='simple' className='py-1' onClick={() => duplicateNode(selectedNode.id)}>
 							{t('Duplicate')}
@@ -223,20 +159,39 @@ export function RightSidebar() {
 					) : null}
 				</div>
 
-				<FormRenderer formBody={formBody} className='flex h-full max-h-[calc(100vh-100px)] flex-grow flex-col gap-4 overflow-y-auto p-4' />
-
-				<ModalFooter
-					className='border-t-2 border-t-gray-200 px-4 py-2.5'
-					left={
-						<Button size='small' type='button' variant='simple' onClick={handleReset} className='py-1'>
-							{t('Reset')}
-						</Button>
-					}
-				>
-					<Button size='small' type='submit' className='py-1'>
-						{t('Save')}
-					</Button>
-				</ModalFooter>
+				<div className='flex min-h-0 flex-grow flex-col gap-3 overflow-y-auto p-3'>
+					<FormRenderer formBody={formBody} className='flex flex-col gap-3' />
+					{selectedNode ? (
+						<details className='rounded-md border border-gray-200 bg-white px-3 py-2' open>
+							<summary className='cursor-pointer select-none text-sm font-medium text-gray-700'>{t('Logic')}</summary>
+							{/* logic edits keep their own state: without this the form-wide
+							    onChange would re-save the props captured before the edit */}
+							<div className='mt-3 flex flex-col gap-4' onChange={(event) => event.stopPropagation()}>
+								<LogicEditor
+									value={elementLogic(selectedNode)}
+									onChange={(logic) => {
+										const pruned = pruneLogic(logic);
+										const nextProps = { ...selectedNode.props };
+										if (Object.keys(pruned).length > 0) nextProps.logic = pruned;
+										else delete nextProps.logic;
+										updateNode(selectedNode.id, nextProps);
+									}}
+									fields={logicFields(designerFormBody, selectedNode.id)}
+									pageCount={pageCount}
+									isPageBreak={selectedNode.name === 'pageBreak'}
+								/>
+							</div>
+						</details>
+					) : null}
+					{logicIssues.length > 0 ? (
+						<details className='rounded-md border border-gray-200 bg-white px-3 py-2'>
+							<summary className='cursor-pointer select-none text-sm font-medium text-gray-700'>{t('Logic health')}</summary>
+							<div className='mt-3'>
+								<LogicIssues issues={logicIssues} />
+							</div>
+						</details>
+					) : null}
+				</div>
 			</form>
 		</div>
 	);

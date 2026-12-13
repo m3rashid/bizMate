@@ -9,6 +9,7 @@ import { TaskDetailDrawer } from '@/components/apps/tasks/taskDetail';
 import { TaskFormModal } from '@/components/apps/tasks/taskForm';
 import { Button } from '@/components/lib/button';
 import { Chip } from '@/components/lib/chip';
+import { EmptyState } from '@/components/lib/emptyState';
 import { PageLoader } from '@/components/lib/loaders';
 import { Pagination } from '@/components/lib/pagination';
 import { Task, TaskDetail } from '@/utils/types';
@@ -63,7 +64,7 @@ export function ProjectDetailView(props: { workspaceId: string; projectId: strin
 				onCreateSubtask={(parent) => openCreate(parent)}
 			/>
 
-			<div className='mx-auto flex max-w-7xl flex-col gap-4 px-2 py-2 sm:px-6 lg:px-8'>
+			<div className='flex flex-col gap-4 py-2'>
 				<Link href={`/app/${props.workspaceId}/projects`} className='w-fit text-sm text-disabled hover:text-primary'>
 					{`← ${t('Projects')}`}
 				</Link>
@@ -71,12 +72,10 @@ export function ProjectDetailView(props: { workspaceId: string; projectId: strin
 				{isPending ? (
 					<PageLoader />
 				) : !project ? (
-					<div className='flex h-72 flex-col items-center justify-center gap-4 rounded-md border-2 border-gray-200'>
-						<h3 className='text-lg font-semibold text-gray-800'>{`${t('No')} ${t('Project')} ${t('found')}`}</h3>
-					</div>
+					<EmptyState title={`${t('No')} ${t('Project')} ${t('found')}`} />
 				) : (
 					<>
-						<div className='rounded-lg p-2.5 shadow-lg ring-2 ring-gray-100'>
+						<div className='rounded-lg p-2.5 shadow-sm ring-1 ring-gray-100'>
 							<div className='flex flex-wrap items-center gap-2'>
 								<h1 className='text-2xl font-bold'>{project.name}</h1>
 								<Chip size='small' variant={projectStatusVariants[project.status] || 'primary'}>
@@ -111,15 +110,15 @@ export function ProjectDetailView(props: { workspaceId: string; projectId: strin
 						</div>
 
 						{tasks.length === 0 ? (
-							<div className='flex h-72 flex-col items-center justify-center gap-4 rounded-md border-2 border-gray-200'>
-								<div className='text-center'>
-									<h3 className='text-lg font-semibold text-gray-800'>{`${t('No')} ${t('tasks')} ${t('found')}`}</h3>
-									<p className='text-sm text-gray-500'>{t('Get started by creating one')}</p>
-								</div>
-								<Button size='small' onClick={() => openCreate()}>
-									{t('New task')}
-								</Button>
-							</div>
+							<EmptyState
+								title={`${t('No')} ${t('tasks')} ${t('found')}`}
+								description={t('Get started by creating one')}
+								action={
+									<Button size='small' onClick={() => openCreate()}>
+										{t('New task')}
+									</Button>
+								}
+							/>
 						) : (
 							<div className='grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3'>
 								{tasks.map((task) => (

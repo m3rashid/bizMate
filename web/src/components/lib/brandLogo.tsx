@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 export type BrandLogoProps = {
 	className?: string;
 	imgClassName?: string;
+	viewTransitionName?: string;
 };
 
 export function BrandLogo(props: BrandLogoProps) {
@@ -18,7 +19,7 @@ export function BrandLogo(props: BrandLogoProps) {
 				width={96}
 				src='/logo.png'
 				alt={t('Brand Logo')}
-				style={{ viewTransitionName: 'brandLogoImage' }}
+				style={props.viewTransitionName ? { viewTransitionName: props.viewTransitionName } : undefined}
 				className={cn('h-24 w-24 rounded-lg', props.imgClassName)}
 			/>
 		</div>

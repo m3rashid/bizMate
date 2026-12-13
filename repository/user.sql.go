@@ -12,6 +12,24 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const consumeEmailOtp = `-- name: ConsumeEmailOtp :execrows
+update user_email_otps set used = true
+where user_id = $1 and code_hash = $2 and used = false and expires_at > now()
+`
+
+type ConsumeEmailOtpParams struct {
+	UserID   uuid.UUID `json:"user_id"`
+	CodeHash string    `json:"code_hash"`
+}
+
+func (q *Queries) ConsumeEmailOtp(ctx context.Context, arg ConsumeEmailOtpParams) (int64, error) {
+	result, err := q.db.Exec(ctx, consumeEmailOtp, arg.UserID, arg.CodeHash)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const consumeRecoveryCode = `-- name: ConsumeRecoveryCode :execrows
 update user_recovery_codes set used = true where user_id = $1 and code_hash = $2 and used = false
 `
@@ -27,6 +45,38 @@ func (q *Queries) ConsumeRecoveryCode(ctx context.Context, arg ConsumeRecoveryCo
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const countUnusedRecoveryCodes = `-- name: CountUnusedRecoveryCodes :one
+select count(*) from user_recovery_codes where user_id = $1 and used = false
+`
+
+func (q *Queries) CountUnusedRecoveryCodes(ctx context.Context, userID uuid.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, countUnusedRecoveryCodes, userID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const createEmailOtp = `-- name: CreateEmailOtp :exec
+insert into user_email_otps (id, user_id, code_hash, expires_at) values ($1, $2, $3, $4)
+`
+
+type CreateEmailOtpParams struct {
+	ID        uuid.UUID          `json:"id"`
+	UserID    uuid.UUID          `json:"user_id"`
+	CodeHash  string             `json:"code_hash"`
+	ExpiresAt pgtype.Timestamptz `json:"expires_at"`
+}
+
+func (q *Queries) CreateEmailOtp(ctx context.Context, arg CreateEmailOtpParams) error {
+	_, err := q.db.Exec(ctx, createEmailOtp,
+		arg.ID,
+		arg.UserID,
+		arg.CodeHash,
+		arg.ExpiresAt,
+	)
+	return err
 }
 
 const createRecoveryCode = `-- name: CreateRecoveryCode :exec
@@ -112,6 +162,15 @@ delete from user_recovery_codes where user_id = $1
 
 func (q *Queries) DeleteRecoveryCodes(ctx context.Context, userID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, deleteRecoveryCodes, userID)
+	return err
+}
+
+const deleteSettledEmailOtps = `-- name: DeleteSettledEmailOtps :exec
+delete from user_email_otps where user_id = $1 and (used = true or expires_at < now())
+`
+
+func (q *Queries) DeleteSettledEmailOtps(ctx context.Context, userID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteSettledEmailOtps, userID)
 	return err
 }
 
@@ -279,6 +338,35 @@ func (q *Queries) GetUserTokenVersion(ctx context.Context, id uuid.UUID) (int64,
 	var token_version int64
 	err := row.Scan(&token_version)
 	return token_version, err
+}
+
+const listUsersWithTwoFactorSecret = `-- name: ListUsersWithTwoFactorSecret :many
+select id, two_factor_secret from users where deleted = false and two_factor_secret is not null
+`
+
+type ListUsersWithTwoFactorSecretRow struct {
+	ID              uuid.UUID `json:"id"`
+	TwoFactorSecret *string   `json:"two_factor_secret"`
+}
+
+func (q *Queries) ListUsersWithTwoFactorSecret(ctx context.Context) ([]ListUsersWithTwoFactorSecretRow, error) {
+	rows, err := q.db.Query(ctx, listUsersWithTwoFactorSecret)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListUsersWithTwoFactorSecretRow
+	for rows.Next() {
+		var i ListUsersWithTwoFactorSecretRow
+		if err := rows.Scan(&i.ID, &i.TwoFactorSecret); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const markUserEmailVerified = `-- name: MarkUserEmailVerified :execrows
@@ -485,4 +573,23 @@ func (q *Queries) UpdateUserProfile(ctx context.Context, arg UpdateUserProfilePa
 		&i.TwoFactorEnabled,
 	)
 	return i, err
+}
+
+const updateUserTwoFactorSecretIfUnchanged = `-- name: UpdateUserTwoFactorSecretIfUnchanged :execrows
+update users set two_factor_secret = $2
+where deleted = false and id = $1 and two_factor_secret = $3
+`
+
+type UpdateUserTwoFactorSecretIfUnchangedParams struct {
+	ID        uuid.UUID `json:"id"`
+	NewSecret *string   `json:"new_secret"`
+	OldSecret *string   `json:"old_secret"`
+}
+
+func (q *Queries) UpdateUserTwoFactorSecretIfUnchanged(ctx context.Context, arg UpdateUserTwoFactorSecretIfUnchangedParams) (int64, error) {
+	result, err := q.db.Exec(ctx, updateUserTwoFactorSecretIfUnchanged, arg.ID, arg.NewSecret, arg.OldSecret)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }

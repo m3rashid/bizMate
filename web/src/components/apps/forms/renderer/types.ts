@@ -66,7 +66,9 @@ export type FormBuilder = FC<FormRenderProps> & {
 	useForceUpdate: () => () => void;
 };
 
-export type SupportedWidgetsArray = Array<SupportedWidget & { label: string; icon?: FC<SVGProps<SVGSVGElement>> }>;
+export type WidgetGroup = 'inputs' | 'content' | 'layout';
+
+export type SupportedWidgetsArray = Array<SupportedWidget & { label: string; icon?: FC<SVGProps<SVGSVGElement>>; group: WidgetGroup }>;
 
 export type SupportedValues = 'string' | 'textarea' | 'number' | 'boolean' | 'richText' | Array<string | Option> | 'selectOptions' | 'children';
 export type Props = Record<string, [boolean, string, SupportedValues]>; // [required, description, supportedValues]

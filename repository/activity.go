@@ -43,12 +43,15 @@ type ActivityFilters struct {
 	UserEmail  string
 	ObjectType string
 	LogLevel   *LogLevel
-	From       *time.Time
-	To         *time.Time
+	// Code matches one event code, Codes matches any of several
+	Code  string
+	Codes []string
+	From  *time.Time
+	To    *time.Time
 }
 
-func activityFilter(workspaceID uuid.UUID, filters ActivityFilters) bson.D {
-	filter := bson.D{{Key: "wId", Value: workspaceID.String()}}
+func activityFilters(filters ActivityFilters) bson.D {
+	filter := bson.D{}
 	if filters.UserEmail != "" {
 		filter = append(filter, bson.E{Key: "uEmail", Value: filters.UserEmail})
 	}
@@ -57,6 +60,13 @@ func activityFilter(workspaceID uuid.UUID, filters ActivityFilters) bson.D {
 	}
 	if filters.LogLevel != nil {
 		filter = append(filter, bson.E{Key: "level", Value: *filters.LogLevel})
+	}
+	// one exact code wins over the allowed set: a bson document must not carry
+	// the same key twice
+	if filters.Code != "" {
+		filter = append(filter, bson.E{Key: "code", Value: filters.Code})
+	} else if len(filters.Codes) > 0 {
+		filter = append(filter, bson.E{Key: "code", Value: bson.D{{Key: "$in", Value: filters.Codes}}})
 	}
 	if filters.From != nil || filters.To != nil {
 		timeRange := bson.D{}
@@ -69,6 +79,14 @@ func activityFilter(workspaceID uuid.UUID, filters ActivityFilters) bson.D {
 		filter = append(filter, bson.E{Key: "time", Value: timeRange})
 	}
 	return filter
+}
+
+func activityFilter(workspaceID uuid.UUID, filters ActivityFilters) bson.D {
+	return append(bson.D{{Key: "wId", Value: workspaceID.String()}}, activityFilters(filters)...)
+}
+
+func userActivityFilter(userEmail string, filters ActivityFilters) bson.D {
+	return append(bson.D{{Key: "uEmail", Value: userEmail}}, activityFilters(filters)...)
 }
 
 func decodeActivityCursor(ctx context.Context, cursor *mongo.Cursor) ([]Log, error) {
@@ -178,6 +196,39 @@ func PaginateSingleUserActivity(
 	}
 
 	return logs, nil
+}
+
+type PaginateUserActivityParams struct {
+	Limit     int64
+	Offset    int64
+	UserEmail string
+	Filters   ActivityFilters
+}
+
+// PaginateUserActivity reads one user's log across every workspace, which is
+// what the personal security feed needs.
+func PaginateUserActivity(ctx context.Context, db *mongo.Database, params PaginateUserActivityParams) ([]Log, error) {
+	cursor, err := db.Collection(LOG_COLLECTION_NAME).Find(
+		ctx,
+		userActivityFilter(params.UserEmail, params.Filters),
+		&options.FindOptions{
+			Limit: &params.Limit,
+			Skip:  &params.Offset,
+			Sort:  &bson.D{{Key: "time", Value: -1}},
+		},
+	)
+	if err != nil {
+		return nil, err
+	}
+	return decodeActivityCursor(ctx, cursor)
+}
+
+func GetUserActivityCount(ctx context.Context, db *mongo.Database, userEmail string, filters ActivityFilters) (int64, error) {
+	count, err := db.Collection(LOG_COLLECTION_NAME).CountDocuments(ctx, userActivityFilter(userEmail, filters))
+	if err != nil {
+		return 0, err
+	}
+	return count, nil
 }
 
 func GetSingleUserActivityCount(ctx context.Context, db *mongo.Database, workspaceID uuid.UUID, userEmail string) (int64, error) {

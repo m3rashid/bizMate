@@ -18,20 +18,6 @@ type TaskFile struct {
 	Data        []byte             `json:"-" bson:"data"`
 }
 
-func CreateTaskFile(ctx context.Context, db *mongo.Database, workspaceID, taskID uuid.UUID, data []byte) (primitive.ObjectID, error) {
-	id := primitive.NewObjectID()
-	_, err := db.Collection(TASK_FILES_COLLECTION_NAME).InsertOne(ctx, TaskFile{
-		ID:          id,
-		WorkspaceID: workspaceID.String(),
-		TaskID:      taskID.String(),
-		Data:        data,
-	})
-	if err != nil {
-		return primitive.NilObjectID, err
-	}
-	return id, nil
-}
-
 // GetTaskFile refuses files stored in another workspace or for another task.
 func GetTaskFile(ctx context.Context, db *mongo.Database, workspaceID, taskID uuid.UUID, id primitive.ObjectID) (TaskFile, error) {
 	var file TaskFile
@@ -50,14 +36,6 @@ func DeleteTaskFile(ctx context.Context, db *mongo.Database, workspaceID uuid.UU
 	_, err := db.Collection(TASK_FILES_COLLECTION_NAME).DeleteOne(ctx, bson.D{
 		{Key: "_id", Value: id},
 		{Key: "workspace_id", Value: workspaceID.String()},
-	})
-	return err
-}
-
-func DeleteTaskFilesByTaskID(ctx context.Context, db *mongo.Database, workspaceID, taskID uuid.UUID) error {
-	_, err := db.Collection(TASK_FILES_COLLECTION_NAME).DeleteMany(ctx, bson.D{
-		{Key: "workspace_id", Value: workspaceID.String()},
-		{Key: "task_id", Value: taskID.String()},
 	})
 	return err
 }

@@ -9,26 +9,42 @@ import (
 	"bizMate/repository"
 	"bizMate/utils"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
 // Anonymous submissions are public, so one form can add at most this many
-// notification rows per hour: the inbox and the digest email stay bounded.
+// notification rows per user per hour: the inbox and the digest email stay
+// bounded.
 // shortcut: fixed cap, make it configurable if busy forms legitimately need more
 const maxResponseNotificationsPerFormPerHour = 20
 
-// NotifyFormResponse records a notification for the form owner and queues an
-// email when the form and the owner's preferences allow it. Best-effort: a
+// NotifyFormResponse records a notification for the form owner and for each
+// extra recipient (matched by the form's notification rules), and queues an
+// email when the form and the user's preferences allow it. Best-effort: a
 // failure never affects the saved response.
-func NotifyFormResponse(ctx context.Context, queries *repository.Queries, form repository.Form, responseID string) {
-	owner, err := queries.GetUserById(ctx, form.CreatedByID)
+func NotifyFormResponse(ctx context.Context, queries *repository.Queries, form repository.Form, responseID string, extraRecipients []uuid.UUID) {
+	recipients := append([]uuid.UUID{form.CreatedByID}, extraRecipients...)
+
+	seen := map[uuid.UUID]bool{}
+	for _, userID := range recipients {
+		if seen[userID] {
+			continue
+		}
+		seen[userID] = true
+		notifyUserOfFormResponse(ctx, queries, form, userID, responseID)
+	}
+}
+
+func notifyUserOfFormResponse(ctx context.Context, queries *repository.Queries, form repository.Form, userID uuid.UUID, responseID string) {
+	user, err := queries.GetUserById(ctx, userID)
 	if err != nil {
 		return
 	}
 
 	// a removed member must stop hearing about the workspace immediately
 	member, err := queries.IsUserWorkspaceMember(ctx, repository.IsUserWorkspaceMemberParams{
-		UserID:      owner.ID,
+		UserID:      user.ID,
 		WorkspaceID: form.WorkspaceID,
 	})
 	if err != nil || !member {
@@ -36,7 +52,7 @@ func NotifyFormResponse(ctx context.Context, queries *repository.Queries, form r
 	}
 
 	recent, err := queries.CountRecentFormResponseNotifications(ctx, repository.CountRecentFormResponseNotificationsParams{
-		UserID:      owner.ID,
+		UserID:      user.ID,
 		WorkspaceID: form.WorkspaceID,
 		EntityID:    pgtype.UUID{Bytes: form.ID, Valid: true},
 		Category:    FormResponseCategory,
@@ -47,7 +63,7 @@ func NotifyFormResponse(ctx context.Context, queries *repository.Queries, form r
 	}
 
 	stored, err := queries.GetNotificationPreferences(ctx, repository.GetNotificationPreferencesParams{
-		UserID:      owner.ID,
+		UserID:      user.ID,
 		WorkspaceID: form.WorkspaceID,
 	})
 	if err != nil {
@@ -72,10 +88,10 @@ func NotifyFormResponse(ctx context.Context, queries *repository.Queries, form r
 	if _, err := queries.CreateNotification(ctx, repository.CreateNotificationParams{
 		ID:           id,
 		WorkspaceID:  form.WorkspaceID,
-		UserID:       owner.ID,
+		UserID:       user.ID,
 		Category:     FormResponseCategory,
-		Title:        i18n.ToLocalStringInLang(owner.Locale, "New response to {{.Form}}", map[string]interface{}{"Form": form.Title}),
-		Body:         i18n.ToLocalStringInLang(owner.Locale, "You received a new response on your form.", nil),
+		Title:        i18n.ToLocalStringInLang(user.Locale, "New response to {{.Form}}", map[string]interface{}{"Form": form.Title}),
+		Body:         i18n.ToLocalStringInLang(user.Locale, "You received a new response on your form.", nil),
 		Link:         fmt.Sprintf("/app/%s/forms/%s/responses?response=%s", form.WorkspaceID, form.ID, responseID),
 		EntityID:     pgtype.UUID{Bytes: form.ID, Valid: true},
 		SubjectID:    &subjectID,
@@ -84,7 +100,7 @@ func NotifyFormResponse(ctx context.Context, queries *repository.Queries, form r
 	}); err != nil {
 		go utils.LogError(
 			notify_form_response,
-			owner.Email,
+			user.Email,
 			form.WorkspaceID,
 			repository.FormResponsesObjectType,
 			repository.LogData{"error": "could not create response notification: " + err.Error(), "form_id": form.ID.String()},

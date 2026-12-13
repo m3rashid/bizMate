@@ -79,36 +79,36 @@ export function CardList<T extends DbRow>(props: CardListProps<T>) {
 				}}
 			/>
 
-			<MasonryGrid
-				columnsCountBreakPoints={{ 350: 1, 700: 2, 1050: 3, 1400: 4, 1750: 5 }}
-				{...props.masonryProps}
-				className={cn('col-span-1 md:col-span-2 lg:col-span-3', props.masonryProps?.className)}
-				gutter='1rem'
-				masonryClassName='mb-4'
-			>
-				{result && result.data.docs.length > 0 ? (
-					result.data.docs.map((item) => <props.cardRenderer key={item.id} {...item} />)
-				) : props.emptyState ? (
-					props.emptyState
-				) : props.defaultEmptyStateName ? (
-					<EmptyState
-						title={`${t('No')} ${t(props.defaultEmptyStateName)} ${t('found')}`}
-						description={t('Get started by creating one')}
-						action={
-							props.addButtonLink ? (
-								<Button
-									LeftIcon={<PlusIcon className='h-5 w-5' />}
-									onClick={() => router.push(props.addButtonLink || '')}
-									label={props.addButtonProps?.label ?? `${t('Create')} ${t(props.title || props.defaultEmptyStateName || '')}`}
-									{...props.addButtonProps}
-								/>
-							) : undefined
-						}
-					/>
-				) : (
-					<div className='' />
-				)}
-			</MasonryGrid>
+			{result && result.data.docs.length > 0 ? (
+				<MasonryGrid
+					columnsCountBreakPoints={{ 350: 1, 700: 2, 1050: 3, 1400: 4, 1750: 5 }}
+					{...props.masonryProps}
+					className={cn('col-span-1 md:col-span-2 lg:col-span-3', props.masonryProps?.className)}
+					gutter='1rem'
+					masonryClassName='mb-4'
+				>
+					{result.data.docs.map((item) => (
+						<props.cardRenderer key={item.id} {...item} />
+					))}
+				</MasonryGrid>
+			) : props.emptyState ? (
+				props.emptyState
+			) : props.defaultEmptyStateName ? (
+				<EmptyState
+					title={`${t('No')} ${t(props.defaultEmptyStateName)} ${t('found')}`}
+					description={t('Get started by creating one')}
+					action={
+						props.addButtonLink ? (
+							<Button
+								LeftIcon={<PlusIcon className='h-5 w-5' />}
+								onClick={() => router.push(props.addButtonLink || '')}
+								label={props.addButtonProps?.label ?? `${t('Create')} ${t(props.title || props.defaultEmptyStateName || '')}`}
+								{...props.addButtonProps}
+							/>
+						) : undefined
+					}
+				/>
+			) : null}
 
 			{result ? (
 				<Pagination

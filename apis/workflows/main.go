@@ -86,11 +86,67 @@ func Setup(initialRoute string, app *fiber.App) {
 		retryRun,
 	)
 
+	app.Post(
+		initialRoute+"/runs/:runId/cancel",
+		utils.CheckAuthMiddlewareWithWorkspace,
+		permissions.CheckPermissionMiddleware(repository.WorkflowObjectType, repository.PermissionLevelUpdate),
+		cancelRun,
+	)
+
+	app.Post(
+		initialRoute+"/runs/:runId/nodes/:nodeId/retry",
+		utils.CheckAuthMiddlewareWithWorkspace,
+		permissions.CheckPermissionMiddleware(repository.WorkflowObjectType, repository.PermissionLevelUpdate),
+		retryRunNode,
+	)
+
+	app.Get(
+		initialRoute+"/runs/one/:runId/nodes",
+		utils.CheckAuthMiddlewareWithWorkspace,
+		permissions.CheckPermissionMiddleware(repository.WorkflowObjectType, repository.PermissionLevelRead),
+		listRunNodes,
+	)
+
 	app.Get(
 		initialRoute+"/templates/all",
 		utils.CheckAuthMiddlewareWithWorkspace,
 		permissions.CheckPermissionMiddleware(repository.WorkflowObjectType, repository.PermissionLevelRead),
 		listTemplates,
+	)
+
+	app.Get(
+		initialRoute+"/analytics/all",
+		utils.CheckAuthMiddlewareWithWorkspace,
+		permissions.CheckPermissionMiddleware(repository.WorkflowObjectType, repository.PermissionLevelRead),
+		getWorkflowAnalytics,
+	)
+
+	app.Post(
+		initialRoute+"/:workflowId/draft",
+		utils.CheckAuthMiddlewareWithWorkspace,
+		permissions.CheckPermissionMiddleware(repository.WorkflowObjectType, repository.PermissionLevelUpdate),
+		saveWorkflowDraft,
+	)
+
+	app.Post(
+		initialRoute+"/:workflowId/publish",
+		utils.CheckAuthMiddlewareWithWorkspace,
+		permissions.CheckPermissionMiddleware(repository.WorkflowObjectType, repository.PermissionLevelUpdate),
+		publishWorkflow,
+	)
+
+	app.Get(
+		initialRoute+"/:workflowId/versions",
+		utils.CheckAuthMiddlewareWithWorkspace,
+		permissions.CheckPermissionMiddleware(repository.WorkflowObjectType, repository.PermissionLevelRead),
+		listWorkflowVersions,
+	)
+
+	app.Post(
+		initialRoute+"/:workflowId/versions/:versionId/rollback",
+		utils.CheckAuthMiddlewareWithWorkspace,
+		permissions.CheckPermissionMiddleware(repository.WorkflowObjectType, repository.PermissionLevelUpdate),
+		rollbackWorkflowVersion,
 	)
 
 	app.Post(

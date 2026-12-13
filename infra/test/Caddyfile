@@ -9,6 +9,15 @@ https://bizmate.test {
 	handle @backend {
 		reverse_proxy backend:4000
 	}
+
+	# presigned S3 URLs go through Caddy in the e2e stack: the app is HTTPS and
+	# localstack is HTTP, so a direct browser PUT would be blocked as mixed
+	# content. The path is kept as-is (bucket first) to match the signature.
+	@storage path /bizmate/*
+	handle @storage {
+		reverse_proxy localstack:4566
+	}
+
 	handle {
 		reverse_proxy frontend:3000
 	}

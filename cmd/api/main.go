@@ -13,6 +13,7 @@ import (
 	"bizMate/apis/projects"
 	"bizMate/apis/tasks"
 	"bizMate/apis/workflows"
+	"bizMate/assets"
 	"bizMate/i18n"
 	"bizMate/repository"
 	"bizMate/utils"
@@ -77,13 +78,36 @@ func main() {
 	notifications.StartEmailDigestWorker()
 	notifications.StartTaskReminderWorker()
 	calendar.StartCalendarReminderWorker()
-	workflow.StartWorker()
+	assets.StartCleanupWorker()
+	workflowCtx, stopWorkflow := context.WithCancel(context.Background())
+	defer stopWorkflow()
+	if utils.Env.WorkflowQueueEnabled {
+		if utils.Env.WorkflowJobsQueueUrl == "" {
+			log.Fatal("WORKFLOW_JOBS_QUEUE_URL must be set when WORKFLOW_QUEUE_ENABLED=true")
+		}
+		sqsClient, err := utils.GetSqsClient()
+		if err != nil {
+			log.Fatal(err)
+		}
+		// the worker process owns execution and the scheduler; this process
+		// only enqueues, so one API instance never executes a run twice
+		workflow.SetQueue(workflow.NewSQSQueue(sqsClient, utils.Env.WorkflowJobsQueueUrl))
+		if utils.Env.WorkflowCommandsQueueUrl != "" {
+			// the worker requests domain writes; this process applies them
+			commandsQueue := workflow.NewSQSQueue(sqsClient, utils.Env.WorkflowCommandsQueueUrl)
+			workflow.SetCommandQueue(commandsQueue)
+			go workflow.ConsumeCommands(workflowCtx, commandsQueue)
+		}
+	} else {
+		workflow.StartWorker()
+	}
 
 	app.Get("/api", func(ctx *fiber.Ctx) error {
 		return ctx.SendString(i18n.ToLocalString(ctx, "Hello, World!"))
 	})
 
 	auth.Setup("/api/auth", app)
+	go auth.MigrateTwoFactorSecrets()
 	export.Setup("/api/:workspaceId/export", app)
 	forms.Setup("/api/:workspaceId/forms", app)
 	payments.Setup("/api/:workspaceId/payments", app)

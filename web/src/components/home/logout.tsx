@@ -5,19 +5,28 @@ import { getQueryClient } from '@/api/provider';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
 
-export function Logout(props: { handleClick: any }) {
+export function Logout(props: { handleClick: () => Promise<void> }) {
 	const { t } = useTranslation();
+
 	async function handleLogout() {
 		try {
-			const res = await apiClient('/auth/logout', { method: 'POST' });
-			if (!res) throw new Error(t('Failed to logout'));
-			await props.handleClick();
-			getQueryClient().clear();
-			toast.success(res.message || t('You have been logged out'));
-		} catch (err: any) {
-			console.log(err);
+			const res = await apiClient<{ success: boolean; message?: string }>('/auth/logout', { method: 'POST' });
+			if (!res?.success) throw new Error(res?.message || t('Failed to logout'));
+		} catch (err) {
 			toast.error(getApiErrorMessage(err, t('Failed to logout')));
+			return;
 		}
+
+		// the API already expired the httpOnly cookie; the server action clears it
+		// again for this domain, but a failure there must not block the redirect
+		try {
+			await props.handleClick();
+		} catch {
+			// navigate anyway: the backend session is gone
+		}
+		getQueryClient().clear();
+		// full navigation drops every cached RSC/query payload from the old user
+		window.location.assign('/auth/login');
 	}
 
 	return (

@@ -1,3 +1,5 @@
+// Package notifications holds notification delivery shared by HTTP handlers and
+// background workers. It must not import fiber: the workflow worker links it.
 package notifications
 
 import (
@@ -9,6 +11,19 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 )
+
+const WorkflowCategory = "workflow"
+
+// ResolveNotificationDelivery applies the user's stored preference for a
+// category; no preference means both channels are on.
+func ResolveNotificationDelivery(stored []repository.NotificationPreference, category string) (inApp, email bool) {
+	for _, pref := range stored {
+		if pref.Category == category {
+			return pref.InApp, pref.Email
+		}
+	}
+	return true, true
+}
 
 // NotifyWorkflowAction creates one inbox row per recipient for a workflow
 // action, honoring each user's notification preferences. Best-effort: a
@@ -45,7 +60,7 @@ func NotifyWorkflowAction(
 		if err != nil {
 			continue
 		}
-		inApp, email := resolveNotificationDelivery(stored, WorkflowCategory)
+		inApp, email := ResolveNotificationDelivery(stored, WorkflowCategory)
 		if !inApp && !email {
 			continue
 		}

@@ -110,7 +110,7 @@ func (q *Queries) DeleteWorkspaceForms(ctx context.Context, workspaceID uuid.UUI
 }
 
 const getFormById = `-- name: GetFormById :one
-select id, deleted, created_at, workspace_id, created_by_id, title, description, form_body, active, submit_text, cancel_text, send_response_email, allow_anonymous_responses, allow_multiple_responses, first_viewed_at, logo_url, primary_color, thank_you_message, redirect_url, max_responses, closes_at, one_response_per_email, allow_response_update from forms where id = $1 and workspace_id = $2 and deleted = false
+select id, deleted, created_at, workspace_id, created_by_id, title, description, form_body, active, submit_text, cancel_text, send_response_email, allow_anonymous_responses, allow_multiple_responses, first_viewed_at, logo_url, primary_color, thank_you_message, redirect_url, max_responses, closes_at, one_response_per_email, allow_response_update, notification_rules from forms where id = $1 and workspace_id = $2 and deleted = false
 `
 
 type GetFormByIdParams struct {
@@ -145,6 +145,7 @@ func (q *Queries) GetFormById(ctx context.Context, arg GetFormByIdParams) (Form,
 		&i.ClosesAt,
 		&i.OneResponsePerEmail,
 		&i.AllowResponseUpdate,
+		&i.NotificationRules,
 	)
 	return i, err
 }
@@ -255,21 +256,6 @@ func (q *Queries) PaginateForms(ctx context.Context, arg PaginateFormsParams) ([
 	return items, nil
 }
 
-const recordFormFirstView = `-- name: RecordFormFirstView :exec
-update forms set first_viewed_at = CURRENT_TIMESTAMP
-where id = $1 and workspace_id = $2 and first_viewed_at is null
-`
-
-type RecordFormFirstViewParams struct {
-	ID          uuid.UUID `json:"id"`
-	WorkspaceID uuid.UUID `json:"workspace_id"`
-}
-
-func (q *Queries) RecordFormFirstView(ctx context.Context, arg RecordFormFirstViewParams) error {
-	_, err := q.db.Exec(ctx, recordFormFirstView, arg.ID, arg.WorkspaceID)
-	return err
-}
-
 const updateForm = `-- name: UpdateForm :exec
 update forms set
 	title = $3,
@@ -287,29 +273,31 @@ update forms set
 	max_responses = $15,
 	closes_at = $16,
 	one_response_per_email = $17,
-	allow_response_update = $18
+	allow_response_update = $18,
+	notification_rules = $19
 where id = $1 and workspace_id = $2 and deleted = false
 `
 
 type UpdateFormParams struct {
-	ID                      uuid.UUID          `json:"id"`
-	WorkspaceID             uuid.UUID          `json:"workspace_id"`
-	Title                   string             `json:"title"`
-	Description             string             `json:"description"`
-	Active                  *bool              `json:"active"`
-	SendResponseEmail       *bool              `json:"send_response_email"`
-	AllowAnonymousResponses *bool              `json:"allow_anonymous_responses"`
-	AllowMultipleResponses  *bool              `json:"allow_multiple_responses"`
-	SubmitText              *string            `json:"submit_text"`
-	CancelText              *string            `json:"cancel_text"`
-	LogoUrl                 string             `json:"logo_url"`
-	PrimaryColor            string             `json:"primary_color"`
-	ThankYouMessage         string             `json:"thank_you_message"`
-	RedirectUrl             string             `json:"redirect_url"`
-	MaxResponses            int32              `json:"max_responses"`
-	ClosesAt                pgtype.Timestamptz `json:"closes_at"`
-	OneResponsePerEmail     bool               `json:"one_response_per_email"`
-	AllowResponseUpdate     bool               `json:"allow_response_update"`
+	ID                      uuid.UUID                `json:"id"`
+	WorkspaceID             uuid.UUID                `json:"workspace_id"`
+	Title                   string                   `json:"title"`
+	Description             string                   `json:"description"`
+	Active                  *bool                    `json:"active"`
+	SendResponseEmail       *bool                    `json:"send_response_email"`
+	AllowAnonymousResponses *bool                    `json:"allow_anonymous_responses"`
+	AllowMultipleResponses  *bool                    `json:"allow_multiple_responses"`
+	SubmitText              *string                  `json:"submit_text"`
+	CancelText              *string                  `json:"cancel_text"`
+	LogoUrl                 string                   `json:"logo_url"`
+	PrimaryColor            string                   `json:"primary_color"`
+	ThankYouMessage         string                   `json:"thank_you_message"`
+	RedirectUrl             string                   `json:"redirect_url"`
+	MaxResponses            int32                    `json:"max_responses"`
+	ClosesAt                pgtype.Timestamptz       `json:"closes_at"`
+	OneResponsePerEmail     bool                     `json:"one_response_per_email"`
+	AllowResponseUpdate     bool                     `json:"allow_response_update"`
+	NotificationRules       FormNotificationRuleList `json:"notification_rules"`
 }
 
 func (q *Queries) UpdateForm(ctx context.Context, arg UpdateFormParams) error {
@@ -332,21 +320,34 @@ func (q *Queries) UpdateForm(ctx context.Context, arg UpdateFormParams) error {
 		arg.ClosesAt,
 		arg.OneResponsePerEmail,
 		arg.AllowResponseUpdate,
+		arg.NotificationRules,
 	)
 	return err
 }
 
 const updateFormBody = `-- name: UpdateFormBody :exec
-update forms set form_body = $3 where id = $1 and workspace_id = $2 and deleted = false
+update forms set
+	form_body = $3,
+	submit_text = coalesce($4, submit_text),
+	cancel_text = coalesce($5, cancel_text)
+where id = $1 and workspace_id = $2 and deleted = false
 `
 
 type UpdateFormBodyParams struct {
 	ID          uuid.UUID `json:"id"`
 	WorkspaceID uuid.UUID `json:"workspace_id"`
 	FormBody    FormBody  `json:"form_body"`
+	SubmitText  *string   `json:"submit_text"`
+	CancelText  *string   `json:"cancel_text"`
 }
 
 func (q *Queries) UpdateFormBody(ctx context.Context, arg UpdateFormBodyParams) error {
-	_, err := q.db.Exec(ctx, updateFormBody, arg.ID, arg.WorkspaceID, arg.FormBody)
+	_, err := q.db.Exec(ctx, updateFormBody,
+		arg.ID,
+		arg.WorkspaceID,
+		arg.FormBody,
+		arg.SubmitText,
+		arg.CancelText,
+	)
 	return err
 }

@@ -78,6 +78,14 @@ func Main(m *testing.M, setup ...func(*Env)) int {
 	return m.Run()
 }
 
+// RequireS3 skips the test unless a local S3 (localstack) is configured.
+func RequireS3(t *testing.T) {
+	t.Helper()
+	if os.Getenv("TEST_S3_ENDPOINT") == "" || os.Getenv("TEST_S3_BUCKET") == "" || os.Getenv("AWS_ACCESS_KEY_ID") == "" {
+		t.Skip("TEST_S3_ENDPOINT, TEST_S3_BUCKET and AWS credentials not set; skipping S3-backed handler test")
+	}
+}
+
 // Require returns the package fixture, or skips the test when the database
 // environment variables were not set.
 func Require(t *testing.T) *Env {
@@ -145,15 +153,24 @@ func newEnv(baseURI, mongoURI string) (*Env, func(), error) {
 	// point the app globals at the scratch databases before anything connects
 	isProduction := false
 	utils.Env = utils.Environment{
-		AppName:           "bizMate-test",
-		ServerMode:        "test",
-		IsProduction:      &isProduction,
-		PostgresUrl:       scratchURI,
-		MongoUrl:          mongoURI,
-		MongoDatabaseName: scratch,
-		SessionSecret:     strings.Repeat("handler-test-secret-", 3),
-		FrontendUrl:       "http://localhost:3000",
-		FrontendOrigin:    "http://localhost:3000",
+		AppName:                "bizMate-test",
+		ServerMode:             "test",
+		IsProduction:           &isProduction,
+		PostgresUrl:            scratchURI,
+		MongoUrl:               mongoURI,
+		MongoDatabaseName:      scratch,
+		SessionSecret:          strings.Repeat("handler-test-secret-", 3),
+		TwoFactorEncryptionKey: strings.Repeat("handler-test-2fa-key-", 3),
+		FrontendUrl:            "http://localhost:3000",
+		FrontendOrigin:         "http://localhost:3000",
+		PasskeysEnabled:        true,
+		WebauthnRpID:           "localhost",
+		WebauthnOrigins:        []string{"http://localhost:3000"},
+		// file-upload tests need a real bucket; they skip when these are empty
+		AwsRegion:           os.Getenv("AWS_REGION"),
+		AwsBucketName:       os.Getenv("TEST_S3_BUCKET"),
+		AwsS3Endpoint:       os.Getenv("TEST_S3_ENDPOINT"),
+		AwsS3PublicEndpoint: os.Getenv("TEST_S3_ENDPOINT"),
 	}
 
 	pool, err := utils.GetPostgresDB()
@@ -235,9 +252,10 @@ func seed(ctx context.Context, env *Env) error {
 
 // Response is the decoded result of one request.
 type Response struct {
-	Status int
-	Body   map[string]any
-	Raw    []byte
+	Status  int
+	Headers http.Header
+	Body    map[string]any
+	Raw     []byte
 }
 
 // Member is an additional user in the fixture workspace, with its own session.
@@ -327,7 +345,7 @@ func (e *Env) do(t *testing.T, token, method, path string, body any) Response {
 	}
 	var parsed map[string]any
 	_ = json.Unmarshal(raw, &parsed)
-	return Response{Status: res.StatusCode, Body: parsed, Raw: raw}
+	return Response{Status: res.StatusCode, Headers: res.Header, Body: parsed, Raw: raw}
 }
 
 // Get and Post are the two verbs the handler tests use.

@@ -21,7 +21,7 @@ export default async function AddRole(props: NextjsPageProps<{ workspaceId: stri
 
 	return (
 		<HydrationBoundary state={dehydrate(queryClient)}>
-			<PageContainer workspaceId={params.workspaceId}>
+			<PageContainer workspaceId={params.workspaceId} bodyClassName='flex flex-col'>
 				<div className='mb-8'>
 					<h1 className='text-2xl font-semibold leading-6 text-gray-900'>
 						<TranslatedText text='Add Role' />

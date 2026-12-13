@@ -25,12 +25,18 @@ const actionLabels: Record<string, string> = {
 	delete_form: 'Deleted a form',
 	update_form_body: 'Edited a form',
 	create_form_response: 'Received a form response',
+	export_form_responses: 'Exported form responses',
 	create_event: 'Created a calendar event',
 	update_event: 'Updated a calendar event',
 	delete_event: 'Deleted a calendar event',
 	create_role: 'Created a role',
 	update_role: 'Updated a role',
 	delete_role: 'Deleted a role',
+	create_workflow: 'Created a workflow',
+	update_workflow: 'Updated a workflow',
+	delete_workflow: 'Deleted a workflow',
+	run_workflow: 'Ran a workflow',
+	retry_workflow_run: 'Retried a workflow run',
 	add_user_to_role: 'Assigned a role',
 	remove_user_from_role: 'Removed a role',
 	add_bare_permission_to_user: 'Granted a permission',
@@ -43,8 +49,14 @@ const actionLabels: Record<string, string> = {
 	setup_2fa: 'Started two-factor setup',
 	enable_2fa: 'Enabled two-factor authentication',
 	disable_2fa: 'Disabled two-factor authentication',
+	regenerate_recovery_codes: 'Regenerated recovery codes',
 	two_factor_login: 'Failed a two-factor login',
+	add_passkey: 'Added a passkey',
+	remove_passkey: 'Removed a passkey',
+	passkey_login: 'Signed in with a passkey',
 };
+
+export const knownActivityCodes = Object.keys(actionLabels);
 
 export function humanizeActivityCode(code: string) {
 	if (actionLabels[code]) return actionLabels[code];

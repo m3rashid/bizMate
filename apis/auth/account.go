@@ -1,28 +1,32 @@
 package auth
 
 import (
+	"context"
 	"errors"
 	"time"
 
 	"bizMate/i18n"
+	"bizMate/mailer"
 	"bizMate/repository"
 	"bizMate/utils"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 const (
-	update_profile   = "update_profile"
-	change_password  = "change_password"
-	change_email     = "change_email"
-	delete_account   = "delete_account"
-	revoke_session   = "revoke_session"
-	setup_2fa        = "setup_2fa"
-	enable_2fa       = "enable_2fa"
-	disable_2fa      = "disable_2fa"
-	two_factor_login = "two_factor_login"
+	update_profile            = "update_profile"
+	change_password           = "change_password"
+	change_email              = "change_email"
+	delete_account            = "delete_account"
+	revoke_session            = "revoke_session"
+	setup_2fa                 = "setup_2fa"
+	enable_2fa                = "enable_2fa"
+	disable_2fa               = "disable_2fa"
+	regenerate_recovery_codes = "regenerate_recovery_codes"
+	two_factor_login          = "two_factor_login"
 )
 
 type accountUser struct {
@@ -34,6 +38,9 @@ type accountUser struct {
 	Locale           string    `json:"locale"`
 	Provider         string    `json:"provider"`
 	TwoFactorEnabled bool      `json:"twoFactorEnabled"`
+	// remaining unused recovery codes; zero when 2FA is off
+	RecoveryCodesRemaining int64 `json:"recoveryCodesRemaining"`
+	PasskeysEnabled        bool  `json:"passkeysEnabled"`
 }
 
 func toAccountUser(user repository.User) accountUser {
@@ -56,13 +63,22 @@ func getAccount(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
-	user, err := repository.New(pgConn).GetUserById(ctx.Context(), userId)
+	queries := repository.New(pgConn)
+	user, err := queries.GetUserById(ctx.Context(), userId)
 	if err != nil {
 		return fiber.NewError(fiber.StatusNotFound)
 	}
 
+	account := toAccountUser(user)
+	account.PasskeysEnabled = utils.Env.PasskeysEnabled
+	if user.TwoFactorEnabled {
+		if remaining, err := queries.CountUnusedRecoveryCodes(ctx.Context(), userId); err == nil {
+			account.RecoveryCodesRemaining = remaining
+		}
+	}
+
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(toAccountUser(user), i18n.ToLocalString(ctx, "Account fetched successfully")),
+		utils.SendResponse(account, i18n.ToLocalString(ctx, "Account fetched successfully")),
 	)
 }
 
@@ -408,8 +424,15 @@ func checkReauth(ctx *fiber.Ctx, queries *repository.Queries, user repository.Us
 		}
 		return nil
 	}
-	if user.TwoFactorEnabled && !verifyTwoFactor(ctx.Context(), queries, user, proof) {
-		return fiber.NewError(fiber.StatusUnauthorized, i18n.ToLocalString(ctx, "Invalid two-factor code"))
+	if user.TwoFactorEnabled {
+		if utils.IsLoginLocked(user.Email) {
+			return fiber.NewError(fiber.StatusTooManyRequests, i18n.ToLocalString(ctx, "Too many attempts, try again in some time"))
+		}
+		if !verifyTwoFactor(ctx.Context(), queries, user, proof) {
+			utils.RecordLoginFailure(user.Email)
+			return fiber.NewError(fiber.StatusUnauthorized, i18n.ToLocalString(ctx, "Invalid two-factor code"))
+		}
+		utils.RecordLoginSuccess(user.Email)
 	}
 	return nil
 }
@@ -438,7 +461,7 @@ func setupTwoFactor(ctx *fiber.Ctx) error {
 		return err
 	}
 
-	secret, err := generateTwoFactorSecret()
+	secret, uri, err := generateTwoFactorSecret(user.Email)
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
@@ -455,7 +478,7 @@ func setupTwoFactor(ctx *fiber.Ctx) error {
 
 	go utils.LogInfo(setup_2fa, user.Email, uuid.Nil, repository.UserObjectType)
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(fiber.Map{"secret": secret, "otpauthUri": otpauthURI(user.Email, secret)}, i18n.ToLocalString(ctx, "Scan or enter the secret in your authenticator app")),
+		utils.SendResponse(fiber.Map{"secret": secret, "otpauthUri": uri}, i18n.ToLocalString(ctx, "Scan or enter the secret in your authenticator app")),
 	)
 }
 
@@ -488,23 +511,9 @@ func enableTwoFactor(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusUnauthorized, i18n.ToLocalString(ctx, "Invalid two-factor code"))
 	}
 
-	codes, err := generateRecoveryCodes()
+	codes, err := rotateRecoveryCodes(ctx.Context(), pgConn, queries, userId, true)
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
-	}
-	if err := queries.EnableUserTwoFactor(ctx.Context(), userId); err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
-	}
-	if err := queries.DeleteRecoveryCodes(ctx.Context(), userId); err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
-	}
-	for _, code := range codes {
-		if err := queries.CreateRecoveryCode(ctx.Context(), repository.CreateRecoveryCodeParams{
-			UserID:   userId,
-			CodeHash: hashRecoveryCode(code),
-		}); err != nil {
-			return fiber.NewError(fiber.StatusInternalServerError)
-		}
 	}
 
 	updated, err := queries.GetUserById(ctx.Context(), userId)
@@ -512,6 +521,7 @@ func enableTwoFactor(ctx *fiber.Ctx) error {
 		go addUserToCache(updated)
 	}
 
+	go sendTwoFactorStatusEmail(user, true)
 	go utils.LogInfo(enable_2fa, user.Email, uuid.Nil, repository.UserObjectType)
 	return ctx.Status(fiber.StatusOK).JSON(
 		utils.SendResponse(fiber.Map{"recoveryCodes": codes}, i18n.ToLocalString(ctx, "Two-factor authentication enabled")),
@@ -548,21 +558,108 @@ func disableTwoFactor(ctx *fiber.Ctx) error {
 	if err := queries.DeleteRecoveryCodes(ctx.Context(), userId); err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
+	removeTrustedDeviceCookie(ctx)
 
 	updated, err := queries.GetUserById(ctx.Context(), userId)
 	if err == nil {
 		go addUserToCache(updated)
 	}
 
+	go sendTwoFactorStatusEmail(user, false)
 	go utils.LogInfo(disable_2fa, user.Email, uuid.Nil, repository.UserObjectType)
 	return ctx.Status(fiber.StatusOK).JSON(
 		utils.SendResponse(nil, i18n.ToLocalString(ctx, "Two-factor authentication disabled")),
 	)
 }
 
+// sendTwoFactorStatusEmail warns the account owner whenever 2FA changes; a
+// missing mailer must not break the change itself.
+func sendTwoFactorStatusEmail(user repository.User, enabled bool) {
+	if utils.Env.MailerEmail == "" {
+		return
+	}
+	if err := mailer.EmailTwoFactorStatusToUser(user.Locale, user.Email, user.Name, enabled).Send(); err != nil {
+		utils.LogError(two_factor_login, user.Email, uuid.Nil, repository.UserObjectType, repository.LogData{"error": err.Error()})
+	}
+}
+
+// rotateRecoveryCodes atomically replaces every recovery code, optionally
+// enabling 2FA in the same transaction, so a failure can never leave an
+// account with 2FA on and no codes (or old codes still valid).
+func rotateRecoveryCodes(ctx context.Context, pool *pgxpool.Pool, queries *repository.Queries, userId uuid.UUID, enable bool) ([]string, error) {
+	codes, err := generateRecoveryCodes()
+	if err != nil {
+		return nil, err
+	}
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback(ctx)
+
+	txQueries := queries.WithTx(tx)
+	if err := txQueries.DeleteRecoveryCodes(ctx, userId); err != nil {
+		return nil, err
+	}
+	for _, code := range codes {
+		if err := txQueries.CreateRecoveryCode(ctx, repository.CreateRecoveryCodeParams{
+			UserID:   userId,
+			CodeHash: hashRecoveryCode(code),
+		}); err != nil {
+			return nil, err
+		}
+	}
+	if enable {
+		if err := txQueries.EnableUserTwoFactor(ctx, userId); err != nil {
+			return nil, err
+		}
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return nil, err
+	}
+	return codes, nil
+}
+
+func regenerateRecoveryCodes(ctx *fiber.Ctx) error {
+	userId, _ := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+
+	reqBody := twoFactorPasswordReq{}
+	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+	}
+
+	pgConn, err := utils.GetPostgresDB()
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	queries := repository.New(pgConn)
+	user, err := queries.GetUserById(ctx.Context(), userId)
+	if err != nil {
+		return fiber.NewError(fiber.StatusNotFound)
+	}
+	if !user.TwoFactorEnabled {
+		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Two-factor authentication is not enabled"))
+	}
+	if err := checkReauth(ctx, queries, user, reqBody.Password); err != nil {
+		return err
+	}
+
+	codes, err := rotateRecoveryCodes(ctx.Context(), pgConn, queries, userId, false)
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+
+	go utils.LogInfo(regenerate_recovery_codes, user.Email, uuid.Nil, repository.UserObjectType)
+	return ctx.Status(fiber.StatusOK).JSON(
+		utils.SendResponse(fiber.Map{"recoveryCodes": codes}, i18n.ToLocalString(ctx, "Recovery codes regenerated")),
+	)
+}
+
 type twoFactorLoginReq struct {
 	Challenge string `json:"challenge" validate:"required"`
 	Code      string `json:"code" validate:"required"`
+	// skip the code on this browser for 30 days
+	RememberDevice bool `json:"rememberDevice"`
 }
 
 func twoFactorLogin(ctx *fiber.Ctx) error {
@@ -598,10 +695,17 @@ func twoFactorLogin(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusUnauthorized, i18n.ToLocalString(ctx, "Invalid or expired login challenge"))
 	}
 
-	if !verifyTwoFactor(ctx.Context(), queries, user, reqBody.Code) {
+	if !verifyTwoFactor(ctx.Context(), queries, user, reqBody.Code) && !verifyEmailOtp(ctx, queries, user, reqBody.Code) {
 		utils.RecordLoginFailure(email)
 		go utils.LogError(two_factor_login, user.Email, uuid.Nil, repository.UserObjectType)
 		return fiber.NewError(fiber.StatusUnauthorized, i18n.ToLocalString(ctx, "Invalid two-factor code"))
+	}
+
+	if reqBody.RememberDevice {
+		// a trusted device is a convenience, never a reason to fail the login
+		if token, err := generateTrustedDeviceToken(user); err == nil {
+			setTrustedDeviceCookie(ctx, token)
+		}
 	}
 
 	if err := startSession(ctx, queries, user); err != nil {

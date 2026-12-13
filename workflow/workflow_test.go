@@ -1,6 +1,8 @@
 package workflow
 
 import (
+	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -184,6 +186,40 @@ func TestIsPrivateHost(t *testing.T) {
 		if isPrivateHost(host) {
 			t.Errorf("isPrivateHost(%q) = true, want false", host)
 		}
+	}
+}
+
+func TestSafeDialContextRefusesPrivateTargets(t *testing.T) {
+	for _, address := range []string{"127.0.0.1:80", "localhost:80", "[::1]:80", "169.254.169.254:80"} {
+		if _, err := safeDialContext(context.Background(), "tcp", address); err == nil {
+			t.Errorf("safeDialContext(%q) connected, want refusal", address)
+		}
+	}
+}
+
+func TestRetry(t *testing.T) {
+	retryBaseDelay = 0
+	defer func() { retryBaseDelay = time.Second }()
+
+	attempts := 0
+	if err := retry(context.Background(), 3, func() error {
+		attempts++
+		if attempts < 3 {
+			return errors.New("transient")
+		}
+		return nil
+	}); err != nil || attempts != 3 {
+		t.Fatalf("retry did not recover: attempts=%d err=%v", attempts, err)
+	}
+
+	if err := retry(context.Background(), 2, func() error { return errors.New("always") }); err == nil {
+		t.Fatal("retry gave up silently")
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if err := retry(ctx, 3, func() error { return errors.New("transient") }); !errors.Is(err, context.Canceled) {
+		t.Fatalf("canceled retry returned %v", err)
 	}
 }
 
@@ -373,6 +409,35 @@ func TestExplainConditions(t *testing.T) {
 	}
 	if checks[1].Field != "missing" || checks[1].Exists {
 		t.Fatalf("missing field should be reported as absent: %+v", checks[1])
+	}
+}
+
+func TestWithStepResult(t *testing.T) {
+	payload := map[string]interface{}{"name": "Ada"}
+	payload = withStepResult(payload, 0, map[string]interface{}{"task_id": "t-1"})
+	payload = withStepResult(payload, 2, map[string]interface{}{"status_code": float64(200)})
+	payload = withStepResult(payload, 1, nil) // a step without output adds nothing
+
+	if got := RenderTemplate("{{steps.1.task_id}}/{{steps.3.status_code}}", payload); got != "t-1/200" {
+		t.Fatalf("steps context rendered %q", got)
+	}
+	if EvaluateCondition(condition("steps.1.task_id", "equals", "t-1"), payload) != true {
+		t.Fatal("a condition could not see an earlier step's output")
+	}
+}
+
+func TestRetryPolicy(t *testing.T) {
+	if !isRetryableAction(ActionWebhook, errors.New("connection reset")) {
+		t.Fatal("webhook errors should be retryable")
+	}
+	if isRetryableAction(ActionCreateTask, errors.New("task title is required")) {
+		t.Fatal("validation errors should not be retryable")
+	}
+	if !isRetryableAction(ActionCreateTask, errCommandTimeout) {
+		t.Fatal("a command timeout should be retryable")
+	}
+	if retryBackoff(1) != time.Minute || retryBackoff(3) != 4*time.Minute {
+		t.Fatalf("unexpected backoff: %v %v", retryBackoff(1), retryBackoff(3))
 	}
 }
 

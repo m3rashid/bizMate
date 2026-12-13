@@ -167,6 +167,34 @@ func (counters *analysisCounters) summary(views int64, sources, devices map[stri
 	return summary
 }
 
+// addShownToAnalysis replays each response through the form logic so branch
+// analytics can compare how often a field was shown with how often it was
+// answered.
+func addShownToAnalysis(fields []Analysis, formBody repository.FormBody, responses map[string]interface{}) {
+	reachable := reachableFieldNames(formBody, responses)
+	hiddenParents := hiddenByAncestor(formBody, responses)
+	elements := map[string]repository.FormElementType{}
+	collectFormElements(formBody, elements)
+	for i := range fields {
+		if reachable != nil && !reachable[fields[i].Name] {
+			continue
+		}
+		if hiddenParents[fields[i].Name] {
+			continue
+		}
+		element, ok := elements[fields[i].Name]
+		if !ok {
+			continue
+		}
+		if elementIsVisible(element, responses) {
+			fields[i].Shown++
+			if responseFieldAnswered(responses[fields[i].Name]) {
+				fields[i].Answered++
+			}
+		}
+	}
+}
+
 func addFormResponseToAnalysis(fields []Analysis, response repository.FormResponse) {
 	for i := range fields {
 		value := response.Response[fields[i].Name]

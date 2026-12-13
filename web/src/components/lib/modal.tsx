@@ -21,10 +21,10 @@ export function Modal(props: ModalProps) {
 			<Dialog onClose={props.setOpen} className='relative z-10'>
 				<TransitionChild
 					as={Fragment}
-					enter='ease-out duration-300'
-					enterFrom='opacity-0 scale-50'
-					enterTo='opacity-100 scale-100'
-					leave='ease-in duration-200'
+					enter='ease-out duration-200'
+					enterFrom='opacity-0'
+					enterTo='opacity-100'
+					leave='ease-in duration-150'
 					leaveFrom='opacity-100'
 					leaveTo='opacity-0'
 				>
@@ -35,12 +35,12 @@ export function Modal(props: ModalProps) {
 					<div className='flex min-h-full items-center justify-center p-4 text-center sm:items-center sm:p-0'>
 						<TransitionChild
 							as={Fragment}
-							enter='ease-out duration-300'
-							enterFrom='opacity-0 translate-y-4 sm:translate-y-0 scale-50'
+							enter='ease-out duration-200'
+							enterFrom='opacity-0 translate-y-4 sm:translate-y-0 scale-95'
 							enterTo='opacity-100 translate-y-0 scale-100'
-							leave='ease-in duration-200'
+							leave='ease-in duration-150'
 							leaveFrom='opacity-100 translate-y-0 scale-100'
-							leaveTo='opacity-0 translate-y-4 sm:translate-y-0 scale-0'
+							leaveTo='opacity-0 translate-y-4 sm:translate-y-0 scale-95'
 						>
 							<DialogPanel
 								className={cn(
