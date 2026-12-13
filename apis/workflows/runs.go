@@ -86,6 +86,75 @@ func getRun(ctx *fiber.Ctx) error {
 	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(run, i18n.ToLocalString(ctx, "Workflow run fetched successfully")))
 }
 
+func listRunNodes(ctx *fiber.Ctx) error {
+	_, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+	runId, err := utils.StringToUuid(ctx.Params("runId"))
+	if err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid Run ID"))
+	}
+
+	pgConn, err := utils.GetPostgresDB()
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	queries := repository.New(pgConn)
+	// scoping through the run keeps the node list tenant-safe
+	if _, err := queries.GetWorkflowRunById(ctx.Context(), repository.GetWorkflowRunByIdParams{ID: runId, WorkspaceID: workspaceId}); err != nil {
+		return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Workflow run not found"))
+	}
+	nodes, err := queries.ListWorkflowRunNodes(ctx.Context(), runId)
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(nodes, i18n.ToLocalString(ctx, "Workflow nodes fetched successfully")))
+}
+
+func retryRunNode(ctx *fiber.Ctx) error {
+	_, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+	runId, err := utils.StringToUuid(ctx.Params("runId"))
+	if err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid Run ID"))
+	}
+
+	pgConn, err := utils.GetPostgresDB()
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	queries := repository.New(pgConn)
+	run, err := queries.GetWorkflowRunById(ctx.Context(), repository.GetWorkflowRunByIdParams{ID: runId, WorkspaceID: workspaceId})
+	if err != nil {
+		return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Workflow run not found"))
+	}
+	if run.GraphSnapshot.IsEmpty() {
+		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Only graph runs have nodes"))
+	}
+	if !utils.Env.WorkflowQueueEnabled {
+		return fiber.NewError(fiber.StatusServiceUnavailable, i18n.ToLocalString(ctx, "The workflow worker is not enabled"))
+	}
+	nodeId := ctx.Params("nodeId")
+
+	tx, err := pgConn.Begin(ctx.Context())
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	defer tx.Rollback(ctx.Context())
+	txQueries := queries.WithTx(tx)
+	node, err := txQueries.ResetWorkflowRunNode(ctx.Context(), repository.ResetWorkflowRunNodeParams{RunID: runId, NodeID: nodeId})
+	if err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "This node cannot be retried"))
+	}
+	if err := txQueries.ReopenWorkflowRun(ctx.Context(), repository.ReopenWorkflowRunParams{ID: runId, WorkspaceID: workspaceId}); err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	if err := tx.Commit(ctx.Context()); err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	if err := workflow.EnqueueNode(runId, workspaceId, nodeId); err != nil {
+		return fiber.NewError(fiber.StatusServiceUnavailable, i18n.ToLocalString(ctx, "Could not queue the node"))
+	}
+	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(node, i18n.ToLocalString(ctx, "Workflow node retried")))
+}
+
 func cancelRun(ctx *fiber.Ctx) error {
 	_, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 	runId, err := utils.StringToUuid(ctx.Params("runId"))

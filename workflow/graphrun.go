@@ -99,6 +99,13 @@ func handleNodeMessage(ctx context.Context, queries *repository.Queries, queue Q
 		_ = queue.Delete(ctx, message.ReceiptHandle)
 		return
 	}
+	if run.DeadlineAt.Valid && now().After(run.DeadlineAt.Time) {
+		msg := "run exceeded its maximum lifetime"
+		_ = queries.CancelWorkflowRunNodes(ctx, run.ID)
+		setRunStatus(ctx, queries, run.ID, run.WorkspaceID, RunStatusFailed, &msg)
+		_ = queue.Delete(ctx, message.ReceiptHandle)
+		return
+	}
 
 	node, err := queries.ClaimWorkflowRunNode(ctx, repository.ClaimWorkflowRunNodeParams{RunID: runID, NodeID: job.NodeID})
 	if err != nil {
@@ -168,6 +175,17 @@ func handleNodeMessage(ctx context.Context, queries *repository.Queries, queue Q
 		output, err = runner.perform(action)
 	}
 	if err != nil {
+		// transient failures park the node with a backoff; the scheduler resumes it
+		if isRetryableAction(action.Type, err) && node.Attempt < maxActionAttempts {
+			_ = queries.WaitWorkflowRunNode(ctx, repository.WaitWorkflowRunNodeParams{
+				RunID:    run.ID,
+				NodeID:   node.NodeID,
+				ResumeAt: pgtype.Timestamptz{Time: now().Add(retryBackoff(node.Attempt)), Valid: true},
+			})
+			refreshRunStatus(ctx, queries, run.ID, run.WorkspaceID)
+			_ = queue.Delete(ctx, message.ReceiptHandle)
+			return
+		}
 		finishNodeFailed(ctx, queries, queue, run, node.NodeID, err.Error())
 		_ = queue.Delete(ctx, message.ReceiptHandle)
 		return
@@ -287,10 +305,20 @@ func refreshRunStatus(ctx context.Context, queries *repository.Queries, runID uu
 	if active == 0 && waiting == 0 {
 		_ = queries.SkipPendingWorkflowRunNodes(ctx, runID)
 		status := RunStatusSuccess
+		errMsg := ""
 		if failed {
 			status = RunStatusFailed
+			for _, node := range nodes {
+				if node.Status == "failed" && node.Error != nil {
+					errMsg = *node.Error
+					break
+				}
+			}
 		}
 		setRunStatus(ctx, queries, runID, workspaceID, status, nil)
+		if wf, err := queries.GetWorkflowById(ctx, repository.GetWorkflowByIdParams{ID: run.WorkflowID, WorkspaceID: workspaceID}); err == nil {
+			recordRunOutcome(ctx, queries, wf, runID, status, errMsg)
+		}
 		return
 	}
 	status := RunStatusRunning
@@ -298,6 +326,15 @@ func refreshRunStatus(ctx context.Context, queries *repository.Queries, runID uu
 		status = RunStatusWaiting
 	}
 	setRunStatus(ctx, queries, runID, workspaceID, status, nil)
+}
+
+// EnqueueNode sends one node job, used by the API when a failed node is
+// retried from run history.
+func EnqueueNode(runID uuid.UUID, workspaceID uuid.UUID, nodeID string) error {
+	if jobQueue == nil {
+		return errQueueNotConfigured
+	}
+	return jobQueue.Send(context.Background(), encodeJob(Job{RunID: runID.String(), WorkspaceID: workspaceID.String(), NodeID: nodeID}))
 }
 
 // ResumeDueWorkflowRunNodes wakes delayed nodes whose resume time passed.

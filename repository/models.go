@@ -302,25 +302,27 @@ type UsersWorkspacesRelation struct {
 }
 
 type Workflow struct {
-	ID            uuid.UUID             `json:"id"`
-	WorkspaceID   uuid.UUID             `json:"workspace_id"`
-	Name          string                `json:"name"`
-	Description   string                `json:"description"`
-	Enabled       bool                  `json:"enabled"`
-	TriggerType   string                `json:"trigger_type"`
-	TriggerConfig WorkflowTriggerConfig `json:"trigger_config"`
-	Conditions    WorkflowConditionSet  `json:"conditions"`
-	Actions       WorkflowActionList    `json:"actions"`
-	CreatedByID   uuid.UUID             `json:"created_by_id"`
-	UpdatedByID   pgtype.UUID           `json:"updated_by_id"`
-	RunCount      int32                 `json:"run_count"`
-	LastRunAt     pgtype.Timestamptz    `json:"last_run_at"`
-	Deleted       bool                  `json:"deleted"`
-	CreatedAt     pgtype.Timestamptz    `json:"created_at"`
-	UpdatedAt     pgtype.Timestamptz    `json:"updated_at"`
-	LastRunStatus *string               `json:"last_run_status"`
-	LastRunError  *string               `json:"last_run_error"`
-	Graph         WorkflowGraph         `json:"graph"`
+	ID                  uuid.UUID             `json:"id"`
+	WorkspaceID         uuid.UUID             `json:"workspace_id"`
+	Name                string                `json:"name"`
+	Description         string                `json:"description"`
+	Enabled             bool                  `json:"enabled"`
+	TriggerType         string                `json:"trigger_type"`
+	TriggerConfig       WorkflowTriggerConfig `json:"trigger_config"`
+	Conditions          WorkflowConditionSet  `json:"conditions"`
+	Actions             WorkflowActionList    `json:"actions"`
+	CreatedByID         uuid.UUID             `json:"created_by_id"`
+	UpdatedByID         pgtype.UUID           `json:"updated_by_id"`
+	RunCount            int32                 `json:"run_count"`
+	LastRunAt           pgtype.Timestamptz    `json:"last_run_at"`
+	Deleted             bool                  `json:"deleted"`
+	CreatedAt           pgtype.Timestamptz    `json:"created_at"`
+	UpdatedAt           pgtype.Timestamptz    `json:"updated_at"`
+	LastRunStatus       *string               `json:"last_run_status"`
+	LastRunError        *string               `json:"last_run_error"`
+	Graph               WorkflowGraph         `json:"graph"`
+	ConsecutiveFailures int32                 `json:"consecutive_failures"`
+	Draft               WorkflowDefinition    `json:"draft"`
 }
 
 type WorkflowCommand struct {
@@ -361,6 +363,9 @@ type WorkflowRun struct {
 	SourceID          *string               `json:"source_id"`
 	CancelRequestedAt pgtype.Timestamptz    `json:"cancel_requested_at"`
 	GraphSnapshot     WorkflowGraph         `json:"graph_snapshot"`
+	DeadlineAt        pgtype.Timestamptz    `json:"deadline_at"`
+	OutcomeRecorded   bool                  `json:"outcome_recorded"`
+	RetryAttempt      int32                 `json:"retry_attempt"`
 }
 
 type WorkflowRunNode struct {
@@ -373,6 +378,15 @@ type WorkflowRunNode struct {
 	StartedAt  pgtype.Timestamptz    `json:"started_at"`
 	FinishedAt pgtype.Timestamptz    `json:"finished_at"`
 	ResumeAt   pgtype.Timestamptz    `json:"resume_at"`
+}
+
+type WorkflowVersion struct {
+	ID          uuid.UUID          `json:"id"`
+	WorkflowID  uuid.UUID          `json:"workflow_id"`
+	WorkspaceID uuid.UUID          `json:"workspace_id"`
+	Definition  WorkflowDefinition `json:"definition"`
+	CreatedByID uuid.UUID          `json:"created_by_id"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
 }
 
 type Workspace struct {

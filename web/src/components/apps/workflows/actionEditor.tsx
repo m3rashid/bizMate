@@ -493,3 +493,46 @@ function toArray(value: unknown): string[] {
 function toActions(value: unknown): WorkflowAction[] {
   return Array.isArray(value) ? (value as WorkflowAction[]) : [];
 }
+
+// One action's config fields with their own data, for editors that do not use
+// the action list (the graph node inspector).
+export function SingleActionEditor(props: {
+  action: WorkflowAction;
+  onChange: (action: WorkflowAction) => void;
+  workspaceId: string;
+  fieldSuggestions?: string[];
+}) {
+  const { t } = useTranslation();
+  const { data: members } = useGetWorkspaceMembersQuery(props.workspaceId);
+  const { data: roles } = useGetAllRolesQuery(props.workspaceId);
+  const { data: projects } = useGetProjects(props.workspaceId, { limit: 100 });
+
+  return (
+    <ActionConfigFields
+      action={props.action}
+      workspaceId={props.workspaceId}
+      depth={0}
+      pathPrefix="node"
+      fieldSuggestions={props.fieldSuggestions}
+      memberOptions={workspaceMemberOptions(members?.data ?? [])}
+      roleOptions={(roles?.data?.docs ?? []).map((role) => ({
+        value: role.id,
+        label: role.name,
+      }))}
+      projectOptions={[
+        { value: "", label: t("No project") },
+        ...(projects?.data?.docs ?? []).map((project) => ({
+          value: project.id,
+          label: project.name,
+        })),
+      ]}
+      setConfig={(key, value) =>
+        props.onChange({
+          ...props.action,
+          config: { ...props.action.config, [key]: value },
+        })
+      }
+      setAction={props.onChange}
+    />
+  );
+}

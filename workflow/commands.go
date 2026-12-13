@@ -34,6 +34,8 @@ const (
 	commandTimeout      = 2 * time.Minute
 )
 
+var errCommandTimeout = errors.New("timed out waiting for the action to be applied")
+
 // isCommandAction reports whether an action writes domain state and must go
 // through the API. Webhook is a side effect but stays in the worker, which is
 // the only process allowed to make it.
@@ -85,7 +87,7 @@ func (r *runContext) runCommand(action repository.WorkflowAction) (map[string]in
 	if err != nil {
 		return nil, err
 	}
-	if err := commandQueue.Send(r.ctx, body); err != nil {
+	if err := retry(r.ctx, maxActionAttempts, func() error { return commandQueue.Send(r.ctx, body) }); err != nil {
 		return nil, fmt.Errorf("could not queue the action: %w", err)
 	}
 	return r.awaitCommand(commandID)
@@ -100,7 +102,7 @@ func (r *runContext) awaitCommand(commandID string) (map[string]interface{}, err
 	for {
 		select {
 		case <-ctx.Done():
-			return nil, errors.New("timed out waiting for the action to be applied")
+			return nil, errCommandTimeout
 		case <-ticker.C:
 			command, err := r.queries.GetWorkflowCommand(ctx, commandID)
 			if err != nil {

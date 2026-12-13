@@ -88,6 +88,14 @@
             {
               "column": "workflow_run_nodes.output",
               "go_type": { "type": "WorkflowTriggerConfig" }
+            },
+            {
+              "column": "workflows.draft",
+              "go_type": { "type": "WorkflowDefinition" }
+            },
+            {
+              "column": "workflow_versions.definition",
+              "go_type": { "type": "WorkflowDefinition" }
             }
           ]
         }

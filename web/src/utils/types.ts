@@ -360,6 +360,7 @@ export type WorkflowNode = {
   type: WorkflowActionType;
   config?: Record<string, unknown>;
   join?: "all" | "any";
+  position?: { x: number; y: number };
 };
 
 export type WorkflowEdge = {
@@ -385,6 +386,7 @@ export type Workflow = BaseModel &
     conditions: WorkflowConditionSet;
     actions: WorkflowAction[];
     graph: WorkflowGraph;
+    draft?: Partial<WorkflowDefinition>;
     run_count: number;
     last_run_at: string | null;
     last_run_status: WorkflowRunStatus | null;
@@ -403,6 +405,18 @@ export type WorkflowActionLog = {
   finished_at: string;
 };
 
+export type WorkflowRunNode = {
+  run_id: ID;
+  node_id: string;
+  status: string;
+  attempt: number;
+  output: Record<string, unknown> | null;
+  error: string | null;
+  started_at: string | null;
+  finished_at: string | null;
+  resume_at: string | null;
+};
+
 export type WorkflowRunStatus =
   | "queued"
   | "running"
@@ -419,6 +433,7 @@ export type WorkflowRun = BaseModel & {
   status: WorkflowRunStatus;
   trigger_type: WorkflowTriggerType;
   trigger_payload: Record<string, unknown>;
+  graph_snapshot?: WorkflowGraph;
   source_type: string | null;
   source_id: string | null;
   cancel_requested_at: string | null;
@@ -439,10 +454,38 @@ export type WorkflowTemplate = {
   id: string;
   name: string;
   description: string;
+  category: string;
   trigger_type: WorkflowTriggerType;
   trigger_config: Record<string, unknown>;
   conditions: WorkflowConditionSet;
   actions: WorkflowAction[];
+};
+
+export type WorkflowDefinition = {
+  trigger_type: WorkflowTriggerType;
+  trigger_config: Record<string, unknown>;
+  conditions: WorkflowConditionSet;
+  actions: WorkflowAction[];
+  graph: WorkflowGraph;
+};
+
+export type WorkflowVersion = {
+  id: ID;
+  workflow_id: ID;
+  workspace_id: ID;
+  definition: WorkflowDefinition;
+  created_by_id: ID;
+  created_at: string;
+};
+
+export type WorkflowAnalytics = {
+  workflow_id: ID;
+  total_runs: number;
+  succeeded: number;
+  failed: number;
+  canceled: number;
+  avg_seconds: number;
+  top_errors: Array<{ error: string; failures: number }>;
 };
 
 export type WorkflowMeta = {

@@ -8,9 +8,13 @@ import {
   ApiResponse,
   PaginationResponse,
   Workflow,
+  WorkflowAnalytics,
+  WorkflowDefinition,
   WorkflowGraph,
   WorkflowMeta,
   WorkflowRun,
+  WorkflowRunNode,
+  WorkflowVersion,
   WorkflowTemplate,
   WorkflowTestResult,
 } from "@/utils/types";
@@ -90,6 +94,21 @@ export function useGetWorkflowMeta(workspaceId: string) {
   });
 }
 
+export function useGetWorkflowAnalytics(
+  workspaceId: string,
+  workflowId?: string,
+) {
+  return useQuery({
+    queryKey: [queryKeys.workflowRuns, workspaceId, "analytics", workflowId],
+    queryFn: () =>
+      apiClient<ApiResponse<WorkflowAnalytics[]>>(
+        `/${workspaceId}/workflows/analytics/all${workflowId ? `?workflow_id=${workflowId}` : ""}`,
+      ),
+    staleTime: 0,
+    refetchOnMount: "always",
+  });
+}
+
 export function useGetWorkflowTemplates(workspaceId: string) {
   return useQuery({
     queryKey: [queryKeys.workflowTemplates, workspaceId],
@@ -128,6 +147,143 @@ export function useGetWorkflowRun(workspaceId: string, runId?: string | null) {
       apiClient<ApiResponse<WorkflowRun>>(
         `/${workspaceId}/workflows/runs/one/${runId}`,
       ),
+  });
+}
+
+export function useGetWorkflowRunNodes(
+  workspaceId: string,
+  runId?: string,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: [queryKeys.workflowRun, workspaceId, runId, "nodes"],
+    enabled: !!runId && enabled,
+    queryFn: () =>
+      apiClient<ApiResponse<WorkflowRunNode[]>>(
+        `/${workspaceId}/workflows/runs/one/${runId}/nodes`,
+      ),
+  });
+}
+
+export function useRetryWorkflowNodeMutation(
+  workspaceId: string,
+  runId: string,
+) {
+  const { t } = useTranslation();
+  return useMutation({
+    mutationFn: (nodeId: string) =>
+      apiClient<ApiResponse<WorkflowRunNode>>(
+        `/${workspaceId}/workflows/runs/${runId}/nodes/${nodeId}/retry`,
+        { method: "POST" },
+      ),
+    onSuccess: (data) => {
+      if (data?.success) {
+        toast.success(data.message || t("Workflow node retried"));
+        getQueryClient().invalidateQueries({
+          queryKey: [queryKeys.workflowRun, workspaceId, runId, "nodes"],
+        });
+        getQueryClient().invalidateQueries({
+          queryKey: [queryKeys.workflowRuns],
+        });
+      } else toast.error(data?.message || t("Could not retry the node"));
+    },
+  });
+}
+
+export type WorkflowDefinitionBody = {
+  trigger_type: string;
+  trigger_config: Record<string, unknown>;
+  conditions: Record<string, unknown>;
+  actions: Array<{ type: string; config: Record<string, unknown> }>;
+  graph?: WorkflowGraph;
+};
+
+export function useSaveWorkflowDraftMutation(
+  workspaceId: string,
+  workflowId: string,
+) {
+  const { t } = useTranslation();
+  return useMutation({
+    mutationFn: (body: WorkflowDefinitionBody) =>
+      apiClient<ApiResponse<WorkflowDefinition>>(
+        `/${workspaceId}/workflows/${workflowId}/draft`,
+        { method: "POST", data: body },
+      ),
+    onSuccess: (data) => {
+      if (data?.success) {
+        toast.success(data.message || t("Workflow draft saved"));
+        getQueryClient().invalidateQueries({
+          queryKey: [queryKeys.workflow, workspaceId, workflowId],
+        });
+      } else toast.error(data?.message || t("Could not save the draft"));
+    },
+  });
+}
+
+export function usePublishWorkflowMutation(
+  workspaceId: string,
+  workflowId: string,
+) {
+  const { t } = useTranslation();
+  return useMutation({
+    mutationFn: () =>
+      apiClient<ApiResponse<WorkflowVersion>>(
+        `/${workspaceId}/workflows/${workflowId}/publish`,
+        { method: "POST" },
+      ),
+    onSuccess: (data) => {
+      if (data?.success) {
+        toast.success(data.message || t("Workflow published"));
+        getQueryClient().invalidateQueries({ queryKey: [queryKeys.workflows] });
+        getQueryClient().invalidateQueries({
+          queryKey: [queryKeys.workflow, workspaceId, workflowId],
+        });
+        getQueryClient().invalidateQueries({
+          queryKey: [queryKeys.workflowVersions, workspaceId, workflowId],
+        });
+      } else toast.error(data?.message || t("Could not publish the workflow"));
+    },
+  });
+}
+
+export function useGetWorkflowVersions(
+  workspaceId: string,
+  workflowId?: string,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: [queryKeys.workflowVersions, workspaceId, workflowId],
+    enabled: !!workflowId && enabled,
+    queryFn: () =>
+      apiClient<ApiResponse<WorkflowVersion[]>>(
+        `/${workspaceId}/workflows/${workflowId}/versions`,
+      ),
+  });
+}
+
+export function useRollbackWorkflowVersionMutation(
+  workspaceId: string,
+  workflowId: string,
+) {
+  const { t } = useTranslation();
+  return useMutation({
+    mutationFn: (versionId: string) =>
+      apiClient<ApiResponse<WorkflowVersion>>(
+        `/${workspaceId}/workflows/${workflowId}/versions/${versionId}/rollback`,
+        { method: "POST" },
+      ),
+    onSuccess: (data) => {
+      if (data?.success) {
+        toast.success(data.message || t("Workflow version rolled back"));
+        getQueryClient().invalidateQueries({ queryKey: [queryKeys.workflows] });
+        getQueryClient().invalidateQueries({
+          queryKey: [queryKeys.workflow, workspaceId, workflowId],
+        });
+        getQueryClient().invalidateQueries({
+          queryKey: [queryKeys.workflowVersions, workspaceId, workflowId],
+        });
+      } else toast.error(data?.message || t("Could not roll back the version"));
+    },
   });
 }
 

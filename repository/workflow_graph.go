@@ -10,10 +10,17 @@ type WorkflowGraph struct {
 	Edges []WorkflowEdge `json:"edges"`
 }
 
+type WorkflowNodePosition struct {
+	X float64 `json:"x"`
+	Y float64 `json:"y"`
+}
+
 type WorkflowNode struct {
 	ID     string                 `json:"id"`
 	Type   string                 `json:"type"`
 	Config map[string]interface{} `json:"config,omitempty"`
+	// Position is only for the builder canvas; the engine ignores it.
+	Position *WorkflowNodePosition `json:"position,omitempty"`
 	// Join decides when a node with several incoming edges runs: all (default)
 	// or any.
 	Join string `json:"join,omitempty"`
@@ -72,4 +79,18 @@ func (graph WorkflowGraph) Roots() []string {
 	}
 	sort.Strings(roots)
 	return roots
+}
+
+// WorkflowDefinition is the full editable definition: what a draft holds and
+// what a published version snapshots.
+type WorkflowDefinition struct {
+	TriggerType   string                `json:"trigger_type"`
+	TriggerConfig WorkflowTriggerConfig `json:"trigger_config"`
+	Conditions    WorkflowConditionSet  `json:"conditions"`
+	Actions       WorkflowActionList    `json:"actions"`
+	Graph         WorkflowGraph         `json:"graph"`
+}
+
+func (definition WorkflowDefinition) IsEmpty() bool {
+	return definition.TriggerType == "" && len(definition.Actions) == 0 && definition.Graph.IsEmpty()
 }

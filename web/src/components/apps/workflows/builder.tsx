@@ -2,6 +2,8 @@
 
 import { ActionListEditor } from "./actionEditor";
 import { ConditionSetEditor } from "./conditionEditor";
+import { GraphEditor } from "./graphEditor";
+import { DefinitionDiff } from "./versionDiff";
 import {
   actionLabel,
   actionSummary,
@@ -17,8 +19,13 @@ import { apiClient } from "@/api/config";
 import { queryKeys } from "@/api/queryKeys";
 import {
   useCreateWorkflowMutation,
+  useGetWorkflowVersions,
+  usePublishWorkflowMutation,
+  useRollbackWorkflowVersionMutation,
+  useSaveWorkflowDraftMutation,
   useTestWorkflowMutation,
   useUpdateWorkflowMutation,
+  WorkflowDefinitionBody,
 } from "@/api/workflows/client";
 import { Button } from "@/components/lib/button";
 import { Input } from "@/components/lib/input";
@@ -194,9 +201,6 @@ export function WorkflowBuilder(props: {
   const [sample, setSample] = useState<Array<{ key: string; value: string }>>(
     [],
   );
-  // the textarea keeps invalid JSON while the user types; form.graph only
-  // holds what parsed cleanly
-  const [graphText, setGraphText] = useState("");
   const [testResult, setTestResult] = useState<WorkflowTestResult | null>(null);
   const { data: forms } = useQuery({
     queryKey: [queryKeys.forms, props.workspaceId, "picker"],
@@ -211,19 +215,22 @@ export function WorkflowBuilder(props: {
     if (!props.open) return;
     const wf = props.workflow;
     const template = props.template;
+    // an unpublished draft wins over the live definition
+    const draft = wf?.draft?.trigger_type ? wf.draft : undefined;
     const next = wf
       ? {
           name: wf.name,
           description: wf.description || "",
           enabled: wf.enabled,
-          triggerType: wf.trigger_type,
-          triggerConfig: wf.trigger_config || {},
+          triggerType: (draft?.trigger_type ??
+            wf.trigger_type) as WorkflowTriggerType,
+          triggerConfig: draft?.trigger_config ?? wf.trigger_config ?? {},
           conditions: {
-            match: wf.conditions?.match || "all",
-            groups: wf.conditions?.groups ?? [],
+            match: draft?.conditions?.match || wf.conditions?.match || "all",
+            groups: draft?.conditions?.groups ?? wf.conditions?.groups ?? [],
           },
-          actions: wf.actions ?? [],
-          graph: wf.graph ?? { nodes: [], edges: [] },
+          actions: draft?.actions ?? wf.actions ?? [],
+          graph: draft?.graph ?? wf.graph ?? { nodes: [], edges: [] },
         }
       : template
         ? {
@@ -246,9 +253,6 @@ export function WorkflowBuilder(props: {
     setTriggerConfigs({ [next.triggerType]: next.triggerConfig });
     setDiscardOpen(false);
     setTestResult(null);
-    setGraphText(
-      JSON.stringify(next.graph ?? { nodes: [], edges: [] }, null, 2),
-    );
     setSample(
       sampleRows(wf?.trigger_type ?? template?.trigger_type ?? "form_response"),
     );
@@ -284,12 +288,48 @@ export function WorkflowBuilder(props: {
         props.onSaved?.(wf);
       },
     });
+  const workflowId = props.workflow?.id ?? "";
+  const { mutateAsync: saveDraftAsync, isPending: savingDraft } =
+    useSaveWorkflowDraftMutation(props.workspaceId, workflowId);
+  const { mutateAsync: publishAsync, isPending: publishing } =
+    usePublishWorkflowMutation(props.workspaceId, workflowId);
+  const {
+    mutate: rollbackVersion,
+    isPending: rollingBack,
+    variables: rollingBackId,
+  } = useRollbackWorkflowVersionMutation(props.workspaceId, workflowId);
+  const { data: versionsData } = useGetWorkflowVersions(
+    props.workspaceId,
+    workflowId,
+    props.open,
+  );
+
   const { mutate: testWorkflow, isPending: testing } = useTestWorkflowMutation(
     props.workspaceId,
     {
       onSuccess: setTestResult,
     },
   );
+
+  function currentDefinition(): WorkflowDefinitionBody {
+    return {
+      trigger_type: form.triggerType,
+      trigger_config: form.triggerConfig,
+      conditions: form.conditions,
+      actions: graphHasNodes(form.graph) ? [] : form.actions,
+      graph: form.graph,
+    };
+  }
+
+  async function publishCurrent() {
+    if (!props.workflow) return;
+    try {
+      await saveDraftAsync(currentDefinition());
+      await publishAsync();
+    } catch {
+      // the mutation toasts the failure
+    }
+  }
 
   function set<K extends keyof BuilderState>(key: K, value: BuilderState[K]) {
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -359,7 +399,6 @@ export function WorkflowBuilder(props: {
   }
 
   const errors = collectBuilderErrors(form);
-  const graphError = graphJsonError(graphText);
   const scheduleMode = String(form.triggerConfig.mode ?? "interval");
   const scheduleTimeZone = String(form.triggerConfig.timezone || "UTC");
   const nextRun = nextScheduleRun(form.triggerConfig);
@@ -602,25 +641,65 @@ export function WorkflowBuilder(props: {
                 )}
               </p>
             </div>
-            <TextAreaInput
-              name="graph"
-              rows={8}
-              value={graphText}
-              errorText={graphError ? t(graphError) : undefined}
-              onChange={(e) => {
-                setGraphText(e.target.value);
-                try {
-                  const parsed = JSON.parse(e.target.value) as WorkflowGraph;
-                  set("graph", {
-                    nodes: parsed.nodes ?? [],
-                    edges: parsed.edges ?? [],
-                  });
-                } catch {
-                  // keep the last valid graph until the JSON parses
-                }
-              }}
+            <GraphEditor
+              value={form.graph}
+              onChange={(graph) => set("graph", graph)}
+              workspaceId={props.workspaceId}
+              fieldSuggestions={triggerConfigFields[form.triggerType]}
             />
+            <details>
+              <summary className="cursor-pointer text-xs text-disabled">
+                {t("View graph JSON")}
+              </summary>
+              <pre className="mt-1 max-h-40 overflow-auto text-xs text-disabled">
+                {JSON.stringify(form.graph, null, 2)}
+              </pre>
+            </details>
           </section>
+
+          {props.workflow ? (
+            <section className="flex flex-col gap-2">
+              <h3 className="text-base font-semibold">{t("Versions")}</h3>
+              {(versionsData?.data ?? []).length === 0 ? (
+                <p className="text-sm text-disabled">
+                  {t("No published versions yet.")}
+                </p>
+              ) : (
+                <div className="flex flex-col gap-2">
+                  {(versionsData?.data ?? []).map((version) => (
+                    <div
+                      key={version.id}
+                      className="border-cardBorder rounded-md border p-2 text-sm"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-xs text-disabled">
+                          {new Date(version.created_at).toLocaleString()}
+                        </span>
+                        <Button
+                          type="button"
+                          variant="simple"
+                          size="small"
+                          disabled={rollingBack && rollingBackId === version.id}
+                          onClick={() => rollbackVersion(version.id)}
+                        >
+                          {t("Roll back")}
+                        </Button>
+                      </div>
+                      <details className="mt-1">
+                        <summary className="cursor-pointer text-xs text-disabled">
+                          {t("Compare with current")}
+                        </summary>
+                        <DefinitionDiff
+                          before={version.definition}
+                          after={currentDefinition()}
+                        />
+                      </details>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+          ) : null}
 
           <section className="border-cardBorder flex flex-col gap-3 rounded-md border p-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -771,15 +850,32 @@ export function WorkflowBuilder(props: {
             >
               {t("Cancel")}
             </Button>
+            {props.workflow ? (
+              <>
+                <Button
+                  type="button"
+                  variant="simple"
+                  size="small"
+                  disabled={savingDraft || publishing}
+                  onClick={() => saveDraftAsync(currentDefinition())}
+                >
+                  {t("Save draft")}
+                </Button>
+                <Button
+                  type="button"
+                  variant="simple"
+                  size="small"
+                  disabled={savingDraft || publishing}
+                  onClick={publishCurrent}
+                >
+                  {t("Publish")}
+                </Button>
+              </>
+            ) : null}
             <Button
               type="submit"
               size="small"
-              disabled={
-                creating ||
-                updating ||
-                Object.keys(errors).length > 0 ||
-                !!graphError
-              }
+              disabled={creating || updating || Object.keys(errors).length > 0}
             >
               {props.workflow ? t("Update") : t("Create")}
             </Button>
@@ -861,15 +957,4 @@ export function pairsToPayload(
 
 function graphHasNodes(graph: WorkflowGraph | undefined) {
   return (graph?.nodes ?? []).length > 0;
-}
-
-// Empty is fine; anything else must parse as JSON.
-function graphJsonError(text: string): string {
-  if (!text.trim()) return "";
-  try {
-    JSON.parse(text);
-    return "";
-  } catch {
-    return "Graph must be valid JSON";
-  }
 }

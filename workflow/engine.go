@@ -27,9 +27,43 @@ var (
 	logInfo    = utils.LogInfo
 	logWarning = utils.LogWarning
 	logError   = utils.LogError
-	httpClient = &http.Client{Timeout: maxWebhookTimeout * time.Second}
-	now        = time.Now
+	httpClient = &http.Client{
+		Timeout:   maxWebhookTimeout * time.Second,
+		Transport: &http.Transport{DialContext: safeDialContext},
+	}
+	now            = time.Now
+	retryBaseDelay = time.Second
 )
+
+const (
+	maxActionAttempts = 3
+	runMaxLifetime    = 30 * 24 * time.Hour
+)
+
+// retry runs fn with exponential backoff until it succeeds, the attempts run
+// out, or the context is canceled.
+func retry(ctx context.Context, attempts int, fn func() error) error {
+	var err error
+	delay := retryBaseDelay
+	for attempt := 1; attempt <= attempts; attempt++ {
+		if err = fn(); err == nil {
+			return nil
+		}
+		if attempt == attempts {
+			break
+		}
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(delay):
+		}
+		delay *= 2
+	}
+	return err
+}
 
 const workflowWorkerInterval = 30 * time.Second
 
@@ -501,6 +535,9 @@ func (r *runContext) loop() {
 				entry.Status = "failed"
 				entry.Error = err.Error()
 				r.log = append(r.log, entry)
+				if r.retryLater(action.Type, err) {
+					return
+				}
 				r.fail(err)
 				return
 			}
@@ -509,6 +546,7 @@ func (r *runContext) loop() {
 			r.log = append(r.log, entry)
 			r.payload = withStepResult(r.payload, entry.Index, entry.Output)
 			r.index++
+			r.run.RetryAttempt = 0
 			r.persist(RunStatusRunning, pgtype.Timestamptz{}, nil, false)
 		}
 	}
@@ -553,6 +591,39 @@ func (r *runContext) cancel() {
 	auditRun(r.ctx, r.queries, r.workflow, r.run, RunStatusCanceled, msg)
 }
 
+// retryLater parks a run that hit a transient action error and returns true.
+// The scheduler resumes it at the next tick after the backoff, keeping the
+// failed action at next_action_index so nothing before it replays.
+func (r *runContext) retryLater(actionType string, actionErr error) bool {
+	if !isRetryableAction(actionType, actionErr) {
+		return false
+	}
+	attempt := r.run.RetryAttempt + 1
+	if attempt > maxActionAttempts {
+		return false
+	}
+	r.run.RetryAttempt = attempt
+	msg := actionErr.Error()
+	r.persist(RunStatusWaiting, pgtype.Timestamptz{Time: now().Add(retryBackoff(attempt)), Valid: true}, &msg, false)
+	logWarning("workflow_action_retry", "", r.workflow.WorkspaceID, repository.WorkflowObjectType, repository.LogData{
+		"workflow_id": r.workflow.ID.String(), "run_id": r.run.ID.String(), "action": actionType, "attempt": attempt, "error": msg,
+	})
+	return true
+}
+
+// isRetryableAction separates transient failures from errors a retry cannot
+// fix (validation, permissions, unknown role).
+func isRetryableAction(actionType string, err error) bool {
+	if actionType == ActionWebhook {
+		return true
+	}
+	return errors.Is(err, errCommandTimeout) || errors.Is(err, context.DeadlineExceeded)
+}
+
+func retryBackoff(attempt int32) time.Duration {
+	return time.Duration(1<<(attempt-1)) * time.Minute
+}
+
 func persistRun(ctx context.Context, queries *repository.Queries, run repository.WorkflowRun, status string, actionLog repository.WorkflowActionLogList, index int32, resumeAt pgtype.Timestamptz, errMsg *string, finished bool) {
 	if actionLog == nil {
 		actionLog = repository.WorkflowActionLogList{}
@@ -569,6 +640,7 @@ func persistRun(ctx context.Context, queries *repository.Queries, run repository
 		Error:             errMsg,
 		StartedAt:         run.StartedAt,
 		ResumeAt:          resumeAt,
+		RetryAttempt:      run.RetryAttempt,
 		FinishedAt:        finishedAt,
 		ID:                run.ID,
 		WorkspaceID:       run.WorkspaceID,
@@ -595,20 +667,36 @@ func auditRun(ctx context.Context, queries *repository.Queries, wf repository.Wo
 	}
 	go logInfo("workflow_run", "", wf.WorkspaceID, repository.WorkflowObjectType, data)
 
-	// a failed automation is the one outcome nobody watches for, so tell the
-	// owner in their inbox instead of only in the run history
-	if status == RunStatusFailed {
-		notificationservice.NotifyWorkflowAction(
-			ctx,
-			queries,
-			wf.WorkspaceID,
-			[]uuid.UUID{wf.CreatedByID},
-			fmt.Sprintf("Workflow %q failed", wf.Name),
-			errMsg,
-			fmt.Sprintf("/app/%s/workflows", wf.WorkspaceID),
-			wf.ID,
-		)
+	recordRunOutcome(ctx, queries, wf, run.ID, status, errMsg)
+}
+
+// recordRunOutcome tracks consecutive failures per workflow and alerts only at
+// thresholds, instead of one notification per failed run. The run is marked
+// first so a duplicate finalization cannot count twice.
+func recordRunOutcome(ctx context.Context, queries *repository.Queries, wf repository.Workflow, runID uuid.UUID, status string, errMsg string) {
+	if _, err := queries.MarkWorkflowRunOutcomeRecorded(ctx, repository.MarkWorkflowRunOutcomeRecordedParams{ID: runID, WorkspaceID: wf.WorkspaceID}); err != nil {
+		return
 	}
+	if status != RunStatusFailed && status != RunStatusSuccess {
+		return
+	}
+	count, err := queries.RecordWorkflowRunOutcome(ctx, repository.RecordWorkflowRunOutcomeParams{
+		Failed: status == RunStatusFailed, ID: wf.ID, WorkspaceID: wf.WorkspaceID,
+	})
+	if err != nil || status != RunStatusFailed {
+		return
+	}
+	// first alert at 3, then every 5 failures
+	if count < 3 || (count > 3 && count%5 != 0) {
+		return
+	}
+	body := fmt.Sprintf("%d runs failed in a row.", count)
+	if errMsg != "" {
+		body = fmt.Sprintf("%d runs failed in a row. Last error: %s", count, errMsg)
+	}
+	notificationservice.NotifyWorkflowAction(ctx, queries, wf.WorkspaceID, []uuid.UUID{wf.CreatedByID},
+		fmt.Sprintf("Workflow %q keeps failing", wf.Name), body,
+		fmt.Sprintf("/app/%s/workflows", wf.WorkspaceID), wf.ID)
 }
 
 // perform executes one non-flow action and returns its evidence.
@@ -909,8 +997,9 @@ func (r *runContext) sendWebhook(config map[string]interface{}) (map[string]inte
 	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
 		return nil, errors.New("webhook url must be a valid http(s) url")
 	}
-	// shortcut: IP-literal and localhost targets are refused; a hostname that
-	// resolves to a private address (DNS rebinding) is not checked yet
+	// literal private targets are refused here; hostnames are resolved and
+	// checked in safeDialContext, which binds the connection to the resolved
+	// public IP (no DNS-rebinding window)
 	if isPrivateHost(parsed.Hostname()) {
 		return nil, errors.New("webhook host is not allowed")
 	}
@@ -924,15 +1013,31 @@ func (r *runContext) sendWebhook(config map[string]interface{}) (map[string]inte
 	if err != nil {
 		return nil, err
 	}
-	req, err := http.NewRequestWithContext(r.ctx, http.MethodPost, rawURL, bytes.NewReader(body))
-	if err != nil {
-		return nil, err
-	}
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("User-Agent", "BizMate-Workflow")
-	req.Header.Set("X-BizMate-Workflow-ID", r.workflow.ID.String())
 
-	resp, err := httpClient.Do(req)
+	// transient network errors and 5xx/429 retry with backoff; the idempotency
+	// key lets receivers dedupe a repeated call
+	var resp *http.Response
+	err = retry(r.ctx, maxActionAttempts, func() error {
+		req, err := http.NewRequestWithContext(r.ctx, http.MethodPost, rawURL, bytes.NewReader(body))
+		if err != nil {
+			return err
+		}
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("User-Agent", "BizMate-Workflow")
+		req.Header.Set("X-BizMate-Workflow-ID", r.workflow.ID.String())
+		req.Header.Set("X-BizMate-Idempotency-Key", r.run.ID.String()+":"+r.actionKey())
+
+		attempt, err := httpClient.Do(req)
+		if err != nil {
+			return err
+		}
+		if attempt.StatusCode == 429 || attempt.StatusCode >= 500 {
+			attempt.Body.Close()
+			return fmt.Errorf("webhook returned status %d", attempt.StatusCode)
+		}
+		resp = attempt
+		return nil
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -941,6 +1046,14 @@ func (r *runContext) sendWebhook(config map[string]interface{}) (map[string]inte
 		return nil, fmt.Errorf("webhook returned status %d", resp.StatusCode)
 	}
 	return map[string]interface{}{"status_code": resp.StatusCode}, nil
+}
+
+// actionKey identifies the action within its run for idempotency keys.
+func (r *runContext) actionKey() string {
+	if r.nodeID != "" {
+		return r.nodeID
+	}
+	return fmt.Sprintf("%d", r.index)
 }
 
 // isPrivateHost rejects loopback, private, link-local and unspecified targets.
@@ -952,7 +1065,44 @@ func isPrivateHost(host string) bool {
 	if ip == nil {
 		return false
 	}
-	return ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsUnspecified()
+	return isPrivateAddress(ip)
+}
+
+func isPrivateAddress(ip net.IP) bool {
+	return ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsUnspecified()
+}
+
+// safeDialContext resolves the target itself and connects only to a public
+// address. Checking the hostname before dialing would leave a DNS-rebinding
+// window; binding the connection to the resolved IP closes it.
+func safeDialContext(ctx context.Context, network, address string) (net.Conn, error) {
+	host, port, err := net.SplitHostPort(address)
+	if err != nil {
+		return nil, err
+	}
+	if isPrivateHost(host) {
+		return nil, errors.New("webhook host is not allowed")
+	}
+	addresses, err := net.DefaultResolver.LookupIPAddr(ctx, host)
+	if err != nil {
+		return nil, err
+	}
+	dialer := &net.Dialer{Timeout: 5 * time.Second}
+	var lastErr error
+	for _, resolved := range addresses {
+		if isPrivateAddress(resolved.IP) {
+			continue
+		}
+		conn, err := dialer.DialContext(ctx, network, net.JoinHostPort(resolved.IP.String(), port))
+		if err == nil {
+			return conn, nil
+		}
+		lastErr = err
+	}
+	if lastErr != nil {
+		return nil, lastErr
+	}
+	return nil, errors.New("webhook host is not allowed")
 }
 
 func parsePgUUID(raw string) pgtype.UUID {

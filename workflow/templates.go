@@ -7,6 +7,7 @@ type Template struct {
 	ID            string                           `json:"id"`
 	Name          string                           `json:"name"`
 	Description   string                           `json:"description"`
+	Category      string                           `json:"category"`
 	TriggerType   string                           `json:"trigger_type"`
 	TriggerConfig repository.WorkflowTriggerConfig `json:"trigger_config"`
 	Conditions    repository.WorkflowConditionSet  `json:"conditions"`
@@ -16,6 +17,7 @@ type Template struct {
 var Templates = []Template{
 	{
 		ID:          "application-to-interview",
+		Category:    "Hiring",
 		Name:        "Application to interview",
 		Description: "When a job application form is submitted, create a review task, book an interview slot and notify the hiring owner.",
 		TriggerType: TriggerFormResponse,
@@ -42,6 +44,7 @@ var Templates = []Template{
 	},
 	{
 		ID:          "welcome-new-member",
+		Category:    "Onboarding",
 		Name:        "Welcome a new member",
 		Description: "When someone joins the workspace, notify them and give them the Member role.",
 		TriggerType: TriggerUserJoined,
@@ -59,6 +62,7 @@ var Templates = []Template{
 	},
 	{
 		ID:          "response-follow-up",
+		Category:    "Forms",
 		Name:        "Follow up on a response",
 		Description: "When a form receives a response, create a follow-up task and notify the form owner.",
 		TriggerType: TriggerFormResponse,
@@ -78,6 +82,7 @@ var Templates = []Template{
 	},
 	{
 		ID:            "event-created-announce",
+		Category:      "Calendar",
 		Name:          "Announce a new event",
 		Description:   "When a calendar event is created, notify its attendees with the details.",
 		TriggerType:   TriggerCalendarEvent,
@@ -93,6 +98,7 @@ var Templates = []Template{
 	},
 	{
 		ID:          "invite-accepted-onboarding",
+		Category:    "Onboarding",
 		Name:        "Onboard an accepted invite",
 		Description: "When an invite is accepted, create an onboarding task and notify the inviter.",
 		TriggerType: TriggerInviteAccepted,

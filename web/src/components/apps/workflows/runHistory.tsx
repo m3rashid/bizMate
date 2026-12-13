@@ -3,8 +3,10 @@
 import { actionLabel, triggerLabel } from "./meta";
 import {
   useCancelWorkflowRunMutation,
+  useGetWorkflowRunNodes,
   useGetWorkflowRuns,
   useGetWorkflows,
+  useRetryWorkflowNodeMutation,
   useRetryWorkflowRunMutation,
 } from "@/api/workflows/client";
 import { Button } from "@/components/lib/button";
@@ -114,6 +116,7 @@ export function WorkflowRunHistory(props: {
               <RunRow
                 key={run.id}
                 run={run}
+                workspaceId={props.workspaceId}
                 open={expanded === run.id}
                 onToggle={() =>
                   setExpanded((prev) => (prev === run.id ? null : run.id))
@@ -147,6 +150,7 @@ export function WorkflowRunHistory(props: {
 }
 
 function RunRow(props: {
+  workspaceId: string;
   run: WorkflowRun;
   open: boolean;
   onToggle: () => void;
@@ -233,6 +237,10 @@ function RunRow(props: {
             <div className="text-xs text-warning">{t("Cancel requested")}</div>
           ) : null}
 
+          {run.graph_snapshot?.nodes?.length ? (
+            <RunNodes workspaceId={props.workspaceId} runId={run.id} />
+          ) : null}
+
           <div>
             <div className="mb-1 font-medium">{t("Trigger data")}</div>
             <pre className="max-h-40 overflow-auto rounded bg-secondary/10 p-2 text-xs">
@@ -263,6 +271,12 @@ function RunRow(props: {
                       )}
                     >
                       {entry.status}
+                      {actionDuration(entry.started_at, entry.finished_at) ? (
+                        <span className="text-disabled">
+                          ·{" "}
+                          {actionDuration(entry.started_at, entry.finished_at)}
+                        </span>
+                      ) : null}
                     </span>
                   </div>
                   {entry.error ? (
@@ -361,4 +375,82 @@ function statusClassName(status: string) {
     default:
       return "bg-secondary/10 text-disabled";
   }
+}
+
+function RunNodes(props: { workspaceId: string; runId: string }) {
+  const { t } = useTranslation();
+  const { data, isPending } = useGetWorkflowRunNodes(
+    props.workspaceId,
+    props.runId,
+  );
+  const {
+    mutate: retryNode,
+    isPending: retrying,
+    variables: retryingNode,
+  } = useRetryWorkflowNodeMutation(props.workspaceId, props.runId);
+  const nodes = data?.data ?? [];
+
+  if (isPending)
+    return <p className="text-xs text-disabled">{t("Loading...")}</p>;
+  if (nodes.length === 0) return null;
+  return (
+    <div>
+      <div className="mb-1 font-medium">{t("Nodes")}</div>
+      <div className="flex flex-col gap-2">
+        {nodes.map((node) => (
+          <div key={node.node_id} className="rounded bg-secondary/10 p-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-medium">{node.node_id}</span>
+              <span
+                className={cn(
+                  "text-xs capitalize",
+                  node.status === "failed"
+                    ? "text-danger"
+                    : node.status === "waiting"
+                      ? "text-warning"
+                      : node.status === "success"
+                        ? "text-success"
+                        : "text-disabled",
+                )}
+              >
+                {node.status}
+                {actionDuration(node.started_at, node.finished_at) ? (
+                  <span className="text-disabled">
+                    · {actionDuration(node.started_at, node.finished_at)}
+                  </span>
+                ) : null}
+              </span>
+            </div>
+            {node.error ? (
+              <div className="mt-1 text-xs text-danger">{node.error}</div>
+            ) : null}
+            {node.output ? (
+              <pre className="mt-1 overflow-x-auto text-xs text-disabled">
+                {JSON.stringify(node.output, null, 2)}
+              </pre>
+            ) : null}
+            {["failed", "skipped", "canceled"].includes(node.status) ? (
+              <Button
+                type="button"
+                variant="simple"
+                size="small"
+                className="mt-2"
+                disabled={retrying && retryingNode === node.node_id}
+                onClick={() => retryNode(node.node_id)}
+              >
+                {t("Retry node")}
+              </Button>
+            ) : null}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function actionDuration(started?: string | null, finished?: string | null) {
+  if (!started || !finished) return "";
+  const ms = new Date(finished).getTime() - new Date(started).getTime();
+  if (!Number.isFinite(ms) || ms < 0) return "";
+  return ms < 1000 ? `${ms}ms` : `${(ms / 1000).toFixed(1)}s`;
 }

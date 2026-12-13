@@ -155,6 +155,12 @@ func handleMessage(ctx context.Context, queries *repository.Queries, queue Queue
 		_ = queue.Delete(ctx, message.ReceiptHandle)
 		return
 	}
+	if run.DeadlineAt.Valid && now().After(run.DeadlineAt.Time) {
+		msg := "run exceeded its maximum lifetime"
+		_ = queries.FailWorkflowRun(ctx, repository.FailWorkflowRunParams{ID: run.ID, WorkspaceID: run.WorkspaceID, Error: &msg})
+		_ = queue.Delete(ctx, message.ReceiptHandle)
+		return
+	}
 	if !run.GraphSnapshot.IsEmpty() {
 		startGraphRun(ctx, queries, queue, run)
 		_ = queue.Delete(ctx, message.ReceiptHandle)
