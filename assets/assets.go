@@ -41,7 +41,6 @@ var (
 type CreateParams struct {
 	WorkspaceID uuid.UUID
 	CreatedByID uuid.UUID // uuid.Nil for an anonymous form upload
-	FormID      uuid.UUID // uuid.Nil for a non-form upload
 	Name        string
 	ContentType string
 	Size        int64
@@ -74,7 +73,6 @@ func CreateUpload(ctx context.Context, q *repository.Queries, params CreateParam
 		ID:          id,
 		WorkspaceID: params.WorkspaceID,
 		CreatedByID: uuidValue(params.CreatedByID),
-		FormID:      uuidValue(params.FormID),
 		ObjectKey:   ObjectKey(params.WorkspaceID, id),
 		Name:        normalizeFileName(params.Name),
 		ContentType: normalizeContentType(params.ContentType),
@@ -100,32 +98,16 @@ func CreateUpload(ctx context.Context, q *repository.Queries, params CreateParam
 	return Upload{AssetID: asset.ID, UploadURL: uploadURL, Headers: flatHeaders}, nil
 }
 
-// ValidateForAttach resolves an asset a consumer wants to reference. When
-// formID is non-nil the asset must have been uploaded for that exact form.
-// The object must exist in S3 with the size recorded at signing time, so a
+// ValidateForAttach resolves an asset a consumer wants to reference. The
+// object must exist in S3 with the size recorded at signing time, so a
 // client that skipped or tampered with the upload cannot attach a phantom file.
-func ValidateForAttach(ctx context.Context, q *repository.Queries, assetID, workspaceID uuid.UUID, formID *uuid.UUID) (repository.Asset, error) {
-	var (
-		asset repository.Asset
-		err   error
-	)
-	if formID != nil {
-		asset, err = q.GetAssetForForm(ctx, repository.GetAssetForFormParams{
-			ID: assetID, WorkspaceID: workspaceID, FormID: uuidValue(*formID),
-		})
-	} else {
-		asset, err = q.GetAsset(ctx, repository.GetAssetParams{ID: assetID, WorkspaceID: workspaceID})
-	}
+func ValidateForAttach(ctx context.Context, q *repository.Queries, assetID, workspaceID uuid.UUID) (repository.Asset, error) {
+	asset, err := q.GetAsset(ctx, repository.GetAssetParams{ID: assetID, WorkspaceID: workspaceID})
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return repository.Asset{}, ErrUnknown
 		}
 		return repository.Asset{}, err
-	}
-	// form uploads belong to form answers; a task attachment must not claim
-	// one (and vice versa is already impossible through GetAssetForForm)
-	if formID == nil && asset.FormID.Valid {
-		return repository.Asset{}, ErrUnknown
 	}
 
 	size, _, err := utils.HeadS3Object(asset.ObjectKey)
@@ -152,14 +134,13 @@ func AttachMany(ctx context.Context, q *repository.Queries, ids []uuid.UUID, wor
 
 // ExtendForDraft keeps files referenced by a saved draft alive for the draft
 // window instead of the short unattached one.
-func ExtendForDraft(ctx context.Context, q *repository.Queries, ids []uuid.UUID, workspaceID, formID uuid.UUID) error {
+func ExtendForDraft(ctx context.Context, q *repository.Queries, ids []uuid.UUID, workspaceID uuid.UUID) error {
 	if len(ids) == 0 {
 		return nil
 	}
 	return q.ExtendAssetsExpiry(ctx, repository.ExtendAssetsExpiryParams{
 		ExpiresAt:   pgtype.Timestamptz{Time: time.Now().Add(DraftTTL), Valid: true},
 		WorkspaceID: workspaceID,
-		FormID:      uuidValue(formID),
 		Ids:         ids,
 	})
 }
@@ -183,19 +164,6 @@ func DeleteMany(ctx context.Context, q *repository.Queries, list []repository.As
 			log.Printf("assets: could not delete asset %s: %v", asset.ID, err)
 		}
 	}
-}
-
-// DeleteForForm removes every asset uploaded for a form, including pending and
-// draft ones, when the form itself is deleted.
-func DeleteForForm(ctx context.Context, q *repository.Queries, formID, workspaceID uuid.UUID) error {
-	list, err := q.ListAssetsByFormId(ctx, repository.ListAssetsByFormIdParams{
-		FormID: uuidValue(formID), WorkspaceID: workspaceID,
-	})
-	if err != nil {
-		return err
-	}
-	DeleteMany(ctx, q, list)
-	return nil
 }
 
 func SignedGetURL(asset repository.Asset) (string, error) {

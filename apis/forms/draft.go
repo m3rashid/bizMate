@@ -104,7 +104,7 @@ func saveFormDraft(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 	if assetIds := responseAssetIds(form.FormBody, reqBody.Response); len(assetIds) > 0 {
-		if err := assets.ExtendForDraft(ctx.Context(), repository.New(pgConn), assetIds, form.WorkspaceID, form.ID); err != nil {
+		if err := assets.ExtendForDraft(ctx.Context(), repository.New(pgConn), assetIds, form.WorkspaceID); err != nil {
 			return fiber.NewError(fiber.StatusInternalServerError)
 		}
 	}

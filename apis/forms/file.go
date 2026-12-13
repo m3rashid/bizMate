@@ -100,7 +100,6 @@ func createFormFileUploadUrl(ctx *fiber.Ctx) error {
 	upload, err := assets.CreateUpload(ctx.Context(), repository.New(pgConn), assets.CreateParams{
 		WorkspaceID: form.WorkspaceID,
 		CreatedByID: userId,
-		FormID:      form.ID,
 		Name:        reqBody.Name,
 		ContentType: reqBody.ContentType,
 		Size:        reqBody.Size,

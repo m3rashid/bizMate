@@ -98,7 +98,7 @@ func uploadTaskAttachment(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Unknown task"))
 	}
 
-	asset, err := assets.ValidateForAttach(ctx.Context(), queries, reqBody.AssetID, workspaceId, nil)
+	asset, err := assets.ValidateForAttach(ctx.Context(), queries, reqBody.AssetID, workspaceId)
 	if err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Unknown file"))
 	}

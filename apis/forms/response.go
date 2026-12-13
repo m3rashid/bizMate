@@ -114,8 +114,8 @@ func submitFormResponse(ctx *fiber.Ctx) error {
 	// answers on a page the branch skipped are never stored: they saw no checks
 	pruneUnreachableResponses(form.FormBody, reqBody.Responses)
 
-	// a file answer must point at an asset uploaded for this form: never
-	// another form's (or another response's) attachment
+	// a file answer must point at an asset that exists in this workspace and
+	// was really uploaded to S3
 	for _, name := range formFileFieldNames(form.FormBody) {
 		raw, ok := reqBody.Responses[name].(string)
 		if !ok || raw == "" {
@@ -125,7 +125,7 @@ func submitFormResponse(ctx *fiber.Ctx) error {
 		if err != nil {
 			return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Unknown file"))
 		}
-		if _, err := assets.ValidateForAttach(ctx.Context(), queries, assetId, form.WorkspaceID, &form.ID); err != nil {
+		if _, err := assets.ValidateForAttach(ctx.Context(), queries, assetId, form.WorkspaceID); err != nil {
 			return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Unknown file"))
 		}
 	}
