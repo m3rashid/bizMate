@@ -47,10 +47,15 @@ select
 	closes_at,
 	one_response_per_email,
 	allow_response_update
-from forms where workspace_id = $1 and deleted = false order by id desc limit $2 offset $3;
+from forms where workspace_id = $1 and deleted = false
+	and (sqlc.narg('search')::text is null or title ilike '%' || sqlc.narg('search') || '%')
+	and (sqlc.narg('active')::boolean is null or active = sqlc.narg('active'))
+order by id desc limit $2 offset $3;
 
 -- name: GetFormsCount :one
-select count(id) from forms where workspace_id = $1 and deleted = false;
+select count(id) from forms where workspace_id = $1 and deleted = false
+	and (sqlc.narg('search')::text is null or title ilike '%' || sqlc.narg('search') || '%')
+	and (sqlc.narg('active')::boolean is null or active = sqlc.narg('active'));
 
 -- name: UpdateForm :exec
 update forms set

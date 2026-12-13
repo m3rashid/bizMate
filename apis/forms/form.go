@@ -6,6 +6,8 @@ import (
 	"bizMate/repository"
 	"bizMate/utils"
 	"encoding/json"
+	"strconv"
+	"strings"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
@@ -119,6 +121,19 @@ func paginateForms(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Incorrect Parameters"))
 	}
 
+	var search *string
+	if value := strings.TrimSpace(ctx.Query("search")); value != "" {
+		search = &value
+	}
+	var active *bool
+	if value := ctx.Query("active"); value != "" {
+		parsed, err := strconv.ParseBool(value)
+		if err != nil {
+			return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Incorrect Parameters"))
+		}
+		active = &parsed
+	}
+
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
@@ -129,6 +144,8 @@ func paginateForms(ctx *fiber.Ctx) error {
 		WorkspaceID: workspaceId,
 		Limit:       paginationRes.Limit,
 		Offset:      (paginationRes.CurrentPage - 1) * paginationRes.Limit,
+		Search:      search,
+		Active:      active,
 	})
 
 	if err != nil {
@@ -136,7 +153,11 @@ func paginateForms(ctx *fiber.Ctx) error {
 	}
 
 	paginationRes.Docs = forms
-	formsCount, err := queries.GetFormsCount(ctx.Context(), workspaceId)
+	formsCount, err := queries.GetFormsCount(ctx.Context(), repository.GetFormsCountParams{
+		WorkspaceID: workspaceId,
+		Search:      search,
+		Active:      active,
+	})
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}

@@ -34,13 +34,16 @@ export function FormCard(props: Form & { onEdit: () => void; workspaceId: string
 	return (
 		<div className='relative h-min select-none rounded-lg p-2.5 shadow-xs ring-1 ring-gray-100 hover:ring-primary'>
 			<ShareFormModal form={props} workspaceId={props.workspaceId} open={shareOpen} setOpen={setShareOpen} />
-			<div className='flex grow gap-2'>
+			<div className='flex grow items-center gap-2'>
 				<Link
 					href={`/app/${props.workspaceId}/forms/${props.id}/designer`}
 					className={cn('font-semibold underline', props.active ? 'text-success' : 'text-danger')}
 				>
 					{props.title}
 				</Link>
+				<Chip size='small' variant={props.active ? 'success' : 'disabled'}>
+					{props.active ? t('Active') : t('Inactive')}
+				</Chip>
 				<Tooltip
 					position='right'
 					label={

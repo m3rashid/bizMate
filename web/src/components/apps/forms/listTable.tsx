@@ -6,12 +6,14 @@ import { TemplateGallery } from './templateGallery';
 import { queryKeys } from '@/api/queryKeys';
 import { Button } from '@/components/lib/button';
 import { CardList } from '@/components/lib/cardList';
+import { Input } from '@/components/lib/input';
+import { PillButton, PillGroup } from '@/components/lib/tabs';
 import { usePermission } from '@/hooks/permission';
 import { PERMISSION_CREATE } from '@/utils/constants';
 import { Form } from '@/utils/types';
 import PlusIcon from '@heroicons/react/24/outline/PlusIcon';
 import Squares2X2Icon from '@heroicons/react/24/outline/Squares2X2Icon';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 export function ListForms(props: { workspaceId: string }) {
@@ -20,7 +22,16 @@ export function ListForms(props: { workspaceId: string }) {
 	const [open, setOpen] = useState(false);
 	const [templatesOpen, setTemplatesOpen] = useState(false);
 	const [editRow, setEditRow] = useState<Form | undefined>(undefined);
+	const [searchInput, setSearchInput] = useState('');
+	const [search, setSearch] = useState('');
+	const [active, setActive] = useState('');
 	const canCreate = hasPermission('form', PERMISSION_CREATE);
+
+	// typing must not fire a request per keystroke
+	useEffect(() => {
+		const timer = setTimeout(() => setSearch(searchInput.trim()), 300);
+		return () => clearTimeout(timer);
+	}, [searchInput]);
 
 	return (
 		<>
@@ -36,10 +47,28 @@ export function ListForms(props: { workspaceId: string }) {
 
 			<TemplateGallery open={templatesOpen} setOpen={setTemplatesOpen} workspaceId={props.workspaceId} />
 
+			<div className='mb-3 flex flex-wrap items-center gap-2'>
+				<div className='w-full sm:w-64'>
+					<Input name='search' placeholder={t('Search forms')} value={searchInput} onChange={(e) => setSearchInput(e.target.value)} />
+				</div>
+				<PillGroup>
+					{[
+						{ label: t('All'), value: '' },
+						{ label: t('Active'), value: 'true' },
+						{ label: t('Inactive'), value: 'false' },
+					].map((option) => (
+						<PillButton key={option.value} active={active === option.value} onClick={() => setActive(option.value)}>
+							{option.label}
+						</PillButton>
+					))}
+				</PillGroup>
+			</div>
+
 			<CardList<Form>
 				title={t('Forms')}
 				paginateUrl={`/${props.workspaceId}/forms/all`}
 				queryKeys={[queryKeys.forms]}
+				queryParams={{ search: search || undefined, active: active || undefined }}
 				workspaceId={props.workspaceId}
 				defaultEmptyStateName='forms'
 				otherActions={
