@@ -62,10 +62,11 @@ build:
 build-worker:
 	@go build -o bin/worker ./cmd/workflow-worker
 
-# Full E2E suite in Docker (headless)
+# Full E2E suite in Docker
 # Seed knobs pass through the environment, e.g. E2E_SEED_SCALE=500 make e2e
 e2e:
-	@$(E2E_COMPOSE) up --build --exit-code-from playwright; status=$$?; $(E2E_COMPOSE) down -v; exit $$status
+	@trap '$(E2E_COMPOSE) down -v' EXIT; \
+	$(E2E_COMPOSE) up --build -d && { $(E2E_COMPOSE) logs -f playwright; exit "$$($(E2E_COMPOSE) wait playwright)"; }
 
 # Daily dev: containers with hot reload (air), migrations, then Next dev (HMR).
 # Also serves the SES mailbox UI on :7777 (allowed by EXTRA_CORS_ALLOWED_ORIGINS).
