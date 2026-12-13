@@ -38,7 +38,11 @@ export function ResetPasswordForm(props: { token?: string }) {
 				body: JSON.stringify({ token: props.token, password: formData.password }),
 				headers: { 'Content-Type': 'application/json', 'Accept-Language': getCookieLanguage(document.cookie) ?? 'en' },
 			});
-			const data = await res.json();
+			const data = await res.json().catch(() => null);
+			if (res.status === 429) {
+				toast.error(t('Too many requests, please try again later'));
+				return;
+			}
 
 			if (data && data.success) {
 				toast.success(t('Password reset successfully'));

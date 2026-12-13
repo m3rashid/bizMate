@@ -519,6 +519,7 @@
 	"You accepted the invite": "You accepted the invite",
 	"You rejected the invite": "You rejected the invite",
 	"Something went wrong, please try again": "Something went wrong, please try again",
+	"Too many requests, please try again later": "Too many requests, please try again later",
 	"New features and improvements": "New features and improvements",
 	"Calendar is now available, only to view (not functional)": "Calendar is now available, only to view (not functional)",
 	"Improved workspace dashboard gives basic form-analytics": "Improved workspace dashboard gives basic form-analytics",

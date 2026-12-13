@@ -61,7 +61,11 @@ export function CredentialsAuthForm(props: CredentialsAuthFormProps) {
 				headers: { 'Content-Type': 'application/json', 'Accept-Language': getCookieLanguage(document.cookie) ?? 'en' },
 			});
 
-			const data = await res.json();
+			// a rate-limited or proxied response may not be JSON at all: never
+			// surface a parse error to the user
+			const data = await res.json().catch(() => null);
+			if (res.status === 429) throw new Error(t('Too many requests, please try again later'));
+			if (!data) throw new Error(t('Something went wrong, please try again'));
 			if (data && data.success && data.data?.twoFactorRequired) {
 				setTwoFactorChallenge(data.data.challenge);
 				toast.info(data.message);
