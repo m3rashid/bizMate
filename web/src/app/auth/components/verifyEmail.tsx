@@ -12,7 +12,7 @@ import { useTranslation } from 'react-i18next';
 
 type VerificationState = 'verifying' | 'verified' | 'invalid';
 
-export function VerifyEmailForm(props: { token?: string }) {
+export function VerifyEmailForm(props: { token?: string; defaultEmail?: string }) {
 	const { t } = useTranslation();
 	const [state, setState] = useState<VerificationState>(props.token ? 'verifying' : 'invalid');
 	const [loading, setLoading] = useState(false);
@@ -85,7 +85,7 @@ export function VerifyEmailForm(props: { token?: string }) {
 							<p className='text-sm text-gray-700'>{t('If an account with that email exists, a verification link has been sent.')}</p>
 						) : (
 							<form className='flex w-full flex-col gap-4' onSubmit={onResend}>
-								<Input name='email' type='email' label={t('Email')} placeholder={t('rashid@bizmate.com')} required />
+								<Input name='email' type='email' label={t('Email')} placeholder={t('rashid@bizmate.com')} defaultValue={props.defaultEmail} required />
 								<Button type='submit' className='mt-2' {...(loading ? { RightIcon: <PingLoader /> } : {})} label={t('Resend verification email')} />
 							</form>
 						)}

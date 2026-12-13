@@ -25,9 +25,11 @@ export function AuthRoot(props: AuthRootProps) {
 				</h1>
 
 				<CredentialsAuthForm type={props.type} next={nextPath} twoFactorChallenge={props.twoFactorChallenge} />
-				<Link href='/auth/forgot-password' className='cursor-pointer text-center text-sm text-primary hover:text-danger'>
-					{t('Forgot password?')}
-				</Link>
+				{props.type === 'login' ? (
+					<Link href='/auth/forgot-password' className='cursor-pointer text-center text-sm text-primary hover:text-danger'>
+						{t('Forgot password?')}
+					</Link>
+				) : null}
 				{props.type === 'login' ? (
 					<Link href='/auth/verify-email' className='cursor-pointer text-center text-sm text-primary hover:text-danger'>
 						{t('Resend verification email')}

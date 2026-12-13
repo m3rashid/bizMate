@@ -52,6 +52,8 @@ export function CredentialsAuthForm(props: CredentialsAuthFormProps) {
 		setLoading(true);
 		try {
 			const formData = Object.fromEntries(new FormData(e.currentTarget).entries());
+			// the verify-email page prefills this, so a resend does not ask for it again
+			document.cookie = `last-auth-email=${encodeURIComponent(String(formData.email || ''))}; path=/; max-age=600; SameSite=Lax`;
 			const res = await fetch(baseUrl + (twoFactorChallenge ? '/auth/login/2fa' : props.type === 'login' ? '/auth/login' : '/auth/register'), {
 				method: 'POST',
 				credentials: 'include',

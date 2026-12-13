@@ -12,11 +12,24 @@ import { FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 
+// the API verifies the signature on submit; expiry is readable here, so an
+// expired link is rejected before the user types a new password
+function resetTokenExpired(token?: string) {
+	if (!token) return true;
+	try {
+		const encoded = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+		const claims = JSON.parse(atob(encoded.padEnd(Math.ceil(encoded.length / 4) * 4, '=')));
+		return typeof claims.exp === 'number' && claims.exp * 1000 < Date.now();
+	} catch {
+		return true;
+	}
+}
+
 export function ResetPasswordForm(props: { token?: string }) {
 	const { t } = useTranslation();
 	const router = useRouter();
 	const [loading, setLoading] = useState(false);
-	const [invalidToken, setInvalidToken] = useState(!props.token);
+	const [invalidToken, setInvalidToken] = useState(resetTokenExpired(props.token));
 	const [confirmError, setConfirmError] = useState('');
 
 	async function onSubmit(e: FormEvent<HTMLFormElement>) {
