@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"go.mongodb.org/mongo-driver/bson/primitive"
 )
 
 const create_form = "create_form"
@@ -67,20 +66,6 @@ func responseAssetIds(formBody repository.FormBody, response map[string]interfac
 	for _, name := range formFileFieldNames(formBody) {
 		if value, ok := response[name].(string); ok {
 			if id, err := uuid.Parse(value); err == nil {
-				ids = append(ids, id)
-			}
-		}
-	}
-	return ids
-}
-
-// responseFileIds returns the legacy Mongo file ids referenced by one
-// response, from before uploads moved to the assets table.
-func responseFileIds(formBody repository.FormBody, response map[string]interface{}) []primitive.ObjectID {
-	ids := []primitive.ObjectID{}
-	for _, name := range formFileFieldNames(formBody) {
-		if value, ok := response[name].(string); ok {
-			if id, err := primitive.ObjectIDFromHex(value); err == nil {
 				ids = append(ids, id)
 			}
 		}

@@ -21,13 +21,13 @@ export function FormDesignerCore() {
 	return (
 		<form className='flex w-full min-w-80 max-w-[650px] flex-col gap-3'>
 			<SortableContext items={formBody}>
-				<FormBuilder className='flex flex-col gap-2 rounded-md border border-gray-200 bg-white p-3 shadow-sm' formBody={transformedFormBody} />
+				<FormBuilder className='flex flex-col gap-2 rounded-md border border-gray-200 bg-white p-3 shadow-xs' formBody={transformedFormBody} />
 			</SortableContext>
 
 			<div
 				onClick={() => setFormDesigner((prev) => ({ ...prev, selectedNode: null }))}
 				className={cn(
-					'flex items-center justify-between rounded-md border border-gray-100 bg-white px-2.5 py-1.5 shadow-sm',
+					'flex items-center justify-between rounded-md border border-gray-100 bg-white px-2.5 py-1.5 shadow-xs',
 					selectedNode ? 'bg-gray-100' : 'ring-1 ring-gray-300'
 				)}
 			>

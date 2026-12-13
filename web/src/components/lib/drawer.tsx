@@ -29,7 +29,7 @@ export function Drawer(props: DrawerProps) {
 					leaveFrom='opacity-100'
 					leaveTo='opacity-0'
 				>
-					<div className='fixed inset-0 bg-gray-500 bg-opacity-75 transition-opacity' />
+					<div className='fixed inset-0 bg-gray-500/75 transition-opacity' />
 				</TransitionChild>
 
 				<div className='fixed inset-0 z-10 overflow-hidden'>

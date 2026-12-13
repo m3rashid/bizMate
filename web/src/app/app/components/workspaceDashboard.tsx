@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next';
 
 function DataCard(props: PropsWithChildren<{ title: string; description: string }>) {
 	return (
-		<div className='relative h-min w-full select-none rounded-lg px-4 py-3 shadow-sm ring-1 ring-gray-100 hover:ring-primary sm:w-max sm:min-w-72'>
+		<div className='relative h-min w-full select-none rounded-lg px-4 py-3 shadow-xs ring-1 ring-gray-100 hover:ring-primary sm:w-max sm:min-w-72'>
 			<h3 className='mb-3 flex items-center gap-2 text-base font-semibold'>{props.title}</h3>
 			{props.children}
 			<p className='mt-3 text-sm text-disabled'>{props.description}</p>

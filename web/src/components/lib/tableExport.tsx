@@ -76,7 +76,7 @@ export function TableExport(props: TableExportProps) {
 							))}
 						</div>
 
-						<div className='flex flex-grow-0 items-center justify-between p-4'>
+						<div className='flex grow-0 items-center justify-between p-4'>
 							<Button variant='simple' type='reset'>
 								{t('Reset')}
 							</Button>

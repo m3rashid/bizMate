@@ -15,7 +15,7 @@ export function FormNav(props: { workspaceId: string; formId: string; active: (t
 		<div className={cn('flex w-full flex-wrap items-center justify-between gap-2', props.className)}>
 			<Link
 				href={`/app/${props.workspaceId}/forms`}
-				className='inline-flex items-center justify-center rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm font-semibold text-gray-700 shadow-sm hover:bg-gray-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-200'
+				className='inline-flex items-center justify-center rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm font-semibold text-gray-700 shadow-xs hover:bg-gray-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-200'
 			>
 				<TranslatedText text='Back to Forms' />
 			</Link>

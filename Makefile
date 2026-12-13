@@ -50,9 +50,9 @@ seed:
 	E2E_SEED_SCALE=$(SEED_SCALE) E2E_FIXTURES_PATH=tmp/fixtures.json go run ./infra/seed
 
 clean:
-	@docker stop $(docker ps -aq) 2>/dev/null || echo "No running containers"
-	@docker rm $(docker ps -aq) 2>/dev/null || echo "No containers to remove"
-	@docker volume rm $(docker volume ls -q) 2>/dev/null || echo "No docker volumes"
+	@docker stop $$(docker ps -aq) 2>/dev/null || true
+	@docker rm $$(docker ps -aq) 2>/dev/null || true
+	@docker volume rm $$(docker volume ls -q) 2>/dev/null || true
 	@rm -rf .data tmp bin/backend bin/worker
 	@sqlc generate
 
@@ -62,10 +62,11 @@ build:
 build-worker:
 	@go build -o bin/worker ./cmd/workflow-worker
 
-# Full E2E suite in Docker (headless)
+# Full E2E suite in Docker
 # Seed knobs pass through the environment, e.g. E2E_SEED_SCALE=500 make e2e
 e2e:
-	@$(E2E_COMPOSE) up --build --exit-code-from playwright; status=$$?; $(E2E_COMPOSE) down -v; exit $$status
+	@trap '$(E2E_COMPOSE) down -v' EXIT; \
+	$(E2E_COMPOSE) up --build -d && { $(E2E_COMPOSE) logs -f playwright; $(E2E_COMPOSE) wait playwright >/dev/null; }
 
 # Daily dev: containers with hot reload (air), migrations, then Next dev (HMR).
 # Also serves the SES mailbox UI on :7777 (allowed by EXTRA_CORS_ALLOWED_ORIGINS).

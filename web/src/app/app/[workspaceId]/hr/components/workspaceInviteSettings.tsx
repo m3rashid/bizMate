@@ -8,7 +8,7 @@ export function WorkspaceInviteSettings(props: { currentUserId: string }) {
 
 	if (!hasPermission('workspace_invite', PERMISSION_READ)) return <UnAuthorizedPage />;
 	return (
-		<div className='flex flex-grow flex-col justify-between gap-8 overflow-y-auto md:flex-row'>
+		<div className='flex grow flex-col justify-between gap-8 overflow-y-auto md:flex-row'>
 			<SendWorkspaceInvite />
 			<WorkspaceInvites currentUserId={props.currentUserId} />
 		</div>

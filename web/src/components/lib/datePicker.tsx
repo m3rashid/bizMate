@@ -180,7 +180,7 @@ export const DatePicker = (props: DatePickerProps) => {
 						{props.errorText ? <p className='mt-1 text-sm text-red-500'>{props.errorText}</p> : null}
 
 						<div className='relative w-full'>
-							<ListboxButton className='relative w-full rounded-md shadow-sm'>
+							<ListboxButton className='relative w-full rounded-md shadow-xs'>
 								<div className='block w-full rounded-md border-0 px-3 py-1.5 pr-10 text-gray-900 ring-1 ring-inset ring-gray-300 placeholder:text-disabled sm:text-sm sm:leading-6'>
 									{format(state.selectedDate, 'EEEE dd MMM - yyyy', { locale })}
 								</div>
@@ -191,7 +191,7 @@ export const DatePicker = (props: DatePickerProps) => {
 							</ListboxButton>
 
 							<Transition show={open} as={Fragment} leave='transition ease-in duration-100' leaveFrom='opacity-100' leaveTo='opacity-0'>
-								<ListboxOptions className='absolute z-10 mt-1 w-fit min-w-[300px] overflow-auto rounded-md bg-white text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm'>
+								<ListboxOptions className='absolute z-10 mt-1 w-fit min-w-[300px] overflow-auto rounded-md bg-white text-base shadow-lg ring-1 ring-black/5 focus:outline-hidden sm:text-sm'>
 									<div className={cn('h-fit w-full bg-white p-2 sm:p-3', props.className)}>
 										<div className='mb-3 flex items-center justify-between py-2'>
 											<button
@@ -199,7 +199,7 @@ export const DatePicker = (props: DatePickerProps) => {
 													e.preventDefault();
 													dispatch({ type: 'PREVIOUS_MONTH' });
 												}}
-												className='h-6 cursor-pointer rounded-md p-1 outline-none ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-primary'
+												className='h-6 cursor-pointer rounded-md p-1 outline-hidden ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-primary'
 											>
 												<ChevronLeftIcon className='h-4 w-4 text-gray-400' />
 											</button>
@@ -225,7 +225,7 @@ export const DatePicker = (props: DatePickerProps) => {
 													e.preventDefault();
 													dispatch({ type: 'NEXT_MONTH' });
 												}}
-												className='h-6 cursor-pointer rounded-md p-1 outline-none ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-primary'
+												className='h-6 cursor-pointer rounded-md p-1 outline-hidden ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-primary'
 											>
 												<ChevronRightIcon className='h-4 w-4 text-gray-400' />
 											</button>
@@ -251,7 +251,7 @@ export const DatePicker = (props: DatePickerProps) => {
 				<Listbox>
 					{({ open }) => (
 						<div className='relative min-w-28'>
-							<ListboxButton className='relative rounded-md shadow-sm'>
+							<ListboxButton className='relative rounded-md shadow-xs'>
 								<div className='block rounded-md border-0 px-3 py-1.5 text-gray-900 ring-1 ring-inset ring-gray-300 placeholder:text-disabled sm:text-sm sm:leading-6'>
 									{`${state.selectedHour}:${state.selectedMinute}${props.hour24Clock ? '' : ' ' + t(state.selectedAmPm)}`}
 								</div>
@@ -260,11 +260,11 @@ export const DatePicker = (props: DatePickerProps) => {
 							<Transition show={open} as={Fragment} leave='transition ease-in duration-100' leaveFrom='opacity-100' leaveTo='opacity-0'>
 								<div
 									className={cn(
-										'absolute z-10 mt-1 flex w-fit select-none rounded-md bg-white px-3 py-2 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm',
+										'absolute z-10 mt-1 flex w-fit select-none rounded-md bg-white px-3 py-2 text-base shadow-lg ring-1 ring-black/5 focus:outline-hidden sm:text-sm',
 										props.hour24Clock ? 'w-32' : 'w-48'
 									)}
 								>
-									<div className='flex max-h-64 flex-grow flex-col gap-1 overflow-hidden px-1 py-0 hover:overflow-auto'>
+									<div className='flex max-h-64 grow flex-col gap-1 overflow-hidden px-1 py-0 hover:overflow-auto'>
 										{(props.hour24Clock ? hours24 : hours12).map((hour) => (
 											<div
 												key={`hour-${hour}`}
@@ -279,7 +279,7 @@ export const DatePicker = (props: DatePickerProps) => {
 										))}
 									</div>
 
-									<div className='flex max-h-64 flex-grow flex-col gap-1 overflow-hidden px-1 py-0 hover:overflow-auto'>
+									<div className='flex max-h-64 grow flex-col gap-1 overflow-hidden px-1 py-0 hover:overflow-auto'>
 										{minutes.map((minute) => (
 											<div
 												key={`minute-${minute}`}
@@ -295,7 +295,7 @@ export const DatePicker = (props: DatePickerProps) => {
 									</div>
 
 									{!props.hour24Clock ? (
-										<div className='flex max-h-64 flex-grow flex-col gap-1 px-1 py-0'>
+										<div className='flex max-h-64 grow flex-col gap-1 px-1 py-0'>
 											{am_pm.map((value) => (
 												<div
 													key={`ampm-${value}`}

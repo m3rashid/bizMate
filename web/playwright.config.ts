@@ -9,6 +9,8 @@ export default defineConfig({
 	forbidOnly: !!process.env.CI,
 	// three browser engines share one stack; a lost click under load is retried
 	retries: process.env.CI ? 1 : 0,
+	// a retry-pass is still a failure: never let a flaky test exit 0
+	failOnFlakyTests: true,
 	workers: process.env.PLAYWRIGHT_WORKERS ? Number(process.env.PLAYWRIGHT_WORKERS) : process.env.CI ? 4 : undefined,
 	reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
 	timeout: 90_000,

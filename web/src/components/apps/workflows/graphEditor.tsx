@@ -46,7 +46,7 @@ function WorkflowNodeView({ data, selected }: NodeProps<CanvasNode>) {
   return (
     <div
       className={cn(
-        "bg-secondary/10 rounded-md border px-3 py-2 text-xs shadow-sm",
+        "bg-secondary/10 rounded-md border px-3 py-2 text-xs shadow-xs",
         selected ? "border-primary" : "border-cardBorder",
       )}
     >

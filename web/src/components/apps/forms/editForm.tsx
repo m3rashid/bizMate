@@ -175,7 +175,7 @@ function AddEditForm(props: AddEditFormProps) {
 		<Modal open={props.open} setOpen={props.onClose} title={props.form ? t('Edit Form ({{title}})', { title: props.form.title }) : t('New form')}>
 			<form className='h-full' onSubmit={handleAddEditForm}>
 				<div className='flex max-h-96 flex-col overflow-y-auto'>
-					<FormRenderer formBody={formBody} className='flex flex-grow flex-col gap-4 p-4' />
+					<FormRenderer formBody={formBody} className='flex grow flex-col gap-4 p-4' />
 					{props.form ? (
 						<div className='flex flex-col gap-3 border-t border-borderColor px-4 py-3'>
 							<div className='flex items-start justify-between gap-2'>
@@ -230,7 +230,7 @@ function AddEditForm(props: AddEditFormProps) {
 				</div>
 
 				<ModalFooter
-					className='flex-grow-0 border-t border-borderColor px-3 py-2'
+					className='grow-0 border-t border-borderColor px-3 py-2'
 					left={
 						<Button variant='simple' type='reset'>
 							{t('Reset')}

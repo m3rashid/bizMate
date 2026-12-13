@@ -15,10 +15,11 @@ Mongo, LocalStack SES, a seeded database, and Playwright across chromium, firefo
 webkit. No host ports are published.
 
 ```bash
-docker compose -f docker-compose.test.yml up --build --exit-code-from playwright
-# when the run ends, remove the containers and volumes:
-docker compose -f docker-compose.test.yml down -v
+make e2e
 ```
+
+It runs the stack detached, streams only the Playwright output, and removes the
+containers and volumes when the suite ends (even on Ctrl-C).
 
 The host-side watch modes (`make e2e-ui`, `make e2e-headed`) need `bizmate.test` to
 resolve to localhost. It is a reserved TLD with no public DNS, so map it in

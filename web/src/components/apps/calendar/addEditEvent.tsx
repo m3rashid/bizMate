@@ -264,7 +264,7 @@ export function AddEditEvent(props: CreateEditEventProps & { readOnly?: boolean;
 								defaultValue={editSource?.location || ''}
 								label={t('Location')}
 								placeholder={t('Meeting room, address or link')}
-								className='flex-grow'
+								className='grow'
 							/>
 							<ColorInput name='color' defaultValue={editSource?.color || '#2563eb'} label={t('Color')} />
 						</div>
@@ -390,7 +390,7 @@ export function AddEditEvent(props: CreateEditEventProps & { readOnly?: boolean;
 								required
 								name='start_time'
 								label={t('Start time')}
-								className='flex-grow'
+								className='grow'
 								onDateChange={setStartTime}
 							/>
 							<DatePicker
@@ -400,7 +400,7 @@ export function AddEditEvent(props: CreateEditEventProps & { readOnly?: boolean;
 								required
 								name='end_time'
 								label={t('End time')}
-								className='flex-grow'
+								className='grow'
 								onDateChange={setEndTime}
 							/>
 						</div>

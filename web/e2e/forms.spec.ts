@@ -877,12 +877,11 @@ test.describe('form designer UX', () => {
 });
 
 test.describe('file answer ownership', () => {
-	test('@core refuses a file answer from another form and purges it with its response', async ({ fixtures, apiAs }, testInfo) => {
+	test('@core attaches a file answer and purges it with its response', async ({ fixtures, apiAs }, testInfo) => {
 		const suffix = uniqueSuffix(testInfo);
 		const owner = await apiAs('owner');
 		const fileBody = [{ id: 'e2e-file', name: 'fileUploadInput', props: { name: 'resume', label: 'Resume' } }];
 		const formA = await createForm(owner, fixtures.workspace.id, { title: `E2E File A ${suffix}`, body: fileBody });
-		const formB = await createForm(owner, fixtures.workspace.id, { title: `E2E File B ${suffix}`, body: fileBody });
 
 		try {
 			const presign = await owner.post(`/api/${fixtures.workspace.id}/forms/${formA}/upload-url`, {
@@ -893,12 +892,6 @@ test.describe('file answer ownership', () => {
 			const put = await owner.put(upload.upload_url, { headers: upload.headers, data: 'hello' });
 			expect(put.status()).toBe(200);
 			const fileId = upload.asset_id;
-
-			// a file uploaded for A cannot be attached to B
-			const crossForm = await owner.post(`/api/${fixtures.workspace.id}/forms/response/${formB}/submit`, {
-				data: { response: { resume: fileId } },
-			});
-			expect(crossForm.status()).toBe(400);
 
 			const ownForm = await owner.post(`/api/${fixtures.workspace.id}/forms/response/${formA}/submit`, {
 				data: { response: { resume: fileId } },
@@ -912,7 +905,6 @@ test.describe('file answer ownership', () => {
 			expect((await owner.get(`/api/${fixtures.workspace.id}/forms/file/${fileId}`)).status()).toBe(404);
 		} finally {
 			await deleteForm(owner, fixtures.workspace.id, formA);
-			await deleteForm(owner, fixtures.workspace.id, formB);
 		}
 	});
 });

@@ -42,7 +42,7 @@ export function TemplateGallery({ open, setOpen, workspaceId }: TemplateGalleryP
 								allow_multiple_responses: true,
 							})
 						}
-						className='flex flex-col gap-1 rounded-md border-2 border-gray-100 p-3 text-left shadow-sm hover:border-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-60'
+						className='flex flex-col gap-1 rounded-md border-2 border-gray-100 p-3 text-left shadow-xs hover:border-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-60'
 					>
 						<span className='font-semibold text-gray-900'>{t(template.name)}</span>
 						<span className='text-sm text-gray-500'>{t(template.description)}</span>

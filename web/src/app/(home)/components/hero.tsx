@@ -11,7 +11,7 @@ export function Hero() {
 	return (
 		<HomeBackgroundWithSvg>
 			<div className='mx-auto max-h-[160vh] min-h-[calc(100vh-48px)] max-w-7xl px-6 py-20 lg:flex lg:px-8'>
-				<div className='mx-auto max-w-2xl flex-shrink-0 lg:mx-0 lg:max-w-xl lg:pt-8'>
+				<div className='mx-auto max-w-2xl shrink-0 lg:mx-0 lg:max-w-xl lg:pt-8'>
 					<BrandLogo className='w-fit' imgClassName='h-20 w-20' />
 
 					<h1 className='mt-10 text-4xl font-bold tracking-tight sm:text-6xl'>{t('Manage your organization with confidence')}</h1>
@@ -23,7 +23,7 @@ export function Hero() {
 					<div className='mt-10 flex items-center gap-x-6'>
 						<Link
 							href='/auth/login'
-							className='rounded-md bg-primary px-3.5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-primaryDark focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary'
+							className='rounded-md bg-primary px-3.5 py-2.5 text-sm font-semibold text-white shadow-xs hover:bg-primaryDark focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary'
 						>
 							{t('Get started')}
 						</Link>

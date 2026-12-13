@@ -31,20 +31,18 @@ insert into assets (
 	id,
 	workspace_id,
 	created_by_id,
-	form_id,
 	object_key,
 	name,
 	content_type,
 	size,
 	expires_at
-) values ($1, $2, $3, $4, $5, $6, $7, $8, $9) returning id, workspace_id, created_by_id, form_id, object_key, name, content_type, size, created_at, expires_at
+) values ($1, $2, $3, $4, $5, $6, $7, $8) returning id, workspace_id, created_by_id, object_key, name, content_type, size, created_at, expires_at
 `
 
 type CreateAssetParams struct {
 	ID          uuid.UUID          `json:"id"`
 	WorkspaceID uuid.UUID          `json:"workspace_id"`
 	CreatedByID pgtype.UUID        `json:"created_by_id"`
-	FormID      pgtype.UUID        `json:"form_id"`
 	ObjectKey   string             `json:"object_key"`
 	Name        string             `json:"name"`
 	ContentType string             `json:"content_type"`
@@ -57,7 +55,6 @@ func (q *Queries) CreateAsset(ctx context.Context, arg CreateAssetParams) (Asset
 		arg.ID,
 		arg.WorkspaceID,
 		arg.CreatedByID,
-		arg.FormID,
 		arg.ObjectKey,
 		arg.Name,
 		arg.ContentType,
@@ -69,7 +66,6 @@ func (q *Queries) CreateAsset(ctx context.Context, arg CreateAssetParams) (Asset
 		&i.ID,
 		&i.WorkspaceID,
 		&i.CreatedByID,
-		&i.FormID,
 		&i.ObjectKey,
 		&i.Name,
 		&i.ContentType,
@@ -109,7 +105,7 @@ func (q *Queries) DeleteAssetsByIds(ctx context.Context, arg DeleteAssetsByIdsPa
 }
 
 const deleteExpiredAsset = `-- name: DeleteExpiredAsset :one
-delete from assets where id = $1 and expires_at is not null and expires_at < now() - interval '1 hour' returning id, workspace_id, created_by_id, form_id, object_key, name, content_type, size, created_at, expires_at
+delete from assets where id = $1 and expires_at is not null and expires_at < now() - interval '1 hour' returning id, workspace_id, created_by_id, object_key, name, content_type, size, created_at, expires_at
 `
 
 func (q *Queries) DeleteExpiredAsset(ctx context.Context, id uuid.UUID) (Asset, error) {
@@ -119,7 +115,6 @@ func (q *Queries) DeleteExpiredAsset(ctx context.Context, id uuid.UUID) (Asset, 
 		&i.ID,
 		&i.WorkspaceID,
 		&i.CreatedByID,
-		&i.FormID,
 		&i.ObjectKey,
 		&i.Name,
 		&i.ContentType,
@@ -133,30 +128,23 @@ func (q *Queries) DeleteExpiredAsset(ctx context.Context, id uuid.UUID) (Asset, 
 const extendAssetsExpiry = `-- name: ExtendAssetsExpiry :exec
 update assets set expires_at = $1
 where workspace_id = $2
-	and form_id = $3
-	and id = any($4::uuid[])
+	and id = any($3::uuid[])
 	and expires_at is not null
 `
 
 type ExtendAssetsExpiryParams struct {
 	ExpiresAt   pgtype.Timestamptz `json:"expires_at"`
 	WorkspaceID uuid.UUID          `json:"workspace_id"`
-	FormID      pgtype.UUID        `json:"form_id"`
 	Ids         []uuid.UUID        `json:"ids"`
 }
 
 func (q *Queries) ExtendAssetsExpiry(ctx context.Context, arg ExtendAssetsExpiryParams) error {
-	_, err := q.db.Exec(ctx, extendAssetsExpiry,
-		arg.ExpiresAt,
-		arg.WorkspaceID,
-		arg.FormID,
-		arg.Ids,
-	)
+	_, err := q.db.Exec(ctx, extendAssetsExpiry, arg.ExpiresAt, arg.WorkspaceID, arg.Ids)
 	return err
 }
 
 const getAsset = `-- name: GetAsset :one
-select id, workspace_id, created_by_id, form_id, object_key, name, content_type, size, created_at, expires_at from assets where id = $1 and workspace_id = $2
+select id, workspace_id, created_by_id, object_key, name, content_type, size, created_at, expires_at from assets where id = $1 and workspace_id = $2
 `
 
 type GetAssetParams struct {
@@ -171,7 +159,6 @@ func (q *Queries) GetAsset(ctx context.Context, arg GetAssetParams) (Asset, erro
 		&i.ID,
 		&i.WorkspaceID,
 		&i.CreatedByID,
-		&i.FormID,
 		&i.ObjectKey,
 		&i.Name,
 		&i.ContentType,
@@ -180,78 +167,10 @@ func (q *Queries) GetAsset(ctx context.Context, arg GetAssetParams) (Asset, erro
 		&i.ExpiresAt,
 	)
 	return i, err
-}
-
-const getAssetForForm = `-- name: GetAssetForForm :one
-select id, workspace_id, created_by_id, form_id, object_key, name, content_type, size, created_at, expires_at from assets where id = $1 and workspace_id = $2 and form_id = $3
-`
-
-type GetAssetForFormParams struct {
-	ID          uuid.UUID   `json:"id"`
-	WorkspaceID uuid.UUID   `json:"workspace_id"`
-	FormID      pgtype.UUID `json:"form_id"`
-}
-
-func (q *Queries) GetAssetForForm(ctx context.Context, arg GetAssetForFormParams) (Asset, error) {
-	row := q.db.QueryRow(ctx, getAssetForForm, arg.ID, arg.WorkspaceID, arg.FormID)
-	var i Asset
-	err := row.Scan(
-		&i.ID,
-		&i.WorkspaceID,
-		&i.CreatedByID,
-		&i.FormID,
-		&i.ObjectKey,
-		&i.Name,
-		&i.ContentType,
-		&i.Size,
-		&i.CreatedAt,
-		&i.ExpiresAt,
-	)
-	return i, err
-}
-
-const listAssetsByFormId = `-- name: ListAssetsByFormId :many
-select id, workspace_id, created_by_id, form_id, object_key, name, content_type, size, created_at, expires_at from assets where form_id = $1 and workspace_id = $2 order by created_at asc
-`
-
-type ListAssetsByFormIdParams struct {
-	FormID      pgtype.UUID `json:"form_id"`
-	WorkspaceID uuid.UUID   `json:"workspace_id"`
-}
-
-func (q *Queries) ListAssetsByFormId(ctx context.Context, arg ListAssetsByFormIdParams) ([]Asset, error) {
-	rows, err := q.db.Query(ctx, listAssetsByFormId, arg.FormID, arg.WorkspaceID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []Asset
-	for rows.Next() {
-		var i Asset
-		if err := rows.Scan(
-			&i.ID,
-			&i.WorkspaceID,
-			&i.CreatedByID,
-			&i.FormID,
-			&i.ObjectKey,
-			&i.Name,
-			&i.ContentType,
-			&i.Size,
-			&i.CreatedAt,
-			&i.ExpiresAt,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
 }
 
 const listExpiredAssets = `-- name: ListExpiredAssets :many
-select id, workspace_id, created_by_id, form_id, object_key, name, content_type, size, created_at, expires_at from assets where expires_at is not null and expires_at < now() - interval '1 hour' order by expires_at asc limit $1::int
+select id, workspace_id, created_by_id, object_key, name, content_type, size, created_at, expires_at from assets where expires_at is not null and expires_at < now() - interval '1 hour' order by expires_at asc limit $1::int
 `
 
 // one hour of grace after expiry: a submission that validated the asset just
@@ -269,7 +188,6 @@ func (q *Queries) ListExpiredAssets(ctx context.Context, limitCount int32) ([]As
 			&i.ID,
 			&i.WorkspaceID,
 			&i.CreatedByID,
-			&i.FormID,
 			&i.ObjectKey,
 			&i.Name,
 			&i.ContentType,

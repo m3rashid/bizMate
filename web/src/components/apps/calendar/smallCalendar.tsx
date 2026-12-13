@@ -56,7 +56,7 @@ export function SmallCalendar() {
 					<button
 						onClick={previousMonth}
 						aria-label={t('Previous')}
-						className='h-6 cursor-pointer rounded-md p-1 outline-none focus:ring-2 focus:ring-primary'
+						className='h-6 cursor-pointer rounded-md p-1 outline-hidden focus:ring-2 focus:ring-primary'
 					>
 						<ChevronLeftIcon aria-hidden='true' className='h-4 w-4 text-gray-600' />
 					</button>
@@ -64,7 +64,7 @@ export function SmallCalendar() {
 					<button
 						onClick={nextMonth}
 						aria-label={t('Next')}
-						className='h-6 cursor-pointer rounded-md p-1 outline-none focus:ring-2 focus:ring-primary'
+						className='h-6 cursor-pointer rounded-md p-1 outline-hidden focus:ring-2 focus:ring-primary'
 					>
 						<ChevronRightIcon aria-hidden='true' className='h-4 w-4 text-gray-600' />
 					</button>

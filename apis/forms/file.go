@@ -11,7 +11,6 @@ import (
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"go.mongodb.org/mongo-driver/mongo"
 )
 
 // activeFormFromUrl resolves the workspace from the URL and the form id from
@@ -100,7 +99,6 @@ func createFormFileUploadUrl(ctx *fiber.Ctx) error {
 	upload, err := assets.CreateUpload(ctx.Context(), repository.New(pgConn), assets.CreateParams{
 		WorkspaceID: form.WorkspaceID,
 		CreatedByID: userId,
-		FormID:      form.ID,
 		Name:        reqBody.Name,
 		ContentType: reqBody.ContentType,
 		Size:        reqBody.Size,
@@ -125,48 +123,21 @@ func downloadFormFile(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Unknown workspace"))
 	}
 
-	rawId := ctx.Params("fileId")
-	if assetId, err := uuid.Parse(rawId); err == nil {
-		pgConn, err := utils.GetPostgresDB()
-		if err != nil {
-			return fiber.NewError(fiber.StatusInternalServerError)
-		}
-		asset, err := repository.New(pgConn).GetAsset(ctx.Context(), repository.GetAssetParams{ID: assetId, WorkspaceID: workspaceId})
-		if err != nil {
-			return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Unknown file"))
-		}
-		url, err := assets.SignedGetURL(asset)
-		if err != nil {
-			return fiber.NewError(fiber.StatusInternalServerError)
-		}
-		return ctx.Redirect(url, fiber.StatusFound)
-	}
-
-	// legacy answers store a Mongo ObjectID: serve their bytes until a
-	// backfill moves them to S3
-	fileId, err := utils.StringToObjectID(rawId)
+	assetId, err := uuid.Parse(ctx.Params("assetId"))
 	if err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid file id"))
 	}
-	mongoDb, err := utils.GetMongoDB()
+	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
-	file, err := repository.GetFormFile(ctx.Context(), mongoDb, workspaceId, fileId)
+	asset, err := repository.New(pgConn).GetAsset(ctx.Context(), repository.GetAssetParams{ID: assetId, WorkspaceID: workspaceId})
 	if err != nil {
-		if errors.Is(err, mongo.ErrNoDocuments) {
-			return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Unknown file"))
-		}
+		return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Unknown file"))
+	}
+	url, err := assets.SignedGetURL(asset)
+	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
-
-	ctx.Set(fiber.HeaderContentType, "application/octet-stream")
-	ctx.Set(fiber.HeaderContentDisposition, `attachment; filename="`+safeFileName(file.Name)+`"`)
-	// never let a browser sniff the uploaded bytes into HTML
-	ctx.Set("X-Content-Type-Options", "nosniff")
-	return ctx.Send(file.Data)
-}
-
-func safeFileName(name string) string {
-	return utils.SafeFileName(name)
+	return ctx.Redirect(url, fiber.StatusFound)
 }

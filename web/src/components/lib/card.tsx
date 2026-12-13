@@ -15,7 +15,7 @@ export function Card(props: CardProps) {
 		<section
 			data-disabled={props.disabled}
 			className={cn(
-				'flex flex-col gap-4 rounded-lg p-3 shadow-sm ring-1',
+				'flex flex-col gap-4 rounded-lg p-3 shadow-xs ring-1',
 				props.danger ? 'ring-danger/30' : 'ring-gray-100',
 				props.disabled ? 'cursor-not-allowed opacity-60 [&_*]:cursor-not-allowed' : '',
 				props.className

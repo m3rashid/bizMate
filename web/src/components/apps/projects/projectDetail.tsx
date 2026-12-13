@@ -75,7 +75,7 @@ export function ProjectDetailView(props: { workspaceId: string; projectId: strin
 					<EmptyState title={`${t('No')} ${t('Project')} ${t('found')}`} />
 				) : (
 					<>
-						<div className='rounded-lg p-2.5 shadow-sm ring-1 ring-gray-100'>
+						<div className='rounded-lg p-2.5 shadow-xs ring-1 ring-gray-100'>
 							<div className='flex flex-wrap items-center gap-2'>
 								<h1 className='text-2xl font-bold'>{project.name}</h1>
 								<Chip size='small' variant={projectStatusVariants[project.status] || 'primary'}>

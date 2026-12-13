@@ -151,7 +151,7 @@ export function FormDesignerTopBar(props: FormDesignerTopBarProps) {
 	};
 
 	return (
-		<div className='mb-2 flex w-full flex-wrap items-center justify-between gap-2 rounded-md border border-gray-200 bg-gray-100 px-3 py-2 shadow-sm'>
+		<div className='mb-2 flex w-full flex-wrap items-center justify-between gap-2 rounded-md border border-gray-200 bg-gray-100 px-3 py-2 shadow-xs'>
 			<div className='flex items-center gap-2'>
 				<Tooltip label={t('Undo')}>
 					<Button size='small' variant='simple' aria-label={t('Undo')} disabled={!canUndo} onClick={undo}>

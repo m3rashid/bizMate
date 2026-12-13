@@ -1,6 +1,53 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import 'tailwindcss';
+
+@theme {
+	--font-sans:
+		var(--font-inter), var(--font-devanagari), var(--font-arabic), ui-sans-serif, system-ui, -apple-system,
+		BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans', sans-serif, 'Apple Color Emoji',
+		'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+
+	--color-primary: #7c3aed; /* violet-600 */
+	--color-primaryDark: #6d28d9; /* violet-700 */
+	--color-primaryLight: #ddd6fe; /* violet-200 */
+
+	--color-danger: #e11d48; /* rose-600: 4.7:1 on white, AA for normal text */
+	--color-dangerLight: #fecdd3; /* rose-200 */
+
+	--color-secondary: #22d3ee; /* cyan-400 */
+	--color-secondaryLight: #a5f3fc; /* cyan-200 */
+
+	--color-disabled: #6b7280; /* gray-500: 4.83:1 on white, AA for normal text */
+	--color-disabledLight: #e5e7eb; /* gray-200 */
+
+	--color-success: #15803d; /* green-700: 5:1 on white, AA for normal text */
+	--color-successLight: #bbf7d0; /* green-200 */
+
+	--color-pageBg: #e5e7eb; /* gray-200 */
+	--color-borderColor: #d1d5db; /* gray-300 */
+
+	/* set per workspace from its chosen color; brand violet elsewhere */
+	--color-workspace: var(--workspace-color, #7c3aed);
+
+	--color-textColor: #111827; /* gray-900 */
+
+	--color-linkVisited: #9333ea; /* purple-600 */
+	--color-linkUnvisited: #2563eb; /* blue-600 */
+	--color-linkActive: #db2777; /* pink-600 */
+
+	--color-skeletonLight: #e5e7eb; /* gray-200 */
+	--color-skeletonDark: #d1d5db; /* gray-300 */
+}
+
+@layer base {
+	/* v4 preflight defaults borders to currentColor; keep v3's gray-200 so uncolored `border`/`divide-y` look unchanged */
+	*,
+	::after,
+	::before,
+	::backdrop,
+	::file-selector-button {
+		border-color: #e5e7eb;
+	}
+}
 
 *::-webkit-scrollbar {
 	width: 8px;

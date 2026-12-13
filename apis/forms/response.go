@@ -114,8 +114,8 @@ func submitFormResponse(ctx *fiber.Ctx) error {
 	// answers on a page the branch skipped are never stored: they saw no checks
 	pruneUnreachableResponses(form.FormBody, reqBody.Responses)
 
-	// a file answer must point at an asset uploaded for this form: never
-	// another form's (or another response's) attachment
+	// a file answer must point at an asset that exists in this workspace and
+	// was really uploaded to S3
 	for _, name := range formFileFieldNames(form.FormBody) {
 		raw, ok := reqBody.Responses[name].(string)
 		if !ok || raw == "" {
@@ -125,7 +125,7 @@ func submitFormResponse(ctx *fiber.Ctx) error {
 		if err != nil {
 			return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Unknown file"))
 		}
-		if _, err := assets.ValidateForAttach(ctx.Context(), queries, assetId, form.WorkspaceID, &form.ID); err != nil {
+		if _, err := assets.ValidateForAttach(ctx.Context(), queries, assetId, form.WorkspaceID); err != nil {
 			return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Unknown file"))
 		}
 	}
@@ -615,10 +615,8 @@ func deleteFormResponse(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 	assetIds := []uuid.UUID{}
-	legacyFileIds := []primitive.ObjectID{}
 	if response, err := repository.GetFormResponseById(ctx.Context(), mongoDb, ref); err == nil {
 		assetIds = responseAssetIds(form.FormBody, response.Response)
-		legacyFileIds = responseFileIds(form.FormBody, response.Response)
 	}
 
 	deleted, err := repository.DeleteFormResponse(ctx.Context(), mongoDb, ref)
@@ -631,17 +629,13 @@ func deleteFormResponse(ctx *fiber.Ctx) error {
 
 	// remove an attachment only when no other live response still references
 	// it: a submitted answer can name a file that another response owns
-	if len(assetIds) > 0 || len(legacyFileIds) > 0 {
+	if len(assetIds) > 0 {
 		referencedAssets := map[uuid.UUID]bool{}
-		referencedFiles := map[primitive.ObjectID]bool{}
 		if err := repository.ForEachFormResponse(ctx.Context(), mongoDb, repository.GetAllFormResponsesParams{
 			FormID: ref.FormID, WorkspaceID: ref.WorkspaceID,
 		}, func(other repository.FormResponse) error {
 			for _, id := range responseAssetIds(form.FormBody, other.Response) {
 				referencedAssets[id] = true
-			}
-			for _, id := range responseFileIds(form.FormBody, other.Response) {
-				referencedFiles[id] = true
 			}
 			return nil
 		}); err != nil {
@@ -660,16 +654,6 @@ func deleteFormResponse(ctx *fiber.Ctx) error {
 			}
 		}
 		assets.DeleteMany(ctx.Context(), queries, removableAssets)
-
-		removableFiles := []primitive.ObjectID{}
-		for _, id := range legacyFileIds {
-			if !referencedFiles[id] {
-				removableFiles = append(removableFiles, id)
-			}
-		}
-		if err := repository.DeleteFormFilesByIds(ctx.Context(), mongoDb, ref.WorkspaceID, removableFiles); err != nil {
-			return fiber.NewError(fiber.StatusInternalServerError)
-		}
 	}
 
 	// the analytics cache would otherwise serve the deleted answer for up to an hour

@@ -43,7 +43,7 @@ export function WorkspaceInviteItem(invite: WorkspaceInviteItemProps) {
 	const { mutate: revokeInvite, isPending: revokeInvitePending } = useRevokeWorkspaceInviteMutation(invite.currentWorkspaceId);
 
 	return (
-		<div className='mb-6 rounded-lg shadow-sm ring-1 ring-gray-100'>
+		<div className='mb-6 rounded-lg shadow-xs ring-1 ring-gray-100'>
 			<div className='mb-2 p-2.5 text-sm font-semibold'>
 				{invite.workspace_name}
 				{invite.inviteToken ? null : (
@@ -56,7 +56,7 @@ export function WorkspaceInviteItem(invite: WorkspaceInviteItemProps) {
 				{invite.inviteToken ? (
 					<button
 						disabled={acceptOrRejectPending}
-						className='flex-grow cursor-pointer rounded-bl-lg border-r-2 border-gray-200 p-2.5 text-center hover:bg-gray-200'
+						className='grow cursor-pointer rounded-bl-lg border-r-2 border-gray-200 p-2.5 text-center hover:bg-gray-200'
 						onClick={() => acceptOrReject({ inviteId: invite.invite_id, accepted: true, token: invite.inviteToken })}
 					>
 						{t('Accept')}
@@ -66,7 +66,7 @@ export function WorkspaceInviteItem(invite: WorkspaceInviteItemProps) {
 						type='button'
 						disabled
 						title={t('Open the invitation link we emailed you to verify your email address')}
-						className='flex-grow cursor-not-allowed rounded-bl-lg border-r-2 border-gray-200 p-2.5 text-center text-gray-500'
+						className='grow cursor-not-allowed rounded-bl-lg border-r-2 border-gray-200 p-2.5 text-center text-gray-500'
 					>
 						{t('Verify your email')}
 					</button>
@@ -75,7 +75,7 @@ export function WorkspaceInviteItem(invite: WorkspaceInviteItemProps) {
 					disabled={acceptOrRejectPending}
 					onClick={() => acceptOrReject({ inviteId: invite.invite_id, accepted: false })}
 					className={cn(
-						'flex-grow cursor-pointer p-2.5 text-center hover:bg-gray-200',
+						'grow cursor-pointer p-2.5 text-center hover:bg-gray-200',
 						invite.currentWorkspaceId && invite.created_by_id === invite.currentUserId ? '' : 'rounded-br-lg'
 					)}
 				>
@@ -86,7 +86,7 @@ export function WorkspaceInviteItem(invite: WorkspaceInviteItemProps) {
 					<button
 						disabled={revokeInvitePending}
 						onClick={() => revokeInvite({ inviteId: invite.invite_id })}
-						className='flex-grow cursor-pointer rounded-br-lg border-l-2 border-gray-200 p-2.5 text-center hover:bg-gray-200'
+						className='grow cursor-pointer rounded-br-lg border-l-2 border-gray-200 p-2.5 text-center hover:bg-gray-200'
 					>
 						{t('Revoke')}
 					</button>
@@ -105,7 +105,7 @@ export function WorkspaceInvites(props: { currentUserId: string; inviteToken?: s
 	if (!workspaceInvites) return <PingLoader className='mt-8 h-12 w-12 border-8' />;
 	if (workspaceInvites.data.length === 0) {
 		return (
-			<div className='w-full flex-grow cursor-not-allowed rounded-lg border border-dashed border-gray-300 p-8 text-center sm:min-w-80 md:max-w-lg'>
+			<div className='w-full grow cursor-not-allowed rounded-lg border border-dashed border-gray-300 p-8 text-center sm:min-w-80 md:max-w-lg'>
 				<UserPlusIcon className='mx-auto h-7 w-7 text-gray-400' />
 				<span className='mt-2 block text-sm font-semibold text-gray-900'>{t('No pending invitations')}</span>
 			</div>
@@ -113,7 +113,7 @@ export function WorkspaceInvites(props: { currentUserId: string; inviteToken?: s
 	}
 
 	return (
-		<div className='min-w-72 flex-grow md:max-w-lg'>
+		<div className='min-w-72 grow md:max-w-lg'>
 			<div className='flex items-center justify-between'>
 				<h2 className='mb-4 font-semibold'>{t('Your invitations')}</h2>
 				<Tooltip label={t('Users')} />
@@ -153,11 +153,11 @@ export function SendWorkspaceInvite() {
 	if (!hasPermission('workspace_invite', PERMISSION_CREATE)) return <UnAuthorized />;
 	if (!params.workspaceId) return null;
 	return (
-		<div className='w-full flex-grow md:max-w-md'>
+		<div className='w-full grow md:max-w-md'>
 			<h2 className='my-4 font-semibold'>{t('Invite a member to your workspace')}</h2>
 			<p className='mb-4 text-sm text-gray-500'>{t('New members join with the Member role (read access). You can change their role later in HR.')}</p>
 			<form className='flex flex-col items-end justify-center gap-4 sm:max-w-xl lg:flex-row' onSubmit={onSubmit} ref={formRef}>
-				<Input name='email' type='email' label={t('Member email')} placeholder='rashid@bizmate.com' required className='w-full flex-grow' />
+				<Input name='email' type='email' label={t('Member email')} placeholder='rashid@bizmate.com' required className='w-full grow' />
 				<Button
 					size='small'
 					type='submit'

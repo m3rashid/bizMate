@@ -321,6 +321,12 @@ func deleteFormById(ctx *fiber.Ctx) error {
 	}
 
 	queries := repository.New(pgConn)
+	// Read the body before the soft delete: after it the form is gone, and the
+	// responses about to be purged are the only remaining link to their assets.
+	form, _ := queries.GetFormById(ctx.Context(), repository.GetFormByIdParams{
+		ID:          formId,
+		WorkspaceID: workspaceId,
+	})
 	// Mark the form deleted first: GetFormById filters deleted rows, so this
 	// stops new submissions before the responses are purged.
 	if err = queries.DeleteForm(ctx.Context(), repository.DeleteFormParams{
@@ -347,6 +353,28 @@ func deleteFormById(ctx *fiber.Ctx) error {
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
+
+	// collect the assets the responses reference before the purge removes them
+	assetIds := map[uuid.UUID]bool{}
+	if err := repository.ForEachFormResponse(ctx.Context(), mongoDb, repository.GetAllFormResponsesParams{
+		FormID:      formId,
+		WorkspaceID: workspaceId,
+	}, func(response repository.FormResponse) error {
+		for _, id := range responseAssetIds(form.FormBody, response.Response) {
+			assetIds[id] = true
+		}
+		return nil
+	}); err != nil {
+		go utils.LogError(
+			delete_form,
+			userEmail,
+			workspaceId,
+			repository.FormObjectType,
+			repository.LogData{"error": "collecting assets of responses failed: " + err.Error(), "formId": formId.String()},
+		)
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+
 	if err := repository.DeleteFormResponsesByFormId(ctx.Context(), mongoDb, repository.GetAllFormResponsesParams{
 		FormID:      formId,
 		WorkspaceID: workspaceId,
@@ -361,32 +389,22 @@ func deleteFormById(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
-	// assets are the new home of uploaded files: delete their S3 objects and
-	// rows together with the form
-	if err := assets.DeleteForForm(ctx.Context(), queries, formId, workspaceId); err != nil {
-		go utils.LogError(
-			delete_form,
-			userEmail,
-			workspaceId,
-			repository.FormObjectType,
-			repository.LogData{"error": "cascade delete of assets failed: " + err.Error(), "formId": formId.String()},
-		)
-		return fiber.NewError(fiber.StatusInternalServerError)
-	}
-
-	// legacy uploaded files are as sensitive as the responses that reference them
-	if err := repository.DeleteFormFilesByFormId(ctx.Context(), mongoDb, repository.GetAllFormResponsesParams{
-		FormID:      formId,
-		WorkspaceID: workspaceId,
-	}); err != nil {
-		go utils.LogError(
-			delete_form,
-			userEmail,
-			workspaceId,
-			repository.FormObjectType,
-			repository.LogData{"error": "cascade delete of files failed: " + err.Error(), "formId": formId.String()},
-		)
-		return fiber.NewError(fiber.StatusInternalServerError)
+	// assets are generic uploads: delete the ones the purged responses
+	// referenced, row and S3 object together
+	for id := range assetIds {
+		asset, err := queries.GetAsset(ctx.Context(), repository.GetAssetParams{ID: id, WorkspaceID: workspaceId})
+		if err != nil {
+			continue
+		}
+		if err := assets.Delete(ctx.Context(), queries, asset); err != nil {
+			go utils.LogError(
+				delete_form,
+				userEmail,
+				workspaceId,
+				repository.FormObjectType,
+				repository.LogData{"error": "cascade delete of asset failed: " + err.Error(), "formId": formId.String(), "assetId": id.String()},
+			)
+		}
 	}
 
 	if err := repository.DeleteFormDraftsByFormId(ctx.Context(), mongoDb, repository.GetAllFormResponsesParams{

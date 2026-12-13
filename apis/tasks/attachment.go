@@ -2,7 +2,6 @@ package tasks
 
 import (
 	"errors"
-	"path/filepath"
 
 	"bizMate/assets"
 	"bizMate/i18n"
@@ -11,8 +10,6 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5/pgtype"
-	"go.mongodb.org/mongo-driver/mongo"
 )
 
 type createTaskAttachmentUploadReqBody struct {
@@ -98,7 +95,7 @@ func uploadTaskAttachment(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Unknown task"))
 	}
 
-	asset, err := assets.ValidateForAttach(ctx.Context(), queries, reqBody.AssetID, workspaceId, nil)
+	asset, err := assets.ValidateForAttach(ctx.Context(), queries, reqBody.AssetID, workspaceId)
 	if err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Unknown file"))
 	}
@@ -114,7 +111,7 @@ func uploadTaskAttachment(ctx *fiber.Ctx) error {
 		Name:        asset.Name,
 		ContentType: asset.ContentType,
 		Size:        asset.Size,
-		AssetID:     pgtype.UUID{Bytes: asset.ID, Valid: true},
+		AssetID:     asset.ID,
 		CreatedByID: userId,
 	})
 	if err != nil {
@@ -148,44 +145,17 @@ func downloadTaskAttachment(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Unknown file"))
 	}
 
-	if attachment.AssetID.Valid {
-		asset, err := queries.GetAsset(ctx.Context(), repository.GetAssetParams{
-			ID: uuid.UUID(attachment.AssetID.Bytes), WorkspaceID: workspaceId,
-		})
-		if err != nil {
-			return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Unknown file"))
-		}
-		url, err := assets.SignedGetURL(asset)
-		if err != nil {
-			return fiber.NewError(fiber.StatusInternalServerError)
-		}
-		return ctx.Redirect(url, fiber.StatusFound)
-	}
-
-	// legacy rows: bytes still live in Mongo until a backfill moves them
-	if attachment.FileID == nil || *attachment.FileID == "" {
+	asset, err := queries.GetAsset(ctx.Context(), repository.GetAssetParams{
+		ID: attachment.AssetID, WorkspaceID: workspaceId,
+	})
+	if err != nil {
 		return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Unknown file"))
 	}
-	fileId, err := utils.StringToObjectID(*attachment.FileID)
+	url, err := assets.SignedGetURL(asset)
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
-	mongoDb, err := utils.GetMongoDB()
-	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
-	}
-	file, err := repository.GetTaskFile(ctx.Context(), mongoDb, workspaceId, taskId, fileId)
-	if err != nil {
-		if errors.Is(err, mongo.ErrNoDocuments) {
-			return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Unknown file"))
-		}
-		return fiber.NewError(fiber.StatusInternalServerError)
-	}
-
-	ctx.Set(fiber.HeaderContentType, "application/octet-stream")
-	ctx.Set(fiber.HeaderContentDisposition, `attachment; filename="`+utils.SafeFileName(filepath.Base(attachment.Name))+`"`)
-	ctx.Set("X-Content-Type-Options", "nosniff")
-	return ctx.Send(file.Data)
+	return ctx.Redirect(url, fiber.StatusFound)
 }
 
 func deleteTaskAttachmentHandler(ctx *fiber.Ctx) error {
@@ -215,19 +185,11 @@ func deleteTaskAttachmentHandler(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
-	if attachment.AssetID.Valid {
-		if asset, err := queries.GetAsset(ctx.Context(), repository.GetAssetParams{
-			ID: uuid.UUID(attachment.AssetID.Bytes), WorkspaceID: workspaceId,
-		}); err == nil {
-			if err := assets.Delete(ctx.Context(), queries, asset); err != nil {
-				return fiber.NewError(fiber.StatusInternalServerError)
-			}
-		}
-	} else if attachment.FileID != nil && *attachment.FileID != "" {
-		if fileId, err := utils.StringToObjectID(*attachment.FileID); err == nil {
-			if mongoDb, err := utils.GetMongoDB(); err == nil {
-				_ = repository.DeleteTaskFile(ctx.Context(), mongoDb, workspaceId, fileId)
-			}
+	if asset, err := queries.GetAsset(ctx.Context(), repository.GetAssetParams{
+		ID: attachment.AssetID, WorkspaceID: workspaceId,
+	}); err == nil {
+		if err := assets.Delete(ctx.Context(), queries, asset); err != nil {
+			return fiber.NewError(fiber.StatusInternalServerError)
 		}
 	}
 
@@ -237,21 +199,10 @@ func deleteTaskAttachmentHandler(ctx *fiber.Ctx) error {
 // deleteTaskAttachmentFiles removes stored bytes when a task is deleted.
 func deleteTaskAttachmentFiles(ctx *fiber.Ctx, queries *repository.Queries, workspaceId uuid.UUID, attachments []repository.TaskAttachment) {
 	for _, attachment := range attachments {
-		if attachment.AssetID.Valid {
-			if asset, err := queries.GetAsset(ctx.Context(), repository.GetAssetParams{
-				ID: uuid.UUID(attachment.AssetID.Bytes), WorkspaceID: workspaceId,
-			}); err == nil {
-				_ = assets.Delete(ctx.Context(), queries, asset)
-			}
-			continue
-		}
-		if attachment.FileID == nil || *attachment.FileID == "" {
-			continue
-		}
-		if fileId, err := utils.StringToObjectID(*attachment.FileID); err == nil {
-			if mongoDb, err := utils.GetMongoDB(); err == nil {
-				_ = repository.DeleteTaskFile(ctx.Context(), mongoDb, workspaceId, fileId)
-			}
+		if asset, err := queries.GetAsset(ctx.Context(), repository.GetAssetParams{
+			ID: attachment.AssetID, WorkspaceID: workspaceId,
+		}); err == nil {
+			_ = assets.Delete(ctx.Context(), queries, asset)
 		}
 	}
 }

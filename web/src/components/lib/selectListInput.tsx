@@ -39,7 +39,7 @@ export function AddEditModal(props: {
 			<form className='flex h-full flex-col gap-4 p-4' onSubmit={handleSubmit}>
 				<Input name='value' label={t('Value')} required defaultValue={props.editData ?? ''} />
 
-				<div className='flex flex-grow-0 items-center justify-between pt-3'>
+				<div className='flex grow-0 items-center justify-between pt-3'>
 					<Button variant='simple' type='reset'>
 						{t('Reset')}
 					</Button>
