@@ -581,6 +581,7 @@
 	"Not activated yet: waiting for the first response": "Not activated yet: waiting for the first response",
 	"Workspace settings": "Workspace settings",
 	"Rename, recolor or describe this workspace": "Rename, recolor or describe this workspace",
+	"You do not have permission to update this workspace": "You do not have permission to update this workspace",
 	"Save changes": "Save changes",
 	"Membership": "Membership",
 	"You own this workspace. Transfer ownership or delete it.": "You own this workspace. Transfer ownership or delete it.",

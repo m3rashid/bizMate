@@ -581,6 +581,7 @@
 	"Not activated yet: waiting for the first response": "अभी सक्रिय नहीं: पहले उत्तर की प्रतीक्षा है",
 	"Workspace settings": "वर्कस्पेस सेटिंग्स",
 	"Rename, recolor or describe this workspace": "इस वर्कस्पेस का नाम, रंग या विवरण बदलें",
+	"You do not have permission to update this workspace": "आपके पास इस वर्कस्पेस को अपडेट करने की अनुमति नहीं है",
 	"Save changes": "परिवर्तन सहेजें",
 	"Membership": "सदस्यता",
 	"You own this workspace. Transfer ownership or delete it.": "यह वर्कस्पेस आपका है। स्वामित्व हस्तांतरित करें या इसे हटाएं।",
