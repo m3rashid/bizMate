@@ -21,7 +21,11 @@ export function WorkflowAnalyticsDrawer(props: {
   workspaceId: string;
 }) {
   const { t } = useTranslation();
-  const { data, isPending } = useGetWorkflowAnalytics(props.workspaceId);
+  const { data, isPending } = useGetWorkflowAnalytics(
+    props.workspaceId,
+    undefined,
+    props.open,
+  );
   const { data: workflows } = useGetWorkflows(props.workspaceId, {
     page: 1,
     limit: 50,

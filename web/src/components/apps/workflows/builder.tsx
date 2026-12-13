@@ -9,6 +9,7 @@ import {
   actionSummary,
   nextScheduleRun,
   operatorOptions,
+  payloadRows,
   samplePayload,
   triggerConfigFields,
   triggerEventOptions,
@@ -19,6 +20,7 @@ import { apiClient } from "@/api/config";
 import { queryKeys } from "@/api/queryKeys";
 import {
   useCreateWorkflowMutation,
+  useGetWorkflowRuns,
   useGetWorkflowVersions,
   usePublishWorkflowMutation,
   useRollbackWorkflowVersionMutation,
@@ -47,6 +49,7 @@ import {
 } from "@/utils/types";
 import PlusIcon from "@heroicons/react/24/outline/PlusIcon";
 import TrashIcon from "@heroicons/react/24/outline/TrashIcon";
+import { useFormatDateTime } from "@/hooks/dateLocale";
 import { useQuery } from "@tanstack/react-query";
 import { FormEvent, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -80,7 +83,8 @@ const emptyState: BuilderState = {
 function collectBuilderErrors(form: BuilderState): Record<string, string> {
   const errors: Record<string, string> = {};
   if (!form.name.trim()) errors.name = "Name is required";
-  if (form.actions.length === 0) errors.actions = "Add at least one action";
+  if (form.actions.length === 0 && !graphHasNodes(form.graph)) errors.actions = "Add at least one action";
+  if (form.actions.length > 0 && graphHasNodes(form.graph)) errors.actions = "Use either the action list or the graph, not both";
   if (
     form.triggerType === "form_response" &&
     form.triggerConfig.form_id === undefined
@@ -189,6 +193,8 @@ export function WorkflowBuilder(props: {
   onSaved?: (workflow: Workflow) => void;
 }) {
   const { t } = useTranslation();
+  const formatDateTime = useFormatDateTime();
+  const [payloadRunId, setPayloadRunId] = useState("");
   const [form, setForm] = useState<BuilderState>(emptyState);
   const [initialForm, setInitialForm] = useState(() =>
     JSON.stringify(emptyState),
@@ -253,6 +259,7 @@ export function WorkflowBuilder(props: {
     setTriggerConfigs({ [next.triggerType]: next.triggerConfig });
     setDiscardOpen(false);
     setTestResult(null);
+    setPayloadRunId("");
     setSample(
       sampleRows(wf?.trigger_type ?? template?.trigger_type ?? "form_response"),
     );
@@ -302,6 +309,11 @@ export function WorkflowBuilder(props: {
     props.workspaceId,
     workflowId,
     props.open,
+  );
+  const { data: recentRuns } = useGetWorkflowRuns(
+    props.workspaceId,
+    { workflowId: workflowId || undefined, page: 1, limit: 5 },
+    props.open && !!props.workflow,
   );
 
   const { mutate: testWorkflow, isPending: testing } = useTestWorkflowMutation(
@@ -719,6 +731,38 @@ export function WorkflowBuilder(props: {
                 {t("Run test")}
               </Button>
             </div>
+
+            {props.workflow && (recentRuns?.data?.docs ?? []).length > 0 ? (
+              <div className="flex flex-wrap items-end gap-2">
+                <SingleSelectInput
+                  name="payload-run"
+                  label={t("Use a real payload from")}
+                  value={payloadRunId}
+                  options={[
+                    { value: "", label: t("Choose a run") },
+                    ...(recentRuns?.data?.docs ?? []).map((run) => ({
+                      value: run.id,
+                      label: `${formatDateTime(run.created_at)} · ${run.status}`,
+                    })),
+                  ]}
+                  onChange={setPayloadRunId}
+                />
+                <Button
+                  type="button"
+                  variant="simple"
+                  size="small"
+                  disabled={!payloadRunId}
+                  onClick={() => {
+                    const run = recentRuns?.data?.docs.find(
+                      (item) => item.id === payloadRunId,
+                    );
+                    if (run) setSample(payloadRows(run.trigger_payload));
+                  }}
+                >
+                  {t("Load payload")}
+                </Button>
+              </div>
+            ) : null}
 
             <div className="flex flex-col gap-2">
               {sample.map((pair, index) => (

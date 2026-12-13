@@ -174,6 +174,31 @@ export const samplePayload = (
   }
 };
 
+// Flattens a trigger payload into dotted sample rows, so the payload of a real
+// run can be replayed in the builder's test run.
+export const payloadRows = (
+  payload: Record<string, unknown>,
+): Array<{ key: string; value: string }> => {
+  const rows: Array<{ key: string; value: string }> = [];
+  const walk = (value: unknown, prefix: string) => {
+    if (value && typeof value === "object" && !Array.isArray(value)) {
+      for (const [key, child] of Object.entries(
+        value as Record<string, unknown>,
+      )) {
+        walk(child, prefix ? `${prefix}.${key}` : key);
+      }
+      return;
+    }
+    if (!prefix) return;
+    rows.push({
+      key: prefix,
+      value: typeof value === "string" ? value : JSON.stringify(value ?? null),
+    });
+  };
+  walk(payload, "");
+  return rows;
+};
+
 // Short human summary of a trigger's config, so two workflows with the same
 // trigger type are still distinguishable on a card.
 export const triggerSummary = (

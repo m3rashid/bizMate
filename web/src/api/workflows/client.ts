@@ -97,9 +97,11 @@ export function useGetWorkflowMeta(workspaceId: string) {
 export function useGetWorkflowAnalytics(
   workspaceId: string,
   workflowId?: string,
+  enabled = true,
 ) {
   return useQuery({
     queryKey: [queryKeys.workflowRuns, workspaceId, "analytics", workflowId],
+    enabled,
     queryFn: () =>
       apiClient<ApiResponse<WorkflowAnalytics[]>>(
         `/${workspaceId}/workflows/analytics/all${workflowId ? `?workflow_id=${workflowId}` : ""}`,
@@ -122,6 +124,7 @@ export function useGetWorkflowTemplates(workspaceId: string) {
 export function useGetWorkflowRuns(
   workspaceId: string,
   filters: WorkflowRunFilters,
+  enabled = true,
 ) {
   const params = new URLSearchParams();
   if (filters.workflowId) params.set("workflow_id", filters.workflowId);
@@ -130,6 +133,7 @@ export function useGetWorkflowRuns(
   params.set("limit", String(filters.limit || 20));
   return useQuery({
     queryKey: [queryKeys.workflowRuns, workspaceId, filters],
+    enabled,
     queryFn: () =>
       apiClient<ApiResponse<PaginationResponse<WorkflowRun>>>(
         `/${workspaceId}/workflows/runs/all?${params.toString()}`,
