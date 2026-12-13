@@ -33,6 +33,8 @@ import { ModalFooter } from '@/components/lib/modalFooter';
 import { Pagination } from '@/components/lib/pagination';
 import { SingleSelectInput } from '@/components/lib/singleSelectInput';
 import { PillButton, PillGroup } from '@/components/lib/tabs';
+import { usePermission } from '@/hooks/permission';
+import { PERMISSION_CREATE, PERMISSION_EXPORT, PERMISSION_UPDATE } from '@/utils/constants';
 import { Task, TaskDetail } from '@/utils/types';
 import TableCellsIcon from '@heroicons/react/24/outline/TableCellsIcon';
 import { FormEvent, useEffect, useState } from 'react';
@@ -87,6 +89,10 @@ function LabelsModal(props: { open: boolean; setOpen: (open: boolean) => void; w
 export function ListTasks(props: { workspaceId: string }) {
 	const { t } = useTranslation();
 	const statusOptions = useTaskStatusOptions();
+	const { hasPermission } = usePermission();
+	const canCreate = hasPermission('task', PERMISSION_CREATE);
+	const canUpdate = hasPermission('task', PERMISSION_UPDATE);
+	const canExport = hasPermission('task', PERMISSION_EXPORT);
 
 	const [formOpen, setFormOpen] = useState(false);
 	const [formTask, setFormTask] = useState<TaskDetail | Task | null>(null);
@@ -257,25 +263,35 @@ export function ListTasks(props: { workspaceId: string }) {
 					isFetching={isFetching}
 					refetch={refetch}
 					otherActions={
-						<div className='flex flex-wrap items-center gap-2'>
-							<Button
-								size='small'
-								variant='sucess'
-								LeftIcon={<TableCellsIcon className='h-5 w-5' />}
-								onClick={() => exportTasksCsv(props.workspaceId)}
-							>
-								{t('Export')}
-							</Button>
-							<Button size='small' variant='simple' onClick={() => setImportOpen(true)}>
-								{t('Import')}
-							</Button>
-							<Button size='small' variant='simple' onClick={() => setLabelsOpen(true)}>
-								{t('Labels')}
-							</Button>
-							<Button size='small' onClick={() => openCreate()}>
-								{t('New task')}
-							</Button>
-						</div>
+						canExport || canCreate || canUpdate ? (
+							<div className='flex flex-wrap items-center gap-2'>
+								{canExport ? (
+									<Button
+										size='small'
+										variant='sucess'
+										LeftIcon={<TableCellsIcon className='h-5 w-5' />}
+										onClick={() => exportTasksCsv(props.workspaceId)}
+									>
+										{t('Export')}
+									</Button>
+								) : null}
+								{canCreate ? (
+									<>
+										<Button size='small' variant='simple' onClick={() => setImportOpen(true)}>
+											{t('Import')}
+										</Button>
+										<Button size='small' onClick={() => openCreate()}>
+											{t('New task')}
+										</Button>
+									</>
+								) : null}
+								{canUpdate ? (
+									<Button size='small' variant='simple' onClick={() => setLabelsOpen(true)}>
+										{t('Labels')}
+									</Button>
+								) : null}
+							</div>
+						) : undefined
 					}
 				/>
 
@@ -411,9 +427,11 @@ export function ListTasks(props: { workspaceId: string }) {
 						title={`${t('No')} ${t('tasks')} ${t('found')}`}
 						description={t('Get started by creating one')}
 						action={
-							<Button size='small' onClick={() => openCreate()}>
-								{t('New task')}
-							</Button>
+							canCreate ? (
+								<Button size='small' onClick={() => openCreate()}>
+									{t('New task')}
+								</Button>
+							) : undefined
 						}
 					/>
 				) : (

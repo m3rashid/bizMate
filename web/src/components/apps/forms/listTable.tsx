@@ -6,6 +6,8 @@ import { TemplateGallery } from './templateGallery';
 import { queryKeys } from '@/api/queryKeys';
 import { Button } from '@/components/lib/button';
 import { CardList } from '@/components/lib/cardList';
+import { usePermission } from '@/hooks/permission';
+import { PERMISSION_CREATE } from '@/utils/constants';
 import { Form } from '@/utils/types';
 import PlusIcon from '@heroicons/react/24/outline/PlusIcon';
 import Squares2X2Icon from '@heroicons/react/24/outline/Squares2X2Icon';
@@ -14,9 +16,11 @@ import { useTranslation } from 'react-i18next';
 
 export function ListForms(props: { workspaceId: string }) {
 	const { t } = useTranslation();
+	const { hasPermission } = usePermission();
 	const [open, setOpen] = useState(false);
 	const [templatesOpen, setTemplatesOpen] = useState(false);
 	const [editRow, setEditRow] = useState<Form | undefined>(undefined);
+	const canCreate = hasPermission('form', PERMISSION_CREATE);
 
 	return (
 		<>
@@ -39,14 +43,16 @@ export function ListForms(props: { workspaceId: string }) {
 				workspaceId={props.workspaceId}
 				defaultEmptyStateName='forms'
 				otherActions={
-					<div className='flex items-center gap-2'>
-						<Button size='small' variant='simple' onClick={() => setTemplatesOpen(true)} LeftIcon={<Squares2X2Icon className='h-4 w-4' />}>
-							{t('Templates')}
-						</Button>
-						<Button size='small' onClick={() => setOpen(true)} LeftIcon={<PlusIcon className='h-4 w-4' />}>
-							{t('New form')}
-						</Button>
-					</div>
+					canCreate ? (
+						<div className='flex items-center gap-2'>
+							<Button size='small' variant='simple' onClick={() => setTemplatesOpen(true)} LeftIcon={<Squares2X2Icon className='h-4 w-4' />}>
+								{t('Templates')}
+							</Button>
+							<Button size='small' onClick={() => setOpen(true)} LeftIcon={<PlusIcon className='h-4 w-4' />}>
+								{t('New form')}
+							</Button>
+						</div>
+					) : undefined
 				}
 				description={t('Create and manage all forms')}
 				tableExportprops={{ tableName: 'forms_table', mutationKeys: [], workspaceId: props.workspaceId }}

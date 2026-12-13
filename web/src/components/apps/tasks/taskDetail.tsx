@@ -25,6 +25,8 @@ import { TextAreaInput } from '@/components/lib/textAreaInput';
 import { cn } from '@/utils/helpers';
 import { TaskDetail } from '@/utils/types';
 import { useFormatDateTime } from '@/hooks/dateLocale';
+import { usePermission } from '@/hooks/permission';
+import { PERMISSION_CREATE, PERMISSION_DELETE, PERMISSION_UPDATE } from '@/utils/constants';
 import Link from 'next/link';
 import { FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -40,6 +42,10 @@ export function TaskDetailDrawer(props: {
 }) {
 	const { t } = useTranslation();
 	const formatDateTime = useFormatDateTime();
+	const { hasPermission } = usePermission();
+	const canCreate = hasPermission('task', PERMISSION_CREATE);
+	const canUpdate = hasPermission('task', PERMISSION_UPDATE);
+	const canDelete = hasPermission('task', PERMISSION_DELETE);
 	const { data, isPending } = useGetTask(props.workspaceId, props.taskId);
 	const task = data?.data;
 	const { data: project } = useGetProject(props.workspaceId, task?.project_id || undefined);
@@ -115,21 +121,25 @@ export function TaskDetailDrawer(props: {
 						) : null}
 						{task.due_date ? <span className='text-xs text-disabled'>{formatDateTime(task.due_date)}</span> : null}
 						<div className='ml-auto flex items-center gap-2'>
-							<Button size='small' variant='simple' onClick={() => props.onEdit(task)}>
-								{t('Edit')}
-							</Button>
-							<AlertDialog
-								title={t('Are you sure?')}
-								description={t('Are you sure you want to delete this task?')}
-								confirmAction={() => {
-									deleteTask(task.id);
-									props.setTaskId(null);
-								}}
-							>
-								<Button size='small' variant='danger'>
-									{t('Delete')}
+							{canUpdate ? (
+								<Button size='small' variant='simple' onClick={() => props.onEdit(task)}>
+									{t('Edit')}
 								</Button>
-							</AlertDialog>
+							) : null}
+							{canDelete ? (
+								<AlertDialog
+									title={t('Are you sure?')}
+									description={t('Are you sure you want to delete this task?')}
+									confirmAction={() => {
+										deleteTask(task.id);
+										props.setTaskId(null);
+									}}
+								>
+									<Button size='small' variant='danger'>
+										{t('Delete')}
+									</Button>
+								</AlertDialog>
+							) : null}
 						</div>
 					</div>
 
@@ -181,44 +191,51 @@ export function TaskDetailDrawer(props: {
 										checked={item.done}
 										aria-label={item.text}
 										className='cursor-pointer'
+										disabled={!canUpdate}
 										onChange={() => updateChecklistItem({ id: item.id, text: item.text, done: !item.done, position: item.position })}
 									/>
 									<span className={cn('flex-1 text-sm', item.done ? 'text-disabled line-through' : '')}>{item.text}</span>
-									<AlertDialog
-										title={t('Are you sure?')}
-										description={t('This action cannot be undone.')}
-										confirmAction={() => deleteChecklistItem(item.id)}
-									>
-										<button
-											type='button'
-											aria-label={`${t('Delete')} ${item.text}`}
-											className='rounded-md px-2 text-disabled hover:bg-dangerLight hover:text-danger'
+									{canUpdate ? (
+										<AlertDialog
+											title={t('Are you sure?')}
+											description={t('This action cannot be undone.')}
+											confirmAction={() => deleteChecklistItem(item.id)}
 										>
-											&times;
-										</button>
-									</AlertDialog>
+											<button
+												type='button'
+												aria-label={`${t('Delete')} ${item.text}`}
+												className='rounded-md px-2 text-disabled hover:bg-dangerLight hover:text-danger'
+											>
+												&times;
+											</button>
+										</AlertDialog>
+									) : null}
 								</div>
 							))}
 						</div>
-						<form className='mt-2 flex items-end gap-2' onSubmit={submitChecklistItem}>
-							<Input
-								name='checklist_item'
-								value={checklistText}
-								onChange={(e) => setChecklistText(e.target.value)}
-								placeholder={t('Add checklist item')}
-							/>
-							<Button type='submit' size='small' variant='simple'>
-								{t('Add')}
-							</Button>
-						</form>
+						{canUpdate ? (
+							<form className='mt-2 flex items-end gap-2' onSubmit={submitChecklistItem}>
+								<Input
+									name='checklist_item'
+									value={checklistText}
+									onChange={(e) => setChecklistText(e.target.value)}
+									placeholder={t('Add checklist item')}
+								/>
+								<Button type='submit' size='small' variant='simple'>
+									{t('Add')}
+								</Button>
+							</form>
+						) : null}
 					</section>
 
 					<section>
 						<div className='mb-2 flex items-center justify-between'>
 							<h3 className='text-sm font-semibold'>{t('Subtasks')}</h3>
-							<Button size='small' variant='simple' onClick={() => props.onCreateSubtask(task.id)}>
-								{t('Add subtask')}
-							</Button>
+							{canCreate ? (
+								<Button size='small' variant='simple' onClick={() => props.onCreateSubtask(task.id)}>
+									{t('Add subtask')}
+								</Button>
+							) : null}
 						</div>
 						<div className='flex flex-col gap-1'>
 							{task.subtasks.length === 0 ? <span className='text-sm text-disabled'>{t('No subtasks yet')}</span> : null}
@@ -246,33 +263,37 @@ export function TaskDetailDrawer(props: {
 										<div className='text-xs font-semibold'>{item.user_name}</div>
 										<div className='flex items-center gap-2 text-xs text-disabled'>
 											{formatDateTime(item.created_at)}
-											<AlertDialog
-												title={t('Are you sure?')}
-												description={t('This action cannot be undone.')}
-												confirmAction={() => deleteComment(item.id)}
-											>
-												<button type='button' aria-label={t('Delete comment')} className='hover:text-danger'>
-													&times;
-												</button>
-											</AlertDialog>
+											{canUpdate ? (
+												<AlertDialog
+													title={t('Are you sure?')}
+													description={t('This action cannot be undone.')}
+													confirmAction={() => deleteComment(item.id)}
+												>
+													<button type='button' aria-label={t('Delete comment')} className='hover:text-danger'>
+														&times;
+													</button>
+												</AlertDialog>
+											) : null}
 										</div>
 									</div>
 									<p className='mt-1 whitespace-pre-wrap text-sm'>{item.body}</p>
 								</div>
 							))}
 						</div>
-						<form className='mt-2 flex flex-col gap-2' onSubmit={submitComment}>
-							<TextAreaInput
-								name='comment'
-								rows={2}
-								value={comment}
-								onChange={(e) => setComment(e.target.value)}
-								placeholder={t('Write a comment')}
-							/>
-							<Button type='submit' size='small' variant='simple' className='self-end'>
-								{t('Add comment')}
-							</Button>
-						</form>
+						{canUpdate ? (
+							<form className='mt-2 flex flex-col gap-2' onSubmit={submitComment}>
+								<TextAreaInput
+									name='comment'
+									rows={2}
+									value={comment}
+									onChange={(e) => setComment(e.target.value)}
+									placeholder={t('Write a comment')}
+								/>
+								<Button type='submit' size='small' variant='simple' className='self-end'>
+									{t('Add comment')}
+								</Button>
+							</form>
+						) : null}
 					</section>
 
 					<section>
@@ -288,34 +309,38 @@ export function TaskDetailDrawer(props: {
 									>
 										{attachment.name}
 									</button>
-									<AlertDialog
-										title={t('Are you sure?')}
-										description={t('This action cannot be undone.')}
-										confirmAction={() => deleteAttachment(attachment.id)}
-									>
-										<button
-											type='button'
-											aria-label={`${t('Delete')} ${attachment.name}`}
-											className='rounded-md px-2 text-disabled hover:bg-dangerLight hover:text-danger'
+									{canUpdate ? (
+										<AlertDialog
+											title={t('Are you sure?')}
+											description={t('This action cannot be undone.')}
+											confirmAction={() => deleteAttachment(attachment.id)}
 										>
-											&times;
-										</button>
-									</AlertDialog>
+											<button
+												type='button'
+												aria-label={`${t('Delete')} ${attachment.name}`}
+												className='rounded-md px-2 text-disabled hover:bg-dangerLight hover:text-danger'
+											>
+												&times;
+											</button>
+										</AlertDialog>
+									) : null}
 								</div>
 							))}
 						</div>
-						<label className='mt-2 inline-flex cursor-pointer items-center rounded-md border border-gray-300 px-3 py-1.5 text-sm hover:bg-gray-50'>
-							{uploading ? t('Uploading') + '...' : t('Upload file')}
-							<input
-								type='file'
-								className='hidden'
-								disabled={uploading}
-								onChange={(e) => {
-									uploadFile(e.target.files?.[0]);
-									e.target.value = '';
-								}}
-							/>
-						</label>
+						{canUpdate ? (
+							<label className='mt-2 inline-flex cursor-pointer items-center rounded-md border border-gray-300 px-3 py-1.5 text-sm hover:bg-gray-50'>
+								{uploading ? t('Uploading') + '...' : t('Upload file')}
+								<input
+									type='file'
+									className='hidden'
+									disabled={uploading}
+									onChange={(e) => {
+										uploadFile(e.target.files?.[0]);
+										e.target.value = '';
+									}}
+								/>
+							</label>
+						) : null}
 					</section>
 				</div>
 			)}

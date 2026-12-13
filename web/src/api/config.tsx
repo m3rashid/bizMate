@@ -22,6 +22,9 @@ axios.interceptors.response.use(undefined, async (err) => {
 
 export function getApiErrorMessage(err: unknown, fallback = 'Something went wrong, please try again') {
 	if (axios.isAxiosError(err)) {
+		const status = err.response?.status;
+		if (status === 401) return 'Your session has expired, please log in again';
+		if (status === 403) return "You don't have permission to do this";
 		const message = (err.response?.data as { message?: string })?.message;
 		if (message) return message;
 	}

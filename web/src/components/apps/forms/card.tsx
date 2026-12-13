@@ -6,6 +6,8 @@ import { Chip } from '@/components/lib/chip';
 import { CardActions } from '@/components/lib/cardActions';
 import { Tooltip } from '@/components/lib/tooltip';
 import { IconButton } from '@/components/lib/iconButton';
+import { usePermission } from '@/hooks/permission';
+import { PERMISSION_DELETE, PERMISSION_UPDATE } from '@/utils/constants';
 import { cn } from '@/utils/helpers';
 import { Form } from '@/utils/types';
 import EyeIcon from '@heroicons/react/20/solid/EyeIcon';
@@ -25,6 +27,7 @@ import { toast } from 'sonner';
 export function FormCard(props: Form & { onEdit: () => void; workspaceId: string }) {
 	const { t } = useTranslation();
 	const formatDateTime = useFormatDateTime();
+	const { hasPermission } = usePermission();
 	const { mutate: deleteForm } = useDeleteFormMutation(props.id, props.workspaceId);
 	const [shareOpen, setShareOpen] = useState(false);
 
@@ -61,14 +64,20 @@ export function FormCard(props: Form & { onEdit: () => void; workspaceId: string
 
 			<CardActions
 				actions={[
-					{ label: t('Edit Form'), icon: <PencilSquareIcon className='h-8 w-8 p-1.5' />, onClick: props.onEdit },
-					{
-						label: t('Delete Form'),
-						icon: <TrashIcon className='h-8 w-8 p-1.5' />,
-						danger: true,
-						onClick: deleteForm,
-						confirm: { title: t('Are you sure?'), description: t('Are you sure you want to delete this form?') },
-					},
+					...(hasPermission('form', PERMISSION_UPDATE)
+						? [{ label: t('Edit Form'), icon: <PencilSquareIcon className='h-8 w-8 p-1.5' />, onClick: props.onEdit }]
+						: []),
+					...(hasPermission('form', PERMISSION_DELETE)
+						? [
+								{
+									label: t('Delete Form'),
+									icon: <TrashIcon className='h-8 w-8 p-1.5' />,
+									danger: true,
+									onClick: deleteForm,
+									confirm: { title: t('Are you sure?'), description: t('Are you sure you want to delete this form?') },
+								},
+							]
+						: []),
 				]}
 			/>
 
