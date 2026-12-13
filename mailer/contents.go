@@ -4,12 +4,34 @@ import (
 	"bizMate/i18n"
 	"bizMate/repository"
 	"fmt"
+	"html"
 	"html/template"
+	"regexp"
 	"strings"
 )
 
 func escapeEmailHTML(value string) string {
 	return template.HTMLEscapeString(value)
+}
+
+var (
+	anchorTagPattern = regexp.MustCompile(`(?is)<a[^>]*href="([^"]*)"[^>]*>(.*?)</a>`)
+	htmlTagPattern   = regexp.MustCompile(`(?s)<[^>]*>`)
+)
+
+// plainTextFromHtml reduces a mail partial to a readable text alternative,
+// keeping link targets so a text-only client can still act on the email.
+func plainTextFromHtml(body string) string {
+	text := anchorTagPattern.ReplaceAllString(body, "$2 ($1)")
+	text = htmlTagPattern.ReplaceAllString(text, "\n")
+	text = html.UnescapeString(text)
+	lines := []string{}
+	for _, line := range strings.Split(text, "\n") {
+		if trimmed := strings.TrimSpace(line); trimmed != "" {
+			lines = append(lines, trimmed)
+		}
+	}
+	return strings.Join(lines, "\n")
 }
 
 func tr(lang, key string, data map[string]interface{}) string {

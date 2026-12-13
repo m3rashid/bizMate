@@ -44,23 +44,23 @@ func (mail Mail) Send() error {
 		Source: aws.String(utils.Env.MailerEmail),
 	}
 
+	// one Body with both alternatives: assigning each part separately dropped
+	// the text version whenever HTML was present
+	body := &types.Body{}
 	if mail.BodyText != "" {
-		input.Message.Body = &types.Body{
-			Text: &types.Content{
-				Charset: aws.String(charSet),
-				Data:    aws.String(mail.BodyText),
-			},
+		body.Text = &types.Content{
+			Charset: aws.String(charSet),
+			Data:    aws.String(mail.BodyText),
 		}
 	}
 
 	if mail.BodyHtml != "" {
-		input.Message.Body = &types.Body{
-			Html: &types.Content{
-				Charset: aws.String(charSet),
-				Data:    aws.String(mail.BodyHtml),
-			},
+		body.Html = &types.Content{
+			Charset: aws.String(charSet),
+			Data:    aws.String(mail.BodyHtml),
 		}
 	}
+	input.Message.Body = body
 
 	res, err := sesClient.SendEmail(context.TODO(), input)
 	if err != nil {
