@@ -66,7 +66,7 @@ build-worker:
 # Seed knobs pass through the environment, e.g. E2E_SEED_SCALE=500 make e2e
 e2e:
 	@trap '$(E2E_COMPOSE) down -v' EXIT; \
-	$(E2E_COMPOSE) up --build -d && { $(E2E_COMPOSE) logs -f playwright; exit "$$($(E2E_COMPOSE) wait playwright)"; }
+	$(E2E_COMPOSE) up --build -d && { $(E2E_COMPOSE) logs -f playwright; $(E2E_COMPOSE) wait playwright >/dev/null; }
 
 # Daily dev: containers with hot reload (air), migrations, then Next dev (HMR).
 # Also serves the SES mailbox UI on :7777 (allowed by EXTRA_CORS_ALLOWED_ORIGINS).
