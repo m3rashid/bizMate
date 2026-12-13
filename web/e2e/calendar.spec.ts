@@ -281,7 +281,8 @@ test.describe('calendar interop and team calendars', () => {
 test.describe('calendar scheduling', () => {
 	test('@core find a time suggests slots for the chosen attendees', async ({ page, fixtures }) => {
 		await openCalendar(page, fixtures.workspace.id, fixtures.users.owner.id);
-		await page.getByRole('button', { name: 'New event' }).click();
+		// the empty state renders its own "New event" button; both open the same modal
+		await page.getByRole('button', { name: 'New event' }).first().click();
 		const modal = page.getByRole('dialog');
 		await expect(modal.getByRole('heading', { name: 'New event' })).toBeVisible();
 		await modal.getByLabel('Event Name').fill('E2E find a time');

@@ -95,7 +95,12 @@ test.describe('two-factor upgrades', () => {
 			// a later login from the same browser must go straight through
 			await page.request.post('/api/auth/logout', { headers: { Origin: originOf(baseURL) } });
 			await page.context().clearCookies({ name: 'token' });
-			await page.goto('/auth/login');
+			// Firefox aborts this goto while the post-login redirect is still in
+			// flight; retry once the aborted navigation has settled
+			await page.goto('/auth/login').catch(async (error) => {
+				if (!String(error).includes('NS_BINDING_ABORTED')) throw error;
+				await page.goto('/auth/login');
+			});
 			await page.getByLabel(/^Email/).fill(user.email);
 			await page.getByLabel(/^Password/).fill(user.password);
 			await page.getByRole('button', { name: 'Login', exact: true }).click();
