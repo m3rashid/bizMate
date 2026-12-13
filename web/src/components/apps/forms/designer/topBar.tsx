@@ -1,6 +1,7 @@
 'use client';
 
 import { useGetSingleFormById, useUpdateFormBodyMutation, useUpdateFormMutation } from '@/api/forms/client';
+import AddEditForm from '@/components/apps/forms/editForm';
 import { toFormBodyPayload, validateFormBody } from '@/components/apps/forms/designer/logic';
 import { FormElementType } from '@/components/apps/forms/renderer/types';
 import { Button } from '@/components/lib/button';
@@ -40,6 +41,7 @@ export function FormDesignerTopBar(props: FormDesignerTopBarProps) {
 	const { data: formRes } = useGetSingleFormById(props.workspaceId, props.formId);
 	const { mutate: updateForm, isPending: updateFormPending } = useUpdateFormMutation(props.workspaceId, { onSuccess: () => {} });
 	const form = formRes?.data;
+	const [settingsOpen, setSettingsOpen] = useState(false);
 	function setActive(active: boolean) {
 		if (!form) return;
 		// merge the in-progress button texts so toggling never saves stale copies
@@ -165,6 +167,7 @@ export function FormDesignerTopBar(props: FormDesignerTopBarProps) {
 
 	return (
 		<div className='mb-2 flex w-full flex-wrap items-center justify-between gap-2 rounded-md border border-gray-200 bg-gray-100 px-3 py-2 shadow-xs'>
+			{form ? <AddEditForm open={settingsOpen} onClose={() => setSettingsOpen(false)} workspaceId={props.workspaceId} form={form} /> : null}
 			<div className='flex items-center gap-2'>
 				<Tooltip label={t('Undo')}>
 					<Button size='small' variant='simple' aria-label={t('Undo')} disabled={!canUndo} onClick={undo}>
@@ -179,6 +182,10 @@ export function FormDesignerTopBar(props: FormDesignerTopBarProps) {
 			</div>
 
 			<div className='flex items-center gap-4'>
+				<Button size='small' variant='simple' disabled={!form} onClick={() => setSettingsOpen(true)}>
+					{t('Form Settings')}
+				</Button>
+
 				<div className='flex items-center gap-2'>
 					<Switch
 						checked={!!form?.active}
@@ -205,7 +212,7 @@ export function FormDesignerTopBar(props: FormDesignerTopBarProps) {
 
 				<Button
 					size='small'
-					label={t('Save form')}
+					label={t('Save & preview')}
 					disabled={!hasPermission('form', PERMISSION_UPDATE) || saveState === 'saving' || formBody.length === 0}
 					onClick={handleSaveForm}
 				/>
