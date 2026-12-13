@@ -25,7 +25,7 @@ describe('dateLocaleFor', () => {
 	it('maps the UI languages to their date-fns locale', () => {
 		expect(dateLocaleFor('hi')).toBe(dateLocaleFor('hi-IN'));
 		expect(dateLocaleFor('en')).not.toBe(dateLocaleFor('hi'));
-		// date-fns ships no Urdu locale: it falls back to English formatting
-		expect(dateLocaleFor('ur')).toBe(dateLocaleFor('en'));
+		// date-fns ships no Urdu locale, so the app provides one
+		expect(formatDateTime(new Date(2026, 11, 10), { locale: dateLocaleFor('ur') })).toContain('دسمبر');
 	});
 });
