@@ -335,6 +335,48 @@ func GetAllFormResponses(ctx context.Context, db *mongo.Database, params GetAllF
 	return formResponses, nil
 }
 
+// GetFormResponsesByDay groups a form's responses per calendar day in the given
+// timezone, so the analytics chart matches the days users see in their own clock.
+func GetFormResponsesByDay(ctx context.Context, db *mongo.Database, params GetAllFormResponsesParams, timezone string) (map[string]int, error) {
+	location := "UTC"
+	if timezone != "" {
+		location = timezone
+	}
+
+	cursor, err := db.Collection(FORM_RESPONSES_COLLECTION_NAME).Aggregate(ctx, mongo.Pipeline{
+		{{Key: "$match", Value: bson.D{
+			{Key: "form_id", Value: params.FormID.String()},
+			{Key: "workspace_id", Value: params.WorkspaceID.String()},
+			{Key: "deleted", Value: false},
+		}}},
+		{{Key: "$group", Value: bson.D{
+			{Key: "_id", Value: bson.D{{Key: "$dateToString", Value: bson.D{
+				{Key: "format", Value: "%Y-%m-%d"},
+				{Key: "date", Value: "$created_at"},
+				{Key: "timezone", Value: location},
+			}}}},
+			{Key: "count", Value: bson.D{{Key: "$sum", Value: 1}}},
+		}}},
+	})
+	if err != nil {
+		return nil, err
+	}
+	defer cursor.Close(ctx)
+
+	byDay := map[string]int{}
+	for cursor.Next(ctx) {
+		var row struct {
+			Date  string `bson:"_id"`
+			Count int    `bson:"count"`
+		}
+		if err := cursor.Decode(&row); err != nil {
+			return nil, err
+		}
+		byDay[row.Date] = row.Count
+	}
+	return byDay, cursor.Err()
+}
+
 func ForEachFormResponse(
 	ctx context.Context,
 	db *mongo.Database,

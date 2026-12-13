@@ -90,8 +90,11 @@ func TestAnalyticsCountsEveryFieldTypeAndSummarizes(t *testing.T) {
 	counters.add(repository.FormResponse{}, analysis)
 	summary := counters.summary(4, map[string]int{"direct": 4}, map[string]int{"desktop": 4}, analysis)
 
-	if summary.Responses != 2 || summary.Views != 4 || summary.CompletionRate != 50 {
+	if summary.Responses != 2 || summary.Views != 4 || summary.CompletionRate == nil || *summary.CompletionRate != 50 {
 		t.Fatalf("summary counts = %#v", summary)
+	}
+	if noViews := completionRate(2, 0); noViews != nil {
+		t.Fatalf("completion rate without views should be nil, got %v", *noViews)
 	}
 	if len(summary.DropOff) != 6 || summary.DropOff[0].Answered != 1 || summary.DropOff[0].Dropped != 1 {
 		t.Fatalf("drop-off = %#v", summary.DropOff)

@@ -9,6 +9,7 @@ import (
 	"bizMate/workflow"
 	"context"
 	"errors"
+	"sort"
 	"strings"
 	"time"
 
@@ -414,41 +415,57 @@ func getFormResponseAnalysis(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
-	if formAnalysisResponse, ok := getFormAnalyticsFromCache(formId); ok {
-		// views are cheap and always fresh; the rest of the summary rides the cache
-		formAnalysisResponse.Summary.Views = views
-		formAnalysisResponse.Summary.Sources = sources
-		formAnalysisResponse.Summary.Devices = devices
-		formAnalysisResponse.Summary.CompletionRate = completionRate(formAnalysisResponse.Summary.Responses, views)
-		return ctx.Status(fiber.StatusOK).JSON(
-			utils.SendResponse(formAnalysisResponse, i18n.ToLocalString(ctx, "Form analysis fetched successfully")),
-		)
-	}
-
-	formAnalysis := newFormAnalysis(&form)
-	counters := newAnalysisCounters()
-	err = repository.ForEachFormResponse(ctx.Context(), mongoDb, repository.GetAllFormResponsesParams{
-		FormID:      formId,
-		WorkspaceID: form.WorkspaceID,
-	}, func(response repository.FormResponse) error {
-		addFormResponseToAnalysis(formAnalysis, response)
-		addShownToAnalysis(formAnalysis, form.FormBody, response.Response)
-		counters.add(response, formAnalysis)
-		return nil
-	})
+	// buckets depend on the viewer's timezone, so they never ride the cache
+	responsesByDay, err := repository.GetFormResponsesByDay(
+		ctx.Context(),
+		mongoDb,
+		repository.GetAllFormResponsesParams{FormID: formId, WorkspaceID: form.WorkspaceID},
+		ctx.Query("timezone"),
+	)
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
-
-	response := FormAnalysisResponse{
-		Title:       form.Title,
-		Description: form.Description,
-		Analysis:    formAnalysis,
-		Summary:     counters.summary(views, sources, devices, formAnalysis),
+	responsesOverTime := make([]TimeBucket, 0, len(responsesByDay))
+	for date, count := range responsesByDay {
+		responsesOverTime = append(responsesOverTime, TimeBucket{Date: date, Count: count})
 	}
-	go addFormAnalyticsToCache(formId, response)
+	sort.Slice(responsesOverTime, func(i, j int) bool { return responsesOverTime[i].Date < responsesOverTime[j].Date })
+
+	formAnalysisResponse, cached := getFormAnalyticsFromCache(formId)
+	if !cached {
+		formAnalysis := newFormAnalysis(&form)
+		counters := newAnalysisCounters()
+		err = repository.ForEachFormResponse(ctx.Context(), mongoDb, repository.GetAllFormResponsesParams{
+			FormID:      formId,
+			WorkspaceID: form.WorkspaceID,
+		}, func(response repository.FormResponse) error {
+			addFormResponseToAnalysis(formAnalysis, response)
+			addShownToAnalysis(formAnalysis, form.FormBody, response.Response)
+			counters.add(response, formAnalysis)
+			return nil
+		})
+		if err != nil {
+			return fiber.NewError(fiber.StatusInternalServerError)
+		}
+
+		formAnalysisResponse = FormAnalysisResponse{
+			Title:       form.Title,
+			Description: form.Description,
+			Analysis:    formAnalysis,
+			Summary:     counters.summary(views, sources, devices, formAnalysis),
+		}
+		go addFormAnalyticsToCache(formId, formAnalysisResponse)
+	}
+
+	// views and time buckets are cheap and always fresh; the rest of the summary rides the cache
+	formAnalysisResponse.Summary.Views = views
+	formAnalysisResponse.Summary.Sources = sources
+	formAnalysisResponse.Summary.Devices = devices
+	formAnalysisResponse.Summary.CompletionRate = completionRate(formAnalysisResponse.Summary.Responses, views)
+	formAnalysisResponse.Summary.ResponsesOverTime = responsesOverTime
+
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(response, i18n.ToLocalString(ctx, "Form analysis fetched successfully")),
+		utils.SendResponse(formAnalysisResponse, i18n.ToLocalString(ctx, "Form analysis fetched successfully")),
 	)
 }
 

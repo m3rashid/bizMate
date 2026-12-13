@@ -42,7 +42,7 @@ export function FormAnalyticsSummaryCards({ summary }: { summary: FormAnalyticsS
 			<div className='grid grid-cols-1 gap-4 sm:grid-cols-3'>
 				<StatCard label={t('Views')} value={summary.views} />
 				<StatCard label={t('Responses')} value={summary.responses} />
-				<StatCard label={t('Completion rate')} value={`${summary.completion_rate}%`} />
+				<StatCard label={t('Completion rate')} value={summary.completion_rate === null ? '-' : `${summary.completion_rate}%`} />
 			</div>
 
 			{summary.responses_over_time.length ? (

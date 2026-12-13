@@ -3,7 +3,6 @@ package forms
 import (
 	"bizMate/repository"
 	"math"
-	"sort"
 	"strconv"
 
 	"go.mongodb.org/mongo-driver/bson/primitive"
@@ -94,12 +93,11 @@ func newFormAnalysis(form *repository.Form) []Analysis {
 // streamed once for the per-question analysis.
 type analysisCounters struct {
 	responses int64
-	overTime  map[string]int
 	answered  map[string]int
 }
 
 func newAnalysisCounters() *analysisCounters {
-	return &analysisCounters{overTime: map[string]int{}, answered: map[string]int{}}
+	return &analysisCounters{answered: map[string]int{}}
 }
 
 func responseFieldAnswered(value interface{}) bool {
@@ -119,7 +117,6 @@ func responseFieldAnswered(value interface{}) bool {
 
 func (counters *analysisCounters) add(response repository.FormResponse, fields []Analysis) {
 	counters.responses++
-	counters.overTime[response.CreatedAt.Format("2006-01-02")]++
 	for _, field := range fields {
 		if responseFieldAnswered(response.Response[field.Name]) {
 			counters.answered[field.Name]++
@@ -127,31 +124,27 @@ func (counters *analysisCounters) add(response repository.FormResponse, fields [
 	}
 }
 
-// completionRate is responses over views, rounded to one decimal.
-func completionRate(responses int64, views int64) float64 {
+// completionRate is responses over views, rounded to one decimal. Without any
+// view there is no rate to report: nil renders as N/A instead of a misleading 0%.
+func completionRate(responses int64, views int64) *float64 {
 	if views <= 0 {
-		return 0
+		return nil
 	}
-	return math.Round(float64(responses)/float64(views)*1000) / 10
+	rate := math.Round(float64(responses)/float64(views)*1000) / 10
+	return &rate
 }
 
-// summary turns the counters into completion rate, responses over time and
-// per-question drop-off (people who reached a question but did not answer).
+// summary turns the counters into completion rate and per-question drop-off
+// (people who reached a question but did not answer).
 func (counters *analysisCounters) summary(views int64, sources, devices map[string]int, fields []Analysis) FormAnalysisSummary {
 	summary := FormAnalysisSummary{
-		Views:             views,
-		Responses:         counters.responses,
-		CompletionRate:    completionRate(counters.responses, views),
-		ResponsesOverTime: []TimeBucket{},
-		Sources:           sources,
-		Devices:           devices,
-		DropOff:           []FieldDropOff{},
+		Views:          views,
+		Responses:      counters.responses,
+		CompletionRate: completionRate(counters.responses, views),
+		Sources:        sources,
+		Devices:        devices,
+		DropOff:        []FieldDropOff{},
 	}
-
-	for date, count := range counters.overTime {
-		summary.ResponsesOverTime = append(summary.ResponsesOverTime, TimeBucket{Date: date, Count: count})
-	}
-	sort.Slice(summary.ResponsesOverTime, func(i, j int) bool { return summary.ResponsesOverTime[i].Date < summary.ResponsesOverTime[j].Date })
 
 	previous := int(counters.responses)
 	for _, field := range fields {

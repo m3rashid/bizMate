@@ -176,7 +176,7 @@ type FieldDropOff struct {
 type FormAnalysisSummary struct {
 	Views             int64          `json:"views"`
 	Responses         int64          `json:"responses"`
-	CompletionRate    float64        `json:"completion_rate"`
+	CompletionRate    *float64       `json:"completion_rate"`
 	ResponsesOverTime []TimeBucket   `json:"responses_over_time"`
 	Sources           map[string]int `json:"sources"`
 	Devices           map[string]int `json:"devices"`
