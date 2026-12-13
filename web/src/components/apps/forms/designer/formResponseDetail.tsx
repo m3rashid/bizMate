@@ -101,6 +101,8 @@ export function FormResponseDetail(props: FormResponseDetailProps) {
 	const { hasPermission } = usePermission();
 	const { data, isPending } = useGetSingleFormResponseQuery(props.workspaceId, props.formId, props.responseId);
 	const { data: workspaceMembers } = useGetWorkspaceMembersQuery(props.workspaceId);
+	const memberNameById = useMemo(() => new Map((workspaceMembers?.data ?? []).map((member) => [member.id, member.name])), [workspaceMembers]);
+	const memberName = (id?: string | null) => (id ? (memberNameById.get(id) ?? id) : null);
 	const addNote = useAddFormResponseNoteMutation(props.workspaceId, props.formId, props.responseId ?? '');
 	const deleteNote = useDeleteFormResponseNoteMutation(props.workspaceId, props.formId, props.responseId ?? '');
 	const deleteResponse = useDeleteFormResponseMutation(props.workspaceId, props.formId);
@@ -181,7 +183,7 @@ export function FormResponseDetail(props: FormResponseDetailProps) {
 									</div>
 									<div>
 										<dt className='text-disabled'>{t('Submitted by')}</dt>
-										<dd className='break-all'>{response.created_by_id || t('Anonymous')}</dd>
+										<dd className='break-all'>{memberName(response.created_by_id) ?? t('Anonymous')}</dd>
 									</div>
 									<div>
 										<dt className='text-disabled'>{t('Device IP')}</dt>
@@ -274,7 +276,7 @@ export function FormResponseDetail(props: FormResponseDetailProps) {
 											<div className='min-w-0'>
 												<p className='whitespace-pre-wrap break-words text-sm'>{item.body}</p>
 												<p className='mt-1 text-xs text-disabled'>
-													{formatDateTime(item.created_at)} · {item.created_by_id}
+													{formatDateTime(item.created_at)} · {memberName(item.created_by_id) ?? t('Anonymous')}
 												</p>
 											</div>
 											{canUpdate ? (

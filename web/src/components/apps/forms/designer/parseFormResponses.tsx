@@ -1,10 +1,12 @@
 'use client';
 
 import { parseFormFields } from './parseFormResponseFields';
+import { WorkspaceMember } from '@/api/workspaces/members';
 import { Button } from '@/components/lib/button';
+import { Chip } from '@/components/lib/chip';
 import { Modal } from '@/components/lib/modal';
 import { TableColumn } from '@/components/lib/table';
-import { CreatedBy, Form, FormResponse, PaginationResponse } from '@/utils/types';
+import { Form, FormResponse, PaginationResponse } from '@/utils/types';
 import dynamic from 'next/dynamic';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -33,12 +35,15 @@ function ShowRichTextData(props: { data: any; label: string }) {
 export function parseFormResponses(
 	form: Form,
 	data: PaginationResponse<FormResponse>,
+	members: WorkspaceMember[],
 	t: (key: string) => string,
 	formatDateTime: (value: Date | string | number, options?: { time?: boolean; year?: boolean }) => string
 ): { data: PaginationResponse<FormResponse>; tableData: Array<TableColumn<any>> } {
 	try {
 		if (!Array.isArray(form.form_body)) throw new Error('Invalid form body');
 		const formFields = parseFormFields(form.form_body);
+		const memberNameById = new Map(members.map((member) => [member.id, member.name]));
+		const memberName = (id?: string | null) => (id ? (memberNameById.get(id) ?? id) : null);
 
 		const formFieldKeys = Object.keys(formFields);
 		const responses: Array<FormResponse> = [];
@@ -54,45 +59,41 @@ export function parseFormResponses(
 					id: data.docs[i].id,
 					device_ip: data.docs[i].device_ip,
 					createdAt: data.docs[i].created_at,
-					...(!form.allow_anonymous_responses ? { createdByUser: data.docs[i].created_by_id } : {}),
+					status: data.docs[i].status,
+					assignee_id: data.docs[i].assignee_id,
+					createdByUser: data.docs[i].created_by_id,
 				});
 			} catch (err) {
 				console.error('Error in parsing form response: ', err);
 				continue;
 			}
 		}
+
+		const fieldColumns = Object.entries(formFields).flatMap<TableColumn<any>>(([name, [label, _, isRichTextField]]) =>
+			isRichTextField
+				? [
+						{
+							title: label,
+							dataKey: name,
+							render: ({ row }: { row: Record<string, any> }) => <ShowRichTextData data={row[name]} label={label} />,
+						},
+					]
+				: [{ title: label, dataKey: name }]
+		);
+
 		return {
 			data: { ...data, docs: responses },
-			tableData: Object.entries(formFields).reduce<Array<TableColumn<any>>>(
-				(acc, [name, [label, _, isRichTextField]]) => [
-					isRichTextField
-						? {
-								title: label,
-								dataKey: name,
-								render: ({ row }) => <ShowRichTextData data={row[name]} label={label} />,
-							}
-						: { title: label, dataKey: name },
-					...acc,
-				],
-				[
-					{ title: t('Created At'), dataKey: 'createdAt', render: ({ row }) => formatDateTime(row.createdAt) },
-					...(!form.allow_anonymous_responses
-						? [
-								{
-									title: t('Submitted By'),
-									dataKey: 'createdByUser',
-									render: ({ row: { created_by_id } }: { row: CreatedBy }) => {
-										return (
-											<div className='flex flex-col'>
-												<span className='text-sm text-disabled'>{created_by_id}</span>
-											</div>
-										);
-									},
-								},
-							]
-						: []),
-				]
-			),
+			tableData: [
+				...fieldColumns,
+				{ title: t('Created At'), dataKey: 'createdAt', render: ({ row }: { row: any }) => formatDateTime(row.createdAt) },
+				{ title: t('Status'), dataKey: 'status', render: ({ row }: { row: any }) => <Chip size='small'>{t(row.status || 'New')}</Chip> },
+				{ title: t('Assignee'), dataKey: 'assignee_id', render: ({ row }: { row: any }) => memberName(row.assignee_id) ?? '-' },
+				{
+					title: t('Submitted By'),
+					dataKey: 'createdByUser',
+					render: ({ row }: { row: any }) => <span className='text-sm text-disabled'>{memberName(row.createdByUser) ?? t('Anonymous')}</span>,
+				},
+			],
 		};
 	} catch {
 		return { data: data, tableData: [] };
