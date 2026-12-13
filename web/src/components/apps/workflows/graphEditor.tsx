@@ -272,6 +272,7 @@ export function GraphEditor(props: {
             nodes={nodes}
             edges={edges}
             nodeTypes={nodeTypes}
+            proOptions={{ hideAttribution: true }}
             onNodesChange={onNodesChange}
             onEdgesChange={onEdgesChange}
             onConnect={onConnect}

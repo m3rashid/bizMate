@@ -204,6 +204,8 @@ export function WorkflowBuilder(props: {
     Record<string, Record<string, unknown>>
   >({});
   const [discardOpen, setDiscardOpen] = useState(false);
+  // validation is only surfaced after a save attempt, not on an untouched form
+  const [submitAttempted, setSubmitAttempted] = useState(false);
   const [sample, setSample] = useState<Array<{ key: string; value: string }>>(
     [],
   );
@@ -383,6 +385,7 @@ export function WorkflowBuilder(props: {
   function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (Object.keys(collectBuilderErrors(form)).length > 0) {
+      setSubmitAttempted(true);
       toast.error(t("Fix the highlighted fields before saving."));
       return;
     }
@@ -442,7 +445,7 @@ export function WorkflowBuilder(props: {
               label={t("Name")}
               required
               value={form.name}
-              errorText={errors.name ? t(errors.name) : undefined}
+              errorText={submitAttempted && errors.name ? t(errors.name) : undefined}
               onChange={(e) => set("name", e.target.value)}
             />
             <div className="flex items-center gap-3 pt-6">
@@ -601,7 +604,7 @@ export function WorkflowBuilder(props: {
                   ) : null}
                 </>
               ) : null}
-              {errors.trigger ? (
+              {submitAttempted && errors.trigger ? (
                 <p className="text-sm text-danger sm:col-span-2">
                   {t(errors.trigger)}
                 </p>
@@ -620,7 +623,7 @@ export function WorkflowBuilder(props: {
               value={form.conditions}
               onChange={(value) => set("conditions", value)}
               fieldSuggestions={triggerConfigFields[form.triggerType]}
-              errors={errors}
+              errors={submitAttempted ? errors : {}}
               pathPrefix="conditions"
             />
           </section>
@@ -637,7 +640,7 @@ export function WorkflowBuilder(props: {
               onChange={(actions) => set("actions", actions)}
               workspaceId={props.workspaceId}
               fieldSuggestions={triggerConfigFields[form.triggerType]}
-              errors={errors}
+              errors={submitAttempted ? errors : {}}
               pathPrefix="actions"
             />
           </section>
@@ -880,7 +883,7 @@ export function WorkflowBuilder(props: {
           </section>
 
           <ModalFooter className="flex-col items-stretch gap-2 sm:flex-row sm:items-center">
-            {Object.keys(errors).length > 0 ? (
+            {submitAttempted && Object.keys(errors).length > 0 ? (
               <p className="mr-auto text-xs text-danger">
                 {t("Fix the highlighted fields before saving.")}
               </p>
