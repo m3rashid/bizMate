@@ -64,6 +64,8 @@ export type User = BaseModel & {
   phone?: string;
   deactivated?: boolean;
   avatar?: string;
+  role_id?: string | null;
+  role_name?: string | null;
 };
 export type CookieUser = { userId: string; email: string; avatar: string };
 

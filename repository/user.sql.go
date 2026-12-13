@@ -230,10 +230,16 @@ select count(distinct users.id) from users
 	inner join users_workspaces_relation 
 	on users.id = users_workspaces_relation.user_id
 	where users_workspaces_relation.workspace_id = $1 and users.deleted = false and users_workspaces_relation.deleted = false
+	and ($2::text is null or users.name ilike '%' || $2 || '%' or users.email ilike '%' || $2 || '%')
 `
 
-func (q *Queries) GetAllUsersInWorkspaceCount(ctx context.Context, workspaceID uuid.UUID) (int64, error) {
-	row := q.db.QueryRow(ctx, getAllUsersInWorkspaceCount, workspaceID)
+type GetAllUsersInWorkspaceCountParams struct {
+	WorkspaceID uuid.UUID `json:"workspace_id"`
+	Search      *string   `json:"search"`
+}
+
+func (q *Queries) GetAllUsersInWorkspaceCount(ctx context.Context, arg GetAllUsersInWorkspaceCountParams) (int64, error) {
+	row := q.db.QueryRow(ctx, getAllUsersInWorkspaceCount, arg.WorkspaceID, arg.Search)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -401,6 +407,7 @@ left join roles_users_relation
 left join roles
 	on roles.id = roles_users_relation.role_id
 where users_workspaces_relation.workspace_id = $1 and users.deleted = false and users_workspaces_relation.deleted = false
+	and ($4::text is null or users.name ilike '%' || $4 || '%' or users.email ilike '%' || $4 || '%')
 order by users.id desc, roles.id desc limit $2 offset $3
 `
 
@@ -408,6 +415,7 @@ type PaginateUsersInWorkspaceParams struct {
 	WorkspaceID uuid.UUID `json:"workspace_id"`
 	Limit       int32     `json:"limit"`
 	Offset      int32     `json:"offset"`
+	Search      *string   `json:"search"`
 }
 
 type PaginateUsersInWorkspaceRow struct {
@@ -424,7 +432,12 @@ type PaginateUsersInWorkspaceRow struct {
 }
 
 func (q *Queries) PaginateUsersInWorkspace(ctx context.Context, arg PaginateUsersInWorkspaceParams) ([]PaginateUsersInWorkspaceRow, error) {
-	rows, err := q.db.Query(ctx, paginateUsersInWorkspace, arg.WorkspaceID, arg.Limit, arg.Offset)
+	rows, err := q.db.Query(ctx, paginateUsersInWorkspace,
+		arg.WorkspaceID,
+		arg.Limit,
+		arg.Offset,
+		arg.Search,
+	)
 	if err != nil {
 		return nil, err
 	}

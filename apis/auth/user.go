@@ -2,6 +2,7 @@ package auth
 
 import (
 	"errors"
+	"strings"
 
 	"bizMate/i18n"
 	"bizMate/repository"
@@ -335,18 +336,27 @@ func paginateWorkspaceUsers(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
+	var search *string
+	if value := strings.TrimSpace(ctx.Query("search")); value != "" {
+		search = &value
+	}
+
 	queries := repository.New(pgConn)
 	users, err := queries.PaginateUsersInWorkspace(ctx.Context(), repository.PaginateUsersInWorkspaceParams{
 		WorkspaceID: workspaceId,
 		Limit:       paginationRes.Limit,
 		Offset:      (paginationRes.CurrentPage - 1) * paginationRes.Limit,
+		Search:      search,
 	})
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
 	paginationRes.Docs = users
-	usersCount, err := queries.GetAllUsersInWorkspaceCount(ctx.Context(), workspaceId)
+	usersCount, err := queries.GetAllUsersInWorkspaceCount(ctx.Context(), repository.GetAllUsersInWorkspaceCountParams{
+		WorkspaceID: workspaceId,
+		Search:      search,
+	})
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
