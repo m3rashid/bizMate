@@ -86,9 +86,19 @@ func seedFormResponses(ctx context.Context, db *mongo.Database, ds *dataset, rnd
 }
 
 func seedActivityLogs(ctx context.Context, db *mongo.Database, ds *dataset, rnd *rand.Rand, faker *gofakeit.Faker) error {
-	codes := []string{
-		"user_login", "create_workspace", "create_form", "send_workspace_invite",
-		"accept_workspace_invite", "update_role", "export_form_responses",
+	// each event must carry the object type it is actually about, or the
+	// activity log links every row to the forms page
+	events := []struct {
+		code       string
+		objectType repository.ObjectType
+	}{
+		{"user_login", repository.UserObjectType},
+		{"create_workspace", repository.WorkspaceObjectType},
+		{"create_form", repository.FormObjectType},
+		{"send_workspace_invite", repository.WorkspaceInviteObjectType},
+		{"accept_workspace_invite", repository.WorkspaceInviteObjectType},
+		{"update_role", repository.RoleObjectType},
+		{"export_form_responses", repository.FormResponsesObjectType},
 	}
 	batch := make([]interface{}, 0, mongoBatchSize)
 	flush := func() error {
@@ -106,6 +116,7 @@ func seedActivityLogs(ctx context.Context, db *mongo.Database, ds *dataset, rnd 
 		workspace := ds.Workspaces[i%len(ds.Workspaces)]
 		members := ds.MembersByWorkspace[workspace.ID]
 		user := ds.UsersByID[members[rnd.Intn(len(members))]]
+		event := events[i%len(events)]
 
 		batch = append(batch, repository.Log{
 			ID:          stableObjectID("activity-log", i),
@@ -113,8 +124,8 @@ func seedActivityLogs(ctx context.Context, db *mongo.Database, ds *dataset, rnd 
 			UserEmail:   user.Email,
 			LogLevel:    repository.LogLevelInfo,
 			WorkspaceID: workspace.ID.String(),
-			ObjectType:  string(repository.FormObjectType),
-			Code:        codes[i%len(codes)],
+			ObjectType:  string(event.objectType),
+			Code:        event.code,
 			Data:        repository.LogData{"message": faker.Sentence()},
 		})
 		if len(batch) == cap(batch) {
