@@ -7,6 +7,17 @@ export type ChangeLog = {
 
 export const changelogs: ChangeLog[] = [
 	{
+		id: 7,
+		date: 'Dec 14, 2026',
+		tldr: 'Product review fixes',
+		changes: [
+			'Pending workspace invitations are listed and can be revoked',
+			'Forms can be activated from the designer, and the forms list can be searched and filtered',
+			'Read-only roles no longer see actions they cannot perform',
+			'Clearer errors, localized date names, and dozens of smaller UI fixes',
+		],
+	},
+	{
 		id: 6,
 		date: 'Oct 1, 2024',
 		tldr: 'New features and improvements',
