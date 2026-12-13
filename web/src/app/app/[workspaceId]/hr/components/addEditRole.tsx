@@ -13,6 +13,7 @@ import {
 	nilUuid,
 	PERMISSION_CREATE,
 	PERMISSION_UPDATE,
+	permissionLevelLabels,
 	permissionLevelNumberToStringMap,
 	permissionLevelStringToNumberMap,
 	permissionObjectTypes,
@@ -186,7 +187,7 @@ export function AddEditRole(props: AddEditRoleProps) {
 								{
 									dataKey: 'level',
 									title: t('Permission Level'),
-									render: ({ row }) => t((permissionLevelNumberToStringMap as any)[row.level] || 'unknown'),
+									render: ({ row }) => permissionLevelLabels(row.level).map((label) => t(label)).join(', ') || t('none'),
 								},
 								{
 									dataKey: 'actions',

@@ -58,4 +58,12 @@ export const permissionLevelStringToNumberMap = {
 	admin: PERMISSION_ADMIN,
 } as const;
 
+// a level is a bitmask: one permission row can grant several levels on the same
+// object (the Admin role holds read+create+update+delete+export = 62)
+export function permissionLevelLabels(level: number): string[] {
+	return permissionLevelNumbers
+		.filter((value) => value !== PERMISSION_NONE && (level & value) === value)
+		.map((value) => permissionLevelNumberToStringMap[value]);
+}
+
 export const nilUuid = '00000000-0000-0000-0000-000000000000';
