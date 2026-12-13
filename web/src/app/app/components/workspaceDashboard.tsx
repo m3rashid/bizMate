@@ -21,8 +21,20 @@ export function WorkspaceDashboard(props: { workspaceId: string }) {
 
 	if (isPending || !data?.data) return null;
 	const tasks = data.data.tasks ?? { open: 0, dueThisWeek: 0, overdue: 0, thisWeek: [] };
+	const isNewWorkspace = data.data.form.active + data.data.form.inactive === 0 && tasks.open === 0;
 	return (
 		<div className='mb-8 mt-4 py-2'>
+			{isNewWorkspace ? (
+				<div className='mb-4 rounded-lg p-4 shadow-xs ring-1 ring-gray-100'>
+					<h2 className='text-lg font-semibold'>{t('Get started')}</h2>
+					<p className='mt-1 text-sm text-disabled'>{t('A few quick steps to make this workspace yours')}</p>
+					<div className='mt-4 flex flex-wrap gap-3'>
+						<GettingStartedLink href={`/app/${props.workspaceId}/forms`} label={t('Create your first form')} />
+						{data.data.users <= 1 ? <GettingStartedLink href={`/app/${props.workspaceId}/hr?tab=invitations`} label={t('Invite your team')} /> : null}
+						<GettingStartedLink href={`/app/${props.workspaceId}/tasks`} label={t('Create a task')} />
+					</div>
+				</div>
+			) : null}
 			<div className='flex flex-wrap gap-4'>
 				<DataCard title={t('Forms')} description={t('View your active/inactive forms')}>
 					<div className='flex items-center justify-between gap-2'>
@@ -64,6 +76,17 @@ export function WorkspaceDashboard(props: { workspaceId: string }) {
 				</DataCard>
 			</div>
 		</div>
+	);
+}
+
+function GettingStartedLink(props: { href: string; label: string }) {
+	return (
+		<Link
+			href={props.href}
+			className='rounded-lg bg-primaryLight px-4 py-3 text-sm font-medium text-primary hover:bg-primary hover:text-white'
+		>
+			{props.label}
+		</Link>
 	);
 }
 
