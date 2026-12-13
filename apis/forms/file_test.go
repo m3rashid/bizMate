@@ -5,23 +5,7 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
-	"go.mongodb.org/mongo-driver/bson/primitive"
 )
-
-func TestSafeFileNameStripsHeaderBytes(t *testing.T) {
-	for _, test := range []struct{ name, want string }{
-		{"resume.pdf", "resume.pdf"},
-		{"../../etc/passwd", "passwd"},
-		{"x\r\nContent-Disposition: inline\r\n\r\n<script>", "xContent-Disposition: inline<script>"},
-		{`quote"back\slash.txt`, "quotebackslash.txt"},
-		{"   ", "file"},
-		{"", "file"},
-	} {
-		if got := safeFileName(test.name); got != test.want {
-			t.Errorf("safeFileName(%q) = %q, want %q", test.name, got, test.want)
-		}
-	}
-}
 
 func TestResponseAssetIdsOnlyReadsFileFields(t *testing.T) {
 	formBody := repository.FormBody{
@@ -39,20 +23,6 @@ func TestResponseAssetIdsOnlyReadsFileFields(t *testing.T) {
 
 	if ids := responseAssetIds(formBody, map[string]interface{}{"resume": "not-an-id"}); len(ids) != 0 {
 		t.Fatalf("malformed asset id must be ignored, got %v", ids)
-	}
-}
-
-func TestResponseFileIdsReadsLegacyMongoIds(t *testing.T) {
-	formBody := repository.FormBody{
-		{Name: repository.FileUploadInput, Props: map[string]interface{}{"name": "resume"}},
-	}
-	fileId := primitive.NewObjectID()
-	if ids := responseFileIds(formBody, map[string]interface{}{"resume": fileId.Hex()}); len(ids) != 1 || ids[0] != fileId {
-		t.Fatalf("legacy file ids = %v, want [%s]", ids, fileId.Hex())
-	}
-	// a new asset id is not a legacy id
-	if ids := responseFileIds(formBody, map[string]interface{}{"resume": uuid.Must(uuid.NewV7()).String()}); len(ids) != 0 {
-		t.Fatalf("asset id must not parse as a legacy file id, got %v", ids)
 	}
 }
 

@@ -108,13 +108,6 @@ func saveFormDraft(ctx *fiber.Ctx) error {
 			return fiber.NewError(fiber.StatusInternalServerError)
 		}
 	}
-	// legacy drafts still reference Mongo file ids
-	if fileIds := responseFileIds(form.FormBody, reqBody.Response); len(fileIds) > 0 {
-		if err := repository.ExtendFormFilesExpiry(ctx.Context(), mongoDb, form.WorkspaceID, fileIds, time.Now().Add(repository.FormFileDraftTTL)); err != nil {
-			return fiber.NewError(fiber.StatusInternalServerError)
-		}
-	}
-
 	return ctx.Status(fiber.StatusOK).JSON(
 		utils.SendResponse(nil, i18n.ToLocalString(ctx, "Draft saved successfully")),
 	)

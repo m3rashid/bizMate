@@ -93,7 +93,7 @@ func Setup(initialRoute string, app *fiber.App) {
 	)
 
 	app.Get(
-		initialRoute+"/file/:fileId",
+		initialRoute+"/file/:assetId",
 		utils.CheckAuthMiddlewareWithWorkspace,
 		permissions.CheckPermissionMiddleware(repository.FormResponsesObjectType, repository.PermissionLevelRead),
 		downloadFormFile,

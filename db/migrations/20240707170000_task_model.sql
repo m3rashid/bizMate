@@ -98,7 +98,7 @@ CREATE TABLE IF NOT EXISTS task_attachments (
   name VARCHAR(255) NOT NULL,
   content_type VARCHAR(150) NOT NULL DEFAULT 'application/octet-stream',
   size bigint NOT NULL DEFAULT 0,
-  file_id TEXT NOT NULL,
+  asset_id uuid NOT NULL,
   created_by_id uuid NOT NULL,
   created_at timestamp with time zone NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
@@ -106,14 +106,9 @@ CREATE TABLE IF NOT EXISTS task_attachments (
 ALTER TABLE ONLY task_attachments ADD CONSTRAINT fk_task_attachments_task FOREIGN KEY (task_id) REFERENCES tasks(id) ON UPDATE CASCADE ON DELETE CASCADE;
 ALTER TABLE ONLY task_attachments ADD CONSTRAINT fk_task_attachments_user FOREIGN KEY (created_by_id) REFERENCES users(id) ON UPDATE CASCADE ON DELETE CASCADE;
 
--- asset_id is the new pointer. The legacy columns stay for rows created before
--- this migration (their bytes are still in Mongo), so no attachment is lost;
--- new rows leave file_id null and fill the metadata from the asset.
-ALTER TABLE task_attachments ADD COLUMN asset_id uuid;
-ALTER TABLE task_attachments ALTER COLUMN file_id DROP NOT NULL;
 ALTER TABLE ONLY task_attachments ADD CONSTRAINT fk_task_attachments_asset FOREIGN KEY (asset_id) REFERENCES assets(id) ON UPDATE CASCADE ON DELETE CASCADE;
 -- one attachment per asset: the same upload cannot be claimed twice
-CREATE UNIQUE INDEX IF NOT EXISTS task_attachments_asset_idx ON task_attachments (asset_id) WHERE asset_id IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS task_attachments_asset_idx ON task_attachments (asset_id);
 
 -- One row per task, user and reminder kind: a due-soon or overdue notice is
 -- sent once, and a changed due date clears the rows so it can be sent again.
