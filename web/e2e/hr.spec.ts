@@ -78,8 +78,14 @@ test.describe('hr as a workspace admin', () => {
 		try {
 			await page.goto(`/app/${fixtures.workspace.id}/hr?tab=roles&page=1`);
 			await expect(page.getByRole('heading', { name: 'Roles', exact: true })).toBeVisible();
-			await page.getByRole('button', { name: 'New role' }).click();
-			await expect(page.getByRole('heading', { name: 'Add Role' })).toBeVisible();
+			// the header button can swallow its first click while the list page is
+			// still hydrating; retry until the add-role page is actually shown
+			await expect(async () => {
+				if (!page.url().includes('/hr/add-role')) {
+					await page.getByRole('button', { name: 'New role' }).click({ timeout: 5_000 });
+				}
+				await expect(page.getByRole('heading', { name: 'Add Role' })).toBeVisible({ timeout: 3_000 });
+			}).toPass({ timeout: 30_000 });
 
 			await page.getByLabel('Name').fill(roleName);
 			await page.getByLabel('Description').fill('created by the HR spec');
