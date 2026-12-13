@@ -50,7 +50,7 @@ export default function TanstackQueryProvider(props: PropsWithChildren) {
 	return (
 		<QueryClientProvider client={queryClient}>
 			{props.children}
-			<ReactQueryDevtools initialIsOpen={false} />
+			{process.env.NEXT_PUBLIC_SHOW_DEVTOOLS === 'true' ? <ReactQueryDevtools initialIsOpen={false} /> : null}
 		</QueryClientProvider>
 	);
 }
