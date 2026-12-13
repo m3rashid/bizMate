@@ -4,7 +4,7 @@ import { queryKeys } from '../queryKeys';
 import { apiClient, getApiErrorMessage } from '@/api/config';
 import { getQueryClient } from '@/api/provider';
 import { WorkspaceMember } from './members';
-import { ApiResponse, Workspace, WorkspaceInvite } from '@/utils/types';
+import { ApiResponse, Workspace, WorkspaceInvite, WorkspaceInviteRecord } from '@/utils/types';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { RefObject } from 'react';
 import { toast } from 'sonner';
@@ -56,6 +56,17 @@ export function useGetWorkspaceInviteListQuery() {
 	return useQuery({
 		queryKey: [queryKeys.workspaceInvites],
 		queryFn: getWorkspaceInviteList,
+		staleTime: 0,
+		refetchOnMount: 'always',
+		refetchOnWindowFocus: true,
+	});
+}
+
+// pending invites sent from this workspace (HR view), not the ones addressed to me
+export function useGetWorkspaceInvitesQuery(workspaceId: string) {
+	return useQuery({
+		queryKey: [queryKeys.workspaceInvites, workspaceId, 'workspace'],
+		queryFn: () => apiClient<ApiResponse<WorkspaceInviteRecord[]>>(`/auth/${workspaceId}/invites`),
 		staleTime: 0,
 		refetchOnMount: 'always',
 		refetchOnWindowFocus: true,

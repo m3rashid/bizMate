@@ -419,6 +419,30 @@ func revokeWorkspaceInvite(ctx *fiber.Ctx) error {
 	)
 }
 
+func getWorkspaceInvitesForWorkspace(ctx *fiber.Ctx) error {
+	_, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+	if workspaceId == uuid.Nil {
+		return fiber.NewError(fiber.StatusUnauthorized)
+	}
+
+	pgConn, err := utils.GetPostgresDB()
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+
+	invites, err := repository.New(pgConn).GetWorkspaceInvitesByWorkspaceId(ctx.Context(), workspaceId)
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+
+	return ctx.Status(fiber.StatusOK).JSON(
+		utils.SendResponse(
+			utils.Ternary(len(invites) > 0, invites, make([]repository.WorkspaceInvite, 0)),
+			i18n.ToLocalString(ctx, "Workspace invites fetched successfully"),
+		),
+	)
+}
+
 func getWorkspaceInvites(ctx *fiber.Ctx) error {
 	userId, _ := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 	if userId == uuid.Nil {

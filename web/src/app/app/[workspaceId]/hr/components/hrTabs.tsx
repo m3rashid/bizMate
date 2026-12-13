@@ -9,7 +9,7 @@ import { useSearchParams } from 'next/navigation';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
-export function HrTabs(props: { currentUserId: string; workspaceId: string }) {
+export function HrTabs(props: { workspaceId: string }) {
 	const { t } = useTranslation();
 	const params = useSearchParams();
 
@@ -31,7 +31,6 @@ export function HrTabs(props: { currentUserId: string; workspaceId: string }) {
 				id: 'invitations',
 				label: t('Workspace Invitations'),
 				Component: WorkspaceInviteSettings,
-				componentProps: { currentUserId: props.currentUserId },
 			},
 		],
 		// eslint-disable-next-line react-hooks/exhaustive-deps

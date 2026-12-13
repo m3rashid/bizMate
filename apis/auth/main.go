@@ -151,6 +151,13 @@ func Setup(initialRoute string, app *fiber.App) {
 		revokeWorkspaceInvite,
 	)
 
+	app.Get(
+		initialRoute+"/:workspaceId/invites",
+		utils.CheckAuthMiddlewareWithWorkspace,
+		permissions.CheckPermissionMiddleware(repository.WorkspaceInviteObjectType, repository.PermissionLevelRead),
+		getWorkspaceInvitesForWorkspace,
+	)
+
 	app.Get(initialRoute+"/invites/all", utils.CheckAuthMiddlewareWithoutWorkspace, getWorkspaceInvites)
 
 	app.Get(

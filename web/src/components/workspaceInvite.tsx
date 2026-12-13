@@ -2,6 +2,7 @@
 
 import {
 	useGetWorkspaceInviteListQuery,
+	useGetWorkspaceInvitesQuery,
 	useRespondToWorkspaceInviteMutation,
 	useRevokeWorkspaceInviteMutation,
 	useSendWorkspaceInviteMutation,
@@ -11,6 +12,7 @@ import { Input } from '@/components/lib/input';
 import { PingLoader } from '@/components/lib/loaders';
 import { UnAuthorized } from '@/components/lib/notFound';
 import { Tooltip } from '@/components/lib/tooltip';
+import { useFormatDateTime } from '@/hooks/dateLocale';
 import { usePermission } from '@/hooks/permission';
 import { PERMISSION_CREATE, PERMISSION_DELETE } from '@/utils/constants';
 import { cn } from '@/utils/helpers';
@@ -128,6 +130,51 @@ export function WorkspaceInvites(props: { currentUserId: string; inviteToken?: s
 					{...invite}
 				/>
 			))}
+		</div>
+	);
+}
+
+export function WorkspacePendingInvites() {
+	const { t } = useTranslation();
+	const params = useParams();
+	const workspaceId = params.workspaceId as string;
+	const { hasPermission } = usePermission();
+	const formatDateTime = useFormatDateTime();
+	const { data: invites, isLoading } = useGetWorkspaceInvitesQuery(workspaceId);
+	const { mutate: revokeInvite, isPending: revokeInvitePending } = useRevokeWorkspaceInviteMutation(workspaceId);
+
+	const pending = invites?.data ?? [];
+	if (isLoading) return <PingLoader className='mt-8 h-12 w-12 border-8' />;
+
+	return (
+		<div className='w-full grow md:max-w-lg'>
+			<h2 className='my-4 font-semibold'>{t('Pending invitations')}</h2>
+			{pending.length === 0 ? (
+				<div className='w-full rounded-lg border border-dashed border-gray-300 p-8 text-center'>
+					<UserPlusIcon className='mx-auto h-7 w-7 text-gray-400' />
+					<span className='mt-2 block text-sm font-semibold text-gray-900'>{t('No pending invitations')}</span>
+				</div>
+			) : (
+				<div className='flex flex-col gap-2'>
+					{pending.map((invite) => (
+						<div key={invite.id} className='flex items-center justify-between gap-3 rounded-lg p-2.5 shadow-xs ring-1 ring-gray-100'>
+							<div className='min-w-0'>
+								<p className='truncate text-sm font-semibold'>{invite.email}</p>
+								<p className='text-xs text-gray-500'>{formatDateTime(invite.created_at)}</p>
+							</div>
+							{hasPermission('workspace_invite', PERMISSION_DELETE) ? (
+								<button
+									disabled={revokeInvitePending}
+									onClick={() => revokeInvite({ inviteId: invite.id })}
+									className='shrink-0 rounded-lg px-3 py-1.5 text-sm text-danger hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50'
+								>
+									{t('Revoke')}
+								</button>
+							) : null}
+						</div>
+					))}
+				</div>
+			)}
 		</div>
 	);
 }

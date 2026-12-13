@@ -134,6 +134,15 @@ export type WorkspaceInvite = {
   created_by_id: ID;
 };
 
+export type WorkspaceInviteRecord = {
+  id: ID;
+  workspace_id: ID;
+  email: string;
+  status: number;
+  created_by_id: ID;
+  created_at: string;
+};
+
 export type TaskStatus = "todo" | "in_progress" | "done" | "canceled";
 
 export type TaskAssignee = {

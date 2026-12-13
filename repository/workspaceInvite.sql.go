@@ -115,3 +115,36 @@ func (q *Queries) GetWorkspaceInviteByEmail(ctx context.Context, email string) (
 	}
 	return items, nil
 }
+
+const getWorkspaceInvitesByWorkspaceId = `-- name: GetWorkspaceInvitesByWorkspaceId :many
+select id, workspace_id, email, status, created_by_id, created_at from workspace_invites
+where workspace_id = $1
+order by created_at desc
+`
+
+func (q *Queries) GetWorkspaceInvitesByWorkspaceId(ctx context.Context, workspaceID uuid.UUID) ([]WorkspaceInvite, error) {
+	rows, err := q.db.Query(ctx, getWorkspaceInvitesByWorkspaceId, workspaceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []WorkspaceInvite
+	for rows.Next() {
+		var i WorkspaceInvite
+		if err := rows.Scan(
+			&i.ID,
+			&i.WorkspaceID,
+			&i.Email,
+			&i.Status,
+			&i.CreatedByID,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
