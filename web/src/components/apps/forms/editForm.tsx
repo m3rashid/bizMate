@@ -115,7 +115,7 @@ function AddEditForm(props: AddEditFormProps) {
 				props.form?.allow_anonymous_responses ? 'on' : 'off',
 				t('Does the user need to be logged in to fill this form?'),
 				'togglerInput',
-				true,
+				false,
 				{ defaultChecked: props.form?.allow_anonymous_responses },
 			],
 			[
@@ -123,7 +123,7 @@ function AddEditForm(props: AddEditFormProps) {
 				props.form?.allow_multiple_responses ? 'on' : 'off',
 				t('Can the user submit multiple responses?'),
 				'togglerInput',
-				true,
+				false,
 				{ defaultChecked: props.form?.allow_multiple_responses },
 			],
 		];
@@ -134,7 +134,7 @@ function AddEditForm(props: AddEditFormProps) {
 				props.form.active ? 'on' : 'off',
 				t('Is this form active'),
 				'togglerInput',
-				true,
+				false,
 				{ defaultChecked: props.form.active },
 			]);
 		}
