@@ -18,18 +18,26 @@ export function useGetSingleFormById(workspaceId: string, formId: string, enable
 	});
 }
 
-// uploads one answer file and resolves to the stored file id used in the response
+export type AssetUpload = { asset_id: string; upload_url: string; headers: Record<string, string> };
+
+// asks for a presigned URL, uploads the bytes straight to S3 and resolves to
+// the asset id stored in the answer
 export async function uploadFormFile(workspaceId: string, formId: string, file: File): Promise<string> {
-	const data = new FormData();
-	data.append('form_id', formId);
-	data.append('file', file);
-	const res = await apiClient<ApiResponse<string>>(`/${workspaceId}/forms/upload`, {
+	const contentType = file.type || 'application/octet-stream';
+	const presign = await apiClient<ApiResponse<AssetUpload>>(`/${workspaceId}/forms/${formId}/upload-url`, {
 		method: 'POST',
-		data,
-		headers: { 'Content-Type': 'multipart/form-data' },
+		data: { name: file.name, content_type: contentType, size: file.size },
 	});
-	if (!res?.success || !res.data) throw new Error(res?.message || 'File upload failed');
-	return res.data;
+	if (!presign?.success || !presign.data?.upload_url) throw new Error(presign?.message || 'File upload failed');
+
+	const upload = await fetch(presign.data.upload_url, {
+		method: 'PUT',
+		headers: presign.data.headers,
+		body: file,
+		credentials: 'omit',
+	});
+	if (!upload.ok) throw new Error('File upload failed');
+	return presign.data.asset_id;
 }
 
 export function useGetFormDraftQuery(workspaceId: string, formId: string, token: string) {

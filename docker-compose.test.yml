@@ -51,8 +51,9 @@ services:
   localstack:
     image: localstack/localstack:4
     environment:
-      SERVICES: ses,sqs
+      SERVICES: ses,sqs,s3
       AWS_DEFAULT_REGION: us-east-1
+      AWS_BUCKET_NAME: bizmate
     volumes:
       - ./infra/test/localstack-init.sh:/etc/localstack/init/ready.d/init.sh:ro
 
@@ -126,7 +127,10 @@ services:
       COOKIE_DOMAIN: ''
       RATE_LIMIT_MAX: '100000'
       AWS_REGION: us-east-1
+      AWS_BUCKET_NAME: bizmate
       AWS_ENDPOINT_URL: http://localstack:4566
+      # the browser reaches S3 through Caddy (HTTPS) to avoid mixed content
+      AWS_S3_PUBLIC_ENDPOINT: https://bizmate.test
       AWS_ENDPOINT_URL_SQS: http://localstack:4566
       WORKFLOW_JOBS_QUEUE_URL: http://localstack:4566/000000000000/workflow-jobs
       WORKFLOW_COMMANDS_QUEUE_URL: http://localstack:4566/000000000000/workflow-commands

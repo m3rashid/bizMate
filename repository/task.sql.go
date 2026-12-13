@@ -349,20 +349,20 @@ func (q *Queries) CreateTask(ctx context.Context, arg CreateTaskParams) (Task, e
 }
 
 const createTaskAttachment = `-- name: CreateTaskAttachment :one
-insert into task_attachments (id, task_id, workspace_id, name, content_type, size, file_id, created_by_id)
+insert into task_attachments (id, task_id, workspace_id, name, content_type, size, asset_id, created_by_id)
 values ($1, $2, $3, $4, $5, $6, $7, $8)
-returning id, task_id, workspace_id, name, content_type, size, file_id, created_by_id, created_at
+returning id, task_id, workspace_id, name, content_type, size, file_id, created_by_id, created_at, asset_id
 `
 
 type CreateTaskAttachmentParams struct {
-	ID          uuid.UUID `json:"id"`
-	TaskID      uuid.UUID `json:"task_id"`
-	WorkspaceID uuid.UUID `json:"workspace_id"`
-	Name        string    `json:"name"`
-	ContentType string    `json:"content_type"`
-	Size        int64     `json:"size"`
-	FileID      string    `json:"file_id"`
-	CreatedByID uuid.UUID `json:"created_by_id"`
+	ID          uuid.UUID   `json:"id"`
+	TaskID      uuid.UUID   `json:"task_id"`
+	WorkspaceID uuid.UUID   `json:"workspace_id"`
+	Name        string      `json:"name"`
+	ContentType string      `json:"content_type"`
+	Size        int64       `json:"size"`
+	AssetID     pgtype.UUID `json:"asset_id"`
+	CreatedByID uuid.UUID   `json:"created_by_id"`
 }
 
 func (q *Queries) CreateTaskAttachment(ctx context.Context, arg CreateTaskAttachmentParams) (TaskAttachment, error) {
@@ -373,7 +373,7 @@ func (q *Queries) CreateTaskAttachment(ctx context.Context, arg CreateTaskAttach
 		arg.Name,
 		arg.ContentType,
 		arg.Size,
-		arg.FileID,
+		arg.AssetID,
 		arg.CreatedByID,
 	)
 	var i TaskAttachment
@@ -387,6 +387,7 @@ func (q *Queries) CreateTaskAttachment(ctx context.Context, arg CreateTaskAttach
 		&i.FileID,
 		&i.CreatedByID,
 		&i.CreatedAt,
+		&i.AssetID,
 	)
 	return i, err
 }
@@ -628,7 +629,7 @@ func (q *Queries) DeleteTaskSavedView(ctx context.Context, arg DeleteTaskSavedVi
 }
 
 const getTaskAttachment = `-- name: GetTaskAttachment :one
-select id, task_id, workspace_id, name, content_type, size, file_id, created_by_id, created_at from task_attachments where id = $1 and workspace_id = $2
+select id, task_id, workspace_id, name, content_type, size, file_id, created_by_id, created_at, asset_id from task_attachments where id = $1 and workspace_id = $2
 `
 
 type GetTaskAttachmentParams struct {
@@ -649,6 +650,7 @@ func (q *Queries) GetTaskAttachment(ctx context.Context, arg GetTaskAttachmentPa
 		&i.FileID,
 		&i.CreatedByID,
 		&i.CreatedAt,
+		&i.AssetID,
 	)
 	return i, err
 }
@@ -825,7 +827,7 @@ func (q *Queries) ListTaskAssigneesForTasks(ctx context.Context, arg ListTaskAss
 }
 
 const listTaskAttachments = `-- name: ListTaskAttachments :many
-select id, task_id, workspace_id, name, content_type, size, file_id, created_by_id, created_at from task_attachments where task_id = $1 and workspace_id = $2 order by created_at asc
+select id, task_id, workspace_id, name, content_type, size, file_id, created_by_id, created_at, asset_id from task_attachments where task_id = $1 and workspace_id = $2 order by created_at asc
 `
 
 type ListTaskAttachmentsParams struct {
@@ -852,6 +854,7 @@ func (q *Queries) ListTaskAttachments(ctx context.Context, arg ListTaskAttachmen
 			&i.FileID,
 			&i.CreatedByID,
 			&i.CreatedAt,
+			&i.AssetID,
 		); err != nil {
 			return nil, err
 		}

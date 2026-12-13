@@ -1,6 +1,7 @@
 package forms
 
 import (
+	"bizMate/assets"
 	"bizMate/i18n"
 	"bizMate/repository"
 	"bizMate/utils"
@@ -360,7 +361,20 @@ func deleteFormById(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
-	// uploaded files are as sensitive as the responses that reference them
+	// assets are the new home of uploaded files: delete their S3 objects and
+	// rows together with the form
+	if err := assets.DeleteForForm(ctx.Context(), queries, formId, workspaceId); err != nil {
+		go utils.LogError(
+			delete_form,
+			userEmail,
+			workspaceId,
+			repository.FormObjectType,
+			repository.LogData{"error": "cascade delete of assets failed: " + err.Error(), "formId": formId.String()},
+		)
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+
+	// legacy uploaded files are as sensitive as the responses that reference them
 	if err := repository.DeleteFormFilesByFormId(ctx.Context(), mongoDb, repository.GetAllFormResponsesParams{
 		FormID:      formId,
 		WorkspaceID: workspaceId,

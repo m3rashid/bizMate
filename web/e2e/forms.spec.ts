@@ -352,7 +352,7 @@ test.describe('rich field types', () => {
 			expect(answer.budget).toBeUndefined();
 			expect(answer.rating).toBe(4);
 			expect(answer.source).toBe('e2e');
-			expect(answer.resume).toHaveLength(24);
+			expect(answer.resume).toMatch(/^[0-9a-f-]{36}$/);
 
 			// the uploaded file is downloadable from the response detail
 			await page.goto(`/app/${fixtures.workspace.id}/forms/${formId}/responses`);
@@ -885,11 +885,14 @@ test.describe('file answer ownership', () => {
 		const formB = await createForm(owner, fixtures.workspace.id, { title: `E2E File B ${suffix}`, body: fileBody });
 
 		try {
-			const upload = await owner.post(`/api/${fixtures.workspace.id}/forms/upload`, {
-				multipart: { form_id: formA, file: { name: 'resume.txt', mimeType: 'text/plain', buffer: Buffer.from('hello') } },
+			const presign = await owner.post(`/api/${fixtures.workspace.id}/forms/${formA}/upload-url`, {
+				data: { name: 'resume.txt', content_type: 'text/plain', size: 5 },
 			});
-			expect(upload.status()).toBe(201);
-			const fileId = (await upload.json()).data as string;
+			expect(presign.status()).toBe(201);
+			const upload = (await presign.json()).data as { asset_id: string; upload_url: string; headers: Record<string, string> };
+			const put = await owner.put(upload.upload_url, { headers: upload.headers, data: 'hello' });
+			expect(put.status()).toBe(200);
+			const fileId = upload.asset_id;
 
 			// a file uploaded for A cannot be attached to B
 			const crossForm = await owner.post(`/api/${fixtures.workspace.id}/forms/response/${formB}/submit`, {

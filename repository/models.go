@@ -9,6 +9,19 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type Asset struct {
+	ID          uuid.UUID          `json:"id"`
+	WorkspaceID uuid.UUID          `json:"workspace_id"`
+	CreatedByID pgtype.UUID        `json:"created_by_id"`
+	FormID      pgtype.UUID        `json:"form_id"`
+	ObjectKey   string             `json:"object_key"`
+	Name        string             `json:"name"`
+	ContentType string             `json:"content_type"`
+	Size        int64              `json:"size"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+	ExpiresAt   pgtype.Timestamptz `json:"expires_at"`
+}
+
 type BarePermission struct {
 	ID          uuid.UUID       `json:"id"`
 	ObjectType  ObjectType      `json:"object_type"`
@@ -184,9 +197,10 @@ type TaskAttachment struct {
 	Name        string             `json:"name"`
 	ContentType string             `json:"content_type"`
 	Size        int64              `json:"size"`
-	FileID      string             `json:"file_id"`
+	FileID      *string            `json:"file_id"`
 	CreatedByID uuid.UUID          `json:"created_by_id"`
 	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+	AssetID     pgtype.UUID        `json:"asset_id"`
 }
 
 type TaskChecklistItem struct {

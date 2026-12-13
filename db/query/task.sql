@@ -217,7 +217,7 @@ update task_comments set deleted = true, updated_at = CURRENT_TIMESTAMP
 where id = $1 and task_id = $2 and workspace_id = $3;
 
 -- name: CreateTaskAttachment :one
-insert into task_attachments (id, task_id, workspace_id, name, content_type, size, file_id, created_by_id)
+insert into task_attachments (id, task_id, workspace_id, name, content_type, size, asset_id, created_by_id)
 values ($1, $2, $3, $4, $5, $6, $7, $8)
 returning *;
 

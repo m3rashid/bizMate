@@ -180,7 +180,9 @@ export type TaskAttachment = {
   name: string;
   content_type: string;
   size: number;
-  file_id: string;
+  // legacy Mongo file id; new attachments point at an asset
+  file_id: string | null;
+  asset_id: string | null;
   created_by_id: ID;
   created_at: string;
 };

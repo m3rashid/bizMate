@@ -510,5 +510,9 @@
   "a jump needs a page number or an end target": "a jump needs a page number or an end target",
   "a jump must point at an existing page": "a jump must point at an existing page",
   "only a page break can jump": "only a page break can jump",
-  "invalid notification recipient": "invalid notification recipient"
+  "invalid notification recipient": "invalid notification recipient",
+  "Upload URL created successfully": "अपलोड URL सफलतापूर्वक बन गया",
+  "ContentType": "सामग्री प्रकार",
+  "Size": "आकार",
+  "AssetID": "फ़ाइल आईडी"
 }

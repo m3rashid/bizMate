@@ -284,7 +284,7 @@ export function TaskDetailDrawer(props: {
 									<button
 										type='button'
 										className='truncate text-left text-primary hover:underline'
-										onClick={() => downloadTaskAttachment(props.workspaceId, task.id, attachment.id, attachment.name)}
+										onClick={() => downloadTaskAttachment(props.workspaceId, task.id, attachment.id)}
 									>
 										{attachment.name}
 									</button>

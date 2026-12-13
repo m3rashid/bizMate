@@ -1,11 +1,11 @@
 package forms
 
 import (
+	"bizMate/assets"
 	"bizMate/i18n"
 	"bizMate/repository"
 	"bizMate/utils"
 	"errors"
-	"io"
 	"time"
 
 	"github.com/gofiber/fiber/v2"
@@ -14,20 +14,14 @@ import (
 	"go.mongodb.org/mongo-driver/mongo"
 )
 
-// maxFormFileSize bounds one anonymous upload; the whole file is read into a
-// single Mongo document, which must stay well below the 16MB BSON limit. It
-// matches Fiber's default 4MB request body limit, which the app does not raise.
-const maxFormFileSize = 4 * 1024 * 1024
-
-// activeFormFromRequest resolves the workspace from the URL and the form id
-// from the multipart body, and refuses forms that no longer accept responses.
-func activeFormFromRequest(ctx *fiber.Ctx) (repository.Form, error) {
+// activeFormFromUrl resolves the workspace from the URL and the form id from
+// the path, and refuses forms that no longer accept responses.
+func activeFormFromUrl(ctx *fiber.Ctx) (repository.Form, error) {
 	workspaceId, err := uuid.Parse(ctx.Params("workspaceId"))
 	if err != nil {
 		return repository.Form{}, fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Unknown workspace"))
 	}
-
-	formId, err := utils.StringToUuid(ctx.FormValue("form_id"))
+	formId, err := utils.StringToUuid(ctx.Params("formId"))
 	if err != nil {
 		return repository.Form{}, fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Unknown form"))
 	}
@@ -50,45 +44,21 @@ func activeFormFromRequest(ctx *fiber.Ctx) (repository.Form, error) {
 	return form, nil
 }
 
-func uploadFormFile(ctx *fiber.Ctx) error {
-	form, err := activeFormFromRequest(ctx)
+type formFileUploadReqBody struct {
+	Name        string `json:"name" validate:"required,max=255"`
+	ContentType string `json:"content_type" validate:"max=150"`
+	Size        int64  `json:"size" validate:"required,gt=0"`
+}
+
+// createFormFileUploadUrl reserves an asset for one answer and returns a
+// presigned S3 URL. The browser uploads directly; the answer then stores the
+// asset id.
+func createFormFileUploadUrl(ctx *fiber.Ctx) error {
+	form, err := activeFormFromUrl(ctx)
 	if err != nil {
 		return err
 	}
 
-	file, err := ctx.FormFile("file")
-	if err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "File is required"))
-	}
-	if file.Size <= 0 || file.Size > maxFormFileSize {
-		return fiber.NewError(fiber.StatusRequestEntityTooLarge, i18n.ToLocalString(ctx, "File is too large"))
-	}
-
-	reader, err := file.Open()
-	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
-	}
-	defer reader.Close()
-
-	data, err := io.ReadAll(io.LimitReader(reader, maxFormFileSize+1))
-	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
-	}
-	if len(data) > maxFormFileSize {
-		return fiber.NewError(fiber.StatusRequestEntityTooLarge, i18n.ToLocalString(ctx, "File is too large"))
-	}
-
-	contentType := file.Header.Get("Content-Type")
-	if contentType == "" {
-		contentType = "application/octet-stream"
-	}
-
-	mongoDb, err := utils.GetMongoDB()
-	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
-	}
-
-	// an upload is only useful for a form that would accept a response
 	userId, _ := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 	if form.AllowAnonymousResponses == nil || !*form.AllowAnonymousResponses {
 		if userId == uuid.Nil {
@@ -97,6 +67,10 @@ func uploadFormFile(ctx *fiber.Ctx) error {
 	}
 	if form.ClosesAt.Valid && time.Now().After(form.ClosesAt.Time) {
 		return fiber.NewError(fiber.StatusGone, i18n.ToLocalString(ctx, "This form is closed"))
+	}
+	mongoDb, err := utils.GetMongoDB()
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 	if form.MaxResponses > 0 {
 		existingResponses, err := repository.GetFormResponsesCount(ctx.Context(), mongoDb, repository.GetFormResponsesCountParams{
@@ -111,21 +85,38 @@ func uploadFormFile(ctx *fiber.Ctx) error {
 		}
 	}
 
-	fileId, err := repository.CreateFormFile(ctx.Context(), mongoDb, repository.CreateFormFileParams{
-		WorkspaceID: form.WorkspaceID,
-		FormID:      form.ID,
-		Name:        safeFileName(file.Filename),
-		ContentType: contentType,
-		Size:        int64(len(data)),
-		Data:        data,
-	})
+	reqBody := formFileUploadReqBody{}
+	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+	}
+	if reqBody.Size > assets.MaxFileSize {
+		return fiber.NewError(fiber.StatusRequestEntityTooLarge, i18n.ToLocalString(ctx, "File is too large"))
+	}
+
+	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
+	upload, err := assets.CreateUpload(ctx.Context(), repository.New(pgConn), assets.CreateParams{
+		WorkspaceID: form.WorkspaceID,
+		CreatedByID: userId,
+		FormID:      form.ID,
+		Name:        reqBody.Name,
+		ContentType: reqBody.ContentType,
+		Size:        reqBody.Size,
+	})
+	if err != nil {
+		if errors.Is(err, assets.ErrTooLarge) {
+			return fiber.NewError(fiber.StatusRequestEntityTooLarge, i18n.ToLocalString(ctx, "File is too large"))
+		}
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
 
-	return ctx.Status(fiber.StatusCreated).JSON(
-		utils.SendResponse(fileId.Hex(), i18n.ToLocalString(ctx, "File uploaded successfully")),
-	)
+	return ctx.Status(fiber.StatusCreated).JSON(utils.SendResponse(fiber.Map{
+		"asset_id":   upload.AssetID,
+		"upload_url": upload.UploadURL,
+		"headers":    upload.Headers,
+	}, i18n.ToLocalString(ctx, "Upload URL created successfully")))
 }
 
 func downloadFormFile(ctx *fiber.Ctx) error {
@@ -134,11 +125,29 @@ func downloadFormFile(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Unknown workspace"))
 	}
 
-	fileId, err := utils.StringToObjectID(ctx.Params("fileId"))
+	rawId := ctx.Params("fileId")
+	if assetId, err := uuid.Parse(rawId); err == nil {
+		pgConn, err := utils.GetPostgresDB()
+		if err != nil {
+			return fiber.NewError(fiber.StatusInternalServerError)
+		}
+		asset, err := repository.New(pgConn).GetAsset(ctx.Context(), repository.GetAssetParams{ID: assetId, WorkspaceID: workspaceId})
+		if err != nil {
+			return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Unknown file"))
+		}
+		url, err := assets.SignedGetURL(asset)
+		if err != nil {
+			return fiber.NewError(fiber.StatusInternalServerError)
+		}
+		return ctx.Redirect(url, fiber.StatusFound)
+	}
+
+	// legacy answers store a Mongo ObjectID: serve their bytes until a
+	// backfill moves them to S3
+	fileId, err := utils.StringToObjectID(rawId)
 	if err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid file id"))
 	}
-
 	mongoDb, err := utils.GetMongoDB()
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)

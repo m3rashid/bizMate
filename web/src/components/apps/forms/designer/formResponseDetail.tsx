@@ -226,10 +226,15 @@ export function FormResponseDetail(props: FormResponseDetailProps) {
 									const canSchedule = dateFields.has(name) && typeof value === 'string' && !Number.isNaN(new Date(value).getTime());
 									const hiddenButAnswered = hiddenFields.has(name) && value !== undefined && value !== '';
 									return (
-										<div key={name} className={`rounded-md border p-3 ${hiddenButAnswered ? 'border-dashed border-borderColor bg-gray-50' : 'border-borderColor'}`}>
+										<div
+											key={name}
+											className={`rounded-md border p-3 ${hiddenButAnswered ? 'border-dashed border-borderColor bg-gray-50' : 'border-borderColor'}`}
+										>
 											<p className='text-xs font-semibold text-disabled'>
 												{label}
-												{hiddenButAnswered ? <span className='ml-2 rounded bg-gray-200 px-1.5 py-0.5 text-[10px] uppercase'>{t('Hidden by logic')}</span> : null}
+												{hiddenButAnswered ? (
+													<span className='ml-2 rounded bg-gray-200 px-1.5 py-0.5 text-[10px] uppercase'>{t('Hidden by logic')}</span>
+												) : null}
 											</p>
 											{isRichTextField && typeof value === 'string' ? (
 												<ShowRichText data={value} className='my-0 border-0 p-0 shadow-none' />
@@ -250,8 +255,6 @@ export function FormResponseDetail(props: FormResponseDetailProps) {
 												<a
 													className='mt-2 inline-block text-sm font-medium text-primary hover:underline'
 													href={`${baseUrl}/${props.workspaceId}/forms/file/${value}`}
-													target='_blank'
-													rel='noreferrer'
 												>
 													{t('Download file')}
 												</a>

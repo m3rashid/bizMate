@@ -76,10 +76,11 @@ func Setup(initialRoute string, app *fiber.App) {
 		recordFormView,
 	)
 
-	// file answers: upload is public like submitting a response, download is
-	// workspace-scoped because only members can read responses
+	// file answers: the presigned upload URL is public like submitting a
+	// response, download is workspace-scoped because only members can read
+	// responses
 	app.Post(
-		initialRoute+"/upload",
+		initialRoute+"/:formId/upload-url",
 		utils.CheckAuthMiddlewareButAllowUnauthorized,
 		limiter.New(limiter.Config{
 			Max:        20,
@@ -88,7 +89,7 @@ func Setup(initialRoute string, app *fiber.App) {
 				return "form-upload:" + ctx.Params("workspaceId") + ":" + ctx.IP()
 			},
 		}),
-		uploadFormFile,
+		createFormFileUploadUrl,
 	)
 
 	app.Get(

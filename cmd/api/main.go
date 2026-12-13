@@ -13,6 +13,7 @@ import (
 	"bizMate/apis/projects"
 	"bizMate/apis/tasks"
 	"bizMate/apis/workflows"
+	"bizMate/assets"
 	"bizMate/i18n"
 	"bizMate/repository"
 	"bizMate/utils"
@@ -77,6 +78,7 @@ func main() {
 	notifications.StartEmailDigestWorker()
 	notifications.StartTaskReminderWorker()
 	calendar.StartCalendarReminderWorker()
+	assets.StartCleanupWorker()
 	workflowCtx, stopWorkflow := context.WithCancel(context.Background())
 	defer stopWorkflow()
 	if utils.Env.WorkflowQueueEnabled {

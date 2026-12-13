@@ -3,6 +3,20 @@
 # and keep sent messages available at /_aws/ses for tests to read.
 awslocal ses verify-email-identity --email-address no-reply@bizmate.test
 
+# S3 keeps uploaded files. The browser PUTs straight to it with a presigned
+# URL, so the bucket needs CORS; origins are wide open in local dev only.
+bucket="${AWS_BUCKET_NAME:-bizmate}"
+awslocal s3api head-bucket --bucket "$bucket" 2>/dev/null || awslocal s3 mb "s3://$bucket"
+awslocal s3api put-bucket-cors --bucket "$bucket" --cors-configuration '{
+  "CORSRules": [{
+    "AllowedOrigins": ["*"],
+    "AllowedMethods": ["GET", "PUT"],
+    "AllowedHeaders": ["*"],
+    "ExposeHeaders": ["ETag"],
+    "MaxAgeSeconds": 3600
+  }]
+}'
+
 # Workflow run queue with a dead-letter queue for poison messages.
 create_queue() {
   name=$1

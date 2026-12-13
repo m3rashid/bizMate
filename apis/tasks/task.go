@@ -324,7 +324,7 @@ func deleteTask(ctx *fiber.Ctx) error {
 	// attachments are files outside Postgres: remove them with the task
 	attachments, err := queries.ListTaskAttachments(ctx.Context(), repository.ListTaskAttachmentsParams{TaskID: taskId, WorkspaceID: workspaceId})
 	if err == nil && len(attachments) > 0 {
-		deleteTaskAttachmentFiles(ctx, workspaceId, attachments)
+		deleteTaskAttachmentFiles(ctx, queries, workspaceId, attachments)
 		for _, attachment := range attachments {
 			_ = queries.DeleteTaskAttachment(ctx.Context(), repository.DeleteTaskAttachmentParams{ID: attachment.ID, TaskID: taskId, WorkspaceID: workspaceId})
 		}

@@ -61,7 +61,21 @@ func formFileFieldNames(formBody repository.FormBody) []string {
 	return names
 }
 
-// responseFileIds returns the uploaded file ids referenced by one response.
+// responseAssetIds returns the asset ids referenced by one response.
+func responseAssetIds(formBody repository.FormBody, response map[string]interface{}) []uuid.UUID {
+	ids := []uuid.UUID{}
+	for _, name := range formFileFieldNames(formBody) {
+		if value, ok := response[name].(string); ok {
+			if id, err := uuid.Parse(value); err == nil {
+				ids = append(ids, id)
+			}
+		}
+	}
+	return ids
+}
+
+// responseFileIds returns the legacy Mongo file ids referenced by one
+// response, from before uploads moved to the assets table.
 func responseFileIds(formBody repository.FormBody, response map[string]interface{}) []primitive.ObjectID {
 	ids := []primitive.ObjectID{}
 	for _, name := range formFileFieldNames(formBody) {

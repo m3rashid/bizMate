@@ -54,6 +54,12 @@ type Environment struct {
 	// AwsSqsEndpoint points the SQS client at localstack in dev; empty means
 	// the real AWS endpoint from the region.
 	AwsSqsEndpoint string
+	// AwsS3Endpoint is the server-side S3 endpoint (localstack/minio in dev).
+	AwsS3Endpoint string
+	// AwsS3PublicEndpoint is the endpoint written into presigned URLs, which
+	// must be reachable by the browser: in dev the API runs in Docker but the
+	// browser is on the host, so they can differ.
+	AwsS3PublicEndpoint string
 
 	WorkflowQueueEnabled      bool
 	WorkflowJobsQueueUrl      string
@@ -155,11 +161,13 @@ func SetupEnv() {
 		StripePublicKey:  getEnv("STRIPE_PUBLIC_KEY"),
 		StripePrivateKey: getEnv("STRIPE_PRIVATE_KEY"),
 
-		AwsRegion:          getEnv("AWS_REGION"),
-		AwsBucketName:      getEnv("AWS_BUCKET_NAME"),
-		AwsAccessKeyId:     getEnv("AWS_ACCESS_KEY_ID"),
-		AwsSecretAccessKey: getEnv("AWS_SECRET_ACCESS_KEY"),
-		AwsSqsEndpoint:     getEnv("AWS_ENDPOINT_URL_SQS"),
+		AwsRegion:           getEnv("AWS_REGION"),
+		AwsBucketName:       getEnv("AWS_BUCKET_NAME"),
+		AwsAccessKeyId:      getEnv("AWS_ACCESS_KEY_ID"),
+		AwsSecretAccessKey:  getEnv("AWS_SECRET_ACCESS_KEY"),
+		AwsSqsEndpoint:      getEnv("AWS_ENDPOINT_URL_SQS"),
+		AwsS3Endpoint:       getEnv("AWS_ENDPOINT_URL_S3", getEnv("AWS_ENDPOINT_URL")),
+		AwsS3PublicEndpoint: getEnv("AWS_S3_PUBLIC_ENDPOINT", getEnv("AWS_ENDPOINT_URL_S3", getEnv("AWS_ENDPOINT_URL"))),
 
 		WorkflowQueueEnabled:      getEnv("WORKFLOW_QUEUE_ENABLED", "false") == "true",
 		WorkflowJobsQueueUrl:      getEnv("WORKFLOW_JOBS_QUEUE_URL"),
