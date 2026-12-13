@@ -1,4 +1,3 @@
-import tailwindConfig from '../../tailwind.config';
 import { type ClassValue, clsx } from 'clsx';
 import { Metadata } from 'next';
 import { twMerge } from 'tailwind-merge';
@@ -82,8 +81,8 @@ export function isObjectId(id?: string) {
 }
 
 export function getTailwindColor(name: string) {
-	const colors: any = tailwindConfig.theme?.extend?.colors;
-	return colors[name];
+	// theme colors live in globals.css @theme; resolve at runtime in the browser
+	return `var(--color-${name})`;
 }
 
 export function tokenTimeToDate(tokenTime: number) {

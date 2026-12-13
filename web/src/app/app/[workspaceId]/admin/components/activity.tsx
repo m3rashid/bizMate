@@ -80,7 +80,7 @@ export function ActivityTab(props: { workspaceId: string }) {
 						className={cn(
 							buttonVariants.simple,
 							buttonSizes.small,
-							'inline-flex items-center justify-center gap-x-2 rounded-md font-semibold shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-200'
+							'inline-flex items-center justify-center gap-x-2 rounded-md font-semibold shadow-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-200'
 						)}
 					>
 						<FunnelIcon className='h-4 w-4' />
@@ -91,7 +91,7 @@ export function ActivityTab(props: { workspaceId: string }) {
 						className={cn(
 							buttonVariants.sucess,
 							buttonSizes.small,
-							'inline-flex items-center justify-center gap-x-2 rounded-md font-semibold text-white shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-success'
+							'inline-flex items-center justify-center gap-x-2 rounded-md font-semibold text-white shadow-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-success'
 						)}
 					>
 						<TableCellsIcon className='h-5 w-5' />

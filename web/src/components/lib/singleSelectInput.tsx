@@ -91,7 +91,7 @@ export function SingleSelectInput(props: SingleSelectInputProps) {
 							id={props.name}
 							aria-label={accessibleName}
 							className={cn(
-								'text-labelColor relative min-h-9 w-full cursor-default rounded-md bg-white py-1.5 pl-3 text-left shadow-sm ring-1 ring-inset ring-gray-300 focus:outline-none focus:ring-2 focus:ring-primary disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm sm:leading-6',
+								'text-labelColor relative min-h-9 w-full cursor-default rounded-md bg-white py-1.5 pl-3 text-left shadow-xs ring-1 ring-inset ring-gray-300 focus:outline-hidden focus:ring-2 focus:ring-primary disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm sm:leading-6',
 								!props.noIcon ? 'pr-10' : 'pr-3',
 								props.buttonClassName
 							)}
@@ -114,7 +114,7 @@ export function SingleSelectInput(props: SingleSelectInputProps) {
 						</ListboxButton>
 
 						<Transition show={open} as={Fragment} leave='transition ease-in duration-100' leaveFrom='opacity-100' leaveTo='opacity-0'>
-							<ListboxOptions className='absolute z-20 mt-1 max-h-60 w-full min-w-[100px] overflow-hidden rounded-md bg-white py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 hover:overflow-auto focus:outline-none sm:text-sm'>
+							<ListboxOptions className='absolute z-20 mt-1 max-h-60 w-full min-w-[100px] overflow-hidden rounded-md bg-white py-1 text-base shadow-lg ring-1 ring-black/5 hover:overflow-auto focus:outline-hidden sm:text-sm'>
 								{allOptions.map((option) => (
 									<ListboxOption
 										key={option.value}

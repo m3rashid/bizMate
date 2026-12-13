@@ -80,7 +80,7 @@ export function AsyncSingleSelect<T extends DbRow>(props: AsyncSingleSelectProps
 					{props.errorText ? <p className='mt-1 text-sm text-red-500'>{props.errorText}</p> : null}
 
 					<div className='relative w-full'>
-						<ListboxButton className='text-labelColor relative min-h-9 w-full cursor-default rounded-md bg-white py-1.5 pl-3 pr-10 text-left shadow-sm ring-1 ring-inset ring-gray-300 focus:outline-none focus:ring-2 focus:ring-primary sm:text-sm sm:leading-6'>
+						<ListboxButton className='text-labelColor relative min-h-9 w-full cursor-default rounded-md bg-white py-1.5 pl-3 pr-10 text-left shadow-xs ring-1 ring-inset ring-gray-300 focus:outline-hidden focus:ring-2 focus:ring-primary sm:text-sm sm:leading-6'>
 							{props.render ? (
 								<props.render
 									focus={false}
@@ -101,7 +101,7 @@ export function AsyncSingleSelect<T extends DbRow>(props: AsyncSingleSelectProps
 						</ListboxButton>
 
 						<Transition show={open} as={Fragment} leave='transition ease-in duration-100' leaveFrom='opacity-100' leaveTo='opacity-0'>
-							<ListboxOptions className='absolute z-20 mt-1 max-h-60 w-full overflow-hidden rounded-md bg-white py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 hover:overflow-auto focus:outline-none sm:text-sm'>
+							<ListboxOptions className='absolute z-20 mt-1 max-h-60 w-full overflow-hidden rounded-md bg-white py-1 text-base shadow-lg ring-1 ring-black/5 hover:overflow-auto focus:outline-hidden sm:text-sm'>
 								{optionsRef.current.map((option) => (
 									<ListboxOption
 										key={option[props.valueKey] as string}

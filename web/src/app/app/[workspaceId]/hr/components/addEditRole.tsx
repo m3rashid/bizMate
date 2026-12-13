@@ -141,7 +141,7 @@ export function AddEditRole(props: AddEditRoleProps) {
 						/>
 					</div>
 
-					<div className='mt-4 flex flex-grow-0 items-center justify-between border-t border-borderColor px-3 py-2'>
+					<div className='mt-4 flex grow-0 items-center justify-between border-t border-borderColor px-3 py-2'>
 						<Button variant='simple' type='reset'>
 							{t('Reset')}
 						</Button>
@@ -150,14 +150,14 @@ export function AddEditRole(props: AddEditRoleProps) {
 				</form>
 			</Modal>
 
-			<form className='flex min-h-0 flex-grow flex-col' onSubmit={handleAddEditRole}>
-				<div className='flex min-h-0 flex-grow flex-col gap-8 overflow-y-auto md:flex-row'>
-					<div className='max-w-md flex-grow'>
+			<form className='flex min-h-0 grow flex-col' onSubmit={handleAddEditRole}>
+				<div className='flex min-h-0 grow flex-col gap-8 overflow-y-auto md:flex-row'>
+					<div className='max-w-md grow'>
 						<Input name='name' required label={t('Name')} defaultValue={props.role?.name} />
 						<TextAreaInput name='description' label={t('Description')} defaultValue={props.role?.description} />
 					</div>
 
-					<div className='flex-grow'>
+					<div className='grow'>
 						<div className='mb-4 flex items-baseline gap-8'>
 							<p>
 								{t('Permissions')} <span className='text-danger'>*</span>

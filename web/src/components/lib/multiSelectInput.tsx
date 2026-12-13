@@ -85,7 +85,7 @@ export function MultiSelectInput(props: MultiSelectInputProps) {
 						<ListboxButton
 							id={props.name}
 							aria-label={props.label || props.name}
-							className='text-labelColor relative min-h-9 w-full cursor-default rounded-md bg-white py-1 pl-3 pr-10 text-left shadow-sm ring-1 ring-inset ring-gray-300 focus:outline-none focus:ring-2 focus:ring-primary sm:text-sm sm:leading-6'
+							className='text-labelColor relative min-h-9 w-full cursor-default rounded-md bg-white py-1 pl-3 pr-10 text-left shadow-xs ring-1 ring-inset ring-gray-300 focus:outline-hidden focus:ring-2 focus:ring-primary sm:text-sm sm:leading-6'
 						>
 							<div className='flex flex-wrap gap-1'>
 								{props.selectedRender ? (
@@ -113,7 +113,7 @@ export function MultiSelectInput(props: MultiSelectInputProps) {
 						<Transition show={open} as={Fragment} leave='transition ease-in duration-100' leaveFrom='opacity-100' leaveTo='opacity-0'>
 							<ListboxOptions
 								anchor='bottom'
-								className='absolute z-20 mt-1 max-h-60 w-[var(--button-width)] overflow-hidden rounded-md bg-white py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 hover:overflow-auto focus:outline-none sm:text-sm'
+								className='absolute z-20 mt-1 max-h-60 w-[var(--button-width)] overflow-hidden rounded-md bg-white py-1 text-base shadow-lg ring-1 ring-black/5 hover:overflow-auto focus:outline-hidden sm:text-sm'
 							>
 								{allOptions.map((option) => (
 									<ListboxOption

@@ -29,9 +29,9 @@ export function FormCard(props: Form & { onEdit: () => void; workspaceId: string
 	const [shareOpen, setShareOpen] = useState(false);
 
 	return (
-		<div className='relative h-min select-none rounded-lg p-2.5 shadow-sm ring-1 ring-gray-100 hover:ring-primary'>
+		<div className='relative h-min select-none rounded-lg p-2.5 shadow-xs ring-1 ring-gray-100 hover:ring-primary'>
 			<ShareFormModal form={props} workspaceId={props.workspaceId} open={shareOpen} setOpen={setShareOpen} />
-			<div className='flex flex-grow gap-2'>
+			<div className='flex grow gap-2'>
 				<Link
 					href={`/app/${props.workspaceId}/forms/${props.id}/designer`}
 					className={cn('font-semibold underline', props.active ? 'text-success' : 'text-danger')}

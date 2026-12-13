@@ -31,7 +31,7 @@ export function Input({ label, Icon, errorText, labelClassName, descriptionText,
 
 			{errorText ? <p className='mt-1 text-sm text-red-500'>{errorText}</p> : null}
 
-			<div className='relative rounded-md shadow-sm'>
+			<div className='relative rounded-md shadow-xs'>
 				{Icon ? (
 					<div className='pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3'>
 						<Icon className='h-5 w-5 text-gray-400' aria-hidden='true' />

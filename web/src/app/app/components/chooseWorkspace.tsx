@@ -41,7 +41,7 @@ export function WorkspaceCard(workspace: Workspace) {
 		<button
 			type='button'
 			onClick={handleSelectWorkspace}
-			className='relative flex h-40 w-40 cursor-pointer select-none items-center justify-center overflow-hidden rounded-lg bg-white p-2.5 text-left shadow-sm ring-1 ring-gray-100 hover:ring-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary'
+			className='relative flex h-40 w-40 cursor-pointer select-none items-center justify-center overflow-hidden rounded-lg bg-white p-2.5 text-left shadow-xs ring-1 ring-gray-100 hover:ring-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary'
 		>
 			<WorkspaceCardBg color={workspace.color} />
 			<h3 className='z-50 text-center font-semibold'>{workspace.name}</h3>
@@ -67,7 +67,7 @@ export function CreateWorkspace() {
 			<button
 				type='button'
 				onClick={() => setOpen(true)}
-				className='group flex h-40 w-40 cursor-pointer select-none items-center justify-center rounded-lg bg-white p-2.5 shadow-sm ring-1 ring-gray-100 hover:ring-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary'
+				className='group flex h-40 w-40 cursor-pointer select-none items-center justify-center rounded-lg bg-white p-2.5 shadow-xs ring-1 ring-gray-100 hover:ring-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary'
 			>
 				<span className='flex flex-col items-center justify-center rounded-lg bg-skeletonLight p-4 group-hover:bg-skeletonDark'>
 					<PlusIcon aria-hidden='true' className='h-12 w-12 text-disabled group-hover:text-black' />

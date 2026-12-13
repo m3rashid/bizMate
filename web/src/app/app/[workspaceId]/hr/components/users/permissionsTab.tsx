@@ -107,7 +107,7 @@ export function UserBarePermissions(props: { userId: string; workspaceId: string
 					required
 					name='object_type'
 					label={t('Object Type')}
-					className='flex-grow'
+					className='grow'
 					options={permissionObjectTypes.map((value) => ({ label: t(value), value }))}
 				/>
 
@@ -115,13 +115,13 @@ export function UserBarePermissions(props: { userId: string; workspaceId: string
 					required
 					name='level'
 					label={t('Permission Level')}
-					className='max-w-40 flex-grow'
+					className='max-w-40 grow'
 					options={Object.keys(permissionLevelStringToNumberMap).map((value) => ({ label: t(value), value }))}
 				/>
 
 				<Input name='object_id' label={t('Object ID')} rootClassName='max-w-48' />
 
-				<Button className='max-w-32 flex-grow' size='small' type='submit'>
+				<Button className='max-w-32 grow' size='small' type='submit'>
 					{t('Save')}
 				</Button>
 			</form>

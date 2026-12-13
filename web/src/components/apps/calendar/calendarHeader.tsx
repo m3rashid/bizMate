@@ -45,11 +45,11 @@ export function CalendarHeader(props: { readOnly?: boolean }) {
 
 			<div className='flex items-center gap-4'>
 				<div className='flex items-center justify-between gap-4 rounded-md px-2 py-1 ring-1 ring-disabledLight'>
-					<button onClick={handlePrevious} aria-label={t('Previous')} className='h-6 cursor-pointer rounded-md p-1 outline-none'>
+					<button onClick={handlePrevious} aria-label={t('Previous')} className='h-6 cursor-pointer rounded-md p-1 outline-hidden'>
 						<ChevronLeftIcon aria-hidden='true' className='h-4 w-4 text-gray-600' />
 					</button>
 
-					<button onClick={handleNext} aria-label={t('Next')} className='h-6 cursor-pointer rounded-md p-1 outline-none'>
+					<button onClick={handleNext} aria-label={t('Next')} className='h-6 cursor-pointer rounded-md p-1 outline-hidden'>
 						<ChevronRightIcon aria-hidden='true' className='h-4 w-4 text-gray-600' />
 					</button>
 				</div>

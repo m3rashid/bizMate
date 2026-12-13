@@ -12,7 +12,7 @@ export function SingleApp(props: { app: App; workspaceId: string }) {
 	const { hasPermission } = usePermission();
 
 	return (
-		<div className='flex select-none flex-col items-center justify-center rounded-lg p-3 py-4 shadow-sm ring-1 ring-gray-100 hover:ring-primary'>
+		<div className='flex select-none flex-col items-center justify-center rounded-lg p-3 py-4 shadow-xs ring-1 ring-gray-100 hover:ring-primary'>
 			<h3 className='mt-1 text-base font-semibold'>{t(props.app.name)}</h3>
 			<p className='mt-1 text-center text-sm text-disabled'>{t(props.app.description)}</p>
 

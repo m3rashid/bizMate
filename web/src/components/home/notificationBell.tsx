@@ -69,7 +69,7 @@ export function NotificationBell(props: { workspaceId: string }) {
 						ref={panelRef}
 						transition
 						anchor='bottom end'
-						className='z-10 w-80 overflow-hidden rounded-lg bg-white text-sm shadow-lg ring-1 ring-primary ring-opacity-25 transition [--anchor-gap:6px] data-[closed]:-translate-y-2 data-[closed]:opacity-0 data-[enter]:duration-200 data-[leave]:duration-150'
+						className='z-10 w-80 overflow-hidden rounded-lg bg-white text-sm shadow-lg ring-1 ring-primary/25 transition [--anchor-gap:6px] data-[closed]:-translate-y-2 data-[closed]:opacity-0 data-[enter]:duration-200 data-[leave]:duration-150'
 					>
 						<div className='flex items-center justify-between border-b border-borderColor px-3 py-2.5'>
 							<span className='font-semibold'>{t('Notifications')}</span>
@@ -92,7 +92,7 @@ export function NotificationBell(props: { workspaceId: string }) {
 											className='flex items-start gap-2 px-3 py-2.5 hover:bg-gray-50'
 										>
 											<span
-												className={cn('mt-1.5 h-2 w-2 flex-shrink-0 rounded-full', notification.read_at ? 'bg-transparent' : 'bg-primary')}
+												className={cn('mt-1.5 h-2 w-2 shrink-0 rounded-full', notification.read_at ? 'bg-transparent' : 'bg-primary')}
 												aria-hidden='true'
 											/>
 											<span className='min-w-0 flex-1'>

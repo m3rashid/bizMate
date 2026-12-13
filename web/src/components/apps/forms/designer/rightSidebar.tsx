@@ -148,7 +148,7 @@ export function RightSidebar() {
 	}
 
 	return (
-		<div className='w-full shrink-0 bg-gray-100 shadow-sm lg:min-w-72 lg:max-w-80'>
+		<div className='w-full shrink-0 bg-gray-100 shadow-xs lg:min-w-72 lg:max-w-80'>
 			<form ref={formRef} className='flex h-full flex-col' onChange={applyChanges} onSubmit={(e) => e.preventDefault()}>
 				<div className='flex items-center justify-between gap-2 border-b border-b-gray-200 px-3 py-2'>
 					<h2 className='text-base font-semibold'>{selectedNode ? t('Element settings') : t('Form Settings')}</h2>
@@ -159,7 +159,7 @@ export function RightSidebar() {
 					) : null}
 				</div>
 
-				<div className='flex min-h-0 flex-grow flex-col gap-3 overflow-y-auto p-3'>
+				<div className='flex min-h-0 grow flex-col gap-3 overflow-y-auto p-3'>
 					<FormRenderer formBody={formBody} className='flex flex-col gap-3' />
 					{selectedNode ? (
 						<details className='rounded-md border border-gray-200 bg-white px-3 py-2' open>
