@@ -114,8 +114,11 @@ test.describe('workflows', () => {
 		const gallery = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: 'Workflow templates' }) });
 		await waitForSettled(gallery.getByRole('heading', { name: 'Workflow templates' }));
 
-		const templateName = await gallery.getByRole('heading').nth(1).textContent();
-		await gallery.getByRole('button', { name: 'Use template' }).first().click();
+		// the first card's heading is its template name (category headings are
+		// also headings, so read it from the card that owns the button)
+		const useTemplate = gallery.getByRole('button', { name: 'Use template' }).first();
+		const templateName = await useTemplate.locator('../..').getByRole('heading').textContent();
+		await useTemplate.click();
 
 		const builder = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: 'New workflow' }) });
 		await expect(builder.getByRole('heading', { name: 'New workflow' })).toBeVisible();
@@ -232,7 +235,8 @@ test.describe('workflows', () => {
 		// the result names the action in human form; the raw config stays behind a disclosure
 		await expect(dialog.getByText('1. Send a notification')).toBeVisible();
 		await expect(dialog.getByText('Raw config')).toBeVisible();
-		await expect(dialog.locator('details pre')).toBeHidden();
+		// the graph disclosure also has a <pre>; scope to the Raw config one
+		await expect(dialog.locator('details').filter({ hasText: 'Raw config' }).locator('pre')).toBeHidden();
 
 		await dialog.getByRole('button', { name: 'Cancel' }).click();
 		await page.getByRole('dialog').filter({ hasText: 'Discard this workflow?' }).getByRole('button', { name: 'Discard', exact: true }).click();
@@ -277,8 +281,9 @@ test.describe('workflows', () => {
 			id = await createWorkflow(api, fixtures.workspace.id, {
 				...workflowBody(name),
 				enabled: true,
-				// nothing listens there: the webhook action fails and the run records it
-				actions: [{ type: 'webhook', config: { url: 'http://127.0.0.1:9/unreachable' } }],
+				// an empty title fails immediately and is not retried; a webhook
+				// failure would spend minutes in retry backoff before "failed"
+				actions: [{ type: 'create_task', config: { title: '' } }],
 			});
 			const run = await api.post(`/api/${fixtures.workspace.id}/workflows/${id}/run`);
 			expect(run.ok()).toBeTruthy();
