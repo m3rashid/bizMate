@@ -11,7 +11,7 @@ services:
       dockerfile: dev.Dockerfile
     restart: always
     env_file:
-      - .env.local
+      - cmd/api/.env.local
     # .env.local uses localhost hosts so host-side tools (goose, go run) work;
     # these overrides point the containerized API at the compose services instead
     environment:
@@ -51,7 +51,7 @@ services:
       dockerfile: dev.Dockerfile
     restart: always
     env_file:
-      - .env.local
+      - cmd/workflow-worker/.env.local
     environment:
       POSTGRES_URI: postgres://genos:genos@postgresdb:5432/bizmatedb
       MONGO_URI: mongodb://genos:genos@mongodb:27017/bizmatedb?ssl=false&authSource=admin
@@ -76,7 +76,7 @@ services:
       dockerfile: dev.Dockerfile
     restart: always
     env_file:
-      - .env.local
+      - cmd/thumbnail-worker/.env.local
     environment:
       POSTGRES_URI: postgres://genos:genos@postgresdb:5432/bizmatedb
       AWS_ENDPOINT_URL_SQS: http://localstack:4566

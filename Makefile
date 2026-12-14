@@ -1,4 +1,4 @@
--include $(PWD)/.env.local
+-include $(PWD)/cmd/api/.env.local
 
 # E2E stack (docker-compose.test.yml); artifacts and fixtures as in CONTRIBUTING.md
 E2E_COMPOSE := docker compose -f docker-compose.test.yml
