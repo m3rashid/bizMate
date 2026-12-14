@@ -145,6 +145,41 @@ func Setup(initialRoute string, app *fiber.App) {
 	)
 
 	app.Get(
+		initialRoute+"/settings/clients",
+		utils.CheckAuthMiddlewareWithWorkspace,
+		permissions.CheckPermissionMiddleware(repository.WorkspaceObjectType, repository.PermissionLevelRead),
+		getExternalClients,
+	)
+
+	app.Post(
+		initialRoute+"/settings/clients/allow",
+		utils.CheckAuthMiddlewareWithWorkspace,
+		permissions.CheckPermissionMiddleware(repository.WorkspaceObjectType, repository.PermissionLevelUpdate),
+		allowClient,
+	)
+
+	app.Post(
+		initialRoute+"/settings/clients/remove",
+		utils.CheckAuthMiddlewareWithWorkspace,
+		permissions.CheckPermissionMiddleware(repository.WorkspaceObjectType, repository.PermissionLevelUpdate),
+		removeAllowedClient,
+	)
+
+	app.Post(
+		initialRoute+"/settings/clients/:clientId/approve",
+		utils.CheckAuthMiddlewareWithWorkspace,
+		permissions.CheckPermissionMiddleware(repository.WorkspaceObjectType, repository.PermissionLevelUpdate),
+		approvePendingClient,
+	)
+
+	app.Post(
+		initialRoute+"/settings/clients/:clientId/reject",
+		utils.CheckAuthMiddlewareWithWorkspace,
+		permissions.CheckPermissionMiddleware(repository.WorkspaceObjectType, repository.PermissionLevelUpdate),
+		rejectPendingClient,
+	)
+
+	app.Get(
 		initialRoute+"/settings/policy",
 		utils.CheckAuthMiddlewareWithWorkspace,
 		permissions.CheckPermissionMiddleware(repository.WorkspaceObjectType, repository.PermissionLevelRead),

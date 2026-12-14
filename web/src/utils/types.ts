@@ -617,3 +617,33 @@ export type AgentConnection = {
 	last_used_at: string | null;
 	revoked_at: string | null;
 };
+
+export type WorkspaceAgentPolicy = {
+	workspace_id: string;
+	enabled: boolean;
+	external_policy: 'closed' | 'allowlist' | 'open';
+	forbidden_object_types: string[];
+	approval_floor: string[];
+	pool_limit: number;
+	period_start: string;
+};
+
+export type AllowedExternalClient = {
+	client_id: string;
+	client_name: string;
+	max_scopes: string[];
+	require_approval: boolean;
+	status: string;
+};
+
+export type PendingExternalClient = {
+	id: string;
+	name: string;
+	redirect_uris: string[];
+	created_at: string;
+};
+
+export type ExternalClients = {
+	allowed: AllowedExternalClient[];
+	pending: PendingExternalClient[];
+};

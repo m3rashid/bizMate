@@ -2,7 +2,17 @@
 
 import { apiClient } from '@/api/config';
 import { queryKeys } from '@/api/queryKeys';
-import { Agent, AgentConnection, AgentRun, AgentUsage, ApiResponse, ApprovalCard, ApprovalDetail } from '@/utils/types';
+import {
+	Agent,
+	AgentConnection,
+	AgentRun,
+	AgentUsage,
+	ApiResponse,
+	ApprovalCard,
+	ApprovalDetail,
+	ExternalClients,
+	WorkspaceAgentPolicy,
+} from '@/utils/types';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 export function useGetAgentsQuery(workspaceId: string, enabled = true) {
@@ -88,6 +98,68 @@ export function useRevokeConnectionMutation(workspaceId: string) {
 		mutationFn: (connectionId: string) =>
 			apiClient<ApiResponse<AgentConnection>>(`/${workspaceId}/agents/connections/one/${connectionId}/revoke`, { method: 'POST' }),
 		onSuccess: () => queryClient.invalidateQueries({ queryKey: [queryKeys.agentConnections, workspaceId] }),
+	});
+}
+
+export function useGetAgentPolicyQuery(workspaceId: string) {
+	return useQuery({
+		queryKey: [queryKeys.agentPolicy, workspaceId],
+		queryFn: () => apiClient<ApiResponse<WorkspaceAgentPolicy>>(`/${workspaceId}/agents/settings/policy`),
+	});
+}
+
+export function useUpdateAgentPolicyMutation(workspaceId: string) {
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: (body: Partial<WorkspaceAgentPolicy>) =>
+			apiClient<ApiResponse<WorkspaceAgentPolicy>>(`/${workspaceId}/agents/settings/policy`, { method: 'POST', data: body }),
+		onSuccess: () => queryClient.invalidateQueries({ queryKey: [queryKeys.agentPolicy, workspaceId] }),
+	});
+}
+
+export function useGetExternalClientsQuery(workspaceId: string) {
+	return useQuery({
+		queryKey: [queryKeys.externalClients, workspaceId],
+		queryFn: () => apiClient<ApiResponse<ExternalClients>>(`/${workspaceId}/agents/settings/clients`),
+	});
+}
+
+export function useAllowClientMutation(workspaceId: string) {
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: (body: { client_id: string; max_scopes: string[]; require_approval: boolean }) =>
+			apiClient<ApiResponse<unknown>>(`/${workspaceId}/agents/settings/clients/allow`, { method: 'POST', data: body }),
+		onSuccess: () => queryClient.invalidateQueries({ queryKey: [queryKeys.externalClients, workspaceId] }),
+	});
+}
+
+export function useRemoveAllowedClientMutation(workspaceId: string) {
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: (clientId: string) =>
+			apiClient<ApiResponse<unknown>>(`/${workspaceId}/agents/settings/clients/remove`, { method: 'POST', data: { client_id: clientId } }),
+		onSuccess: () => queryClient.invalidateQueries({ queryKey: [queryKeys.externalClients, workspaceId] }),
+	});
+}
+
+export function useApprovePendingClientMutation(workspaceId: string) {
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: (input: { clientId: string; max_scopes: string[]; require_approval: boolean }) =>
+			apiClient<ApiResponse<unknown>>(`/${workspaceId}/agents/settings/clients/${input.clientId}/approve`, {
+				method: 'POST',
+				data: { max_scopes: input.max_scopes, require_approval: input.require_approval },
+			}),
+		onSuccess: () => queryClient.invalidateQueries({ queryKey: [queryKeys.externalClients, workspaceId] }),
+	});
+}
+
+export function useRejectPendingClientMutation(workspaceId: string) {
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: (clientId: string) =>
+			apiClient<ApiResponse<unknown>>(`/${workspaceId}/agents/settings/clients/${clientId}/reject`, { method: 'POST' }),
+		onSuccess: () => queryClient.invalidateQueries({ queryKey: [queryKeys.externalClients, workspaceId] }),
 	});
 }
 

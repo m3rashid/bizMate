@@ -35,6 +35,11 @@ func unmarshalScopes(raw []byte) []string {
 	return out
 }
 
+func marshalScopes(scopes []string) []byte {
+	raw, _ := json.Marshal(scopes)
+	return raw
+}
+
 func toConnectionView(connection repository.AgentConnection, clientName string) connectionView {
 	return connectionView{
 		ID:            connection.ID,

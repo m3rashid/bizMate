@@ -225,6 +225,20 @@ func (q *Queries) CreateOAuthToken(ctx context.Context, arg CreateOAuthTokenPara
 	return i, err
 }
 
+const deleteAllowedClient = `-- name: DeleteAllowedClient :exec
+delete from allowed_clients where workspace_id = $1 and client_id = $2
+`
+
+type DeleteAllowedClientParams struct {
+	WorkspaceID uuid.UUID `json:"workspace_id"`
+	ClientID    uuid.UUID `json:"client_id"`
+}
+
+func (q *Queries) DeleteAllowedClient(ctx context.Context, arg DeleteAllowedClientParams) error {
+	_, err := q.db.Exec(ctx, deleteAllowedClient, arg.WorkspaceID, arg.ClientID)
+	return err
+}
+
 const getActiveConnection = `-- name: GetActiveConnection :one
 select id, agent_id, client_id, user_id, workspace_id, scopes, status, tool_call_count, created_at, last_used_at, revoked_at from agent_connections
 where client_id = $1 and user_id = $2 and workspace_id = $3 and status = 'active'

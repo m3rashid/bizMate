@@ -29,6 +29,9 @@ order by oc.name;
 -- name: ListPendingOAuthClients :many
 select * from oauth_clients where status = 'pending' order by created_at;
 
+-- name: DeleteAllowedClient :exec
+delete from allowed_clients where workspace_id = $1 and client_id = $2;
+
 -- name: CreateAgentConnection :one
 insert into agent_connections (id, agent_id, client_id, user_id, workspace_id, scopes)
 values ($1, $2, $3, $4, $5, $6)
