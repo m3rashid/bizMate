@@ -59,6 +59,7 @@ func ReadTools() []Tool {
 		listWorkflowRunsTool(),
 		getWorkflowTool(),
 		listFormsTool(),
+		getFormTool(),
 		listFormResponsesTool(),
 		listWorkspaceMembersTool(),
 		listCalendarEventsTool(),
@@ -457,6 +458,37 @@ func listWorkflowRunsTool() Tool {
 				return ToolResult{}, err
 			}
 			return ToolResult{Content: fmt.Sprintf("Found %d workflow runs.", len(runs)), Data: runs}, nil
+		},
+	}
+}
+
+type getFormInput struct {
+	FormID string `json:"form_id"`
+}
+
+func getFormTool() Tool {
+	return Tool{
+		Name:        "forms.get",
+		Description: "Get one form by id.",
+		InputSchema: json.RawMessage(`{"type":"object","required":["form_id"],"properties":{"form_id":{"type":"string"}}}`),
+		ObjectType:  repository.FormObjectType,
+		Level:       repository.PermissionLevelRead,
+		Risk:        RiskRead,
+		MCPTier:     MCPTierRead,
+		Handler: func(ctx context.Context, env ToolEnv, input json.RawMessage) (ToolResult, error) {
+			var in getFormInput
+			if err := decodeInput(input, &in); err != nil {
+				return ToolResult{}, err
+			}
+			formID, err := uuid.Parse(in.FormID)
+			if err != nil {
+				return ToolResult{}, ErrInvalidInput
+			}
+			form, err := env.Queries.GetFormById(ctx, repository.GetFormByIdParams{ID: formID, WorkspaceID: env.Actor.WorkspaceID})
+			if err != nil {
+				return ToolResult{}, err
+			}
+			return ToolResult{Content: "Form " + form.Title, Data: form}, nil
 		},
 	}
 }
