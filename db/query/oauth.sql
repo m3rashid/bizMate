@@ -140,6 +140,10 @@ where revoked_at is null
 update agent_connections set status = 'revoked', revoked_at = now()
 where user_id = $1 and status = 'active';
 
+-- name: CountRecentConnectionsForUser :one
+select count(*) from agent_connections
+where user_id = $1 and workspace_id = $2 and created_at > $3;
+
 -- name: CreateConsentGrant :one
 insert into consent_grants (id, user_id, client_id, workspace_id, scopes, decision)
 values ($1, $2, $3, $4, $5, $6)

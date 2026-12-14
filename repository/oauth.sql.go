@@ -38,6 +38,24 @@ func (q *Queries) ClaimOAuthClientWorkspace(ctx context.Context, arg ClaimOAuthC
 	return i, err
 }
 
+const countRecentConnectionsForUser = `-- name: CountRecentConnectionsForUser :one
+select count(*) from agent_connections
+where user_id = $1 and workspace_id = $2 and created_at > $3
+`
+
+type CountRecentConnectionsForUserParams struct {
+	UserID      uuid.UUID          `json:"user_id"`
+	WorkspaceID uuid.UUID          `json:"workspace_id"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+}
+
+func (q *Queries) CountRecentConnectionsForUser(ctx context.Context, arg CountRecentConnectionsForUserParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countRecentConnectionsForUser, arg.UserID, arg.WorkspaceID, arg.CreatedAt)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const createAgentConnection = `-- name: CreateAgentConnection :one
 insert into agent_connections (id, agent_id, client_id, user_id, workspace_id, scopes)
 values ($1, $2, $3, $4, $5, $6)

@@ -240,6 +240,18 @@ func ensureConnection(ctx context.Context, q *repository.Queries, clientID, user
 		notifications.NotifyAgentUser(ctx, q, workspaceID, workspace.CreatedByID, "New external agent connection",
 			"A member connected an external agent to this workspace.", "/app/"+workspaceID.String()+"/connections", agentID)
 	}
+
+	// anomaly signal: a burst of connections from one member
+	if recent, err := q.CountRecentConnectionsForUser(ctx, repository.CountRecentConnectionsForUserParams{
+		UserID:      userID,
+		WorkspaceID: workspaceID,
+		CreatedAt:   pgtype.Timestamptz{Time: time.Now().Add(-24 * time.Hour), Valid: true},
+	}); err == nil && recent > 3 {
+		if workspace, err := q.GetWorkspaceById(ctx, workspaceID); err == nil {
+			notifications.NotifyAgentUser(ctx, q, workspaceID, workspace.CreatedByID, "Unusual external agent activity",
+				"A member connected more than 3 external agents in 24 hours.", "/app/"+workspaceID.String()+"/connections", agentID)
+		}
+	}
 	return connection, nil
 }
 
