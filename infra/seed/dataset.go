@@ -7,6 +7,7 @@ import (
 
 	"bizMate/apis/auth"
 	"bizMate/repository"
+	"bizMate/workflow"
 
 	"github.com/brianvoe/gofakeit/v7"
 	"github.com/google/uuid"
@@ -18,6 +19,9 @@ import (
 const (
 	baseUsers          = 20
 	baseWorkspaces     = 5
+	baseProjects       = 5
+	baseTasks          = 15
+	baseWorkflows      = 4
 	baseForms          = 30
 	baseFormResponses  = 500
 	baseCalendarEvents = 50
@@ -125,6 +129,46 @@ type seedCalendarParticipant struct {
 	EventID uuid.UUID
 }
 
+type seedProject struct {
+	ID          uuid.UUID
+	WorkspaceID uuid.UUID
+	Name        string
+	Description string
+	Status      string
+	CreatedByID uuid.UUID
+}
+
+type seedTask struct {
+	ID          uuid.UUID
+	WorkspaceID uuid.UUID
+	ProjectID   *uuid.UUID
+	Title       string
+	Description string
+	Status      string
+	Priority    int16
+	DueDate     *time.Time
+	CreatedByID uuid.UUID
+}
+
+type seedTaskAssignee struct {
+	TaskID      uuid.UUID
+	UserID      uuid.UUID
+	WorkspaceID uuid.UUID
+}
+
+type seedWorkflow struct {
+	ID            uuid.UUID
+	WorkspaceID   uuid.UUID
+	Name          string
+	Description   string
+	Enabled       bool
+	TriggerType   string
+	TriggerConfig repository.WorkflowTriggerConfig
+	Conditions    repository.WorkflowConditionSet
+	Actions       repository.WorkflowActionList
+	CreatedByID   uuid.UUID
+}
+
 type seedInvite struct {
 	Target      string
 	ID          uuid.UUID
@@ -158,6 +202,11 @@ type dataset struct {
 	CalendarEvents       []seedCalendarEvent
 	CalendarParticipants []seedCalendarParticipant
 
+	Projects      []seedProject
+	Tasks         []seedTask
+	TaskAssignees []seedTaskAssignee
+	Workflows     []seedWorkflow
+
 	Invites []seedInvite
 }
 
@@ -165,6 +214,9 @@ type dataset struct {
 func buildDataset(scale int, seed int64, now time.Time, password, passwordHash string) *dataset {
 	faker := gofakeit.New(uint64(seed))
 	rnd := rand.New(rand.NewSource(seed))
+	// separate RNG so the newer entities never shift the existing dataset
+	faker2 := gofakeit.New(uint64(seed + 2))
+	rnd2 := rand.New(rand.NewSource(seed + 2))
 
 	ds := &dataset{
 		Scale:              scale,
@@ -363,6 +415,79 @@ func buildDataset(scale int, seed int64, now time.Time, password, passwordHash s
 		for _, userID := range participants {
 			ds.CalendarParticipants = append(ds.CalendarParticipants, seedCalendarParticipant{UserID: userID, EventID: event.ID})
 		}
+	}
+
+	// projects and tasks: one project per workspace, tasks spread like forms
+	projectStatuses := []string{"active", "paused", "completed"}
+	for i := 0; i < baseProjects*scale; i++ {
+		workspace := ds.Workspaces[i%totalWorkspaces]
+		members := ds.MembersByWorkspace[workspace.ID]
+		ds.Projects = append(ds.Projects, seedProject{
+			ID:          stableID("project", i),
+			WorkspaceID: workspace.ID,
+			Name:        fmt.Sprintf("E2E Project %04d", i+1),
+			Description: faker2.Sentence(),
+			Status:      projectStatuses[i%len(projectStatuses)],
+			CreatedByID: members[i%len(members)],
+		})
+	}
+
+	taskStatuses := []string{"todo", "in_progress", "done", "canceled"}
+	for i := 0; i < baseTasks*scale; i++ {
+		workspace := ds.Workspaces[i%totalWorkspaces]
+		members := ds.MembersByWorkspace[workspace.ID]
+		creator := members[rnd2.Intn(len(members))]
+		task := seedTask{
+			ID:          stableID("task", i),
+			WorkspaceID: workspace.ID,
+			Title:       fmt.Sprintf("E2E Task %04d", i+1),
+			Description: faker2.Sentence(),
+			Status:      taskStatuses[i%len(taskStatuses)],
+			Priority:    int16(i % 5),
+			CreatedByID: creator,
+		}
+		// project i belongs to the same workspace as task i
+		if i%2 == 0 {
+			projectID := ds.Projects[i%totalWorkspaces].ID
+			task.ProjectID = &projectID
+		}
+		if i%3 != 0 {
+			due := now.Add(time.Duration(i%21-10) * 24 * time.Hour).Truncate(time.Hour)
+			task.DueDate = &due
+		}
+		ds.Tasks = append(ds.Tasks, task)
+
+		assignees := []uuid.UUID{creator}
+		if candidate := members[rnd2.Intn(len(members))]; !containsUUID(assignees, candidate) {
+			assignees = append(assignees, candidate)
+		}
+		for _, userID := range assignees {
+			ds.TaskAssignees = append(ds.TaskAssignees, seedTaskAssignee{TaskID: task.ID, UserID: userID, WorkspaceID: workspace.ID})
+		}
+	}
+
+	// workflows attach to real forms. Workspace #1 stays disabled: E2E
+	// dispatches (task, calendar, invite) fire in it constantly, and an
+	// enabled workflow would run mid-suite.
+	formTemplateIndexes := []int{0, 2} // templates with a form_response trigger
+	for i := 0; i < baseWorkflows*scale; i++ {
+		workspace := ds.Workspaces[i%totalWorkspaces]
+		members := ds.MembersByWorkspace[workspace.ID]
+		// form i belongs to workspace i%totalWorkspaces as well
+		form := ds.Forms[i%len(ds.Forms)]
+		template := workflow.Templates[formTemplateIndexes[i%len(formTemplateIndexes)]]
+		ds.Workflows = append(ds.Workflows, seedWorkflow{
+			ID:            stableID("workflow", i),
+			WorkspaceID:   workspace.ID,
+			Name:          fmt.Sprintf("%s #%04d", template.Name, i+1),
+			Description:   template.Description,
+			Enabled:       i%totalWorkspaces != 0,
+			TriggerType:   workflow.TriggerFormResponse,
+			TriggerConfig: repository.WorkflowTriggerConfig{"form_id": form.ID.String(), "event": "created"},
+			Conditions:    repository.WorkflowConditionSet{Match: "all", Groups: []repository.WorkflowConditionGroup{}},
+			Actions:       template.Actions,
+			CreatedByID:   members[rnd2.Intn(len(members))],
+		})
 	}
 
 	// pending invites for the known workspace: one existing user, one stranger

@@ -23,7 +23,7 @@ import (
 //	  "invites": [{"target","id","workspaceId","email","token","acceptPath"}],
 //	  "passwordReset": {"userId","email","token","resetPath"},
 //	  "sampleFormId": "...", "sampleCalendarEventId": "...",
-//	  "counts": {"users","workspaces","forms","formResponses","calendarEvents","activityLogs"}
+//	  "counts": {"users","workspaces","projects","tasks","workflows","forms","formResponses","calendarEvents","activityLogs"}
 //	}
 type fixtures struct {
 	Version            int                    `json:"version"`
@@ -73,6 +73,9 @@ type fixturePasswordReset struct {
 type fixtureCounts struct {
 	Users          int `json:"users"`
 	Workspaces     int `json:"workspaces"`
+	Projects       int `json:"projects"`
+	Tasks          int `json:"tasks"`
+	Workflows      int `json:"workflows"`
 	Forms          int `json:"forms"`
 	FormResponses  int `json:"formResponses"`
 	CalendarEvents int `json:"calendarEvents"`
@@ -95,6 +98,9 @@ func buildFixtures(ds *dataset) (fixtures, error) {
 		Counts: fixtureCounts{
 			Users:          len(ds.Users),
 			Workspaces:     len(ds.Workspaces),
+			Projects:       len(ds.Projects),
+			Tasks:          len(ds.Tasks),
+			Workflows:      len(ds.Workflows),
 			Forms:          len(ds.Forms),
 			FormResponses:  baseFormResponses * ds.Scale,
 			CalendarEvents: len(ds.CalendarEvents),
