@@ -3,12 +3,14 @@ package agents
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"time"
 
 	agentdomain "bizMate/agents"
 	"bizMate/apis/permissions"
 	"bizMate/i18n"
 	"bizMate/repository"
+	"bizMate/services/notifications"
 	permissionservice "bizMate/services/permissions"
 	"bizMate/utils"
 
@@ -256,6 +258,8 @@ func decideApproval(ctx *fiber.Ctx) error {
 		go utils.LogInfo(repository.AgentEventActionRejected, utils.GetUserEmailFromCtx(ctx), workspaceId, repository.AgentObjectType, repository.LogData{
 			"agent_id": run.AgentID.String(), "owner_id": run.OwnerID.String(), "approval_id": approvalId.String(),
 		})
+		notifications.NotifyAgentUser(ctx.Context(), queries, workspaceId, approval.OwnerID, "Approval rejected",
+			action.ToolName+" was not approved.", fmt.Sprintf("/app/%s/approvals", workspaceId), approvalId)
 		return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(nil, i18n.ToLocalString(ctx, "Approval rejected")))
 	}
 
@@ -304,6 +308,8 @@ func decideApproval(ctx *fiber.Ctx) error {
 	go utils.LogInfo(repository.AgentEventActionApproved, utils.GetUserEmailFromCtx(ctx), workspaceId, repository.AgentObjectType, repository.LogData{
 		"agent_id": run.AgentID.String(), "owner_id": run.OwnerID.String(), "approval_id": approvalId.String(),
 	})
+	notifications.NotifyAgentUser(ctx.Context(), queries, workspaceId, approval.OwnerID, "Approval accepted",
+		action.ToolName+" was approved.", fmt.Sprintf("/app/%s/approvals", workspaceId), approvalId)
 
 	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(nil, i18n.ToLocalString(ctx, "Approval accepted")))
 }

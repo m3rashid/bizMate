@@ -12,7 +12,10 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const WorkflowCategory = "workflow"
+const (
+	WorkflowCategory = "workflow"
+	AgentCategory    = "agent"
+)
 
 // ResolveNotificationDelivery applies the user's stored preference for a
 // category; no preference means both channels are on.
@@ -85,4 +88,60 @@ func NotifyWorkflowAction(
 			continue
 		}
 	}
+}
+
+// NotifyAgentUser creates one inbox row for a user about an agent event,
+// honoring their notification preferences. Best-effort: a failure never fails
+// the agent run.
+func NotifyAgentUser(
+	ctx context.Context,
+	queries *repository.Queries,
+	workspaceID uuid.UUID,
+	userID uuid.UUID,
+	title string,
+	body string,
+	link string,
+	entityID uuid.UUID,
+) {
+	if userID == uuid.Nil {
+		return
+	}
+
+	member, err := queries.IsUserWorkspaceMember(ctx, repository.IsUserWorkspaceMemberParams{
+		UserID:      userID,
+		WorkspaceID: workspaceID,
+	})
+	if err != nil || !member {
+		return
+	}
+
+	stored, err := queries.GetNotificationPreferences(ctx, repository.GetNotificationPreferencesParams{
+		UserID:      userID,
+		WorkspaceID: workspaceID,
+	})
+	if err != nil {
+		return
+	}
+	inApp, email := ResolveNotificationDelivery(stored, AgentCategory)
+	if !inApp && !email {
+		return
+	}
+
+	id, err := utils.GenerateUuidV7()
+	if err != nil {
+		return
+	}
+
+	_, _ = queries.CreateNotification(ctx, repository.CreateNotificationParams{
+		ID:           id,
+		WorkspaceID:  workspaceID,
+		UserID:       userID,
+		Category:     AgentCategory,
+		Title:        title,
+		Body:         body,
+		Link:         link,
+		EntityID:     pgtype.UUID{Bytes: entityID, Valid: entityID != uuid.Nil},
+		InApp:        inApp,
+		PendingEmail: email,
+	})
 }

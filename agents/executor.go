@@ -4,12 +4,14 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log"
 	"strings"
 	"time"
 
 	agentruntime "bizMate/agents/runtime"
 	"bizMate/repository"
+	"bizMate/services/notifications"
 	permissionservice "bizMate/services/permissions"
 	"bizMate/utils"
 
@@ -365,6 +367,14 @@ func (i approvalInvoker) propose(ctx context.Context, tool Tool, input json.RawM
 		"objectType": string(tool.ObjectType),
 		"risk":       riskName(tool.Risk),
 	})
+
+	notifications.NotifyAgentUser(
+		ctx, i.queries, i.run.WorkspaceID, i.run.OwnerID,
+		"Approval needed",
+		fmt.Sprintf("%s wants to run %s", i.agent.Name, tool.Name),
+		fmt.Sprintf("/app/%s/approvals", i.run.WorkspaceID),
+		approvalID,
+	)
 
 	return ToolResult{}, ErrApprovalRequired
 }

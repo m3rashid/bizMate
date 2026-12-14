@@ -2,11 +2,13 @@ package agents
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 
 	"bizMate/apis/permissions"
 	"bizMate/i18n"
 	"bizMate/repository"
+	"bizMate/services/notifications"
 	permissionservice "bizMate/services/permissions"
 	"bizMate/utils"
 
@@ -230,6 +232,10 @@ func updateAgentStatus(ctx *fiber.Ctx) error {
 		"agent_id": agent.ID.String(),
 		"owner_id": agent.OwnerID.String(),
 	})
+	if req.Status != "active" {
+		notifications.NotifyAgentUser(ctx.Context(), queries, agent.WorkspaceID, agent.OwnerID, "Agent "+req.Status,
+			agent.Name+" is now "+req.Status+".", fmt.Sprintf("/app/%s/agents", agent.WorkspaceID), agent.ID)
+	}
 
 	return ctx.Status(fiber.StatusOK).JSON(
 		utils.SendResponse(updated, i18n.ToLocalString(ctx, "Agent updated successfully")),
