@@ -15,7 +15,6 @@ import (
 	"github.com/gofiber/contrib/fiberi18n/v2"
 	"github.com/gofiber/fiber/v2"
 	"github.com/gofiber/fiber/v2/middleware/cors"
-	"github.com/gofiber/fiber/v2/middleware/favicon"
 	"github.com/gofiber/fiber/v2/middleware/limiter"
 	"github.com/joho/godotenv"
 	"golang.org/x/text/language"
@@ -282,19 +281,12 @@ func frontendOriginFromURL(rawURL string) (string, error) {
 	return strings.ToLower(parsed.Scheme) + "://" + strings.ToLower(parsed.Host), nil
 }
 
-type PublicFolderConfig struct {
-	Path   string
-	Config fiber.Static
-}
-
 type Server struct {
-	ExecDir            string
-	AppConfig          fiber.Config
-	CorsConfig         cors.Config
-	FaviconConfig      favicon.Config
-	RateLimitConfig    limiter.Config
-	I18nConfig         fiberi18n.Config
-	PublicFolderConfig PublicFolderConfig
+	ExecDir         string
+	AppConfig       fiber.Config
+	CorsConfig      cors.Config
+	RateLimitConfig limiter.Config
+	I18nConfig      fiberi18n.Config
 }
 
 func NewServer() (Server, error) {
@@ -305,13 +297,11 @@ func NewServer() (Server, error) {
 	exeDir := filepath.Dir(exePath)
 
 	return Server{
-		ExecDir:            exeDir,
-		AppConfig:          getFiberConfig(),
-		CorsConfig:         getCorsConfig(),
-		FaviconConfig:      getFaviconConfig(exeDir),
-		RateLimitConfig:    getRateLimitConfig(),
-		I18nConfig:         getI18nConfig(exeDir),
-		PublicFolderConfig: getPublicConfig(exeDir),
+		ExecDir:         exeDir,
+		AppConfig:       getFiberConfig(),
+		CorsConfig:      getCorsConfig(),
+		RateLimitConfig: getRateLimitConfig(),
+		I18nConfig:      getI18nConfig(exeDir),
 	}, nil
 }
 
@@ -360,13 +350,6 @@ func getCorsConfig() cors.Config {
 	}
 }
 
-func getFaviconConfig(exeDir string) favicon.Config {
-	return favicon.Config{
-		URL:  "/favicon.ico",
-		File: Ternary(*Env.IsProduction, filepath.Join(exeDir, "public/icons/favicon.ico"), "./public/icons/favicon.ico"),
-	}
-}
-
 func getRateLimitConfig() limiter.Config {
 	max, err := strconv.Atoi(getEnv("RATE_LIMIT_MAX", "100"))
 	if err != nil || max <= 0 {
@@ -394,12 +377,5 @@ func getI18nConfig(exeDir string) fiberi18n.Config {
 		LangHandler: func(ctx *fiber.Ctx, _ string) string {
 			return i18n.LangFromCtx(ctx)
 		},
-	}
-}
-
-func getPublicConfig(exeDir string) PublicFolderConfig {
-	return PublicFolderConfig{
-		Path:   Ternary(*Env.IsProduction, filepath.Join(exeDir, "public"), "./public"),
-		Config: fiber.Static{MaxAge: 3600, CacheDuration: 10 * time.Second},
 	}
 }
