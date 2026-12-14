@@ -51,6 +51,20 @@ select * from agent_connections
 where workspace_id = $1
 order by created_at desc;
 
+-- name: ListAgentConnectionsForUserWithClient :many
+select ac.*, oc.name as client_name
+from agent_connections ac
+join oauth_clients oc on oc.id = ac.client_id
+where ac.user_id = $1 and ac.workspace_id = $2
+order by ac.created_at desc;
+
+-- name: ListAgentConnectionsForWorkspaceWithClient :many
+select ac.*, oc.name as client_name
+from agent_connections ac
+join oauth_clients oc on oc.id = ac.client_id
+where ac.workspace_id = $1
+order by ac.created_at desc;
+
 -- name: UpdateConnectionScopes :one
 update agent_connections set scopes = $2 where id = $1 returning *;
 

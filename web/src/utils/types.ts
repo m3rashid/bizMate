@@ -603,3 +603,17 @@ export type AgentUsage = {
 	my_allowance: AgentAccountUsage;
 	users?: AgentUsageUser[];
 };
+
+export type AgentConnection = {
+	id: string;
+	agent_id: string;
+	client_id: string;
+	client_name: string;
+	user_id: string;
+	status: 'active' | 'revoked' | 'suspended';
+	scopes: string[];
+	tool_call_count: number;
+	created_at: string | null;
+	last_used_at: string | null;
+	revoked_at: string | null;
+};

@@ -2,7 +2,7 @@
 
 import { apiClient } from '@/api/config';
 import { queryKeys } from '@/api/queryKeys';
-import { Agent, AgentRun, AgentUsage, ApiResponse, ApprovalCard, ApprovalDetail } from '@/utils/types';
+import { Agent, AgentConnection, AgentRun, AgentUsage, ApiResponse, ApprovalCard, ApprovalDetail } from '@/utils/types';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 export function useGetAgentsQuery(workspaceId: string, enabled = true) {
@@ -72,6 +72,22 @@ export function useGetAgentUsageQuery(workspaceId: string, enabled = true) {
 		queryFn: () => apiClient<ApiResponse<AgentUsage>>(`/${workspaceId}/agents/usage`),
 		enabled,
 		refetchInterval: 30000,
+	});
+}
+
+export function useGetConnectionsQuery(workspaceId: string) {
+	return useQuery({
+		queryKey: [queryKeys.agentConnections, workspaceId],
+		queryFn: () => apiClient<ApiResponse<AgentConnection[]>>(`/${workspaceId}/agents/connections/all`),
+	});
+}
+
+export function useRevokeConnectionMutation(workspaceId: string) {
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: (connectionId: string) =>
+			apiClient<ApiResponse<AgentConnection>>(`/${workspaceId}/agents/connections/one/${connectionId}/revoke`, { method: 'POST' }),
+		onSuccess: () => queryClient.invalidateQueries({ queryKey: [queryKeys.agentConnections, workspaceId] }),
 	});
 }
 

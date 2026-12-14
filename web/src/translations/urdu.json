@@ -1305,5 +1305,22 @@
 	"Budget exhausted": "بجٹ ختم",
 	"No budget set": "کوئی بجٹ مقرر نہیں",
 	"Ask your admin for more budget": "مزید بجٹ کے لیے اپنے ایڈمن سے کہیں",
-	"The workspace pays for agent runs; each member has an allowance inside the pool.": "ورک اسپیس ایجنٹ رنز کی ادائیگی کرتا ہے؛ ہر رکن کا پول کے اندر ایک کوٹہ ہے۔"
+	"The workspace pays for agent runs; each member has an allowance inside the pool.": "ورک اسپیس ایجنٹ رنز کی ادائیگی کرتا ہے؛ ہر رکن کا پول کے اندر ایک کوٹہ ہے۔",
+	"Connect": "جوڑیں",
+	"wants to connect to your workspace": "آپ کے ورک اسپیس سے جڑنا چاہتا ہے",
+	"Choose a workspace": "ورک اسپیس منتخب کریں",
+	"This agent will be able to": "یہ ایجنٹ یہ کر سکے گا",
+	"Read workspace data": "ورک اسپیس ڈیٹا پڑھیں",
+	"Draft changes": "تبدیلیوں کا مسودہ بنائیں",
+	"Make changes with your approval": "آپ کی منظوری سے تبدیلیاں کریں",
+	"Stay connected when you are away": "آپ کے دور ہونے پر بھی جڑا رہے",
+	"Deny": "مسترد کریں",
+	"Approve connection": "کنکشن منظور کریں",
+	"Connections": "کنکشنز",
+	"External agents you connect will appear here.": "آپ کے جوڑے گئے بیرونی ایجنٹ یہاں نظر آئیں گے۔",
+	"No connections yet": "ابھی کوئی کنکشن نہیں",
+	"Never used": "کبھی استعمال نہیں ہوا",
+	"Revoked": "منسوخ شدہ",
+	"Connection revoked": "کنکشن منسوخ ہو گیا",
+	"Manage connections": "کنکشنز کا انتظام کریں"
 }

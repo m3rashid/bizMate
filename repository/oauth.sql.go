@@ -431,6 +431,67 @@ func (q *Queries) ListAgentConnectionsForUser(ctx context.Context, arg ListAgent
 	return items, nil
 }
 
+const listAgentConnectionsForUserWithClient = `-- name: ListAgentConnectionsForUserWithClient :many
+select ac.id, ac.agent_id, ac.client_id, ac.user_id, ac.workspace_id, ac.scopes, ac.status, ac.tool_call_count, ac.created_at, ac.last_used_at, ac.revoked_at, oc.name as client_name
+from agent_connections ac
+join oauth_clients oc on oc.id = ac.client_id
+where ac.user_id = $1 and ac.workspace_id = $2
+order by ac.created_at desc
+`
+
+type ListAgentConnectionsForUserWithClientParams struct {
+	UserID      uuid.UUID `json:"user_id"`
+	WorkspaceID uuid.UUID `json:"workspace_id"`
+}
+
+type ListAgentConnectionsForUserWithClientRow struct {
+	ID            uuid.UUID          `json:"id"`
+	AgentID       uuid.UUID          `json:"agent_id"`
+	ClientID      uuid.UUID          `json:"client_id"`
+	UserID        uuid.UUID          `json:"user_id"`
+	WorkspaceID   uuid.UUID          `json:"workspace_id"`
+	Scopes        []byte             `json:"scopes"`
+	Status        string             `json:"status"`
+	ToolCallCount int64              `json:"tool_call_count"`
+	CreatedAt     pgtype.Timestamptz `json:"created_at"`
+	LastUsedAt    pgtype.Timestamptz `json:"last_used_at"`
+	RevokedAt     pgtype.Timestamptz `json:"revoked_at"`
+	ClientName    string             `json:"client_name"`
+}
+
+func (q *Queries) ListAgentConnectionsForUserWithClient(ctx context.Context, arg ListAgentConnectionsForUserWithClientParams) ([]ListAgentConnectionsForUserWithClientRow, error) {
+	rows, err := q.db.Query(ctx, listAgentConnectionsForUserWithClient, arg.UserID, arg.WorkspaceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListAgentConnectionsForUserWithClientRow
+	for rows.Next() {
+		var i ListAgentConnectionsForUserWithClientRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.AgentID,
+			&i.ClientID,
+			&i.UserID,
+			&i.WorkspaceID,
+			&i.Scopes,
+			&i.Status,
+			&i.ToolCallCount,
+			&i.CreatedAt,
+			&i.LastUsedAt,
+			&i.RevokedAt,
+			&i.ClientName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listAgentConnectionsForWorkspace = `-- name: ListAgentConnectionsForWorkspace :many
 select id, agent_id, client_id, user_id, workspace_id, scopes, status, tool_call_count, created_at, last_used_at, revoked_at from agent_connections
 where workspace_id = $1
@@ -458,6 +519,62 @@ func (q *Queries) ListAgentConnectionsForWorkspace(ctx context.Context, workspac
 			&i.CreatedAt,
 			&i.LastUsedAt,
 			&i.RevokedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listAgentConnectionsForWorkspaceWithClient = `-- name: ListAgentConnectionsForWorkspaceWithClient :many
+select ac.id, ac.agent_id, ac.client_id, ac.user_id, ac.workspace_id, ac.scopes, ac.status, ac.tool_call_count, ac.created_at, ac.last_used_at, ac.revoked_at, oc.name as client_name
+from agent_connections ac
+join oauth_clients oc on oc.id = ac.client_id
+where ac.workspace_id = $1
+order by ac.created_at desc
+`
+
+type ListAgentConnectionsForWorkspaceWithClientRow struct {
+	ID            uuid.UUID          `json:"id"`
+	AgentID       uuid.UUID          `json:"agent_id"`
+	ClientID      uuid.UUID          `json:"client_id"`
+	UserID        uuid.UUID          `json:"user_id"`
+	WorkspaceID   uuid.UUID          `json:"workspace_id"`
+	Scopes        []byte             `json:"scopes"`
+	Status        string             `json:"status"`
+	ToolCallCount int64              `json:"tool_call_count"`
+	CreatedAt     pgtype.Timestamptz `json:"created_at"`
+	LastUsedAt    pgtype.Timestamptz `json:"last_used_at"`
+	RevokedAt     pgtype.Timestamptz `json:"revoked_at"`
+	ClientName    string             `json:"client_name"`
+}
+
+func (q *Queries) ListAgentConnectionsForWorkspaceWithClient(ctx context.Context, workspaceID uuid.UUID) ([]ListAgentConnectionsForWorkspaceWithClientRow, error) {
+	rows, err := q.db.Query(ctx, listAgentConnectionsForWorkspaceWithClient, workspaceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListAgentConnectionsForWorkspaceWithClientRow
+	for rows.Next() {
+		var i ListAgentConnectionsForWorkspaceWithClientRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.AgentID,
+			&i.ClientID,
+			&i.UserID,
+			&i.WorkspaceID,
+			&i.Scopes,
+			&i.Status,
+			&i.ToolCallCount,
+			&i.CreatedAt,
+			&i.LastUsedAt,
+			&i.RevokedAt,
+			&i.ClientName,
 		); err != nil {
 			return nil, err
 		}

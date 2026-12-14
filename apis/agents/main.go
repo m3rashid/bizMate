@@ -124,6 +124,20 @@ func Setup(initialRoute string, app *fiber.App) {
 	)
 
 	app.Get(
+		initialRoute+"/connections/all",
+		utils.CheckAuthMiddlewareWithWorkspace,
+		permissions.CheckPermissionMiddleware(repository.AgentObjectType, repository.PermissionLevelRead),
+		listConnections,
+	)
+
+	app.Post(
+		initialRoute+"/connections/one/:connectionId/revoke",
+		utils.CheckAuthMiddlewareWithWorkspace,
+		permissions.CheckPermissionMiddleware(repository.AgentObjectType, repository.PermissionLevelRead),
+		revokeConnection,
+	)
+
+	app.Get(
 		initialRoute+"/usage",
 		utils.CheckAuthMiddlewareWithWorkspace,
 		permissions.CheckPermissionMiddleware(repository.AgentObjectType, repository.PermissionLevelRead),

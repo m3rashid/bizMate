@@ -39,4 +39,5 @@ export const queryKeys = {
 	agentApprovals: 'agentApprovals',
 	agentApproval: 'agentApproval',
 	agentUsage: 'agentUsage',
+	agentConnections: 'agentConnections',
 } as const;

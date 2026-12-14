@@ -3,6 +3,7 @@
 import { useGetAgentUsageQuery } from '@/api/agents/client';
 import { AgentAccountUsage } from '@/utils/types';
 import { cn } from '@/utils/helpers';
+import { Link } from 'next-view-transitions';
 import { useTranslation } from 'react-i18next';
 
 function percentOf(account: AgentAccountUsage) {
@@ -17,7 +18,10 @@ function AccountCard(props: { title: string; account: AgentAccountUsage }) {
 		<div className='rounded-lg border border-gray-200 p-4'>
 			<p className='text-sm font-medium text-gray-900'>{props.title}</p>
 			<div className='mt-3 h-2 w-full overflow-hidden rounded-full bg-gray-200' aria-hidden>
-				<div className={cn('h-full', percent >= 100 ? 'bg-red-500' : percent >= 80 ? 'bg-amber-500' : 'bg-gray-600')} style={{ width: `${percent}%` }} />
+				<div
+					className={cn('h-full', percent >= 100 ? 'bg-red-500' : percent >= 80 ? 'bg-amber-500' : 'bg-gray-600')}
+					style={{ width: `${percent}%` }}
+				/>
 			</div>
 			<dl className='mt-3 grid grid-cols-2 gap-2 text-xs sm:grid-cols-4'>
 				{[
@@ -48,11 +52,12 @@ export function UsageView(props: { workspaceId: string }) {
 		<div className='flex flex-col gap-4'>
 			<div>
 				<h1 className='text-2xl leading-6 font-semibold text-gray-900'>{t('Usage')}</h1>
-				<p className='mt-2 text-sm text-gray-700'>
-					{t('The workspace pays for agent runs; each member has an allowance inside the pool.')}
-				</p>
+				<p className='mt-2 text-sm text-gray-700'>{t('The workspace pays for agent runs; each member has an allowance inside the pool.')}</p>
 				<p className='mt-1 text-xs text-gray-500'>
-					{t('This month')}: {usage.period_start}
+					{t('This month')}: {usage.period_start} ·{' '}
+					<Link href={`/app/${props.workspaceId}/connections`} className='underline'>
+						{t('Manage connections')}
+					</Link>
 				</p>
 			</div>
 
