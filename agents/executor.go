@@ -363,12 +363,16 @@ func ProposeAction(ctx context.Context, queries *repository.Queries, run reposit
 		return uuid.Nil, err
 	}
 
+	operation := "create"
+	if tool.Undo == UndoRestore {
+		operation = "update"
+	}
 	action, err := txQueries.CreateAgentAction(ctx, repository.CreateAgentActionParams{
 		ID:            actionID,
 		RunID:         run.ID,
 		ObjectType:    string(tool.ObjectType),
 		ObjectID:      objectID,
-		Operation:     "create",
+		Operation:     operation,
 		Input:         input,
 		Diff:          diff,
 		Risk:          riskName(tool.Risk),
