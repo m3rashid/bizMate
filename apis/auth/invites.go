@@ -4,6 +4,8 @@ import (
 	"bizMate/i18n"
 	"bizMate/mailer"
 	"bizMate/repository"
+	"bizMate/services/invites"
+	"bizMate/services/roles"
 	"bizMate/utils"
 	"bizMate/workflow"
 	"context"
@@ -270,59 +272,16 @@ func sendWorkspaceInvite(ctx *fiber.Ctx) error {
 	}
 	reqBody.Email = normalizeEmail(reqBody.Email)
 
-	uuidv7, err := utils.GenerateUuidV7()
-	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
-	}
-
-	inviteToken, err := generateWorkspaceInviteToken(uuidv7, workspaceId, reqBody.Email)
-	if err != nil {
-		go utils.LogError(
-			send_workspace_invite,
-			userEmail,
-			workspaceId,
-			repository.WorkspaceInviteObjectType,
-			repository.LogData{"error": err.Error(), "email": reqBody.Email},
-		)
-		return fiber.NewError(fiber.StatusInternalServerError)
-	}
-
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
-
 	queries := repository.New(pgConn)
-	// acceptance hands out the Member role, so the inviter must be able to
-	// grant it: invite-create alone must not confer powers they lack
-	if _, err := ensureMemberRole(ctx.Context(), queries, workspaceId, userId); err != nil {
-		go utils.LogError(
-			send_workspace_invite,
-			userEmail,
-			workspaceId,
-			repository.WorkspaceInviteObjectType,
-			repository.LogData{"error": err.Error()},
-		)
-		if errors.Is(err, errInviteRoleNotGrantable) {
+
+	if _, err := invites.Create(ctx.Context(), queries, workspaceId, userId, reqBody.Email); err != nil {
+		if errors.Is(err, roles.ErrInviteRoleNotGrantable) {
 			return fiber.NewError(fiber.StatusForbidden, i18n.ToLocalString(ctx, "You can only grant permissions you hold yourself"))
 		}
-		return fiber.NewError(fiber.StatusInternalServerError)
-	}
-
-	if err := queries.CreateWorkspaceInvite(ctx.Context(), repository.CreateWorkspaceInviteParams{
-		ID:          uuidv7,
-		WorkspaceID: workspaceId,
-		Email:       reqBody.Email,
-		CreatedByID: userId,
-	}); err != nil {
-		fmt.Println("error creating invite", err)
-		go utils.LogError(
-			send_workspace_invite,
-			userEmail,
-			uuid.Nil,
-			repository.WorkspaceInviteObjectType,
-			repository.LogData{"error": err.Error(), "email": reqBody.Email},
-		)
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
@@ -333,32 +292,6 @@ func sendWorkspaceInvite(ctx *fiber.Ctx) error {
 		repository.WorkspaceInviteObjectType,
 		repository.LogData{"email": reqBody.Email},
 	)
-	go func() {
-		// invitation emails are best-effort: a missing mailer config must not break the invite
-		inviter, err := queries.GetUserById(context.Background(), userId)
-		if err != nil {
-			utils.LogError(send_workspace_invite, userEmail, workspaceId, repository.WorkspaceInviteObjectType, repository.LogData{"error": err.Error()})
-			return
-		}
-		workspace, err := queries.GetWorkspaceById(context.Background(), workspaceId)
-		if err != nil {
-			utils.LogError(send_workspace_invite, userEmail, workspaceId, repository.WorkspaceInviteObjectType, repository.LogData{"error": err.Error()})
-			return
-		}
-		inviteeLang := i18n.English
-		if invitee, err := queries.GetUserByEmail(context.Background(), reqBody.Email); err == nil {
-			inviteeLang = invitee.Locale
-		}
-		if err := mailer.Enqueue(context.Background(), queries, mailer.EmailWorkspaceInvitationRequestToUser(
-			inviteeLang,
-			reqBody.Email,
-			inviter.Name,
-			workspace.Name,
-			workspaceInviteLink(inviteToken),
-		)); err != nil {
-			utils.LogError(send_workspace_invite, userEmail, workspaceId, repository.WorkspaceInviteObjectType, repository.LogData{"error": err.Error(), "email": reqBody.Email})
-		}
-	}()
 	return ctx.Status(fiber.StatusOK).JSON(
 		utils.SendResponse(nil, i18n.ToLocalString(ctx, "Invite sent successfully")),
 	)

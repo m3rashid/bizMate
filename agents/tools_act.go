@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"bizMate/repository"
+	"bizMate/services/invites"
 	"bizMate/services/tasks"
 	"bizMate/utils"
 
@@ -223,12 +224,35 @@ func taskIDFromInput(input json.RawMessage) (uuid.UUID, error) {
 	return id, nil
 }
 
+type inviteMemberInput struct {
+	Email string `json:"email"`
+}
+
+func inviteMemberTool() Tool {
+	return NewQueriesTool("members.invite", func(ctx context.Context, env ToolEnv, in inviteMemberInput) (map[string]string, error) {
+		id, err := invites.Create(ctx, env.Queries, env.Actor.WorkspaceID, env.Actor.UserID, in.Email)
+		if err != nil {
+			return nil, err
+		}
+		return map[string]string{"id": id.String()}, nil
+	}, ToolOptions[inviteMemberInput, map[string]string]{
+		Description: "Invite a person to this workspace by email. Requires approval.",
+		Schema:      json.RawMessage(`{"type":"object","required":["email"],"properties":{"email":{"type":"string"}}}`),
+		ObjectType:  repository.WorkspaceInviteObjectType,
+		Level:       repository.PermissionLevelCreate,
+		Risk:        RiskHighWrite,
+		MCPTier:     MCPTierAct,
+		Summary:     func(out map[string]string) string { return "Invited member " + out["id"] },
+	})
+}
+
 func CreateTools() []Tool {
 	return []Tool{
 		createEventTool(),
 		sendNotificationTool(),
 		publishWorkflowTool(),
 		publishFormTool(),
+		inviteMemberTool(),
 		NewTool("tasks.create", tasks.Create, ToolOptions[tasks.CreateInput, repository.Task]{
 			Description: "Create a task in the workspace. The change is proposed and needs approval unless the agent may act within scope.",
 			Schema:      json.RawMessage(`{"type":"object","required":["title"],"properties":{"title":{"type":"string"},"description":{"type":"string"},"status":{"type":"string","enum":["todo","in_progress","done","canceled"]},"priority":{"type":"integer","minimum":0,"maximum":4},"due_date":{"type":"string","description":"RFC3339 timestamp"},"project_id":{"type":"string"},"parent_id":{"type":"string"},"assignees":{"type":"array","items":{"type":"string"}},"label_ids":{"type":"array","items":{"type":"string"}}}}`),
