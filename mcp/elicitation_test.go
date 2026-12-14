@@ -5,7 +5,40 @@ import (
 	"errors"
 	"testing"
 	"time"
+
+	"bizMate/repository"
 )
+
+type fakeStore struct {
+	answers map[string][]byte
+}
+
+func (f *fakeStore) SaveElicitationAnswer(_ context.Context, arg repository.SaveElicitationAnswerParams) error {
+	f.answers[arg.ID] = arg.Answer
+	return nil
+}
+
+func (f *fakeStore) GetElicitationAnswer(_ context.Context, id string) ([]byte, error) {
+	raw, ok := f.answers[id]
+	if !ok {
+		return nil, errors.New("no answer")
+	}
+	return raw, nil
+}
+
+func TestElicitationBrokerSharesAnswersAcrossInstances(t *testing.T) {
+	store := &fakeStore{answers: map[string][]byte{}}
+	waiting := NewElicitationBroker()
+	other := NewElicitationBroker()
+
+	response, err := waiting.Ask(context.Background(), store, func(request ElicitationRequest) error {
+		go other.Resolve(context.Background(), store, request.ID, ElicitationResponse{Action: "accept"})
+		return nil
+	}, ElicitationRequest{ID: "cross-instance"}, 2*time.Second)
+	if err != nil || response.Action != "accept" {
+		t.Fatalf("ask = %+v, %v", response, err)
+	}
+}
 
 func TestElicitationBrokerRoundTrip(t *testing.T) {
 	broker := NewElicitationBroker()
