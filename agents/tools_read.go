@@ -53,7 +53,9 @@ func ReadTools() []Tool {
 		getTaskTool(),
 		listTasksTool(),
 		listProjectsTool(),
+		getProjectTool(),
 		listWorkflowsTool(),
+		getWorkflowTool(),
 		listWorkspaceMembersTool(),
 	}
 }
@@ -116,6 +118,35 @@ func listTasksTool() Tool {
 	}
 }
 
+func getProjectTool() Tool {
+	return Tool{
+		Name:        "projects.get",
+		Description: "Read one project by id.",
+		InputSchema: json.RawMessage(`{"type":"object","required":["id"],"properties":{"id":{"type":"string"}}}`),
+		ObjectType:  repository.ProjectObjectType,
+		Level:       repository.PermissionLevelRead,
+		Risk:        RiskRead,
+		MCPTier:     MCPTierRead,
+		Handler: func(ctx context.Context, env ToolEnv, input json.RawMessage) (ToolResult, error) {
+			var in struct {
+				ID string `json:"id"`
+			}
+			if err := decodeInput(input, &in); err != nil {
+				return ToolResult{}, err
+			}
+			id, err := uuid.Parse(in.ID)
+			if err != nil {
+				return ToolResult{}, ErrInvalidInput
+			}
+			project, err := env.Queries.GetProjectById(ctx, repository.GetProjectByIdParams{ID: id, WorkspaceID: env.Actor.WorkspaceID})
+			if err != nil {
+				return ToolResult{}, err
+			}
+			return ToolResult{Content: "Project: " + project.Name, Data: project}, nil
+		},
+	}
+}
+
 type listProjectsInput struct {
 	Status string `json:"status"`
 	Search string `json:"search"`
@@ -148,6 +179,35 @@ func listProjectsTool() Tool {
 				return ToolResult{}, err
 			}
 			return ToolResult{Content: fmt.Sprintf("Found %d projects.", len(projects)), Data: projects}, nil
+		},
+	}
+}
+
+func getWorkflowTool() Tool {
+	return Tool{
+		Name:        "workflows.get",
+		Description: "Read one workflow (automation) by id, including its trigger and actions.",
+		InputSchema: json.RawMessage(`{"type":"object","required":["id"],"properties":{"id":{"type":"string"}}}`),
+		ObjectType:  repository.WorkflowObjectType,
+		Level:       repository.PermissionLevelRead,
+		Risk:        RiskRead,
+		MCPTier:     MCPTierRead,
+		Handler: func(ctx context.Context, env ToolEnv, input json.RawMessage) (ToolResult, error) {
+			var in struct {
+				ID string `json:"id"`
+			}
+			if err := decodeInput(input, &in); err != nil {
+				return ToolResult{}, err
+			}
+			id, err := uuid.Parse(in.ID)
+			if err != nil {
+				return ToolResult{}, ErrInvalidInput
+			}
+			workflowRow, err := env.Queries.GetWorkflowById(ctx, repository.GetWorkflowByIdParams{ID: id, WorkspaceID: env.Actor.WorkspaceID})
+			if err != nil {
+				return ToolResult{}, err
+			}
+			return ToolResult{Content: "Workflow: " + workflowRow.Name, Data: workflowRow}, nil
 		},
 	}
 }
