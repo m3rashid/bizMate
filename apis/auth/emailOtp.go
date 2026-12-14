@@ -1,13 +1,13 @@
 package auth
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
 	"fmt"
 	"math/big"
 	"strings"
-	"sync"
 	"time"
 
 	"bizMate/i18n"
@@ -25,32 +25,12 @@ const (
 	emailOtpCooldown = 60 * time.Second
 )
 
-// shortcut: in-memory per-instance cooldown, resets on restart; move to redis when the app scales past one instance
-var emailOtpRequests = struct {
-	sync.Mutex
-	m map[uuid.UUID]time.Time
-}{m: map[uuid.UUID]time.Time{}}
+// shortcut: without REDIS_URL the cooldown is per-instance and resets on
+// restart; with Redis it is shared across instances.
+var emailOtpRequests = utils.NewCooldown(10_000)
 
-func emailOtpCooldownActive(userID uuid.UUID) bool {
-	emailOtpRequests.Lock()
-	defer emailOtpRequests.Unlock()
-
-	if len(emailOtpRequests.m) > 10_000 {
-		cutoff := time.Now().Add(-emailOtpCooldown)
-		for id, at := range emailOtpRequests.m {
-			if at.Before(cutoff) {
-				delete(emailOtpRequests.m, id)
-			}
-		}
-	}
-	last, ok := emailOtpRequests.m[userID]
-	return ok && time.Since(last) < emailOtpCooldown
-}
-
-func markEmailOtpRequest(userID uuid.UUID) {
-	emailOtpRequests.Lock()
-	defer emailOtpRequests.Unlock()
-	emailOtpRequests.m[userID] = time.Now()
+func claimEmailOtpRequest(userID uuid.UUID) bool {
+	return emailOtpRequests.Allow("cooldown:email-otp:"+userID.String(), emailOtpCooldown)
 }
 
 func hashEmailOtp(code string) string {
@@ -97,7 +77,7 @@ func requestEmailOtp(ctx *fiber.Ctx) error {
 	if utils.Env.MailerEmail == "" {
 		return fiber.NewError(fiber.StatusServiceUnavailable, i18n.ToLocalString(ctx, "Email is not configured on this server"))
 	}
-	if emailOtpCooldownActive(user.ID) {
+	if !claimEmailOtpRequest(user.ID) {
 		return fiber.NewError(fiber.StatusTooManyRequests, i18n.ToLocalString(ctx, "Wait a minute before requesting another code"))
 	}
 
@@ -120,10 +100,9 @@ func requestEmailOtp(ctx *fiber.Ctx) error {
 	}); err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
-	markEmailOtpRequest(user.ID)
 
 	go func() {
-		if err := mailer.EmailLoginCodeToUser(user.Locale, user.Email, user.Name, code).Send(); err != nil {
+		if err := mailer.Enqueue(context.Background(), queries, mailer.EmailLoginCodeToUser(user.Locale, user.Email, user.Name, code)); err != nil {
 			utils.LogError(two_factor_login, user.Email, uuid.Nil, repository.UserObjectType, repository.LogData{"error": err.Error()})
 		}
 	}()

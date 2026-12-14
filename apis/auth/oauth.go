@@ -1,18 +1,168 @@
 package auth
 
 import (
+	"context"
+	"crypto/hmac"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
+	"time"
+
 	"bizMate/i18n"
 	"bizMate/repository"
 	"bizMate/utils"
-	"net/url"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
-	"github.com/shareed2k/goth_fiber"
+	"golang.org/x/oauth2"
 )
 
+const (
+	oauthStateCookie = "oauth_state"
+	oauthStateTTL    = 10 * time.Minute
+)
+
+// oauthHTTPClient bounds the token and userinfo calls so a hung provider
+// cannot hold a request forever.
+var oauthHTTPClient = &http.Client{Timeout: 10 * time.Second}
+
+type oauthProvider struct {
+	config      *oauth2.Config
+	userInfoURL string
+}
+
+type oauthUser struct {
+	Email        string `json:"email"`
+	Name         string `json:"name"`
+	Picture      string `json:"picture"`
+	RefreshToken string `json:"-"`
+}
+
+var oauthProviders = map[string]oauthProvider{}
+
+// initOAuthProviders registers the providers reachable at /api/auth/:provider.
+// Google in real deployments; a generic OIDC issuer (the e2e mock) when
+// OAUTH_ISSUER_URL is set. URLs are derived from the issuer so startup makes no
+// discovery request and the provider works before the mock is fully up.
+func initOAuthProviders() {
+	if utils.Env.OAuthIssuerUrl != "" {
+		issuer := strings.TrimRight(utils.Env.OAuthIssuerUrl, "/")
+		oauthProviders["openid-connect"] = oauthProvider{
+			config: &oauth2.Config{
+				ClientID:     utils.Env.GoogleOauthClientId,
+				ClientSecret: utils.Env.GoogleOauthClientSecret,
+				RedirectURL:  utils.Env.GoogleOauthCallbackUrl,
+				Endpoint:     oauth2.Endpoint{AuthURL: issuer + "/authorize", TokenURL: issuer + "/token"},
+				Scopes:       []string{"openid", "email", "profile"},
+			},
+			userInfoURL: issuer + "/userinfo",
+		}
+		return
+	}
+
+	oauthProviders["google"] = oauthProvider{
+		config: &oauth2.Config{
+			ClientID:     utils.Env.GoogleOauthClientId,
+			ClientSecret: utils.Env.GoogleOauthClientSecret,
+			RedirectURL:  utils.Env.GoogleOauthCallbackUrl,
+			Endpoint: oauth2.Endpoint{
+				AuthURL:  "https://accounts.google.com/o/oauth2/v2/auth",
+				TokenURL: "https://oauth2.googleapis.com/token",
+			},
+			Scopes: []string{"openid", "email", "profile"},
+		},
+		userInfoURL: "https://openidconnect.googleapis.com/v1/userinfo",
+	}
+}
+
+func oauthProviderByName(name string) (oauthProvider, bool) {
+	provider, ok := oauthProviders[name]
+	return provider, ok
+}
+
+// signOAuthState binds the state cookie to the server secret, so a cookie
+// planted by a sibling origin cannot drive a login-CSRF flow.
+func signOAuthState(payload string) string {
+	mac := hmac.New(sha256.New, []byte(utils.Env.SessionSecret))
+	mac.Write([]byte("oauth-state:" + payload))
+	return hex.EncodeToString(mac.Sum(nil))
+}
+
+func newOAuthState() (string, error) {
+	buf := make([]byte, 32)
+	if _, err := rand.Read(buf); err != nil {
+		return "", err
+	}
+	payload := hex.EncodeToString(buf) + "." + strconv.FormatInt(time.Now().Add(oauthStateTTL).Unix(), 10)
+	return payload + "." + signOAuthState(payload), nil
+}
+
+// validOAuthState verifies the cookie signature and expiry and returns the
+// nonce the provider must echo back, or "" when the cookie is unusable.
+func validOAuthState(cookieValue string) string {
+	parts := strings.Split(cookieValue, ".")
+	if len(parts) != 3 {
+		return ""
+	}
+	payload := parts[0] + "." + parts[1]
+	if !hmac.Equal([]byte(signOAuthState(payload)), []byte(parts[2])) {
+		return ""
+	}
+	expiresAt, err := strconv.ParseInt(parts[1], 10, 64)
+	if err != nil || time.Now().Unix() > expiresAt {
+		return ""
+	}
+	return parts[0]
+}
+
 func beginAuth(ctx *fiber.Ctx) error {
-	return goth_fiber.BeginAuthHandler(ctx)
+	provider, ok := oauthProviderByName(ctx.Params("provider"))
+	if !ok {
+		return fiber.NewError(fiber.StatusNotFound)
+	}
+
+	state, err := newOAuthState()
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	setAuthCookie(ctx, oauthStateCookie, state, int(oauthStateTTL.Seconds()))
+
+	return ctx.Redirect(provider.config.AuthCodeURL(state, oauth2.AccessTypeOnline), fiber.StatusFound)
+}
+
+// fetchOAuthUser exchanges the code for a token and reads the userinfo claims.
+func fetchOAuthUser(ctx context.Context, provider oauthProvider, code string) (oauthUser, error) {
+	token, err := provider.config.Exchange(ctx, code)
+	if err != nil {
+		return oauthUser{}, err
+	}
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, provider.userInfoURL, nil)
+	if err != nil {
+		return oauthUser{}, err
+	}
+	req.Header.Set("Authorization", "Bearer "+token.AccessToken)
+
+	res, err := oauthHTTPClient.Do(req)
+	if err != nil {
+		return oauthUser{}, err
+	}
+	defer res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		return oauthUser{}, fiber.NewError(fiber.StatusUnauthorized)
+	}
+
+	user := oauthUser{}
+	if err := json.NewDecoder(res.Body).Decode(&user); err != nil {
+		return oauthUser{}, err
+	}
+	user.RefreshToken = token.RefreshToken
+	return user, nil
 }
 
 func getRedirectUrl(success bool, other ...string) string {
@@ -24,16 +174,27 @@ func getRedirectUrl(success bool, other ...string) string {
 }
 
 func authCallback(ctx *fiber.Ctx) error {
+	provider, ok := oauthProviderByName(ctx.Params("provider"))
+	if !ok {
+		return fiber.NewError(fiber.StatusNotFound)
+	}
+
 	state := ctx.Query("state")
-	if state == "" {
+	expectedState := validOAuthState(ctx.Cookies(oauthStateCookie))
+	removeAuthCookie(ctx, oauthStateCookie)
+	if state == "" || expectedState == "" || !hmac.Equal([]byte(state), []byte(expectedState)) {
 		return ctx.Redirect(getRedirectUrl(false, "error=request_forged"))
 	}
 
-	authCallbackUser, err := goth_fiber.CompleteUserAuth(ctx)
+	reqCtx := context.WithValue(ctx.Context(), oauth2.HTTPClient, oauthHTTPClient)
+	authCallbackUser, err := fetchOAuthUser(reqCtx, provider, ctx.Query("code"))
 	if err != nil {
 		return ctx.Redirect(getRedirectUrl(false, "error=auth_failed"))
 	}
 	authCallbackUser.Email = normalizeEmail(authCallbackUser.Email)
+	if authCallbackUser.Email == "" {
+		return ctx.Redirect(getRedirectUrl(false, "error=auth_failed"))
+	}
 
 	toCreateNewUser := false
 
@@ -71,17 +232,16 @@ func authCallback(ctx *fiber.Ctx) error {
 		}
 
 		_newUser := repository.CreateUserParams{
-			ID:           id,
-			Email:        authCallbackUser.Email,
-			Password:     "",
-			Name:         authCallbackUser.Name,
-			Provider:     repository.PROVIDER_GOOGLE,
-			RefreshToken: authCallbackUser.RefreshToken,
-			Phone:        "",
-			Avatar:       authCallbackUser.AvatarURL,
-			Locale:       i18n.LangFromCtx(ctx),
-			// Google already proved the user owns this address
-			EmailVerified: true,
+			ID:            id,
+			Email:         authCallbackUser.Email,
+			Password:      "",
+			Name:          authCallbackUser.Name,
+			Provider:      repository.PROVIDER_GOOGLE,
+			RefreshToken:  authCallbackUser.RefreshToken,
+			Phone:         "",
+			Avatar:        authCallbackUser.Picture,
+			Locale:        i18n.LangFromCtx(ctx),
+			EmailVerified: true, // the provider already proved the user owns this address
 		}
 
 		newUser, err := queries.CreateUser(ctx.Context(), _newUser)
@@ -135,16 +295,6 @@ func logout(ctx *fiber.Ctx) error {
 		if pgConn, err := utils.GetPostgresDB(); err == nil {
 			repository.New(pgConn).RevokeUserSession(ctx.Context(), repository.RevokeUserSessionParams{ID: sessionID, UserID: userID})
 		}
-	}
-	if err := goth_fiber.Logout(ctx); err != nil {
-		// a failed goth logout must not kill the server; the cookie is cleared below regardless
-		go utils.LogError(
-			user_logout,
-			userEmail,
-			uuid.Nil,
-			repository.UserObjectType,
-			repository.LogData{"error": err.Error()},
-		)
 	}
 
 	removeCookie(ctx)

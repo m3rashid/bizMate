@@ -4,59 +4,12 @@ import (
 	"bizMate/apis/permissions"
 	"bizMate/repository"
 	"bizMate/utils"
-	"strings"
-	"time"
 
 	"github.com/gofiber/fiber/v2"
-	"github.com/gofiber/fiber/v2/middleware/session"
-	"github.com/gofiber/storage/memory"
-	"github.com/google/uuid"
-	"github.com/markbates/goth"
-	"github.com/markbates/goth/providers/google"
-	"github.com/markbates/goth/providers/openidConnect"
-	"github.com/shareed2k/goth_fiber"
 )
 
 func Setup(initialRoute string, app *fiber.App) {
-	goth_fiber.SessionStore = session.New(session.Config{
-		CookiePath:     "/",
-		CookieHTTPOnly: true,
-		CookieSameSite: "Lax",
-		Storage:        memory.New(),
-		Expiration:     30 * time.Minute,
-		KeyGenerator:   uuid.New().String,
-		CookieSecure:   *utils.Env.IsProduction,
-	})
-
-	if utils.Env.OAuthIssuerUrl != "" {
-		// e2e only: a generic OIDC provider (the mock server) replaces Google.
-		// The URLs are derived from the issuer so startup makes no discovery
-		// request and the provider works before the mock is fully up.
-		issuer := strings.TrimRight(utils.Env.OAuthIssuerUrl, "/")
-		provider, err := openidConnect.NewCustomisedURL(
-			utils.Env.GoogleOauthClientId,
-			utils.Env.GoogleOauthClientSecret,
-			utils.Env.GoogleOauthCallbackUrl,
-			issuer+"/authorize",
-			issuer+"/token",
-			issuer,
-			issuer+"/userinfo",
-			issuer+"/endsession",
-			"openid", "email", "profile",
-		)
-		if err != nil {
-			panic(err)
-		}
-		goth.UseProviders(provider)
-	} else {
-		goth.UseProviders(
-			google.New(
-				utils.Env.GoogleOauthClientId,
-				utils.Env.GoogleOauthClientSecret,
-				utils.Env.GoogleOauthCallbackUrl,
-			),
-		)
-	}
+	initOAuthProviders()
 
 	app.Get(initialRoute+"/user", utils.CheckAuthMiddlewareWithoutWorkspace, getUser)
 	app.Get(initialRoute+"/check", utils.CheckAuthMiddlewareWithWorkspace, checkAuth)

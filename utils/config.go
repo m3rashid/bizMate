@@ -30,6 +30,9 @@ type Environment struct {
 	PostgresUrl       string
 	MongoUrl          string
 	MongoDatabaseName string
+	// RedisUrl enables shared short-lived state (rate limits, throttles) across
+	// API instances; empty keeps everything in-process.
+	RedisUrl string
 
 	GmailPassword           string
 	GmailAddress            string
@@ -151,6 +154,7 @@ func SetupEnv() {
 		PostgresUrl:       getEnv("POSTGRES_URI", "postgres://genos:genos@postgresdb:5432/bizmatedb"),
 		MongoUrl:          getEnv("MONGO_URI", "mongodb://genos:genos@mongodb:27017/bizmatedb?ssl=false&authSource=admin"),
 		MongoDatabaseName: getEnv("MONGO_DATABASE_NAME", "bizmatedb"),
+		RedisUrl:          getEnv("REDIS_URL"),
 
 		GmailPassword:           getEnv("GMAIL_PASSWORD"),
 		GmailAddress:            getEnv("GMAIL_ADDRESS"),
@@ -326,11 +330,16 @@ func getRateLimitConfig() limiter.Config {
 	if err != nil || max <= 0 {
 		max = 100
 	}
-	return limiter.Config{
+	config := limiter.Config{
 		Max:               max,
 		Expiration:        1 * time.Minute,
 		LimiterMiddleware: limiter.SlidingWindow{},
 	}
+	// one counter across instances when Redis is configured; per-process otherwise
+	if client := GetRedisClient(); client != nil {
+		config.Storage = &redisStorage{client: client}
+	}
+	return config
 }
 
 func getI18nConfig(exeDir string) fiberi18n.Config {
