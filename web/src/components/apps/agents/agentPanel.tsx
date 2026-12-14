@@ -1,5 +1,6 @@
 'use client';
 
+import { useGetAgentRunsQuery, useUndoRunMutation } from '@/api/agents/client';
 import { cn } from '@/utils/helpers';
 import InboxIcon from '@heroicons/react/24/outline/InboxIcon';
 import PaperAirplaneIcon from '@heroicons/react/24/outline/PaperAirplaneIcon';
@@ -18,6 +19,8 @@ const iconButtonClass =
 export function AgentPanel(props: { workspaceId: string }) {
 	const { t } = useTranslation();
 	const surface = useAgentSurface();
+	const runs = useGetAgentRunsQuery(props.workspaceId, surface.agent?.id);
+	const undoRun = useUndoRunMutation(props.workspaceId);
 	const bottomRef = useRef<HTMLDivElement | null>(null);
 	const { open, closeAgent, messages, streaming } = surface;
 
@@ -85,6 +88,30 @@ export function AgentPanel(props: { workspaceId: string }) {
 					</button>
 				</div>
 			</header>
+
+			{agent ? (
+				<details className='border-b px-3 py-2'>
+					<summary className='cursor-pointer text-xs text-gray-500'>{t('Recent runs')}</summary>
+					<ul className='mt-2 flex max-h-40 flex-col gap-1 overflow-y-auto'>
+						{(runs.data?.data ?? []).slice(0, 10).map((run) => (
+							<li key={run.id} className='flex items-center justify-between gap-2 text-xs'>
+								<span className='min-w-0 flex-1 truncate text-gray-600'>{run.prompt}</span>
+								<span className='shrink-0 text-gray-400'>{run.status}</span>
+								{run.status === 'success' ? (
+									<button
+										type='button'
+										disabled={undoRun.isPending}
+										onClick={() => undoRun.mutate(run.id)}
+										className='shrink-0 cursor-pointer rounded border border-gray-300 px-1.5 py-0.5 font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50'
+									>
+										{t('Undo all')}
+									</button>
+								) : null}
+							</li>
+						))}
+					</ul>
+				</details>
+			) : null}
 
 			{surface.budgetExhausted ? (
 				<p className='border-b bg-amber-50 px-3 py-2 text-xs text-amber-800'>
