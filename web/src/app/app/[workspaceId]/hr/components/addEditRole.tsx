@@ -142,7 +142,7 @@ export function AddEditRole(props: AddEditRoleProps) {
 						/>
 					</div>
 
-					<div className='mt-4 flex grow-0 items-center justify-between border-t border-borderColor px-3 py-2'>
+					<div className='border-borderColor mt-4 flex grow-0 items-center justify-between border-t px-3 py-2'>
 						<Button variant='simple' type='reset'>
 							{t('Reset')}
 						</Button>
@@ -172,7 +172,7 @@ export function AddEditRole(props: AddEditRoleProps) {
 						</div>
 
 						{permissions.length === 0 ? (
-							<div className='flex h-60 items-center justify-center rounded-lg border border-dashed border-disabled'>
+							<div className='border-disabled flex h-60 items-center justify-center rounded-lg border border-dashed'>
 								<Button type='button' size='small' onClick={openAddPermissionModal}>
 									{t('Add Permissions')}
 								</Button>
@@ -187,7 +187,10 @@ export function AddEditRole(props: AddEditRoleProps) {
 								{
 									dataKey: 'level',
 									title: t('Permission Level'),
-									render: ({ row }) => permissionLevelLabels(row.level).map((label) => t(label)).join(', ') || t('none'),
+									render: ({ row }) =>
+										permissionLevelLabels(row.level)
+											.map((label) => t(label))
+											.join(', ') || t('none'),
 								},
 								{
 									dataKey: 'actions',
@@ -223,7 +226,7 @@ export function AddEditRole(props: AddEditRoleProps) {
 					</div>
 				</div>
 
-				<div className='flex shrink-0 items-center justify-between border-t border-borderColor bg-white px-3 py-2'>
+				<div className='border-borderColor flex shrink-0 items-center justify-between border-t bg-white px-3 py-2'>
 					<Button variant='simple' type='reset'>
 						{t('Reset')}
 					</Button>

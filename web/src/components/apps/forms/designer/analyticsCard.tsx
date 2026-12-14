@@ -31,9 +31,9 @@ export function AnalyticsCard(props: AnalyticsCardProps) {
 		<div className='relative flex h-full flex-col justify-between'>
 			<div className={props.position === 'card' ? 'flex w-full items-center justify-between' : 'relative'}>
 				{props.position === 'card' ? (
-					<div className='mb-1.5 mt-1.5'>
-						<h3 className='font-semibold text-disabled'>{props.analytics.label}</h3>
-						<p className='text-xs text-disabled'>
+					<div className='mt-1.5 mb-1.5'>
+						<h3 className='text-disabled font-semibold'>{props.analytics.label}</h3>
+						<p className='text-disabled text-xs'>
 							{t('Shown')}: {props.analytics.shown ?? 0} · {t('Answered')}: {props.analytics.answered ?? 0}
 						</p>
 					</div>

@@ -17,7 +17,7 @@ export function AppDrawer(props: { workspaceId: string }) {
 				type='button'
 				onClick={() => setOpen(true)}
 				aria-label={t('Open apps and services')}
-				className='flex h-10 w-10 cursor-pointer items-center justify-center rounded-md p-2 hover:bg-gray-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary'
+				className='focus-visible:outline-primary flex h-10 w-10 cursor-pointer items-center justify-center rounded-md p-2 hover:bg-gray-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2'
 			>
 				<Squares2X2Icon aria-hidden='true' className='h-6 w-6' />
 			</button>

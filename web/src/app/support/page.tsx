@@ -11,7 +11,7 @@ export default function SupportPage() {
 	return (
 		<PageContainer bodyClassName='flex flex-col'>
 			<div className='mx-auto w-full max-w-3xl flex-1 px-6 py-16 sm:py-24 lg:px-8'>
-				<p className='text-base font-semibold text-primary'>
+				<p className='text-primary text-base font-semibold'>
 					<TranslatedText text='Support' />
 				</p>
 				<h1 className='mt-4 text-3xl font-bold tracking-tight text-gray-900 sm:text-5xl'>
@@ -25,7 +25,7 @@ export default function SupportPage() {
 				</p>
 				<a
 					href={supportMailto}
-					className='mt-8 inline-flex w-fit rounded-md bg-primary px-3.5 py-2.5 text-sm font-semibold text-white shadow-xs hover:bg-primaryDark focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary'
+					className='bg-primary hover:bg-primaryDark focus-visible:outline-primary mt-8 inline-flex w-fit rounded-md px-3.5 py-2.5 text-sm font-semibold text-white shadow-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2'
 				>
 					<TranslatedText text='Email' /> {supportEmail}
 				</a>

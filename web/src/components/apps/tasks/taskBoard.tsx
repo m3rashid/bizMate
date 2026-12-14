@@ -59,11 +59,11 @@ function BoardColumn(props: {
 		>
 			<div className='flex items-center justify-between gap-2 border-b border-gray-200 px-3 py-2'>
 				<TaskStatusChip status={props.status} />
-				<span className='rounded-full bg-white px-2 text-xs font-medium text-disabled ring-1 ring-gray-200'>{props.tasks.length}</span>
+				<span className='text-disabled rounded-full bg-white px-2 text-xs font-medium ring-1 ring-gray-200'>{props.tasks.length}</span>
 			</div>
 			<div className='flex max-h-[70vh] flex-1 flex-col gap-2 overflow-y-auto p-2'>
 				{props.tasks.length === 0 ? (
-					<div className='flex flex-1 items-center justify-center rounded-lg border border-dashed border-gray-300 px-2 py-6 text-xs text-disabled'>
+					<div className='text-disabled flex flex-1 items-center justify-center rounded-lg border border-dashed border-gray-300 px-2 py-6 text-xs'>
 						{t('Drop tasks here')}
 					</div>
 				) : null}

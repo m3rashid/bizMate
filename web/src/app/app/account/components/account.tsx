@@ -168,7 +168,7 @@ export function Account() {
 		<div className='flex max-w-2xl flex-col gap-8 p-2 sm:p-4'>
 			<div>
 				<h1 className='text-2xl font-bold'>{t('Account Settings')}</h1>
-				<p className='text-sm text-disabled'>{t('Manage your profile, security and sessions')}</p>
+				<p className='text-disabled text-sm'>{t('Manage your profile, security and sessions')}</p>
 			</div>
 
 			<Card title={t('Profile')} description={t('Your name, contact details and language')}>
@@ -213,7 +213,7 @@ export function Account() {
 			<Card title={t('Two-factor authentication')} description={t('Require a code from your authenticator app when logging in')}>
 				{account.twoFactorEnabled ? (
 					<>
-						<Chip className='self-start bg-success/10 text-success' size='small'>
+						<Chip className='bg-success/10 text-success self-start' size='small'>
 							{t('Enabled')}
 						</Chip>
 						<form className='flex flex-col gap-4' onSubmit={onDisableTwoFactor}>
@@ -234,9 +234,9 @@ export function Account() {
 							<div className='flex min-w-0 flex-col gap-2'>
 								<p className='text-sm'>{t('Scan this QR code with your authenticator app')}</p>
 								<p className='text-sm'>
-									{t('Or enter this secret manually')}: <code className='break-all rounded bg-gray-100 px-2 py-1'>{setupData.secret}</code>
+									{t('Or enter this secret manually')}: <code className='rounded bg-gray-100 px-2 py-1 break-all'>{setupData.secret}</code>
 								</p>
-								<p className='break-all text-xs text-disabled'>{setupData.otpauthUri}</p>
+								<p className='text-disabled text-xs break-all'>{setupData.otpauthUri}</p>
 							</div>
 						</div>
 						<form className='flex flex-col gap-4' onSubmit={onEnableTwoFactor}>
@@ -252,7 +252,7 @@ export function Account() {
 				)}
 
 				{account.twoFactorEnabled ? (
-					<p className='text-sm text-disabled'>
+					<p className='text-disabled text-sm'>
 						{t('Recovery codes remaining')}: {account.recoveryCodesRemaining}
 					</p>
 				) : null}
@@ -279,7 +279,7 @@ export function Account() {
 				{account.twoFactorEnabled ? (
 					<form className='flex flex-col gap-2' onSubmit={onRegenerateRecoveryCodes}>
 						<p className='text-sm font-medium'>{t('Regenerate recovery codes')}</p>
-						<p className='text-xs text-disabled'>{t('Previously issued codes stop working immediately.')}</p>
+						<p className='text-disabled text-xs'>{t('Previously issued codes stop working immediately.')}</p>
 						{account.provider === 'credentials' ? (
 							<Input name='password' type='password' label={t('Password')} required />
 						) : (
@@ -297,7 +297,7 @@ export function Account() {
 							<div key={passkey.id} className='flex items-center justify-between gap-3 rounded-md border border-gray-100 p-3'>
 								<div className='min-w-0'>
 									<p className='truncate text-sm font-medium'>{passkey.name}</p>
-									<p className='text-xs text-disabled'>
+									<p className='text-disabled text-xs'>
 										{t('Added')} {formatDateTime(passkey.createdAt)}
 										{passkey.lastUsedAt ? ` · ${t('Last used')} ${formatDateTime(passkey.lastUsedAt)}` : ''}
 									</p>
@@ -310,7 +310,7 @@ export function Account() {
 								/>
 							</div>
 						))}
-						{(passkeys?.data ?? []).length === 0 ? <p className='text-sm text-disabled'>{t('No passkeys yet')}</p> : null}
+						{(passkeys?.data ?? []).length === 0 ? <p className='text-disabled text-sm'>{t('No passkeys yet')}</p> : null}
 					</div>
 
 					<form className='flex flex-col gap-4' onSubmit={onRegisterPasskey}>
@@ -340,7 +340,7 @@ export function Account() {
 						<div key={session.id} className='flex items-center justify-between gap-3 rounded-md border border-gray-100 p-3'>
 							<div className='min-w-0'>
 								<p className='truncate text-sm font-medium'>{session.userAgent || t('Unknown device')}</p>
-								<p className='text-xs text-disabled'>
+								<p className='text-disabled text-xs'>
 									{session.ip || '-'} · {formatDateTime(session.lastSeenAt)}
 									{session.current ? ` · ${t('This device')}` : ''}
 								</p>
@@ -403,10 +403,10 @@ export function Account() {
 					{(securityActivity?.data?.docs ?? []).map((entry) => (
 						<div key={entry.id} className='flex items-center justify-between gap-3 py-2 text-sm'>
 							<span>{t(humanizeActivityCode(entry.code))}</span>
-							<span className='text-xs text-disabled'>{formatDateTime(entry.time)}</span>
+							<span className='text-disabled text-xs'>{formatDateTime(entry.time)}</span>
 						</div>
 					))}
-					{(securityActivity?.data?.docs ?? []).length === 0 ? <p className='text-sm text-disabled'>{t('No security activity yet')}</p> : null}
+					{(securityActivity?.data?.docs ?? []).length === 0 ? <p className='text-disabled text-sm'>{t('No security activity yet')}</p> : null}
 				</div>
 
 				{securityActivity?.data ? (

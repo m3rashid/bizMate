@@ -116,7 +116,7 @@ export function ConditionSetEditor(props: {
 									onChange={(value) => updateCondition(groupIndex, conditionIndex, { ...condition, operator: value })}
 								/>
 								{operatorsWithoutValue.includes(condition.operator) ? (
-									<div className='pb-2 text-sm text-disabled'>{t('No value needed')}</div>
+									<div className='text-disabled pb-2 text-sm'>{t('No value needed')}</div>
 								) : (
 									<Input
 										name={`value-${groupIndex}-${conditionIndex}`}
@@ -136,7 +136,7 @@ export function ConditionSetEditor(props: {
 									{t('Remove')}
 								</Button>
 								{props.errors?.[`${pathPrefix}.${groupIndex}.${conditionIndex}`] ? (
-									<p className='text-xs text-danger sm:col-span-4'>{t(props.errors[`${pathPrefix}.${groupIndex}.${conditionIndex}`])}</p>
+									<p className='text-danger text-xs sm:col-span-4'>{t(props.errors[`${pathPrefix}.${groupIndex}.${conditionIndex}`])}</p>
 								) : null}
 							</div>
 						))}

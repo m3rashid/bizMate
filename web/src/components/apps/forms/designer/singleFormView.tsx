@@ -144,7 +144,7 @@ export function FormView(props: FormViewProps) {
 
 	return (
 		<form
-			className='mb-8 flex w-full min-w-80 max-w-[650px] flex-col gap-4'
+			className='mb-8 flex w-full max-w-[650px] min-w-80 flex-col gap-4'
 			ref={formRef}
 			noValidate
 			{...(props.type === 'fill'
@@ -162,7 +162,7 @@ export function FormView(props: FormViewProps) {
 				<div className='flex flex-col gap-1'>
 					<div className='h-2 w-full overflow-hidden rounded-full bg-gray-200'>
 						<div
-							className='h-2 rounded-full bg-primary transition-all'
+							className='bg-primary h-2 rounded-full transition-all'
 							style={{ width: `${((page + 1) / pages.length) * 100}%`, ...(props.primaryColor ? { backgroundColor: props.primaryColor } : {}) }}
 						/>
 					</div>

@@ -21,7 +21,7 @@ export function RatingInput({ name, label, required, max = 5, descriptionText, d
 	return (
 		<fieldset className='w-full'>
 			{label ? (
-				<label htmlFor={`${name}-1`} className='block text-sm font-medium leading-6 text-gray-900'>
+				<label htmlFor={`${name}-1`} className='block text-sm leading-6 font-medium text-gray-900'>
 					{label}&nbsp;<span className='text-red-500'>{required ? '*' : ''}</span>
 				</label>
 			) : null}

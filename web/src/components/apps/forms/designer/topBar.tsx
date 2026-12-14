@@ -206,7 +206,7 @@ export function FormDesignerTopBar(props: FormDesignerTopBarProps) {
 					<span className='text-xs font-medium'>{t('Accepting responses')}</span>
 				</div>
 
-				<span aria-live='polite' className={saveState === 'error' ? 'text-xs font-medium text-danger' : 'text-xs text-disabled'}>
+				<span aria-live='polite' className={saveState === 'error' ? 'text-danger text-xs font-medium' : 'text-disabled text-xs'}>
 					{saveStateLabel[saveState]}
 				</span>
 

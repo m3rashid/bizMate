@@ -171,12 +171,12 @@ export function FormResponseDetail(props: FormResponseDetailProps) {
 				{isPending || !props.responseId ? (
 					<PageLoader />
 				) : !response ? (
-					<div className='p-4 text-sm text-disabled'>{t('Response not found')}</div>
+					<div className='text-disabled p-4 text-sm'>{t('Response not found')}</div>
 				) : (
 					<div className='flex h-[calc(100vh-53px)] flex-col overflow-y-auto'>
 						<div className='flex flex-col gap-6 p-4'>
 							<section className='flex flex-col gap-2'>
-								<h3 className='text-sm font-semibold uppercase text-disabled'>{t('Metadata')}</h3>
+								<h3 className='text-disabled text-sm font-semibold uppercase'>{t('Metadata')}</h3>
 								<dl className='grid grid-cols-1 gap-2 text-sm sm:grid-cols-2'>
 									<div>
 										<dt className='text-disabled'>{t('Submitted at')}</dt>
@@ -223,7 +223,7 @@ export function FormResponseDetail(props: FormResponseDetailProps) {
 							</section>
 
 							<section className='flex flex-col gap-3'>
-								<h3 className='text-sm font-semibold uppercase text-disabled'>{t('Answers')}</h3>
+								<h3 className='text-disabled text-sm font-semibold uppercase'>{t('Answers')}</h3>
 								{Object.entries(formFields).map(([name, [label, , isRichTextField]]) => {
 									const value = (response.response as Record<string, unknown>)?.[name];
 									const canSchedule = dateFields.has(name) && typeof value === 'string' && !Number.isNaN(new Date(value).getTime());
@@ -231,9 +231,9 @@ export function FormResponseDetail(props: FormResponseDetailProps) {
 									return (
 										<div
 											key={name}
-											className={`rounded-md border p-3 ${hiddenButAnswered ? 'border-dashed border-borderColor bg-gray-50' : 'border-borderColor'}`}
+											className={`rounded-md border p-3 ${hiddenButAnswered ? 'border-borderColor border-dashed bg-gray-50' : 'border-borderColor'}`}
 										>
-											<p className='text-xs font-semibold text-disabled'>
+											<p className='text-disabled text-xs font-semibold'>
 												{label}
 												{hiddenButAnswered ? (
 													<span className='ml-2 rounded bg-gray-200 px-1.5 py-0.5 text-[10px] uppercase'>{t('Hidden by logic')}</span>
@@ -242,7 +242,7 @@ export function FormResponseDetail(props: FormResponseDetailProps) {
 											{isRichTextField && typeof value === 'string' ? (
 												<ShowRichText data={value} className='my-0 border-0 p-0 shadow-none' />
 											) : (
-												<p className='whitespace-pre-wrap break-words text-sm'>{renderAnswer(value, t)}</p>
+												<p className='text-sm break-words whitespace-pre-wrap'>{renderAnswer(value, t)}</p>
 											)}
 											{canSchedule ? (
 												<Button
@@ -257,7 +257,10 @@ export function FormResponseDetail(props: FormResponseDetailProps) {
 											{fileFields.has(name) && typeof value === 'string' && value ? (
 												<div className='mt-2 flex items-center gap-2'>
 													<AssetThumbnail src={`${baseUrl}/${props.workspaceId}/forms/file/${value}/thumbnail`} name={label} />
-													<a className='text-sm font-medium text-primary hover:underline' href={`${baseUrl}/${props.workspaceId}/forms/file/${value}`}>
+													<a
+														className='text-primary text-sm font-medium hover:underline'
+														href={`${baseUrl}/${props.workspaceId}/forms/file/${value}`}
+													>
 														{t('Download file')}
 													</a>
 												</div>
@@ -268,15 +271,15 @@ export function FormResponseDetail(props: FormResponseDetailProps) {
 							</section>
 
 							<section className='flex flex-col gap-3'>
-								<h3 className='text-sm font-semibold uppercase text-disabled'>{t('Internal notes')}</h3>
+								<h3 className='text-disabled text-sm font-semibold uppercase'>{t('Internal notes')}</h3>
 								{(response.notes ?? []).length === 0 ? (
-									<p className='text-sm text-disabled'>{t('No notes yet')}</p>
+									<p className='text-disabled text-sm'>{t('No notes yet')}</p>
 								) : (
 									(response.notes ?? []).map((item) => (
 										<div key={item.id} className='flex items-start justify-between gap-3 rounded-md bg-gray-50 p-3'>
 											<div className='min-w-0'>
-												<p className='whitespace-pre-wrap break-words text-sm'>{item.body}</p>
-												<p className='mt-1 text-xs text-disabled'>
+												<p className='text-sm break-words whitespace-pre-wrap'>{item.body}</p>
+												<p className='text-disabled mt-1 text-xs'>
 													{formatDateTime(item.created_at)} · {memberName(item.created_by_id) ?? t('Anonymous')}
 												</p>
 											</div>
@@ -313,7 +316,7 @@ export function FormResponseDetail(props: FormResponseDetailProps) {
 							</section>
 						</div>
 
-						<div className='mt-auto flex items-center justify-end gap-2 border-t border-borderColor p-4'>
+						<div className='border-borderColor mt-auto flex items-center justify-end gap-2 border-t p-4'>
 							{canCreateTask && response ? (
 								<Button
 									size='small'

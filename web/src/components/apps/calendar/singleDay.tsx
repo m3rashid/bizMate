@@ -88,7 +88,7 @@ export function SingleDayCalendar() {
 	return (
 		<div className='ml-14 pb-12'>
 			<div className='flex items-center gap-2 pb-2'>
-				<div className='flex h-7 w-7 items-center justify-center rounded-full bg-primary text-white'>{format(activeDate, 'd')}</div>
+				<div className='bg-primary flex h-7 w-7 items-center justify-center rounded-full text-white'>{format(activeDate, 'd')}</div>
 				<h3 className='font-semibold'>{format(activeDate, 'EEEE, dd MMMM yyyy', { locale })}</h3>
 			</div>
 
@@ -108,9 +108,9 @@ export function SingleDayCalendar() {
 
 			<div className='relative' onMouseUp={handleMouseUp} onMouseLeave={() => setDragSelection(null)}>
 				{/* hour labels live in the left gutter, outside the event layer */}
-				<div className='pointer-events-none absolute -left-14 top-0 w-14'>
+				<div className='pointer-events-none absolute top-0 -left-14 w-14'>
 					{[...Array(24)].map((_, hour) => (
-						<div key={hour} style={{ height: hourHeight }} className='pr-1 text-right text-xs text-disabled'>
+						<div key={hour} style={{ height: hourHeight }} className='text-disabled pr-1 text-right text-xs'>
 							{`${hour}:00`}
 						</div>
 					))}
@@ -138,7 +138,7 @@ export function SingleDayCalendar() {
 
 				{dragSelection && selectionEnd > selectionStart ? (
 					<div
-						className='pointer-events-none absolute left-0 w-full rounded bg-primary/20 ring-1 ring-primary'
+						className='bg-primary/20 ring-primary pointer-events-none absolute left-0 w-full rounded ring-1'
 						style={{ top: `${selectionStart * hourHeight}px`, height: `${(selectionEnd - selectionStart + 1) * hourHeight}px` }}
 					/>
 				) : null}

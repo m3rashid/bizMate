@@ -26,7 +26,7 @@ export function PageBreak({ title }: PageBreakProps) {
 	return (
 		<div className='my-2 flex w-full items-center gap-2 text-xs text-gray-500'>
 			<hr className='flex-1 border-dashed border-gray-300' />
-			<span className='font-medium uppercase tracking-wide'>{title || 'Page break'}</span>
+			<span className='font-medium tracking-wide uppercase'>{title || 'Page break'}</span>
 			<hr className='flex-1 border-dashed border-gray-300' />
 		</div>
 	);

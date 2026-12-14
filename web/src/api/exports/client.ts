@@ -42,6 +42,7 @@ export function useExportTableMutation(
 				{ method: 'POST', data: data },
 				{
 					downloadableContent: {
+						// oxlint-disable-next-line no-constant-binary-expression
 						fileName: `${result?.data.fileNameWithoutExt}.${data.format}` || `${tableName}.${data.format}`,
 					},
 				}

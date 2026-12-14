@@ -43,7 +43,7 @@ export function ElementWrapper(props: ElementWrapperProps) {
 					<button
 						type='button'
 						aria-label={t('Duplicate element')}
-						className='rounded-full border border-borderColor bg-white p-1 hover:border-0 hover:bg-primary hover:text-white'
+						className='border-borderColor hover:bg-primary rounded-full border bg-white p-1 hover:border-0 hover:text-white'
 						onPointerDown={(e) => e.stopPropagation()}
 						onClick={(e) => {
 							e.stopPropagation();
@@ -59,7 +59,7 @@ export function ElementWrapper(props: ElementWrapperProps) {
 					<button
 						type='button'
 						aria-label={t('Remove element')}
-						className='rounded-full border border-borderColor bg-white p-1 hover:border-0 hover:bg-danger hover:text-white'
+						className='border-borderColor hover:bg-danger rounded-full border bg-white p-1 hover:border-0 hover:text-white'
 						onPointerDown={(e) => e.stopPropagation()}
 						onClick={(e) => {
 							e.stopPropagation();

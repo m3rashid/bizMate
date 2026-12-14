@@ -42,6 +42,7 @@ export function useGetFormResponseQuery(
 			filters.status ?? '',
 			filters.assignee ?? '',
 		],
+		// oxlint-disable-next-line typescript/no-non-null-asserted-optional-chain
 		select: (data) => parseFormResponses(formRes?.data!, data.data, members, t, formatDateTime),
 		queryFn: () => apiClient(`/${workspaceId}/forms/response/${formId}/all?${params.toString()}`),
 		staleTime: 0,

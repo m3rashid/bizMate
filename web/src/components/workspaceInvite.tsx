@@ -112,8 +112,7 @@ export function WorkspaceInvites(props: { currentUserId: string; currentUserEmai
 
 	// the invite list only holds invitations for the signed-in address: tell the
 	// user when the link they opened belongs to a different account
-	const inviteForOtherAccount =
-		claims?.email && props.currentUserEmail && claims.email.toLowerCase() !== props.currentUserEmail.toLowerCase();
+	const inviteForOtherAccount = claims?.email && props.currentUserEmail && claims.email.toLowerCase() !== props.currentUserEmail.toLowerCase();
 
 	if (inviteForOtherAccount) {
 		return (
@@ -125,7 +124,7 @@ export function WorkspaceInvites(props: { currentUserId: string; currentUserEmai
 				</p>
 				<button
 					type='button'
-					className='mt-4 cursor-pointer rounded-lg bg-primary px-4 py-2 text-sm text-white hover:opacity-90'
+					className='bg-primary mt-4 cursor-pointer rounded-lg px-4 py-2 text-sm text-white hover:opacity-90'
 					onClick={async () => {
 						try {
 							await apiClient('/auth/logout', { method: 'POST' });
@@ -203,7 +202,7 @@ export function WorkspacePendingInvites() {
 								<button
 									disabled={revokeInvitePending}
 									onClick={() => revokeInvite({ inviteId: invite.id })}
-									className='shrink-0 rounded-lg px-3 py-1.5 text-sm text-danger hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50'
+									className='text-danger shrink-0 rounded-lg px-3 py-1.5 text-sm hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50'
 								>
 									{t('Revoke')}
 								</button>

@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 function StatCard({ label, value }: { label: string; value: string | number }) {
 	return (
 		<div className='rounded-md border-2 border-white bg-white p-4 shadow-xs'>
-			<p className='text-xs font-semibold uppercase text-disabled'>{label}</p>
+			<p className='text-disabled text-xs font-semibold uppercase'>{label}</p>
 			<p className='text-2xl font-bold text-gray-900'>{value}</p>
 		</div>
 	);
@@ -16,9 +16,9 @@ function CountList({ title, counts, emptyLabel }: { title: string; counts: Recor
 	const entries = Object.entries(counts).sort((a, b) => b[1] - a[1]);
 	return (
 		<div className='rounded-md border-2 border-white bg-white p-4 shadow-xs'>
-			<h3 className='mb-2 font-semibold text-disabled'>{title}</h3>
+			<h3 className='text-disabled mb-2 font-semibold'>{title}</h3>
 			{entries.length === 0 ? (
-				<p className='text-sm text-disabled'>{emptyLabel}</p>
+				<p className='text-disabled text-sm'>{emptyLabel}</p>
 			) : (
 				<ul className='flex flex-col gap-1 text-sm'>
 					{entries.map(([key, count]) => (
@@ -47,7 +47,7 @@ export function FormAnalyticsSummaryCards({ summary }: { summary: FormAnalyticsS
 
 			{summary.responses_over_time.length ? (
 				<div className='rounded-md border-2 border-white bg-white p-4 shadow-xs'>
-					<h3 className='mb-2 font-semibold text-disabled'>{t('Responses over time')}</h3>
+					<h3 className='text-disabled mb-2 font-semibold'>{t('Responses over time')}</h3>
 					<div className='flex h-40 items-end gap-1 overflow-x-auto'>
 						{summary.responses_over_time.map((bucket) => (
 							<div
@@ -56,8 +56,8 @@ export function FormAnalyticsSummaryCards({ summary }: { summary: FormAnalyticsS
 								title={`${bucket.date}: ${bucket.count}`}
 							>
 								<span className='text-xs text-gray-600'>{bucket.count}</span>
-								<div className='w-full rounded-t bg-primary' style={{ height: `${(bucket.count / maxBucket) * 100}%` }} />
-								<span className='text-[10px] text-disabled'>{bucket.date.slice(5)}</span>
+								<div className='bg-primary w-full rounded-t' style={{ height: `${(bucket.count / maxBucket) * 100}%` }} />
+								<span className='text-disabled text-[10px]'>{bucket.date.slice(5)}</span>
 							</div>
 						))}
 					</div>
@@ -71,11 +71,11 @@ export function FormAnalyticsSummaryCards({ summary }: { summary: FormAnalyticsS
 
 			{summary.drop_off.length ? (
 				<div className='rounded-md border-2 border-white bg-white p-4 shadow-xs'>
-					<h3 className='mb-2 font-semibold text-disabled'>{t('Drop-off per question')}</h3>
+					<h3 className='text-disabled mb-2 font-semibold'>{t('Drop-off per question')}</h3>
 					<div className='overflow-x-auto'>
 						<table className='w-full text-sm'>
 							<thead>
-								<tr className='text-left text-xs uppercase text-disabled'>
+								<tr className='text-disabled text-left text-xs uppercase'>
 									<th className='py-1'>{t('Question')}</th>
 									<th className='py-1'>{t('Answered')}</th>
 									<th className='py-1'>{t('Dropped')}</th>
@@ -83,7 +83,7 @@ export function FormAnalyticsSummaryCards({ summary }: { summary: FormAnalyticsS
 							</thead>
 							<tbody>
 								{summary.drop_off.map((field) => (
-									<tr key={field.name} className='border-t border-borderColor'>
+									<tr key={field.name} className='border-borderColor border-t'>
 										<td className='py-1'>{field.label}</td>
 										<td className='py-1'>{field.answered}</td>
 										<td className='py-1'>{field.dropped}</td>

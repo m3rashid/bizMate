@@ -18,7 +18,7 @@ export function EditRoleComponent(props: { workspaceId: string; roleId: string }
 	return (
 		<>
 			<div className='mb-8'>
-				<h1 className='text-2xl font-semibold leading-6 text-gray-900'>{t('Edit Role ({{name}})', { name: data.data.name })}</h1>
+				<h1 className='text-2xl leading-6 font-semibold text-gray-900'>{t('Edit Role ({{name}})', { name: data.data.name })}</h1>
 				<p className='mt-2 text-sm text-gray-700'>{t('Update this role for this workspace')}</p>
 			</div>
 

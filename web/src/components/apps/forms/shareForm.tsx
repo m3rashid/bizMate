@@ -46,7 +46,7 @@ export function ShareFormModal({ form, workspaceId, open, setOpen }: ShareFormMo
 
 				<div className='flex flex-col gap-1'>
 					<label className='text-sm font-medium text-gray-900'>{t('QR code')}</label>
-					<div className='w-fit rounded-md border border-borderColor bg-white p-2'>
+					<div className='border-borderColor w-fit rounded-md border bg-white p-2'>
 						<QRCodeSVG value={url || ' '} size={160} />
 					</div>
 				</div>
@@ -57,7 +57,7 @@ export function ShareFormModal({ form, workspaceId, open, setOpen }: ShareFormMo
 						readOnly
 						rows={3}
 						value={embedCode}
-						className='w-full rounded-md border-0 px-3 py-1.5 font-mono text-xs text-gray-900 ring-1 ring-inset ring-gray-300'
+						className='w-full rounded-md border-0 px-3 py-1.5 font-mono text-xs text-gray-900 ring-1 ring-gray-300 ring-inset'
 					/>
 					<Button size='small' variant='simple' className='self-start' onClick={() => copy(embedCode, t('Embed code copied'))}>
 						{t('Copy embed code')}

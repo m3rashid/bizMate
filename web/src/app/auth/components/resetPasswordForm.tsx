@@ -77,15 +77,15 @@ export function ResetPasswordForm(props: { token?: string }) {
 	}
 
 	return (
-		<div className='flex h-full items-center justify-center bg-pageBg'>
-			<div className='relative flex w-full max-w-96 flex-col gap-4 rounded-lg bg-white px-6 pb-12 pt-[90px] shadow-xs ring-1 ring-gray-100'>
+		<div className='bg-pageBg flex h-full items-center justify-center'>
+			<div className='relative flex w-full max-w-96 flex-col gap-4 rounded-lg bg-white px-6 pt-[90px] pb-12 shadow-xs ring-1 ring-gray-100'>
 				<BrandLogo className='absolute -top-6 left-6' viewTransitionName='brandLogoImage' />
-				<h1 className='absolute left-[132px] top-6 text-xl font-semibold'>{t('Reset password')}</h1>
+				<h1 className='absolute top-6 left-[132px] text-xl font-semibold'>{t('Reset password')}</h1>
 
 				{invalidToken ? (
 					<div className='flex flex-col gap-3'>
 						<p className='text-sm text-gray-700'>{t('This password reset link is invalid or has expired.')}</p>
-						<Link href='/auth/forgot-password' className='cursor-pointer text-center text-sm text-primary hover:text-danger'>
+						<Link href='/auth/forgot-password' className='text-primary hover:text-danger cursor-pointer text-center text-sm'>
 							{t('Request a new reset link')}
 						</Link>
 					</div>
@@ -115,7 +115,7 @@ export function ResetPasswordForm(props: { token?: string }) {
 					</form>
 				)}
 
-				<Link href='/auth/login' className='mb-1 cursor-pointer text-center text-sm text-primary hover:text-danger'>
+				<Link href='/auth/login' className='text-primary hover:text-danger mb-1 cursor-pointer text-center text-sm'>
 					{t('Back to login')}
 				</Link>
 			</div>

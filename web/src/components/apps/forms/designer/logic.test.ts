@@ -57,7 +57,13 @@ describe('conditional form logic', () => {
 		const set = {
 			match: 'all' as const,
 			groups: [
-				{ match: 'any' as const, conditions: [{ field: 'role', operator: 'equals' as const, value: 'owner' }, { field: 'role', operator: 'equals' as const, value: 'admin' }] },
+				{
+					match: 'any' as const,
+					conditions: [
+						{ field: 'role', operator: 'equals' as const, value: 'owner' },
+						{ field: 'role', operator: 'equals' as const, value: 'admin' },
+					],
+				},
 				{ match: 'all' as const, conditions: [{ field: 'amount', operator: 'gt' as const, value: 1000 }] },
 			],
 		};
@@ -78,7 +84,9 @@ describe('conditional form logic', () => {
 	it('resolves to the first displayable page', () => {
 		const pages = groupIntoPages([
 			element('input', { name: 'a' }),
-			element('pageBreak', { logic: { show: { match: 'all', groups: [{ match: 'all', conditions: [{ field: 'a', operator: 'equals', value: 'show' }] }] } } }),
+			element('pageBreak', {
+				logic: { show: { match: 'all', groups: [{ match: 'all', conditions: [{ field: 'a', operator: 'equals', value: 'show' }] }] } },
+			}),
 			element('input', { name: 'b' }),
 			element('pageBreak', {}),
 			element('input', { name: 'c' }),
@@ -92,7 +100,9 @@ describe('conditional form logic', () => {
 			element('input', { name: 'a' }),
 			element('pageBreak', {}),
 			element('input', { name: 'b' }),
-			element('pageBreak', { logic: { show: { match: 'all', groups: [{ match: 'all', conditions: [{ field: 'a', operator: 'equals', value: 'show' }] }] } } }),
+			element('pageBreak', {
+				logic: { show: { match: 'all', groups: [{ match: 'all', conditions: [{ field: 'a', operator: 'equals', value: 'show' }] }] } },
+			}),
 			element('input', { name: 'c' }),
 		]);
 		expect(previousPageIndex(pages, 2, { a: 'skip' })).toBe(0);
@@ -118,16 +128,28 @@ describe('conditional form logic', () => {
 		expect(validateFormBody([element('input', { name: 'a' }), element('input', { name: 'a' })], t)).toContain('unique');
 		expect(validateFormBody([element('input', { label: 'x' })], t)).toBe('Every input needs a name');
 		expect(validateFormBody([element('singleSelectInput', { name: 's', options: [] })], t)).toContain('option');
-		const missingField = element('input', { name: 'a', logic: { show: { match: 'all', groups: [{ match: 'all', conditions: [{ field: 'missing', operator: 'equals', value: 'x' }] }] } } });
+		const missingField = element('input', {
+			name: 'a',
+			logic: { show: { match: 'all', groups: [{ match: 'all', conditions: [{ field: 'missing', operator: 'equals', value: 'x' }] }] } },
+		});
 		expect(validateFormBody([missingField], t)).toContain('condition');
-		const badTarget = [element('input', { name: 'a' }), element('pageBreak', { logic: { jumps: [{ condition: { match: 'all', groups: [] }, target: 5 }] } })];
+		const badTarget = [
+			element('input', { name: 'a' }),
+			element('pageBreak', { logic: { jumps: [{ condition: { match: 'all', groups: [] }, target: 5 }] } }),
+		];
 		expect(validateFormBody(badTarget, t)).toContain('jump');
 	});
 
 	it('lints circular references and contradictory conditions', () => {
 		const circular = [
-			element('input', { name: 'a', logic: { show: { match: 'all', groups: [{ match: 'all', conditions: [{ field: 'b', operator: 'exists' }] }] } } }),
-			element('input', { name: 'b', logic: { show: { match: 'all', groups: [{ match: 'all', conditions: [{ field: 'a', operator: 'exists' }] }] } } }),
+			element('input', {
+				name: 'a',
+				logic: { show: { match: 'all', groups: [{ match: 'all', conditions: [{ field: 'b', operator: 'exists' }] }] } },
+			}),
+			element('input', {
+				name: 'b',
+				logic: { show: { match: 'all', groups: [{ match: 'all', conditions: [{ field: 'a', operator: 'exists' }] }] } },
+			}),
 		];
 		expect(lintLogic(circular).some((issue) => issue.message.includes('Circular'))).toBe(true);
 
@@ -138,7 +160,15 @@ describe('conditional form logic', () => {
 				logic: {
 					show: {
 						match: 'all',
-						groups: [{ match: 'all', conditions: [{ field: 'a', operator: 'equals', value: 'x' }, { field: 'a', operator: 'not_equals', value: 'x' }] }],
+						groups: [
+							{
+								match: 'all',
+								conditions: [
+									{ field: 'a', operator: 'equals', value: 'x' },
+									{ field: 'a', operator: 'not_equals', value: 'x' },
+								],
+							},
+						],
 					},
 				},
 			}),
@@ -148,7 +178,13 @@ describe('conditional form logic', () => {
 		const alwaysTrue = [element('input', { name: 'a', logic: { show: { match: 'all', groups: [] } } })];
 		expect(lintLogic(alwaysTrue).some((issue) => issue.message.includes('always true'))).toBe(true);
 
-		const laterDependency = [element('input', { name: 'a', logic: { show: { match: 'all', groups: [{ match: 'all', conditions: [{ field: 'b', operator: 'exists' }] }] } } }), element('input', { name: 'b' })];
+		const laterDependency = [
+			element('input', {
+				name: 'a',
+				logic: { show: { match: 'all', groups: [{ match: 'all', conditions: [{ field: 'b', operator: 'exists' }] }] } },
+			}),
+			element('input', { name: 'b' }),
+		];
 		expect(lintLogic(laterDependency).some((issue) => issue.message.includes('later'))).toBe(true);
 	});
 });

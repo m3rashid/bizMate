@@ -32,13 +32,13 @@ export function AgendaCalendar() {
 		<div className='flex flex-col gap-6 pb-12'>
 			{groups.map((group) => (
 				<section key={group.day} className='flex flex-col gap-2'>
-					<h2 className='text-sm font-semibold uppercase text-gray-500'>{group.day}</h2>
+					<h2 className='text-sm font-semibold text-gray-500 uppercase'>{group.day}</h2>
 					{group.events.map((event) => (
 						<button
 							key={`${event.id}-${event.start_time}`}
 							type='button'
 							onClick={() => setEditEvent(event)}
-							className='flex w-full items-center gap-3 rounded-md border-l-4 border-blue-600 bg-white p-3 text-left shadow-xs ring-1 ring-gray-100 hover:ring-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary'
+							className='hover:ring-primary focus-visible:outline-primary flex w-full items-center gap-3 rounded-md border-l-4 border-blue-600 bg-white p-3 text-left shadow-xs ring-1 ring-gray-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2'
 							style={{ borderLeftColor: event.color || undefined }}
 						>
 							<span className='w-20 shrink-0 text-sm text-gray-500'>

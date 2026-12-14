@@ -39,8 +39,7 @@ export async function mailBodyTo(email: string, pattern: RegExp): Promise<string
 export async function mailCountTo(email: string, pattern: RegExp): Promise<number> {
 	const messages = await readMailbox();
 	return messages.filter(
-		(message) =>
-			(message.Destination?.ToAddresses ?? []).includes(email) && pattern.test(message.Body?.html_part ?? message.Body?.text_part ?? '')
+		(message) => (message.Destination?.ToAddresses ?? []).includes(email) && pattern.test(message.Body?.html_part ?? message.Body?.text_part ?? '')
 	).length;
 }
 

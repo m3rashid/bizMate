@@ -59,7 +59,9 @@
 					"name": "input",
 					"props": {
 						"name": "approval",
-						"logic": { "show": { "match": "all", "groups": [{ "match": "all", "conditions": [{ "field": "amount", "operator": "gt", "value": 1000 }] }] } }
+						"logic": {
+							"show": { "match": "all", "groups": [{ "match": "all", "conditions": [{ "field": "amount", "operator": "gt", "value": 1000 }] }] }
+						}
 					}
 				}
 			],
@@ -76,7 +78,9 @@
 					"name": "input",
 					"props": {
 						"name": "approval",
-						"logic": { "show": { "match": "all", "groups": [{ "match": "all", "conditions": [{ "field": "amount", "operator": "gt", "value": 1000 }] }] } }
+						"logic": {
+							"show": { "match": "all", "groups": [{ "match": "all", "conditions": [{ "field": "amount", "operator": "gt", "value": 1000 }] }] }
+						}
 					}
 				}
 			],
@@ -91,7 +95,10 @@
 				{
 					"id": "formal",
 					"name": "input",
-					"props": { "name": "formal", "logic": { "show": { "match": "all", "groups": [{ "match": "all", "conditions": [{ "field": "nickname", "operator": "is_empty" }] }] } } }
+					"props": {
+						"name": "formal",
+						"logic": { "show": { "match": "all", "groups": [{ "match": "all", "conditions": [{ "field": "nickname", "operator": "is_empty" }] }] } }
+					}
 				}
 			],
 			"answers": {},
@@ -105,7 +112,10 @@
 				{
 					"id": "formal",
 					"name": "input",
-					"props": { "name": "formal", "logic": { "show": { "match": "all", "groups": [{ "match": "all", "conditions": [{ "field": "nickname", "operator": "is_empty" }] }] } } }
+					"props": {
+						"name": "formal",
+						"logic": { "show": { "match": "all", "groups": [{ "match": "all", "conditions": [{ "field": "nickname", "operator": "is_empty" }] }] } }
+					}
 				}
 			],
 			"answers": { "nickname": "Ada" },
@@ -119,7 +129,15 @@
 				{
 					"id": "secret",
 					"name": "input",
-					"props": { "name": "secret", "logic": { "show": { "match": "all", "groups": [{ "match": "all", "conditions": [{ "field": "role", "operator": "in", "value": ["owner", "admin"] }] }] } } }
+					"props": {
+						"name": "secret",
+						"logic": {
+							"show": {
+								"match": "all",
+								"groups": [{ "match": "all", "conditions": [{ "field": "role", "operator": "in", "value": ["owner", "admin"] }] }]
+							}
+						}
+					}
 				}
 			],
 			"answers": { "role": "admin" },
@@ -133,7 +151,12 @@
 				{
 					"id": "golang",
 					"name": "input",
-					"props": { "name": "golang", "logic": { "show": { "match": "all", "groups": [{ "match": "all", "conditions": [{ "field": "skills", "operator": "contains", "value": "go" }] }] } } }
+					"props": {
+						"name": "golang",
+						"logic": {
+							"show": { "match": "all", "groups": [{ "match": "all", "conditions": [{ "field": "skills", "operator": "contains", "value": "go" }] }] }
+						}
+					}
 				}
 			],
 			"answers": { "skills": ["go", "ts"] },
@@ -147,7 +170,15 @@
 				{
 					"id": "email",
 					"name": "input",
-					"props": { "name": "email", "logic": { "show": { "match": "all", "groups": [{ "match": "all", "conditions": [{ "field": "subscribe", "operator": "equals", "value": true }] }] } } }
+					"props": {
+						"name": "email",
+						"logic": {
+							"show": {
+								"match": "all",
+								"groups": [{ "match": "all", "conditions": [{ "field": "subscribe", "operator": "equals", "value": true }] }]
+							}
+						}
+					}
 				}
 			],
 			"answers": { "subscribe": true },
@@ -161,7 +192,15 @@
 				{
 					"id": "email",
 					"name": "input",
-					"props": { "name": "email", "logic": { "show": { "match": "all", "groups": [{ "match": "all", "conditions": [{ "field": "subscribe", "operator": "equals", "value": "true" }] }] } } }
+					"props": {
+						"name": "email",
+						"logic": {
+							"show": {
+								"match": "all",
+								"groups": [{ "match": "all", "conditions": [{ "field": "subscribe", "operator": "equals", "value": "true" }] }]
+							}
+						}
+					}
 				}
 			],
 			"answers": { "subscribe": true },
@@ -174,7 +213,16 @@
 			"name": "a required-if condition applies when it matches",
 			"body": [
 				{ "id": "amount", "name": "numberInput", "props": { "name": "amount" } },
-				{ "id": "approval", "name": "input", "props": { "name": "approval", "logic": { "require": { "match": "all", "groups": [{ "match": "all", "conditions": [{ "field": "amount", "operator": "gt", "value": 1000 }] }] } } } }
+				{
+					"id": "approval",
+					"name": "input",
+					"props": {
+						"name": "approval",
+						"logic": {
+							"require": { "match": "all", "groups": [{ "match": "all", "conditions": [{ "field": "amount", "operator": "gt", "value": 1000 }] }] }
+						}
+					}
+				}
 			],
 			"answers": { "amount": 1500 },
 			"field": "approval",
@@ -184,7 +232,16 @@
 			"name": "a required-if condition does not apply when it misses",
 			"body": [
 				{ "id": "amount", "name": "numberInput", "props": { "name": "amount" } },
-				{ "id": "approval", "name": "input", "props": { "name": "approval", "logic": { "require": { "match": "all", "groups": [{ "match": "all", "conditions": [{ "field": "amount", "operator": "gt", "value": 1000 }] }] } } } }
+				{
+					"id": "approval",
+					"name": "input",
+					"props": {
+						"name": "approval",
+						"logic": {
+							"require": { "match": "all", "groups": [{ "match": "all", "conditions": [{ "field": "amount", "operator": "gt", "value": 1000 }] }] }
+						}
+					}
+				}
 			],
 			"answers": { "amount": 10 },
 			"field": "approval",
@@ -200,7 +257,12 @@
 					"props": {
 						"name": "company",
 						"required": true,
-						"logic": { "show": { "match": "all", "groups": [{ "match": "all", "conditions": [{ "field": "kind", "operator": "equals", "value": "business" }] }] } }
+						"logic": {
+							"show": {
+								"match": "all",
+								"groups": [{ "match": "all", "conditions": [{ "field": "kind", "operator": "equals", "value": "business" }] }]
+							}
+						}
 					}
 				}
 			],
@@ -214,7 +276,23 @@
 			"name": "a forward jump skips a page",
 			"body": [
 				{ "id": "kind", "name": "input", "props": { "name": "kind" } },
-				{ "id": "b1", "name": "pageBreak", "props": { "logic": { "jumps": [{ "condition": { "match": "all", "groups": [{ "match": "all", "conditions": [{ "field": "kind", "operator": "equals", "value": "business" }] }] }, "target": 3 }] } } },
+				{
+					"id": "b1",
+					"name": "pageBreak",
+					"props": {
+						"logic": {
+							"jumps": [
+								{
+									"condition": {
+										"match": "all",
+										"groups": [{ "match": "all", "conditions": [{ "field": "kind", "operator": "equals", "value": "business" }] }]
+									},
+									"target": 3
+								}
+							]
+						}
+					}
+				},
 				{ "id": "personal", "name": "input", "props": { "name": "personal" } },
 				{ "id": "b2", "name": "pageBreak", "props": {} },
 				{ "id": "company", "name": "input", "props": { "name": "company" } }
@@ -227,7 +305,23 @@
 			"name": "without a matching jump the next page is used",
 			"body": [
 				{ "id": "kind", "name": "input", "props": { "name": "kind" } },
-				{ "id": "b1", "name": "pageBreak", "props": { "logic": { "jumps": [{ "condition": { "match": "all", "groups": [{ "match": "all", "conditions": [{ "field": "kind", "operator": "equals", "value": "business" }] }] }, "target": 3 }] } } },
+				{
+					"id": "b1",
+					"name": "pageBreak",
+					"props": {
+						"logic": {
+							"jumps": [
+								{
+									"condition": {
+										"match": "all",
+										"groups": [{ "match": "all", "conditions": [{ "field": "kind", "operator": "equals", "value": "business" }] }]
+									},
+									"target": 3
+								}
+							]
+						}
+					}
+				},
 				{ "id": "personal", "name": "input", "props": { "name": "personal" } },
 				{ "id": "b2", "name": "pageBreak", "props": {} },
 				{ "id": "company", "name": "input", "props": { "name": "company" } }
@@ -242,7 +336,23 @@
 				{ "id": "a", "name": "input", "props": { "name": "a" } },
 				{ "id": "b1", "name": "pageBreak", "props": {} },
 				{ "id": "b", "name": "input", "props": { "name": "b" } },
-				{ "id": "b2", "name": "pageBreak", "props": { "logic": { "jumps": [{ "condition": { "match": "all", "groups": [{ "match": "all", "conditions": [{ "field": "back", "operator": "equals", "value": "yes" }] }] }, "target": 1 }] } } },
+				{
+					"id": "b2",
+					"name": "pageBreak",
+					"props": {
+						"logic": {
+							"jumps": [
+								{
+									"condition": {
+										"match": "all",
+										"groups": [{ "match": "all", "conditions": [{ "field": "back", "operator": "equals", "value": "yes" }] }]
+									},
+									"target": 1
+								}
+							]
+						}
+					}
+				},
 				{ "id": "c", "name": "input", "props": { "name": "c" } }
 			],
 			"answers": { "back": "yes" },
@@ -253,7 +363,23 @@
 			"name": "an end jump finishes the form",
 			"body": [
 				{ "id": "kind", "name": "input", "props": { "name": "kind" } },
-				{ "id": "b1", "name": "pageBreak", "props": { "logic": { "jumps": [{ "condition": { "match": "all", "groups": [{ "match": "all", "conditions": [{ "field": "kind", "operator": "equals", "value": "personal" }] }] }, "target": "end" }] } } },
+				{
+					"id": "b1",
+					"name": "pageBreak",
+					"props": {
+						"logic": {
+							"jumps": [
+								{
+									"condition": {
+										"match": "all",
+										"groups": [{ "match": "all", "conditions": [{ "field": "kind", "operator": "equals", "value": "personal" }] }]
+									},
+									"target": "end"
+								}
+							]
+						}
+					}
+				},
 				{ "id": "company", "name": "input", "props": { "name": "company" } }
 			],
 			"answers": { "kind": "personal" },
@@ -266,7 +392,15 @@
 				{ "id": "a", "name": "input", "props": { "name": "a" } },
 				{ "id": "b1", "name": "pageBreak", "props": {} },
 				{ "id": "b", "name": "input", "props": { "name": "b" } },
-				{ "id": "b2", "name": "pageBreak", "props": { "logic": { "show": { "match": "all", "groups": [{ "match": "all", "conditions": [{ "field": "a", "operator": "equals", "value": "show" }] }] } } } },
+				{
+					"id": "b2",
+					"name": "pageBreak",
+					"props": {
+						"logic": {
+							"show": { "match": "all", "groups": [{ "match": "all", "conditions": [{ "field": "a", "operator": "equals", "value": "show" }] }] }
+						}
+					}
+				},
 				{ "id": "c", "name": "input", "props": { "name": "c" } }
 			],
 			"answers": { "a": "skip" },
@@ -277,7 +411,20 @@
 			"name": "a jump to the current page advances instead of stalling",
 			"body": [
 				{ "id": "a", "name": "input", "props": { "name": "a" } },
-				{ "id": "b1", "name": "pageBreak", "props": { "logic": { "jumps": [{ "condition": { "match": "all", "groups": [{ "match": "all", "conditions": [{ "field": "a", "operator": "exists" }] }] }, "target": 1 }] } } },
+				{
+					"id": "b1",
+					"name": "pageBreak",
+					"props": {
+						"logic": {
+							"jumps": [
+								{
+									"condition": { "match": "all", "groups": [{ "match": "all", "conditions": [{ "field": "a", "operator": "exists" }] }] },
+									"target": 1
+								}
+							]
+						}
+					}
+				},
 				{ "id": "b", "name": "input", "props": { "name": "b" } }
 			],
 			"answers": { "a": "x" },

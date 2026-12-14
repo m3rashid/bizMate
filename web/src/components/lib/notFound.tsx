@@ -20,7 +20,7 @@ export function NotFound({ ...props }: NotFoundProps) {
 	return (
 		<main className='grid min-h-full place-items-center bg-white px-6 py-16 sm:py-24 lg:px-8'>
 			<div className='text-center'>
-				{!props.hideCode ? <p className='text-base font-semibold text-primary'>{props.code || '404'}</p> : null}
+				{!props.hideCode ? <p className='text-primary text-base font-semibold'>{props.code || '404'}</p> : null}
 				<h1 className='mt-3 text-2xl font-bold tracking-tight text-gray-900 sm:text-4xl'>{t(props.title || 'Page not found')}</h1>
 				<p className='mt-6 text-base leading-7 text-gray-600'>{t(props.description || 'Sorry, we couldn’t find the page you’re looking for')}</p>
 
@@ -28,12 +28,12 @@ export function NotFound({ ...props }: NotFoundProps) {
 					<div className='mt-10 flex items-center justify-center gap-x-6'>
 						<Link
 							href={props.homeHref ?? '/'}
-							className='rounded-md bg-primary px-3.5 py-2.5 text-sm font-semibold text-white shadow-xs hover:bg-primaryDark focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary'
+							className='bg-primary hover:bg-primaryDark focus-visible:outline-primary rounded-md px-3.5 py-2.5 text-sm font-semibold text-white shadow-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2'
 						>
 							{t('Go back home')}
 						</Link>
 
-						<Link href='/support' className='flex items-center justify-center gap-2 text-sm font-semibold leading-6'>
+						<Link href='/support' className='flex items-center justify-center gap-2 text-sm leading-6 font-semibold'>
 							<span>{t('Contact support')}</span>
 							<ArrowRightIcon className='h-4 animate-pulse' />
 						</Link>

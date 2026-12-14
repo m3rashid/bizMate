@@ -16,7 +16,7 @@ export function Pagination(props: PaginationProps) {
 	if (!props.hasPreviousPage && !props.hasNextPage) return null;
 
 	return (
-		<nav className='flex items-center justify-between border-b-2 border-pageBg bg-white p-2' aria-label={t('Pagination')}>
+		<nav className='border-pageBg flex items-center justify-between border-b-2 bg-white p-2' aria-label={t('Pagination')}>
 			<div className='hidden sm:block'>
 				<p className='text-sm text-gray-700'>
 					{t('Showing')}&nbsp;

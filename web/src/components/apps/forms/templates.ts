@@ -134,7 +134,15 @@ export const formTemplates: FormTemplate[] = [
 				logic: {
 					show: {
 						match: 'all',
-						groups: [{ match: 'any', conditions: [{ field: 'kind', operator: 'equals', value: 'Billing' }, { field: 'kind', operator: 'equals', value: 'Shipping' }] }],
+						groups: [
+							{
+								match: 'any',
+								conditions: [
+									{ field: 'kind', operator: 'equals', value: 'Billing' },
+									{ field: 'kind', operator: 'equals', value: 'Shipping' },
+								],
+							},
+						],
 					},
 				},
 			}),

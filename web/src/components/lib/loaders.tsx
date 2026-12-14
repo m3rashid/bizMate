@@ -32,15 +32,15 @@ export function SkeletonTable(props: { contentLength?: number }) {
 				{Array(2)
 					.fill(1)
 					.map((_, i) => (
-						<div key={`skeleton-table-header-${i}`} className='h-12 w-1/4 rounded bg-skeletonDark' />
+						<div key={`skeleton-table-header-${i}`} className='bg-skeletonDark h-12 w-1/4 rounded' />
 					))}
 			</div>
 
-			<div className='mb-1 bg-skeletonDark p-6'></div>
+			<div className='bg-skeletonDark mb-1 p-6'></div>
 			{Array(props.contentLength ?? 10)
 				.fill(1)
 				.map((_, i) => (
-					<div key={`skeleton-table-contents-${i}`} className='mb-1 bg-skeletonLight py-5' />
+					<div key={`skeleton-table-contents-${i}`} className='bg-skeletonLight mb-1 py-5' />
 				))}
 		</div>
 	);
@@ -53,7 +53,7 @@ export function SkeletonCardList(props: { contentLength?: number }) {
 				{Array(2)
 					.fill(1)
 					.map((_, i) => (
-						<div key={`skeleton-cardlist-header-${i}`} className='h-12 w-1/4 rounded bg-skeletonDark' />
+						<div key={`skeleton-cardlist-header-${i}`} className='bg-skeletonDark h-12 w-1/4 rounded' />
 					))}
 			</div>
 
@@ -61,7 +61,7 @@ export function SkeletonCardList(props: { contentLength?: number }) {
 				{Array(props.contentLength ?? 10)
 					.fill(1)
 					.map((_, i) => (
-						<div key={`skeleton-cardlist-contents-${i}`} className='mb-1 h-16 rounded-lg bg-skeletonLight py-5 sm:h-24 md:h-28' />
+						<div key={`skeleton-cardlist-contents-${i}`} className='bg-skeletonLight mb-1 h-16 rounded-lg py-5 sm:h-24 md:h-28' />
 					))}
 			</div>
 		</div>

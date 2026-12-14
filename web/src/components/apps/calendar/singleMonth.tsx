@@ -51,7 +51,7 @@ export function SingleMonthCalendar() {
 	}
 
 	return (
-		<div className='grid-rows-24 relative grid grid-cols-7 pb-12'>
+		<div className='relative grid grid-cols-7 grid-rows-24 pb-12'>
 			{daysInWeek.map((day) => {
 				return (
 					<div key={day.toString()} className='col-span-1 flex flex-col items-center justify-center gap-1 pb-2 text-center'>
@@ -89,7 +89,7 @@ export function SingleMonthCalendar() {
 										e.stopPropagation();
 										setEditEvent(event);
 									}}
-									className='cursor-pointer truncate rounded bg-blue-600 px-2 py-1 text-xs text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary'
+									className='focus-visible:outline-primary cursor-pointer truncate rounded bg-blue-600 px-2 py-1 text-xs text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2'
 									style={{ backgroundColor: event.color || undefined }}
 									title={event.name}
 								>

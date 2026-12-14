@@ -11,7 +11,7 @@ export function DescriptionList(props: DescriptionListProps) {
 		<div>
 			{props.title || props.description ? (
 				<div className='px-4 sm:px-0'>
-					{props.title ? <h3 className='text-base font-semibold leading-7 text-gray-900'>{props.title}</h3> : null}
+					{props.title ? <h3 className='text-base leading-7 font-semibold text-gray-900'>{props.title}</h3> : null}
 					{props.description ? <p className='mt-1 max-w-2xl text-sm leading-6 text-gray-500'>{props.description}</p> : null}
 				</div>
 			) : null}
@@ -19,7 +19,7 @@ export function DescriptionList(props: DescriptionListProps) {
 				<dl className='divide-y divide-gray-100'>
 					{props.data.map((d, idx) => (
 						<div key={idx} className='px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-0'>
-							<dt className='text-sm font-medium leading-6 text-gray-900'>{d.left}</dt>
+							<dt className='text-sm leading-6 font-medium text-gray-900'>{d.left}</dt>
 							<dd className='mt-1 text-sm leading-6 text-gray-700 sm:col-span-2 sm:mt-0'>{d.right}</dd>
 						</div>
 					))}

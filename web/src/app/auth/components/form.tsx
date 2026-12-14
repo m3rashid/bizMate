@@ -168,6 +168,10 @@ export function CredentialsAuthForm(props: CredentialsAuthFormProps) {
 					</>
 				)}
 
+				{!twoFactorChallenge && props.type === 'login' && publicConfig?.data?.googleOauthEnabled ? (
+					<Button type='button' variant='simple' label={t('Login with Google')} onClick={() => (window.location.href = `${baseUrl}/auth/google`)} />
+				) : null}
+
 				<Button
 					type='submit'
 					className='mt-2'
@@ -201,7 +205,7 @@ export function CredentialsAuthForm(props: CredentialsAuthFormProps) {
 				) : null}
 
 				{twoFactorChallenge ? (
-					<button type='button' className='text-sm text-primary hover:text-danger' onClick={() => setTwoFactorChallenge('')}>
+					<button type='button' className='text-primary hover:text-danger text-sm' onClick={() => setTwoFactorChallenge('')}>
 						{t('Back to login')}
 					</button>
 				) : null}
@@ -210,7 +214,7 @@ export function CredentialsAuthForm(props: CredentialsAuthFormProps) {
 			{registerError ? (
 				<p className='text-sm text-gray-700'>
 					{registerError}{' '}
-					<Link href={loginHref} className='cursor-pointer text-primary hover:text-danger'>
+					<Link href={loginHref} className='text-primary hover:text-danger cursor-pointer'>
 						{t('Log in instead')}
 					</Link>
 				</p>

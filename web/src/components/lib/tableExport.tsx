@@ -60,7 +60,7 @@ export function TableExport(props: TableExportProps) {
 					<PageLoader />
 				) : !result || result.data.fields.length === 0 ? (
 					<div>
-						<label className='block text-sm font-medium leading-6 text-gray-900'>{t('No columns to select')}</label>
+						<label className='block text-sm leading-6 font-medium text-gray-900'>{t('No columns to select')}</label>
 					</div>
 				) : (
 					<form className='flex w-full flex-col gap-4' onSubmit={handleSubmit}>
@@ -68,7 +68,7 @@ export function TableExport(props: TableExportProps) {
 							<SingleSelectInput name='format' label={t('Export format')} options={selectOptions} />
 						</div>
 
-						<label className='block px-4 text-sm font-medium leading-6 text-gray-900'>{t('Select Columns to include')}</label>
+						<label className='block px-4 text-sm leading-6 font-medium text-gray-900'>{t('Select Columns to include')}</label>
 
 						<div className='grid max-h-80 grid-cols-1 gap-2 overflow-hidden p-4 pt-0 hover:overflow-auto md:grid-cols-2 md:gap-4'>
 							{result.data.fields.map((field) => (

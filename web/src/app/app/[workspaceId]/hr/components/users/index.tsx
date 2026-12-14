@@ -22,7 +22,7 @@ function UserCard({ workspaceId, onShowDetail, ...user }: User & { workspaceId: 
 	const { t } = useTranslation();
 	const router = useRouter();
 	return (
-		<div className='relative h-min select-none rounded-lg p-2.5 shadow-xs ring-1 ring-gray-100 hover:ring-primary'>
+		<div className='hover:ring-primary relative h-min rounded-lg p-2.5 shadow-xs ring-1 ring-gray-100 select-none'>
 			<div>
 				<div className='flex items-center gap-2'>
 					<button

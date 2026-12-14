@@ -26,7 +26,7 @@ function ShowRichTextData(props: { data: any; label: string }) {
 				{t('Show Contents')}
 			</Button>
 			<Modal open={modalOpen} setOpen={setModalOpen} title={props.label}>
-				<ShowRichText data={props.data} className='my-0 border-2 border-borderColor p-0 shadow-none' />
+				<ShowRichText data={props.data} className='border-borderColor my-0 border-2 p-0 shadow-none' />
 			</Modal>
 		</>
 	);
@@ -91,7 +91,7 @@ export function parseFormResponses(
 				{
 					title: t('Submitted By'),
 					dataKey: 'createdByUser',
-					render: ({ row }: { row: any }) => <span className='text-sm text-disabled'>{memberName(row.createdByUser) ?? t('Anonymous')}</span>,
+					render: ({ row }: { row: any }) => <span className='text-disabled text-sm'>{memberName(row.createdByUser) ?? t('Anonymous')}</span>,
 				},
 			],
 		};

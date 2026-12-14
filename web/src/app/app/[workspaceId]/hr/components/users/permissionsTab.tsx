@@ -76,7 +76,13 @@ export function UserBarePermissions(props: { userId: string; workspaceId: string
 		{
 			dataKey: 'level',
 			title: t('Status'),
-			render: ({ row }) => <p>{permissionLevelLabels(row.level).map((label) => t(label)).join(', ') || t('none')}</p>,
+			render: ({ row }) => (
+				<p>
+					{permissionLevelLabels(row.level)
+						.map((label) => t(label))
+						.join(', ') || t('none')}
+				</p>
+			),
 		},
 		{
 			dataKey: 'object_id',
@@ -126,7 +132,7 @@ export function UserBarePermissions(props: { userId: string; workspaceId: string
 				</Button>
 			</form>
 
-			<h2 className='mb-2 mt-4 px-4 font-semibold'>{t('Existing bare permissions')}</h2>
+			<h2 className='mt-4 mb-2 px-4 font-semibold'>{t('Existing bare permissions')}</h2>
 			<SimpleTable<any>
 				columns={tableColumns}
 				data={data.data || []}

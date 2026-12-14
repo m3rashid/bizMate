@@ -52,7 +52,7 @@ export function NotificationsCenter(props: { workspaceId: string }) {
 			<div className='flex flex-wrap items-center justify-between gap-2'>
 				<div>
 					<h1 className='text-2xl font-bold'>{t('Notifications')}</h1>
-					<p className='text-sm text-disabled'>{t('Everything that happened while you were away')}</p>
+					<p className='text-disabled text-sm'>{t('Everything that happened while you were away')}</p>
 				</div>
 				<Button size='small' variant='simple' onClick={() => markAllRead.mutate()}>
 					{t('Mark all read')}
@@ -79,7 +79,7 @@ export function NotificationsCenter(props: { workspaceId: string }) {
 			) : docs.length === 0 ? (
 				<EmptyState title={t('No notifications yet')} className='h-40' />
 			) : (
-				<ul className='flex flex-col divide-y divide-borderColor rounded-md border border-borderColor'>
+				<ul className='divide-borderColor border-borderColor flex flex-col divide-y rounded-md border'>
 					{docs.map((notification) => (
 						<li key={notification.id} className={cn('flex items-start gap-3 p-3', !notification.read_at && 'bg-primaryLight/10')}>
 							<span
@@ -96,8 +96,8 @@ export function NotificationsCenter(props: { workspaceId: string }) {
 								>
 									{notification.title}
 								</Link>
-								<p className='text-sm text-disabled'>{notification.body}</p>
-								<p className='text-xs text-disabled'>{formatDateTime(notification.created_at)}</p>
+								<p className='text-disabled text-sm'>{notification.body}</p>
+								<p className='text-disabled text-xs'>{formatDateTime(notification.created_at)}</p>
 							</div>
 							{notification.read_at ? null : (
 								<Button size='small' variant='simple' onClick={() => markRead.mutate(notification.id)}>
@@ -118,7 +118,7 @@ export function NotificationsCenter(props: { workspaceId: string }) {
 			) : null}
 
 			<Card title={t('Notification settings')} description={t('Choose what reaches you and how')}>
-				<div className='flex flex-col divide-y divide-borderColor'>
+				<div className='divide-borderColor flex flex-col divide-y'>
 					{localPreferences.map((preference) => (
 						<div key={preference.category} className='flex flex-wrap items-center justify-between gap-3 py-3'>
 							<span className='text-sm font-medium'>
@@ -130,7 +130,7 @@ export function NotificationsCenter(props: { workspaceId: string }) {
 										type='checkbox'
 										checked={preference.in_app}
 										onChange={(e) => savePreference({ ...preference, in_app: e.target.checked })}
-										className='h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary'
+										className='text-primary focus:ring-primary h-4 w-4 rounded border-gray-300'
 									/>
 									{t('In-app')}
 								</label>
@@ -139,7 +139,7 @@ export function NotificationsCenter(props: { workspaceId: string }) {
 										type='checkbox'
 										checked={preference.email}
 										onChange={(e) => savePreference({ ...preference, email: e.target.checked })}
-										className='h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary'
+										className='text-primary focus:ring-primary h-4 w-4 rounded border-gray-300'
 									/>
 									{t('Email')}
 								</label>

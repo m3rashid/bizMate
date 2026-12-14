@@ -21,7 +21,7 @@ export default async function FormPreview(props: NextjsPageProps<{ workspaceId: 
 	return (
 		<HydrationBoundary state={dehydrate(queryClient)}>
 			<PageContainer workspaceId={params.workspaceId} bodyClassName='flex flex-col items-center gap-4'>
-				<FormNav workspaceId={params.workspaceId} formId={params.formId} active='preview' className='min-w-80 max-w-[650px]' />
+				<FormNav workspaceId={params.workspaceId} formId={params.formId} active='preview' className='max-w-[650px] min-w-80' />
 
 				<PreviewForm formId={params.formId} workspaceId={params.workspaceId} />
 			</PageContainer>

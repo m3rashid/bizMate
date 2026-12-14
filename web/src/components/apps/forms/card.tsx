@@ -32,7 +32,7 @@ export function FormCard(props: Form & { onEdit: () => void; workspaceId: string
 	const [shareOpen, setShareOpen] = useState(false);
 
 	return (
-		<div className='relative h-min select-none rounded-lg p-2.5 shadow-xs ring-1 ring-gray-100 hover:ring-primary'>
+		<div className='hover:ring-primary relative h-min rounded-lg p-2.5 shadow-xs ring-1 ring-gray-100 select-none'>
 			<ShareFormModal form={props} workspaceId={props.workspaceId} open={shareOpen} setOpen={setShareOpen} />
 			<div className='flex grow items-center gap-2'>
 				<Link
@@ -58,11 +58,11 @@ export function FormCard(props: Form & { onEdit: () => void; workspaceId: string
 						</div>
 					}
 				>
-					<InformationCircleIcon className='h-5 w-5 text-disabled' />
+					<InformationCircleIcon className='text-disabled h-5 w-5' />
 				</Tooltip>
 			</div>
 
-			<div className='mb-2 text-xs text-disabled'>{`${t('Created')}: ${formatDateTime(props.created_at)}`}</div>
+			<div className='text-disabled mb-2 text-xs'>{`${t('Created')}: ${formatDateTime(props.created_at)}`}</div>
 			{props.description ? <div className='text-sm'>{props.description}</div> : null}
 
 			<CardActions
@@ -88,7 +88,7 @@ export function FormCard(props: Form & { onEdit: () => void; workspaceId: string
 				<Tooltip label={t('Copy Form URL')} position='right'>
 					<IconButton
 						label={t('Copy Form URL')}
-						className='h-7 w-7 rounded-lg bg-secondary p-1.5 text-white hover:bg-secondary hover:text-white'
+						className='bg-secondary hover:bg-secondary h-7 w-7 rounded-lg p-1.5 text-white hover:text-white'
 						onClick={() => {
 							navigator.clipboard.writeText(`${window.location.origin}/app/${props.workspaceId}/forms/${props.id}`);
 							toast.success(t('Copied Form URL to clipboard'));
@@ -100,7 +100,7 @@ export function FormCard(props: Form & { onEdit: () => void; workspaceId: string
 				<Tooltip label={t('Share Form')} position='right'>
 					<IconButton
 						label={t('Share Form')}
-						className='h-7 w-7 rounded-lg bg-primary p-1.5 text-white hover:bg-primary hover:text-white'
+						className='bg-primary hover:bg-primary h-7 w-7 rounded-lg p-1.5 text-white hover:text-white'
 						onClick={() => setShareOpen(true)}
 						icon={<ShareIcon className='h-4 w-4' />}
 					/>

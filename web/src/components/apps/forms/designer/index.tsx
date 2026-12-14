@@ -79,17 +79,17 @@ export function FormDesignerComponentInner(form: Form) {
 	return (
 		<DndContext sensors={sensors} collisionDetection={closestCorners} onDragEnd={handleDragEnd}>
 			<div className='flex h-full flex-col overflow-auto lg:flex-row lg:overflow-hidden'>
-				<div className='w-full shrink-0 overflow-y-auto bg-gray-100 p-2.5 drop-shadow-xs lg:min-w-64 lg:max-w-72'>
+				<div className='w-full shrink-0 overflow-y-auto bg-gray-100 p-2.5 drop-shadow-xs lg:max-w-72 lg:min-w-64'>
 					<Link
 						href={`/app/${form.workspace_id}/forms`}
-						className='mb-2 inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-sm font-medium text-gray-600 hover:bg-white hover:text-primary'
+						className='hover:text-primary mb-2 inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-sm font-medium text-gray-600 hover:bg-white'
 					>
 						<ArrowLeftIcon className='h-4 w-4' />
 						{t('Back to Forms')}
 					</Link>
 					{widgetGroups.map((group) => (
 						<details key={group.id} open={group.id === 'inputs'} className='mb-2 rounded-md bg-white/70 px-2 py-1'>
-							<summary className='cursor-pointer select-none py-1 text-sm font-semibold text-gray-700'>{t(group.label)}</summary>
+							<summary className='cursor-pointer py-1 text-sm font-semibold text-gray-700 select-none'>{t(group.label)}</summary>
 							<div className='mt-1 grid grid-cols-2 gap-2'>
 								{supportedWidgets
 									.filter((widgetConfig) => widgetConfig.group === group.id)

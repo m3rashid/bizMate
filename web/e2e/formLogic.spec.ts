@@ -25,7 +25,10 @@ test.describe('form logic designer', () => {
 			// select the company field on the canvas
 			await page.locator('div.group').filter({ hasText: 'Company' }).first().click();
 
-			const logicPanel = page.locator('details').filter({ has: page.getByText('Logic', { exact: true }) }).first();
+			const logicPanel = page
+				.locator('details')
+				.filter({ has: page.getByText('Logic', { exact: true }) })
+				.first();
 			await logicPanel.getByRole('button', { name: 'Add show condition' }).click();
 
 			// rule 1: role equals owner
@@ -53,7 +56,11 @@ test.describe('form logic designer', () => {
 			await page.goto(`/app/${fixtures.workspace.id}/forms/${formId}/designer`);
 			await page.locator('div.group').filter({ hasText: 'Company' }).first().click();
 			await expect(
-				page.locator('details').filter({ has: page.getByText('Logic', { exact: true }) }).first().locator('#field-0-0')
+				page
+					.locator('details')
+					.filter({ has: page.getByText('Logic', { exact: true }) })
+					.first()
+					.locator('#field-0-0')
 			).toHaveValue('role');
 		} finally {
 			await deleteForm(owner, fixtures.workspace.id, formId);
@@ -97,7 +104,10 @@ test.describe('form logic designer', () => {
 			await page.goto(`/app/${fixtures.workspace.id}/forms/${formId}/designer`);
 			await page.locator('div.group').filter({ hasText: 'Step two' }).first().click();
 
-			const logicPanel = page.locator('details').filter({ has: page.getByText('Logic', { exact: true }) }).first();
+			const logicPanel = page
+				.locator('details')
+				.filter({ has: page.getByText('Logic', { exact: true }) })
+				.first();
 			await logicPanel.getByRole('button', { name: 'Add jump rule' }).click();
 			await logicPanel.locator('#field-0-0').selectOption('kind');
 			// the value control adapts to the referenced field: a plain input stays a text box
@@ -167,7 +177,7 @@ test.describe('form logic designer', () => {
 		}
 	});
 
-	test('@core the designer rejects a condition on a deleted field', async ({ page, fixtures, apiAs }, testInfo) => {
+	test('@core the designer rejects a condition on a deleted field', async ({ fixtures, apiAs }, testInfo) => {
 		const suffix = uniqueSuffix(testInfo);
 		const owner = await apiAs('owner');
 		const formId = await createForm(owner, fixtures.workspace.id, {
@@ -181,7 +191,9 @@ test.describe('form logic designer', () => {
 		try {
 			// the server refuses a body whose condition references a deleted field
 			const response = await owner.post(`/api/${fixtures.workspace.id}/forms/${formId}/update-form-body`, {
-				data: { form_body: [{ id: 'dangling-b', name: 'input', props: { name: 'b', label: 'B', logic: { show: showRule('gone', 'equals', 'x') } } }] },
+				data: {
+					form_body: [{ id: 'dangling-b', name: 'input', props: { name: 'b', label: 'B', logic: { show: showRule('gone', 'equals', 'x') } } }],
+				},
 			});
 			expect(response.status()).toBe(400);
 		} finally {

@@ -11,7 +11,13 @@ function SampleInput(props: { field: LogicField; value: unknown; onChange: (valu
 	const { t } = useTranslation();
 	const { field, value, onChange } = props;
 	if (field.kind === 'select' || field.kind === 'boolean') {
-		const options = field.kind === 'boolean' ? [{ value: 'true', label: t('true') }, { value: 'false', label: t('false') }] : field.options;
+		const options =
+			field.kind === 'boolean'
+				? [
+						{ value: 'true', label: t('true') },
+						{ value: 'false', label: t('false') },
+					]
+				: field.options;
 		return (
 			<LogicSelect
 				name={`sample-${field.name}`}
@@ -32,7 +38,13 @@ function SampleInput(props: { field: LogicField; value: unknown; onChange: (valu
 			onChange={(e) => {
 				const text = e.target.value;
 				if (field.kind === 'number') onChange(text === '' ? '' : Number(text));
-				else if (field.kind === 'multi') onChange(text.split(',').map((item) => item.trim()).filter(Boolean));
+				else if (field.kind === 'multi')
+					onChange(
+						text
+							.split(',')
+							.map((item) => item.trim())
+							.filter(Boolean)
+					);
 				else onChange(text);
 			}}
 		/>
@@ -71,12 +83,17 @@ export function LogicPreview() {
 
 	return (
 		<details className='mt-4 w-full max-w-[650px] rounded-md border border-gray-200 bg-white px-3 py-2'>
-			<summary className='cursor-pointer select-none text-sm font-medium text-gray-700'>{t('Logic preview')}</summary>
+			<summary className='cursor-pointer text-sm font-medium text-gray-700 select-none'>{t('Logic preview')}</summary>
 			<div className='mt-3 flex flex-col gap-4'>
 				{fields.length > 0 ? (
 					<div className='grid grid-cols-1 gap-2 sm:grid-cols-2'>
 						{fields.map((field) => (
-							<SampleInput key={field.name} field={field} value={sample[field.name]} onChange={(value) => setSample((prev) => ({ ...prev, [field.name]: value }))} />
+							<SampleInput
+								key={field.name}
+								field={field}
+								value={sample[field.name]}
+								onChange={(value) => setSample((prev) => ({ ...prev, [field.name]: value }))}
+							/>
 						))}
 					</div>
 				) : (

@@ -148,7 +148,7 @@ export function RightSidebar() {
 	}
 
 	return (
-		<div className='w-full shrink-0 bg-gray-100 shadow-xs lg:min-w-72 lg:max-w-80'>
+		<div className='w-full shrink-0 bg-gray-100 shadow-xs lg:max-w-80 lg:min-w-72'>
 			<form ref={formRef} className='flex h-full flex-col' onChange={applyChanges} onSubmit={(e) => e.preventDefault()}>
 				<div className='flex items-center justify-between gap-2 border-b border-b-gray-200 px-3 py-2'>
 					<h2 className='text-base font-semibold'>{selectedNode ? t('Element settings') : t('Form Settings')}</h2>
@@ -163,7 +163,7 @@ export function RightSidebar() {
 					<FormRenderer formBody={formBody} className='flex flex-col gap-3' />
 					{selectedNode ? (
 						<details className='rounded-md border border-gray-200 bg-white px-3 py-2' open>
-							<summary className='cursor-pointer select-none text-sm font-medium text-gray-700'>{t('Logic')}</summary>
+							<summary className='cursor-pointer text-sm font-medium text-gray-700 select-none'>{t('Logic')}</summary>
 							{/* logic edits keep their own state: without this the form-wide
 							    onChange would re-save the props captured before the edit */}
 							<div className='mt-3 flex flex-col gap-4' onChange={(event) => event.stopPropagation()}>
@@ -185,7 +185,7 @@ export function RightSidebar() {
 					) : null}
 					{logicIssues.length > 0 ? (
 						<details className='rounded-md border border-gray-200 bg-white px-3 py-2'>
-							<summary className='cursor-pointer select-none text-sm font-medium text-gray-700'>{t('Logic health')}</summary>
+							<summary className='cursor-pointer text-sm font-medium text-gray-700 select-none'>{t('Logic health')}</summary>
 							<div className='mt-3'>
 								<LogicIssues issues={logicIssues} />
 							</div>

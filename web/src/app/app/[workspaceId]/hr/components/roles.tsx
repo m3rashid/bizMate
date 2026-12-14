@@ -15,7 +15,7 @@ import { useTranslation } from 'react-i18next';
 function RoleCard({ ...role }: Role & { onEdit: () => void }) {
 	const { t } = useTranslation();
 	return (
-		<div className='relative h-min select-none rounded-lg p-2.5 shadow-xs ring-1 ring-gray-100 hover:ring-primary'>
+		<div className='hover:ring-primary relative h-min rounded-lg p-2.5 shadow-xs ring-1 ring-gray-100 select-none'>
 			<CardActions actions={[{ label: t('Edit role'), icon: <PencilSquareIcon className='h-8 w-8 p-1.5' />, onClick: role.onEdit }]} />
 			<div>
 				<p className='font-semibold text-gray-800'>{role.display_name ?? role.name}</p>
@@ -25,7 +25,10 @@ function RoleCard({ ...role }: Role & { onEdit: () => void }) {
 			<div className='mt-2 flex flex-wrap items-center gap-2'>
 				{role.permissions.map((perm, index) => (
 					<Chip className='bg-primaryLight text-gray-600' size='small' key={index}>
-						{t(perm.object_type)} : {permissionLevelLabels(perm.level).map((label) => t(label)).join(', ')}
+						{t(perm.object_type)} :{' '}
+						{permissionLevelLabels(perm.level)
+							.map((label) => t(label))
+							.join(', ')}
 					</Chip>
 				))}
 			</div>
