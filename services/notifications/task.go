@@ -19,7 +19,7 @@ const TaskDueCategory = "task_due"
 const notify_task = "notify_task"
 
 // taskNotification is one inbox row to create, localized for its recipient.
-type taskNotification struct {
+type TaskNotification struct {
 	WorkspaceID uuid.UUID
 	UserID      uuid.UUID
 	Category    string
@@ -33,7 +33,7 @@ type taskNotification struct {
 
 // sendTaskNotification respects the recipient's per-category preferences and
 // drops a removed member. Best-effort: failures never affect the task itself.
-func sendTaskNotification(ctx context.Context, queries *repository.Queries, notification taskNotification) {
+func SendTaskNotification(ctx context.Context, queries *repository.Queries, notification TaskNotification) {
 	member, err := queries.IsUserWorkspaceMember(ctx, repository.IsUserWorkspaceMemberParams{
 		UserID:      notification.UserID,
 		WorkspaceID: notification.WorkspaceID,
@@ -54,7 +54,7 @@ func sendTaskNotification(ctx context.Context, queries *repository.Queries, noti
 	if err != nil {
 		return
 	}
-	inApp, email := resolveNotificationDelivery(stored, notification.Category)
+	inApp, email := ResolveNotificationDelivery(stored, notification.Category)
 	if !inApp && !email {
 		return
 	}
@@ -87,7 +87,7 @@ func sendTaskNotification(ctx context.Context, queries *repository.Queries, noti
 	}
 }
 
-func taskLink(workspaceId, taskId uuid.UUID) string {
+func TaskLink(workspaceId, taskId uuid.UUID) string {
 	return fmt.Sprintf("/app/%s/tasks?task=%s", workspaceId, taskId)
 }
 
@@ -113,14 +113,14 @@ func NotifyTaskAssigned(ctx context.Context, queries *repository.Queries, task r
 		if assigneeId == actorId {
 			continue
 		}
-		sendTaskNotification(ctx, queries, taskNotification{
+		SendTaskNotification(ctx, queries, TaskNotification{
 			WorkspaceID: task.WorkspaceID,
 			UserID:      assigneeId,
 			Category:    TaskAssignedCategory,
 			TitleKey:    "You were assigned to {{.Task}}",
 			BodyKey:     "Open the task to see what needs doing.",
 			Data:        map[string]interface{}{"Task": task.Title},
-			Link:        taskLink(task.WorkspaceID, task.ID),
+			Link:        TaskLink(task.WorkspaceID, task.ID),
 			EntityID:    task.ID,
 		})
 	}
@@ -131,14 +131,14 @@ func NotifyTaskAssigned(ctx context.Context, queries *repository.Queries, task r
 func NotifyTaskComment(ctx context.Context, queries *repository.Queries, task repository.Task, actorId uuid.UUID, assigneeIds []uuid.UUID, commentId uuid.UUID) {
 	subjectID := commentId.String()
 	for _, recipientId := range taskRecipients(task, assigneeIds, actorId) {
-		sendTaskNotification(ctx, queries, taskNotification{
+		SendTaskNotification(ctx, queries, TaskNotification{
 			WorkspaceID: task.WorkspaceID,
 			UserID:      recipientId,
 			Category:    TaskCommentCategory,
 			TitleKey:    "New comment on {{.Task}}",
 			BodyKey:     "Someone commented on a task you are involved in.",
 			Data:        map[string]interface{}{"Task": task.Title},
-			Link:        taskLink(task.WorkspaceID, task.ID),
+			Link:        TaskLink(task.WorkspaceID, task.ID),
 			EntityID:    task.ID,
 			SubjectID:   &subjectID,
 		})

@@ -1,0 +1,135 @@
+'use client';
+
+import { useGetAgentUsageQuery } from '@/api/agents/client';
+import { baseUrl } from '@/api/config';
+import { AgentAccountUsage } from '@/utils/types';
+import { cn } from '@/utils/helpers';
+import { Link } from 'next-view-transitions';
+import { useTranslation } from 'react-i18next';
+
+function percentOf(account: AgentAccountUsage) {
+	if (account.limit <= 0) return 100;
+	return Math.min(((account.used + account.reserved) / account.limit) * 100, 100);
+}
+
+function AccountCard(props: { title: string; account: AgentAccountUsage }) {
+	const { t } = useTranslation();
+	const percent = percentOf(props.account);
+	return (
+		<div className='rounded-lg border border-gray-200 p-4'>
+			<p className='text-sm font-medium text-gray-900'>{props.title}</p>
+			<div className='mt-3 h-2 w-full overflow-hidden rounded-full bg-gray-200' aria-hidden>
+				<div
+					className={cn('h-full', percent >= 100 ? 'bg-red-500' : percent >= 80 ? 'bg-amber-500' : 'bg-gray-600')}
+					style={{ width: `${percent}%` }}
+				/>
+			</div>
+			<dl className='mt-3 grid grid-cols-2 gap-2 text-xs sm:grid-cols-4'>
+				{[
+					['Limit', props.account.limit],
+					['Reserved', props.account.reserved],
+					['Used', props.account.used],
+					['Remaining', props.account.remaining],
+				].map(([label, value]) => (
+					<div key={String(label)}>
+						<dt className='text-gray-500'>{t(String(label))}</dt>
+						<dd className='font-medium text-gray-900'>{Math.round(Number(value))}</dd>
+					</div>
+				))}
+			</dl>
+		</div>
+	);
+}
+
+export function UsageView(props: { workspaceId: string }) {
+	const { t } = useTranslation();
+	const { data, isPending } = useGetAgentUsageQuery(props.workspaceId);
+
+	if (isPending) return <p className='text-sm text-gray-500'>{t('Loading')}…</p>;
+	const usage = data?.data;
+	if (!usage) return null;
+
+	const exhausted = usage.my_allowance.limit > 0 && usage.my_allowance.remaining <= 0;
+
+	return (
+		<div className='flex flex-col gap-4'>
+			<div>
+				<h1 className='text-2xl leading-6 font-semibold text-gray-900'>{t('Usage')}</h1>
+				<p className='mt-2 text-sm text-gray-700'>{t('The workspace pays for agent runs; each member has an allowance inside the pool.')}</p>
+				<p className='mt-1 text-xs text-gray-500'>
+					{t('This month')}: {usage.period_start} ·{' '}
+					<Link href={`/app/${props.workspaceId}/connections`} className='underline'>
+						{t('Manage connections')}
+					</Link>{' '}
+					·{' '}
+					<a href={`${baseUrl}/${props.workspaceId}/agents/usage?format=csv`} className='underline'>
+						{t('Export CSV')}
+					</a>
+				</p>
+			</div>
+
+			{exhausted ? (
+				<p className='rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-800'>
+					{t('Your allowance is exhausted')} · {t('Ask your admin for more budget')}
+				</p>
+			) : null}
+
+			<div className='grid gap-3 md:grid-cols-2'>
+				<AccountCard title={t('Your allowance')} account={usage.my_allowance} />
+				<AccountCard title={t('Workspace pool')} account={usage.pool} />
+				<AccountCard title={t('Background runs')} account={usage.background} />
+			</div>
+
+			{usage.users ? (
+				<div className='overflow-x-auto rounded-lg border border-gray-200'>
+					<table className='w-full text-left text-sm'>
+						<thead className='bg-gray-50 text-xs text-gray-500'>
+							<tr>
+								<th className='p-2 font-medium'>{t('Member')}</th>
+								<th className='p-2 font-medium'>{t('Limit')}</th>
+								<th className='p-2 font-medium'>{t('Reserved')}</th>
+								<th className='p-2 font-medium'>{t('Used')}</th>
+								<th className='p-2 font-medium'>{t('Remaining')}</th>
+							</tr>
+						</thead>
+						<tbody>
+							{[...usage.users].sort((a, b) => b.used - a.used).map((user) => (
+								<tr key={user.id} className='border-t border-gray-100'>
+									<td className='p-2'>
+										{user.user_name}
+										<span className='block text-xs text-gray-400'>{user.user_email}</span>
+									</td>
+									<td className='p-2'>{Math.round(user.limit)}</td>
+									<td className='p-2'>{Math.round(user.reserved)}</td>
+									<td className='p-2'>{Math.round(user.used)}</td>
+									<td className='p-2'>{Math.round(user.limit - user.reserved - user.used)}</td>
+								</tr>
+							))}
+						</tbody>
+					</table>
+				</div>
+			) : null}
+
+			{usage.agents ? (
+				<div className='overflow-x-auto rounded-lg border border-gray-200'>
+					<table className='w-full text-left text-sm'>
+						<thead className='bg-gray-50 text-xs text-gray-500'>
+							<tr>
+								<th className='p-2 font-medium'>{t('Agent')}</th>
+								<th className='p-2 font-medium'>{t('Credits used')}</th>
+							</tr>
+						</thead>
+						<tbody>
+							{usage.agents.map((agent) => (
+								<tr key={agent.agent_id ?? agent.agent_name} className='border-t border-gray-100'>
+									<td className='p-2'>{agent.agent_name || t('Deleted agent')}</td>
+									<td className='p-2'>{Math.round(agent.used)}</td>
+								</tr>
+							))}
+						</tbody>
+					</table>
+				</div>
+			) : null}
+		</div>
+	);
+}

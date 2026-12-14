@@ -69,6 +69,27 @@ type Environment struct {
 	WorkflowCommandsQueueUrl  string
 	WorkflowWorkerConcurrency int
 
+	AgentsEnabled           bool
+	AgentModelProvider      string
+	AgentModel              string
+	AgentMeteringEnabled    bool
+	AgentApiKey             string
+	AgentBaseUrl            string
+	AgentQueueEnabled       bool
+	AgentJobsQueueUrl       string
+	AgentWorkerConcurrency  int
+	AgentMaxSteps           int
+	AgentMaxToolCalls       int
+	AgentMaxContextTokens   int
+	AgentRateLimitPerMinute int
+	AgentRateLimitBurst     int
+	RetentionEnabled        bool
+	// McpBaseUrl is the public MCP endpoint tokens are bound to; the issuer is
+	// the OAuth authorization server's public URL.
+	McpBaseUrl           string
+	OAuthServerIssuerUrl string
+	McpSessionSecret     string
+
 	// ThumbnailQueueEnabled gates the thumbnail worker; the API never uses
 	// these, it only serves the generated jpgs.
 	ThumbnailQueueEnabled bool
@@ -185,6 +206,27 @@ func SetupEnv() {
 
 		ThumbnailQueueEnabled: getEnv("THUMBNAIL_QUEUE_ENABLED", "false") == "true",
 		ThumbnailJobsQueueUrl: getEnv("THUMBNAIL_JOBS_QUEUE_URL"),
+
+		// the workspace policy is the real gate; this is only the global kill
+		// switch, so it defaults on for self-hosted installs
+		AgentsEnabled:           getEnv("AGENTS_ENABLED", "true") == "true",
+		AgentModelProvider:      getEnv("AGENT_MODEL_PROVIDER", "openai_compatible"),
+		AgentModel:              getEnv("AGENT_MODEL"),
+		AgentMeteringEnabled:    getEnv("AGENT_METERING_ENABLED", "true") == "true",
+		AgentApiKey:             getEnv("AGENT_API_KEY"),
+		AgentBaseUrl:            getEnv("AGENT_BASE_URL"),
+		AgentQueueEnabled:       getEnv("AGENT_QUEUE_ENABLED", "false") == "true",
+		AgentJobsQueueUrl:       getEnv("AGENT_JOBS_QUEUE_URL"),
+		AgentWorkerConcurrency:  getEnvInt("AGENT_WORKER_CONCURRENCY", 4),
+		AgentMaxSteps:           getEnvInt("AGENT_MAX_STEPS", 20),
+		AgentMaxToolCalls:       getEnvInt("AGENT_MAX_TOOL_CALLS", 30),
+		AgentMaxContextTokens:   getEnvInt("AGENT_MAX_CONTEXT_TOKENS", 120000),
+		AgentRateLimitPerMinute: getEnvInt("AGENT_RATE_LIMIT_PER_MINUTE", 60),
+		AgentRateLimitBurst:     getEnvInt("AGENT_RATE_LIMIT_BURST", 120),
+		RetentionEnabled:        getEnv("RETENTION_ENABLED", "false") == "true",
+		McpBaseUrl:              getEnv("MCP_BASE_URL", "http://localhost:4000/mcp"),
+		OAuthServerIssuerUrl:    getEnv("OAUTH_SERVER_ISSUER_URL", "http://localhost:4000"),
+		McpSessionSecret:        getEnv("MCP_SESSION_SECRET", ""),
 
 		SeedDefaultPassword:    getEnv("SEED_DEFAULT_PASSWORD"),
 		SessionSecret:          getEnv("SESSION_SECRET"),

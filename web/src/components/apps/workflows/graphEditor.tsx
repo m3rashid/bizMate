@@ -30,10 +30,9 @@ import {
 	ReactFlowProvider,
 	useReactFlow,
 } from '@xyflow/react';
-import { ReactNode, useEffect, useRef, useState } from 'react';
+import { ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-const emptyGraph: WorkflowGraph = { nodes: [], edges: [] };
 const nodeRfId = (index: number) => `node-${index}`;
 const edgeRfId = (index: number) => `edge-${index}`;
 const indexFromRfId = (id: string) => Number(id.split('-')[1]);
@@ -120,7 +119,12 @@ export function GraphEditor(props: {
 	fieldSuggestions?: string[];
 }) {
 	const { t } = useTranslation();
-	const graph = props.value ?? emptyGraph;
+	// API-created workflows can carry null node or edge arrays: normalize once
+	// so layout and rendering always see lists
+	const graph = useMemo<WorkflowGraph>(
+		() => ({ nodes: props.value?.nodes ?? [], edges: props.value?.edges ?? [] }),
+		[props.value]
+	);
 	const [nodes, setNodes] = useState<CanvasNode[]>([]);
 	const [edges, setEdges] = useState<CanvasEdge[]>([]);
 	const [selected, setSelected] = useState<{

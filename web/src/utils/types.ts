@@ -503,3 +503,157 @@ export type WorkflowTestResult = {
 	failed_conditions?: WorkflowTestConditionCheck[];
 	actions: WorkflowTestAction[];
 };
+
+export type Agent = {
+	id: string;
+	workspace_id: string;
+	owner_id: string;
+	kind: 'builtin' | 'external';
+	name: string;
+	avatar: string;
+	status: 'active' | 'paused' | 'archived';
+	approval_policy: 'read_only' | 'ask' | 'act_within_scope';
+	created_at: string;
+	updated_at: string;
+};
+
+export type AgentRun = {
+	id: string;
+	agent_id: string;
+	workspace_id: string;
+	owner_id: string;
+	trigger: string;
+	prompt: string;
+	status: 'queued' | 'running' | 'waiting_approval' | 'success' | 'failed' | 'canceled';
+	error_code?: string | null;
+	created_at: string;
+	updated_at: string;
+};
+
+export type AgentRunEvent = {
+	id: number;
+	run_id: string;
+	seq: number;
+	type: string;
+	payload: Record<string, unknown>;
+	created_at: string;
+};
+
+export type ApprovalCard = {
+	approval_id: string;
+	owner_id: string;
+	created_at: string;
+	action_id: string;
+	tool_name: string;
+	risk: string;
+	object_type: string;
+	object_id: string;
+	run_id: string;
+	prompt: string;
+	run_status: string;
+	agent_id: string;
+	agent_name: string;
+};
+
+export type ApprovalDetail = {
+	approval: { id: string; action_id: string; owner_id: string; status: string; created_at: string };
+	action: {
+		id: string;
+		tool_name: string;
+		risk: string;
+		object_type: string;
+		object_id: string;
+		status: string;
+		input: unknown;
+		diff: Record<string, unknown>;
+		undo_expires_at?: string;
+	};
+	run: { id: string; prompt: string; status: string };
+	agent: { id: string; name: string };
+};
+
+// shape emitted by the SSE stream endpoint
+export type AgentStreamEvent = {
+	seq: number;
+	type: string;
+	payload: Record<string, unknown>;
+	createdAt: string;
+};
+
+export type AgentAccountUsage = {
+	limit: number;
+	reserved: number;
+	used: number;
+	remaining: number;
+};
+
+export type AgentUsageUser = {
+	id: string;
+	user_id: string;
+	limit: number;
+	reserved: number;
+	used: number;
+	user_name: string;
+	user_email: string;
+};
+
+export type AgentUsageAgent = {
+	agent_id: string | null;
+	agent_name: string;
+	used: number;
+};
+
+export type AgentUsage = {
+	period_start: string;
+	pool: AgentAccountUsage;
+	my_allowance: AgentAccountUsage;
+	background: AgentAccountUsage;
+	users?: AgentUsageUser[];
+	agents?: AgentUsageAgent[];
+};
+
+export type AgentConnection = {
+	id: string;
+	agent_id: string;
+	client_id: string;
+	client_name: string;
+	user_id: string;
+	status: 'active' | 'revoked' | 'suspended';
+	scopes: string[];
+	tool_call_count: number;
+	created_at: string | null;
+	last_used_at: string | null;
+	revoked_at: string | null;
+};
+
+export type WorkspaceAgentPolicy = {
+	workspace_id: string;
+	enabled: boolean;
+	external_policy: 'closed' | 'allowlist' | 'open';
+	forbidden_object_types: string[];
+	approval_floor: string[];
+	pool_limit: number;
+	period_start: string;
+	background_enabled: boolean;
+	background_limit: number;
+};
+
+export type AllowedExternalClient = {
+	client_id: string;
+	client_name: string;
+	max_scopes: string[];
+	require_approval: boolean;
+	status: string;
+};
+
+export type PendingExternalClient = {
+	id: string;
+	name: string;
+	redirect_uris: string[];
+	created_at: string;
+};
+
+export type ExternalClients = {
+	allowed: AllowedExternalClient[];
+	pending: PendingExternalClient[];
+};

@@ -1,6 +1,7 @@
 package tasks
 
 import (
+	taskservice "bizMate/services/tasks"
 	"encoding/csv"
 	"strconv"
 	"strings"
@@ -180,19 +181,19 @@ func importTasks(ctx *fiber.Ctx) error {
 			return strings.TrimSpace(record[index])
 		}
 
-		title, ok := normalizeTaskTitle(cell("title"))
+		title, ok := taskservice.NormalizeTaskTitle(cell("title"))
 		if !ok {
 			result.Skipped++
 			continue
 		}
-		status, ok := normalizeTaskStatus(cell("status"))
+		status, ok := taskservice.NormalizeTaskStatus(cell("status"))
 		if !ok {
 			status = "todo"
 		}
 		priority := int16(0)
 		if raw := cell("priority"); raw != "" {
 			if parsed, err := strconv.Atoi(raw); err == nil {
-				if normalized, ok := normalizeTaskPriority(int16(parsed)); ok {
+				if normalized, ok := taskservice.NormalizeTaskPriority(int16(parsed)); ok {
 					priority = normalized
 				}
 			}

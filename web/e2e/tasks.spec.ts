@@ -232,6 +232,9 @@ test.describe('tasks', () => {
 			await expect(async () => {
 				const before = await (await owner.get(`/api/${workspaceId}/tasks/one/${id}`)).json();
 				if (before.data.status === 'done') return;
+				// the card can sit below the fold in a long column: a drag outside
+				// the viewport hits nothing
+				await card.scrollIntoViewIfNeeded();
 				const cardBox = (await card.boundingBox())!;
 				const columnBox = (await doneColumn.boundingBox())!;
 				await page.mouse.move(cardBox.x + 20, cardBox.y + 20);

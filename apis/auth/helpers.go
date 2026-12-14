@@ -79,18 +79,18 @@ const remove_user_from_workspace = "remove_user_from_workspace"
 
 type redisterBodyReq struct {
 	Name     string `json:"name" validate:"required,min=3,max=50"`
-	Email    string `json:"email" validate:"required,email,min=5,max=50"`
+	Email    string `json:"email" validate:"required,email,min=5,max=254"`
 	Phone    string `json:"phone,omitempty"`
 	Password string `json:"password" validate:"required,min=8,max=72"`
 }
 
 type loginBodyReq struct {
-	Email    string `json:"email" validate:"required,email,min=3,max=50"`
+	Email    string `json:"email" validate:"required,email,min=3,max=254"`
 	Password string `json:"password" validate:"required"`
 }
 
 type forgotPasswordReq struct {
-	Email string `json:"email" validate:"required,email,min=5,max=50"`
+	Email string `json:"email" validate:"required,email,min=5,max=254"`
 }
 
 type resetPasswordReq struct {
@@ -103,7 +103,7 @@ type verifyEmailReq struct {
 }
 
 type resendVerificationReq struct {
-	Email string `json:"email" validate:"required,email,min=5,max=50"`
+	Email string `json:"email" validate:"required,email,min=5,max=254"`
 }
 
 type createWorkspaceReq struct {

@@ -542,7 +542,9 @@ export function WorkflowEditor(props: { workspaceId: string; workflowId?: string
 							value={form.conditions}
 							onChange={(value) => set('conditions', value)}
 							fieldSuggestions={triggerConfigFields[form.triggerType]}
-							errors={submitAttempted ? errors : {}}
+							// shown immediately: an empty condition disables Create,
+							// so hiding the reason would leave a dead button
+							errors={errors}
 							pathPrefix='conditions'
 						/>
 					</section>

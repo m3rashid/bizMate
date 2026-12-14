@@ -1,4 +1,5 @@
 import { getUserFromCookie, logout } from '@/actions/auth';
+import { AgentSurfaces } from '@/components/apps/agents/agentSurfaces';
 import { AppDrawer } from '@/components/home/appDrawer';
 import { LanguageSwitcher } from '@/components/home/languageSwitcher';
 import { NotificationBell } from '@/components/home/notificationBell';
@@ -44,6 +45,7 @@ export async function Header(props: { workspaceId?: string; currentPage?: 'accou
 			</div>
 
 			<div className='flex items-center gap-2'>
+				{!!props.workspaceId && !!user ? <AgentSurfaces workspaceId={props.workspaceId} userId={user.userId} /> : null}
 				{!!props.workspaceId && !!user ? <NotificationBell workspaceId={props.workspaceId} /> : null}
 				<LanguageSwitcher />
 				{!!user && (!!props.workspaceId || !!props.currentPage) ? (

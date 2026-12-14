@@ -31,21 +31,21 @@ import (
 )
 
 type legacyFormResponse struct {
-	ID                   primitive.ObjectID            `bson:"_id"`
-	FormID               string                        `bson:"form_id"`
-	Deleted              *bool                         `bson:"deleted"`
-	WorkspaceID          string                        `bson:"workspace_id"`
-	CreatedAt            time.Time                     `bson:"created_at"`
-	CreatedByID          string                        `bson:"created_by_id"`
-	DeviceIp             *string                       `bson:"device_ip"`
-	SingleResponseUserID *string                       `bson:"single_response_user_id"`
-	SingleResponseEmail  *string                       `bson:"single_response_email"`
-	AnswersHash          string                        `bson:"answers_hash"`
-	DuplicateOf          *string                       `bson:"duplicate_of"`
-	Status               string                        `bson:"status"`
-	AssigneeID           *string                       `bson:"assignee_id"`
+	ID                   primitive.ObjectID              `bson:"_id"`
+	FormID               string                          `bson:"form_id"`
+	Deleted              *bool                           `bson:"deleted"`
+	WorkspaceID          string                          `bson:"workspace_id"`
+	CreatedAt            time.Time                       `bson:"created_at"`
+	CreatedByID          string                          `bson:"created_by_id"`
+	DeviceIp             *string                         `bson:"device_ip"`
+	SingleResponseUserID *string                         `bson:"single_response_user_id"`
+	SingleResponseEmail  *string                         `bson:"single_response_email"`
+	AnswersHash          string                          `bson:"answers_hash"`
+	DuplicateOf          *string                         `bson:"duplicate_of"`
+	Status               string                          `bson:"status"`
+	AssigneeID           *string                         `bson:"assignee_id"`
 	Notes                repository.FormResponseNoteList `bson:"notes"`
-	Response             map[string]interface{}        `bson:"response"`
+	Response             map[string]interface{}          `bson:"response"`
 }
 
 // mappedID keeps the migration deterministic: the same old document always

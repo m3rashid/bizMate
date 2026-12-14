@@ -9,6 +9,136 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type Agent struct {
+	ID             uuid.UUID          `json:"id"`
+	WorkspaceID    uuid.UUID          `json:"workspace_id"`
+	OwnerID        uuid.UUID          `json:"owner_id"`
+	Kind           string             `json:"kind"`
+	Name           string             `json:"name"`
+	Avatar         string             `json:"avatar"`
+	Status         string             `json:"status"`
+	ApprovalPolicy string             `json:"approval_policy"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+}
+
+type AgentAction struct {
+	ID            uuid.UUID          `json:"id"`
+	RunID         uuid.UUID          `json:"run_id"`
+	ObjectType    string             `json:"object_type"`
+	ObjectID      uuid.UUID          `json:"object_id"`
+	Operation     string             `json:"operation"`
+	Input         []byte             `json:"input"`
+	Diff          []byte             `json:"diff"`
+	Risk          string             `json:"risk"`
+	Status        string             `json:"status"`
+	ApprovalID    pgtype.UUID        `json:"approval_id"`
+	UndoPayload   []byte             `json:"undo_payload"`
+	UndoExpiresAt pgtype.Timestamptz `json:"undo_expires_at"`
+	ExecutedAt    pgtype.Timestamptz `json:"executed_at"`
+	CreatedAt     pgtype.Timestamptz `json:"created_at"`
+	ToolName      string             `json:"tool_name"`
+}
+
+type AgentConnection struct {
+	ID            uuid.UUID          `json:"id"`
+	AgentID       uuid.UUID          `json:"agent_id"`
+	ClientID      uuid.UUID          `json:"client_id"`
+	UserID        uuid.UUID          `json:"user_id"`
+	WorkspaceID   uuid.UUID          `json:"workspace_id"`
+	Scopes        []byte             `json:"scopes"`
+	Status        string             `json:"status"`
+	ToolCallCount int64              `json:"tool_call_count"`
+	CreatedAt     pgtype.Timestamptz `json:"created_at"`
+	LastUsedAt    pgtype.Timestamptz `json:"last_used_at"`
+	RevokedAt     pgtype.Timestamptz `json:"revoked_at"`
+}
+
+type AgentElicitationAnswer struct {
+	ID        string             `json:"id"`
+	Answer    []byte             `json:"answer"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+}
+
+type AgentRateBucket struct {
+	UserID      uuid.UUID          `json:"user_id"`
+	WorkspaceID uuid.UUID          `json:"workspace_id"`
+	Tokens      float64            `json:"tokens"`
+	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
+}
+
+type AgentRun struct {
+	ID              uuid.UUID          `json:"id"`
+	AgentID         uuid.UUID          `json:"agent_id"`
+	WorkspaceID     uuid.UUID          `json:"workspace_id"`
+	OwnerID         uuid.UUID          `json:"owner_id"`
+	Trigger         string             `json:"trigger"`
+	Prompt          string             `json:"prompt"`
+	Status          string             `json:"status"`
+	CreditsReserved pgtype.Numeric     `json:"credits_reserved"`
+	CreditsSettled  pgtype.Numeric     `json:"credits_settled"`
+	ErrorCode       *string            `json:"error_code"`
+	CreatedAt       pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
+}
+
+type AgentRunEvent struct {
+	ID        int64              `json:"id"`
+	RunID     uuid.UUID          `json:"run_id"`
+	Seq       int32              `json:"seq"`
+	Type      string             `json:"type"`
+	Payload   []byte             `json:"payload"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+}
+
+type AgentSchedule struct {
+	ID          uuid.UUID          `json:"id"`
+	WorkspaceID uuid.UUID          `json:"workspace_id"`
+	AgentID     uuid.UUID          `json:"agent_id"`
+	Prompt      string             `json:"prompt"`
+	Schedule    string             `json:"schedule"`
+	Timezone    string             `json:"timezone"`
+	Enabled     bool               `json:"enabled"`
+	LastRunAt   pgtype.Timestamptz `json:"last_run_at"`
+	NextRunAt   pgtype.Timestamptz `json:"next_run_at"`
+	CreatedByID uuid.UUID          `json:"created_by_id"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+}
+
+type AgentScope struct {
+	AgentID    uuid.UUID `json:"agent_id"`
+	ObjectType string    `json:"object_type"`
+	Level      int32     `json:"level"`
+}
+
+type AgentToolCall struct {
+	ID           uuid.UUID          `json:"id"`
+	ConnectionID uuid.UUID          `json:"connection_id"`
+	ToolName     string             `json:"tool_name"`
+	Outcome      string             `json:"outcome"`
+	DurationMs   int32              `json:"duration_ms"`
+	Throttled    bool               `json:"throttled"`
+	CreatedAt    pgtype.Timestamptz `json:"created_at"`
+}
+
+type AllowedClient struct {
+	WorkspaceID     uuid.UUID `json:"workspace_id"`
+	ClientID        uuid.UUID `json:"client_id"`
+	MaxScopes       []byte    `json:"max_scopes"`
+	RequireApproval bool      `json:"require_approval"`
+}
+
+type ApprovalRequest struct {
+	ID           uuid.UUID          `json:"id"`
+	ActionID     uuid.UUID          `json:"action_id"`
+	OwnerID      uuid.UUID          `json:"owner_id"`
+	ApproverID   pgtype.UUID        `json:"approver_id"`
+	Status       string             `json:"status"`
+	DecisionNote *string            `json:"decision_note"`
+	DecidedAt    pgtype.Timestamptz `json:"decided_at"`
+	CreatedAt    pgtype.Timestamptz `json:"created_at"`
+}
+
 type Asset struct {
 	ID           uuid.UUID          `json:"id"`
 	WorkspaceID  uuid.UUID          `json:"workspace_id"`
@@ -76,6 +206,39 @@ type CalendarEventReminderLog struct {
 	OccurrenceTime pgtype.Timestamptz `json:"occurrence_time"`
 	UserID         uuid.UUID          `json:"user_id"`
 	SentAt         pgtype.Timestamptz `json:"sent_at"`
+}
+
+type ConsentGrant struct {
+	ID          uuid.UUID          `json:"id"`
+	UserID      uuid.UUID          `json:"user_id"`
+	ClientID    uuid.UUID          `json:"client_id"`
+	WorkspaceID uuid.UUID          `json:"workspace_id"`
+	Scopes      []byte             `json:"scopes"`
+	Decision    string             `json:"decision"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+}
+
+type CreditAccount struct {
+	ID          uuid.UUID   `json:"id"`
+	WorkspaceID uuid.UUID   `json:"workspace_id"`
+	UserID      pgtype.UUID `json:"user_id"`
+	Kind        string      `json:"kind"`
+	PeriodStart pgtype.Date `json:"period_start"`
+	Limit       float64     `json:"limit"`
+	Reserved    float64     `json:"reserved"`
+	Used        float64     `json:"used"`
+}
+
+type CreditLedger struct {
+	ID            uuid.UUID          `json:"id"`
+	StepID        uuid.UUID          `json:"step_id"`
+	AccountID     uuid.UUID          `json:"account_id"`
+	RunID         pgtype.UUID        `json:"run_id"`
+	ActionID      pgtype.UUID        `json:"action_id"`
+	Kind          string             `json:"kind"`
+	ReservedDelta float64            `json:"reserved_delta"`
+	UsedDelta     float64            `json:"used_delta"`
+	CreatedAt     pgtype.Timestamptz `json:"created_at"`
 }
 
 type EmailOutbox struct {
@@ -161,6 +324,45 @@ type NotificationPreference struct {
 	Category    string    `json:"category"`
 	InApp       bool      `json:"in_app"`
 	Email       bool      `json:"email"`
+}
+
+type OauthAuthorizationCode struct {
+	CodeHash      string             `json:"code_hash"`
+	ClientID      uuid.UUID          `json:"client_id"`
+	UserID        uuid.UUID          `json:"user_id"`
+	WorkspaceID   uuid.UUID          `json:"workspace_id"`
+	Scopes        []byte             `json:"scopes"`
+	RedirectUri   string             `json:"redirect_uri"`
+	CodeChallenge string             `json:"code_challenge"`
+	Resource      string             `json:"resource"`
+	ExpiresAt     pgtype.Timestamptz `json:"expires_at"`
+	Used          bool               `json:"used"`
+}
+
+type OauthClient struct {
+	ID           uuid.UUID          `json:"id"`
+	Name         string             `json:"name"`
+	RedirectUris []byte             `json:"redirect_uris"`
+	Status       string             `json:"status"`
+	WorkspaceID  pgtype.UUID        `json:"workspace_id"`
+	CreatedBy    pgtype.UUID        `json:"created_by"`
+	CreatedAt    pgtype.Timestamptz `json:"created_at"`
+}
+
+type OauthToken struct {
+	ID           uuid.UUID          `json:"id"`
+	ClientID     uuid.UUID          `json:"client_id"`
+	ConnectionID uuid.UUID          `json:"connection_id"`
+	UserID       uuid.UUID          `json:"user_id"`
+	WorkspaceID  uuid.UUID          `json:"workspace_id"`
+	Kind         string             `json:"kind"`
+	TokenHash    string             `json:"token_hash"`
+	FamilyID     uuid.UUID          `json:"family_id"`
+	Scopes       []byte             `json:"scopes"`
+	ExpiresAt    pgtype.Timestamptz `json:"expires_at"`
+	RevokedAt    pgtype.Timestamptz `json:"revoked_at"`
+	LastUsedAt   pgtype.Timestamptz `json:"last_used_at"`
+	Resource     string             `json:"resource"`
 }
 
 type Project struct {
@@ -306,6 +508,13 @@ type User struct {
 	TwoFactorEnabled bool               `json:"two_factor_enabled"`
 }
 
+type UserAllowance struct {
+	WorkspaceID uuid.UUID   `json:"workspace_id"`
+	UserID      uuid.UUID   `json:"user_id"`
+	PeriodStart pgtype.Date `json:"period_start"`
+	Limit       float64     `json:"limit"`
+}
+
 type UserEmailOtp struct {
 	ID        uuid.UUID          `json:"id"`
 	UserID    uuid.UUID          `json:"user_id"`
@@ -444,6 +653,19 @@ type Workspace struct {
 	Color       string             `json:"color"`
 	CreatedAt   pgtype.Timestamptz `json:"created_at"`
 	CreatedByID uuid.UUID          `json:"created_by_id"`
+}
+
+type WorkspaceAgentPolicy struct {
+	WorkspaceID          uuid.UUID          `json:"workspace_id"`
+	Enabled              bool               `json:"enabled"`
+	ExternalPolicy       string             `json:"external_policy"`
+	ForbiddenObjectTypes []byte             `json:"forbidden_object_types"`
+	ApprovalFloor        []byte             `json:"approval_floor"`
+	PoolLimit            float64            `json:"pool_limit"`
+	PeriodStart          pgtype.Date        `json:"period_start"`
+	UpdatedAt            pgtype.Timestamptz `json:"updated_at"`
+	BackgroundEnabled    bool               `json:"background_enabled"`
+	BackgroundLimit      pgtype.Numeric     `json:"background_limit"`
 }
 
 type WorkspaceInvite struct {

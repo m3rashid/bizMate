@@ -1,6 +1,7 @@
 package workflow
 
 import (
+	jobqueue "bizMate/queue"
 	"context"
 	"encoding/json"
 	"errors"
@@ -130,7 +131,7 @@ func (r *runContext) awaitCommand(commandID string) (map[string]interface{}, err
 
 // ConsumeCommands is the API side of the split: it applies domain writes
 // requested by workers. Run it in the API process only.
-func ConsumeCommands(ctx context.Context, queue Queue) {
+func ConsumeCommands(ctx context.Context, queue jobqueue.Queue) {
 	for ctx.Err() == nil {
 		messages, err := queue.Receive(ctx, 10)
 		if err != nil {

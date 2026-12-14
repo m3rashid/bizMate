@@ -24,7 +24,7 @@ test('@core the language switch survives a reload', async ({ page, fixtures }) =
 	await page.goto('/');
 	await expect(page.getByRole('heading', { name: 'अपने संगठन को आत्मविश्वास से प्रबंधित करें' })).toBeVisible();
 	await page.goto(`/app/${fixtures.workspace.id}/forms/${fixtures.sampleFormId}/designer`);
-	await expect(page.getByRole('button', { name: 'फ़ॉर्म सहेजें' })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'सहेजें और पूर्वावलोकन करें' })).toBeVisible();
 });
 
 test('@core Urdu switches the document to right-to-left', async ({ page }) => {

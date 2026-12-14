@@ -1,13 +1,17 @@
 package main
 
 import (
+	agentdomain "bizMate/agents"
 	"bizMate/apis/activity"
+	"bizMate/apis/agents"
 	"bizMate/apis/auth"
 	"bizMate/apis/calendar"
 	"bizMate/apis/dashboard"
 	"bizMate/apis/export"
 	"bizMate/apis/forms"
+	mcpapi "bizMate/apis/mcp"
 	"bizMate/apis/notifications"
+	oauthapi "bizMate/apis/oauth"
 	"bizMate/apis/payments"
 	"bizMate/apis/permissions"
 	"bizMate/apis/projects"
@@ -16,6 +20,7 @@ import (
 	"bizMate/assets"
 	"bizMate/i18n"
 	"bizMate/mailer"
+	"bizMate/queue"
 	"bizMate/repository"
 	"bizMate/utils"
 	"bizMate/workflow"
@@ -83,6 +88,13 @@ func main() {
 	assets.StartCleanupWorker()
 	workflowCtx, stopWorkflow := context.WithCancel(context.Background())
 	defer stopWorkflow()
+
+	// SSE listeners across API instances wake up from Postgres NOTIFY
+	if pgConn, err := utils.GetPostgresDB(); err == nil {
+		agentdomain.ListenForRunNotifications(workflowCtx, pgConn)
+	} else {
+		log.Println("agent run notifications disabled:", err)
+	}
 	if utils.Env.WorkflowQueueEnabled {
 		if utils.Env.WorkflowJobsQueueUrl == "" {
 			log.Fatal("WORKFLOW_JOBS_QUEUE_URL must be set when WORKFLOW_QUEUE_ENABLED=true")
@@ -93,15 +105,31 @@ func main() {
 		}
 		// the worker process owns execution and the scheduler; this process
 		// only enqueues, so one API instance never executes a run twice
-		workflow.SetQueue(workflow.NewSQSQueue(sqsClient, utils.Env.WorkflowJobsQueueUrl))
+		workflow.SetQueue(queue.NewSQSQueue(sqsClient, utils.Env.WorkflowJobsQueueUrl))
 		if utils.Env.WorkflowCommandsQueueUrl != "" {
 			// the worker requests domain writes; this process applies them
-			commandsQueue := workflow.NewSQSQueue(sqsClient, utils.Env.WorkflowCommandsQueueUrl)
+			commandsQueue := queue.NewSQSQueue(sqsClient, utils.Env.WorkflowCommandsQueueUrl)
 			workflow.SetCommandQueue(commandsQueue)
 			go workflow.ConsumeCommands(workflowCtx, commandsQueue)
 		}
 	} else {
 		workflow.StartWorker()
+	}
+
+	// without a queue the API executes agent runs inline (single-process dev)
+	// and therefore also owns the scheduler
+	if !utils.Env.AgentQueueEnabled {
+		agentdomain.StartScheduler(workflowCtx, nil)
+	}
+	if utils.Env.AgentQueueEnabled {
+		if utils.Env.AgentJobsQueueUrl == "" {
+			log.Fatal("AGENT_JOBS_QUEUE_URL must be set when AGENT_QUEUE_ENABLED=true")
+		}
+		sqsClient, err := utils.GetSqsClient()
+		if err != nil {
+			log.Fatal(err)
+		}
+		agentdomain.SetQueue(queue.NewSQSQueue(sqsClient, utils.Env.AgentJobsQueueUrl))
 	}
 
 	app.Get("/api", func(ctx *fiber.Ctx) error {
@@ -114,6 +142,8 @@ func main() {
 	forms.Setup("/api/:workspaceId/forms", app)
 	payments.Setup("/api/:workspaceId/payments", app)
 	permissions.Setup("/api/:workspaceId/permissions", app)
+	oauthapi.Setup(app)
+	mcpapi.Setup(app)
 	activity.Setup("/api/:workspaceId/activity", app)
 	calendar.Setup("/api/:workspaceId/calendar", app)
 	dashboard.Setup("/api/:workspaceId/dashboard", app)
@@ -121,6 +151,7 @@ func main() {
 	tasks.Setup("/api/:workspaceId/tasks", app)
 	projects.Setup("/api/:workspaceId/projects", app)
 	workflows.Setup("/api/:workspaceId/workflows", app)
+	agents.Setup("/api/:workspaceId/agents", app)
 
 	log.Println("Server is running in "+utils.Env.ServerMode+" mode on port:", utils.Env.Port)
 	go func() {

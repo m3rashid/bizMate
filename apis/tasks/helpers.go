@@ -2,91 +2,19 @@ package tasks
 
 import (
 	"context"
-	"strings"
-	"time"
 
 	"bizMate/repository"
-	"bizMate/utils"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const maxChecklistTextLength = 500
+
 const create_task = "create_task"
 const update_task = "update_task"
 const delete_task = "delete_task"
 const task_attachment = "task_attachment"
-
-const maxTaskTitleLength = 200
-const maxChecklistTextLength = 500
-
-var taskStatuses = []string{"todo", "in_progress", "done", "canceled"}
-
-func normalizeTaskTitle(title string) (string, bool) {
-	title = strings.TrimSpace(title)
-	if title == "" || len([]rune(title)) > maxTaskTitleLength {
-		return "", false
-	}
-	return title, true
-}
-
-func normalizeTaskStatus(status string) (string, bool) {
-	status = strings.TrimSpace(status)
-	if status == "" {
-		return "todo", true
-	}
-	for _, known := range taskStatuses {
-		if known == status {
-			return status, true
-		}
-	}
-	return "", false
-}
-
-func normalizeTaskPriority(priority int16) (int16, bool) {
-	if priority < 0 || priority > 4 {
-		return 0, false
-	}
-	return priority, true
-}
-
-func toPgUUID(id *uuid.UUID) pgtype.UUID {
-	if id == nil || *id == uuid.Nil {
-		return pgtype.UUID{}
-	}
-	return pgtype.UUID{Bytes: *id, Valid: true}
-}
-
-// taskTriggerPayload is the data a task workflow trigger exposes.
-func taskTriggerPayload(event string, task repository.Task, assignees []uuid.UUID) repository.WorkflowTriggerConfig {
-	payload := repository.WorkflowTriggerConfig{
-		"event":        event,
-		"task_id":      task.ID.String(),
-		"title":        task.Title,
-		"status":       task.Status,
-		"priority":     int(task.Priority),
-		"assignee_ids": utils.UUIDsToStrings(assignees),
-		"workspace_id": task.WorkspaceID.String(),
-	}
-	if task.ProjectID.Valid {
-		payload["project_id"] = uuid.UUID(task.ProjectID.Bytes).String()
-	}
-	return payload
-}
-
-func toPgText(value *string) *string {
-	if value == nil || *value == "" {
-		return nil
-	}
-	return value
-}
-
-func toPgTimestamptz(value *time.Time) pgtype.Timestamptz {
-	if value == nil {
-		return pgtype.Timestamptz{}
-	}
-	return pgtype.Timestamptz{Time: *value, Valid: true}
-}
 
 type taskAssigneeView struct {
 	ID     uuid.UUID `json:"id"`

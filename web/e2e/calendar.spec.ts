@@ -10,7 +10,12 @@ async function openCalendar(page: Page, workspaceId: string, userId: string) {
 }
 
 async function switchView(page: Page, from: string, to: string) {
-	await page.getByRole('button', { name: `View: ${from}`, exact: true }).click();
+	// the click can land before hydration and do nothing: retry until the
+	// option is actually rendered
+	await expect(async () => {
+		await page.getByRole('button', { name: `View: ${from}`, exact: true }).click();
+		await expect(page.getByRole('option', { name: to, exact: true })).toBeVisible({ timeout: 2_000 });
+	}).toPass({ timeout: 30_000 });
 	await page.getByRole('option', { name: to, exact: true }).click();
 	await expect(page.getByRole('button', { name: `View: ${to}`, exact: true })).toBeVisible();
 }

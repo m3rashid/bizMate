@@ -17,11 +17,6 @@ async function readMailbox(): Promise<Mail[]> {
 	return ((await mailbox.json()).messages ?? []) as Mail[];
 }
 
-async function latestMailTo(email: string): Promise<Mail | undefined> {
-	const messages = await readMailbox();
-	return [...messages].reverse().find((message) => (message.Destination?.ToAddresses ?? []).includes(email));
-}
-
 // Finds any delivered email to `email` whose body matches `pattern`; unlike the
 // latest mail, parallel tests sending other mail to the same inbox cannot hide it.
 export async function mailBodyTo(email: string, pattern: RegExp): Promise<string | undefined> {
@@ -45,17 +40,27 @@ export async function mailCountTo(email: string, pattern: RegExp): Promise<numbe
 
 // Returns the first capture group of `pattern` from the newest email sent to
 // `email`, url-decoded (tokens are url-encoded in links).
-export async function tokenFromMailbox(email: string, pattern: RegExp): Promise<string> {
+export async function tokenFromMailbox(email: string, pattern: RegExp, timeout = 60_000): Promise<string> {
 	let token: string | undefined;
 	await expect
 		.poll(
 			async () => {
-				const mail = await latestMailTo(email);
+				// any matching mail, not just the latest: a later notice to the same
+				// inbox must not hide the code
+				const messages = await readMailbox();
+				const mail = [...messages]
+					.reverse()
+					.find(
+						(message) =>
+							(message.Destination?.ToAddresses ?? []).includes(email) && pattern.test(message.Body?.html_part ?? message.Body?.text_part ?? '')
+					);
 				const html = mail?.Body?.html_part ?? mail?.Body?.text_part ?? '';
 				token = html.match(pattern)?.[1];
 				return token;
 			},
-			{ timeout: 30_000, message: `no email matching ${pattern} delivered to ${email}` }
+			// mail goes through the outbox worker, which can lag under a loaded
+			// stack (a failed SES send backs off a minute before retrying)
+			{ timeout, message: `no email matching ${pattern} delivered to ${email}` }
 		)
 		.toBeTruthy();
 	return decodeURIComponent(token!);

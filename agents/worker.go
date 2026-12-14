@@ -1,0 +1,171 @@
+package agents
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"log"
+	"sync"
+	"time"
+
+	"bizMate/queue"
+	"bizMate/repository"
+	"bizMate/utils"
+
+	"github.com/google/uuid"
+)
+
+type JobKind string
+
+const (
+	JobKindRun            JobKind = "run"
+	JobKindApprovalResume JobKind = "approval_resume"
+	JobKindUndo           JobKind = "undo"
+)
+
+type Job struct {
+	Kind        JobKind   `json:"kind"`
+	RunID       uuid.UUID `json:"run_id"`
+	ActionID    uuid.UUID `json:"action_id,omitempty"`
+	WorkspaceID uuid.UUID `json:"workspace_id,omitempty"`
+}
+
+// agentQueue is set once at startup. When it is nil the API executes runs
+// inline, which keeps single-process dev working.
+var agentQueue queue.Queue
+
+func SetQueue(q queue.Queue) {
+	agentQueue = q
+}
+
+// StartRun enqueues a run, or executes it inline when no queue is configured.
+func StartRun(ctx context.Context, queries *repository.Queries, runID uuid.UUID) {
+	if agentQueue == nil {
+		go ExecuteRun(context.Background(), queries, runID)
+		return
+	}
+
+	body, err := json.Marshal(Job{Kind: JobKindRun, RunID: runID})
+	if err != nil {
+		return
+	}
+	if err := agentQueue.Send(ctx, body); err != nil {
+		// the run stays queued; a reconciler can re-send it later
+		log.Println("agent: enqueue run failed:", err)
+	}
+}
+
+// StartApprovalResume continues an approved action, inline or via the queue.
+func StartApprovalResume(ctx context.Context, queries *repository.Queries, actionID uuid.UUID) {
+	if agentQueue == nil {
+		go ExecuteApprovedAction(context.Background(), queries, actionID)
+		return
+	}
+
+	body, err := json.Marshal(Job{Kind: JobKindApprovalResume, ActionID: actionID})
+	if err != nil {
+		return
+	}
+	if err := agentQueue.Send(ctx, body); err != nil {
+		log.Println("agent: enqueue approval resume failed:", err)
+	}
+}
+
+// StartUndo reverses an action in the worker, or inline when no queue is set.
+func StartUndo(ctx context.Context, queries *repository.Queries, workspaceID, actionID uuid.UUID) {
+	if agentQueue == nil {
+		go func() {
+			_, _ = ExecuteUndo(context.Background(), queries, workspaceID, actionID)
+		}()
+		return
+	}
+
+	body, err := json.Marshal(Job{Kind: JobKindUndo, WorkspaceID: workspaceID, ActionID: actionID})
+	if err != nil {
+		return
+	}
+	if err := agentQueue.Send(ctx, body); err != nil {
+		log.Println("agent: enqueue undo failed:", err)
+	}
+}
+
+type WorkerOptions struct {
+	Concurrency int
+}
+
+// RunWorker consumes agent jobs until the context is canceled.
+func RunWorker(ctx context.Context, q queue.Queue, opts WorkerOptions) {
+	concurrency := opts.Concurrency
+	if concurrency < 1 {
+		concurrency = 1
+	}
+
+	// scheduled runs are dispatched from the process that executes runs
+	StartScheduler(ctx, q)
+
+	sem := make(chan struct{}, concurrency)
+	var wg sync.WaitGroup
+
+	for ctx.Err() == nil {
+		messages, err := q.Receive(ctx, concurrency)
+		if err != nil {
+			if ctx.Err() != nil {
+				break
+			}
+			continue
+		}
+		for _, message := range messages {
+			sem <- struct{}{}
+			wg.Add(1)
+			go func(m queue.QueueMessage) {
+				defer wg.Done()
+				defer func() { <-sem }()
+				handleQueueMessage(ctx, q, m)
+			}(message)
+		}
+	}
+
+	wg.Wait()
+}
+
+func handleQueueMessage(ctx context.Context, q queue.Queue, message queue.QueueMessage) {
+	var job Job
+	if err := json.Unmarshal(message.Body, &job); err != nil {
+		_ = q.Delete(ctx, message.ReceiptHandle)
+		return
+	}
+
+	// keep the message invisible while the run works
+	_ = q.Extend(ctx, message.ReceiptHandle, 2*time.Minute)
+
+	if err := processJob(ctx, job); err != nil {
+		log.Println("agent: job failed:", err)
+	}
+
+	// on shutdown, leave the message for a retry after restart
+	if ctx.Err() != nil {
+		return
+	}
+	_ = q.Delete(ctx, message.ReceiptHandle)
+}
+
+func processJob(ctx context.Context, job Job) error {
+	pgConn, err := utils.GetPostgresDB()
+	if err != nil {
+		return err
+	}
+	queries := repository.New(pgConn)
+
+	switch job.Kind {
+	case JobKindRun:
+		ExecuteRun(ctx, queries, job.RunID)
+	case JobKindApprovalResume:
+		ExecuteApprovedAction(ctx, queries, job.ActionID)
+	case JobKindUndo:
+		_, err := ExecuteUndo(ctx, queries, job.WorkspaceID, job.ActionID)
+		return err
+	default:
+		return errors.New("unknown agent job kind")
+	}
+	return nil
+}
