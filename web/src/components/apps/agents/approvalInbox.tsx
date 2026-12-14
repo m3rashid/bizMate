@@ -84,7 +84,7 @@ export function ApprovalInbox(props: { workspaceId: string }) {
 								label: t('Undo'),
 								onClick: () =>
 									undo.mutate(card.action_id, {
-										onSuccess: () => toast.success(t('Action undone')),
+										onSuccess: () => toast.success(t('Undo requested')),
 									}),
 							},
 						});

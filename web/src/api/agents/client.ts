@@ -87,7 +87,7 @@ export function useUndoRunMutation(workspaceId: string) {
 	const queryClient = useQueryClient();
 	return useMutation({
 		mutationFn: (runId: string) =>
-			apiClient<ApiResponse<{ undone: number }>>(`/${workspaceId}/agents/runs/${runId}/undo`, { method: 'POST' }),
+			apiClient<ApiResponse<{ requested: number }>>(`/${workspaceId}/agents/runs/${runId}/undo`, { method: 'POST' }),
 		onSuccess: () => {
 			queryClient.invalidateQueries({ queryKey: [queryKeys.agentRuns, workspaceId] });
 			queryClient.invalidateQueries({ queryKey: [queryKeys.agentApprovals, workspaceId] });
