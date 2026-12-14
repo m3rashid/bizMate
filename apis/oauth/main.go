@@ -10,9 +10,9 @@ func Setup(app *fiber.App) {
 	app.Get("/.well-known/oauth-protected-resource", protectedResourceMetadata)
 	app.Get("/.well-known/oauth-authorization-server", authorizationServerMetadata)
 
-	app.Get("/oauth/authorize", utils.CheckAuthMiddlewareWithoutWorkspace, getAuthorize)
-	app.Post("/oauth/authorize", utils.CheckAuthMiddlewareWithoutWorkspace, decideAuthorize)
-	app.Post("/oauth/token", token)
-	app.Post("/oauth/register", registerClient)
-	app.Post("/oauth/revoke", revokeToken)
+	app.Get("/api/oauth/authorize", utils.CheckAuthMiddlewareWithoutWorkspace, getAuthorize)
+	app.Post("/api/oauth/authorize", utils.CheckAuthMiddlewareWithoutWorkspace, decideAuthorize)
+	app.Post("/api/oauth/token", token)
+	app.Post("/api/oauth/register", registerClient)
+	app.Post("/api/oauth/revoke", revokeToken)
 }
