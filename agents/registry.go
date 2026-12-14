@@ -82,7 +82,10 @@ type Tool struct {
 	Risk        Risk
 	MCPTier     MCPTier
 	Undo        UndoKind
-	Handler     func(ctx context.Context, env ToolEnv, input json.RawMessage) (ToolResult, error)
+	// TargetID resolves the existing object a write operates on. Create tools
+	// leave it nil and get a pre-generated id instead.
+	TargetID func(input json.RawMessage) (uuid.UUID, error)
+	Handler  func(ctx context.Context, env ToolEnv, input json.RawMessage) (ToolResult, error)
 }
 
 var (

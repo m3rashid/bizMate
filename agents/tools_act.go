@@ -208,6 +208,21 @@ func publishFormTool() Tool {
 	})
 }
 
+// taskIDFromInput is the target resolver shared by the task write tools.
+func taskIDFromInput(input json.RawMessage) (uuid.UUID, error) {
+	var in struct {
+		ID string `json:"id"`
+	}
+	if err := json.Unmarshal(input, &in); err != nil {
+		return uuid.Nil, ErrInvalidInput
+	}
+	id, err := uuid.Parse(in.ID)
+	if err != nil {
+		return uuid.Nil, ErrInvalidInput
+	}
+	return id, nil
+}
+
 func CreateTools() []Tool {
 	return []Tool{
 		createEventTool(),
@@ -246,6 +261,7 @@ func CreateTools() []Tool {
 			Risk:        RiskLowWrite,
 			MCPTier:     MCPTierAct,
 			Undo:        UndoRestore,
+			TargetID:    taskIDFromInput,
 			Summary:     func(task repository.Task) string { return fmt.Sprintf("Updated task %q.", task.Title) },
 		}),
 		NewTool("tasks.status", tasks.UpdateStatus, ToolOptions[tasks.StatusInput, repository.Task]{
@@ -256,6 +272,7 @@ func CreateTools() []Tool {
 			Risk:        RiskLowWrite,
 			MCPTier:     MCPTierAct,
 			Undo:        UndoRestore,
+			TargetID:    taskIDFromInput,
 			Summary:     func(task repository.Task) string { return fmt.Sprintf("Task %q is now %s.", task.Title, task.Status) },
 		}),
 		NewTool("tasks.assign", tasks.Assign, ToolOptions[tasks.AssignInput, repository.Task]{
@@ -266,6 +283,7 @@ func CreateTools() []Tool {
 			Risk:        RiskLowWrite,
 			MCPTier:     MCPTierAct,
 			Undo:        UndoRestore,
+			TargetID:    taskIDFromInput,
 			Summary:     func(task repository.Task) string { return fmt.Sprintf("Reassigned task %q.", task.Title) },
 		}),
 		NewTool("tasks.comment", tasks.Comment, ToolOptions[tasks.CommentInput, repository.TaskComment]{

@@ -6,6 +6,8 @@ import (
 
 	"bizMate/repository"
 	"bizMate/services/permissions"
+
+	"github.com/google/uuid"
 )
 
 // Operation is the canonical service shape a tool binds to: transport-free,
@@ -23,6 +25,7 @@ type ToolOptions[In, Out any] struct {
 	Risk        Risk
 	MCPTier     MCPTier
 	Undo        UndoKind
+	TargetID    func(input json.RawMessage) (uuid.UUID, error)
 	Summary     func(Out) string
 	// Prepare lets a binding inject context the model must not provide (the
 	// proposed object id, provenance). It runs after decoding.
@@ -67,6 +70,7 @@ func buildTool[In, Out any](name string, options ToolOptions[In, Out], call func
 		Risk:        options.Risk,
 		MCPTier:     options.MCPTier,
 		Undo:        options.Undo,
+		TargetID:    options.TargetID,
 		Handler: func(ctx context.Context, env ToolEnv, raw json.RawMessage) (ToolResult, error) {
 			var input In
 			if err := decodeInput(raw, &input); err != nil {

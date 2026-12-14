@@ -441,6 +441,12 @@ func ProposeAction(ctx context.Context, queries *repository.Queries, run reposit
 	if err != nil {
 		return uuid.Nil, err
 	}
+	if tool.TargetID != nil {
+		objectID, err = tool.TargetID(input)
+		if err != nil {
+			return uuid.Nil, err
+		}
+	}
 	actionID, err := utils.GenerateUuidV7()
 	if err != nil {
 		return uuid.Nil, err
