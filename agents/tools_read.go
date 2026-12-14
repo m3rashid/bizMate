@@ -66,6 +66,7 @@ func ReadTools() []Tool {
 		listCalendarEventsTool(),
 		listNotificationsTool(),
 		listActivityTool(),
+		searchWorkspaceTool(),
 	}
 }
 
@@ -339,6 +340,56 @@ func listCalendarEventsTool() Tool {
 				StartTime:   pgtype.Timestamptz{Time: from, Valid: true},
 				EndTime:     pgtype.Timestamptz{Time: to, Valid: true},
 			})
+		})
+}
+
+type searchInput struct {
+	Query string `json:"query"`
+	Limit int    `json:"limit"`
+}
+
+type searchResults struct {
+	Tasks     []repository.Task             `json:"tasks"`
+	Projects  []repository.Project          `json:"projects"`
+	Workflows []repository.Workflow         `json:"workflows"`
+	Forms     []repository.PaginateFormsRow `json:"forms"`
+}
+
+func searchWorkspaceTool() Tool {
+	return NewReadTool("workspace.search", "Search tasks, projects, workflows and forms by text.",
+		json.RawMessage(`{"type":"object","required":["query"],"properties":{"query":{"type":"string"},"limit":{"type":"integer","minimum":1,"maximum":20}}}`),
+		repository.WorkspaceObjectType,
+		func(out searchResults) string {
+			return fmt.Sprintf("Found %d tasks, %d projects, %d workflows, %d forms.", len(out.Tasks), len(out.Projects), len(out.Workflows), len(out.Forms))
+		},
+		func(ctx context.Context, env ToolEnv, in searchInput) (searchResults, error) {
+			query := strings.TrimSpace(in.Query)
+			if query == "" {
+				return searchResults{}, ErrInvalidInput
+			}
+			limit := clampLimit(in.Limit)
+			search := &query
+			out := searchResults{}
+			var err error
+			if out.Tasks, err = env.Queries.ListTasks(ctx, repository.ListTasksParams{
+				WorkspaceID: env.Actor.WorkspaceID, Search: search, PageLimit: limit,
+			}); err != nil {
+				return out, err
+			}
+			if out.Projects, err = env.Queries.ListProjects(ctx, repository.ListProjectsParams{
+				WorkspaceID: env.Actor.WorkspaceID, Search: search, PageLimit: limit,
+			}); err != nil {
+				return out, err
+			}
+			if out.Workflows, err = env.Queries.ListWorkflows(ctx, repository.ListWorkflowsParams{
+				WorkspaceID: env.Actor.WorkspaceID, Search: search, PageLimit: limit,
+			}); err != nil {
+				return out, err
+			}
+			out.Forms, err = env.Queries.PaginateForms(ctx, repository.PaginateFormsParams{
+				WorkspaceID: env.Actor.WorkspaceID, Search: search, Limit: limit,
+			})
+			return out, err
 		})
 }
 
