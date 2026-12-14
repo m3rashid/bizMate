@@ -165,8 +165,9 @@ func rawJson(raw []byte) json.RawMessage {
 }
 
 type decideApprovalRequest struct {
-	Decision string `json:"decision"`
-	Note     string `json:"note"`
+	Decision string          `json:"decision"`
+	Note     string          `json:"note"`
+	Input    json.RawMessage `json:"input"`
 }
 
 func decideApproval(ctx *fiber.Ctx) error {
@@ -263,6 +264,29 @@ func decideApproval(ctx *fiber.Ctx) error {
 		notifications.NotifyAgentUser(ctx.Context(), queries, workspaceId, approval.OwnerID, "Approval rejected",
 			action.ToolName+" was not approved.", fmt.Sprintf("/app/%s/approvals", workspaceId), approvalId)
 		return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(nil, i18n.ToLocalString(ctx, "Approval rejected")))
+	}
+
+	// an approver may correct the proposal before it runs; the diff stays in sync
+	if req.Decision == "approve" && len(req.Input) > 0 {
+		if !json.Valid(req.Input) {
+			return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid action input"))
+		}
+		diff := action.Diff
+		var parsed map[string]json.RawMessage
+		if json.Unmarshal(diff, &parsed) == nil {
+			parsed["after"] = req.Input
+			if merged, marshalErr := json.Marshal(parsed); marshalErr == nil {
+				diff = merged
+			}
+		}
+		if _, err := txQueries.UpdateAgentActionProposal(ctx.Context(), repository.UpdateAgentActionProposalParams{
+			ID:    action.ID,
+			Input: req.Input,
+			Diff:  diff,
+		}); err != nil {
+			return fiber.NewError(fiber.StatusInternalServerError)
+		}
+		action.Input = req.Input
 	}
 
 	// the proposal is re-checked at decision time: permissions may have been

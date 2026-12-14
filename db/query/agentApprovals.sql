@@ -72,3 +72,8 @@ update approval_requests
 set status = 'expired', decided_at = now()
 where status = 'pending' and created_at < $1
 returning *;
+
+-- name: UpdateAgentActionProposal :one
+update agent_actions set input = $2, diff = $3
+where id = $1 and status = 'pending_approval'
+returning *;

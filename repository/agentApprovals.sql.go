@@ -491,3 +491,38 @@ func (q *Queries) SetAgentActionStatus(ctx context.Context, arg SetAgentActionSt
 	)
 	return i, err
 }
+
+const updateAgentActionProposal = `-- name: UpdateAgentActionProposal :one
+update agent_actions set input = $2, diff = $3
+where id = $1 and status = 'pending_approval'
+returning id, run_id, object_type, object_id, operation, input, diff, risk, status, approval_id, undo_payload, undo_expires_at, executed_at, created_at, tool_name
+`
+
+type UpdateAgentActionProposalParams struct {
+	ID    uuid.UUID `json:"id"`
+	Input []byte    `json:"input"`
+	Diff  []byte    `json:"diff"`
+}
+
+func (q *Queries) UpdateAgentActionProposal(ctx context.Context, arg UpdateAgentActionProposalParams) (AgentAction, error) {
+	row := q.db.QueryRow(ctx, updateAgentActionProposal, arg.ID, arg.Input, arg.Diff)
+	var i AgentAction
+	err := row.Scan(
+		&i.ID,
+		&i.RunID,
+		&i.ObjectType,
+		&i.ObjectID,
+		&i.Operation,
+		&i.Input,
+		&i.Diff,
+		&i.Risk,
+		&i.Status,
+		&i.ApprovalID,
+		&i.UndoPayload,
+		&i.UndoExpiresAt,
+		&i.ExecutedAt,
+		&i.CreatedAt,
+		&i.ToolName,
+	)
+	return i, err
+}
