@@ -33,6 +33,31 @@ type ToolOptions[In, Out any] struct {
 // pure plumbing: decode, call, summarize. Permission enforcement stays in
 // Registry.Invoke, and approval routing in the executor.
 func NewTool[In, Out any](name string, operation Operation[In, Out], options ToolOptions[In, Out]) Tool {
+	return buildTool(name, options, func(ctx context.Context, env ToolEnv, in In) (Out, error) {
+		return operation(ctx, env.Actor, in)
+	})
+}
+
+// NewQueriesTool binds an operation that needs the request's database handle.
+// Use NewTool when the domain service can resolve its own dependencies.
+func NewQueriesTool[In, Out any](name string, operation func(ctx context.Context, env ToolEnv, in In) (Out, error), options ToolOptions[In, Out]) Tool {
+	return buildTool(name, options, operation)
+}
+
+// NewReadTool is the read-only preset of NewQueriesTool.
+func NewReadTool[In, Out any](name, description string, schema json.RawMessage, objectType repository.ObjectType, summary func(Out) string, operation func(ctx context.Context, env ToolEnv, in In) (Out, error)) Tool {
+	return NewQueriesTool(name, operation, ToolOptions[In, Out]{
+		Description: description,
+		Schema:      schema,
+		ObjectType:  objectType,
+		Level:       repository.PermissionLevelRead,
+		Risk:        RiskRead,
+		MCPTier:     MCPTierRead,
+		Summary:     summary,
+	})
+}
+
+func buildTool[In, Out any](name string, options ToolOptions[In, Out], call func(ctx context.Context, env ToolEnv, in In) (Out, error)) Tool {
 	return Tool{
 		Name:        name,
 		Description: options.Description,
@@ -50,7 +75,7 @@ func NewTool[In, Out any](name string, operation Operation[In, Out], options Too
 			if options.Prepare != nil {
 				options.Prepare(&input, env)
 			}
-			output, err := operation(ctx, env.Actor, input)
+			output, err := call(ctx, env, input)
 			if err != nil {
 				return ToolResult{}, err
 			}
