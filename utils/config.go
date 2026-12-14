@@ -81,6 +81,7 @@ type Environment struct {
 	AgentMaxToolCalls       int
 	AgentRateLimitPerMinute int
 	AgentRateLimitBurst     int
+	RetentionEnabled        bool
 	// McpBaseUrl is the public MCP endpoint tokens are bound to; the issuer is
 	// the OAuth authorization server's public URL.
 	McpBaseUrl           string
@@ -217,6 +218,7 @@ func SetupEnv() {
 		AgentMaxToolCalls:       getEnvInt("AGENT_MAX_TOOL_CALLS", 30),
 		AgentRateLimitPerMinute: getEnvInt("AGENT_RATE_LIMIT_PER_MINUTE", 60),
 		AgentRateLimitBurst:     getEnvInt("AGENT_RATE_LIMIT_BURST", 120),
+		RetentionEnabled:        getEnv("RETENTION_ENABLED", "false") == "true",
 		McpBaseUrl:              getEnv("MCP_BASE_URL", "http://localhost:4000/mcp"),
 		OAuthServerIssuerUrl:    getEnv("OAUTH_SERVER_ISSUER_URL", "http://localhost:4000"),
 

@@ -10,6 +10,7 @@ import (
 	"bizMate/agents"
 	"bizMate/queue"
 	"bizMate/repository"
+	"bizMate/services/retention"
 	"bizMate/utils"
 )
 
@@ -36,6 +37,9 @@ func main() {
 	defer stop()
 
 	agents.ListenForRunNotifications(ctx, pgConn)
+	if utils.Env.RetentionEnabled {
+		retention.StartWorker(ctx, repository.New(pgConn), retention.DefaultConfig())
+	}
 
 	if !utils.Env.AgentQueueEnabled {
 		log.Fatal("AGENT_QUEUE_ENABLED must be true for the agent worker")
