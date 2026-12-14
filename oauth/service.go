@@ -236,6 +236,10 @@ func ensureConnection(ctx context.Context, q *repository.Queries, clientID, user
 	})
 	notifications.NotifyAgentUser(ctx, q, workspaceID, userID, "External agent connected",
 		"An external agent was connected to your account.", "/app/"+workspaceID.String()+"/connections", agentID)
+	if workspace, err := q.GetWorkspaceById(ctx, workspaceID); err == nil && workspace.CreatedByID != userID {
+		notifications.NotifyAgentUser(ctx, q, workspaceID, workspace.CreatedByID, "New external agent connection",
+			"A member connected an external agent to this workspace.", "/app/"+workspaceID.String()+"/connections", agentID)
+	}
 	return connection, nil
 }
 
