@@ -33,11 +33,6 @@ func main() {
 	}
 	jobQueue := utils.NewSQSQueue(sqsClient, utils.Env.WorkflowJobsQueueUrl)
 	workflow.SetQueue(jobQueue)
-	if utils.Env.WorkflowCommandsQueueUrl != "" {
-		// domain writes are requested from the API; without it the worker
-		// executes them itself
-		workflow.SetCommandQueue(utils.NewSQSQueue(sqsClient, utils.Env.WorkflowCommandsQueueUrl))
-	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()

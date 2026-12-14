@@ -169,12 +169,7 @@ func handleNodeMessage(ctx context.Context, queries *repository.Queries, queue u
 	}
 
 	action := repository.WorkflowAction{Type: definition.Type, Config: definition.Config}
-	var output map[string]interface{}
-	if isCommandAction(action.Type) {
-		output, err = runner.runCommand(action)
-	} else {
-		output, err = runner.perform(action)
-	}
+	output, err := runner.perform(action)
 	if err != nil {
 		// transient failures park the node with a backoff; the scheduler resumes it
 		if isRetryableAction(action.Type, err) && node.Attempt < maxActionAttempts {
@@ -199,6 +194,7 @@ func handleNodeMessage(ctx context.Context, queries *repository.Queries, queue u
 		Output: repository.WorkflowTriggerConfig(output),
 	})
 	runner.payload = withNamedStepResult(runner.payload, node.NodeID, output)
+	emitChainedTrigger(ctx, runner.workflow, run, action, output)
 	scheduleSuccessors(ctx, queries, queue, run, node.NodeID, runner.payload)
 	refreshRunStatus(ctx, queries, run.ID, run.WorkspaceID)
 	_ = queue.Delete(ctx, message.ReceiptHandle)

@@ -17,19 +17,12 @@ type Job struct {
 	NodeID      string `json:"node_id,omitempty"`
 }
 
-// jobQueue and commandQueue are set once at startup. When they are nil the
-// engine executes inline, which keeps single-process dev and tests working.
-var (
-	jobQueue     utils.Queue
-	commandQueue utils.Queue
-)
+// jobQueue is set once at startup. When it is nil the engine executes inline,
+// which keeps single-process dev and tests working.
+var jobQueue utils.Queue
 
 func SetQueue(q utils.Queue) {
 	jobQueue = q
-}
-
-func SetCommandQueue(q utils.Queue) {
-	commandQueue = q
 }
 
 func encodeJob(job Job) []byte {

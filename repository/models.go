@@ -581,20 +581,6 @@ type Workflow struct {
 	Draft               WorkflowDefinition    `json:"draft"`
 }
 
-type WorkflowCommand struct {
-	CommandID   string                `json:"command_id"`
-	RunID       uuid.UUID             `json:"run_id"`
-	WorkspaceID uuid.UUID             `json:"workspace_id"`
-	ActionIndex int32                 `json:"action_index"`
-	Type        string                `json:"type"`
-	Status      string                `json:"status"`
-	Output      WorkflowTriggerConfig `json:"output"`
-	Error       *string               `json:"error"`
-	CreatedAt   pgtype.Timestamptz    `json:"created_at"`
-	AppliedAt   pgtype.Timestamptz    `json:"applied_at"`
-	NodeID      *string               `json:"node_id"`
-}
-
 type WorkflowRun struct {
 	ID                uuid.UUID             `json:"id"`
 	WorkflowID        uuid.UUID             `json:"workflow_id"`

@@ -66,7 +66,6 @@ type Environment struct {
 
 	WorkflowQueueEnabled      bool
 	WorkflowJobsQueueUrl      string
-	WorkflowCommandsQueueUrl  string
 	WorkflowWorkerConcurrency int
 
 	AgentsEnabled           bool
@@ -207,7 +206,6 @@ func SetupEnv(paths ...string) {
 
 		WorkflowQueueEnabled:      getEnv("WORKFLOW_QUEUE_ENABLED", "false") == "true",
 		WorkflowJobsQueueUrl:      getEnv("WORKFLOW_JOBS_QUEUE_URL"),
-		WorkflowCommandsQueueUrl:  getEnv("WORKFLOW_COMMANDS_QUEUE_URL"),
 		WorkflowWorkerConcurrency: getEnvInt("WORKFLOW_WORKER_CONCURRENCY", 5),
 
 		ThumbnailQueueEnabled: getEnv("THUMBNAIL_QUEUE_ENABLED", "false") == "true",

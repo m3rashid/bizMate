@@ -27,7 +27,6 @@ services:
       AWS_BUCKET_NAME: bizmate
       WORKFLOW_QUEUE_ENABLED: "true"
       WORKFLOW_JOBS_QUEUE_URL: http://localstack:4566/000000000000/workflow-jobs
-      WORKFLOW_COMMANDS_QUEUE_URL: http://localstack:4566/000000000000/workflow-commands
     volumes:
       - .:/app
     ports:
@@ -58,7 +57,6 @@ services:
       AWS_ENDPOINT_URL_SQS: http://localstack:4566
       WORKFLOW_QUEUE_ENABLED: "true"
       WORKFLOW_JOBS_QUEUE_URL: http://localstack:4566/000000000000/workflow-jobs
-      WORKFLOW_COMMANDS_QUEUE_URL: http://localstack:4566/000000000000/workflow-commands
     volumes:
       - .:/app
     command: go run ./cmd/workflow-worker

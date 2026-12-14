@@ -189,39 +189,6 @@ where id = sqlc.arg(id) and workspace_id = sqlc.arg(workspace_id)
 update workflow_runs set claimed_at = CURRENT_TIMESTAMP
 where id = $1 and workspace_id = $2 and status = 'running';
 
--- name: CreateWorkflowCommand :one
-insert into workflow_commands (command_id, run_id, workspace_id, action_index, type, node_id)
-values ($1, $2, $3, $4, $5, $6)
-on conflict (command_id) do nothing
-returning *;
-
--- name: GetWorkflowCommand :one
-select * from workflow_commands where command_id = $1;
-
--- name: GetWorkflowCommandForUpdate :one
-select * from workflow_commands where command_id = $1 for update;
-
--- name: CompleteWorkflowCommand :exec
-update workflow_commands set
-	status = sqlc.arg(status),
-	output = sqlc.arg(output),
-	error = sqlc.narg(error),
-	applied_at = CURRENT_TIMESTAMP
-where command_id = sqlc.arg(command_id) and status = 'pending';
-
--- name: FailAbandonedWorkflowCommands :exec
--- a command whose run is already finished can never be applied (the consumer
--- refuses non-running runs), so stop showing it as pending
-update workflow_commands c set
-	status = 'failed',
-	error = 'run is no longer active',
-	applied_at = CURRENT_TIMESTAMP
-from workflow_runs r
-where c.run_id = r.id
-	and c.status = 'pending'
-	and c.created_at <= now() - interval '10 minutes'
-	and r.status not in ('queued', 'running', 'waiting');
-
 -- name: CreateWorkflowRunNode :exec
 insert into workflow_run_nodes (run_id, node_id) values ($1, $2)
 on conflict do nothing;

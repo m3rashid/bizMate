@@ -143,7 +143,6 @@ services:
       AWS_S3_PUBLIC_ENDPOINT: https://bizmate.test
       AWS_ENDPOINT_URL_SQS: http://localstack:4566
       WORKFLOW_JOBS_QUEUE_URL: http://localstack:4566/000000000000/workflow-jobs
-      WORKFLOW_COMMANDS_QUEUE_URL: http://localstack:4566/000000000000/workflow-commands
       AWS_ACCESS_KEY_ID: test
       AWS_SECRET_ACCESS_KEY: test
       MAILER_EMAIL: no-reply@bizmate.test

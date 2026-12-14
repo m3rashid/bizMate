@@ -553,13 +553,7 @@ func (r *runContext) loop() {
 			return
 
 		default:
-			var output map[string]interface{}
-			var err error
-			if isCommandAction(action.Type) {
-				output, err = r.runCommand(action)
-			} else {
-				output, err = r.perform(action)
-			}
+			output, err := r.perform(action)
 			entry.FinishedAt = now()
 			if err != nil {
 				entry.Status = "failed"
@@ -578,6 +572,7 @@ func (r *runContext) loop() {
 			r.index++
 			r.run.RetryAttempt = 0
 			r.persist(RunStatusRunning, pgtype.Timestamptz{}, nil, false)
+			emitChainedTrigger(r.ctx, r.workflow, r.run, action, output)
 		}
 	}
 	r.succeed()
@@ -647,7 +642,7 @@ func isRetryableAction(actionType string, err error) bool {
 	if actionType == ActionWebhook {
 		return true
 	}
-	return errors.Is(err, errCommandTimeout) || errors.Is(err, context.DeadlineExceeded)
+	return errors.Is(err, context.DeadlineExceeded)
 }
 
 func retryBackoff(attempt int32) time.Duration {

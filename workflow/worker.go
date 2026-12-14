@@ -226,7 +226,6 @@ func runScheduler(ctx context.Context, queries *repository.Queries) {
 			return
 		case <-ticker.C:
 			ReconcileQueuedRuns(ctx, queries)
-			_ = queries.FailAbandonedWorkflowCommands(ctx)
 			ResumeDueWorkflowRunNodes(ctx, queries)
 			ResumeWaitingRuns(ctx, queries)
 			RunScheduledWorkflows(ctx, queries)

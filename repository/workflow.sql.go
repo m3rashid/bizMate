@@ -124,32 +124,6 @@ func (q *Queries) ClearWorkflowDraft(ctx context.Context, arg ClearWorkflowDraft
 	return err
 }
 
-const completeWorkflowCommand = `-- name: CompleteWorkflowCommand :exec
-update workflow_commands set
-	status = $1,
-	output = $2,
-	error = $3,
-	applied_at = CURRENT_TIMESTAMP
-where command_id = $4 and status = 'pending'
-`
-
-type CompleteWorkflowCommandParams struct {
-	Status    string                `json:"status"`
-	Output    WorkflowTriggerConfig `json:"output"`
-	Error     *string               `json:"error"`
-	CommandID string                `json:"command_id"`
-}
-
-func (q *Queries) CompleteWorkflowCommand(ctx context.Context, arg CompleteWorkflowCommandParams) error {
-	_, err := q.db.Exec(ctx, completeWorkflowCommand,
-		arg.Status,
-		arg.Output,
-		arg.Error,
-		arg.CommandID,
-	)
-	return err
-}
-
 const countWorkflowRuns = `-- name: CountWorkflowRuns :one
 select count(*) from workflow_runs
 where workspace_id = $1::uuid
@@ -286,48 +260,6 @@ func (q *Queries) CreateWorkflow(ctx context.Context, arg CreateWorkflowParams) 
 		&i.Graph,
 		&i.ConsecutiveFailures,
 		&i.Draft,
-	)
-	return i, err
-}
-
-const createWorkflowCommand = `-- name: CreateWorkflowCommand :one
-insert into workflow_commands (command_id, run_id, workspace_id, action_index, type, node_id)
-values ($1, $2, $3, $4, $5, $6)
-on conflict (command_id) do nothing
-returning command_id, run_id, workspace_id, action_index, type, status, output, error, created_at, applied_at, node_id
-`
-
-type CreateWorkflowCommandParams struct {
-	CommandID   string    `json:"command_id"`
-	RunID       uuid.UUID `json:"run_id"`
-	WorkspaceID uuid.UUID `json:"workspace_id"`
-	ActionIndex int32     `json:"action_index"`
-	Type        string    `json:"type"`
-	NodeID      *string   `json:"node_id"`
-}
-
-func (q *Queries) CreateWorkflowCommand(ctx context.Context, arg CreateWorkflowCommandParams) (WorkflowCommand, error) {
-	row := q.db.QueryRow(ctx, createWorkflowCommand,
-		arg.CommandID,
-		arg.RunID,
-		arg.WorkspaceID,
-		arg.ActionIndex,
-		arg.Type,
-		arg.NodeID,
-	)
-	var i WorkflowCommand
-	err := row.Scan(
-		&i.CommandID,
-		&i.RunID,
-		&i.WorkspaceID,
-		&i.ActionIndex,
-		&i.Type,
-		&i.Status,
-		&i.Output,
-		&i.Error,
-		&i.CreatedAt,
-		&i.AppliedAt,
-		&i.NodeID,
 	)
 	return i, err
 }
@@ -496,25 +428,6 @@ func (q *Queries) DeleteWorkflow(ctx context.Context, arg DeleteWorkflowParams) 
 	return err
 }
 
-const failAbandonedWorkflowCommands = `-- name: FailAbandonedWorkflowCommands :exec
-update workflow_commands c set
-	status = 'failed',
-	error = 'run is no longer active',
-	applied_at = CURRENT_TIMESTAMP
-from workflow_runs r
-where c.run_id = r.id
-	and c.status = 'pending'
-	and c.created_at <= now() - interval '10 minutes'
-	and r.status not in ('queued', 'running', 'waiting')
-`
-
-// a command whose run is already finished can never be applied (the consumer
-// refuses non-running runs), so stop showing it as pending
-func (q *Queries) FailAbandonedWorkflowCommands(ctx context.Context) error {
-	_, err := q.db.Exec(ctx, failAbandonedWorkflowCommands)
-	return err
-}
-
 const failWorkflowRun = `-- name: FailWorkflowRun :exec
 update workflow_runs set
 	status = 'failed',
@@ -597,52 +510,6 @@ func (q *Queries) GetWorkflowById(ctx context.Context, arg GetWorkflowByIdParams
 		&i.Graph,
 		&i.ConsecutiveFailures,
 		&i.Draft,
-	)
-	return i, err
-}
-
-const getWorkflowCommand = `-- name: GetWorkflowCommand :one
-select command_id, run_id, workspace_id, action_index, type, status, output, error, created_at, applied_at, node_id from workflow_commands where command_id = $1
-`
-
-func (q *Queries) GetWorkflowCommand(ctx context.Context, commandID string) (WorkflowCommand, error) {
-	row := q.db.QueryRow(ctx, getWorkflowCommand, commandID)
-	var i WorkflowCommand
-	err := row.Scan(
-		&i.CommandID,
-		&i.RunID,
-		&i.WorkspaceID,
-		&i.ActionIndex,
-		&i.Type,
-		&i.Status,
-		&i.Output,
-		&i.Error,
-		&i.CreatedAt,
-		&i.AppliedAt,
-		&i.NodeID,
-	)
-	return i, err
-}
-
-const getWorkflowCommandForUpdate = `-- name: GetWorkflowCommandForUpdate :one
-select command_id, run_id, workspace_id, action_index, type, status, output, error, created_at, applied_at, node_id from workflow_commands where command_id = $1 for update
-`
-
-func (q *Queries) GetWorkflowCommandForUpdate(ctx context.Context, commandID string) (WorkflowCommand, error) {
-	row := q.db.QueryRow(ctx, getWorkflowCommandForUpdate, commandID)
-	var i WorkflowCommand
-	err := row.Scan(
-		&i.CommandID,
-		&i.RunID,
-		&i.WorkspaceID,
-		&i.ActionIndex,
-		&i.Type,
-		&i.Status,
-		&i.Output,
-		&i.Error,
-		&i.CreatedAt,
-		&i.AppliedAt,
-		&i.NodeID,
 	)
 	return i, err
 }

@@ -101,12 +101,6 @@ func main() {
 		// the worker process owns execution and the scheduler; this process
 		// only enqueues, so one API instance never executes a run twice
 		workflow.SetQueue(utils.NewSQSQueue(sqsClient, utils.Env.WorkflowJobsQueueUrl))
-		if utils.Env.WorkflowCommandsQueueUrl != "" {
-			// the worker requests domain writes; this process applies them
-			commandsQueue := utils.NewSQSQueue(sqsClient, utils.Env.WorkflowCommandsQueueUrl)
-			workflow.SetCommandQueue(commandsQueue)
-			go workflow.ConsumeCommands(workflowCtx, commandsQueue)
-		}
 	} else {
 		workflow.StartWorker()
 	}
