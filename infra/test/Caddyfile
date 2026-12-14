@@ -5,7 +5,7 @@
 https://bizmate.test {
 	tls internal
 
-	@backend path /api /api/* /public /public/* /health
+	@backend path /api /api/* /health
 	handle @backend {
 		reverse_proxy backend:4000
 	}
