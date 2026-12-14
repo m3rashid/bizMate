@@ -56,6 +56,7 @@ func ReadTools() []Tool {
 		listProjectsTool(),
 		getProjectTool(),
 		listWorkflowsTool(),
+		listWorkflowRunsTool(),
 		getWorkflowTool(),
 		listFormsTool(),
 		listFormResponsesTool(),
@@ -410,6 +411,52 @@ func listNotificationsTool() Tool {
 				return ToolResult{}, err
 			}
 			return ToolResult{Content: fmt.Sprintf("Found %d notifications.", len(items)), Data: items}, nil
+		},
+	}
+}
+
+type listWorkflowRunsInput struct {
+	WorkflowID string `json:"workflow_id"`
+	Status     string `json:"status"`
+	Limit      int    `json:"limit"`
+}
+
+func listWorkflowRunsTool() Tool {
+	return Tool{
+		Name:        "workflows.runs.list",
+		Description: "List recent workflow runs, optionally filtered by workflow or status.",
+		InputSchema: json.RawMessage(`{"type":"object","properties":{"workflow_id":{"type":"string","description":"Workflow UUID"},"status":{"type":"string"},"limit":{"type":"integer","minimum":1,"maximum":50}}}`),
+		ObjectType:  repository.WorkflowObjectType,
+		Level:       repository.PermissionLevelRead,
+		Risk:        RiskRead,
+		MCPTier:     MCPTierRead,
+		Handler: func(ctx context.Context, env ToolEnv, input json.RawMessage) (ToolResult, error) {
+			var in listWorkflowRunsInput
+			if err := decodeInput(input, &in); err != nil {
+				return ToolResult{}, err
+			}
+
+			params := repository.ListWorkflowRunsParams{
+				WorkspaceID: env.Actor.WorkspaceID,
+				PageOffset:  0,
+				PageLimit:   clampLimit(in.Limit),
+			}
+			if in.WorkflowID != "" {
+				workflowID, err := uuid.Parse(in.WorkflowID)
+				if err != nil {
+					return ToolResult{}, ErrInvalidInput
+				}
+				params.WorkflowID = pgtype.UUID{Bytes: workflowID, Valid: true}
+			}
+			if in.Status != "" {
+				params.Status = &in.Status
+			}
+
+			runs, err := env.Queries.ListWorkflowRuns(ctx, params)
+			if err != nil {
+				return ToolResult{}, err
+			}
+			return ToolResult{Content: fmt.Sprintf("Found %d workflow runs.", len(runs)), Data: runs}, nil
 		},
 	}
 }
