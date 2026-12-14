@@ -54,6 +54,15 @@ type AgentRun struct {
 	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
 }
 
+type AgentRunEvent struct {
+	ID        int64              `json:"id"`
+	RunID     uuid.UUID          `json:"run_id"`
+	Seq       int32              `json:"seq"`
+	Type      string             `json:"type"`
+	Payload   []byte             `json:"payload"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+}
+
 type AgentScope struct {
 	AgentID    uuid.UUID `json:"agent_id"`
 	ObjectType string    `json:"object_type"`
