@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"strings"
 
+	"bizMate/i18n"
 	oauthdomain "bizMate/oauth"
 	"bizMate/repository"
 	permissionservice "bizMate/services/permissions"
@@ -28,10 +29,10 @@ func authorizationServerMetadata(ctx *fiber.Ctx) error {
 	issuer := strings.TrimRight(utils.Env.OAuthServerIssuerUrl, "/")
 	return ctx.JSON(fiber.Map{
 		"issuer":                                issuer,
-		"authorization_endpoint":                issuer + "/oauth/authorize",
-		"token_endpoint":                        issuer + "/oauth/token",
-		"registration_endpoint":                 issuer + "/oauth/register",
-		"revocation_endpoint":                   issuer + "/oauth/revoke",
+		"authorization_endpoint":                issuer + "/api/oauth/authorize",
+		"token_endpoint":                        issuer + "/api/oauth/token",
+		"registration_endpoint":                 issuer + "/api/oauth/register",
+		"revocation_endpoint":                   issuer + "/api/oauth/revoke",
 		"response_types_supported":              []string{"code"},
 		"grant_types_supported":                 []string{"authorization_code", "refresh_token"},
 		"code_challenge_methods_supported":      []string{"S256"},
@@ -209,7 +210,7 @@ func decideAuthorize(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 	if !canUseAgents(userPermissions) {
-		return fiber.NewError(fiber.StatusForbidden, "You do not have access to agents in this workspace")
+		return fiber.NewError(fiber.StatusForbidden, i18n.ToLocalString(ctx, "You do not have access to agents in this workspace"))
 	}
 
 	consentID, err := utils.GenerateUuidV7()
