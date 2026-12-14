@@ -183,6 +183,17 @@ func updateWorkspacePolicy(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
+	// existing accounts for the period must see the new pool limit immediately
+	period := pgtype.Date{Time: firstOfMonth(), Valid: true}
+	for _, kind := range []string{"pool", "background"} {
+		_ = queries.UpdateWorkspaceAccountLimit(ctx.Context(), repository.UpdateWorkspaceAccountLimitParams{
+			WorkspaceID: workspaceId,
+			Kind:        kind,
+			Limit:       req.PoolLimit,
+			PeriodStart: period,
+		})
+	}
+
 	go utils.LogInfo(repository.AgentEventPolicyUpdated, utils.GetUserEmailFromCtx(ctx), workspaceId, repository.AgentObjectType, repository.LogData{
 		"enabled": req.Enabled,
 	})

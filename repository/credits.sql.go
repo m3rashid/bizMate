@@ -479,6 +479,50 @@ func (q *Queries) SettleCreditAccount(ctx context.Context, arg SettleCreditAccou
 	return err
 }
 
+const updateAllowanceAccountLimit = `-- name: UpdateAllowanceAccountLimit :exec
+update credit_accounts set "limit" = $3
+where workspace_id = $1 and user_id = $2 and kind = 'allowance' and period_start = $4
+`
+
+type UpdateAllowanceAccountLimitParams struct {
+	WorkspaceID uuid.UUID   `json:"workspace_id"`
+	UserID      pgtype.UUID `json:"user_id"`
+	Limit       float64     `json:"limit"`
+	PeriodStart pgtype.Date `json:"period_start"`
+}
+
+func (q *Queries) UpdateAllowanceAccountLimit(ctx context.Context, arg UpdateAllowanceAccountLimitParams) error {
+	_, err := q.db.Exec(ctx, updateAllowanceAccountLimit,
+		arg.WorkspaceID,
+		arg.UserID,
+		arg.Limit,
+		arg.PeriodStart,
+	)
+	return err
+}
+
+const updateWorkspaceAccountLimit = `-- name: UpdateWorkspaceAccountLimit :exec
+update credit_accounts set "limit" = $3
+where workspace_id = $1 and kind = $2 and period_start = $4 and user_id is null
+`
+
+type UpdateWorkspaceAccountLimitParams struct {
+	WorkspaceID uuid.UUID   `json:"workspace_id"`
+	Kind        string      `json:"kind"`
+	Limit       float64     `json:"limit"`
+	PeriodStart pgtype.Date `json:"period_start"`
+}
+
+func (q *Queries) UpdateWorkspaceAccountLimit(ctx context.Context, arg UpdateWorkspaceAccountLimitParams) error {
+	_, err := q.db.Exec(ctx, updateWorkspaceAccountLimit,
+		arg.WorkspaceID,
+		arg.Kind,
+		arg.Limit,
+		arg.PeriodStart,
+	)
+	return err
+}
+
 const upsertUserAllowance = `-- name: UpsertUserAllowance :one
 insert into user_allowances (workspace_id, user_id, period_start, "limit")
 values ($1, $2, $3, $4)

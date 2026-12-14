@@ -248,10 +248,15 @@ func closeReservation(ctx context.Context, stepID uuid.UUID, kind string, actual
 	}
 
 	for _, entry := range entries {
+		// never settle above the reservation: the account invariant is checked at reserve time
+		usedAmount := actual
+		if usedAmount > entry.ReservedDelta {
+			usedAmount = entry.ReservedDelta
+		}
 		if kind == "settle" {
 			if err := q.SettleCreditAccount(ctx, repository.SettleCreditAccountParams{
 				ReservedAmount: entry.ReservedDelta,
-				UsedAmount:     actual,
+				UsedAmount:     usedAmount,
 				ID:             entry.AccountID,
 			}); err != nil {
 				return err
@@ -273,7 +278,7 @@ func closeReservation(ctx context.Context, stepID uuid.UUID, kind string, actual
 			ActionID:      entry.ActionID,
 			Kind:          kind,
 			ReservedDelta: -entry.ReservedDelta,
-			UsedDelta:     actual,
+			UsedDelta:     usedAmount,
 		}); err != nil {
 			return err
 		}

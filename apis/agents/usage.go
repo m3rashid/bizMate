@@ -30,6 +30,53 @@ func toAccountUsage(account repository.CreditAccount) accountUsageView {
 	return accountUsageView{Limit: account.Limit, Reserved: account.Reserved, Used: account.Used, Remaining: remaining}
 }
 
+func updateAllowance(ctx *fiber.Ctx) error {
+	_, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+	if workspaceId == uuid.Nil {
+		return fiber.NewError(fiber.StatusUnauthorized)
+	}
+
+	var req struct {
+		UserID string  `json:"user_id"`
+		Limit  float64 `json:"limit"`
+	}
+	if err := ctx.BodyParser(&req); err != nil || req.Limit < 0 {
+		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid request body"))
+	}
+	targetUserID, err := utils.StringToUuid(req.UserID)
+	if err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid user ID"))
+	}
+
+	pgConn, err := utils.GetPostgresDB()
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	queries := repository.New(pgConn)
+	period := pgtype.Date{Time: credits.CurrentPeriod(), Valid: true}
+
+	if _, err := queries.UpsertUserAllowance(ctx.Context(), repository.UpsertUserAllowanceParams{
+		WorkspaceID: workspaceId,
+		UserID:      targetUserID,
+		PeriodStart: period,
+		Limit:       req.Limit,
+	}); err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	if err := queries.UpdateAllowanceAccountLimit(ctx.Context(), repository.UpdateAllowanceAccountLimitParams{
+		WorkspaceID: workspaceId,
+		UserID:      pgtype.UUID{Bytes: targetUserID, Valid: true},
+		Limit:       req.Limit,
+		PeriodStart: period,
+	}); err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+
+	return ctx.Status(fiber.StatusOK).JSON(
+		utils.SendResponse(fiber.Map{"user_id": targetUserID, "limit": req.Limit}, i18n.ToLocalString(ctx, "Allowance updated successfully")),
+	)
+}
+
 func getUsage(ctx *fiber.Ctx) error {
 	userId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 	if userId == uuid.Nil || workspaceId == uuid.Nil {

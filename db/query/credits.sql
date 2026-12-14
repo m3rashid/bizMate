@@ -75,3 +75,11 @@ from credit_accounts ca
 join users u on u.id = ca.user_id
 where ca.workspace_id = $1 and ca.period_start = $2 and ca.kind = 'allowance'
 order by u.name;
+
+-- name: UpdateAllowanceAccountLimit :exec
+update credit_accounts set "limit" = $3
+where workspace_id = $1 and user_id = $2 and kind = 'allowance' and period_start = $4;
+
+-- name: UpdateWorkspaceAccountLimit :exec
+update credit_accounts set "limit" = $3
+where workspace_id = $1 and kind = $2 and period_start = $4 and user_id is null;
