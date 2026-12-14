@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"context"
 	"errors"
 
 	"bizMate/i18n"
@@ -68,12 +69,16 @@ func forgotPassword(ctx *fiber.Ctx) error {
 	// best-effort: mail failures stay invisible to the caller so account
 	// existence cannot be inferred from the response
 	go func() {
-		if err := mailer.EmailPasswordResetToUser(
+		pgConn, err := utils.GetPostgresDB()
+		if err != nil {
+			return
+		}
+		if err := mailer.Enqueue(context.Background(), repository.New(pgConn), mailer.EmailPasswordResetToUser(
 			user.Locale,
 			user.Email,
 			user.Name,
 			passwordResetLink(token),
-		).Send(); err != nil {
+		)); err != nil {
 			utils.LogError(
 				forgot_password,
 				user.Email,

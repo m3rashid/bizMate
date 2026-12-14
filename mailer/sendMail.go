@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sync"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/config"
@@ -21,17 +22,35 @@ type Mail struct {
 
 const charSet = "UTF-8"
 
+// one SES client per process: rebuilding the AWS config on every email made
+// each send needlessly slow
+var (
+	sesClientOnce sync.Once
+	sesClient     *ses.Client
+	sesClientErr  error
+)
+
+func getSESClient() (*ses.Client, error) {
+	sesClientOnce.Do(func() {
+		cfg, err := config.LoadDefaultConfig(context.TODO(), config.WithRegion(utils.Env.AwsRegion), config.WithSharedConfigProfile(""))
+		if err != nil {
+			sesClientErr = fmt.Errorf("failed to load AWS configuration: %w", err)
+			return
+		}
+		sesClient = ses.NewFromConfig(cfg)
+	})
+	return sesClient, sesClientErr
+}
+
 func (mail Mail) Send() error {
 	if utils.Env.MailerEmail == "" {
 		return errors.New("MAILER_EMAIL is not configured, skipping email")
 	}
 
-	cfg, err := config.LoadDefaultConfig(context.TODO(), config.WithRegion(utils.Env.AwsRegion), config.WithSharedConfigProfile(""))
+	sesClient, err := getSESClient()
 	if err != nil {
-		return fmt.Errorf("failed to load AWS configuration: %w", err)
+		return err
 	}
-
-	sesClient := ses.NewFromConfig(cfg)
 
 	input := &ses.SendEmailInput{
 		Destination: &types.Destination{ToAddresses: mail.To},

@@ -742,7 +742,7 @@ func notifyRolesUpdate(queries *repository.Queries, workspaceId, userId uuid.UUI
 		}
 		roleNames = append(roleNames, name)
 	}
-	if err := mailer.EmailRolesUpdateToUser(user.Locale, user.Email, user.Name, workspace.Name, roleNames).Send(); err != nil {
+	if err := mailer.Enqueue(ctx, queries, mailer.EmailRolesUpdateToUser(user.Locale, user.Email, user.Name, workspace.Name, roleNames)); err != nil {
 		utils.LogError(event, user.Email, workspaceId, repository.RoleObjectType, repository.LogData{"error": err.Error()})
 	}
 }
@@ -769,7 +769,7 @@ func notifyBarePermissionsUpdate(queries *repository.Queries, workspaceId, userI
 		utils.LogError(event, user.Email, workspaceId, repository.RoleObjectType, repository.LogData{"error": err.Error()})
 		return
 	}
-	if err := mailer.EmailPermissionsUpdateToUser(user.Locale, user.Email, user.Name, workspace.Name, barePermissions).Send(); err != nil {
+	if err := mailer.Enqueue(ctx, queries, mailer.EmailPermissionsUpdateToUser(user.Locale, user.Email, user.Name, workspace.Name, barePermissions)); err != nil {
 		utils.LogError(event, user.Email, workspaceId, repository.RoleObjectType, repository.LogData{"error": err.Error()})
 	}
 }

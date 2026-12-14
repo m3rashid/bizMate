@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"context"
 	"errors"
 
 	"bizMate/i18n"
@@ -127,12 +128,16 @@ func resendVerificationEmail(ctx *fiber.Ctx) error {
 // change the response, so they cannot reveal whether the account exists.
 func sendEmailVerification(user repository.User, token string, event string) {
 	go func() {
-		if err := mailer.EmailVerifyEmailToUser(
+		pgConn, err := utils.GetPostgresDB()
+		if err != nil {
+			return
+		}
+		if err := mailer.Enqueue(context.Background(), repository.New(pgConn), mailer.EmailVerifyEmailToUser(
 			user.Locale,
 			user.Email,
 			user.Name,
 			emailVerificationLink(token),
-		).Send(); err != nil {
+		)); err != nil {
 			utils.LogError(
 				event,
 				user.Email,
