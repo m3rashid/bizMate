@@ -10,15 +10,16 @@ import (
 )
 
 type Asset struct {
-	ID          uuid.UUID          `json:"id"`
-	WorkspaceID uuid.UUID          `json:"workspace_id"`
-	CreatedByID pgtype.UUID        `json:"created_by_id"`
-	ObjectKey   string             `json:"object_key"`
-	Name        string             `json:"name"`
-	ContentType string             `json:"content_type"`
-	Size        int64              `json:"size"`
-	CreatedAt   pgtype.Timestamptz `json:"created_at"`
-	ExpiresAt   pgtype.Timestamptz `json:"expires_at"`
+	ID           uuid.UUID          `json:"id"`
+	WorkspaceID  uuid.UUID          `json:"workspace_id"`
+	CreatedByID  pgtype.UUID        `json:"created_by_id"`
+	ObjectKey    string             `json:"object_key"`
+	Name         string             `json:"name"`
+	ContentType  string             `json:"content_type"`
+	Size         int64              `json:"size"`
+	CreatedAt    pgtype.Timestamptz `json:"created_at"`
+	ExpiresAt    pgtype.Timestamptz `json:"expires_at"`
+	ThumbnailKey *string            `json:"thumbnail_key"`
 }
 
 type BarePermission struct {

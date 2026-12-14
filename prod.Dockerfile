@@ -5,14 +5,19 @@ COPY go.mod go.sum ./
 RUN go mod download
 
 COPY . .
-RUN CGO_ENABLED=0 go build -o /app/backend ./cmd/api
+RUN CGO_ENABLED=0 go build -o /app/backend ./cmd/api && \
+    CGO_ENABLED=0 go build -o /app/thumbnail-worker ./cmd/thumbnail-worker
 
 FROM alpine:3.21
 WORKDIR /app
 
+# the thumbnail worker renders pdf pages and video frames with these
+RUN apk add --no-cache ffmpeg poppler-utils
+
 # the binary resolves public/ and i18n/ relative to its own directory in
 # production mode, so it must sit beside them at /app
 COPY --from=builder /app/backend /app/backend
+COPY --from=builder /app/thumbnail-worker /app/thumbnail-worker
 COPY --from=builder /app/public /app/public
 COPY --from=builder /app/i18n /app/i18n
 

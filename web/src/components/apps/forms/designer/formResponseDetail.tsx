@@ -13,6 +13,7 @@ import {
 import { useCreateTaskMutation } from '@/api/tasks/client';
 import { useGetWorkspaceMembersQuery, workspaceMemberOptions } from '@/api/workspaces/client';
 import { AlertDialog } from '@/components/lib/alertDialog';
+import { AssetThumbnail } from '@/components/lib/assetThumbnail';
 import { Button } from '@/components/lib/button';
 import { Drawer } from '@/components/lib/drawer';
 import { Input } from '@/components/lib/input';
@@ -254,12 +255,12 @@ export function FormResponseDetail(props: FormResponseDetailProps) {
 												</Button>
 											) : null}
 											{fileFields.has(name) && typeof value === 'string' && value ? (
-												<a
-													className='mt-2 inline-block text-sm font-medium text-primary hover:underline'
-													href={`${baseUrl}/${props.workspaceId}/forms/file/${value}`}
-												>
-													{t('Download file')}
-												</a>
+												<div className='mt-2 flex items-center gap-2'>
+													<AssetThumbnail src={`${baseUrl}/${props.workspaceId}/forms/file/${value}/thumbnail`} name={label} />
+													<a className='text-sm font-medium text-primary hover:underline' href={`${baseUrl}/${props.workspaceId}/forms/file/${value}`}>
+														{t('Download file')}
+													</a>
+												</div>
 											) : null}
 										</div>
 									);

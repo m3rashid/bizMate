@@ -9,6 +9,7 @@ import (
 
 	"bizMate/infra/test/harness"
 	"bizMate/repository"
+	"bizMate/utils"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -100,6 +101,24 @@ func TestFormFileUploadsUseAssets(t *testing.T) {
 	}
 	if location := download.Headers.Get("Location"); !strings.Contains(location, asset.ObjectKey) {
 		t.Fatalf("download location = %q, want the asset key", location)
+	}
+
+	if thumb := env.Get(t, route+"/file/"+assetID+"/thumbnail"); thumb.Status != http.StatusNotFound {
+		t.Fatalf("thumbnail before generation = %d, want 404", thumb.Status)
+	}
+	thumbKey := "thumbnails/" + workspaceID.String() + "/" + assetID + ".jpg"
+	if err := utils.PutS3Object(thumbKey, []byte("jpeg"), "image/jpeg"); err != nil {
+		t.Fatalf("put thumbnail: %v", err)
+	}
+	if err := env.Queries.SetAssetThumbnail(context.Background(), repository.SetAssetThumbnailParams{ThumbnailKey: &thumbKey, ID: assetUUID}); err != nil {
+		t.Fatalf("set thumbnail: %v", err)
+	}
+	thumb := env.Get(t, route+"/file/"+assetID+"/thumbnail")
+	if thumb.Status != http.StatusFound {
+		t.Fatalf("thumbnail status = %d, want 302", thumb.Status)
+	}
+	if location := thumb.Headers.Get("Location"); !strings.Contains(location, thumbKey) {
+		t.Fatalf("thumbnail location = %q, want the thumbnail key", location)
 	}
 
 	if deleted := env.Post(t, route+"/response/"+formID.String()+"/"+responseID+"/delete", nil); deleted.Status != http.StatusOK {

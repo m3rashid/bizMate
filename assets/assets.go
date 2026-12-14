@@ -145,17 +145,28 @@ func ExtendForDraft(ctx context.Context, q *repository.Queries, ids []uuid.UUID,
 	})
 }
 
-// Delete removes the row first and the object best effort: a failed S3 delete
-// only leaves an orphan object, while the reverse order would leave a row
+// Delete removes the row first and the objects best effort: a failed S3
+// delete only leaves orphans, while the reverse order would leave a row
 // pointing at nothing.
 func Delete(ctx context.Context, q *repository.Queries, asset repository.Asset) error {
 	if err := q.DeleteAsset(ctx, repository.DeleteAssetParams{ID: asset.ID, WorkspaceID: asset.WorkspaceID}); err != nil {
 		return err
 	}
+	deleteObjects(asset)
+	return nil
+}
+
+// deleteObjects removes the stored bytes and the thumbnail, best effort.
+func deleteObjects(asset repository.Asset) {
 	if err := utils.DeleteS3Object(asset.ObjectKey); err != nil {
 		log.Printf("assets: could not delete S3 object %s: %v", asset.ObjectKey, err)
 	}
-	return nil
+	if asset.ThumbnailKey == nil || *asset.ThumbnailKey == "" {
+		return
+	}
+	if err := utils.DeleteS3Object(*asset.ThumbnailKey); err != nil {
+		log.Printf("assets: could not delete thumbnail %s: %v", *asset.ThumbnailKey, err)
+	}
 }
 
 func DeleteMany(ctx context.Context, q *repository.Queries, list []repository.Asset) {
@@ -200,9 +211,7 @@ func cleanupExpired() {
 			if err != nil {
 				continue
 			}
-			if err := utils.DeleteS3Object(deleted.ObjectKey); err != nil {
-				log.Printf("assets cleanup: orphan S3 object %s: %v", deleted.ObjectKey, err)
-			}
+			deleteObjects(deleted)
 		}
 		if len(expired) < cleanupBatch {
 			return

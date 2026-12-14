@@ -36,7 +36,7 @@ insert into assets (
 	content_type,
 	size,
 	expires_at
-) values ($1, $2, $3, $4, $5, $6, $7, $8) returning id, workspace_id, created_by_id, object_key, name, content_type, size, created_at, expires_at
+) values ($1, $2, $3, $4, $5, $6, $7, $8) returning id, workspace_id, created_by_id, object_key, name, content_type, size, created_at, expires_at, thumbnail_key
 `
 
 type CreateAssetParams struct {
@@ -72,6 +72,7 @@ func (q *Queries) CreateAsset(ctx context.Context, arg CreateAssetParams) (Asset
 		&i.Size,
 		&i.CreatedAt,
 		&i.ExpiresAt,
+		&i.ThumbnailKey,
 	)
 	return i, err
 }
@@ -105,7 +106,7 @@ func (q *Queries) DeleteAssetsByIds(ctx context.Context, arg DeleteAssetsByIdsPa
 }
 
 const deleteExpiredAsset = `-- name: DeleteExpiredAsset :one
-delete from assets where id = $1 and expires_at is not null and expires_at < now() - interval '1 hour' returning id, workspace_id, created_by_id, object_key, name, content_type, size, created_at, expires_at
+delete from assets where id = $1 and expires_at is not null and expires_at < now() - interval '1 hour' returning id, workspace_id, created_by_id, object_key, name, content_type, size, created_at, expires_at, thumbnail_key
 `
 
 func (q *Queries) DeleteExpiredAsset(ctx context.Context, id uuid.UUID) (Asset, error) {
@@ -121,6 +122,7 @@ func (q *Queries) DeleteExpiredAsset(ctx context.Context, id uuid.UUID) (Asset, 
 		&i.Size,
 		&i.CreatedAt,
 		&i.ExpiresAt,
+		&i.ThumbnailKey,
 	)
 	return i, err
 }
@@ -144,7 +146,7 @@ func (q *Queries) ExtendAssetsExpiry(ctx context.Context, arg ExtendAssetsExpiry
 }
 
 const getAsset = `-- name: GetAsset :one
-select id, workspace_id, created_by_id, object_key, name, content_type, size, created_at, expires_at from assets where id = $1 and workspace_id = $2
+select id, workspace_id, created_by_id, object_key, name, content_type, size, created_at, expires_at, thumbnail_key from assets where id = $1 and workspace_id = $2
 `
 
 type GetAssetParams struct {
@@ -165,12 +167,35 @@ func (q *Queries) GetAsset(ctx context.Context, arg GetAssetParams) (Asset, erro
 		&i.Size,
 		&i.CreatedAt,
 		&i.ExpiresAt,
+		&i.ThumbnailKey,
+	)
+	return i, err
+}
+
+const getAssetByObjectKey = `-- name: GetAssetByObjectKey :one
+select id, workspace_id, created_by_id, object_key, name, content_type, size, created_at, expires_at, thumbnail_key from assets where object_key = $1
+`
+
+func (q *Queries) GetAssetByObjectKey(ctx context.Context, objectKey string) (Asset, error) {
+	row := q.db.QueryRow(ctx, getAssetByObjectKey, objectKey)
+	var i Asset
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.CreatedByID,
+		&i.ObjectKey,
+		&i.Name,
+		&i.ContentType,
+		&i.Size,
+		&i.CreatedAt,
+		&i.ExpiresAt,
+		&i.ThumbnailKey,
 	)
 	return i, err
 }
 
 const listExpiredAssets = `-- name: ListExpiredAssets :many
-select id, workspace_id, created_by_id, object_key, name, content_type, size, created_at, expires_at from assets where expires_at is not null and expires_at < now() - interval '1 hour' order by expires_at asc limit $1::int
+select id, workspace_id, created_by_id, object_key, name, content_type, size, created_at, expires_at, thumbnail_key from assets where expires_at is not null and expires_at < now() - interval '1 hour' order by expires_at asc limit $1::int
 `
 
 // one hour of grace after expiry: a submission that validated the asset just
@@ -194,6 +219,7 @@ func (q *Queries) ListExpiredAssets(ctx context.Context, limitCount int32) ([]As
 			&i.Size,
 			&i.CreatedAt,
 			&i.ExpiresAt,
+			&i.ThumbnailKey,
 		); err != nil {
 			return nil, err
 		}
@@ -203,4 +229,18 @@ func (q *Queries) ListExpiredAssets(ctx context.Context, limitCount int32) ([]As
 		return nil, err
 	}
 	return items, nil
+}
+
+const setAssetThumbnail = `-- name: SetAssetThumbnail :exec
+update assets set thumbnail_key = $1 where id = $2
+`
+
+type SetAssetThumbnailParams struct {
+	ThumbnailKey *string   `json:"thumbnail_key"`
+	ID           uuid.UUID `json:"id"`
+}
+
+func (q *Queries) SetAssetThumbnail(ctx context.Context, arg SetAssetThumbnailParams) error {
+	_, err := q.db.Exec(ctx, setAssetThumbnail, arg.ThumbnailKey, arg.ID)
+	return err
 }

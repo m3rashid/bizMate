@@ -141,3 +141,30 @@ func downloadFormFile(ctx *fiber.Ctx) error {
 	}
 	return ctx.Redirect(url, fiber.StatusFound)
 }
+
+// downloadFormFileThumbnail serves the preview jpg for a file answer, scoped
+// to the workspace like the full download.
+func downloadFormFileThumbnail(ctx *fiber.Ctx) error {
+	_, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+	if workspaceId == uuid.Nil {
+		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Unknown workspace"))
+	}
+
+	assetId, err := uuid.Parse(ctx.Params("assetId"))
+	if err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid file id"))
+	}
+	pgConn, err := utils.GetPostgresDB()
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	asset, err := repository.New(pgConn).GetAsset(ctx.Context(), repository.GetAssetParams{ID: assetId, WorkspaceID: workspaceId})
+	if err != nil || asset.ThumbnailKey == nil || *asset.ThumbnailKey == "" {
+		return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Unknown file"))
+	}
+	url, err := utils.PresignGetInlineObject(*asset.ThumbnailKey, "image/jpeg")
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	return ctx.Redirect(url, fiber.StatusFound)
+}

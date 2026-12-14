@@ -153,6 +153,43 @@ services:
       localstack:
         condition: service_started
 
+  # Renders thumbnails from S3 object-created events. Same image as the API,
+  # different entrypoint; the e2e file-answer spec asserts the preview appears.
+  thumbnail-worker:
+    build:
+      context: .
+      dockerfile: prod.Dockerfile
+      cache_from:
+        - ${GHA_CACHE:+type=gha,scope=backend}
+      cache_to:
+        - ${GHA_CACHE:+type=gha,scope=backend,mode=max}
+    entrypoint: ['/app/thumbnail-worker']
+    environment:
+      SERVER_MODE: production
+      POSTGRES_URI: postgres://genos:genos@postgres:5432/bizmatedb
+      MONGO_URI: mongodb://genos:genos@mongo:27017/bizmatedb?ssl=false&authSource=admin
+      SESSION_SECRET: test-session-secret-0123456789abcdef
+      TWO_FACTOR_ENCRYPTION_KEY: test-two-factor-encryption-key-0123456789
+      FRONTEND_URL: https://bizmate.test
+      TRUSTED_PROXIES: 172.28.0.10
+      MAILER_EMAIL: no-reply@bizmate.test
+      AWS_REGION: us-east-1
+      AWS_BUCKET_NAME: bizmate
+      AWS_ENDPOINT_URL: http://localstack:4566
+      AWS_ENDPOINT_URL_SQS: http://localstack:4566
+      AWS_ENDPOINT_URL_S3: http://localstack:4566
+      AWS_ACCESS_KEY_ID: test
+      AWS_SECRET_ACCESS_KEY: test
+      THUMBNAIL_QUEUE_ENABLED: 'true'
+      THUMBNAIL_JOBS_QUEUE_URL: http://localstack:4566/000000000000/thumbnail-jobs
+    depends_on:
+      postgres:
+        condition: service_healthy
+      seed:
+        condition: service_healthy
+      localstack:
+        condition: service_started
+
   # The only entrypoint: https://bizmate.test, with Caddy's internal CA.
   # The CA root lives in the caddy_data volume so the frontend can trust it.
   caddy:

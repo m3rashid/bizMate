@@ -64,6 +64,31 @@ services:
       localstack:
         condition: service_started
 
+  # Renders thumbnails from S3 object-created events. Same image as the API,
+  # different entrypoint; ffmpeg and poppler come from dev.Dockerfile.
+  thumbnail-worker:
+    build:
+      context: .
+      dockerfile: dev.Dockerfile
+    restart: always
+    env_file:
+      - .env.local
+    environment:
+      POSTGRES_URI: postgres://genos:genos@postgresdb:5432/bizmatedb
+      AWS_ENDPOINT_URL_SQS: http://localstack:4566
+      AWS_ENDPOINT_URL_S3: http://localstack:4566
+      AWS_BUCKET_NAME: bizmate
+      THUMBNAIL_QUEUE_ENABLED: "true"
+      THUMBNAIL_JOBS_QUEUE_URL: http://localstack:4566/000000000000/thumbnail-jobs
+    volumes:
+      - .:/app
+    command: go run ./cmd/thumbnail-worker
+    depends_on:
+      postgresdb:
+        condition: service_healthy
+      localstack:
+        condition: service_started
+
   postgresdb:
     image: pgvector/pgvector:pg18
     restart: always

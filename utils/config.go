@@ -66,6 +66,11 @@ type Environment struct {
 	WorkflowCommandsQueueUrl  string
 	WorkflowWorkerConcurrency int
 
+	// ThumbnailQueueEnabled gates the thumbnail worker; the API never uses
+	// these, it only serves the generated jpgs.
+	ThumbnailQueueEnabled bool
+	ThumbnailJobsQueueUrl string
+
 	SeedDefaultPassword string
 	SessionSecret       string
 	// TwoFactorEncryptionKey encrypts 2FA secrets and signs 2FA challenges,
@@ -173,6 +178,9 @@ func SetupEnv() {
 		WorkflowJobsQueueUrl:      getEnv("WORKFLOW_JOBS_QUEUE_URL"),
 		WorkflowCommandsQueueUrl:  getEnv("WORKFLOW_COMMANDS_QUEUE_URL"),
 		WorkflowWorkerConcurrency: getEnvInt("WORKFLOW_WORKER_CONCURRENCY", 5),
+
+		ThumbnailQueueEnabled: getEnv("THUMBNAIL_QUEUE_ENABLED", "false") == "true",
+		ThumbnailJobsQueueUrl: getEnv("THUMBNAIL_JOBS_QUEUE_URL"),
 
 		SeedDefaultPassword:    getEnv("SEED_DEFAULT_PASSWORD"),
 		SessionSecret:          getEnv("SESSION_SECRET"),

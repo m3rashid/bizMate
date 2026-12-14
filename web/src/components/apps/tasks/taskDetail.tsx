@@ -1,6 +1,7 @@
 'use client';
 
 import { getQueryClient } from '@/api/provider';
+import { baseUrl } from '@/api/config';
 import { queryKeys } from '@/api/queryKeys';
 import { useGetProject } from '@/api/projects/client';
 import {
@@ -16,6 +17,7 @@ import {
 	uploadTaskAttachment,
 } from '@/api/tasks/client';
 import { AlertDialog } from '@/components/lib/alertDialog';
+import { AssetThumbnail } from '@/components/lib/assetThumbnail';
 import { Button } from '@/components/lib/button';
 import { Drawer } from '@/components/lib/drawer';
 import { EmptyState } from '@/components/lib/emptyState';
@@ -302,9 +304,14 @@ export function TaskDetailDrawer(props: {
 							{task.attachments.length === 0 ? <span className='text-sm text-disabled'>{t('No attachments yet')}</span> : null}
 							{task.attachments.map((attachment) => (
 								<div key={attachment.id} className='flex items-center justify-between gap-2 rounded-md px-1 py-1 text-sm hover:bg-gray-50'>
+									<AssetThumbnail
+										src={`${baseUrl}/${props.workspaceId}/tasks/${task.id}/attachments/${attachment.id}/thumbnail`}
+										name={attachment.name}
+										contentType={attachment.content_type}
+									/>
 									<button
 										type='button'
-										className='truncate text-left text-primary hover:underline'
+										className='min-w-0 flex-1 truncate text-left text-primary hover:underline'
 										onClick={() => downloadTaskAttachment(props.workspaceId, task.id, attachment.id)}
 									>
 										{attachment.name}

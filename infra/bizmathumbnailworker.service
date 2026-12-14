@@ -1,0 +1,12 @@
+[Unit]
+Description=Run the bizMate thumbnail worker
+
+[Service]
+Type=simple
+ExecStart=/home/ubuntu/app/thumbnail-worker
+Restart=always
+RestartSec=5s
+EnvironmentFile=/home/ubuntu/app/.env.local
+
+[Install]
+WantedBy=multi-user.target

@@ -125,6 +125,8 @@ curl -fs http://localhost:4000/health
 
 The API speaks plain HTTP — put TLS in front with a reverse proxy (Caddy/Nginx) and set `COOKIE_DOMAIN`, `FRONTEND_URL`, and `AUTH_CLIENT_CALLBACK` to your real hosts. `FRONTEND_URL` is the exact browser origin allowed by credentialed CORS and cookie-write CSRF checks. Set `TRUSTED_PROXIES` to the API process's actual proxy IPs so rate limiting can safely use the client IP; do not trust arbitrary forwarded headers. The Next.js frontend builds and deploys on its own (`cd web && pnpm build`) and points at the API via `NEXT_PUBLIC_BACKEND_API`. Rollbacks are the previous image tag plus `make migrate-down` if a migration must be reverted (every migration ships a tested down path).
 
+Thumbnails run as a second process from the same image (`/app/thumbnail-worker`, unit in `infra/bizmathumbnailworker.service`). It needs `THUMBNAIL_QUEUE_ENABLED=true`, `THUMBNAIL_JOBS_QUEUE_URL`, and the bucket configured to send `s3:ObjectCreated:*` events for the `workspaces/` prefix to that SQS queue (the queue needs a policy allowing S3 to send to it). Generated previews are stored under the `thumbnails/` prefix, so they never re-trigger the worker. `ffmpeg` and `poppler-utils` are baked into the image for video and PDF previews.
+
 Backups are standard tooling, verified as a dump/restore roundtrip:
 
 ```bash

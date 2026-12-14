@@ -898,11 +898,19 @@ test.describe('file answer ownership', () => {
 			});
 			expect(ownForm.status()).toBe(201);
 
+			// the thumbnail worker reacts to the S3 upload event asynchronously
+			await expect
+				.poll(async () => (await owner.get(`/api/${fixtures.workspace.id}/forms/file/${fileId}/thumbnail`, { maxRedirects: 0 })).status(), {
+					timeout: 30_000,
+				})
+				.toBe(302);
+
 			// deleting the response removes its attachment
 			const responses = await (await owner.get(`/api/${fixtures.workspace.id}/forms/response/${formA}/all`)).json();
 			const responseId = responses.data.docs[0].id;
 			await owner.post(`/api/${fixtures.workspace.id}/forms/response/${formA}/${responseId}/delete`);
 			expect((await owner.get(`/api/${fixtures.workspace.id}/forms/file/${fileId}`)).status()).toBe(404);
+			expect((await owner.get(`/api/${fixtures.workspace.id}/forms/file/${fileId}/thumbnail`, { maxRedirects: 0 })).status()).toBe(404);
 		} finally {
 			await deleteForm(owner, fixtures.workspace.id, formA);
 		}
