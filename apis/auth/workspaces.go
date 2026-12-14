@@ -268,12 +268,12 @@ func removeUserFromWorkspace(ctx *fiber.Ctx) error {
 			utils.LogError(remove_user_from_workspace, userEmail, workspaceId, repository.WorkspaceObjectType, repository.LogData{"error": err.Error()})
 			return
 		}
-		if err := mailer.EmailRemovedFromWorkspaceStatusUpdateToUser(
+		if err := mailer.Enqueue(context.Background(), queries, mailer.EmailRemovedFromWorkspaceStatusUpdateToUser(
 			removedUser.Locale,
 			removedUser.Email,
 			removedUser.Name,
 			workspace.Name,
-		).Send(); err != nil {
+		)); err != nil {
 			utils.LogError(
 				remove_user_from_workspace,
 				userEmail,
@@ -385,6 +385,12 @@ func deleteWorkspace(ctx *fiber.Ctx) error {
 	// public form routes do not check membership: close the workspace's forms
 	// so existing anonymous links stop serving and accepting responses
 	if err := txQueries.DeleteWorkspaceForms(ctx.Context(), workspaceId); err != nil {
+		go utils.LogError(delete_workspace, userEmail, workspaceId, repository.WorkspaceObjectType, repository.LogData{"error": err.Error()})
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	// forms are soft-deleted, so the database cascade never fires: purge the
+	// stored responses in the same transaction or they outlive the workspace
+	if err := txQueries.PurgeFormResponsesByWorkspace(ctx.Context(), workspaceId); err != nil {
 		go utils.LogError(delete_workspace, userEmail, workspaceId, repository.WorkspaceObjectType, repository.LogData{"error": err.Error()})
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}

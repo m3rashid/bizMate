@@ -29,9 +29,42 @@ CREATE TABLE IF NOT EXISTS forms (
 
 ALTER TABLE ONLY forms ADD CONSTRAINT fk_forms_workspace FOREIGN KEY (workspace_id) REFERENCES workspaces(id) ON UPDATE CASCADE ON DELETE CASCADE;
 ALTER TABLE ONLY forms ADD CONSTRAINT fk_forms_created_by_user FOREIGN KEY (created_by_id) REFERENCES users(id) ON UPDATE CASCADE ON DELETE CASCADE;
+
+CREATE TABLE IF NOT EXISTS form_responses (
+  id uuid PRIMARY KEY,
+  legacy_mongo_id text,
+  form_id uuid NOT NULL,
+  workspace_id uuid NOT NULL,
+  created_by_id uuid NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000',
+  created_at timestamp with time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at timestamp with time zone,
+  deleted boolean NOT NULL DEFAULT false,
+  device_ip text,
+  single_response_user_id uuid,
+  single_response_email text,
+  answers jsonb NOT NULL DEFAULT '{}'::jsonb,
+  answers_hash text,
+  duplicate_of uuid,
+  status text NOT NULL DEFAULT 'new',
+  assignee_id uuid,
+  notes jsonb NOT NULL DEFAULT '[]'::jsonb
+);
+
+ALTER TABLE ONLY form_responses ADD CONSTRAINT fk_form_responses_form FOREIGN KEY (form_id) REFERENCES forms(id) ON UPDATE CASCADE ON DELETE CASCADE;
+ALTER TABLE ONLY form_responses ADD CONSTRAINT fk_form_responses_workspace FOREIGN KEY (workspace_id) REFERENCES workspaces(id) ON UPDATE CASCADE ON DELETE CASCADE;
+
+-- old response links keep resolving after the Mongo -> Postgres move
+CREATE UNIQUE INDEX IF NOT EXISTS uq_form_responses_legacy_mongo_id ON form_responses (legacy_mongo_id) WHERE legacy_mongo_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_form_responses_page ON form_responses (form_id, workspace_id, created_at DESC, id DESC) WHERE deleted = false;
+CREATE INDEX IF NOT EXISTS idx_form_responses_workspace ON form_responses (workspace_id) WHERE deleted = false;
+CREATE INDEX IF NOT EXISTS idx_form_responses_hash ON form_responses (form_id, workspace_id, answers_hash) WHERE answers_hash IS NOT NULL;
+-- replace the Mongo partial unique indexes: one live response per user/email
+CREATE UNIQUE INDEX IF NOT EXISTS uq_form_responses_single_user ON form_responses (form_id, single_response_user_id) WHERE deleted = false AND single_response_user_id IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS uq_form_responses_single_email ON form_responses (form_id, single_response_email) WHERE deleted = false AND single_response_email IS NOT NULL;
 -- +goose StatementEnd
 
 -- +goose Down
 -- +goose StatementBegin
+DROP TABLE IF EXISTS form_responses;
 DROP TABLE IF EXISTS forms CASCADE;
 -- +goose StatementEnd

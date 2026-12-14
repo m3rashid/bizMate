@@ -2,42 +2,57 @@ package repository
 
 import (
 	"context"
-	"regexp"
+	"encoding/json"
+	"errors"
 	"time"
 
 	"github.com/google/uuid"
-	"go.mongodb.org/mongo-driver/bson"
-	"go.mongodb.org/mongo-driver/bson/primitive"
-	"go.mongodb.org/mongo-driver/mongo"
-	"go.mongodb.org/mongo-driver/mongo/options"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
+// Form responses live in Postgres (they used to be Mongo documents). The sqlc
+// row model stays internal: FormResponseView is the shape the API returns, so
+// internal columns (single-response keys, answer hash, legacy id) never leak.
+
 type FormResponseNote struct {
-	ID          string    `json:"id" bson:"id"`
-	Body        string    `json:"body" bson:"body"`
-	CreatedByID string    `json:"created_by_id" bson:"created_by_id"`
-	CreatedAt   time.Time `json:"created_at" bson:"created_at"`
+	ID          string    `json:"id"`
+	Body        string    `json:"body"`
+	CreatedByID string    `json:"created_by_id"`
+	CreatedAt   time.Time `json:"created_at"`
 }
 
-type FormResponse struct {
-	ID                   primitive.ObjectID     `json:"id" bson:"_id"`
-	FormID               string                 `json:"form_id" bson:"form_id"`
-	Deleted              *bool                  `json:"deleted" bson:"deleted"`
-	WorkspaceID          string                 `json:"workspace_id" bson:"workspace_id"`
-	CreatedAt            time.Time              `json:"created_at" bson:"created_at"`
-	CreatedByID          string                 `json:"created_by_id" bson:"created_by_id"`
-	DeviceIp             *string                `json:"device_ip" bson:"device_ip"`
-	SingleResponseUserID *string                `json:"-" bson:"single_response_user_id,omitempty"`
-	SingleResponseEmail  *string                `json:"-" bson:"single_response_email,omitempty"`
-	AnswersHash          string                 `json:"-" bson:"answers_hash,omitempty"`
-	DuplicateOf          *string                `json:"duplicate_of" bson:"duplicate_of,omitempty"`
-	Status               string                 `json:"status" bson:"status,omitempty"`
-	AssigneeID           *string                `json:"assignee_id" bson:"assignee_id,omitempty"`
-	Notes                []FormResponseNote     `json:"notes" bson:"notes,omitempty"`
-	Response             map[string]interface{} `json:"response" bson:"response"`
+type FormResponseNoteList []FormResponseNote
+
+func (notes FormResponseNoteList) MarshalJSON() ([]byte, error) {
+	if notes == nil {
+		return []byte("[]"), nil
+	}
+	return json.Marshal([]FormResponseNote(notes))
+}
+
+// FormResponseView is the API-facing response document.
+type FormResponseView struct {
+	ID                   uuid.UUID              `json:"id"`
+	LegacyMongoID        *string                `json:"-"`
+	FormID               string                 `json:"form_id"`
+	Deleted              *bool                  `json:"deleted"`
+	WorkspaceID          string                 `json:"workspace_id"`
+	CreatedAt            time.Time              `json:"created_at"`
+	CreatedByID          string                 `json:"created_by_id"`
+	DeviceIp             *string                `json:"device_ip"`
+	SingleResponseUserID *string                `json:"-"`
+	SingleResponseEmail  *string                `json:"-"`
+	AnswersHash          string                 `json:"-"`
+	DuplicateOf          *string                `json:"duplicate_of,omitempty"`
+	Status               string                 `json:"status,omitempty"`
+	AssigneeID           *string                `json:"assignee_id,omitempty"`
+	Notes                []FormResponseNote     `json:"notes,omitempty"`
+	Response             map[string]interface{} `json:"response"`
 }
 
 type CreateFormResponseParams struct {
+	ID                   uuid.UUID
 	FormID               uuid.UUID
 	WorkspaceID          uuid.UUID
 	CreatedByID          uuid.UUID
@@ -49,131 +64,10 @@ type CreateFormResponseParams struct {
 	Response             map[string]interface{}
 }
 
-func CreateFormResponse(
-	ctx context.Context,
-	db *mongo.Database,
-	params CreateFormResponseParams,
-) (*mongo.InsertOneResult, error) {
-	deleted := false
-	res, err := db.Collection(FORM_RESPONSES_COLLECTION_NAME).InsertOne(ctx, FormResponse{
-		ID:                   primitive.NewObjectID(),
-		FormID:               params.FormID.String(),
-		Deleted:              &deleted,
-		WorkspaceID:          params.WorkspaceID.String(),
-		CreatedAt:            time.Now(),
-		CreatedByID:          params.CreatedByID.String(),
-		DeviceIp:             params.DeviceIp,
-		SingleResponseUserID: params.SingleResponseUserID,
-		SingleResponseEmail:  params.SingleResponseEmail,
-		AnswersHash:          params.AnswersHash,
-		DuplicateOf:          params.DuplicateOf,
-		Response:             params.Response,
-	})
-	if err != nil {
-		return nil, err
-	}
-
-	return res, nil
-}
-
-// FormResponseRefParams identifies one response inside a workspace and form:
-// every read or write is scoped by all three so a forged id cannot cross tenants.
 type FormResponseRefParams struct {
-	ResponseID  primitive.ObjectID
+	ResponseID  uuid.UUID
 	FormID      uuid.UUID
 	WorkspaceID uuid.UUID
-}
-
-func (params FormResponseRefParams) filter() bson.D {
-	return bson.D{
-		{Key: "_id", Value: params.ResponseID},
-		{Key: "form_id", Value: params.FormID.String()},
-		{Key: "workspace_id", Value: params.WorkspaceID.String()},
-		{Key: "deleted", Value: false},
-	}
-}
-
-func GetFormResponseById(ctx context.Context, db *mongo.Database, params FormResponseRefParams) (FormResponse, error) {
-	var formResponse FormResponse
-	err := db.Collection(FORM_RESPONSES_COLLECTION_NAME).FindOne(ctx, params.filter()).Decode(&formResponse)
-	if err != nil {
-		return FormResponse{}, err
-	}
-
-	return formResponse, nil
-}
-
-// DeleteFormResponse soft-deletes one scoped response and reports whether it
-// existed, so the handler can answer 404 instead of pretending success.
-func DeleteFormResponse(ctx context.Context, db *mongo.Database, params FormResponseRefParams) (bool, error) {
-	res, err := db.Collection(FORM_RESPONSES_COLLECTION_NAME).UpdateOne(ctx,
-		params.filter(),
-		bson.D{{Key: "$set", Value: bson.D{{Key: "deleted", Value: true}}}},
-	)
-	if err != nil {
-		return false, err
-	}
-	return res.MatchedCount > 0, nil
-}
-
-func AddFormResponseNote(ctx context.Context, db *mongo.Database, params FormResponseRefParams, note FormResponseNote) (bool, error) {
-	res, err := db.Collection(FORM_RESPONSES_COLLECTION_NAME).UpdateOne(ctx,
-		params.filter(),
-		bson.D{{Key: "$push", Value: bson.D{{Key: "notes", Value: note}}}},
-	)
-	if err != nil {
-		return false, err
-	}
-	return res.MatchedCount > 0, nil
-}
-
-func DeleteFormResponseNote(ctx context.Context, db *mongo.Database, params FormResponseRefParams, noteId string) (bool, error) {
-	res, err := db.Collection(FORM_RESPONSES_COLLECTION_NAME).UpdateOne(ctx,
-		params.filter(),
-		bson.D{{Key: "$pull", Value: bson.D{{Key: "notes", Value: bson.D{{Key: "id", Value: noteId}}}}}},
-	)
-	if err != nil {
-		return false, err
-	}
-	return res.ModifiedCount > 0, nil
-}
-
-// UpdateFormResponseMetadata sets the triage fields; an empty assignee clears it.
-type UpdateFormResponseMetadataParams struct {
-	Status     *string
-	AssigneeID *string
-}
-
-func UpdateFormResponseMetadata(ctx context.Context, db *mongo.Database, params FormResponseRefParams, metadata UpdateFormResponseMetadataParams) (bool, error) {
-	set := bson.D{}
-	unset := bson.D{}
-	if metadata.Status != nil {
-		set = append(set, bson.E{Key: "status", Value: *metadata.Status})
-	}
-	if metadata.AssigneeID != nil {
-		if *metadata.AssigneeID == "" {
-			unset = append(unset, bson.E{Key: "assignee_id", Value: ""})
-		} else {
-			set = append(set, bson.E{Key: "assignee_id", Value: *metadata.AssigneeID})
-		}
-	}
-
-	update := bson.D{}
-	if len(set) > 0 {
-		update = append(update, bson.E{Key: "$set", Value: set})
-	}
-	if len(unset) > 0 {
-		update = append(update, bson.E{Key: "$unset", Value: unset})
-	}
-	if len(update) == 0 {
-		return true, nil
-	}
-
-	res, err := db.Collection(FORM_RESPONSES_COLLECTION_NAME).UpdateOne(ctx, params.filter(), update)
-	if err != nil {
-		return false, err
-	}
-	return res.MatchedCount > 0, nil
 }
 
 type FormResponsesFilter struct {
@@ -187,109 +81,10 @@ type FormResponsesFilter struct {
 	AssigneeID   *string
 }
 
-func (filter FormResponsesFilter) bsonFilter() bson.D {
-	conditions := bson.D{
-		{Key: "form_id", Value: filter.FormID.String()},
-		{Key: "workspace_id", Value: filter.WorkspaceID.String()},
-		{Key: "deleted", Value: false},
-	}
-
-	if filter.From != nil || filter.To != nil {
-		createdAt := bson.D{}
-		if filter.From != nil {
-			createdAt = append(createdAt, bson.E{Key: "$gte", Value: *filter.From})
-		}
-		if filter.To != nil {
-			createdAt = append(createdAt, bson.E{Key: "$lte", Value: *filter.To})
-		}
-		conditions = append(conditions, bson.E{Key: "created_at", Value: createdAt})
-	}
-
-	if filter.Search != "" && len(filter.SearchFields) > 0 {
-		searches := bson.A{}
-		for _, field := range filter.SearchFields {
-			searches = append(searches, bson.D{{Key: "response." + field, Value: bson.D{
-				{Key: "$regex", Value: regexp.QuoteMeta(filter.Search)},
-				{Key: "$options", Value: "i"},
-			}}})
-		}
-		conditions = append(conditions, bson.E{Key: "$or", Value: searches})
-	}
-
-	if filter.Status != nil {
-		// "new" also matches documents saved before the status field existed
-		if *filter.Status == "new" {
-			conditions = append(conditions, bson.E{Key: "status", Value: bson.D{{Key: "$in", Value: bson.A{"new", nil}}}})
-		} else {
-			conditions = append(conditions, bson.E{Key: "status", Value: *filter.Status})
-		}
-	}
-
-	if filter.AssigneeID != nil {
-		if *filter.AssigneeID == "" {
-			conditions = append(conditions, bson.E{Key: "assignee_id", Value: nil})
-		} else {
-			conditions = append(conditions, bson.E{Key: "assignee_id", Value: *filter.AssigneeID})
-		}
-	}
-
-	return conditions
-}
-
 type PaginateFormResponsesParams struct {
 	Limit  int64
 	Offset int64
 	Filter FormResponsesFilter
-}
-
-func PaginateFormResponses(
-	ctx context.Context,
-	db *mongo.Database,
-	params PaginateFormResponsesParams,
-) ([]FormResponse, error) {
-	cursor, err := db.Collection(FORM_RESPONSES_COLLECTION_NAME).Find(ctx,
-		params.Filter.bsonFilter(),
-		&options.FindOptions{
-			Limit: &params.Limit,
-			Skip:  &params.Offset,
-			Sort:  bson.D{{Key: "created_at", Value: -1}},
-		})
-	if err != nil {
-		return nil, err
-	}
-
-	formResponses := []FormResponse{}
-	for cursor.Next(ctx) {
-		var res FormResponse
-		if err := cursor.Decode(&res); err != nil {
-			return nil, err
-		}
-		formResponses = append(formResponses, res)
-	}
-
-	return formResponses, nil
-}
-
-func CountFormResponses(ctx context.Context, db *mongo.Database, filter FormResponsesFilter) (int64, error) {
-	return db.Collection(FORM_RESPONSES_COLLECTION_NAME).CountDocuments(ctx, filter.bsonFilter())
-}
-
-type GetFormResponsesCountParams struct {
-	FormID      uuid.UUID
-	WorkspaceID uuid.UUID
-}
-
-func GetFormResponsesCount(ctx context.Context, db *mongo.Database, params GetFormResponsesCountParams) (int64, error) {
-	count, err := db.Collection(FORM_RESPONSES_COLLECTION_NAME).CountDocuments(ctx, bson.D{
-		{Key: "form_id", Value: params.FormID.String()},
-		{Key: "workspace_id", Value: params.WorkspaceID.String()},
-		{Key: "deleted", Value: false},
-	})
-	if err != nil {
-		return 0, err
-	}
-
-	return count, nil
 }
 
 type GetAllFormResponsesParams struct {
@@ -297,180 +92,351 @@ type GetAllFormResponsesParams struct {
 	WorkspaceID uuid.UUID
 }
 
-// GetUserFormResponsesCount counts one user's responses to a form,
-// used to enforce forms that do not allow multiple responses.
-func GetUserFormResponsesCount(ctx context.Context, db *mongo.Database, params GetAllFormResponsesParams, userId uuid.UUID) (int64, error) {
-	count, err := db.Collection(FORM_RESPONSES_COLLECTION_NAME).CountDocuments(ctx, bson.D{
-		{Key: "form_id", Value: params.FormID.String()},
-		{Key: "workspace_id", Value: params.WorkspaceID.String()},
-		{Key: "created_by_id", Value: userId.String()},
-		{Key: "deleted", Value: false},
-	})
-	if err != nil {
-		return 0, err
-	}
-
-	return count, nil
+type GetFormResponsesCountParams struct {
+	FormID      uuid.UUID
+	WorkspaceID uuid.UUID
 }
 
-func GetAllFormResponses(ctx context.Context, db *mongo.Database, params GetAllFormResponsesParams) ([]FormResponse, error) {
-	formResponses := []FormResponse{}
-	cursor, err := db.Collection(FORM_RESPONSES_COLLECTION_NAME).Find(ctx, bson.D{
-		{Key: "form_id", Value: params.FormID.String()},
-		{Key: "workspace_id", Value: params.WorkspaceID.String()},
-		{Key: "deleted", Value: false},
+type UpdateFormResponseMetadataParams struct {
+	Status     *string
+	AssigneeID *string
+}
+
+func optionalString(value string) *string {
+	if value == "" {
+		return nil
+	}
+	return &value
+}
+
+func derefString(value *string) string {
+	if value == nil {
+		return ""
+	}
+	return *value
+}
+
+func uuidStringPtr(id pgtype.UUID) *string {
+	if !id.Valid {
+		return nil
+	}
+	value := uuid.UUID(id.Bytes).String()
+	return &value
+}
+
+func pgUUIDFromStringPtr(id *string) pgtype.UUID {
+	if id == nil || *id == "" {
+		return pgtype.UUID{}
+	}
+	parsed, err := uuid.Parse(*id)
+	if err != nil {
+		return pgtype.UUID{}
+	}
+	return pgtype.UUID{Bytes: parsed, Valid: true}
+}
+
+func pgTime(value *time.Time) pgtype.Timestamptz {
+	if value == nil {
+		return pgtype.Timestamptz{}
+	}
+	return pgtype.Timestamptz{Time: *value, Valid: true}
+}
+
+func formResponseViewFromRow(row FormResponse) FormResponseView {
+	deleted := row.Deleted
+	return FormResponseView{
+		ID:                   row.ID,
+		LegacyMongoID:        row.LegacyMongoID,
+		FormID:               row.FormID.String(),
+		Deleted:              &deleted,
+		WorkspaceID:          row.WorkspaceID.String(),
+		CreatedAt:            row.CreatedAt.Time,
+		CreatedByID:          row.CreatedByID.String(),
+		DeviceIp:             row.DeviceIp,
+		SingleResponseUserID: uuidStringPtr(row.SingleResponseUserID),
+		SingleResponseEmail:  row.SingleResponseEmail,
+		AnswersHash:          derefString(row.AnswersHash),
+		DuplicateOf:          uuidStringPtr(row.DuplicateOf),
+		Status:               row.Status,
+		AssigneeID:           uuidStringPtr(row.AssigneeID),
+		Notes:                row.Notes,
+		Response:             row.Answers,
+	}
+}
+
+func CreateFormResponse(ctx context.Context, queries *Queries, params CreateFormResponseParams) (FormResponseView, error) {
+	row, err := queries.InsertFormResponse(ctx, InsertFormResponseParams{
+		ID:                   params.ID,
+		FormID:               params.FormID,
+		WorkspaceID:          params.WorkspaceID,
+		CreatedByID:          params.CreatedByID,
+		DeviceIp:             params.DeviceIp,
+		SingleResponseUserID: pgUUIDFromStringPtr(params.SingleResponseUserID),
+		SingleResponseEmail:  params.SingleResponseEmail,
+		Answers:              params.Response,
+		AnswersHash:          optionalString(params.AnswersHash),
+		DuplicateOf:          pgUUIDFromStringPtr(params.DuplicateOf),
+		Status:               "new",
+		Notes:                FormResponseNoteList{},
 	})
 	if err != nil {
-		return nil, err
+		return FormResponseView{}, err
 	}
+	return formResponseViewFromRow(row), nil
+}
 
-	for cursor.Next(ctx) {
-		var formResponse FormResponse
-		if err := cursor.Decode(&formResponse); err != nil {
-			return nil, err
+func GetFormResponseById(ctx context.Context, queries *Queries, ref FormResponseRefParams) (FormResponseView, error) {
+	row, err := queries.GetFormResponseRowById(ctx, GetFormResponseRowByIdParams{
+		ID: ref.ResponseID, FormID: ref.FormID, WorkspaceID: ref.WorkspaceID,
+	})
+	if err != nil {
+		return FormResponseView{}, err
+	}
+	return formResponseViewFromRow(row), nil
+}
+
+// ResolveFormResponseID accepts a uuid or a legacy Mongo id, so old response
+// links keep working after the storage move.
+func ResolveFormResponseID(ctx context.Context, queries *Queries, formID, workspaceID uuid.UUID, raw string) (uuid.UUID, error) {
+	if id, err := uuid.Parse(raw); err == nil {
+		return id, nil
+	}
+	row, err := queries.GetFormResponseRowByLegacyId(ctx, GetFormResponseRowByLegacyIdParams{
+		LegacyMongoID: &raw, FormID: formID, WorkspaceID: workspaceID,
+	})
+	if err != nil {
+		return uuid.Nil, err
+	}
+	return row.ID, nil
+}
+
+func DeleteFormResponse(ctx context.Context, queries *Queries, ref FormResponseRefParams) (bool, error) {
+	rows, err := queries.SoftDeleteFormResponse(ctx, SoftDeleteFormResponseParams{
+		ID: ref.ResponseID, FormID: ref.FormID, WorkspaceID: ref.WorkspaceID,
+	})
+	return rows > 0, err
+}
+
+func AddFormResponseNote(ctx context.Context, queries *Queries, ref FormResponseRefParams, note FormResponseNote) (bool, error) {
+	noteJSON, err := json.Marshal(note)
+	if err != nil {
+		return false, err
+	}
+	rows, err := queries.AppendFormResponseNote(ctx, AppendFormResponseNoteParams{
+		Note: noteJSON, ID: ref.ResponseID, FormID: ref.FormID, WorkspaceID: ref.WorkspaceID,
+	})
+	return rows > 0, err
+}
+
+func DeleteFormResponseNote(ctx context.Context, queries *Queries, ref FormResponseRefParams, noteID string) (bool, error) {
+	_, err := queries.RemoveFormResponseNote(ctx, RemoveFormResponseNoteParams{
+		NoteID: noteID, ID: ref.ResponseID, FormID: ref.FormID, WorkspaceID: ref.WorkspaceID,
+	})
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return false, nil
 		}
-		formResponses = append(formResponses, formResponse)
+		return false, err
 	}
-
-	return formResponses, nil
+	return true, nil
 }
 
-// GetFormResponsesByDay groups a form's responses per calendar day in the given
-// timezone, so the analytics chart matches the days users see in their own clock.
-func GetFormResponsesByDay(ctx context.Context, db *mongo.Database, params GetAllFormResponsesParams, timezone string) (map[string]int, error) {
-	location := "UTC"
-	if timezone != "" {
-		location = timezone
+func UpdateFormResponseMetadata(ctx context.Context, queries *Queries, ref FormResponseRefParams, params UpdateFormResponseMetadataParams) (bool, error) {
+	clearAssignee := params.AssigneeID != nil && *params.AssigneeID == ""
+	var assignee pgtype.UUID
+	if params.AssigneeID != nil && *params.AssigneeID != "" {
+		assignee = pgUUIDFromStringPtr(params.AssigneeID)
+		if !assignee.Valid {
+			return false, errors.New("invalid assignee id")
+		}
 	}
 
-	cursor, err := db.Collection(FORM_RESPONSES_COLLECTION_NAME).Aggregate(ctx, mongo.Pipeline{
-		{{Key: "$match", Value: bson.D{
-			{Key: "form_id", Value: params.FormID.String()},
-			{Key: "workspace_id", Value: params.WorkspaceID.String()},
-			{Key: "deleted", Value: false},
-		}}},
-		{{Key: "$group", Value: bson.D{
-			{Key: "_id", Value: bson.D{{Key: "$dateToString", Value: bson.D{
-				{Key: "format", Value: "%Y-%m-%d"},
-				{Key: "date", Value: "$created_at"},
-				{Key: "timezone", Value: location},
-			}}}},
-			{Key: "count", Value: bson.D{{Key: "$sum", Value: 1}}},
-		}}},
+	rows, err := queries.SetFormResponseMetadata(ctx, SetFormResponseMetadataParams{
+		Status:        params.Status,
+		ClearAssignee: clearAssignee,
+		AssigneeID:    assignee,
+		ID:            ref.ResponseID,
+		FormID:        ref.FormID,
+		WorkspaceID:   ref.WorkspaceID,
+	})
+	return rows > 0, err
+}
+
+// formResponseFilterArgs flattens the API filter into the values both the page
+// and the count query take.
+type formResponseFilterArgs struct {
+	formID         uuid.UUID
+	workspaceID    uuid.UUID
+	createdFrom    pgtype.Timestamptz
+	createdTo      pgtype.Timestamptz
+	status         *string
+	onlyUnassigned bool
+	assigneeID     pgtype.UUID
+	search         *string
+	searchFields   []string
+}
+
+func newFormResponseFilterArgs(filter FormResponsesFilter) formResponseFilterArgs {
+	args := formResponseFilterArgs{
+		formID:       filter.FormID,
+		workspaceID:  filter.WorkspaceID,
+		createdFrom:  pgTime(filter.From),
+		createdTo:    pgTime(filter.To),
+		status:       filter.Status,
+		searchFields: filter.SearchFields,
+	}
+	if filter.Search != "" {
+		search := filter.Search
+		args.search = &search
+	}
+	if filter.AssigneeID != nil {
+		if *filter.AssigneeID == "" {
+			args.onlyUnassigned = true
+		} else {
+			args.assigneeID = pgUUIDFromStringPtr(filter.AssigneeID)
+		}
+	}
+	return args
+}
+
+func PaginateFormResponses(ctx context.Context, queries *Queries, params PaginateFormResponsesParams) ([]FormResponseView, error) {
+	args := newFormResponseFilterArgs(params.Filter)
+	rows, err := queries.ListFormResponsesPage(ctx, ListFormResponsesPageParams{
+		FormID:         args.formID,
+		WorkspaceID:    args.workspaceID,
+		CreatedFrom:    args.createdFrom,
+		CreatedTo:      args.createdTo,
+		Status:         args.status,
+		OnlyUnassigned: args.onlyUnassigned,
+		AssigneeID:     args.assigneeID,
+		Search:         args.search,
+		SearchFields:   args.searchFields,
+		Limit:          int32(params.Limit),
+		Offset:         int32(params.Offset),
 	})
 	if err != nil {
 		return nil, err
 	}
-	defer cursor.Close(ctx)
+	responses := make([]FormResponseView, 0, len(rows))
+	for _, row := range rows {
+		responses = append(responses, formResponseViewFromRow(row))
+	}
+	return responses, nil
+}
 
+func CountFormResponses(ctx context.Context, queries *Queries, filter FormResponsesFilter) (int64, error) {
+	args := newFormResponseFilterArgs(filter)
+	return queries.CountFormResponsesByFilter(ctx, CountFormResponsesByFilterParams{
+		FormID:         args.formID,
+		WorkspaceID:    args.workspaceID,
+		CreatedFrom:    args.createdFrom,
+		CreatedTo:      args.createdTo,
+		Status:         args.status,
+		OnlyUnassigned: args.onlyUnassigned,
+		AssigneeID:     args.assigneeID,
+		Search:         args.search,
+		SearchFields:   args.searchFields,
+	})
+}
+
+func GetFormResponsesCount(ctx context.Context, queries *Queries, params GetFormResponsesCountParams) (int64, error) {
+	return queries.CountFormResponsesByForm(ctx, CountFormResponsesByFormParams{
+		FormID: params.FormID, WorkspaceID: params.WorkspaceID,
+	})
+}
+
+func GetUserFormResponsesCount(ctx context.Context, queries *Queries, params GetAllFormResponsesParams, userID uuid.UUID) (int64, error) {
+	return queries.CountFormResponsesByUser(ctx, CountFormResponsesByUserParams{
+		FormID: params.FormID, WorkspaceID: params.WorkspaceID, CreatedByID: userID,
+	})
+}
+
+func GetAllFormResponses(ctx context.Context, queries *Queries, params GetAllFormResponsesParams) ([]FormResponseView, error) {
+	rows, err := queries.ListAllFormResponses(ctx, ListAllFormResponsesParams{
+		FormID: params.FormID, WorkspaceID: params.WorkspaceID,
+	})
+	if err != nil {
+		return nil, err
+	}
+	responses := make([]FormResponseView, 0, len(rows))
+	for _, row := range rows {
+		responses = append(responses, formResponseViewFromRow(row))
+	}
+	return responses, nil
+}
+
+// GetFormResponsesByDay groups a form's responses per calendar day in the
+// given timezone, so the analytics chart matches the days users see.
+func GetFormResponsesByDay(ctx context.Context, queries *Queries, params GetAllFormResponsesParams, timezone string) (map[string]int, error) {
+	if timezone == "" {
+		timezone = "UTC"
+	}
+	rows, err := queries.GroupFormResponsesByDay(ctx, GroupFormResponsesByDayParams{
+		Timezone: timezone, FormID: params.FormID, WorkspaceID: params.WorkspaceID,
+	})
+	if err != nil {
+		return nil, err
+	}
 	byDay := map[string]int{}
-	for cursor.Next(ctx) {
-		var row struct {
-			Date  string `bson:"_id"`
-			Count int    `bson:"count"`
-		}
-		if err := cursor.Decode(&row); err != nil {
-			return nil, err
-		}
-		byDay[row.Date] = row.Count
+	for _, row := range rows {
+		byDay[row.Day] = int(row.Count)
 	}
-	return byDay, cursor.Err()
+	return byDay, nil
 }
 
-func ForEachFormResponse(
-	ctx context.Context,
-	db *mongo.Database,
-	params GetAllFormResponsesParams,
-	visit func(FormResponse) error,
-) error {
-	cursor, err := db.Collection(FORM_RESPONSES_COLLECTION_NAME).Find(ctx, bson.D{
-		{Key: "form_id", Value: params.FormID.String()},
-		{Key: "workspace_id", Value: params.WorkspaceID.String()},
-		{Key: "deleted", Value: false},
-	})
+func ForEachFormResponse(ctx context.Context, queries *Queries, params GetAllFormResponsesParams, visit func(FormResponseView) error) error {
+	responses, err := GetAllFormResponses(ctx, queries, params)
 	if err != nil {
 		return err
 	}
-	defer cursor.Close(ctx)
-
-	for cursor.Next(ctx) {
-		var response FormResponse
-		if err := cursor.Decode(&response); err != nil {
-			return err
-		}
+	for _, response := range responses {
 		if err := visit(response); err != nil {
 			return err
 		}
 	}
-	return cursor.Err()
+	return nil
 }
 
-// DeleteFormResponsesByFormId permanently removes every response of a form.
-// Called when a form is deleted: responses (mostly anonymous) must not outlive
-// their form — there is no other purge path.
-func DeleteFormResponsesByFormId(ctx context.Context, db *mongo.Database, params GetAllFormResponsesParams) error {
-	_, err := db.Collection(FORM_RESPONSES_COLLECTION_NAME).DeleteMany(ctx, bson.D{
-		{Key: "form_id", Value: params.FormID.String()},
-		{Key: "workspace_id", Value: params.WorkspaceID.String()},
+func DeleteFormResponsesByFormId(ctx context.Context, queries *Queries, params GetAllFormResponsesParams) error {
+	return queries.PurgeFormResponsesByForm(ctx, PurgeFormResponsesByFormParams{
+		FormID: params.FormID, WorkspaceID: params.WorkspaceID,
 	})
-	return err
 }
 
-// FindFormResponseByAnswersHash finds an earlier response of the same form
-// with identical answers, so the inbox can flag duplicates.
-func FindFormResponseByAnswersHash(ctx context.Context, db *mongo.Database, params GetAllFormResponsesParams, hash string) (FormResponse, error) {
-	var response FormResponse
-	err := db.Collection(FORM_RESPONSES_COLLECTION_NAME).FindOne(ctx, bson.D{
-		{Key: "form_id", Value: params.FormID.String()},
-		{Key: "workspace_id", Value: params.WorkspaceID.String()},
-		{Key: "deleted", Value: false},
-		{Key: "answers_hash", Value: hash},
-	}).Decode(&response)
-	if err != nil {
-		return FormResponse{}, err
-	}
-	return response, nil
+// DeleteFormResponsesByWorkspace purges every response of a workspace; forms
+// are soft-deleted, so the database cascade never fires for normal deletes.
+func DeleteFormResponsesByWorkspace(ctx context.Context, queries *Queries, workspaceID uuid.UUID) error {
+	return queries.PurgeFormResponsesByWorkspace(ctx, workspaceID)
 }
 
-// FindLatestUserFormResponse returns the user's most recent response, used
-// when the form lets a responder edit their answer.
-func FindLatestUserFormResponse(ctx context.Context, db *mongo.Database, params GetAllFormResponsesParams, userId uuid.UUID) (FormResponse, error) {
-	var response FormResponse
-	err := db.Collection(FORM_RESPONSES_COLLECTION_NAME).FindOne(ctx, bson.D{
-		{Key: "form_id", Value: params.FormID.String()},
-		{Key: "workspace_id", Value: params.WorkspaceID.String()},
-		{Key: "deleted", Value: false},
-		{Key: "created_by_id", Value: userId.String()},
-	}, options.FindOne().SetSort(bson.D{{Key: "created_at", Value: -1}})).Decode(&response)
+func FindFormResponseByAnswersHash(ctx context.Context, queries *Queries, params GetAllFormResponsesParams, hash string) (FormResponseView, error) {
+	row, err := queries.FindFormResponseRowByAnswersHash(ctx, FindFormResponseRowByAnswersHashParams{
+		FormID: params.FormID, WorkspaceID: params.WorkspaceID, AnswersHash: &hash,
+	})
 	if err != nil {
-		return FormResponse{}, err
+		return FormResponseView{}, err
 	}
-	return response, nil
+	return formResponseViewFromRow(row), nil
 }
 
-// UpdateFormResponseAnswers replaces the answers of an existing response.
-// singleResponseEmail, when set, keeps the per-email uniqueness honest after
-// an edit (a stale value would let two responses share one email).
-func UpdateFormResponseAnswers(
-	ctx context.Context,
-	db *mongo.Database,
-	ref FormResponseRefParams,
-	response map[string]interface{},
-	answersHash string,
-	singleResponseEmail *string,
-) (bool, error) {
-	set := bson.D{
-		{Key: "response", Value: response},
-		{Key: "answers_hash", Value: answersHash},
-		{Key: "updated_at", Value: time.Now()},
-	}
-	if singleResponseEmail != nil {
-		set = append(set, bson.E{Key: "single_response_email", Value: *singleResponseEmail})
-	}
-
-	res, err := db.Collection(FORM_RESPONSES_COLLECTION_NAME).UpdateOne(ctx, ref.filter(), bson.D{{Key: "$set", Value: set}})
+func FindLatestUserFormResponse(ctx context.Context, queries *Queries, params GetAllFormResponsesParams, userID uuid.UUID) (FormResponseView, error) {
+	row, err := queries.FindLatestFormResponseRowForUser(ctx, FindLatestFormResponseRowForUserParams{
+		FormID: params.FormID, WorkspaceID: params.WorkspaceID, CreatedByID: userID,
+	})
 	if err != nil {
-		return false, err
+		return FormResponseView{}, err
 	}
-	return res.MatchedCount > 0, nil
+	return formResponseViewFromRow(row), nil
+}
+
+func UpdateFormResponseAnswers(ctx context.Context, queries *Queries, ref FormResponseRefParams, response map[string]interface{}, answersHash string, singleResponseEmail *string) (bool, error) {
+	rows, err := queries.SetFormResponseAnswers(ctx, SetFormResponseAnswersParams{
+		Answers:             response,
+		AnswersHash:         &answersHash,
+		SingleResponseEmail: singleResponseEmail,
+		ID:                  ref.ResponseID,
+		FormID:              ref.FormID,
+		WorkspaceID:         ref.WorkspaceID,
+	})
+	return rows > 0, err
 }

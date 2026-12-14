@@ -115,7 +115,7 @@ func responseFieldAnswered(value interface{}) bool {
 	}
 }
 
-func (counters *analysisCounters) add(response repository.FormResponse, fields []Analysis) {
+func (counters *analysisCounters) add(response repository.FormResponseView, fields []Analysis) {
 	counters.responses++
 	for _, field := range fields {
 		if responseFieldAnswered(response.Response[field.Name]) {
@@ -188,7 +188,7 @@ func addShownToAnalysis(fields []Analysis, formBody repository.FormBody, respons
 	}
 }
 
-func addFormResponseToAnalysis(fields []Analysis, response repository.FormResponse) {
+func addFormResponseToAnalysis(fields []Analysis, response repository.FormResponseView) {
 	for i := range fields {
 		value := response.Response[fields[i].Name]
 		switch fields[i].Type {

@@ -12,7 +12,6 @@ import (
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"go.mongodb.org/mongo-driver/bson/primitive"
 	"go.mongodb.org/mongo-driver/mongo"
 )
 
@@ -182,15 +181,15 @@ func getMyFormResponse(ctx *fiber.Ctx) error {
 		return empty()
 	}
 
-	mongoDb, err := utils.GetMongoDB()
+	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
-	response, err := repository.FindLatestUserFormResponse(ctx.Context(), mongoDb, repository.GetAllFormResponsesParams{
+	response, err := repository.FindLatestUserFormResponse(ctx.Context(), repository.New(pgConn), repository.GetAllFormResponsesParams{
 		FormID: form.ID, WorkspaceID: form.WorkspaceID,
 	}, userId)
 	if err != nil {
-		if errors.Is(err, mongo.ErrNoDocuments) {
+		if errors.Is(err, pgx.ErrNoRows) {
 			return empty()
 		}
 		return fiber.NewError(fiber.StatusInternalServerError)
@@ -205,7 +204,7 @@ func getMyFormResponse(ctx *fiber.Ctx) error {
 }
 
 type myFormResponse struct {
-	ID        primitive.ObjectID     `json:"id"`
+	ID        uuid.UUID              `json:"id"`
 	Response  map[string]interface{} `json:"response"`
 	CreatedAt time.Time              `json:"created_at"`
 }

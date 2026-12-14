@@ -32,7 +32,7 @@ func TestAnalyticsIncludesNestedFieldsAndIgnoresMalformedOptions(t *testing.T) {
 	}
 
 	analysis := newFormAnalysis(&form)
-	addFormResponseToAnalysis(analysis, repository.FormResponse{
+	addFormResponseToAnalysis(analysis, repository.FormResponseView{
 		Response: map[string]interface{}{"nested_toggle": true, "nested_choice": "yes"},
 	})
 	if len(analysis) != 3 {
@@ -61,7 +61,7 @@ func TestAnalyticsCountsEveryFieldTypeAndSummarizes(t *testing.T) {
 		t.Fatalf("expected every field type to be analyzed, got %d", len(analysis))
 	}
 
-	response := repository.FormResponse{Response: map[string]interface{}{
+	response := repository.FormResponseView{Response: map[string]interface{}{
 		"skills": []interface{}{"go", "ts"}, "rating": float64(4), "age": float64(30),
 		"email": "a@b.c", "resume": "file-id", "due": "2026-06-15",
 	}}
@@ -87,7 +87,7 @@ func TestAnalyticsCountsEveryFieldTypeAndSummarizes(t *testing.T) {
 
 	counters := newAnalysisCounters()
 	counters.add(response, analysis)
-	counters.add(repository.FormResponse{}, analysis)
+	counters.add(repository.FormResponseView{}, analysis)
 	summary := counters.summary(4, map[string]int{"direct": 4}, map[string]int{"desktop": 4}, analysis)
 
 	if summary.Responses != 2 || summary.Views != 4 || summary.CompletionRate == nil || *summary.CompletionRate != 50 {
