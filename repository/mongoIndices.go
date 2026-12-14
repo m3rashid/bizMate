@@ -58,6 +58,11 @@ func CreateMongoCollectionIndices(ctx context.Context, db *mongo.Database) error
 			Options: options.Index().SetName("log_workspace_time"),
 		},
 		{
+			// the per-user activity feed filters by workspace and email, then time
+			Keys:    bson.D{{Key: "wId", Value: 1}, {Key: "uEmail", Value: 1}, {Key: "time", Value: -1}},
+			Options: options.Index().SetName("log_workspace_user_time"),
+		},
+		{
 			// per-agent filtering of the activity feed
 			Keys:    bson.D{{Key: "data.agent_id", Value: 1}, {Key: "time", Value: -1}},
 			Options: options.Index().SetName("log_agent_time"),
