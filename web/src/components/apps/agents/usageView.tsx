@@ -1,6 +1,7 @@
 'use client';
 
 import { useGetAgentUsageQuery } from '@/api/agents/client';
+import { baseUrl } from '@/api/config';
 import { AgentAccountUsage } from '@/utils/types';
 import { cn } from '@/utils/helpers';
 import { Link } from 'next-view-transitions';
@@ -57,7 +58,11 @@ export function UsageView(props: { workspaceId: string }) {
 					{t('This month')}: {usage.period_start} ·{' '}
 					<Link href={`/app/${props.workspaceId}/connections`} className='underline'>
 						{t('Manage connections')}
-					</Link>
+					</Link>{' '}
+					·{' '}
+					<a href={`${baseUrl}/${props.workspaceId}/agents/usage?format=csv`} className='underline'>
+						{t('Export CSV')}
+					</a>
 				</p>
 			</div>
 
