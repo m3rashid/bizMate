@@ -2,6 +2,8 @@ package agents
 
 import (
 	"errors"
+	"fmt"
+	"strings"
 
 	"bizMate/apis/permissions"
 	"bizMate/i18n"
@@ -116,6 +118,8 @@ func getUsage(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
+	var memberRows []repository.ListAllowanceAccountsForWorkspaceRow
+	var agentRows []repository.ListAgentUsageForWorkspaceRow
 	response := map[string]interface{}{
 		"period_start": period.Time.Format("2006-01-02"),
 		"pool":         toAccountUsage(pool),
@@ -135,6 +139,7 @@ func getUsage(ctx *fiber.Ctx) error {
 		if users == nil {
 			users = []repository.ListAllowanceAccountsForWorkspaceRow{}
 		}
+		memberRows = users
 		response["users"] = users
 
 		agents, err := queries.ListAgentUsageForWorkspace(ctx.Context(), repository.ListAgentUsageForWorkspaceParams{
@@ -147,7 +152,25 @@ func getUsage(ctx *fiber.Ctx) error {
 		if agents == nil {
 			agents = []repository.ListAgentUsageForWorkspaceRow{}
 		}
+		agentRows = agents
 		response["agents"] = agents
+	}
+
+	if ctx.Query("format") == "csv" {
+		var b strings.Builder
+		b.WriteString("kind,id,name,limit,reserved,used\n")
+		fmt.Fprintf(&b, "pool,,,%f,%f,%f\n", pool.Limit, pool.Reserved, pool.Used)
+		fmt.Fprintf(&b, "allowance,%s,,%f,%f,%f\n", userId, allowance.Limit, allowance.Reserved, allowance.Used)
+		fmt.Fprintf(&b, "background,,,%f,%f,%f\n", background.Limit, background.Reserved, background.Used)
+		for _, user := range memberRows {
+			fmt.Fprintf(&b, "user,%v,%s,%f,%f,%f\n", user.UserID, user.UserName, user.Limit, user.Reserved, user.Used)
+		}
+		for _, agent := range agentRows {
+			fmt.Fprintf(&b, "agent,%v,%s,,,%f\n", agent.AgentID, agent.AgentName, agent.Used)
+		}
+		ctx.Set(fiber.HeaderContentType, "text/csv")
+		ctx.Set("Content-Disposition", `attachment; filename="agent-usage.csv"`)
+		return ctx.SendString(b.String())
 	}
 
 	return ctx.Status(fiber.StatusOK).JSON(
