@@ -63,6 +63,8 @@ func loopEventType(kind string) string {
 	}
 }
 
+const runTimeout = 10 * time.Minute
+
 // ExecuteRun claims a queued run, drives the loop and persists every state
 // change. It is safe to call twice: the second claim is a no-op.
 func ExecuteRun(ctx context.Context, queries *repository.Queries, runID uuid.UUID) {
@@ -165,8 +167,11 @@ func ExecuteRun(ctx context.Context, queries *repository.Queries, runID uuid.UUI
 
 	_, _ = store.AppendEvent(persistCtx, runID, "run.started", map[string]string{"model": model})
 
+	runCtx, cancel := context.WithTimeout(ctx, runTimeout)
+	defer cancel()
+
 	result, err := loop.Run(
-		ctx,
+		runCtx,
 		env,
 		agentSystemPrompt(),
 		[]agentruntime.Message{{Role: agentruntime.RoleUser, Content: run.Prompt}},
@@ -183,6 +188,8 @@ func ExecuteRun(ctx context.Context, queries *repository.Queries, runID uuid.UUI
 			code = "budget_exhausted"
 		case errors.Is(err, ErrRateLimited):
 			code = "rate_limited"
+		case errors.Is(err, context.DeadlineExceeded):
+			code = "timeout"
 		case errors.Is(err, context.Canceled):
 			code = "canceled"
 			_, _ = store.Transition(persistCtx, runID, "running", "canceled", nil)
