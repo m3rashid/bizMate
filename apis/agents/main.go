@@ -75,6 +75,27 @@ func Setup(initialRoute string, app *fiber.App) {
 	)
 
 	app.Get(
+		initialRoute+"/approvals/all",
+		utils.CheckAuthMiddlewareWithWorkspace,
+		permissions.CheckPermissionMiddleware(repository.AgentObjectType, repository.PermissionLevelRead),
+		listApprovals,
+	)
+
+	app.Post(
+		initialRoute+"/approvals/one/:approvalId/decide",
+		utils.CheckAuthMiddlewareWithWorkspace,
+		permissions.CheckPermissionMiddleware(repository.AgentObjectType, repository.PermissionLevelRead),
+		decideApproval,
+	)
+
+	app.Post(
+		initialRoute+"/actions/one/:actionId/undo",
+		utils.CheckAuthMiddlewareWithWorkspace,
+		permissions.CheckPermissionMiddleware(repository.AgentObjectType, repository.PermissionLevelRead),
+		undoAction,
+	)
+
+	app.Get(
 		initialRoute+"/settings/policy",
 		utils.CheckAuthMiddlewareWithWorkspace,
 		permissions.CheckPermissionMiddleware(repository.WorkspaceObjectType, repository.PermissionLevelRead),

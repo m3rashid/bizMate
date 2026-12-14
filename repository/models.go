@@ -37,6 +37,7 @@ type AgentAction struct {
 	UndoExpiresAt pgtype.Timestamptz `json:"undo_expires_at"`
 	ExecutedAt    pgtype.Timestamptz `json:"executed_at"`
 	CreatedAt     pgtype.Timestamptz `json:"created_at"`
+	ToolName      string             `json:"tool_name"`
 }
 
 type AgentRun struct {

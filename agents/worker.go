@@ -54,6 +54,22 @@ func StartRun(ctx context.Context, queries *repository.Queries, runID uuid.UUID)
 	}
 }
 
+// StartApprovalResume continues an approved action, inline or via the queue.
+func StartApprovalResume(ctx context.Context, queries *repository.Queries, actionID uuid.UUID) {
+	if agentQueue == nil {
+		go ExecuteApprovedAction(context.Background(), queries, actionID)
+		return
+	}
+
+	body, err := json.Marshal(Job{Kind: JobKindApprovalResume, ActionID: actionID})
+	if err != nil {
+		return
+	}
+	if err := agentQueue.Send(ctx, body); err != nil {
+		log.Println("agent: enqueue approval resume failed:", err)
+	}
+}
+
 type WorkerOptions struct {
 	Concurrency int
 }
@@ -121,8 +137,10 @@ func processJob(ctx context.Context, job Job) error {
 	switch job.Kind {
 	case JobKindRun:
 		ExecuteRun(ctx, queries, job.RunID)
-	case JobKindApprovalResume, JobKindUndo:
-		// implemented with the approval state machine (M2)
+	case JobKindApprovalResume:
+		ExecuteApprovedAction(ctx, queries, job.ActionID)
+	case JobKindUndo:
+		// undo executes synchronously in the API; kept for future retries
 	default:
 		return errors.New("unknown agent job kind")
 	}

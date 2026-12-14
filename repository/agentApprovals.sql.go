@@ -26,7 +26,7 @@ func (q *Queries) CancelApprovalsForRun(ctx context.Context, runID uuid.UUID) er
 const claimAgentAction = `-- name: ClaimAgentAction :one
 update agent_actions set status = 'executing'
 where id = $1 and status = 'approved'
-returning id, run_id, object_type, object_id, operation, input, diff, risk, status, approval_id, undo_payload, undo_expires_at, executed_at, created_at
+returning id, run_id, object_type, object_id, operation, input, diff, risk, status, approval_id, undo_payload, undo_expires_at, executed_at, created_at, tool_name
 `
 
 func (q *Queries) ClaimAgentAction(ctx context.Context, id uuid.UUID) (AgentAction, error) {
@@ -47,15 +47,16 @@ func (q *Queries) ClaimAgentAction(ctx context.Context, id uuid.UUID) (AgentActi
 		&i.UndoExpiresAt,
 		&i.ExecutedAt,
 		&i.CreatedAt,
+		&i.ToolName,
 	)
 	return i, err
 }
 
 const createAgentAction = `-- name: CreateAgentAction :one
 insert into agent_actions (
-  id, run_id, object_type, object_id, operation, input, diff, risk, status, approval_id, undo_payload, undo_expires_at
-) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
-returning id, run_id, object_type, object_id, operation, input, diff, risk, status, approval_id, undo_payload, undo_expires_at, executed_at, created_at
+  id, run_id, object_type, object_id, operation, input, diff, risk, status, approval_id, undo_payload, undo_expires_at, tool_name
+) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+returning id, run_id, object_type, object_id, operation, input, diff, risk, status, approval_id, undo_payload, undo_expires_at, executed_at, created_at, tool_name
 `
 
 type CreateAgentActionParams struct {
@@ -71,6 +72,7 @@ type CreateAgentActionParams struct {
 	ApprovalID    pgtype.UUID        `json:"approval_id"`
 	UndoPayload   []byte             `json:"undo_payload"`
 	UndoExpiresAt pgtype.Timestamptz `json:"undo_expires_at"`
+	ToolName      string             `json:"tool_name"`
 }
 
 func (q *Queries) CreateAgentAction(ctx context.Context, arg CreateAgentActionParams) (AgentAction, error) {
@@ -87,6 +89,7 @@ func (q *Queries) CreateAgentAction(ctx context.Context, arg CreateAgentActionPa
 		arg.ApprovalID,
 		arg.UndoPayload,
 		arg.UndoExpiresAt,
+		arg.ToolName,
 	)
 	var i AgentAction
 	err := row.Scan(
@@ -104,6 +107,7 @@ func (q *Queries) CreateAgentAction(ctx context.Context, arg CreateAgentActionPa
 		&i.UndoExpiresAt,
 		&i.ExecutedAt,
 		&i.CreatedAt,
+		&i.ToolName,
 	)
 	return i, err
 }
@@ -172,7 +176,7 @@ func (q *Queries) DecideApprovalRequest(ctx context.Context, arg DecideApprovalR
 }
 
 const getAgentAction = `-- name: GetAgentAction :one
-select id, run_id, object_type, object_id, operation, input, diff, risk, status, approval_id, undo_payload, undo_expires_at, executed_at, created_at from agent_actions where id = $1
+select id, run_id, object_type, object_id, operation, input, diff, risk, status, approval_id, undo_payload, undo_expires_at, executed_at, created_at, tool_name from agent_actions where id = $1
 `
 
 func (q *Queries) GetAgentAction(ctx context.Context, id uuid.UUID) (AgentAction, error) {
@@ -193,6 +197,34 @@ func (q *Queries) GetAgentAction(ctx context.Context, id uuid.UUID) (AgentAction
 		&i.UndoExpiresAt,
 		&i.ExecutedAt,
 		&i.CreatedAt,
+		&i.ToolName,
+	)
+	return i, err
+}
+
+const getAgentActionForUpdate = `-- name: GetAgentActionForUpdate :one
+select id, run_id, object_type, object_id, operation, input, diff, risk, status, approval_id, undo_payload, undo_expires_at, executed_at, created_at, tool_name from agent_actions where id = $1 for update
+`
+
+func (q *Queries) GetAgentActionForUpdate(ctx context.Context, id uuid.UUID) (AgentAction, error) {
+	row := q.db.QueryRow(ctx, getAgentActionForUpdate, id)
+	var i AgentAction
+	err := row.Scan(
+		&i.ID,
+		&i.RunID,
+		&i.ObjectType,
+		&i.ObjectID,
+		&i.Operation,
+		&i.Input,
+		&i.Diff,
+		&i.Risk,
+		&i.Status,
+		&i.ApprovalID,
+		&i.UndoPayload,
+		&i.UndoExpiresAt,
+		&i.ExecutedAt,
+		&i.CreatedAt,
+		&i.ToolName,
 	)
 	return i, err
 }
@@ -203,6 +235,26 @@ select id, action_id, owner_id, approver_id, status, decision_note, decided_at, 
 
 func (q *Queries) GetApprovalRequest(ctx context.Context, id uuid.UUID) (ApprovalRequest, error) {
 	row := q.db.QueryRow(ctx, getApprovalRequest, id)
+	var i ApprovalRequest
+	err := row.Scan(
+		&i.ID,
+		&i.ActionID,
+		&i.OwnerID,
+		&i.ApproverID,
+		&i.Status,
+		&i.DecisionNote,
+		&i.DecidedAt,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const getApprovalRequestForUpdate = `-- name: GetApprovalRequestForUpdate :one
+select id, action_id, owner_id, approver_id, status, decision_note, decided_at, created_at from approval_requests where id = $1 for update
+`
+
+func (q *Queries) GetApprovalRequestForUpdate(ctx context.Context, id uuid.UUID) (ApprovalRequest, error) {
+	row := q.db.QueryRow(ctx, getApprovalRequestForUpdate, id)
 	var i ApprovalRequest
 	err := row.Scan(
 		&i.ID,
@@ -252,10 +304,52 @@ func (q *Queries) ListPendingApprovalsForOwner(ctx context.Context, ownerID uuid
 	return items, nil
 }
 
+const listPendingApprovalsForWorkspace = `-- name: ListPendingApprovalsForWorkspace :many
+select ar.id, ar.action_id, ar.owner_id, ar.approver_id, ar.status, ar.decision_note, ar.decided_at, ar.created_at from approval_requests ar
+join agent_actions aa on aa.id = ar.action_id
+join agent_runs r on r.id = aa.run_id
+where ar.owner_id = $1 and ar.status = 'pending' and r.workspace_id = $2
+order by ar.created_at desc
+`
+
+type ListPendingApprovalsForWorkspaceParams struct {
+	OwnerID     uuid.UUID `json:"owner_id"`
+	WorkspaceID uuid.UUID `json:"workspace_id"`
+}
+
+func (q *Queries) ListPendingApprovalsForWorkspace(ctx context.Context, arg ListPendingApprovalsForWorkspaceParams) ([]ApprovalRequest, error) {
+	rows, err := q.db.Query(ctx, listPendingApprovalsForWorkspace, arg.OwnerID, arg.WorkspaceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ApprovalRequest
+	for rows.Next() {
+		var i ApprovalRequest
+		if err := rows.Scan(
+			&i.ID,
+			&i.ActionID,
+			&i.OwnerID,
+			&i.ApproverID,
+			&i.Status,
+			&i.DecisionNote,
+			&i.DecidedAt,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const setAgentActionStatus = `-- name: SetAgentActionStatus :one
 update agent_actions set status = $2, executed_at = $3
 where id = $1 and status = $4
-returning id, run_id, object_type, object_id, operation, input, diff, risk, status, approval_id, undo_payload, undo_expires_at, executed_at, created_at
+returning id, run_id, object_type, object_id, operation, input, diff, risk, status, approval_id, undo_payload, undo_expires_at, executed_at, created_at, tool_name
 `
 
 type SetAgentActionStatusParams struct {
@@ -288,6 +382,7 @@ func (q *Queries) SetAgentActionStatus(ctx context.Context, arg SetAgentActionSt
 		&i.UndoExpiresAt,
 		&i.ExecutedAt,
 		&i.CreatedAt,
+		&i.ToolName,
 	)
 	return i, err
 }

@@ -172,6 +172,88 @@ func ExecuteRun(ctx context.Context, queries *repository.Queries, runID uuid.UUI
 	})
 }
 
+// ActorEnv builds the tool environment for a run's owner.
+func ActorEnv(queries *repository.Queries, run repository.AgentRun) ToolEnv {
+	return ToolEnv{
+		Actor: permissionservice.Actor{
+			UserID:      run.OwnerID,
+			WorkspaceID: run.WorkspaceID,
+			AgentID:     &run.AgentID,
+		},
+		RunID:   run.ID,
+		Queries: queries,
+	}
+}
+
+// ExecuteApprovedAction runs one action a human approved. It is idempotent:
+// the claim only succeeds from the approved state.
+func ExecuteApprovedAction(ctx context.Context, queries *repository.Queries, actionID uuid.UUID) {
+	persistCtx := context.WithoutCancel(ctx)
+
+	action, err := queries.ClaimAgentAction(ctx, actionID)
+	if err != nil {
+		return // already handled, rejected or not approved
+	}
+
+	fail := func(code string) {
+		_, _ = queries.SetAgentActionStatus(persistCtx, repository.SetAgentActionStatusParams{
+			ID:         action.ID,
+			Status:     "failed",
+			ExecutedAt: pgtype.Timestamptz{Time: time.Now(), Valid: true},
+			Status_2:   "executing",
+		})
+		_, _ = queries.UpdateAgentRunStatus(persistCtx, repository.UpdateAgentRunStatusParams{
+			ID:        action.RunID,
+			Status:    "failed",
+			ErrorCode: &code,
+			Status_2:  "running",
+		})
+	}
+
+	run, err := queries.GetAgentRun(ctx, action.RunID)
+	if err != nil {
+		fail("run_not_found")
+		return
+	}
+	if _, err := queries.ClaimAgentRun(ctx, run.ID); err != nil {
+		// the run was canceled while the approval was pending: put the action
+		// back so it can be rejected cleanly
+		_, _ = queries.SetAgentActionStatus(persistCtx, repository.SetAgentActionStatusParams{
+			ID:       action.ID,
+			Status:   "approved",
+			Status_2: "executing",
+		})
+		return
+	}
+
+	registry := DefaultRegistry()
+	env := ActorEnv(queries, run)
+	env.ActionID = action.ID
+	env.ObjectID = action.ObjectID
+
+	result, err := registry.Invoke(ctx, env, action.ToolName, action.Input)
+	if err != nil {
+		fail("tool_failed")
+		return
+	}
+
+	_, _ = queries.SetAgentActionStatus(persistCtx, repository.SetAgentActionStatusParams{
+		ID:         action.ID,
+		Status:     "done",
+		ExecutedAt: pgtype.Timestamptz{Time: time.Now(), Valid: true},
+		Status_2:   "executing",
+	})
+
+	store := RunStore{Queries: queries}
+	_, _ = store.AppendEvent(persistCtx, run.ID, "tool.result", map[string]interface{}{"tool": action.ToolName, "result": result.Content})
+	_, _ = store.AppendEvent(persistCtx, run.ID, "run.completed", map[string]interface{}{"steps": 1, "toolCalls": 1})
+	_, _ = queries.UpdateAgentRunStatus(persistCtx, repository.UpdateAgentRunStatusParams{
+		ID:       run.ID,
+		Status:   "success",
+		Status_2: "running",
+	})
+}
+
 const undoWindow = 24 * time.Hour
 
 // approvalInvoker sits between the loop and the registry: read tools execute,
@@ -257,6 +339,7 @@ func (i approvalInvoker) propose(ctx context.Context, tool Tool, input json.RawM
 		ApprovalID:    pgtype.UUID{Bytes: approvalID, Valid: true},
 		UndoPayload:   undo,
 		UndoExpiresAt: pgtype.Timestamptz{Time: time.Now().Add(undoWindow), Valid: true},
+		ToolName:      tool.Name,
 	})
 	if err != nil {
 		return ToolResult{}, err

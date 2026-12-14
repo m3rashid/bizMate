@@ -1,11 +1,14 @@
 -- name: CreateAgentAction :one
 insert into agent_actions (
-  id, run_id, object_type, object_id, operation, input, diff, risk, status, approval_id, undo_payload, undo_expires_at
-) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+  id, run_id, object_type, object_id, operation, input, diff, risk, status, approval_id, undo_payload, undo_expires_at, tool_name
+) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
 returning *;
 
 -- name: GetAgentAction :one
 select * from agent_actions where id = $1;
+
+-- name: GetAgentActionForUpdate :one
+select * from agent_actions where id = $1 for update;
 
 -- name: ClaimAgentAction :one
 update agent_actions set status = 'executing'
@@ -25,6 +28,9 @@ returning *;
 -- name: GetApprovalRequest :one
 select * from approval_requests where id = $1;
 
+-- name: GetApprovalRequestForUpdate :one
+select * from approval_requests where id = $1 for update;
+
 -- name: DecideApprovalRequest :one
 update approval_requests
 set status = $2, approver_id = $3, decision_note = $4, decided_at = now()
@@ -35,6 +41,13 @@ returning *;
 select * from approval_requests
 where owner_id = $1 and status = 'pending'
 order by created_at desc;
+
+-- name: ListPendingApprovalsForWorkspace :many
+select ar.* from approval_requests ar
+join agent_actions aa on aa.id = ar.action_id
+join agent_runs r on r.id = aa.run_id
+where ar.owner_id = $1 and ar.status = 'pending' and r.workspace_id = $2
+order by ar.created_at desc;
 
 -- name: CancelApprovalsForRun :exec
 update approval_requests set status = 'canceled', decided_at = now()
