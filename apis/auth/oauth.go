@@ -120,6 +120,14 @@ func validOAuthState(cookieValue string) string {
 	return parts[0]
 }
 
+// oauthStateNonce is the random part of a signed state value: it is the only
+// piece sent to the provider, so the cookie (nonce + expiry + signature) is
+// what proves the callback belongs to this browser.
+func oauthStateNonce(state string) string {
+	nonce, _, _ := strings.Cut(state, ".")
+	return nonce
+}
+
 func beginAuth(ctx *fiber.Ctx) error {
 	provider, ok := oauthProviderByName(ctx.Params("provider"))
 	if !ok {
@@ -132,7 +140,7 @@ func beginAuth(ctx *fiber.Ctx) error {
 	}
 	setAuthCookie(ctx, oauthStateCookie, state, int(oauthStateTTL.Seconds()))
 
-	return ctx.Redirect(provider.config.AuthCodeURL(state, oauth2.AccessTypeOnline), fiber.StatusFound)
+	return ctx.Redirect(provider.config.AuthCodeURL(oauthStateNonce(state), oauth2.AccessTypeOnline), fiber.StatusFound)
 }
 
 // fetchOAuthUser exchanges the code for a token and reads the userinfo claims.

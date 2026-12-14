@@ -18,10 +18,13 @@ func TestOAuthStateRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := validOAuthState(state); got == "" {
-		t.Fatal("a freshly signed state must validate")
-	} else if !strings.HasPrefix(state, got+".") {
-		t.Fatalf("validated nonce %q does not match state %q", got, state)
+	nonce := oauthStateNonce(state)
+	if nonce == "" || strings.Contains(nonce, ".") {
+		t.Fatalf("nonce %q must be the first dot-separated part", nonce)
+	}
+	// the provider echoes back only the nonce; the cookie carries the signature
+	if got := validOAuthState(state); got != nonce {
+		t.Fatalf("validated nonce %q does not match the sent state %q", got, nonce)
 	}
 }
 
