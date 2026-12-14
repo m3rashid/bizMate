@@ -24,9 +24,10 @@ const (
 )
 
 type Job struct {
-	Kind     JobKind   `json:"kind"`
-	RunID    uuid.UUID `json:"run_id"`
-	ActionID uuid.UUID `json:"action_id,omitempty"`
+	Kind        JobKind   `json:"kind"`
+	RunID       uuid.UUID `json:"run_id"`
+	ActionID    uuid.UUID `json:"action_id,omitempty"`
+	WorkspaceID uuid.UUID `json:"workspace_id,omitempty"`
 }
 
 // agentQueue is set once at startup. When it is nil the API executes runs
@@ -67,6 +68,24 @@ func StartApprovalResume(ctx context.Context, queries *repository.Queries, actio
 	}
 	if err := agentQueue.Send(ctx, body); err != nil {
 		log.Println("agent: enqueue approval resume failed:", err)
+	}
+}
+
+// StartUndo reverses an action in the worker, or inline when no queue is set.
+func StartUndo(ctx context.Context, queries *repository.Queries, workspaceID, actionID uuid.UUID) {
+	if agentQueue == nil {
+		go func() {
+			_, _ = ExecuteUndo(context.Background(), queries, workspaceID, actionID)
+		}()
+		return
+	}
+
+	body, err := json.Marshal(Job{Kind: JobKindUndo, WorkspaceID: workspaceID, ActionID: actionID})
+	if err != nil {
+		return
+	}
+	if err := agentQueue.Send(ctx, body); err != nil {
+		log.Println("agent: enqueue undo failed:", err)
 	}
 }
 
@@ -143,7 +162,8 @@ func processJob(ctx context.Context, job Job) error {
 	case JobKindApprovalResume:
 		ExecuteApprovedAction(ctx, queries, job.ActionID)
 	case JobKindUndo:
-		// undo executes synchronously in the API; kept for future retries
+		_, err := ExecuteUndo(ctx, queries, job.WorkspaceID, job.ActionID)
+		return err
 	default:
 		return errors.New("unknown agent job kind")
 	}
