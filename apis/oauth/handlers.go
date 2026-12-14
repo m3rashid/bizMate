@@ -5,6 +5,8 @@ import (
 	"errors"
 	"net/url"
 	"strings"
+	"sync"
+	"time"
 
 	"bizMate/i18n"
 	oauthdomain "bizMate/oauth"
@@ -63,6 +65,63 @@ func redirectWith(base string, values url.Values) string {
 	}
 	parsed.RawQuery = query.Encode()
 	return parsed.String()
+}
+
+var oauthLimiter = newIPLimiter()
+
+type ipLimiter struct {
+	mu        sync.Mutex
+	buckets   map[string]*ipBucket
+	lastSweep time.Time
+}
+
+type ipBucket struct {
+	tokens float64
+	last   time.Time
+}
+
+func newIPLimiter() *ipLimiter {
+	return &ipLimiter{buckets: map[string]*ipBucket{}, lastSweep: time.Now()}
+}
+
+// allow consumes one token for ip, refilling at perMinute up to burst.
+func (l *ipLimiter) allow(ip string, perMinute, burst float64) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+
+	now := time.Now()
+	if now.Sub(l.lastSweep) > time.Hour {
+		for key, bucket := range l.buckets {
+			if now.Sub(bucket.last) > time.Hour {
+				delete(l.buckets, key)
+			}
+		}
+		l.lastSweep = now
+	}
+
+	bucket, ok := l.buckets[ip]
+	if !ok {
+		bucket = &ipBucket{tokens: burst, last: now}
+		l.buckets[ip] = bucket
+	}
+	bucket.tokens += now.Sub(bucket.last).Minutes() * perMinute
+	if bucket.tokens > burst {
+		bucket.tokens = burst
+	}
+	bucket.last = now
+	if bucket.tokens < 1 {
+		return false
+	}
+	bucket.tokens--
+	return true
+}
+
+func limited(ctx *fiber.Ctx, perMinute, burst float64) bool {
+	if oauthLimiter.allow(ctx.IP(), perMinute, burst) {
+		return false
+	}
+	ctx.Set("Retry-After", "60")
+	return true
 }
 
 func canUseAgents(permissions repository.RolePermissions) bool {
@@ -267,6 +326,9 @@ func decideAuthorize(ctx *fiber.Ctx) error {
 }
 
 func token(ctx *fiber.Ctx) error {
+	if limited(ctx, float64(utils.Env.AgentRateLimitPerMinute), float64(utils.Env.AgentRateLimitBurst)) {
+		return oauthJSONError(ctx, fiber.StatusTooManyRequests, "slow_down", "too many requests")
+	}
 	clientID, err := uuid.Parse(ctx.FormValue("client_id"))
 	if err != nil {
 		return oauthJSONError(ctx, fiber.StatusBadRequest, "invalid_client", "unknown client")
@@ -305,6 +367,9 @@ func token(ctx *fiber.Ctx) error {
 }
 
 func registerClient(ctx *fiber.Ctx) error {
+	if limited(ctx, 10, 20) {
+		return oauthJSONError(ctx, fiber.StatusTooManyRequests, "slow_down", "too many requests")
+	}
 	var body struct {
 		ClientName   string   `json:"client_name"`
 		RedirectURIs []string `json:"redirect_uris"`
