@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+	"time"
 
 	"bizMate/repository"
 	"bizMate/services/tasks"
@@ -59,6 +60,8 @@ func ReadTools() []Tool {
 		listFormsTool(),
 		listFormResponsesTool(),
 		listWorkspaceMembersTool(),
+		listCalendarEventsTool(),
+		listNotificationsTool(),
 	}
 }
 
@@ -320,6 +323,93 @@ func listWorkflowsTool() Tool {
 				return ToolResult{}, err
 			}
 			return ToolResult{Content: fmt.Sprintf("Found %d workflows.", len(workflows)), Data: workflows}, nil
+		},
+	}
+}
+
+type listCalendarInput struct {
+	From string `json:"from"`
+	To   string `json:"to"`
+}
+
+func listCalendarEventsTool() Tool {
+	return Tool{
+		Name:        "calendar.list",
+		Description: "List calendar events visible to you between two RFC3339 timestamps (default: the next seven days).",
+		InputSchema: json.RawMessage(`{"type":"object","properties":{"from":{"type":"string","description":"RFC3339 start"},"to":{"type":"string","description":"RFC3339 end"}}}`),
+		ObjectType:  repository.CalendarEventObjectType,
+		Level:       repository.PermissionLevelRead,
+		Risk:        RiskRead,
+		MCPTier:     MCPTierRead,
+		Handler: func(ctx context.Context, env ToolEnv, input json.RawMessage) (ToolResult, error) {
+			var in listCalendarInput
+			if err := decodeInput(input, &in); err != nil {
+				return ToolResult{}, err
+			}
+
+			from := time.Now()
+			to := from.Add(7 * 24 * time.Hour)
+			var err error
+			if strings.TrimSpace(in.From) != "" {
+				from, err = time.Parse(time.RFC3339, in.From)
+				if err != nil {
+					return ToolResult{}, ErrInvalidInput
+				}
+			}
+			if strings.TrimSpace(in.To) != "" {
+				to, err = time.Parse(time.RFC3339, in.To)
+				if err != nil {
+					return ToolResult{}, ErrInvalidInput
+				}
+			}
+			if !to.After(from) || to.Sub(from) > 90*24*time.Hour {
+				return ToolResult{}, ErrInvalidInput
+			}
+
+			events, err := env.Queries.GetCalendarEventsInRangeByWorkspace(ctx, repository.GetCalendarEventsInRangeByWorkspaceParams{
+				WorkspaceID: env.Actor.WorkspaceID,
+				UserID:      env.Actor.UserID,
+				IsPrivate:   true,
+				StartTime:   pgtype.Timestamptz{Time: from, Valid: true},
+				EndTime:     pgtype.Timestamptz{Time: to, Valid: true},
+			})
+			if err != nil {
+				return ToolResult{}, err
+			}
+			return ToolResult{Content: fmt.Sprintf("Found %d events.", len(events)), Data: events}, nil
+		},
+	}
+}
+
+type listNotificationsInput struct {
+	Category string `json:"category"`
+	Limit    int    `json:"limit"`
+}
+
+func listNotificationsTool() Tool {
+	return Tool{
+		Name:        "notifications.list",
+		Description: "List your notifications in this workspace, newest first, optionally by category.",
+		InputSchema: json.RawMessage(`{"type":"object","properties":{"category":{"type":"string"},"limit":{"type":"integer","minimum":1,"maximum":50}}}`),
+		ObjectType:  repository.WorkspaceObjectType,
+		Level:       repository.PermissionLevelRead,
+		Risk:        RiskRead,
+		MCPTier:     MCPTierRead,
+		Handler: func(ctx context.Context, env ToolEnv, input json.RawMessage) (ToolResult, error) {
+			var in listNotificationsInput
+			if err := decodeInput(input, &in); err != nil {
+				return ToolResult{}, err
+			}
+			items, err := env.Queries.ListNotifications(ctx, repository.ListNotificationsParams{
+				UserID:      env.Actor.UserID,
+				WorkspaceID: env.Actor.WorkspaceID,
+				Limit:       clampLimit(in.Limit),
+				Category:    optionalString(in.Category),
+			})
+			if err != nil {
+				return ToolResult{}, err
+			}
+			return ToolResult{Content: fmt.Sprintf("Found %d notifications.", len(items)), Data: items}, nil
 		},
 	}
 }
