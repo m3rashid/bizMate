@@ -9,25 +9,18 @@ import (
 	"github.com/google/uuid"
 )
 
-var localWorkspacesCache *utils.LocalCache[string, repository.Workspace] = utils.NewLocalCache[string, repository.Workspace](
-	"workspaces",
-	100,
-	30*time.Minute,
-	nil,
-)
+// Workspaces are not cached: an instance-local copy kept reporting deleted
+// workspaces as valid for up to 30 minutes on every other instance, and the
+// lookup it saved is one indexed query.
 
-func addWorkSpaceToCache(workspace repository.Workspace) {
-	localWorkspacesCache.Set(workspace.ID.String(), workspace)
-}
-
-func getWorkSpaceFromCache(workspaceID uuid.UUID) (repository.Workspace, bool) {
-	return localWorkspacesCache.Get(workspaceID.String())
-}
+// Users are cached only briefly: instance-local entries are not invalidated by
+// updates handled elsewhere, so a short TTL bounds how long instances disagree.
+const localUserCacheTTL = time.Minute
 
 var localUsersCache *utils.LocalCache[string, repository.User] = utils.NewLocalCache[string, repository.User](
 	"users",
 	1000,
-	30*time.Minute,
+	localUserCacheTTL,
 	nil,
 )
 
@@ -37,8 +30,4 @@ func addUserToCache(user repository.User) {
 
 func getUserFromCache(userID uuid.UUID) (repository.User, bool) {
 	return localUsersCache.Get(userID.String())
-}
-
-func removeWorkSpaceFromCache(workspaceID uuid.UUID) {
-	localWorkspacesCache.Delete(workspaceID.String())
 }

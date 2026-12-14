@@ -26,25 +26,16 @@ func checkWorkspace(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
-	if _, ok := getWorkSpaceFromCache(workspaceUuid); ok {
-		// unauthenticated existence check: expose validity only, not workspace data
-		return ctx.Status(fiber.StatusOK).JSON(
-			utils.SendResponse(true, i18n.ToLocalString(ctx, "Valid Workspace")),
-		)
-	}
-
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
 	queries := repository.New(pgConn)
-	workspace, err := queries.GetWorkspaceById(ctx.Context(), workspaceUuid)
-	if err != nil {
+	if _, err := queries.GetWorkspaceById(ctx.Context(), workspaceUuid); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest)
 	}
 
-	go addWorkSpaceToCache(workspace)
 	// unauthenticated existence check: expose validity only, not workspace data
 	return ctx.Status(fiber.StatusOK).JSON(
 		utils.SendResponse(true, i18n.ToLocalString(ctx, "Valid Workspace")),
@@ -62,10 +53,6 @@ func getWorkspaces(ctx *fiber.Ctx) error {
 	workspaces, err := queries.GetCurrentUserWorkspaces(ctx.Context(), userId)
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
-	}
-
-	for _, workspace := range workspaces {
-		go addWorkSpaceToCache(workspace)
 	}
 
 	if len(workspaces) == 0 {
@@ -194,7 +181,6 @@ func createWorkspace(ctx *fiber.Ctx) error {
 		)
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
-	go addWorkSpaceToCache(workspace)
 	go utils.LogInfo(
 		create_workspace,
 		userEmail,
@@ -314,7 +300,6 @@ func updateWorkspace(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
-	go addWorkSpaceToCache(workspace)
 	go utils.LogInfo(update_workspace, userEmail, workspaceId, repository.WorkspaceObjectType, repository.LogData{"name": workspace.Name})
 	return ctx.Status(fiber.StatusOK).JSON(
 		utils.SendResponse(workspace, i18n.ToLocalString(ctx, "Workspace updated successfully")),
@@ -399,7 +384,6 @@ func deleteWorkspace(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
-	go removeWorkSpaceFromCache(workspaceId)
 	go utils.LogInfo(delete_workspace, userEmail, workspaceId, repository.WorkspaceObjectType)
 	return ctx.Status(fiber.StatusOK).JSON(
 		utils.SendResponse(nil, i18n.ToLocalString(ctx, "Workspace deleted successfully")),
@@ -462,7 +446,6 @@ func transferWorkspaceOwnership(ctx *fiber.Ctx) error {
 	}
 
 	// the workspace stays active and every member keeps access: only the owner changes
-	go removeWorkSpaceFromCache(workspaceId)
 	go utils.LogInfo(transfer_workspace_ownership, userEmail, workspaceId, repository.WorkspaceObjectType, repository.LogData{"new_owner_id": reqBody.UserID.String()})
 	return ctx.Status(fiber.StatusOK).JSON(
 		utils.SendResponse(nil, i18n.ToLocalString(ctx, "Workspace ownership transferred successfully")),
