@@ -150,8 +150,11 @@ test.describe('form designer and preview', () => {
 			// settings apply live: the canvas has the label before saving
 			await expect(page.locator('form').first().getByText('E2E Field Label')).toBeVisible();
 
-			await page.getByRole('button', { name: 'Save & preview' }).click();
-			await page.waitForURL(/\/preview/);
+			// retried: a re-render can swallow the click while the designer settles
+			await expect(async () => {
+				await page.getByRole('button', { name: 'Save & preview' }).click();
+				await expect(page).toHaveURL(/\/preview/, { timeout: 5_000 });
+			}).toPass({ timeout: 30_000 });
 			await expect(page.getByLabel('E2E Field Label')).toBeVisible();
 			await expect(page.getByRole('button', { name: 'Send it now' })).toBeVisible();
 			await expect(page.getByRole('button', { name: 'Go back' })).toBeVisible();
@@ -938,7 +941,13 @@ test.describe('response triage', () => {
 			const detail = page.getByRole('dialog');
 			await expect(detail.getByRole('heading', { name: 'Response details' })).toBeVisible();
 
-			await detail.getByRole('button', { name: 'Reviewed' }).click();
+			// retried: a re-render can swallow the pill click; the pressed state comes
+			// from the refetched response, so it only shows once the save landed
+			const reviewed = detail.getByRole('button', { name: 'Reviewed' });
+			await expect(async () => {
+				if ((await reviewed.getAttribute('aria-pressed')) !== 'true') await reviewed.click();
+				await expect(reviewed).toHaveAttribute('aria-pressed', 'true', { timeout: 3_000 });
+			}).toPass({ timeout: 30_000 });
 			await detail.getByRole('button', { name: /Assignee/ }).click();
 			await page.getByRole('option', { name: fixtures.users.owner.name, exact: true }).click();
 

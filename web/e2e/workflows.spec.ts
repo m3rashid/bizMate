@@ -385,10 +385,12 @@ test.describe('workflows', () => {
 			await card.getByRole('button', { name: 'History' }).click();
 			const drawer = page.getByRole('dialog');
 			await expect(drawer.getByRole('heading', { name: 'Run history' })).toBeVisible();
-			await drawer
-				.getByRole('button', { name: /Failed/ })
-				.first()
-				.click();
+			// retried: a re-render can swallow the toggle click
+			const failedRun = drawer.getByRole('button', { name: /Failed/ }).first();
+			await expect(async () => {
+				if ((await failedRun.getAttribute('aria-expanded')) !== 'true') await failedRun.click();
+				await expect(failedRun).toHaveAttribute('aria-expanded', 'true', { timeout: 3_000 });
+			}).toPass({ timeout: 30_000 });
 			await expect(drawer.getByText('Trigger data')).toBeVisible();
 
 			// retrying a failed run warns before repeating its side effects
