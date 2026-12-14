@@ -233,7 +233,7 @@ func streamAgentRun(ctx *fiber.Ctx) error {
 			// the wake channel makes the common case immediate
 			select {
 			case <-wake:
-			case <-time.After(2 * time.Second):
+			case <-time.After(500 * time.Millisecond):
 			}
 			if time.Since(lastHeartbeat) >= 15*time.Second {
 				fmt.Fprint(w, ": heartbeat\n\n")
