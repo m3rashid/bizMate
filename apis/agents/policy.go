@@ -118,7 +118,6 @@ type updateWorkspacePolicyRequest struct {
 	ForbiddenObjectTypes []string `json:"forbidden_object_types"`
 	ApprovalFloor        []string `json:"approval_floor"`
 	PoolLimit            float64  `json:"pool_limit"`
-	PeriodStart          string   `json:"period_start"`
 	BackgroundEnabled    bool     `json:"background_enabled"`
 	BackgroundLimit      float64  `json:"background_limit"`
 }
@@ -153,14 +152,8 @@ func updateWorkspacePolicy(ctx *fiber.Ctx) error {
 		}
 	}
 
+	// the billing period is system-owned: the first of the month in UTC
 	periodStart := firstOfMonth()
-	if req.PeriodStart != "" {
-		parsed, err := time.Parse("2006-01-02", req.PeriodStart)
-		if err != nil {
-			return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid period start, use YYYY-MM-DD"))
-		}
-		periodStart = parsed
-	}
 
 	forbidden, err := json.Marshal(append([]string{}, req.ForbiddenObjectTypes...))
 	if err != nil {

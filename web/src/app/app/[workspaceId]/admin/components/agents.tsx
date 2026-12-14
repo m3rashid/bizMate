@@ -63,7 +63,6 @@ export function AgentsSettingsTab(props: { workspaceId: string }) {
 				background_limit: backgroundLimit,
 				forbidden_object_types: policy?.forbidden_object_types ?? [],
 				approval_floor: policy?.approval_floor ?? [],
-				period_start: policy?.period_start,
 			},
 			{ onSuccess: () => toast.success(t('Agent settings saved')) }
 		);
