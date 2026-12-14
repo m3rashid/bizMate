@@ -194,13 +194,20 @@ test.describe('workflows', () => {
 		await dialog.getByRole('button', { name: 'Cancel' }).click();
 
 		const confirm = page.getByRole('dialog').filter({ hasText: 'Discard this workflow?' });
+		const confirmHeading = page.getByRole('heading', { name: 'Discard this workflow?' });
 		// the dialog root itself has no box (its children are fixed): assert its content
-		await expect(page.getByRole('heading', { name: 'Discard this workflow?' })).toBeVisible();
+		await expect(confirmHeading).toBeVisible();
+		// closing during the enter animation leaves the dialog stuck open in
+		// WebKit, making the page inert: wait until the panel stops moving
+		await waitForSettled(confirmHeading);
 		await confirm.getByRole('button', { name: 'Keep editing' }).click();
+		await expect(confirmHeading).toBeHidden();
 		await expect(dialog.getByLabel(/^Name/)).toHaveValue('Draft that should survive');
 
 		await dialog.getByRole('button', { name: 'Cancel' }).click();
-		await page.getByRole('dialog').filter({ hasText: 'Discard this workflow?' }).getByRole('button', { name: 'Discard', exact: true }).click();
+		await expect(confirmHeading).toBeVisible();
+		await waitForSettled(confirmHeading);
+		await confirm.getByRole('button', { name: 'Discard', exact: true }).click();
 		await page.waitForURL('**/workflows');
 	});
 
