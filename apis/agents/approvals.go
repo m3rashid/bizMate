@@ -426,11 +426,52 @@ func undoAction(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusForbidden, i18n.ToLocalString(ctx, "You cannot undo this action"))
 	}
 
+	updated, err := undoOne(ctx, queries, workspaceId, run, action)
+	if err != nil {
+		return err
+	}
+	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(updated, i18n.ToLocalString(ctx, "Action undone")))
+}
+
+// undoRun reverses every completed, still-undoable action of one run.
+func undoRun(ctx *fiber.Ctx) error {
+	_, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+	if workspaceId == uuid.Nil {
+		return fiber.NewError(fiber.StatusUnauthorized)
+	}
+
+	pgConn, err := utils.GetPostgresDB()
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	queries := repository.New(pgConn)
+
+	run, _, err := loadRunForActor(ctx, queries)
+	if err != nil {
+		return err
+	}
+
+	actions, err := queries.ListUndoableActionsForRun(ctx.Context(), run.ID)
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+
+	undone := 0
+	for _, action := range actions {
+		if _, err := undoOne(ctx, queries, workspaceId, run, action); err == nil {
+			undone++
+		}
+	}
+
+	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(fiber.Map{"undone": undone}, i18n.ToLocalString(ctx, "Actions undone")))
+}
+
+func undoOne(ctx *fiber.Ctx, queries *repository.Queries, workspaceId uuid.UUID, run repository.AgentRun, action repository.AgentAction) (repository.AgentAction, error) {
 	if action.Status != "done" {
-		return fiber.NewError(fiber.StatusConflict, i18n.ToLocalString(ctx, "Only completed actions can be undone"))
+		return repository.AgentAction{}, fiber.NewError(fiber.StatusConflict, i18n.ToLocalString(ctx, "Only completed actions can be undone"))
 	}
 	if action.UndoPayload == nil || !action.UndoExpiresAt.Valid || action.UndoExpiresAt.Time.Before(time.Now()) {
-		return fiber.NewError(fiber.StatusConflict, i18n.ToLocalString(ctx, "The undo window has closed"))
+		return repository.AgentAction{}, fiber.NewError(fiber.StatusConflict, i18n.ToLocalString(ctx, "The undo window has closed"))
 	}
 
 	var payload struct {
@@ -439,23 +480,23 @@ func undoAction(ctx *fiber.Ctx) error {
 		ObjectID   uuid.UUID `json:"object_id"`
 	}
 	if err := json.Unmarshal(action.UndoPayload, &payload); err != nil {
-		return fiber.NewError(fiber.StatusConflict, i18n.ToLocalString(ctx, "This action cannot be undone"))
+		return repository.AgentAction{}, fiber.NewError(fiber.StatusConflict, i18n.ToLocalString(ctx, "This action cannot be undone"))
 	}
 
 	switch payload.Op {
 	case "delete":
 		if payload.ObjectType != string(repository.TaskObjectType) {
-			return fiber.NewError(fiber.StatusConflict, i18n.ToLocalString(ctx, "This action cannot be undone"))
+			return repository.AgentAction{}, fiber.NewError(fiber.StatusConflict, i18n.ToLocalString(ctx, "This action cannot be undone"))
 		}
 		if err := queries.DeleteTask(ctx.Context(), repository.DeleteTaskParams{ID: payload.ObjectID, WorkspaceID: workspaceId}); err != nil {
-			return fiber.NewError(fiber.StatusInternalServerError)
+			return repository.AgentAction{}, fiber.NewError(fiber.StatusInternalServerError)
 		}
 	case "restore":
 		// shortcut: restoring an updated object needs a stored snapshot and a
 		// version check; only created objects are undoable for now
-		return fiber.NewError(fiber.StatusConflict, i18n.ToLocalString(ctx, "Restoring an updated object is not supported yet"))
+		return repository.AgentAction{}, fiber.NewError(fiber.StatusConflict, i18n.ToLocalString(ctx, "Restoring an updated object is not supported yet"))
 	default:
-		return fiber.NewError(fiber.StatusConflict, i18n.ToLocalString(ctx, "This action cannot be undone"))
+		return repository.AgentAction{}, fiber.NewError(fiber.StatusConflict, i18n.ToLocalString(ctx, "This action cannot be undone"))
 	}
 
 	updated, err := queries.SetAgentActionStatus(ctx.Context(), repository.SetAgentActionStatusParams{
@@ -465,15 +506,14 @@ func undoAction(ctx *fiber.Ctx) error {
 		Status_2:   "done",
 	})
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return repository.AgentAction{}, fiber.NewError(fiber.StatusInternalServerError)
 	}
 
-	store := agentdomain.RunStore{Queries: queries}
-	_, _ = store.AppendEvent(ctx.Context(), run.ID, "action.undone", map[string]interface{}{"actionId": action.ID.String()})
+	_, _ = (agentdomain.RunStore{Queries: queries}).AppendEvent(ctx.Context(), run.ID, "action.undone", map[string]interface{}{"actionId": action.ID.String()})
 
 	go utils.LogInfo(repository.AgentEventActionUndone, utils.GetUserEmailFromCtx(ctx), workspaceId, repository.AgentObjectType, repository.LogData{
 		"agent_id": run.AgentID.String(), "owner_id": run.OwnerID.String(), "action_id": action.ID.String(),
 	})
 
-	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(updated, i18n.ToLocalString(ctx, "Action undone")))
+	return updated, nil
 }

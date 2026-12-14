@@ -110,6 +110,13 @@ func Setup(initialRoute string, app *fiber.App) {
 	)
 
 	app.Post(
+		initialRoute+"/runs/:runId/undo",
+		utils.CheckAuthMiddlewareWithWorkspace,
+		permissions.CheckPermissionMiddleware(repository.AgentObjectType, repository.PermissionLevelRead),
+		undoRun,
+	)
+
+	app.Post(
 		initialRoute+"/one/:agentId/schedules",
 		utils.CheckAuthMiddlewareWithWorkspace,
 		permissions.CheckPermissionMiddleware(repository.AgentObjectType, repository.PermissionLevelRead),
