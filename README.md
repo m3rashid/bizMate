@@ -152,6 +152,21 @@ If all factors are lost, an administrator must disable 2FA for that user directl
 
 Rotating `SESSION_SECRET` is safe: 2FA secrets and pending challenges use `TWO_FACTOR_ENCRYPTION_KEY`. Rotating `TWO_FACTOR_ENCRYPTION_KEY` invalidates every 2FA secret, trusted device and pending passkey ceremony, so plan it as a forced re-enrollment.
 
+#### Agents and MCP
+
+BizMate has a built-in workspace agent and exposes an MCP server, so external agent clients (Claude, Cursor, scripts) can connect through OAuth.
+
+Configuration (see `.env.sample` for the full list):
+
+- `AGENTS_ENABLED` - global kill switch (default `true`; each workspace must still enable agents).
+- `AGENT_MODEL_PROVIDER` (`openai_compatible` or `anthropic`), `AGENT_MODEL`, `AGENT_API_KEY`, and for gateways `AGENT_BASE_URL`.
+- `AGENT_QUEUE_ENABLED`, `AGENT_JOBS_QUEUE_URL`, `AGENT_WORKER_CONCURRENCY` - run `cmd/agent-worker` for durable execution; without a queue the API executes runs inline.
+- `MCP_BASE_URL` and `OAUTH_SERVER_ISSUER_URL` - the public MCP endpoint and OAuth issuer advertised in metadata.
+- `AGENT_RATE_LIMIT_PER_MINUTE` / `AGENT_RATE_LIMIT_BURST` - one bucket per user per workspace.
+- `RETENTION_ENABLED` - run the retention worker in `cmd/agent-worker`.
+
+Workspace admins enable agents in **Admin → Agents**, where they also set the credit pool, the external connections policy and the allowed OAuth clients. Members then connect a client through the consent screen (`/oauth/authorize`); each connection is one external agent principal that can be revoked from the Connections page. Tokens are short-lived, refresh tokens rotate, and every action is attributed in the activity log.
+
 #### Contributions
 
 Feel free to open issues or pull requests — see [CONTRIBUTING.md](CONTRIBUTING.md) for setup and ground rules, and [SECURITY.md](SECURITY.md) for reporting vulnerabilities.
