@@ -107,7 +107,7 @@ func handle(ctx *fiber.Ctx) error {
 	}
 
 	if id, answer, ok := elicitationAnswer(ctx.Body()); ok {
-		elicitations.Resolve(id, answer)
+		elicitations.Resolve(ctx.Context(), queries, id, answer)
 		return ctx.SendStatus(fiber.StatusAccepted)
 	}
 
@@ -192,7 +192,7 @@ func streamToolCall(ctx *fiber.Ctx, server agentmcp.Server, session agentmcp.Ses
 			Message: "Approve this agent action?",
 			Schema:  json.RawMessage(`{"type":"object","properties":{}}`),
 		}
-		answer, err := elicitations.Ask(context.Background(), func(req agentmcp.ElicitationRequest) error {
+		answer, err := elicitations.Ask(context.Background(), server.Queries, func(req agentmcp.ElicitationRequest) error {
 			raw, _ := json.Marshal(map[string]interface{}{
 				"jsonrpc": "2.0",
 				"id":      req.ID,

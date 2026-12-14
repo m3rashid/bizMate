@@ -91,6 +91,7 @@ func Run(ctx context.Context, queries *repository.Queries, config Config) (Stats
 	}
 
 	_ = queries.DeleteStaleRateLimitBuckets(ctx, pgtype.Timestamptz{Time: now.Add(-24 * time.Hour), Valid: true})
+	_ = queries.DeleteOldElicitationAnswers(ctx, pgtype.Timestamptz{Time: now.Add(-24 * time.Hour), Valid: true})
 
 	return stats, nil
 }
