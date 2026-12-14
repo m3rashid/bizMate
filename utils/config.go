@@ -79,6 +79,10 @@ type Environment struct {
 	AgentWorkerConcurrency int
 	AgentMaxSteps          int
 	AgentMaxToolCalls      int
+	// McpBaseUrl is the public MCP endpoint tokens are bound to; the issuer is
+	// the OAuth authorization server's public URL.
+	McpBaseUrl           string
+	OAuthServerIssuerUrl string
 
 	// ThumbnailQueueEnabled gates the thumbnail worker; the API never uses
 	// these, it only serves the generated jpgs.
@@ -209,6 +213,8 @@ func SetupEnv() {
 		AgentWorkerConcurrency: getEnvInt("AGENT_WORKER_CONCURRENCY", 4),
 		AgentMaxSteps:          getEnvInt("AGENT_MAX_STEPS", 20),
 		AgentMaxToolCalls:      getEnvInt("AGENT_MAX_TOOL_CALLS", 30),
+		McpBaseUrl:             getEnv("MCP_BASE_URL", "http://localhost:4000/mcp"),
+		OAuthServerIssuerUrl:   getEnv("OAUTH_SERVER_ISSUER_URL", "http://localhost:4000"),
 
 		SeedDefaultPassword:    getEnv("SEED_DEFAULT_PASSWORD"),
 		SessionSecret:          getEnv("SESSION_SECRET"),

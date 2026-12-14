@@ -1,0 +1,334 @@
+package oauth
+
+import (
+	"encoding/json"
+	"errors"
+	"net/url"
+	"strings"
+
+	oauthdomain "bizMate/oauth"
+	"bizMate/repository"
+	permissionservice "bizMate/services/permissions"
+	"bizMate/utils"
+
+	"github.com/gofiber/fiber/v2"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+)
+
+func protectedResourceMetadata(ctx *fiber.Ctx) error {
+	return ctx.JSON(fiber.Map{
+		"resource":                 utils.Env.McpBaseUrl,
+		"authorization_servers":    []string{utils.Env.OAuthServerIssuerUrl},
+		"bearer_methods_supported": []string{"header"},
+	})
+}
+
+func authorizationServerMetadata(ctx *fiber.Ctx) error {
+	issuer := strings.TrimRight(utils.Env.OAuthServerIssuerUrl, "/")
+	return ctx.JSON(fiber.Map{
+		"issuer":                                issuer,
+		"authorization_endpoint":                issuer + "/oauth/authorize",
+		"token_endpoint":                        issuer + "/oauth/token",
+		"registration_endpoint":                 issuer + "/oauth/register",
+		"revocation_endpoint":                   issuer + "/oauth/revoke",
+		"response_types_supported":              []string{"code"},
+		"grant_types_supported":                 []string{"authorization_code", "refresh_token"},
+		"code_challenge_methods_supported":      []string{"S256"},
+		"token_endpoint_auth_methods_supported": []string{"none"},
+		"scopes_supported":                      oauthdomain.KnownScopes,
+	})
+}
+
+func oauthJSONError(ctx *fiber.Ctx, status int, code, description string) error {
+	ctx.Set("Cache-Control", "no-store")
+	body := fiber.Map{"error": code}
+	if description != "" {
+		body["error_description"] = description
+	}
+	return ctx.Status(status).JSON(body)
+}
+
+func redirectWith(base string, values url.Values) string {
+	parsed, err := url.Parse(base)
+	if err != nil {
+		return base
+	}
+	query := parsed.Query()
+	for key, items := range values {
+		for _, item := range items {
+			query.Set(key, item)
+		}
+	}
+	parsed.RawQuery = query.Encode()
+	return parsed.String()
+}
+
+func canUseAgents(permissions repository.RolePermissions) bool {
+	for _, permission := range permissions {
+		if permission.ObjectID != uuid.Nil {
+			continue
+		}
+		if permission.ObjectType == repository.WorkspaceObjectType && permission.Level == repository.PermissionLevelAdmin {
+			return true
+		}
+		if permission.ObjectType == repository.AgentObjectType && permission.Level&repository.PermissionLevelRead != 0 {
+			return true
+		}
+	}
+	return false
+}
+
+// validateClient checks the client exists, is allowed to use this redirect URI,
+// and that the request is a PKCE authorization-code request for our MCP
+// resource.
+func validateClient(ctx *fiber.Ctx, queries *repository.Queries, clientID uuid.UUID, redirectURI, responseType, challenge, challengeMethod, resource string) (repository.OauthClient, error) {
+	client, err := queries.GetOAuthClient(ctx.Context(), clientID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return repository.OauthClient{}, oauthdomain.ErrInvalidClient
+	}
+	if err != nil {
+		return repository.OauthClient{}, err
+	}
+	if responseType != "code" || challenge == "" || challengeMethod != "S256" || resource != utils.Env.McpBaseUrl {
+		return repository.OauthClient{}, oauthdomain.ErrInvalidRequest
+	}
+	if !oauthdomain.RedirectURIMatches(oauthdomain.UnmarshalStrings(client.RedirectUris), redirectURI) {
+		return repository.OauthClient{}, oauthdomain.ErrInvalidRequest
+	}
+	return client, nil
+}
+
+func getAuthorize(ctx *fiber.Ctx) error {
+	userId, _ := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+	if userId == uuid.Nil {
+		return fiber.NewError(fiber.StatusUnauthorized)
+	}
+
+	pgConn, err := utils.GetPostgresDB()
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	queries := repository.New(pgConn)
+
+	clientID, err := uuid.Parse(ctx.Query("client_id"))
+	if err != nil {
+		return oauthJSONError(ctx, fiber.StatusBadRequest, "invalid_client", "unknown client")
+	}
+	client, err := validateClient(
+		ctx, queries, clientID,
+		ctx.Query("redirect_uri"), ctx.Query("response_type"),
+		ctx.Query("code_challenge"), ctx.Query("code_challenge_method"), ctx.Query("resource"),
+	)
+	if err != nil {
+		return oauthJSONError(ctx, fiber.StatusBadRequest, err.Error(), "invalid authorization request")
+	}
+
+	workspaces, err := queries.GetCurrentUserWorkspaces(ctx.Context(), userId)
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+
+	return ctx.JSON(utils.SendResponse(fiber.Map{
+		"client":       fiber.Map{"id": client.ID, "name": client.Name},
+		"redirect_uri": ctx.Query("redirect_uri"),
+		"scopes":       oauthdomain.ParseScopes(ctx.Query("scope")),
+		"state":        ctx.Query("state"),
+		"resource":     ctx.Query("resource"),
+		"workspaces":   workspaces,
+	}, "Authorization request"))
+}
+
+type authorizeDecision struct {
+	ClientID            string   `json:"client_id"`
+	RedirectURI         string   `json:"redirect_uri"`
+	ResponseType        string   `json:"response_type"`
+	Scope               string   `json:"scope"`
+	State               string   `json:"state"`
+	CodeChallenge       string   `json:"code_challenge"`
+	CodeChallengeMethod string   `json:"code_challenge_method"`
+	Resource            string   `json:"resource"`
+	WorkspaceID         string   `json:"workspace_id"`
+	Decision            string   `json:"decision"`
+	GrantedScopes       []string `json:"granted_scopes"`
+}
+
+func decideAuthorize(ctx *fiber.Ctx) error {
+	userId, _ := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+	if userId == uuid.Nil {
+		return fiber.NewError(fiber.StatusUnauthorized)
+	}
+
+	var body authorizeDecision
+	if err := ctx.BodyParser(&body); err != nil {
+		return fiber.NewError(fiber.StatusBadRequest)
+	}
+
+	workspaceID, err := uuid.Parse(body.WorkspaceID)
+	if err != nil {
+		return fiber.NewError(fiber.StatusBadRequest)
+	}
+	clientID, err := uuid.Parse(body.ClientID)
+	if err != nil {
+		return fiber.NewError(fiber.StatusBadRequest)
+	}
+
+	pgConn, err := utils.GetPostgresDB()
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	queries := repository.New(pgConn)
+
+	member, err := queries.IsUserWorkspaceMember(ctx.Context(), repository.IsUserWorkspaceMemberParams{UserID: userId, WorkspaceID: workspaceID})
+	if err != nil || !member {
+		return fiber.NewError(fiber.StatusForbidden)
+	}
+
+	if _, err := validateClient(ctx, queries, clientID, body.RedirectURI, body.ResponseType, body.CodeChallenge, body.CodeChallengeMethod, body.Resource); err != nil {
+		return oauthJSONError(ctx, fiber.StatusBadRequest, err.Error(), "invalid authorization request")
+	}
+
+	allowed, err := queries.GetAllowedClient(ctx.Context(), repository.GetAllowedClientParams{WorkspaceID: workspaceID, ClientID: clientID})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return oauthJSONError(ctx, fiber.StatusForbidden, "client_not_allowed", "This client is not allowed in this workspace")
+	}
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+
+	granted := body.GrantedScopes
+	if len(granted) == 0 {
+		granted = oauthdomain.ParseScopes(body.Scope)
+	}
+	if err := oauthdomain.ValidateScopes(granted, oauthdomain.UnmarshalStrings(allowed.MaxScopes)); err != nil {
+		return oauthJSONError(ctx, fiber.StatusBadRequest, err.Error(), "invalid scope")
+	}
+
+	userPermissions, err := permissionservice.GetUserPermissions(ctx.Context(), userId, workspaceID)
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	if !canUseAgents(userPermissions) {
+		return fiber.NewError(fiber.StatusForbidden, "You do not have access to agents in this workspace")
+	}
+
+	consentID, err := utils.GenerateUuidV7()
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	decision := "denied"
+	if body.Decision == "approve" {
+		decision = "approved"
+	}
+	if _, err := queries.CreateConsentGrant(ctx.Context(), repository.CreateConsentGrantParams{
+		ID:          consentID,
+		UserID:      userId,
+		ClientID:    clientID,
+		WorkspaceID: workspaceID,
+		Scopes:      marshalScopes(granted),
+		Decision:    decision,
+	}); err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+
+	if decision != "approved" {
+		return ctx.JSON(utils.SendResponse(fiber.Map{
+			"redirect_to": redirectWith(body.RedirectURI, url.Values{"error": {"access_denied"}, "state": {body.State}}),
+		}, "Denied"))
+	}
+
+	code, err := (oauthdomain.Service{Queries: queries}).CreateCode(
+		ctx.Context(), userId, workspaceID, clientID, body.RedirectURI, granted, body.CodeChallenge, body.Resource,
+	)
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+
+	return ctx.JSON(utils.SendResponse(fiber.Map{
+		"redirect_to": redirectWith(body.RedirectURI, url.Values{"code": {code}, "state": {body.State}}),
+	}, "Approved"))
+}
+
+func token(ctx *fiber.Ctx) error {
+	clientID, err := uuid.Parse(ctx.FormValue("client_id"))
+	if err != nil {
+		return oauthJSONError(ctx, fiber.StatusBadRequest, "invalid_client", "unknown client")
+	}
+
+	pgConn, err := utils.GetPostgresDB()
+	if err != nil {
+		return oauthJSONError(ctx, fiber.StatusInternalServerError, "server_error", "")
+	}
+	service := oauthdomain.Service{Queries: repository.New(pgConn)}
+
+	var tokens oauthdomain.Tokens
+	switch ctx.FormValue("grant_type") {
+	case "authorization_code":
+		tokens, err = service.ExchangeCode(
+			ctx.Context(), clientID,
+			ctx.FormValue("code"), ctx.FormValue("redirect_uri"),
+			ctx.FormValue("code_verifier"), ctx.FormValue("resource"),
+		)
+	case "refresh_token":
+		tokens, err = service.Refresh(ctx.Context(), clientID, ctx.FormValue("refresh_token"))
+	default:
+		return oauthJSONError(ctx, fiber.StatusBadRequest, "unsupported_grant_type", "")
+	}
+
+	if err != nil {
+		if errors.Is(err, oauthdomain.ErrInvalidGrant) {
+			return oauthJSONError(ctx, fiber.StatusBadRequest, "invalid_grant", "")
+		}
+		return oauthJSONError(ctx, fiber.StatusInternalServerError, "server_error", "")
+	}
+
+	ctx.Set("Cache-Control", "no-store")
+	ctx.Set("Pragma", "no-cache")
+	return ctx.JSON(tokens)
+}
+
+func registerClient(ctx *fiber.Ctx) error {
+	var body struct {
+		ClientName   string   `json:"client_name"`
+		RedirectURIs []string `json:"redirect_uris"`
+	}
+	if err := ctx.BodyParser(&body); err != nil {
+		return oauthJSONError(ctx, fiber.StatusBadRequest, "invalid_client_metadata", "invalid JSON")
+	}
+
+	pgConn, err := utils.GetPostgresDB()
+	if err != nil {
+		return oauthJSONError(ctx, fiber.StatusInternalServerError, "server_error", "")
+	}
+	client, err := (oauthdomain.Service{Queries: repository.New(pgConn)}).RegisterClient(ctx.Context(), body.ClientName, body.RedirectURIs)
+	if err != nil {
+		return oauthJSONError(ctx, fiber.StatusBadRequest, "invalid_client_metadata", err.Error())
+	}
+
+	ctx.Set("Cache-Control", "no-store")
+	return ctx.Status(fiber.StatusCreated).JSON(fiber.Map{
+		"client_id":                  client.ID,
+		"client_name":                client.Name,
+		"redirect_uris":              oauthdomain.UnmarshalStrings(client.RedirectUris),
+		"grant_types":                []string{"authorization_code", "refresh_token"},
+		"response_types":             []string{"code"},
+		"token_endpoint_auth_method": "none",
+	})
+}
+
+func revokeToken(ctx *fiber.Ctx) error {
+	clientID, err := uuid.Parse(ctx.FormValue("client_id"))
+	tokenValue := ctx.FormValue("token")
+	if err == nil && tokenValue != "" {
+		pgConn, dbErr := utils.GetPostgresDB()
+		if dbErr == nil {
+			_ = (oauthdomain.Service{Queries: repository.New(pgConn)}).Revoke(ctx.Context(), clientID, tokenValue)
+		}
+	}
+	return ctx.SendStatus(fiber.StatusOK)
+}
+
+func marshalScopes(scopes []string) []byte {
+	raw, _ := json.Marshal(scopes)
+	return raw
+}

@@ -40,6 +40,20 @@ type AgentAction struct {
 	ToolName      string             `json:"tool_name"`
 }
 
+type AgentConnection struct {
+	ID            uuid.UUID          `json:"id"`
+	AgentID       uuid.UUID          `json:"agent_id"`
+	ClientID      uuid.UUID          `json:"client_id"`
+	UserID        uuid.UUID          `json:"user_id"`
+	WorkspaceID   uuid.UUID          `json:"workspace_id"`
+	Scopes        []byte             `json:"scopes"`
+	Status        string             `json:"status"`
+	ToolCallCount int64              `json:"tool_call_count"`
+	CreatedAt     pgtype.Timestamptz `json:"created_at"`
+	LastUsedAt    pgtype.Timestamptz `json:"last_used_at"`
+	RevokedAt     pgtype.Timestamptz `json:"revoked_at"`
+}
+
 type AgentRun struct {
 	ID              uuid.UUID          `json:"id"`
 	AgentID         uuid.UUID          `json:"agent_id"`
@@ -82,6 +96,13 @@ type AgentScope struct {
 	AgentID    uuid.UUID `json:"agent_id"`
 	ObjectType string    `json:"object_type"`
 	Level      int32     `json:"level"`
+}
+
+type AllowedClient struct {
+	WorkspaceID     uuid.UUID `json:"workspace_id"`
+	ClientID        uuid.UUID `json:"client_id"`
+	MaxScopes       []byte    `json:"max_scopes"`
+	RequireApproval bool      `json:"require_approval"`
 }
 
 type ApprovalRequest struct {
@@ -162,6 +183,16 @@ type CalendarEventReminderLog struct {
 	OccurrenceTime pgtype.Timestamptz `json:"occurrence_time"`
 	UserID         uuid.UUID          `json:"user_id"`
 	SentAt         pgtype.Timestamptz `json:"sent_at"`
+}
+
+type ConsentGrant struct {
+	ID          uuid.UUID          `json:"id"`
+	UserID      uuid.UUID          `json:"user_id"`
+	ClientID    uuid.UUID          `json:"client_id"`
+	WorkspaceID uuid.UUID          `json:"workspace_id"`
+	Scopes      []byte             `json:"scopes"`
+	Decision    string             `json:"decision"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
 }
 
 type CreditAccount struct {
@@ -270,6 +301,44 @@ type NotificationPreference struct {
 	Category    string    `json:"category"`
 	InApp       bool      `json:"in_app"`
 	Email       bool      `json:"email"`
+}
+
+type OauthAuthorizationCode struct {
+	CodeHash      string             `json:"code_hash"`
+	ClientID      uuid.UUID          `json:"client_id"`
+	UserID        uuid.UUID          `json:"user_id"`
+	WorkspaceID   uuid.UUID          `json:"workspace_id"`
+	Scopes        []byte             `json:"scopes"`
+	RedirectUri   string             `json:"redirect_uri"`
+	CodeChallenge string             `json:"code_challenge"`
+	Resource      string             `json:"resource"`
+	ExpiresAt     pgtype.Timestamptz `json:"expires_at"`
+	Used          bool               `json:"used"`
+}
+
+type OauthClient struct {
+	ID           uuid.UUID          `json:"id"`
+	Name         string             `json:"name"`
+	RedirectUris []byte             `json:"redirect_uris"`
+	Status       string             `json:"status"`
+	WorkspaceID  pgtype.UUID        `json:"workspace_id"`
+	CreatedBy    pgtype.UUID        `json:"created_by"`
+	CreatedAt    pgtype.Timestamptz `json:"created_at"`
+}
+
+type OauthToken struct {
+	ID           uuid.UUID          `json:"id"`
+	ClientID     uuid.UUID          `json:"client_id"`
+	ConnectionID uuid.UUID          `json:"connection_id"`
+	UserID       uuid.UUID          `json:"user_id"`
+	WorkspaceID  uuid.UUID          `json:"workspace_id"`
+	Kind         string             `json:"kind"`
+	TokenHash    string             `json:"token_hash"`
+	FamilyID     uuid.UUID          `json:"family_id"`
+	Scopes       []byte             `json:"scopes"`
+	ExpiresAt    pgtype.Timestamptz `json:"expires_at"`
+	RevokedAt    pgtype.Timestamptz `json:"revoked_at"`
+	LastUsedAt   pgtype.Timestamptz `json:"last_used_at"`
 }
 
 type Project struct {

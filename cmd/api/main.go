@@ -10,6 +10,7 @@ import (
 	"bizMate/apis/export"
 	"bizMate/apis/forms"
 	"bizMate/apis/notifications"
+	oauthapi "bizMate/apis/oauth"
 	"bizMate/apis/payments"
 	"bizMate/apis/permissions"
 	"bizMate/apis/projects"
@@ -140,6 +141,7 @@ func main() {
 	forms.Setup("/api/:workspaceId/forms", app)
 	payments.Setup("/api/:workspaceId/payments", app)
 	permissions.Setup("/api/:workspaceId/permissions", app)
+	oauthapi.Setup(app)
 	activity.Setup("/api/:workspaceId/activity", app)
 	calendar.Setup("/api/:workspaceId/calendar", app)
 	dashboard.Setup("/api/:workspaceId/dashboard", app)
