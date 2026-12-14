@@ -38,12 +38,16 @@ export function AgentsSettingsTab(props: { workspaceId: string }) {
 	const [enabled, setEnabled] = useState(false);
 	const [poolLimit, setPoolLimit] = useState(0);
 	const [externalPolicy, setExternalPolicy] = useState<'closed' | 'allowlist' | 'open'>('allowlist');
+	const [backgroundEnabled, setBackgroundEnabled] = useState(false);
+	const [backgroundLimit, setBackgroundLimit] = useState(0);
 
 	useEffect(() => {
 		if (!policy) return;
 		setEnabled(policy.enabled);
 		setPoolLimit(policy.pool_limit);
 		setExternalPolicy(policy.external_policy);
+		setBackgroundEnabled(policy.background_enabled);
+		setBackgroundLimit(policy.background_limit);
 	}, [policy]);
 
 	if (!hasPermission('workspace', PERMISSION_UPDATE)) return <UnAuthorizedPage />;
@@ -55,6 +59,8 @@ export function AgentsSettingsTab(props: { workspaceId: string }) {
 				enabled,
 				pool_limit: poolLimit,
 				external_policy: externalPolicy,
+				background_enabled: backgroundEnabled,
+				background_limit: backgroundLimit,
 				forbidden_object_types: policy?.forbidden_object_types ?? [],
 				approval_floor: policy?.approval_floor ?? [],
 				period_start: policy?.period_start,
@@ -102,6 +108,23 @@ export function AgentsSettingsTab(props: { workspaceId: string }) {
 									<option value='allowlist'>{t('Allowlist')}</option>
 									<option value='open'>{t('Open')}</option>
 								</select>
+							</label>
+
+							<label className='text-xs font-medium text-gray-700'>
+								{t('Background run budget')}
+								<input
+									type='number'
+									min={0}
+									step={1}
+									value={backgroundLimit}
+									onChange={(event) => setBackgroundLimit(Number(event.target.value))}
+									className={inputClass}
+								/>
+							</label>
+
+							<label className='flex items-center gap-2 text-sm text-gray-700'>
+								<input type='checkbox' checked={backgroundEnabled} onChange={(event) => setBackgroundEnabled(event.target.checked)} />
+								{t('Allow scheduled background runs')}
 							</label>
 						</div>
 

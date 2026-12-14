@@ -634,6 +634,8 @@ export type WorkspaceAgentPolicy = {
 	approval_floor: string[];
 	pool_limit: number;
 	period_start: string;
+	background_enabled: boolean;
+	background_limit: number;
 };
 
 export type AllowedExternalClient = {
