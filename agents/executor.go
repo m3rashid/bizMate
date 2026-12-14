@@ -456,7 +456,18 @@ func ProposeAction(ctx context.Context, queries *repository.Queries, run reposit
 		return uuid.Nil, err
 	}
 
-	diff, undo, err := buildProposal(tool, objectID, input)
+	var snapshot json.RawMessage
+	if tool.Undo == UndoRestore {
+		task, err := queries.GetTaskById(ctx, repository.GetTaskByIdParams{ID: objectID, WorkspaceID: run.WorkspaceID})
+		if err != nil {
+			return uuid.Nil, err
+		}
+		if snapshot, err = json.Marshal(task); err != nil {
+			return uuid.Nil, err
+		}
+	}
+
+	diff, undo, err := buildProposal(tool, objectID, input, snapshot)
 	if err != nil {
 		return uuid.Nil, err
 	}

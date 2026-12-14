@@ -19,13 +19,18 @@ type proposalDiff struct {
 // undoPayload is stored with the action so an approved change can be reversed
 // inside its undo window.
 type undoPayload struct {
-	Op         string     `json:"op"`
-	ObjectType string     `json:"object_type"`
-	ObjectID   uuid.UUID  `json:"object_id"`
-	Version    *time.Time `json:"version,omitempty"`
+	Op         string          `json:"op"`
+	ObjectType string          `json:"object_type"`
+	ObjectID   uuid.UUID       `json:"object_id"`
+	Version    *time.Time      `json:"version,omitempty"`
+	Snapshot   json.RawMessage `json:"snapshot,omitempty"`
 }
 
-func buildProposal(tool Tool, objectID uuid.UUID, input json.RawMessage) (diff json.RawMessage, undo json.RawMessage, err error) {
+func buildProposal(tool Tool, objectID uuid.UUID, input json.RawMessage, snapshots ...json.RawMessage) (diff json.RawMessage, undo json.RawMessage, err error) {
+	var snapshot json.RawMessage
+	if len(snapshots) > 0 {
+		snapshot = snapshots[0]
+	}
 	operation := "create"
 	if tool.Undo == UndoRestore {
 		operation = "update"
@@ -53,6 +58,7 @@ func buildProposal(tool Tool, objectID uuid.UUID, input json.RawMessage) (diff j
 		Op:         undoOp,
 		ObjectType: string(tool.ObjectType),
 		ObjectID:   objectID,
+		Snapshot:   snapshot,
 	})
 	if err != nil {
 		return nil, nil, err

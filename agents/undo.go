@@ -34,10 +34,11 @@ func ExecuteUndo(ctx context.Context, queries *repository.Queries, workspaceID, 
 	}
 
 	var payload struct {
-		Op         string     `json:"op"`
-		ObjectType string     `json:"object_type"`
-		ObjectID   uuid.UUID  `json:"object_id"`
-		Version    *time.Time `json:"version,omitempty"`
+		Op         string          `json:"op"`
+		ObjectType string          `json:"object_type"`
+		ObjectID   uuid.UUID       `json:"object_id"`
+		Version    *time.Time      `json:"version,omitempty"`
+		Snapshot   json.RawMessage `json:"snapshot,omitempty"`
 	}
 	if err := json.Unmarshal(action.UndoPayload, &payload); err != nil {
 		return repository.AgentAction{}, ErrUndoNotAllowed
@@ -59,6 +60,33 @@ func ExecuteUndo(ctx context.Context, queries *repository.Queries, workspaceID, 
 			return repository.AgentAction{}, ErrUndoNotAllowed
 		}
 		if err := queries.DeleteTask(ctx, repository.DeleteTaskParams{ID: payload.ObjectID, WorkspaceID: workspaceID}); err != nil {
+			return repository.AgentAction{}, err
+		}
+	case "restore":
+		if payload.ObjectType != string(repository.TaskObjectType) || len(payload.Snapshot) == 0 {
+			return repository.AgentAction{}, ErrUndoNotAllowed
+		}
+		var before repository.Task
+		if err := json.Unmarshal(payload.Snapshot, &before); err != nil {
+			return repository.AgentAction{}, ErrUndoNotAllowed
+		}
+		current, err := queries.GetTaskById(ctx, repository.GetTaskByIdParams{ID: payload.ObjectID, WorkspaceID: workspaceID})
+		if err != nil {
+			return repository.AgentAction{}, err
+		}
+		if !current.UpdatedAt.Time.Equal(before.UpdatedAt.Time) {
+			return repository.AgentAction{}, ErrUndoConflict
+		}
+		if err := queries.UpdateTask(ctx, repository.UpdateTaskParams{
+			Title:       before.Title,
+			Description: before.Description,
+			Status:      before.Status,
+			Priority:    before.Priority,
+			DueDate:     before.DueDate,
+			ProjectID:   before.ProjectID,
+			ID:          before.ID,
+			WorkspaceID: before.WorkspaceID,
+		}); err != nil {
 			return repository.AgentAction{}, err
 		}
 	default:
