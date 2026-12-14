@@ -17,6 +17,7 @@ import (
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 func protectedResourceMetadata(ctx *fiber.Ctx) error {
@@ -246,6 +247,12 @@ func decideAuthorize(ctx *fiber.Ctx) error {
 
 	if _, err := validateClient(ctx, queries, clientID, body.RedirectURI, body.ResponseType, body.CodeChallenge, body.CodeChallengeMethod, body.Resource); err != nil {
 		return oauthJSONError(ctx, fiber.StatusBadRequest, err.Error(), "invalid authorization request")
+	}
+	if _, err := queries.ClaimOAuthClientWorkspace(ctx.Context(), repository.ClaimOAuthClientWorkspaceParams{
+		ID:          clientID,
+		WorkspaceID: pgtype.UUID{Bytes: workspaceID, Valid: true},
+	}); err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
 	policy, err := queries.GetWorkspaceAgentPolicy(ctx.Context(), workspaceID)

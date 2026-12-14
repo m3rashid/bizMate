@@ -52,7 +52,7 @@ func getExternalClients(ctx *fiber.Ctx) error {
 		})
 	}
 
-	pendingRows, err := queries.ListPendingOAuthClients(ctx.Context())
+	pendingRows, err := queries.ListPendingOAuthClients(ctx.Context(), workspaceId)
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
@@ -218,6 +218,17 @@ func approvePendingClient(ctx *fiber.Ctx) error {
 	}
 	queries := repository.New(pgConn)
 
+	client, err := queries.GetOAuthClient(ctx.Context(), clientID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Client not found"))
+	}
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	if client.WorkspaceID.Valid && uuid.UUID(client.WorkspaceID.Bytes) != workspaceId {
+		return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Client not found"))
+	}
+
 	tx, err := pgConn.Begin(ctx.Context())
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
@@ -247,6 +258,7 @@ func approvePendingClient(ctx *fiber.Ctx) error {
 }
 
 func rejectPendingClient(ctx *fiber.Ctx) error {
+	_, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 	clientID, err := utils.StringToUuid(ctx.Params("clientId"))
 	if err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid client ID"))
@@ -257,6 +269,16 @@ func rejectPendingClient(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
+	client, err := queries.GetOAuthClient(ctx.Context(), clientID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Client not found"))
+	}
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	if client.WorkspaceID.Valid && uuid.UUID(client.WorkspaceID.Bytes) != workspaceId {
+		return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Client not found"))
+	}
 	if _, err := queries.UpdateOAuthClientStatus(ctx.Context(), repository.UpdateOAuthClientStatusParams{ID: clientID, Status: "rejected"}); err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}

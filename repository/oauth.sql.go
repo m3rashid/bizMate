@@ -12,6 +12,32 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const claimOAuthClientWorkspace = `-- name: ClaimOAuthClientWorkspace :one
+update oauth_clients set workspace_id = coalesce(workspace_id, $2)
+where id = $1
+returning id, name, redirect_uris, status, workspace_id, created_by, created_at
+`
+
+type ClaimOAuthClientWorkspaceParams struct {
+	ID          uuid.UUID   `json:"id"`
+	WorkspaceID pgtype.UUID `json:"workspace_id"`
+}
+
+func (q *Queries) ClaimOAuthClientWorkspace(ctx context.Context, arg ClaimOAuthClientWorkspaceParams) (OauthClient, error) {
+	row := q.db.QueryRow(ctx, claimOAuthClientWorkspace, arg.ID, arg.WorkspaceID)
+	var i OauthClient
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.RedirectUris,
+		&i.Status,
+		&i.WorkspaceID,
+		&i.CreatedBy,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const createAgentConnection = `-- name: CreateAgentConnection :one
 insert into agent_connections (id, agent_id, client_id, user_id, workspace_id, scopes)
 values ($1, $2, $3, $4, $5, $6)
@@ -676,11 +702,13 @@ func (q *Queries) ListAllowedClients(ctx context.Context, workspaceID uuid.UUID)
 }
 
 const listPendingOAuthClients = `-- name: ListPendingOAuthClients :many
-select id, name, redirect_uris, status, workspace_id, created_by, created_at from oauth_clients where status = 'pending' order by created_at
+select id, name, redirect_uris, status, workspace_id, created_by, created_at from oauth_clients
+where status = 'pending' and (workspace_id is null or workspace_id = $1::uuid)
+order by created_at
 `
 
-func (q *Queries) ListPendingOAuthClients(ctx context.Context) ([]OauthClient, error) {
-	rows, err := q.db.Query(ctx, listPendingOAuthClients)
+func (q *Queries) ListPendingOAuthClients(ctx context.Context, workspaceID uuid.UUID) ([]OauthClient, error) {
+	rows, err := q.db.Query(ctx, listPendingOAuthClients, workspaceID)
 	if err != nil {
 		return nil, err
 	}

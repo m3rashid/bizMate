@@ -27,7 +27,14 @@ where ac.workspace_id = $1
 order by oc.name;
 
 -- name: ListPendingOAuthClients :many
-select * from oauth_clients where status = 'pending' order by created_at;
+select * from oauth_clients
+where status = 'pending' and (workspace_id is null or workspace_id = sqlc.arg(workspace_id)::uuid)
+order by created_at;
+
+-- name: ClaimOAuthClientWorkspace :one
+update oauth_clients set workspace_id = coalesce(workspace_id, $2)
+where id = $1
+returning *;
 
 -- name: DeleteAllowedClient :exec
 delete from allowed_clients where workspace_id = $1 and client_id = $2;
