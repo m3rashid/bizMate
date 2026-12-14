@@ -1,6 +1,7 @@
 package agents
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -10,6 +11,7 @@ import (
 	"bizMate/apis/permissions"
 	"bizMate/i18n"
 	"bizMate/repository"
+	"bizMate/services/credits"
 	"bizMate/services/notifications"
 	permissionservice "bizMate/services/permissions"
 	"bizMate/utils"
@@ -267,8 +269,23 @@ func decideApproval(ctx *fiber.Ctx) error {
 	// revoked while the approval was waiting
 	registry := agentdomain.DefaultRegistry()
 	env := agentdomain.ActorEnv(queries, run)
-	if _, reason, checkErr := registry.Check(ctx.Context(), env, action.ToolName); checkErr != nil || reason != permissionservice.ReasonAllowed {
-		deniedCode := "permission_denied"
+	_, reason, checkErr := registry.Check(ctx.Context(), env, action.ToolName)
+	deniedCode := ""
+	deniedMessage := ""
+	if checkErr != nil || reason != permissionservice.ReasonAllowed {
+		deniedCode = "permission_denied"
+		deniedMessage = "The agent no longer has permission for this action"
+	} else {
+		exhausted, budgetErr := approvalBudgetExhausted(ctx.Context(), txQueries, run)
+		if budgetErr != nil {
+			return fiber.NewError(fiber.StatusInternalServerError)
+		}
+		if exhausted {
+			deniedCode = "budget_exhausted"
+			deniedMessage = "The agent has no budget left for this action"
+		}
+	}
+	if deniedCode != "" {
 		_, _ = txQueries.DecideApprovalRequest(ctx.Context(), repository.DecideApprovalRequestParams{
 			ID: approvalId, Status: "canceled", ApproverID: approver, DecisionNote: &note,
 		})
@@ -281,7 +298,7 @@ func decideApproval(ctx *fiber.Ctx) error {
 		if err := tx.Commit(ctx.Context()); err != nil {
 			return fiber.NewError(fiber.StatusInternalServerError)
 		}
-		return fiber.NewError(fiber.StatusConflict, i18n.ToLocalString(ctx, "The agent no longer has permission for this action"))
+		return fiber.NewError(fiber.StatusConflict, i18n.ToLocalString(ctx, deniedMessage))
 	}
 
 	if _, err := txQueries.DecideApprovalRequest(ctx.Context(), repository.DecideApprovalRequestParams{
@@ -312,6 +329,39 @@ func decideApproval(ctx *fiber.Ctx) error {
 		action.ToolName+" was approved.", fmt.Sprintf("/app/%s/approvals", workspaceId), approvalId)
 
 	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(nil, i18n.ToLocalString(ctx, "Approval accepted")))
+}
+
+// approvalBudgetExhausted reports whether the run's owner can afford another step.
+func approvalBudgetExhausted(ctx context.Context, q *repository.Queries, run repository.AgentRun) (bool, error) {
+	policy, err := q.GetWorkspaceAgentPolicy(ctx, run.WorkspaceID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return true, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	if policy.PoolLimit <= 0 {
+		return true, nil
+	}
+
+	period := pgtype.Date{Time: credits.CurrentPeriod(), Valid: true}
+	pool, err := q.GetPoolAccount(ctx, repository.GetPoolAccountParams{WorkspaceID: run.WorkspaceID, PeriodStart: period})
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return false, err
+	}
+	if err == nil && pool.Used+pool.Reserved >= pool.Limit {
+		return true, nil
+	}
+
+	allowance, err := q.GetAllowanceAccount(ctx, repository.GetAllowanceAccountParams{
+		WorkspaceID: run.WorkspaceID,
+		UserID:      pgtype.UUID{Bytes: run.OwnerID, Valid: true},
+		PeriodStart: period,
+	})
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return false, err
+	}
+	return err == nil && allowance.Used+allowance.Reserved >= allowance.Limit, nil
 }
 
 func undoAction(ctx *fiber.Ctx) error {
