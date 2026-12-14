@@ -56,6 +56,8 @@ func ReadTools() []Tool {
 		getProjectTool(),
 		listWorkflowsTool(),
 		getWorkflowTool(),
+		listFormsTool(),
+		listFormResponsesTool(),
 		listWorkspaceMembersTool(),
 	}
 }
@@ -208,6 +210,80 @@ func getWorkflowTool() Tool {
 				return ToolResult{}, err
 			}
 			return ToolResult{Content: "Workflow: " + workflowRow.Name, Data: workflowRow}, nil
+		},
+	}
+}
+
+type listFormsInput struct {
+	Search string `json:"search"`
+	Active *bool  `json:"active"`
+	Limit  int    `json:"limit"`
+}
+
+func listFormsTool() Tool {
+	return Tool{
+		Name:        "forms.list",
+		Description: "List forms in the workspace, optionally filtered by search text or active state.",
+		InputSchema: json.RawMessage(`{"type":"object","properties":{"search":{"type":"string"},"active":{"type":"boolean"},"limit":{"type":"integer","minimum":1,"maximum":50}}}`),
+		ObjectType:  repository.FormObjectType,
+		Level:       repository.PermissionLevelRead,
+		Risk:        RiskRead,
+		MCPTier:     MCPTierRead,
+		Handler: func(ctx context.Context, env ToolEnv, input json.RawMessage) (ToolResult, error) {
+			var in listFormsInput
+			if err := decodeInput(input, &in); err != nil {
+				return ToolResult{}, err
+			}
+			forms, err := env.Queries.PaginateForms(ctx, repository.PaginateFormsParams{
+				WorkspaceID: env.Actor.WorkspaceID,
+				Limit:       clampLimit(in.Limit),
+				Offset:      0,
+				Search:      optionalString(in.Search),
+				Active:      in.Active,
+			})
+			if err != nil {
+				return ToolResult{}, err
+			}
+			return ToolResult{Content: fmt.Sprintf("Found %d forms.", len(forms)), Data: forms}, nil
+		},
+	}
+}
+
+type listFormResponsesInput struct {
+	FormID string `json:"form_id"`
+	Search string `json:"search"`
+	Limit  int    `json:"limit"`
+}
+
+func listFormResponsesTool() Tool {
+	return Tool{
+		Name:        "forms.responses.list",
+		Description: "List responses submitted to a form, newest first.",
+		InputSchema: json.RawMessage(`{"type":"object","required":["form_id"],"properties":{"form_id":{"type":"string"},"search":{"type":"string"},"limit":{"type":"integer","minimum":1,"maximum":50}}}`),
+		ObjectType:  repository.FormResponsesObjectType,
+		Level:       repository.PermissionLevelRead,
+		Risk:        RiskRead,
+		MCPTier:     MCPTierRead,
+		Handler: func(ctx context.Context, env ToolEnv, input json.RawMessage) (ToolResult, error) {
+			var in listFormResponsesInput
+			if err := decodeInput(input, &in); err != nil {
+				return ToolResult{}, err
+			}
+			formID, err := uuid.Parse(in.FormID)
+			if err != nil {
+				return ToolResult{}, ErrInvalidInput
+			}
+			responses, err := env.Queries.ListFormResponsesPage(ctx, repository.ListFormResponsesPageParams{
+				FormID:       formID,
+				WorkspaceID:  env.Actor.WorkspaceID,
+				Search:       optionalString(in.Search),
+				SearchFields: []string{},
+				Limit:        clampLimit(in.Limit),
+			})
+			if err != nil {
+				return ToolResult{}, err
+			}
+			return ToolResult{Content: fmt.Sprintf("Found %d responses.", len(responses)), Data: responses}, nil
 		},
 	}
 }
