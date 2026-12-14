@@ -81,6 +81,9 @@ func RunWorker(ctx context.Context, q queue.Queue, opts WorkerOptions) {
 		concurrency = 1
 	}
 
+	// scheduled runs are dispatched from the process that executes runs
+	StartScheduler(ctx, q)
+
 	sem := make(chan struct{}, concurrency)
 	var wg sync.WaitGroup
 

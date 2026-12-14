@@ -16,6 +16,15 @@ on conflict (workspace_id, user_id, kind, period_start) where user_id is not nul
 select * from credit_accounts
 where workspace_id = $1 and user_id = $2 and kind = 'allowance' and period_start = $3;
 
+-- name: InsertBackgroundAccount :exec
+insert into credit_accounts (id, workspace_id, user_id, kind, period_start, "limit")
+values ($1, $2, null, 'background', $3, $4)
+on conflict (workspace_id, kind, period_start) where user_id is null do nothing;
+
+-- name: GetBackgroundAccount :one
+select * from credit_accounts
+where workspace_id = $1 and kind = 'background' and period_start = $2 and user_id is null;
+
 -- name: LockCreditAccounts :many
 select * from credit_accounts where id = any(sqlc.arg(ids)::uuid[]) order by id for update;
 

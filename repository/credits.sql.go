@@ -39,6 +39,32 @@ func (q *Queries) GetAllowanceAccount(ctx context.Context, arg GetAllowanceAccou
 	return i, err
 }
 
+const getBackgroundAccount = `-- name: GetBackgroundAccount :one
+select id, workspace_id, user_id, kind, period_start, "limit", reserved, used from credit_accounts
+where workspace_id = $1 and kind = 'background' and period_start = $2 and user_id is null
+`
+
+type GetBackgroundAccountParams struct {
+	WorkspaceID uuid.UUID   `json:"workspace_id"`
+	PeriodStart pgtype.Date `json:"period_start"`
+}
+
+func (q *Queries) GetBackgroundAccount(ctx context.Context, arg GetBackgroundAccountParams) (CreditAccount, error) {
+	row := q.db.QueryRow(ctx, getBackgroundAccount, arg.WorkspaceID, arg.PeriodStart)
+	var i CreditAccount
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.UserID,
+		&i.Kind,
+		&i.PeriodStart,
+		&i.Limit,
+		&i.Reserved,
+		&i.Used,
+	)
+	return i, err
+}
+
 const getPoolAccount = `-- name: GetPoolAccount :one
 select id, workspace_id, user_id, kind, period_start, "limit", reserved, used from credit_accounts
 where workspace_id = $1 and kind = 'pool' and period_start = $2 and user_id is null
@@ -117,6 +143,29 @@ func (q *Queries) InsertAllowanceAccount(ctx context.Context, arg InsertAllowanc
 		arg.ID,
 		arg.WorkspaceID,
 		arg.UserID,
+		arg.PeriodStart,
+		arg.Limit,
+	)
+	return err
+}
+
+const insertBackgroundAccount = `-- name: InsertBackgroundAccount :exec
+insert into credit_accounts (id, workspace_id, user_id, kind, period_start, "limit")
+values ($1, $2, null, 'background', $3, $4)
+on conflict (workspace_id, kind, period_start) where user_id is null do nothing
+`
+
+type InsertBackgroundAccountParams struct {
+	ID          uuid.UUID   `json:"id"`
+	WorkspaceID uuid.UUID   `json:"workspace_id"`
+	PeriodStart pgtype.Date `json:"period_start"`
+	Limit       float64     `json:"limit"`
+}
+
+func (q *Queries) InsertBackgroundAccount(ctx context.Context, arg InsertBackgroundAccountParams) error {
+	_, err := q.db.Exec(ctx, insertBackgroundAccount,
+		arg.ID,
+		arg.WorkspaceID,
 		arg.PeriodStart,
 		arg.Limit,
 	)

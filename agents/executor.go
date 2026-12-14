@@ -100,7 +100,7 @@ func ExecuteRun(ctx context.Context, queries *repository.Queries, runID uuid.UUI
 		MaxSteps:     utils.Env.AgentMaxSteps,
 		MaxToolCalls: utils.Env.AgentMaxToolCalls,
 	})
-	loop.Meter = NewCreditMeter(run.WorkspaceID, run.OwnerID, run.ID, uuid.Nil)
+	loop.Meter = NewCreditMeter(run.WorkspaceID, run.OwnerID, run.ID, uuid.Nil, run.Trigger == "schedule")
 
 	env := ToolEnv{
 		Actor: permissionservice.Actor{

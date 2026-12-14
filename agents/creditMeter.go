@@ -24,14 +24,19 @@ type creditMeter struct {
 	UserID      uuid.UUID
 	RunID       uuid.UUID
 	ActionID    uuid.UUID
+	Target      credits.Target
 }
 
-func NewCreditMeter(workspaceID, userID, runID, actionID uuid.UUID) Meter {
-	return creditMeter{WorkspaceID: workspaceID, UserID: userID, RunID: runID, ActionID: actionID}
+func NewCreditMeter(workspaceID, userID, runID, actionID uuid.UUID, background bool) Meter {
+	target := credits.TargetUser
+	if background {
+		target = credits.TargetBackground
+	}
+	return creditMeter{WorkspaceID: workspaceID, UserID: userID, RunID: runID, ActionID: actionID, Target: target}
 }
 
 func (m creditMeter) Reserve(ctx context.Context, estimate int) (Reservation, error) {
-	stepID, err := credits.Reserve(ctx, m.WorkspaceID, m.UserID, m.RunID, m.ActionID, float64(estimate))
+	stepID, err := credits.ReserveFor(ctx, m.WorkspaceID, m.UserID, m.RunID, m.ActionID, float64(estimate), m.Target)
 	if err != nil {
 		return nil, err
 	}

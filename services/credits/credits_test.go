@@ -95,6 +95,29 @@ func TestReserveNeverOvershoots(t *testing.T) {
 		t.Fatalf("pool reserved/used = %v/%v, want 800/40", pool.Reserved, pool.Used)
 	}
 
+	// background runs draw the background bucket, never the user allowance
+	if _, err := ReserveFor(ctx, env.Workspace.ID, env.User.ID, uuid.Nil, uuid.Nil, 50, TargetBackground); err != nil {
+		t.Fatalf("background reserve: %v", err)
+	}
+	background, err := env.Queries.GetBackgroundAccount(ctx, repository.GetBackgroundAccountParams{WorkspaceID: env.Workspace.ID, PeriodStart: period})
+	if err != nil {
+		t.Fatalf("background account: %v", err)
+	}
+	if background.Reserved != 50 {
+		t.Fatalf("background reserved = %v, want 50", background.Reserved)
+	}
+	allowance, err := env.Queries.GetAllowanceAccount(ctx, repository.GetAllowanceAccountParams{
+		WorkspaceID: env.Workspace.ID,
+		UserID:      pgtype.UUID{Bytes: env.User.ID, Valid: true},
+		PeriodStart: period,
+	})
+	if err != nil {
+		t.Fatalf("allowance: %v", err)
+	}
+	if allowance.Reserved != 800 {
+		t.Fatalf("allowance reserved = %v, want 800 (background must not touch it)", allowance.Reserved)
+	}
+
 	drift, err := Reconcile(ctx)
 	if err != nil {
 		t.Fatalf("reconcile: %v", err)

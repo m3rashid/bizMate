@@ -102,6 +102,27 @@ func Setup(initialRoute string, app *fiber.App) {
 		undoAction,
 	)
 
+	app.Post(
+		initialRoute+"/one/:agentId/schedules",
+		utils.CheckAuthMiddlewareWithWorkspace,
+		permissions.CheckPermissionMiddleware(repository.AgentObjectType, repository.PermissionLevelRead),
+		createAgentSchedule,
+	)
+
+	app.Get(
+		initialRoute+"/one/:agentId/schedules",
+		utils.CheckAuthMiddlewareWithWorkspace,
+		permissions.CheckPermissionMiddleware(repository.AgentObjectType, repository.PermissionLevelRead),
+		listAgentSchedules,
+	)
+
+	app.Post(
+		initialRoute+"/one/:agentId/schedules/:scheduleId/delete",
+		utils.CheckAuthMiddlewareWithWorkspace,
+		permissions.CheckPermissionMiddleware(repository.AgentObjectType, repository.PermissionLevelRead),
+		deleteAgentSchedule,
+	)
+
 	app.Get(
 		initialRoute+"/usage",
 		utils.CheckAuthMiddlewareWithWorkspace,

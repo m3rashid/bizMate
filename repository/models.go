@@ -64,6 +64,20 @@ type AgentRunEvent struct {
 	CreatedAt pgtype.Timestamptz `json:"created_at"`
 }
 
+type AgentSchedule struct {
+	ID          uuid.UUID          `json:"id"`
+	WorkspaceID uuid.UUID          `json:"workspace_id"`
+	AgentID     uuid.UUID          `json:"agent_id"`
+	Prompt      string             `json:"prompt"`
+	Schedule    string             `json:"schedule"`
+	Timezone    string             `json:"timezone"`
+	Enabled     bool               `json:"enabled"`
+	LastRunAt   pgtype.Timestamptz `json:"last_run_at"`
+	NextRunAt   pgtype.Timestamptz `json:"next_run_at"`
+	CreatedByID uuid.UUID          `json:"created_by_id"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+}
+
 type AgentScope struct {
 	AgentID    uuid.UUID `json:"agent_id"`
 	ObjectType string    `json:"object_type"`

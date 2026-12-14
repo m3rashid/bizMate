@@ -31,10 +31,62 @@ func periodDate() pgtype.Date {
 // ensureAccounts creates the pool and allowance accounts for the period if
 // they do not exist and returns them. The allowance defaults to the pool limit
 // until an admin sets a per-user allowance.
-func ensureAccounts(ctx context.Context, q *repository.Queries, workspaceID, userID uuid.UUID, period pgtype.Date) (repository.CreditAccount, repository.CreditAccount, error) {
+// Target says which sub-account a reservation draws from: a user's allowance
+// or the workspace background bucket (scheduled runs).
+type Target string
+
+const (
+	TargetUser       Target = "user"
+	TargetBackground Target = "background"
+)
+
+func ensureAccounts(ctx context.Context, q *repository.Queries, workspaceID, userID uuid.UUID, period pgtype.Date, target Target) (repository.CreditAccount, repository.CreditAccount, error) {
 	policy, err := q.GetWorkspaceAgentPolicy(ctx, workspaceID)
 	if err != nil {
 		return repository.CreditAccount{}, repository.CreditAccount{}, err
+	}
+
+	pool, err := q.GetPoolAccount(ctx, repository.GetPoolAccountParams{WorkspaceID: workspaceID, PeriodStart: period})
+	if errors.Is(err, pgx.ErrNoRows) {
+		poolID, idErr := utils.GenerateUuidV7()
+		if idErr != nil {
+			return repository.CreditAccount{}, repository.CreditAccount{}, idErr
+		}
+		if err := q.InsertPoolAccount(ctx, repository.InsertPoolAccountParams{
+			ID:          poolID,
+			WorkspaceID: workspaceID,
+			PeriodStart: period,
+			Limit:       policy.PoolLimit,
+		}); err != nil {
+			return repository.CreditAccount{}, repository.CreditAccount{}, err
+		}
+		pool, err = q.GetPoolAccount(ctx, repository.GetPoolAccountParams{WorkspaceID: workspaceID, PeriodStart: period})
+	}
+	if err != nil {
+		return repository.CreditAccount{}, repository.CreditAccount{}, err
+	}
+
+	if target == TargetBackground {
+		background, err := q.GetBackgroundAccount(ctx, repository.GetBackgroundAccountParams{WorkspaceID: workspaceID, PeriodStart: period})
+		if errors.Is(err, pgx.ErrNoRows) {
+			backgroundID, idErr := utils.GenerateUuidV7()
+			if idErr != nil {
+				return repository.CreditAccount{}, repository.CreditAccount{}, idErr
+			}
+			if err := q.InsertBackgroundAccount(ctx, repository.InsertBackgroundAccountParams{
+				ID:          backgroundID,
+				WorkspaceID: workspaceID,
+				PeriodStart: period,
+				Limit:       policy.PoolLimit,
+			}); err != nil {
+				return repository.CreditAccount{}, repository.CreditAccount{}, err
+			}
+			background, err = q.GetBackgroundAccount(ctx, repository.GetBackgroundAccountParams{WorkspaceID: workspaceID, PeriodStart: period})
+		}
+		if err != nil {
+			return repository.CreditAccount{}, repository.CreditAccount{}, err
+		}
+		return pool, background, nil
 	}
 
 	allowanceLimit := policy.PoolLimit
@@ -48,42 +100,31 @@ func ensureAccounts(ctx context.Context, q *repository.Queries, workspaceID, use
 		return repository.CreditAccount{}, repository.CreditAccount{}, err
 	}
 
-	poolID, err := utils.GenerateUuidV7()
-	if err != nil {
-		return repository.CreditAccount{}, repository.CreditAccount{}, err
-	}
-	if err := q.InsertPoolAccount(ctx, repository.InsertPoolAccountParams{
-		ID:          poolID,
-		WorkspaceID: workspaceID,
-		PeriodStart: period,
-		Limit:       policy.PoolLimit,
-	}); err != nil {
-		return repository.CreditAccount{}, repository.CreditAccount{}, err
-	}
-
-	allowanceID, err := utils.GenerateUuidV7()
-	if err != nil {
-		return repository.CreditAccount{}, repository.CreditAccount{}, err
-	}
-	if err := q.InsertAllowanceAccount(ctx, repository.InsertAllowanceAccountParams{
-		ID:          allowanceID,
-		WorkspaceID: workspaceID,
-		UserID:      pgtype.UUID{Bytes: userID, Valid: true},
-		PeriodStart: period,
-		Limit:       allowanceLimit,
-	}); err != nil {
-		return repository.CreditAccount{}, repository.CreditAccount{}, err
-	}
-
-	pool, err := q.GetPoolAccount(ctx, repository.GetPoolAccountParams{WorkspaceID: workspaceID, PeriodStart: period})
-	if err != nil {
-		return repository.CreditAccount{}, repository.CreditAccount{}, err
-	}
 	allowance, err := q.GetAllowanceAccount(ctx, repository.GetAllowanceAccountParams{
 		WorkspaceID: workspaceID,
 		UserID:      pgtype.UUID{Bytes: userID, Valid: true},
 		PeriodStart: period,
 	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		allowanceID, idErr := utils.GenerateUuidV7()
+		if idErr != nil {
+			return repository.CreditAccount{}, repository.CreditAccount{}, idErr
+		}
+		if err := q.InsertAllowanceAccount(ctx, repository.InsertAllowanceAccountParams{
+			ID:          allowanceID,
+			WorkspaceID: workspaceID,
+			UserID:      pgtype.UUID{Bytes: userID, Valid: true},
+			PeriodStart: period,
+			Limit:       allowanceLimit,
+		}); err != nil {
+			return repository.CreditAccount{}, repository.CreditAccount{}, err
+		}
+		allowance, err = q.GetAllowanceAccount(ctx, repository.GetAllowanceAccountParams{
+			WorkspaceID: workspaceID,
+			UserID:      pgtype.UUID{Bytes: userID, Valid: true},
+			PeriodStart: period,
+		})
+	}
 	if err != nil {
 		return repository.CreditAccount{}, repository.CreditAccount{}, err
 	}
@@ -94,6 +135,12 @@ func ensureAccounts(ctx context.Context, q *repository.Queries, workspaceID, use
 // It returns the step id used to settle or refund the reservation. A zero
 // amount is a no-op.
 func Reserve(ctx context.Context, workspaceID, userID, runID, actionID uuid.UUID, amount float64) (uuid.UUID, error) {
+	return ReserveFor(ctx, workspaceID, userID, runID, actionID, amount, TargetUser)
+}
+
+// ReserveFor reserves against the pool plus either the user's allowance or the
+// workspace background bucket.
+func ReserveFor(ctx context.Context, workspaceID, userID, runID, actionID uuid.UUID, amount float64, target Target) (uuid.UUID, error) {
 	if amount <= 0 {
 		return uuid.Nil, nil
 	}
@@ -110,12 +157,12 @@ func Reserve(ctx context.Context, workspaceID, userID, runID, actionID uuid.UUID
 	q := repository.New(pgConn).WithTx(tx)
 
 	period := periodDate()
-	pool, allowance, err := ensureAccounts(ctx, q, workspaceID, userID, period)
+	pool, account, err := ensureAccounts(ctx, q, workspaceID, userID, period, target)
 	if err != nil {
 		return uuid.Nil, err
 	}
 
-	accounts, err := q.LockCreditAccounts(ctx, []uuid.UUID{pool.ID, allowance.ID})
+	accounts, err := q.LockCreditAccounts(ctx, []uuid.UUID{pool.ID, account.ID})
 	if err != nil {
 		return uuid.Nil, err
 	}
@@ -124,7 +171,7 @@ func Reserve(ctx context.Context, workspaceID, userID, runID, actionID uuid.UUID
 	}
 
 	// both rows are locked in id order; a failure on either rolls back both
-	for _, accountID := range []uuid.UUID{pool.ID, allowance.ID} {
+	for _, accountID := range []uuid.UUID{pool.ID, account.ID} {
 		if _, err := q.ReserveCreditAccount(ctx, repository.ReserveCreditAccountParams{Amount: amount, ID: accountID}); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				return uuid.Nil, ErrBudgetExhausted
@@ -134,7 +181,7 @@ func Reserve(ctx context.Context, workspaceID, userID, runID, actionID uuid.UUID
 	}
 
 	stepID := uuid.New()
-	for _, accountID := range []uuid.UUID{pool.ID, allowance.ID} {
+	for _, accountID := range []uuid.UUID{pool.ID, account.ID} {
 		if _, err := q.InsertCreditLedgerEntry(ctx, repository.InsertCreditLedgerEntryParams{
 			ID:            uuid.New(),
 			StepID:        stepID,

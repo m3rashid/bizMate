@@ -115,6 +115,10 @@ func main() {
 	}
 
 	// without a queue the API executes agent runs inline (single-process dev)
+	// and therefore also owns the scheduler
+	if !utils.Env.AgentQueueEnabled {
+		agentdomain.StartScheduler(workflowCtx, nil)
+	}
 	if utils.Env.AgentQueueEnabled {
 		if utils.Env.AgentJobsQueueUrl == "" {
 			log.Fatal("AGENT_JOBS_QUEUE_URL must be set when AGENT_QUEUE_ENABLED=true")
