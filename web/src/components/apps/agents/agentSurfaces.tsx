@@ -10,7 +10,7 @@ export function AgentSurfaces(props: { workspaceId: string; userId: string }) {
 	return (
 		<AgentSurfaceProvider workspaceId={props.workspaceId} userId={props.userId}>
 			<CommandBar workspaceId={props.workspaceId} />
-			<AgentPanel />
+			<AgentPanel workspaceId={props.workspaceId} />
 		</AgentSurfaceProvider>
 	);
 }

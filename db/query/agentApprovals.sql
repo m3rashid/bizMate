@@ -49,6 +49,19 @@ join agent_runs r on r.id = aa.run_id
 where ar.owner_id = $1 and ar.status = 'pending' and r.workspace_id = $2
 order by ar.created_at desc;
 
+-- name: ListPendingApprovalCards :many
+select ar.id as approval_id, ar.owner_id, ar.created_at,
+       aa.id as action_id, aa.tool_name, aa.risk, aa.object_type, aa.object_id,
+       r.id as run_id, r.prompt, r.status as run_status,
+       ag.id as agent_id, ag.name as agent_name
+from approval_requests ar
+join agent_actions aa on aa.id = ar.action_id
+join agent_runs r on r.id = aa.run_id
+join agents ag on ag.id = r.agent_id
+where ar.status = 'pending' and r.workspace_id = $1
+  and (sqlc.narg('owner_id')::uuid is null or ar.owner_id = sqlc.narg('owner_id')::uuid)
+order by ar.created_at desc;
+
 -- name: CancelApprovalsForRun :exec
 update approval_requests set status = 'canceled', decided_at = now()
 where status = 'pending'

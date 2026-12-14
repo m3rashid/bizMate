@@ -30,20 +30,134 @@ func listApprovals(ctx *fiber.Ctx) error {
 	}
 	queries := repository.New(pgConn)
 
-	approvals, err := queries.ListPendingApprovalsForWorkspace(ctx.Context(), repository.ListPendingApprovalsForWorkspaceParams{
-		OwnerID:     userId,
+	// managers see the whole workspace's pending approvals; everyone else
+	// sees their own
+	ownerID := pgtype.UUID{Bytes: userId, Valid: true}
+	if permissions.HasPermission(ctx, repository.AgentObjectType, repository.PermissionLevelUpdate) {
+		ownerID = pgtype.UUID{}
+	}
+
+	cards, err := queries.ListPendingApprovalCards(ctx.Context(), repository.ListPendingApprovalCardsParams{
 		WorkspaceID: workspaceId,
+		OwnerID:     ownerID,
 	})
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
-	if approvals == nil {
-		approvals = []repository.ApprovalRequest{}
+	if cards == nil {
+		cards = []repository.ListPendingApprovalCardsRow{}
 	}
 
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(approvals, i18n.ToLocalString(ctx, "Approvals fetched successfully")),
+		utils.SendResponse(cards, i18n.ToLocalString(ctx, "Approvals fetched successfully")),
 	)
+}
+
+type approvalDetailAction struct {
+	ID            uuid.UUID       `json:"id"`
+	ToolName      string          `json:"tool_name"`
+	Risk          string          `json:"risk"`
+	ObjectType    string          `json:"object_type"`
+	ObjectID      uuid.UUID       `json:"object_id"`
+	Status        string          `json:"status"`
+	Input         json.RawMessage `json:"input"`
+	Diff          json.RawMessage `json:"diff"`
+	UndoExpiresAt *time.Time      `json:"undo_expires_at,omitempty"`
+}
+
+type approvalDetailRun struct {
+	ID     uuid.UUID `json:"id"`
+	Prompt string    `json:"prompt"`
+	Status string    `json:"status"`
+}
+
+type approvalDetailAgent struct {
+	ID   uuid.UUID `json:"id"`
+	Name string    `json:"name"`
+}
+
+type approvalDetail struct {
+	Approval repository.ApprovalRequest `json:"approval"`
+	Action   approvalDetailAction       `json:"action"`
+	Run      approvalDetailRun          `json:"run"`
+	Agent    approvalDetailAgent        `json:"agent"`
+}
+
+func getApproval(ctx *fiber.Ctx) error {
+	userId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+	if userId == uuid.Nil || workspaceId == uuid.Nil {
+		return fiber.NewError(fiber.StatusUnauthorized)
+	}
+
+	approvalId, err := utils.StringToUuid(ctx.Params("approvalId"))
+	if err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid approval ID"))
+	}
+
+	pgConn, err := utils.GetPostgresDB()
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	queries := repository.New(pgConn)
+
+	approval, err := queries.GetApprovalRequest(ctx.Context(), approvalId)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Approval not found"))
+	}
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	action, err := queries.GetAgentAction(ctx.Context(), approval.ActionID)
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	run, err := queries.GetAgentRun(ctx.Context(), action.RunID)
+	if errors.Is(err, pgx.ErrNoRows) || (err == nil && run.WorkspaceID != workspaceId) {
+		return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Approval not found"))
+	}
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	if approval.OwnerID != userId && !permissions.HasPermission(ctx, repository.AgentObjectType, repository.PermissionLevelUpdate) {
+		return fiber.NewError(fiber.StatusForbidden, i18n.ToLocalString(ctx, "You cannot view this approval"))
+	}
+
+	agent, err := queries.GetAgentById(ctx.Context(), run.AgentID)
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+
+	detail := approvalDetail{
+		Approval: approval,
+		Action: approvalDetailAction{
+			ID:         action.ID,
+			ToolName:   action.ToolName,
+			Risk:       action.Risk,
+			ObjectType: action.ObjectType,
+			ObjectID:   action.ObjectID,
+			Status:     action.Status,
+			Input:      rawJson(action.Input),
+			Diff:       rawJson(action.Diff),
+		},
+		Run:   approvalDetailRun{ID: run.ID, Prompt: run.Prompt, Status: run.Status},
+		Agent: approvalDetailAgent{ID: agent.ID, Name: agent.Name},
+	}
+	if action.UndoExpiresAt.Valid {
+		expires := action.UndoExpiresAt.Time
+		detail.Action.UndoExpiresAt = &expires
+	}
+
+	return ctx.Status(fiber.StatusOK).JSON(
+		utils.SendResponse(detail, i18n.ToLocalString(ctx, "Approval fetched successfully")),
+	)
+}
+
+// rawJson keeps jsonb columns as JSON instead of base64-encoded bytes.
+func rawJson(raw []byte) json.RawMessage {
+	if len(raw) == 0 {
+		return json.RawMessage("null")
+	}
+	return json.RawMessage(raw)
 }
 
 type decideApprovalRequest struct {

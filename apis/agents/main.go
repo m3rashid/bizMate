@@ -81,6 +81,13 @@ func Setup(initialRoute string, app *fiber.App) {
 		listApprovals,
 	)
 
+	app.Get(
+		initialRoute+"/approvals/one/:approvalId",
+		utils.CheckAuthMiddlewareWithWorkspace,
+		permissions.CheckPermissionMiddleware(repository.AgentObjectType, repository.PermissionLevelRead),
+		getApproval,
+	)
+
 	app.Post(
 		initialRoute+"/approvals/one/:approvalId/decide",
 		utils.CheckAuthMiddlewareWithWorkspace,

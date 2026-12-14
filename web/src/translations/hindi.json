@@ -1277,5 +1277,20 @@
 	"tokens": "टोकन",
 	"Ask a question or describe a task": "प्रश्न पूछें या कार्य बताएं",
 	"No agent yet": "अभी कोई एजेंट नहीं",
-	"An agent is not set up for you yet.": "आपके लिए अभी तक कोई एजेंट सेट नहीं हुआ है।"
+	"An agent is not set up for you yet.": "आपके लिए अभी तक कोई एजेंट सेट नहीं हुआ है।",
+	"Approvals": "अनुमोदन",
+	"Approve": "स्वीकृत करें",
+	"Approved": "स्वीकृत किया गया",
+	"Rejected": "अस्वीकृत किया गया",
+	"Action undone": "कार्रवाई पूर्ववत की गई",
+	"No pending approvals": "कोई लंबित अनुमोदन नहीं",
+	"Your agents have nothing waiting for a decision.": "आपके एजेंट्स के पास निर्णय के लिए कुछ लंबित नहीं है।",
+	"Proposed change": "प्रस्तावित परिवर्तन",
+	"Raw JSON": "कच्चा JSON",
+	"Waiting for approval": "अनुमोदन की प्रतीक्षा में",
+	"High risk": "उच्च जोखिम",
+	"Low risk": "कम जोखिम",
+	"Review": "समीक्षा करें",
+	"Hide details": "विवरण छिपाएं",
+	"Changes your agents want to make, waiting for your decision": "आपके एजेंट जो बदलाव करना चाहते हैं, आपके निर्णय की प्रतीक्षा में"
 }

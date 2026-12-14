@@ -539,6 +539,39 @@ export type AgentRunEvent = {
 	created_at: string;
 };
 
+export type ApprovalCard = {
+	approval_id: string;
+	owner_id: string;
+	created_at: string;
+	action_id: string;
+	tool_name: string;
+	risk: string;
+	object_type: string;
+	object_id: string;
+	run_id: string;
+	prompt: string;
+	run_status: string;
+	agent_id: string;
+	agent_name: string;
+};
+
+export type ApprovalDetail = {
+	approval: { id: string; action_id: string; owner_id: string; status: string; created_at: string };
+	action: {
+		id: string;
+		tool_name: string;
+		risk: string;
+		object_type: string;
+		object_id: string;
+		status: string;
+		input: unknown;
+		diff: Record<string, unknown>;
+		undo_expires_at?: string;
+	};
+	run: { id: string; prompt: string; status: string };
+	agent: { id: string; name: string };
+};
+
 // shape emitted by the SSE stream endpoint
 export type AgentStreamEvent = {
 	seq: number;

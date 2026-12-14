@@ -269,6 +269,75 @@ func (q *Queries) GetApprovalRequestForUpdate(ctx context.Context, id uuid.UUID)
 	return i, err
 }
 
+const listPendingApprovalCards = `-- name: ListPendingApprovalCards :many
+select ar.id as approval_id, ar.owner_id, ar.created_at,
+       aa.id as action_id, aa.tool_name, aa.risk, aa.object_type, aa.object_id,
+       r.id as run_id, r.prompt, r.status as run_status,
+       ag.id as agent_id, ag.name as agent_name
+from approval_requests ar
+join agent_actions aa on aa.id = ar.action_id
+join agent_runs r on r.id = aa.run_id
+join agents ag on ag.id = r.agent_id
+where ar.status = 'pending' and r.workspace_id = $1
+  and ($2::uuid is null or ar.owner_id = $2::uuid)
+order by ar.created_at desc
+`
+
+type ListPendingApprovalCardsParams struct {
+	WorkspaceID uuid.UUID   `json:"workspace_id"`
+	OwnerID     pgtype.UUID `json:"owner_id"`
+}
+
+type ListPendingApprovalCardsRow struct {
+	ApprovalID uuid.UUID          `json:"approval_id"`
+	OwnerID    uuid.UUID          `json:"owner_id"`
+	CreatedAt  pgtype.Timestamptz `json:"created_at"`
+	ActionID   uuid.UUID          `json:"action_id"`
+	ToolName   string             `json:"tool_name"`
+	Risk       string             `json:"risk"`
+	ObjectType string             `json:"object_type"`
+	ObjectID   uuid.UUID          `json:"object_id"`
+	RunID      uuid.UUID          `json:"run_id"`
+	Prompt     string             `json:"prompt"`
+	RunStatus  string             `json:"run_status"`
+	AgentID    uuid.UUID          `json:"agent_id"`
+	AgentName  string             `json:"agent_name"`
+}
+
+func (q *Queries) ListPendingApprovalCards(ctx context.Context, arg ListPendingApprovalCardsParams) ([]ListPendingApprovalCardsRow, error) {
+	rows, err := q.db.Query(ctx, listPendingApprovalCards, arg.WorkspaceID, arg.OwnerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListPendingApprovalCardsRow
+	for rows.Next() {
+		var i ListPendingApprovalCardsRow
+		if err := rows.Scan(
+			&i.ApprovalID,
+			&i.OwnerID,
+			&i.CreatedAt,
+			&i.ActionID,
+			&i.ToolName,
+			&i.Risk,
+			&i.ObjectType,
+			&i.ObjectID,
+			&i.RunID,
+			&i.Prompt,
+			&i.RunStatus,
+			&i.AgentID,
+			&i.AgentName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listPendingApprovalsForOwner = `-- name: ListPendingApprovalsForOwner :many
 select id, action_id, owner_id, approver_id, status, decision_note, decided_at, created_at from approval_requests
 where owner_id = $1 and status = 'pending'

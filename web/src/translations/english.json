@@ -1277,5 +1277,20 @@
 	"tokens": "tokens",
 	"Ask a question or describe a task": "Ask a question or describe a task",
 	"No agent yet": "No agent yet",
-	"An agent is not set up for you yet.": "An agent is not set up for you yet."
+	"An agent is not set up for you yet.": "An agent is not set up for you yet.",
+	"Approvals": "Approvals",
+	"Approve": "Approve",
+	"Approved": "Approved",
+	"Rejected": "Rejected",
+	"Action undone": "Action undone",
+	"No pending approvals": "No pending approvals",
+	"Your agents have nothing waiting for a decision.": "Your agents have nothing waiting for a decision.",
+	"Proposed change": "Proposed change",
+	"Raw JSON": "Raw JSON",
+	"Waiting for approval": "Waiting for approval",
+	"High risk": "High risk",
+	"Low risk": "Low risk",
+	"Review": "Review",
+	"Hide details": "Hide details",
+	"Changes your agents want to make, waiting for your decision": "Changes your agents want to make, waiting for your decision"
 }

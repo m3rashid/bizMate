@@ -1277,5 +1277,20 @@
 	"tokens": "ٹوکن",
 	"Ask a question or describe a task": "سوال پوچھیں یا کام بتائیں",
 	"No agent yet": "ابھی کوئی ایجنٹ نہیں",
-	"An agent is not set up for you yet.": "آپ کے لیے ابھی تک کوئی ایجنٹ سیٹ نہیں ہوا۔"
+	"An agent is not set up for you yet.": "آپ کے لیے ابھی تک کوئی ایجنٹ سیٹ نہیں ہوا۔",
+	"Approvals": "منظوریاں",
+	"Approve": "منظور کریں",
+	"Approved": "منظور کیا گیا",
+	"Rejected": "مسترد کیا گیا",
+	"Action undone": "کارروائی واپس کی گئی",
+	"No pending approvals": "کوئی زیرِ التوا منظوری نہیں",
+	"Your agents have nothing waiting for a decision.": "آپ کے ایجنٹس کے پاس فیصلے کے لیے کچھ زیرِ التوا نہیں ہے۔",
+	"Proposed change": "مجوزہ تبدیلی",
+	"Raw JSON": "خام JSON",
+	"Waiting for approval": "منظوری کا انتظار",
+	"High risk": "زیادہ خطرہ",
+	"Low risk": "کم خطرہ",
+	"Review": "جائزہ لیں",
+	"Hide details": "تفصیلات چھپائیں",
+	"Changes your agents want to make, waiting for your decision": "وہ تبدیلیاں جو آپ کے ایجنٹس کرنا چاہتے ہیں، آپ کے فیصلے کے انتظار میں"
 }

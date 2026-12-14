@@ -2,7 +2,7 @@
 
 import { apiClient } from '@/api/config';
 import { queryKeys } from '@/api/queryKeys';
-import { Agent, AgentRun, ApiResponse } from '@/utils/types';
+import { Agent, AgentRun, ApiResponse, ApprovalCard, ApprovalDetail } from '@/utils/types';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 export function useGetAgentsQuery(workspaceId: string, enabled = true) {
@@ -22,6 +22,47 @@ export function useUpdateAgentStatusMutation(workspaceId: string) {
 				data: { status: input.status },
 			}),
 		onSuccess: () => queryClient.invalidateQueries({ queryKey: [queryKeys.agents, workspaceId] }),
+	});
+}
+
+export function useGetApprovalCardsQuery(workspaceId: string) {
+	return useQuery({
+		queryKey: [queryKeys.agentApprovals, workspaceId],
+		queryFn: () => apiClient<ApiResponse<ApprovalCard[]>>(`/${workspaceId}/agents/approvals/all`),
+	});
+}
+
+export function useGetApprovalDetailQuery(workspaceId: string, approvalId?: string) {
+	return useQuery({
+		queryKey: [queryKeys.agentApproval, workspaceId, approvalId],
+		queryFn: () => apiClient<ApiResponse<ApprovalDetail>>(`/${workspaceId}/agents/approvals/one/${approvalId}`),
+		enabled: !!approvalId,
+	});
+}
+
+export function useDecideApprovalMutation(workspaceId: string) {
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: (input: { approvalId: string; decision: 'approve' | 'reject' }) =>
+			apiClient<ApiResponse<null>>(`/${workspaceId}/agents/approvals/one/${input.approvalId}/decide`, {
+				method: 'POST',
+				data: { decision: input.decision },
+			}),
+		onSuccess: () => {
+			queryClient.invalidateQueries({ queryKey: [queryKeys.agentApprovals, workspaceId] });
+			queryClient.invalidateQueries({ queryKey: [queryKeys.agentRuns, workspaceId] });
+		},
+	});
+}
+
+export function useUndoActionMutation(workspaceId: string) {
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: (actionId: string) => apiClient<ApiResponse<unknown>>(`/${workspaceId}/agents/actions/one/${actionId}/undo`, { method: 'POST' }),
+		onSuccess: () => {
+			queryClient.invalidateQueries({ queryKey: [queryKeys.agentApprovals, workspaceId] });
+			queryClient.invalidateQueries({ queryKey: [queryKeys.agentRuns, workspaceId] });
+		},
 	});
 }
 

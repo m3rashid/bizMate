@@ -1,11 +1,13 @@
 'use client';
 
 import { cn } from '@/utils/helpers';
+import InboxIcon from '@heroicons/react/24/outline/InboxIcon';
 import PaperAirplaneIcon from '@heroicons/react/24/outline/PaperAirplaneIcon';
 import PauseIcon from '@heroicons/react/24/outline/PauseIcon';
 import PlayIcon from '@heroicons/react/24/outline/PlayIcon';
 import SparklesIcon from '@heroicons/react/24/outline/SparklesIcon';
 import XMarkIcon from '@heroicons/react/24/outline/XMarkIcon';
+import { Link } from 'next-view-transitions';
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAgentSurface } from './agentSurfaceProvider';
@@ -13,7 +15,7 @@ import { useAgentSurface } from './agentSurfaceProvider';
 const iconButtonClass =
 	'flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-gray-500 hover:bg-gray-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-300 disabled:cursor-not-allowed disabled:opacity-50';
 
-export function AgentPanel() {
+export function AgentPanel(props: { workspaceId: string }) {
 	const { t } = useTranslation();
 	const surface = useAgentSurface();
 	const bottomRef = useRef<HTMLDivElement | null>(null);
@@ -55,6 +57,9 @@ export function AgentPanel() {
 					</div>
 				</div>
 				<div className='flex items-center gap-1'>
+					<Link href={`/app/${props.workspaceId}/approvals`} aria-label={t('Approvals')} title={t('Approvals')} className={iconButtonClass}>
+						<InboxIcon aria-hidden className='h-5 w-5' />
+					</Link>
 					{agent ? (
 						<button
 							type='button'
