@@ -131,6 +131,7 @@ type HarnessFixtures = {
 };
 
 export const test = base.extend<HarnessFixtures>({
+	// oxlint-disable-next-line no-empty-pattern
 	fixtures: async ({}, provide) => {
 		await provide(loadFixtures());
 	},

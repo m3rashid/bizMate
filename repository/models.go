@@ -10,15 +10,16 @@ import (
 )
 
 type Asset struct {
-	ID          uuid.UUID          `json:"id"`
-	WorkspaceID uuid.UUID          `json:"workspace_id"`
-	CreatedByID pgtype.UUID        `json:"created_by_id"`
-	ObjectKey   string             `json:"object_key"`
-	Name        string             `json:"name"`
-	ContentType string             `json:"content_type"`
-	Size        int64              `json:"size"`
-	CreatedAt   pgtype.Timestamptz `json:"created_at"`
-	ExpiresAt   pgtype.Timestamptz `json:"expires_at"`
+	ID           uuid.UUID          `json:"id"`
+	WorkspaceID  uuid.UUID          `json:"workspace_id"`
+	CreatedByID  pgtype.UUID        `json:"created_by_id"`
+	ObjectKey    string             `json:"object_key"`
+	Name         string             `json:"name"`
+	ContentType  string             `json:"content_type"`
+	Size         int64              `json:"size"`
+	CreatedAt    pgtype.Timestamptz `json:"created_at"`
+	ExpiresAt    pgtype.Timestamptz `json:"expires_at"`
+	ThumbnailKey *string            `json:"thumbnail_key"`
 }
 
 type BarePermission struct {
@@ -77,6 +78,20 @@ type CalendarEventReminderLog struct {
 	SentAt         pgtype.Timestamptz `json:"sent_at"`
 }
 
+type EmailOutbox struct {
+	ID            uuid.UUID          `json:"id"`
+	ToAddress     string             `json:"to_address"`
+	Subject       string             `json:"subject"`
+	BodyText      string             `json:"body_text"`
+	BodyHtml      string             `json:"body_html"`
+	Status        string             `json:"status"`
+	Attempts      int32              `json:"attempts"`
+	NextAttemptAt pgtype.Timestamptz `json:"next_attempt_at"`
+	LastError     *string            `json:"last_error"`
+	SentAt        pgtype.Timestamptz `json:"sent_at"`
+	CreatedAt     pgtype.Timestamptz `json:"created_at"`
+}
+
 type Form struct {
 	ID                      uuid.UUID                `json:"id"`
 	Deleted                 *bool                    `json:"deleted"`
@@ -102,6 +117,26 @@ type Form struct {
 	OneResponsePerEmail     bool                     `json:"one_response_per_email"`
 	AllowResponseUpdate     bool                     `json:"allow_response_update"`
 	NotificationRules       FormNotificationRuleList `json:"notification_rules"`
+}
+
+type FormResponse struct {
+	ID                   uuid.UUID              `json:"id"`
+	LegacyMongoID        *string                `json:"legacy_mongo_id"`
+	FormID               uuid.UUID              `json:"form_id"`
+	WorkspaceID          uuid.UUID              `json:"workspace_id"`
+	CreatedByID          uuid.UUID              `json:"created_by_id"`
+	CreatedAt            pgtype.Timestamptz     `json:"created_at"`
+	UpdatedAt            pgtype.Timestamptz     `json:"updated_at"`
+	Deleted              bool                   `json:"deleted"`
+	DeviceIp             *string                `json:"device_ip"`
+	SingleResponseUserID pgtype.UUID            `json:"single_response_user_id"`
+	SingleResponseEmail  *string                `json:"single_response_email"`
+	Answers              map[string]interface{} `json:"answers"`
+	AnswersHash          *string                `json:"answers_hash"`
+	DuplicateOf          pgtype.UUID            `json:"duplicate_of"`
+	Status               string                 `json:"status"`
+	AssigneeID           pgtype.UUID            `json:"assignee_id"`
+	Notes                FormResponseNoteList   `json:"notes"`
 }
 
 type Notification struct {

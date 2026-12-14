@@ -65,7 +65,7 @@ export function ProjectDetailView(props: { workspaceId: string; projectId: strin
 			/>
 
 			<div className='flex flex-col gap-4 py-2'>
-				<Link href={`/app/${props.workspaceId}/projects`} className='w-fit text-sm text-disabled hover:text-primary'>
+				<Link href={`/app/${props.workspaceId}/projects`} className='text-disabled hover:text-primary w-fit text-sm'>
 					{`← ${t('Projects')}`}
 				</Link>
 
@@ -86,18 +86,18 @@ export function ProjectDetailView(props: { workspaceId: string; projectId: strin
 								</Button>
 							</div>
 
-							{project.description ? <p className='mt-1 text-sm text-disabled'>{project.description}</p> : null}
+							{project.description ? <p className='text-disabled mt-1 text-sm'>{project.description}</p> : null}
 							{project.target_date ? (
-								<div className='mt-2 text-xs text-disabled'>{`${t('Target date')}: ${formatDateTime(project.target_date)}`}</div>
+								<div className='text-disabled mt-2 text-xs'>{`${t('Target date')}: ${formatDateTime(project.target_date)}`}</div>
 							) : null}
 
 							<div className='mt-3'>
-								<div className='flex items-center justify-between text-xs text-disabled'>
+								<div className='text-disabled flex items-center justify-between text-xs'>
 									<span>{t('Progress')}</span>
 									<span>{`${project.progress?.done || 0}/${project.progress?.total || 0} · ${project.progress?.percent || 0}%`}</span>
 								</div>
-								<div className='mt-1 h-2 w-full overflow-hidden rounded-full bg-skeletonLight'>
-									<div className='h-full rounded-full bg-primary' style={{ width: `${project.progress?.percent || 0}%` }} />
+								<div className='bg-skeletonLight mt-1 h-2 w-full overflow-hidden rounded-full'>
+									<div className='bg-primary h-full rounded-full' style={{ width: `${project.progress?.percent || 0}%` }} />
 								</div>
 							</div>
 						</div>

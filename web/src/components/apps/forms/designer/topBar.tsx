@@ -1,6 +1,7 @@
 'use client';
 
-import { useUpdateFormBodyMutation } from '@/api/forms/client';
+import { useGetSingleFormById, useUpdateFormBodyMutation, useUpdateFormMutation } from '@/api/forms/client';
+import AddEditForm from '@/components/apps/forms/editForm';
 import { toFormBodyPayload, validateFormBody } from '@/components/apps/forms/designer/logic';
 import { FormElementType } from '@/components/apps/forms/renderer/types';
 import { Button } from '@/components/lib/button';
@@ -8,6 +9,8 @@ import { Tooltip } from '@/components/lib/tooltip';
 import { useFormDesigner } from '@/hooks/formDesigner';
 import { usePermission } from '@/hooks/permission';
 import { PERMISSION_UPDATE } from '@/utils/constants';
+import { cn } from '@/utils/helpers';
+import { Switch } from '@headlessui/react';
 import ArrowUturnLeftIcon from '@heroicons/react/24/outline/ArrowUturnLeftIcon';
 import ArrowUturnRightIcon from '@heroicons/react/24/outline/ArrowUturnRightIcon';
 import InformationCircleIcon from '@heroicons/react/24/outline/InformationCircleIcon';
@@ -32,6 +35,18 @@ export function FormDesignerTopBar(props: FormDesignerTopBarProps) {
 	const { formBody, rootProps, undo, redo, canUndo, canRedo } = useFormDesigner();
 
 	const { mutateAsync: autosave } = useUpdateFormBodyMutation(props.workspaceId, props.formId, { silent: true });
+
+	// the form settings live outside the designer body: read them from the
+	// cached form and save them through the regular update endpoint
+	const { data: formRes } = useGetSingleFormById(props.workspaceId, props.formId);
+	const { mutate: updateForm, isPending: updateFormPending } = useUpdateFormMutation(props.workspaceId, { onSuccess: () => {} });
+	const form = formRes?.data;
+	const [settingsOpen, setSettingsOpen] = useState(false);
+	function setActive(active: boolean) {
+		if (!form) return;
+		// merge the in-progress button texts so toggling never saves stale copies
+		updateForm({ ...form, submit_text: rootProps.submitText, cancel_text: rootProps.cancelText, active });
+	}
 
 	const [saveState, setSaveState] = useState<SaveState>('idle');
 	const lastSaved = useRef<string | null>(null);
@@ -152,6 +167,7 @@ export function FormDesignerTopBar(props: FormDesignerTopBarProps) {
 
 	return (
 		<div className='mb-2 flex w-full flex-wrap items-center justify-between gap-2 rounded-md border border-gray-200 bg-gray-100 px-3 py-2 shadow-xs'>
+			{form ? <AddEditForm open={settingsOpen} onClose={() => setSettingsOpen(false)} workspaceId={props.workspaceId} form={form} /> : null}
 			<div className='flex items-center gap-2'>
 				<Tooltip label={t('Undo')}>
 					<Button size='small' variant='simple' aria-label={t('Undo')} disabled={!canUndo} onClick={undo}>
@@ -166,13 +182,37 @@ export function FormDesignerTopBar(props: FormDesignerTopBarProps) {
 			</div>
 
 			<div className='flex items-center gap-4'>
-				<span aria-live='polite' className={saveState === 'error' ? 'text-xs font-medium text-danger' : 'text-xs text-disabled'}>
+				<Button size='small' variant='simple' disabled={!form} onClick={() => setSettingsOpen(true)}>
+					{t('Form Settings')}
+				</Button>
+
+				<div className='flex items-center gap-2'>
+					<Switch
+						checked={!!form?.active}
+						disabled={!form || updateFormPending}
+						onChange={setActive}
+						className={cn(
+							'relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-hidden focus:ring-2 focus:ring-indigo-600 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50',
+							form?.active ? 'bg-success' : 'bg-gray-200'
+						)}
+					>
+						<span
+							className={cn(
+								'pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out',
+								form?.active ? 'translate-x-4' : 'translate-x-0'
+							)}
+						/>
+					</Switch>
+					<span className='text-xs font-medium'>{t('Accepting responses')}</span>
+				</div>
+
+				<span aria-live='polite' className={saveState === 'error' ? 'text-danger text-xs font-medium' : 'text-disabled text-xs'}>
 					{saveStateLabel[saveState]}
 				</span>
 
 				<Button
 					size='small'
-					label={t('Save form')}
+					label={t('Save & preview')}
 					disabled={!hasPermission('form', PERMISSION_UPDATE) || saveState === 'saving' || formBody.length === 0}
 					onClick={handleSaveForm}
 				/>

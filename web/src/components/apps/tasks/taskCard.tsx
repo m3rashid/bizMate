@@ -52,23 +52,23 @@ export function TaskCard(
 				{props.selectable ? <input type='checkbox' aria-label={props.title} checked={!!props.selected} onChange={() => props.onSelect?.()} /> : null}
 				<TaskStatusChip status={props.status} />
 				<TaskPriorityChip priority={props.priority} />
-				{props.subtask_count ? <span className='text-xs text-disabled'>{`${props.subtask_count} ${t('Subtasks')}`}</span> : null}
+				{props.subtask_count ? <span className='text-disabled text-xs'>{`${props.subtask_count} ${t('Subtasks')}`}</span> : null}
 			</div>
 
 			<button type='button' onClick={props.onOpen} className='mt-2 block w-full text-left'>
 				<h3 className='font-semibold'>{props.title}</h3>
-				{!props.compact && props.description ? <p className='mt-1 line-clamp-2 text-sm text-disabled'>{props.description}</p> : null}
-				{props.due_date ? <div className='mt-2 text-xs text-disabled'>{formatDateTime(props.due_date)}</div> : null}
+				{!props.compact && props.description ? <p className='text-disabled mt-1 line-clamp-2 text-sm'>{props.description}</p> : null}
+				{props.due_date ? <div className='text-disabled mt-2 text-xs'>{formatDateTime(props.due_date)}</div> : null}
 
 				<div className='mt-2 flex flex-wrap gap-1'>
-					{props.projectName ? <span className='rounded-md bg-pageBg px-2 py-0.5 text-xs font-medium'>{props.projectName}</span> : null}
+					{props.projectName ? <span className='bg-pageBg rounded-md px-2 py-0.5 text-xs font-medium'>{props.projectName}</span> : null}
 					{assignees.map((assignee) => (
-						<span key={assignee.id} className='rounded-md bg-pageBg px-2 py-0.5 text-xs'>
+						<span key={assignee.id} className='bg-pageBg rounded-md px-2 py-0.5 text-xs'>
 							{assignee.name}
 						</span>
 					))}
 					{labels.map((label) => (
-						<span key={label.id} className='rounded-md bg-primaryLight px-2 py-0.5 text-xs'>
+						<span key={label.id} className='bg-primaryLight rounded-md px-2 py-0.5 text-xs'>
 							{label.name}
 						</span>
 					))}

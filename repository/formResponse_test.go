@@ -3,70 +3,60 @@ package repository
 import (
 	"testing"
 	"time"
-
-	"go.mongodb.org/mongo-driver/bson"
 )
 
-func TestFormResponsesFilterIsTenantScoped(t *testing.T) {
-	filter := FormResponsesFilter{FormID: mustUuidV7(t), WorkspaceID: mustUuidV7(t)}.bsonFilter()
-	if len(filter) != 3 {
-		t.Fatalf("unfiltered conditions = %v, want form, workspace and deleted only", filter)
+func TestFormResponseFilterArgsAreTenantScoped(t *testing.T) {
+	args := newFormResponseFilterArgs(FormResponsesFilter{FormID: mustUuidV7(t), WorkspaceID: mustUuidV7(t)})
+	if args.formID == [16]byte{} || args.workspaceID == [16]byte{} {
+		t.Fatal("form and workspace are always part of the filter")
 	}
-	for _, key := range []string{"form_id", "workspace_id", "deleted"} {
-		if filter.Map()[key] == nil {
-			t.Fatalf("filter is missing %q: %v", key, filter)
-		}
+	if args.search != nil || args.status != nil || args.assigneeID.Valid || args.onlyUnassigned {
+		t.Fatalf("unset filters must stay empty: %+v", args)
 	}
 }
 
-func TestFormResponsesFilterSearchAndDates(t *testing.T) {
+func TestFormResponseFilterArgsSearchAndDates(t *testing.T) {
 	from := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
 	to := time.Date(2026, 12, 9, 23, 59, 59, 0, time.UTC)
-	filter := FormResponsesFilter{
+	args := newFormResponseFilterArgs(FormResponsesFilter{
 		FormID:       mustUuidV7(t),
 		WorkspaceID:  mustUuidV7(t),
 		Search:       "a.b(c)",
 		SearchFields: []string{"name", "email"},
 		From:         &from,
 		To:           &to,
-	}.bsonFilter()
-	byKey := filter.Map()
+	})
 
-	dates, ok := byKey["created_at"].(bson.D)
-	if !ok || len(dates) != 2 {
-		t.Fatalf("created_at filter = %v, want $gte and $lte", byKey["created_at"])
+	if args.search == nil || *args.search != "a.b(c)" {
+		t.Fatalf("search = %v, want the raw term (Postgres matches it literally)", args.search)
 	}
-
-	searches, ok := byKey["$or"].(bson.A)
-	if !ok || len(searches) != 2 {
-		t.Fatalf("$or filter = %v, want one clause per search field", byKey["$or"])
+	if len(args.searchFields) != 2 {
+		t.Fatalf("search fields = %v, want both fields", args.searchFields)
 	}
-	first := searches[0].(bson.D).Map()["response.name"].(bson.D).Map()
-	if first["$regex"] != `a\.b\(c\)` || first["$options"] != "i" {
-		t.Fatalf("search regex = %v, want an escaped case-insensitive match", first)
+	if !args.createdFrom.Valid || !args.createdFrom.Time.Equal(from) || !args.createdTo.Valid || !args.createdTo.Time.Equal(to) {
+		t.Fatalf("date bounds = %v - %v, want %v - %v", args.createdFrom, args.createdTo, from, to)
 	}
 }
 
-func TestFormResponsesFilterStatusAndAssignee(t *testing.T) {
+func TestFormResponseFilterArgsStatusAndAssignee(t *testing.T) {
 	newStatus := "new"
 	unassigned := ""
-	filter := FormResponsesFilter{
+	args := newFormResponseFilterArgs(FormResponsesFilter{
 		FormID:      mustUuidV7(t),
 		WorkspaceID: mustUuidV7(t),
 		Status:      &newStatus,
 		AssigneeID:  &unassigned,
-	}.bsonFilter()
-	byKey := filter.Map()
-
-	// "new" must also match responses saved before the status field existed
-	status := byKey["status"].(bson.D).Map()
-	in, ok := status["$in"].(bson.A)
-	if !ok || len(in) != 2 || in[0] != "new" || in[1] != nil {
-		t.Fatalf("status filter = %v, want $in [new, nil]", status)
+	})
+	if args.status == nil || *args.status != "new" {
+		t.Fatalf("status = %v, want new", args.status)
+	}
+	if !args.onlyUnassigned || args.assigneeID.Valid {
+		t.Fatalf("unassigned filter = onlyUnassigned %v, assignee %v; want a nil-assignee match", args.onlyUnassigned, args.assigneeID)
 	}
 
-	value, present := byKey["assignee_id"]
-	if !present || value != nil {
-		t.Fatalf("unassigned filter = %v (present %v), want a nil assignee match", value, present)
+	assigned := mustUuidV7(t).String()
+	args = newFormResponseFilterArgs(FormResponsesFilter{FormID: mustUuidV7(t), WorkspaceID: mustUuidV7(t), AssigneeID: &assigned})
+	if args.onlyUnassigned || !args.assigneeID.Valid {
+		t.Fatalf("assignee filter = %+v, want the parsed uuid", args)
 	}
 }

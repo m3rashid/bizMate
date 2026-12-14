@@ -14,6 +14,9 @@ use `500`):
 | ------------------ | --- | ------ | ------- |
 | users              | 20  | 2,000  | 10,000  |
 | workspaces         | 5   | 500    | 2,500   |
+| projects           | 5   | 500    | 2,500   |
+| tasks              | 15  | 1,500  | 7,500   |
+| workflows          | 4   | 400    | 2,000   |
 | forms              | 30  | 3,000  | 15,000  |
 | form responses     | 500 | 50,000 | 250,000 |
 | calendar events    | 50  | 5,000  | 25,000  |
@@ -75,11 +78,18 @@ Playwright container (`E2E_FIXTURES_PATH=/fixtures/fixtures.json`).
   "passwordReset": { "userId": "…", "email": "e2e-member@bizmate.test", "token": "…", "resetPath": "/auth/reset-password?token=…" },
   "sampleFormId": "…",
   "sampleCalendarEventId": "…",
-  "counts": { "users": 2000, "workspaces": 500, "forms": 3000, "formResponses": 50000, "calendarEvents": 5000, "activityLogs": 10000 }
+  "counts": { "users": 2000, "workspaces": 500, "projects": 500, "tasks": 1500, "workflows": 400, "forms": 3000, "formResponses": 50000, "calendarEvents": 5000, "activityLogs": 10000 }
 }
 ```
 
-Every seeded account logs in with `password`. Workspace #1 is owned by
+Workflows are attached to real seeded forms. In workspace #1 they are
+seeded disabled: E2E specs dispatch task, calendar and invite triggers there
+constantly, and an enabled workflow would run mid-suite. No workflow runs are
+seeded; real usage (submitting a response or "Run now") creates genuine runs.
+
+Every seeded account logs in with `password`, including the filler users
+(`e2e-user-0001@bizmate.test` …): each filler belongs to one workspace, so log
+in as one to browse workspaces beyond #1. Workspace #1 is owned by
 `owner`; `admin`, `member` and `viewer` are members with their named roles.
 `invitee` is not a member yet and has a pending invite, as does the
 not-yet-registered `newUser` target.

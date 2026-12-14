@@ -28,6 +28,15 @@ func TestBuildDatasetCounts(t *testing.T) {
 	if got, want := len(ds.CalendarEvents), baseCalendarEvents*2; got != want {
 		t.Errorf("calendar events = %d, want %d", got, want)
 	}
+	if got, want := len(ds.Projects), baseProjects*2; got != want {
+		t.Errorf("projects = %d, want %d", got, want)
+	}
+	if got, want := len(ds.Tasks), baseTasks*2; got != want {
+		t.Errorf("tasks = %d, want %d", got, want)
+	}
+	if got, want := len(ds.Workflows), baseWorkflows*2; got != want {
+		t.Errorf("workflows = %d, want %d", got, want)
+	}
 	if ds.Workspaces[0].CreatedBy != ds.Actors["owner"].ID {
 		t.Error("workspace #1 is not owned by the owner actor")
 	}
@@ -40,6 +49,28 @@ func TestBuildDatasetCounts(t *testing.T) {
 	for _, assignment := range ds.RoleAssignments {
 		if !members[[2]string{assignment.UserID.String(), assignment.WorkspaceID.String()}] {
 			t.Fatalf("role assigned to a non-member user %s in workspace %s", assignment.UserID, assignment.WorkspaceID)
+		}
+	}
+	for _, assignee := range ds.TaskAssignees {
+		if !members[[2]string{assignee.UserID.String(), assignee.WorkspaceID.String()}] {
+			t.Fatalf("task assigned to a non-member user %s in workspace %s", assignee.UserID, assignee.WorkspaceID)
+		}
+	}
+
+	// workflows must be wired to a real form in their own workspace, and the
+	// E2E workspace must stay quiet: its dispatches would fire enabled flows
+	formsByID := map[string]seedForm{}
+	for _, form := range ds.Forms {
+		formsByID[form.ID.String()] = form
+	}
+	for _, wf := range ds.Workflows {
+		formID, _ := wf.TriggerConfig["form_id"].(string)
+		form, ok := formsByID[formID]
+		if !ok || form.WorkspaceID != wf.WorkspaceID {
+			t.Fatalf("workflow %s is not attached to a form in its workspace", wf.ID)
+		}
+		if wf.WorkspaceID == ds.Workspaces[0].ID && wf.Enabled {
+			t.Fatalf("workflow %s is enabled in the E2E workspace", wf.ID)
 		}
 	}
 }
@@ -60,6 +91,12 @@ func TestBuildDatasetDeterministic(t *testing.T) {
 	if len(a.RoleAssignments) != len(b.RoleAssignments) {
 		t.Error("role assignments differ between runs")
 	}
+	if len(a.Workflows) != len(b.Workflows) || a.Workflows[5].ID != b.Workflows[5].ID || a.Workflows[5].Name != b.Workflows[5].Name {
+		t.Error("workflows differ between runs")
+	}
+	if len(a.Tasks) != len(b.Tasks) || a.Tasks[7].ID != b.Tasks[7].ID {
+		t.Error("tasks differ between runs")
+	}
 }
 
 func TestStableIDsAcrossScales(t *testing.T) {
@@ -74,6 +111,12 @@ func TestStableIDsAcrossScales(t *testing.T) {
 	}
 	if small.Forms[4].ID != large.Forms[4].ID {
 		t.Error("form IDs changed with scale")
+	}
+	if small.Tasks[4].ID != large.Tasks[4].ID {
+		t.Error("task IDs changed with scale")
+	}
+	if small.Workflows[2].ID != large.Workflows[2].ID {
+		t.Error("workflow IDs changed with scale")
 	}
 }
 
@@ -101,5 +144,8 @@ func TestBuildFixturesSignsTokens(t *testing.T) {
 	}
 	if values.Counts.FormResponses != baseFormResponses || values.Counts.ActivityLogs != baseActivityLogs {
 		t.Errorf("mongo counts = %+v", values.Counts)
+	}
+	if values.Counts.Projects != baseProjects || values.Counts.Tasks != baseTasks || values.Counts.Workflows != baseWorkflows {
+		t.Errorf("sql counts = %+v", values.Counts)
 	}
 }

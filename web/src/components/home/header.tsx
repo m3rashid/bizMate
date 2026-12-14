@@ -13,7 +13,7 @@ import { Link } from 'next-view-transitions';
 function UserAvatar(props: { email: string; avatar?: string }) {
 	if (props.avatar) return <Avatar src={props.avatar} alt='' size='small' />;
 	return (
-		<span aria-hidden className='flex h-6 w-6 items-center justify-center rounded-full bg-skeletonLight text-xs font-semibold uppercase'>
+		<span aria-hidden className='bg-skeletonLight flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold uppercase'>
 			{props.email.charAt(0)}
 		</span>
 	);
@@ -28,14 +28,14 @@ export async function Header(props: { workspaceId?: string; currentPage?: 'accou
 				{!!props.workspaceId ? <AppDrawer workspaceId={props.workspaceId} /> : null}
 				<Link
 					href={props.workspaceId ? `/app/${props.workspaceId}` : '/'}
-					className='flex cursor-pointer select-none items-center gap-1 hover:text-primary'
+					className='hover:text-primary flex cursor-pointer items-center gap-1 select-none'
 				>
 					<BrandLogo imgClassName='h-7 w-7' viewTransitionName='brandLogoImage' />
 					<h2 className='m-0 hidden p-0 text-xl font-bold sm:block'>Bizmate</h2>
 				</Link>
 				{!!props.workspaceId ? (
 					<>
-						<span aria-hidden className='self-center text-disabled'>
+						<span aria-hidden className='text-disabled self-center'>
 							/
 						</span>
 						<WorkspaceBadge workspaceId={props.workspaceId} />
@@ -58,9 +58,9 @@ export async function Header(props: { workspaceId?: string; currentPage?: 'accou
 							}
 							popoverPanelClassName='min-w-56 p-2'
 						>
-							<div className='cursor-not-allowed p-2 text-disabled'>{user.email}</div>
+							<div className='text-disabled cursor-not-allowed p-2'>{user.email}</div>
 							{props.currentPage === 'account' ? (
-								<div aria-disabled='true' className='cursor-not-allowed rounded-lg px-2 py-1 text-disabled'>
+								<div aria-disabled='true' className='text-disabled cursor-not-allowed rounded-lg px-2 py-1'>
 									<TranslatedText text='Account Settings' />
 								</div>
 							) : (
@@ -70,7 +70,7 @@ export async function Header(props: { workspaceId?: string; currentPage?: 'accou
 							)}
 							<Logout handleClick={logout} />
 							{props.currentPage === 'workspacePicker' ? (
-								<div aria-disabled='true' className='cursor-not-allowed rounded-lg px-2 py-1 text-disabled'>
+								<div aria-disabled='true' className='text-disabled cursor-not-allowed rounded-lg px-2 py-1'>
 									<TranslatedText text='Change Workspace' />
 								</div>
 							) : (

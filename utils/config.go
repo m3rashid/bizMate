@@ -30,6 +30,9 @@ type Environment struct {
 	PostgresUrl       string
 	MongoUrl          string
 	MongoDatabaseName string
+	// RedisUrl enables shared short-lived state (rate limits, throttles) across
+	// API instances; empty keeps everything in-process.
+	RedisUrl string
 
 	GmailPassword           string
 	GmailAddress            string
@@ -65,6 +68,11 @@ type Environment struct {
 	WorkflowJobsQueueUrl      string
 	WorkflowCommandsQueueUrl  string
 	WorkflowWorkerConcurrency int
+
+	// ThumbnailQueueEnabled gates the thumbnail worker; the API never uses
+	// these, it only serves the generated jpgs.
+	ThumbnailQueueEnabled bool
+	ThumbnailJobsQueueUrl string
 
 	SeedDefaultPassword string
 	SessionSecret       string
@@ -146,6 +154,7 @@ func SetupEnv() {
 		PostgresUrl:       getEnv("POSTGRES_URI", "postgres://genos:genos@postgresdb:5432/bizmatedb"),
 		MongoUrl:          getEnv("MONGO_URI", "mongodb://genos:genos@mongodb:27017/bizmatedb?ssl=false&authSource=admin"),
 		MongoDatabaseName: getEnv("MONGO_DATABASE_NAME", "bizmatedb"),
+		RedisUrl:          getEnv("REDIS_URL"),
 
 		GmailPassword:           getEnv("GMAIL_PASSWORD"),
 		GmailAddress:            getEnv("GMAIL_ADDRESS"),
@@ -173,6 +182,9 @@ func SetupEnv() {
 		WorkflowJobsQueueUrl:      getEnv("WORKFLOW_JOBS_QUEUE_URL"),
 		WorkflowCommandsQueueUrl:  getEnv("WORKFLOW_COMMANDS_QUEUE_URL"),
 		WorkflowWorkerConcurrency: getEnvInt("WORKFLOW_WORKER_CONCURRENCY", 5),
+
+		ThumbnailQueueEnabled: getEnv("THUMBNAIL_QUEUE_ENABLED", "false") == "true",
+		ThumbnailJobsQueueUrl: getEnv("THUMBNAIL_JOBS_QUEUE_URL"),
 
 		SeedDefaultPassword:    getEnv("SEED_DEFAULT_PASSWORD"),
 		SessionSecret:          getEnv("SESSION_SECRET"),
@@ -318,11 +330,16 @@ func getRateLimitConfig() limiter.Config {
 	if err != nil || max <= 0 {
 		max = 100
 	}
-	return limiter.Config{
+	config := limiter.Config{
 		Max:               max,
 		Expiration:        1 * time.Minute,
 		LimiterMiddleware: limiter.SlidingWindow{},
 	}
+	// one counter across instances when Redis is configured; per-process otherwise
+	if client := GetRedisClient(); client != nil {
+		config.Storage = &redisStorage{client: client}
+	}
+	return config
 }
 
 func getI18nConfig(exeDir string) fiberi18n.Config {

@@ -33,7 +33,7 @@ export function Logout(props: { handleClick: () => Promise<void> }) {
 		<button
 			type='button'
 			onClick={handleLogout}
-			className='m-0 block w-full cursor-pointer rounded-lg px-2 py-1 text-left hover:bg-gray-100 hover:font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary'
+			className='focus-visible:outline-primary m-0 block w-full cursor-pointer rounded-lg px-2 py-1 text-left hover:bg-gray-100 hover:font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2'
 		>
 			{t('Logout')}
 		</button>

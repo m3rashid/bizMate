@@ -31,3 +31,13 @@ create_queue() {
 
 create_queue workflow-jobs
 create_queue workflow-commands
+create_queue thumbnail-jobs
+
+# The thumbnail worker reacts to object uploads, so S3 forwards created
+# objects under workspaces/ to the queue. Generated thumbnails live under
+# thumbnails/, outside the filter, which is what stops the worker from
+# re-triggering itself.
+thumbnail_queue_url=$(awslocal sqs get-queue-url --queue-name thumbnail-jobs --output text --query QueueUrl)
+thumbnail_queue_arn=$(awslocal sqs get-queue-attributes --queue-url "$thumbnail_queue_url" --attribute-names QueueArn --output text --query Attributes.QueueArn)
+awslocal s3api put-bucket-notification-configuration --bucket "$bucket" \
+  --notification-configuration "{\"QueueConfigurations\":[{\"QueueArn\":\"$thumbnail_queue_arn\",\"Events\":[\"s3:ObjectCreated:*\"],\"Filter\":{\"Key\":{\"FilterRules\":[{\"Name\":\"prefix\",\"Value\":\"workspaces/\"}]}}}]}"

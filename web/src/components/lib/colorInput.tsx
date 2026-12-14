@@ -36,7 +36,7 @@ export function ColorInput({
 	return (
 		<div className={cn('w-full', rootClassName)}>
 			{label ? (
-				<label htmlFor={name} className='block text-sm font-medium leading-6 text-gray-900'>
+				<label htmlFor={name} className='block text-sm leading-6 font-medium text-gray-900'>
 					{label}&nbsp;
 					<span className='text-danger'>{required ? '*' : ''}</span>
 				</label>
@@ -55,12 +55,12 @@ export function ColorInput({
 					)}
 				>
 					<span className='h-5 w-5 shrink-0 rounded border border-black/10' style={{ backgroundColor: color }} />
-					<span className='font-mono text-sm uppercase text-gray-900'>{color}</span>
+					<span className='font-mono text-sm text-gray-900 uppercase'>{color}</span>
 				</PopoverButton>
 
 				<PopoverPanel
 					transition
-					className='absolute left-0 z-10 mt-1.5 w-max rounded-lg bg-white p-4 shadow-lg ring-1 ring-primary/25 transition data-[closed]:-translate-y-4 data-[closed]:opacity-0 data-[enter]:duration-200 data-[leave]:duration-150 data-[enter]:ease-out data-[leave]:ease-in'
+					className='ring-primary/25 absolute left-0 z-10 mt-1.5 w-max rounded-lg bg-white p-4 shadow-lg ring-1 transition data-[closed]:-translate-y-4 data-[closed]:opacity-0 data-[enter]:duration-200 data-[enter]:ease-out data-[leave]:duration-150 data-[leave]:ease-in'
 				>
 					<HexColorPicker color={color} onChange={setColor} />
 					<HexColorInput
@@ -68,7 +68,7 @@ export function ColorInput({
 						onChange={(value) => setColor(normalizeHex(value, color))}
 						prefixed
 						aria-label={t('Color')}
-						className='mt-3 w-full rounded-md border-0 px-3 py-1.5 font-mono text-sm uppercase text-gray-900 ring-1 ring-inset ring-gray-300'
+						className='mt-3 w-full rounded-md border-0 px-3 py-1.5 font-mono text-sm text-gray-900 uppercase ring-1 ring-gray-300 ring-inset'
 					/>
 					<div className='mt-3 flex flex-wrap gap-2'>
 						{presets.map((preset) => (

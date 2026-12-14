@@ -9,14 +9,13 @@ import (
 	"bizMate/workflow"
 	"context"
 	"errors"
+	"sort"
 	"strings"
 	"time"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"go.mongodb.org/mongo-driver/bson/primitive"
-	"go.mongodb.org/mongo-driver/mongo"
 )
 
 // getFormForResponseRecheck is a var so tests can simulate a database error
@@ -102,11 +101,6 @@ func submitFormResponse(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusUnauthorized, i18n.ToLocalString(ctx, "Unauthorized"))
 	}
 
-	mongoDb, err := utils.GetMongoDB()
-	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
-	}
-
 	if validationErrors := validateFormResponses(i18n.LangFromCtx(ctx), form.FormBody, reqBody.Responses); len(validationErrors) > 0 {
 		return fiber.NewError(fiber.StatusBadRequest, strings.Join(validationErrors, "; "))
 	}
@@ -136,7 +130,7 @@ func submitFormResponse(ctx *fiber.Ctx) error {
 	// a form that allows edits updates the responder's earlier answer instead
 	// of piling up a second response
 	if form.AllowResponseUpdate && userId != uuid.Nil {
-		existing, err := repository.FindLatestUserFormResponse(ctx.Context(), mongoDb, responseScope, userId)
+		existing, err := repository.FindLatestUserFormResponse(ctx.Context(), queries, responseScope, userId)
 		if err == nil {
 			var updatedEmail *string
 			if form.OneResponsePerEmail {
@@ -146,11 +140,11 @@ func submitFormResponse(ctx *fiber.Ctx) error {
 				}
 				updatedEmail = &email
 			}
-			updated, err := repository.UpdateFormResponseAnswers(ctx.Context(), mongoDb, repository.FormResponseRefParams{
+			updated, err := repository.UpdateFormResponseAnswers(ctx.Context(), queries, repository.FormResponseRefParams{
 				ResponseID: existing.ID, FormID: form.ID, WorkspaceID: form.WorkspaceID,
 			}, reqBody.Responses, answersHash, updatedEmail)
 			if err != nil {
-				if mongo.IsDuplicateKeyError(err) {
+				if isDuplicateKey(err) {
 					return fiber.NewError(fiber.StatusConflict, i18n.ToLocalString(ctx, "You have already responded to this form"))
 				}
 				return fiber.NewError(fiber.StatusInternalServerError)
@@ -170,15 +164,15 @@ func submitFormResponse(ctx *fiber.Ctx) error {
 				"event":        "updated",
 				"form_id":      form.ID.String(),
 				"form_title":   form.Title,
-				"response_id":  existing.ID.Hex(),
+				"response_id":  existing.ID.String(),
 				"response":     reqBody.Responses,
 				"workspace_id": form.WorkspaceID.String(),
-			}, "form_response_updated:"+existing.ID.Hex()+":"+answersHash)
+			}, "form_response_updated:"+existing.ID.String()+":"+answersHash)
 			return ctx.Status(fiber.StatusOK).JSON(
-				utils.SendResponse(existing.ID.Hex(), i18n.ToLocalString(ctx, "Response updated successfully")),
+				utils.SendResponse(existing.ID.String(), i18n.ToLocalString(ctx, "Response updated successfully")),
 			)
 		}
-		if !errors.Is(err, mongo.ErrNoDocuments) {
+		if !errors.Is(err, pgx.ErrNoRows) {
 			return fiber.NewError(fiber.StatusInternalServerError)
 		}
 	}
@@ -187,7 +181,7 @@ func submitFormResponse(ctx *fiber.Ctx) error {
 	// shortcut: the cap is checked before insert, so two simultaneous
 	// submissions can both pass it by one; revisit with an atomic counter.
 	if form.MaxResponses > 0 {
-		existingResponses, err := repository.GetFormResponsesCount(ctx.Context(), mongoDb, repository.GetFormResponsesCountParams{
+		existingResponses, err := repository.GetFormResponsesCount(ctx.Context(), queries, repository.GetFormResponsesCountParams{
 			FormID:      form.ID,
 			WorkspaceID: form.WorkspaceID,
 		})
@@ -201,17 +195,17 @@ func submitFormResponse(ctx *fiber.Ctx) error {
 
 	// flag an answer set that was already submitted, but keep the response
 	var duplicateOf *string
-	if existing, err := repository.FindFormResponseByAnswersHash(ctx.Context(), mongoDb, responseScope, answersHash); err == nil {
-		duplicate := existing.ID.Hex()
+	if existing, err := repository.FindFormResponseByAnswersHash(ctx.Context(), queries, responseScope, answersHash); err == nil {
+		duplicate := existing.ID.String()
 		duplicateOf = &duplicate
-	} else if !errors.Is(err, mongo.ErrNoDocuments) {
+	} else if !errors.Is(err, pgx.ErrNoRows) {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
-	// Keep the count check for historical responses; the unique MongoDB key closes the race.
+	// Keep the count check for historical responses; the unique Postgres index closes the race.
 	var singleResponseUserID *string
 	if !*form.AllowMultipleResponses && userId != uuid.Nil {
-		existingResponses, err := repository.GetUserFormResponsesCount(ctx.Context(), mongoDb, repository.GetAllFormResponsesParams{
+		existingResponses, err := repository.GetUserFormResponsesCount(ctx.Context(), queries, repository.GetAllFormResponsesParams{
 			FormID:      form.ID,
 			WorkspaceID: form.WorkspaceID,
 		}, userId)
@@ -234,7 +228,13 @@ func submitFormResponse(ctx *fiber.Ctx) error {
 		singleResponseEmail = &email
 	}
 
+	responseID, err := utils.GenerateUuidV7()
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+
 	formResponse := repository.CreateFormResponseParams{
+		ID:                   responseID,
 		FormID:               form.ID,
 		WorkspaceID:          form.WorkspaceID,
 		CreatedByID:          userId,
@@ -246,9 +246,9 @@ func submitFormResponse(ctx *fiber.Ctx) error {
 		Response:             reqBody.Responses,
 	}
 
-	createResponseRes, err := repository.CreateFormResponse(ctx.Context(), mongoDb, formResponse)
+	savedResponse, err := repository.CreateFormResponse(ctx.Context(), queries, formResponse)
 	if err != nil {
-		if mongo.IsDuplicateKeyError(err) {
+		if isDuplicateKey(err) {
 			return fiber.NewError(fiber.StatusConflict, i18n.ToLocalString(ctx, "You have already responded to this form"))
 		}
 		go utils.LogError(
@@ -279,7 +279,7 @@ func submitFormResponse(ctx *fiber.Ctx) error {
 	// so re-running the idempotent purge is the cleanup.
 	if err := getFormForResponseRecheck(ctx.Context(), queries, form); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			if cleanupErr := repository.DeleteFormResponsesByFormId(ctx.Context(), mongoDb, repository.GetAllFormResponsesParams{
+			if cleanupErr := repository.DeleteFormResponsesByFormId(ctx.Context(), queries, repository.GetAllFormResponsesParams{
 				FormID:      form.ID,
 				WorkspaceID: form.WorkspaceID,
 			}); cleanupErr != nil {
@@ -307,8 +307,6 @@ func submitFormResponse(ctx *fiber.Ctx) error {
 	// live analytics: a fresh response must not be served from the cached analysis
 	go invalidateFormAnalyticsCache(form.ID)
 
-	// notify the owner in-app and queue the digest email; never blocks the save
-	responseID, _ := createResponseRes.InsertedID.(primitive.ObjectID)
 	// notify the owner and every member matched by the form's routing rules;
 	// never blocks the save
 	extraRecipients := []uuid.UUID{}
@@ -322,26 +320,26 @@ func submitFormResponse(ctx *fiber.Ctx) error {
 			}
 		}
 	}
-	notifications.NotifyFormResponse(ctx.Context(), queries, form, responseID.Hex(), extraRecipients)
+	notifications.NotifyFormResponse(ctx.Context(), queries, form, responseID.String(), extraRecipients)
 	go workflow.Dispatch(context.Background(), form.WorkspaceID, workflow.TriggerFormResponse, repository.WorkflowTriggerConfig{
 		"event":           "created",
 		"form_id":         form.ID.String(),
 		"form_title":      form.Title,
-		"response_id":     responseID.Hex(),
+		"response_id":     responseID.String(),
 		"response":        reqBody.Responses,
 		"workspace_id":    form.WorkspaceID.String(),
 		"submitted_by_id": userId.String(),
-	}, "form_response:"+responseID.Hex())
+	}, "form_response:"+responseID.String())
 
 	go utils.LogInfo(
 		create_form_response,
 		userEmail,
 		form.WorkspaceID,
 		repository.FormResponsesObjectType,
-		repository.LogData{"formId": form.ID.String(), "response_id": createResponseRes.InsertedID},
+		repository.LogData{"formId": form.ID.String(), "response_id": savedResponse.ID},
 	)
 	return ctx.Status(fiber.StatusCreated).JSON(
-		utils.SendResponse(createResponseRes.InsertedID, i18n.ToLocalString(ctx, "Response submitted successfully")),
+		utils.SendResponse(savedResponse.ID, i18n.ToLocalString(ctx, "Response submitted successfully")),
 	)
 }
 
@@ -353,12 +351,12 @@ func getFormResponseCount(ctx *fiber.Ctx) error {
 	}
 
 	_, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
-	mongoDb, err := utils.GetMongoDB()
+	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
-	formResponsesCount, err := repository.GetFormResponsesCount(ctx.Context(), mongoDb, repository.GetFormResponsesCountParams{
+	formResponsesCount, err := repository.GetFormResponsesCount(ctx.Context(), repository.New(pgConn), repository.GetFormResponsesCountParams{
 		FormID:      formId,
 		WorkspaceID: workspaceId,
 	})
@@ -414,41 +412,57 @@ func getFormResponseAnalysis(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
-	if formAnalysisResponse, ok := getFormAnalyticsFromCache(formId); ok {
-		// views are cheap and always fresh; the rest of the summary rides the cache
-		formAnalysisResponse.Summary.Views = views
-		formAnalysisResponse.Summary.Sources = sources
-		formAnalysisResponse.Summary.Devices = devices
-		formAnalysisResponse.Summary.CompletionRate = completionRate(formAnalysisResponse.Summary.Responses, views)
-		return ctx.Status(fiber.StatusOK).JSON(
-			utils.SendResponse(formAnalysisResponse, i18n.ToLocalString(ctx, "Form analysis fetched successfully")),
-		)
-	}
-
-	formAnalysis := newFormAnalysis(&form)
-	counters := newAnalysisCounters()
-	err = repository.ForEachFormResponse(ctx.Context(), mongoDb, repository.GetAllFormResponsesParams{
-		FormID:      formId,
-		WorkspaceID: form.WorkspaceID,
-	}, func(response repository.FormResponse) error {
-		addFormResponseToAnalysis(formAnalysis, response)
-		addShownToAnalysis(formAnalysis, form.FormBody, response.Response)
-		counters.add(response, formAnalysis)
-		return nil
-	})
+	// buckets depend on the viewer's timezone, so they never ride the cache
+	responsesByDay, err := repository.GetFormResponsesByDay(
+		ctx.Context(),
+		query,
+		repository.GetAllFormResponsesParams{FormID: formId, WorkspaceID: form.WorkspaceID},
+		ctx.Query("timezone"),
+	)
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
-
-	response := FormAnalysisResponse{
-		Title:       form.Title,
-		Description: form.Description,
-		Analysis:    formAnalysis,
-		Summary:     counters.summary(views, sources, devices, formAnalysis),
+	responsesOverTime := make([]TimeBucket, 0, len(responsesByDay))
+	for date, count := range responsesByDay {
+		responsesOverTime = append(responsesOverTime, TimeBucket{Date: date, Count: count})
 	}
-	go addFormAnalyticsToCache(formId, response)
+	sort.Slice(responsesOverTime, func(i, j int) bool { return responsesOverTime[i].Date < responsesOverTime[j].Date })
+
+	formAnalysisResponse, cached := getFormAnalyticsFromCache(formId)
+	if !cached {
+		formAnalysis := newFormAnalysis(&form)
+		counters := newAnalysisCounters()
+		err = repository.ForEachFormResponse(ctx.Context(), query, repository.GetAllFormResponsesParams{
+			FormID:      formId,
+			WorkspaceID: form.WorkspaceID,
+		}, func(response repository.FormResponseView) error {
+			addFormResponseToAnalysis(formAnalysis, response)
+			addShownToAnalysis(formAnalysis, form.FormBody, response.Response)
+			counters.add(response, formAnalysis)
+			return nil
+		})
+		if err != nil {
+			return fiber.NewError(fiber.StatusInternalServerError)
+		}
+
+		formAnalysisResponse = FormAnalysisResponse{
+			Title:       form.Title,
+			Description: form.Description,
+			Analysis:    formAnalysis,
+			Summary:     counters.summary(views, sources, devices, formAnalysis),
+		}
+		go addFormAnalyticsToCache(formId, formAnalysisResponse)
+	}
+
+	// views and time buckets are cheap and always fresh; the rest of the summary rides the cache
+	formAnalysisResponse.Summary.Views = views
+	formAnalysisResponse.Summary.Sources = sources
+	formAnalysisResponse.Summary.Devices = devices
+	formAnalysisResponse.Summary.CompletionRate = completionRate(formAnalysisResponse.Summary.Responses, views)
+	formAnalysisResponse.Summary.ResponsesOverTime = responsesOverTime
+
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(response, i18n.ToLocalString(ctx, "Form analysis fetched successfully")),
+		utils.SendResponse(formAnalysisResponse, i18n.ToLocalString(ctx, "Form analysis fetched successfully")),
 	)
 }
 
@@ -464,7 +478,7 @@ func paginateFormResponses(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Unknown workspace"))
 	}
 
-	paginationRes := utils.PaginationResponse[repository.FormResponse]{}
+	paginationRes := utils.PaginationResponse[repository.FormResponseView]{}
 	if err := paginationRes.ParseQuery(ctx, 50); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Incorrect Parameters"))
 	}
@@ -511,12 +525,7 @@ func paginateFormResponses(ctx *fiber.Ctx) error {
 		}
 	}
 
-	mongoConn, err := utils.GetMongoDB()
-	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
-	}
-
-	formResponses, err := repository.PaginateFormResponses(ctx.Context(), mongoConn, repository.PaginateFormResponsesParams{
+	formResponses, err := repository.PaginateFormResponses(ctx.Context(), queries, repository.PaginateFormResponsesParams{
 		Limit:  int64(paginationRes.Limit),
 		Offset: int64((paginationRes.CurrentPage - 1) * paginationRes.Limit),
 		Filter: filter,
@@ -526,7 +535,7 @@ func paginateFormResponses(ctx *fiber.Ctx) error {
 	}
 	paginationRes.Docs = formResponses
 
-	formResponsesCount, err := repository.CountFormResponses(ctx.Context(), mongoConn, filter)
+	formResponsesCount, err := repository.CountFormResponses(ctx.Context(), queries, filter)
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
@@ -546,10 +555,6 @@ func formResponseRef(ctx *fiber.Ctx) (repository.FormResponseRefParams, error) {
 	if err != nil {
 		return repository.FormResponseRefParams{}, fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid form id"))
 	}
-	responseId, err := utils.StringToObjectID(ctx.Params("responseId"))
-	if err != nil {
-		return repository.FormResponseRefParams{}, fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid response id"))
-	}
 	workspaceId, err := uuid.Parse(ctx.Params("workspaceId"))
 	if err != nil {
 		return repository.FormResponseRefParams{}, fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Unknown workspace"))
@@ -559,11 +564,16 @@ func formResponseRef(ctx *fiber.Ctx) (repository.FormResponseRefParams, error) {
 	if err != nil {
 		return repository.FormResponseRefParams{}, fiber.NewError(fiber.StatusInternalServerError)
 	}
-	if _, err := repository.New(pgConn).GetFormById(ctx.Context(), repository.GetFormByIdParams{ID: formId, WorkspaceID: workspaceId}); err != nil {
+	queries := repository.New(pgConn)
+	if _, err := queries.GetFormById(ctx.Context(), repository.GetFormByIdParams{ID: formId, WorkspaceID: workspaceId}); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return repository.FormResponseRefParams{}, fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Unknown form"))
 		}
 		return repository.FormResponseRefParams{}, fiber.NewError(fiber.StatusInternalServerError)
+	}
+	responseId, err := repository.ResolveFormResponseID(ctx.Context(), queries, formId, workspaceId, ctx.Params("responseId"))
+	if err != nil {
+		return repository.FormResponseRefParams{}, fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid response id"))
 	}
 
 	return repository.FormResponseRefParams{ResponseID: responseId, FormID: formId, WorkspaceID: workspaceId}, nil
@@ -575,14 +585,14 @@ func getFormResponse(ctx *fiber.Ctx) error {
 		return err
 	}
 
-	mongoDb, err := utils.GetMongoDB()
+	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
-	response, err := repository.GetFormResponseById(ctx.Context(), mongoDb, ref)
+	response, err := repository.GetFormResponseById(ctx.Context(), repository.New(pgConn), ref)
 	if err != nil {
-		if errors.Is(err, mongo.ErrNoDocuments) {
+		if errors.Is(err, pgx.ErrNoRows) {
 			return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Unknown response"))
 		}
 		return fiber.NewError(fiber.StatusInternalServerError)
@@ -599,11 +609,6 @@ func deleteFormResponse(ctx *fiber.Ctx) error {
 		return err
 	}
 
-	mongoDb, err := utils.GetMongoDB()
-	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
-	}
-
 	// collect the files this response references before it is hidden
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
@@ -615,11 +620,11 @@ func deleteFormResponse(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 	assetIds := []uuid.UUID{}
-	if response, err := repository.GetFormResponseById(ctx.Context(), mongoDb, ref); err == nil {
+	if response, err := repository.GetFormResponseById(ctx.Context(), queries, ref); err == nil {
 		assetIds = responseAssetIds(form.FormBody, response.Response)
 	}
 
-	deleted, err := repository.DeleteFormResponse(ctx.Context(), mongoDb, ref)
+	deleted, err := repository.DeleteFormResponse(ctx.Context(), queries, ref)
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
@@ -631,9 +636,9 @@ func deleteFormResponse(ctx *fiber.Ctx) error {
 	// it: a submitted answer can name a file that another response owns
 	if len(assetIds) > 0 {
 		referencedAssets := map[uuid.UUID]bool{}
-		if err := repository.ForEachFormResponse(ctx.Context(), mongoDb, repository.GetAllFormResponsesParams{
+		if err := repository.ForEachFormResponse(ctx.Context(), queries, repository.GetAllFormResponsesParams{
 			FormID: ref.FormID, WorkspaceID: ref.WorkspaceID,
-		}, func(other repository.FormResponse) error {
+		}, func(other repository.FormResponseView) error {
 			for _, id := range responseAssetIds(form.FormBody, other.Response) {
 				referencedAssets[id] = true
 			}
@@ -660,7 +665,7 @@ func deleteFormResponse(ctx *fiber.Ctx) error {
 	go invalidateFormAnalyticsCache(ref.FormID)
 
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(ref.ResponseID.Hex(), i18n.ToLocalString(ctx, "Form response deleted successfully")),
+		utils.SendResponse(ref.ResponseID.String(), i18n.ToLocalString(ctx, "Form response deleted successfully")),
 	)
 }
 
@@ -691,11 +696,11 @@ func addFormResponseNote(ctx *fiber.Ctx) error {
 		CreatedAt:   time.Now(),
 	}
 
-	mongoDb, err := utils.GetMongoDB()
+	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
-	added, err := repository.AddFormResponseNote(ctx.Context(), mongoDb, ref, note)
+	added, err := repository.AddFormResponseNote(ctx.Context(), repository.New(pgConn), ref, note)
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
@@ -714,11 +719,11 @@ func deleteFormResponseNote(ctx *fiber.Ctx) error {
 		return err
 	}
 
-	mongoDb, err := utils.GetMongoDB()
+	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
-	removed, err := repository.DeleteFormResponseNote(ctx.Context(), mongoDb, ref, ctx.Params("noteId"))
+	removed, err := repository.DeleteFormResponseNote(ctx.Context(), repository.New(pgConn), ref, ctx.Params("noteId"))
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
@@ -772,11 +777,7 @@ func updateFormResponse(ctx *fiber.Ctx) error {
 		}
 	}
 
-	mongoDb, err := utils.GetMongoDB()
-	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
-	}
-	updated, err := repository.UpdateFormResponseMetadata(ctx.Context(), mongoDb, ref, repository.UpdateFormResponseMetadataParams{
+	updated, err := repository.UpdateFormResponseMetadata(ctx.Context(), queries, ref, repository.UpdateFormResponseMetadataParams{
 		Status:     reqBody.Status,
 		AssigneeID: reqBody.AssigneeID,
 	})
@@ -788,6 +789,6 @@ func updateFormResponse(ctx *fiber.Ctx) error {
 	}
 
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(ref.ResponseID.Hex(), i18n.ToLocalString(ctx, "Form response updated successfully")),
+		utils.SendResponse(ref.ResponseID.String(), i18n.ToLocalString(ctx, "Form response updated successfully")),
 	)
 }

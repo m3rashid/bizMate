@@ -46,12 +46,12 @@ export function SimpleTable<T extends DbRow>(props: SimpleTableProps<T>) {
 			<div className={cn('sm:flex sm:items-center', props.title || props.description || props.addButtonLink ? 'mb-8' : '')}>
 				{props.title || props.description ? (
 					<div className='sm:flex-auto'>
-						{props.title ? <h1 className='text-2xl font-semibold leading-6 text-gray-900'>{props.title}</h1> : null}
+						{props.title ? <h1 className='text-2xl leading-6 font-semibold text-gray-900'>{props.title}</h1> : null}
 						{props.description ? <p className='mt-2 text-sm text-gray-700'>{props.description}</p> : null}
 					</div>
 				) : null}
 
-				<div className='mt-4 flex flex-wrap items-center justify-center gap-2 sm:ml-8 sm:mt-0'>
+				<div className='mt-4 flex flex-wrap items-center justify-center gap-2 sm:mt-0 sm:ml-8'>
 					{props.otherActions}
 					{props.addButtonLink ? (
 						<Button

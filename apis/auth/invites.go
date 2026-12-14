@@ -243,9 +243,9 @@ func sendInviteStatusUpdateToCreator(queries *repository.Queries, invite reposit
 		utils.LogError(accept_workspace_invite, invite.Email, invite.WorkspaceID, repository.WorkspaceInviteObjectType, repository.LogData{"error": err.Error()})
 		return
 	}
-	if err := mailer.EmailWorkspaceInvitationStatusUpdateToAdmin(
+	if err := mailer.Enqueue(ctx, queries, mailer.EmailWorkspaceInvitationStatusUpdateToAdmin(
 		creator.Locale, creator.Email, inviteeName, creator.Name, workspace.Name, accepted,
-	).Send(); err != nil {
+	)); err != nil {
 		utils.LogError(accept_workspace_invite, invite.Email, invite.WorkspaceID, repository.WorkspaceInviteObjectType, repository.LogData{"error": err.Error()})
 	}
 }
@@ -349,13 +349,13 @@ func sendWorkspaceInvite(ctx *fiber.Ctx) error {
 		if invitee, err := queries.GetUserByEmail(context.Background(), reqBody.Email); err == nil {
 			inviteeLang = invitee.Locale
 		}
-		if err := mailer.EmailWorkspaceInvitationRequestToUser(
+		if err := mailer.Enqueue(context.Background(), queries, mailer.EmailWorkspaceInvitationRequestToUser(
 			inviteeLang,
 			reqBody.Email,
 			inviter.Name,
 			workspace.Name,
 			workspaceInviteLink(inviteToken),
-		).Send(); err != nil {
+		)); err != nil {
 			utils.LogError(send_workspace_invite, userEmail, workspaceId, repository.WorkspaceInviteObjectType, repository.LogData{"error": err.Error(), "email": reqBody.Email})
 		}
 	}()
@@ -416,6 +416,30 @@ func revokeWorkspaceInvite(ctx *fiber.Ctx) error {
 	)
 	return ctx.Status(fiber.StatusOK).JSON(
 		utils.SendResponse(nil, i18n.ToLocalString(ctx, "Invite revoked successfully")),
+	)
+}
+
+func getWorkspaceInvitesForWorkspace(ctx *fiber.Ctx) error {
+	_, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+	if workspaceId == uuid.Nil {
+		return fiber.NewError(fiber.StatusUnauthorized)
+	}
+
+	pgConn, err := utils.GetPostgresDB()
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+
+	invites, err := repository.New(pgConn).GetWorkspaceInvitesByWorkspaceId(ctx.Context(), workspaceId)
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+
+	return ctx.Status(fiber.StatusOK).JSON(
+		utils.SendResponse(
+			utils.Ternary(len(invites) > 0, invites, make([]repository.WorkspaceInvite, 0)),
+			i18n.ToLocalString(ctx, "Workspace invites fetched successfully"),
+		),
 	)
 }
 

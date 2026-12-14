@@ -312,6 +312,36 @@ func TestValidateScheduleConfig(t *testing.T) {
 	}
 }
 
+func TestParseEventStart(t *testing.T) {
+	kolkata, err := time.LoadLocation("Asia/Kolkata")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cases := []struct {
+		raw  string
+		want time.Time
+	}{
+		{"2026-01-15T10:30:00Z", time.Date(2026, 1, 15, 10, 30, 0, 0, time.UTC)},
+		{"2026-01-15T10:30:00+05:30", time.Date(2026, 1, 15, 5, 0, 0, 0, time.UTC)},
+		{"2026-01-15T10:30", time.Date(2026, 1, 15, 10, 30, 0, 0, kolkata)},
+		{"2026-01-15 10:30", time.Date(2026, 1, 15, 10, 30, 0, 0, kolkata)},
+		{"2026-01-15", time.Date(2026, 1, 15, 9, 0, 0, 0, kolkata)},
+	}
+	for _, tc := range cases {
+		got, err := parseEventStart(tc.raw, kolkata)
+		if err != nil {
+			t.Errorf("parseEventStart(%q) error: %v", tc.raw, err)
+			continue
+		}
+		if !got.Equal(tc.want) {
+			t.Errorf("parseEventStart(%q) = %v, want %v", tc.raw, got, tc.want)
+		}
+	}
+	if _, err := parseEventStart("next tuesday", kolkata); err == nil {
+		t.Fatal("unparseable start time accepted")
+	}
+}
+
 func TestValidateWorkflow(t *testing.T) {
 	valid := repository.WorkflowActionList{{Type: ActionNotify, Config: map[string]interface{}{"title": "hi"}}}
 
@@ -332,6 +362,24 @@ func TestValidateWorkflow(t *testing.T) {
 	}
 	if err := ValidateWorkflow(TriggerManual, nil, repository.WorkflowConditionSet{}, repository.WorkflowActionList{{Type: ActionDelay, Config: map[string]interface{}{"minutes": 0}}}); err == nil {
 		t.Fatal("zero delay accepted")
+	}
+
+	event := repository.WorkflowActionList{{Type: ActionCreateEvent, Config: map[string]interface{}{"start_time": "2026-01-15 10:00", "timezone": "Asia/Kolkata"}}}
+	if err := ValidateWorkflow(TriggerManual, nil, repository.WorkflowConditionSet{}, event); err != nil {
+		t.Fatalf("valid event action rejected: %v", err)
+	}
+	templated := repository.WorkflowActionList{{Type: ActionCreateEvent, Config: map[string]interface{}{"start_time": "{{response.date}}"}}}
+	if err := ValidateWorkflow(TriggerManual, nil, repository.WorkflowConditionSet{}, templated); err != nil {
+		t.Fatalf("templated event action rejected: %v", err)
+	}
+	for _, actions := range []repository.WorkflowActionList{
+		{{Type: ActionCreateEvent, Config: map[string]interface{}{}}},
+		{{Type: ActionCreateEvent, Config: map[string]interface{}{"start_time": "tomorrow"}}},
+		{{Type: ActionCreateEvent, Config: map[string]interface{}{"start_time": "2026-01-15", "timezone": "Mars/Olympus"}}},
+	} {
+		if err := ValidateWorkflow(TriggerManual, nil, repository.WorkflowConditionSet{}, actions); err == nil {
+			t.Fatalf("invalid event action accepted: %v", actions)
+		}
 	}
 
 	branch := repository.WorkflowActionList{{

@@ -8,7 +8,6 @@ import (
 	"unicode"
 
 	"github.com/google/uuid"
-	"go.mongodb.org/mongo-driver/bson/primitive"
 	"golang.org/x/exp/constraints"
 	"golang.org/x/text/cases"
 	"golang.org/x/text/language"
@@ -94,14 +93,6 @@ func UUIDsToStrings(ids []uuid.UUID) []string {
 		out = append(out, id.String())
 	}
 	return out
-}
-
-func StringToObjectID(id string) (primitive.ObjectID, error) {
-	oid, err := primitive.ObjectIDFromHex(id)
-	if err != nil {
-		return primitive.NilObjectID, err
-	}
-	return oid, nil
 }
 
 // SafeFileName keeps a stored name from splitting response headers: path

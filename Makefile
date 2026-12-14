@@ -62,6 +62,9 @@ build:
 build-worker:
 	@go build -o bin/worker ./cmd/workflow-worker
 
+build-thumbnail-worker:
+	@go build -o bin/thumbnail-worker ./cmd/thumbnail-worker
+
 # Full E2E suite in Docker
 # Seed knobs pass through the environment, e.g. E2E_SEED_SCALE=500 make e2e
 e2e:

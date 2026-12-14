@@ -5,14 +5,18 @@ import { ProjectFormModal } from '@/components/apps/projects/projectForm';
 import { ProjectCard } from '@/components/apps/projects/projectCard';
 import { Button } from '@/components/lib/button';
 import { CardList } from '@/components/lib/cardList';
+import { usePermission } from '@/hooks/permission';
+import { PERMISSION_CREATE } from '@/utils/constants';
 import { Project } from '@/utils/types';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 export function ListProjects(props: { workspaceId: string }) {
 	const { t } = useTranslation();
+	const { hasPermission } = usePermission();
 	const [formOpen, setFormOpen] = useState(false);
 	const [formProject, setFormProject] = useState<Project | null>(null);
+	const canCreate = hasPermission('project', PERMISSION_CREATE);
 
 	function openCreate() {
 		setFormProject(null);
@@ -35,9 +39,11 @@ export function ListProjects(props: { workspaceId: string }) {
 				workspaceId={props.workspaceId}
 				defaultEmptyStateName='projects'
 				otherActions={
-					<Button size='small' onClick={openCreate}>
-						{t('New project')}
-					</Button>
+					canCreate ? (
+						<Button size='small' onClick={openCreate}>
+							{t('New project')}
+						</Button>
+					) : undefined
 				}
 				cardRenderer={(project) => <ProjectCard {...project} workspaceId={props.workspaceId} onEdit={() => openEdit(project)} />}
 			/>

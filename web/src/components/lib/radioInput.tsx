@@ -70,9 +70,9 @@ export function RadioInput(props: SimpleRadioProps) {
 						{({ checked }) => (
 							<div className='flex w-full gap-2'>
 								{checked ? (
-									<CheckCircleIcon className='h-5 w-5 text-primary' />
+									<CheckCircleIcon className='text-primary h-5 w-5' />
 								) : (
-									<div className='h-5 w-5 rounded-full border-2 border-primaryLight' />
+									<div className='border-primaryLight h-5 w-5 rounded-full border-2' />
 								)}
 								{option.label}
 							</div>
@@ -86,9 +86,9 @@ export function RadioInput(props: SimpleRadioProps) {
 							{({ checked }) => (
 								<div className='flex w-full gap-2'>
 									{checked ? (
-										<CheckCircleIcon className='h-5 w-5 text-primary' />
+										<CheckCircleIcon className='text-primary h-5 w-5' />
 									) : (
-										<div className='h-5 w-5 rounded-full border-2 border-primaryLight' />
+										<div className='border-primaryLight h-5 w-5 rounded-full border-2' />
 									)}
 									{t('Other')}
 								</div>
@@ -100,7 +100,7 @@ export function RadioInput(props: SimpleRadioProps) {
 								name={`${props.name}__other`}
 								required={props.required}
 								placeholder={t('Other')}
-								className='mt-1 block w-full rounded-md border-0 px-3 py-1.5 text-gray-900 ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 sm:text-sm sm:leading-6'
+								className='mt-1 block w-full rounded-md border-0 px-3 py-1.5 text-gray-900 ring-1 ring-gray-300 ring-inset placeholder:text-gray-400 sm:text-sm sm:leading-6'
 							/>
 						) : null}
 					</>

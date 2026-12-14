@@ -24,7 +24,7 @@ export function Card(props: CardProps) {
 			{props.title || props.description ? (
 				<div>
 					{props.title ? <h2 className='text-lg font-semibold'>{props.title}</h2> : null}
-					{props.description ? <p className='text-sm text-disabled'>{props.description}</p> : null}
+					{props.description ? <p className='text-disabled text-sm'>{props.description}</p> : null}
 				</div>
 			) : null}
 			{props.children}

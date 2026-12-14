@@ -11,7 +11,7 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
-	"go.mongodb.org/mongo-driver/mongo"
+	"github.com/jackc/pgx/v5"
 )
 
 type ExportFormat string
@@ -181,12 +181,7 @@ func streamFormResponseRows(
 		return err
 	}
 
-	mongoDb, err := utils.GetMongoDB()
-	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
-	}
-
-	writeResponseRow := func(response repository.FormResponse) error {
+	writeResponseRow := func(response repository.FormResponseView) error {
 		row := map[string]interface{}{
 			"id":         response.ID,
 			"form_id":    response.FormID,
@@ -202,17 +197,17 @@ func streamFormResponseRows(
 	// a single-response export reuses the table pipeline: same permission,
 	// slot caps, column whitelist and CSV formula escaping
 	if reqBody.ResponseId != "" {
-		responseId, err := utils.StringToObjectID(reqBody.ResponseId)
+		responseId, err := repository.ResolveFormResponseID(ctx.Context(), queries, form.ID, form.WorkspaceID, reqBody.ResponseId)
 		if err != nil {
 			return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid response id"))
 		}
-		response, err := repository.GetFormResponseById(ctx.Context(), mongoDb, repository.FormResponseRefParams{
+		response, err := repository.GetFormResponseById(ctx.Context(), queries, repository.FormResponseRefParams{
 			ResponseID:  responseId,
 			FormID:      form.ID,
 			WorkspaceID: form.WorkspaceID,
 		})
 		if err != nil {
-			if errors.Is(err, mongo.ErrNoDocuments) {
+			if errors.Is(err, pgx.ErrNoRows) {
 				return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Unknown response"))
 			}
 			return fiber.NewError(fiber.StatusInternalServerError)
@@ -220,7 +215,7 @@ func streamFormResponseRows(
 		return writeResponseRow(response)
 	}
 
-	return repository.ForEachFormResponse(ctx.Context(), mongoDb, repository.GetAllFormResponsesParams{
+	return repository.ForEachFormResponse(ctx.Context(), queries, repository.GetAllFormResponsesParams{
 		FormID:      form.ID,
 		WorkspaceID: form.WorkspaceID,
 	}, writeResponseRow)
@@ -408,11 +403,11 @@ func refuseOversizedExcelExport(ctx *fiber.Ctx, reqBody exportTableReqBodyType, 
 	if err != nil || formUid == uuid.Nil {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "formId is required for this export"))
 	}
-	mongoDb, err := utils.GetMongoDB()
+	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
-	count, err := repository.GetFormResponsesCount(ctx.Context(), mongoDb, repository.GetFormResponsesCountParams{
+	count, err := repository.GetFormResponsesCount(ctx.Context(), repository.New(pgConn), repository.GetFormResponsesCountParams{
 		FormID:      formUid,
 		WorkspaceID: workspaceId,
 	})

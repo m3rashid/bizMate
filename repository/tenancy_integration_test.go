@@ -20,13 +20,12 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 	// registers the "pgx" database/sql driver goose runs on
 	_ "github.com/jackc/pgx/v5/stdlib"
 	"github.com/pressly/goose/v3"
-	"go.mongodb.org/mongo-driver/mongo"
-	"go.mongodb.org/mongo-driver/mongo/options"
 )
 
 const scratchDatabaseName = "bizmate_tenancy_test"
@@ -463,61 +462,54 @@ func TestTenantIsolation(t *testing.T) {
 	})
 
 	t.Run("form responses stay workspace-scoped", func(t *testing.T) {
-		mongoURI := os.Getenv("TEST_MONGO_URI")
-		if mongoURI == "" {
-			t.Skip("TEST_MONGO_URI not set; skipping the mongo-backed response cases")
-		}
-
-		mongoClient, err := mongo.Connect(ctx, options.Client().ApplyURI(mongoURI))
-		if err != nil {
-			t.Fatalf("connect mongo: %v", err)
-		}
-		defer mongoClient.Disconnect(ctx)
-		// responses land in the repo's collection inside a scratch database so
-		// the dev database is never touched
-		mongoDb := mongoClient.Database(scratchDatabaseName)
-		if err := CreateMongoCollectionIndices(ctx, mongoDb); err != nil {
-			t.Fatalf("create response indexes: %v", err)
-		}
-
 		formBID := mustUuidV7(t)
-		if _, err := CreateFormResponse(ctx, mongoDb, CreateFormResponseParams{
-			FormID: formID, WorkspaceID: workspaceA.ID, CreatedByID: userA,
+		if err := queries.CreateForm(ctx, CreateFormParams{
+			ID: formBID, WorkspaceID: workspaceB.ID, CreatedByID: userB,
+			Title: "B survey", Description: "response probe",
+			Active: &active, SendResponseEmail: &active,
+			AllowAnonymousResponses: &anonymous, AllowMultipleResponses: &multiple,
+			FormBody: FormBody{},
+		}); err != nil {
+			t.Fatalf("seed form B: %v", err)
+		}
+
+		if _, err := CreateFormResponse(ctx, queries, CreateFormResponseParams{
+			ID: mustUuidV7(t), FormID: formID, WorkspaceID: workspaceA.ID, CreatedByID: userA,
 			Response: map[string]interface{}{"answer": "from workspace A"},
 		}); err != nil {
 			t.Fatalf("seed response A: %v", err)
 		}
-		if _, err := CreateFormResponse(ctx, mongoDb, CreateFormResponseParams{
-			FormID: formBID, WorkspaceID: workspaceB.ID, CreatedByID: userB,
+		if _, err := CreateFormResponse(ctx, queries, CreateFormResponseParams{
+			ID: mustUuidV7(t), FormID: formBID, WorkspaceID: workspaceB.ID, CreatedByID: userB,
 			Response: map[string]interface{}{"answer": "from workspace B"},
 		}); err != nil {
 			t.Fatalf("seed response B: %v", err)
 		}
 
-		if count, err := GetFormResponsesCount(ctx, mongoDb, GetFormResponsesCountParams{FormID: formID, WorkspaceID: workspaceB.ID}); err != nil {
+		if count, err := GetFormResponsesCount(ctx, queries, GetFormResponsesCountParams{FormID: formID, WorkspaceID: workspaceB.ID}); err != nil {
 			t.Fatalf("count responses: %v", err)
 		} else if count != 0 {
 			t.Fatalf("workspace B must not count workspace A's responses, got %d", count)
 		}
-		if count, err := GetUserFormResponsesCount(ctx, mongoDb, GetAllFormResponsesParams{FormID: formID, WorkspaceID: workspaceA.ID}, userB); err != nil {
+		if count, err := GetUserFormResponsesCount(ctx, queries, GetAllFormResponsesParams{FormID: formID, WorkspaceID: workspaceA.ID}, userB); err != nil {
 			t.Fatalf("count user responses: %v", err)
 		} else if count != 0 {
 			t.Fatalf("user B must have no responses in workspace A, got %d", count)
 		}
-		if count, err := GetUserFormResponsesCount(ctx, mongoDb, GetAllFormResponsesParams{FormID: formID, WorkspaceID: workspaceA.ID}, userA); err != nil {
+		if count, err := GetUserFormResponsesCount(ctx, queries, GetAllFormResponsesParams{FormID: formID, WorkspaceID: workspaceA.ID}, userA); err != nil {
 			t.Fatalf("count own responses: %v", err)
 		} else if count != 1 {
 			t.Fatalf("user A should see exactly their one response, got %d", count)
 		}
 		iterated := 0
-		if err := ForEachFormResponse(ctx, mongoDb, GetAllFormResponsesParams{FormID: formID, WorkspaceID: workspaceA.ID}, func(FormResponse) error {
+		if err := ForEachFormResponse(ctx, queries, GetAllFormResponsesParams{FormID: formID, WorkspaceID: workspaceA.ID}, func(FormResponseView) error {
 			iterated++
 			return nil
 		}); err != nil || iterated != 1 {
-			t.Fatalf("cursor iteration should visit one active response, got %d, %v", iterated, err)
+			t.Fatalf("iteration should visit one active response, got %d, %v", iterated, err)
 		}
 
-		if responses, err := GetAllFormResponses(ctx, mongoDb, GetAllFormResponsesParams{FormID: formBID, WorkspaceID: workspaceA.ID}); err != nil {
+		if responses, err := GetAllFormResponses(ctx, queries, GetAllFormResponsesParams{FormID: formBID, WorkspaceID: workspaceA.ID}); err != nil {
 			t.Fatalf("fetch responses: %v", err)
 		} else if len(responses) != 0 {
 			t.Fatalf("workspace A must not read workspace B's responses, got %d", len(responses))
@@ -528,10 +520,11 @@ func TestTenantIsolation(t *testing.T) {
 			start := make(chan struct{})
 			results := make(chan error, 2)
 			for i := 0; i < 2; i++ {
+				id := mustUuidV7(t)
 				go func() {
 					<-start
-					_, err := CreateFormResponse(ctx, mongoDb, CreateFormResponseParams{
-						FormID: formID, WorkspaceID: workspaceA.ID, CreatedByID: userA,
+					_, err := CreateFormResponse(ctx, queries, CreateFormResponseParams{
+						ID: id, FormID: formID, WorkspaceID: workspaceA.ID, CreatedByID: userA,
 						SingleResponseUserID: &singleResponseUserID,
 						Response:             map[string]interface{}{"answer": "concurrent"},
 					})
@@ -546,7 +539,7 @@ func TestTenantIsolation(t *testing.T) {
 				switch {
 				case err == nil:
 					created++
-				case mongo.IsDuplicateKeyError(err):
+				case isUniqueViolationErr(err):
 					duplicates++
 				default:
 					t.Fatalf("unexpected insert error: %v", err)
@@ -569,19 +562,19 @@ func TestTenantIsolation(t *testing.T) {
 				t.Fatalf("a soft-deleted form must be invisible to submissions, got %v", err)
 			}
 
-			if err := DeleteFormResponsesByFormId(ctx, mongoDb, params); err != nil {
+			if err := DeleteFormResponsesByFormId(ctx, queries, params); err != nil {
 				t.Fatalf("purge responses: %v", err)
 			}
 
 			// a submission already in flight can insert after the purge; the
 			// handler re-checks the form and re-runs the purge as cleanup
-			if _, err := CreateFormResponse(ctx, mongoDb, CreateFormResponseParams{
-				FormID: formID, WorkspaceID: workspaceA.ID, CreatedByID: userA,
+			if _, err := CreateFormResponse(ctx, queries, CreateFormResponseParams{
+				ID: mustUuidV7(t), FormID: formID, WorkspaceID: workspaceA.ID, CreatedByID: userA,
 				Response: map[string]interface{}{"answer": "raced the delete"},
 			}); err != nil {
 				t.Fatalf("seed in-flight response: %v", err)
 			}
-			if err := DeleteFormResponsesByFormId(ctx, mongoDb, params); err != nil {
+			if err := DeleteFormResponsesByFormId(ctx, queries, params); err != nil {
 				t.Fatalf("cleanup purge responses: %v", err)
 			}
 
@@ -589,15 +582,21 @@ func TestTenantIsolation(t *testing.T) {
 			if err := queries.DeleteForm(ctx, DeleteFormParams{ID: formID, WorkspaceID: workspaceA.ID}); err != nil {
 				t.Fatalf("retry soft delete form: %v", err)
 			}
-			if err := DeleteFormResponsesByFormId(ctx, mongoDb, params); err != nil {
+			if err := DeleteFormResponsesByFormId(ctx, queries, params); err != nil {
 				t.Fatalf("retry purge responses: %v", err)
 			}
-			if count, err := GetFormResponsesCount(ctx, mongoDb, GetFormResponsesCountParams{FormID: formID, WorkspaceID: workspaceA.ID}); err != nil || count != 0 {
+			if count, err := GetFormResponsesCount(ctx, queries, GetFormResponsesCountParams{FormID: formID, WorkspaceID: workspaceA.ID}); err != nil || count != 0 {
 				t.Fatalf("target form responses should be gone, got %d, %v", count, err)
 			}
-			if count, err := GetFormResponsesCount(ctx, mongoDb, GetFormResponsesCountParams{FormID: formBID, WorkspaceID: workspaceB.ID}); err != nil || count != 1 {
+			if count, err := GetFormResponsesCount(ctx, queries, GetFormResponsesCountParams{FormID: formBID, WorkspaceID: workspaceB.ID}); err != nil || count != 1 {
 				t.Fatalf("other workspace responses must survive, got %d, %v", count, err)
 			}
 		})
 	})
+}
+
+// isUniqueViolationErr reports a Postgres unique-violation (23505).
+func isUniqueViolationErr(err error) bool {
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && pgErr.Code == "23505"
 }

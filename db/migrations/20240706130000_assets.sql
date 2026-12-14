@@ -13,7 +13,10 @@ CREATE TABLE IF NOT EXISTS assets (
   created_at timestamp with time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
   -- null once the asset is attached to a response or attachment;
   -- a pending or draft asset expires so abandoned uploads cannot grow storage forever
-  expires_at timestamp with time zone
+  expires_at timestamp with time zone,
+  -- S3 key of the generated thumbnail jpg; null until the thumbnail worker
+  -- has produced one, and forever for types we cannot render
+  thumbnail_key text
 );
 
 ALTER TABLE ONLY assets ADD CONSTRAINT fk_assets_workspace FOREIGN KEY (workspace_id) REFERENCES workspaces(id) ON UPDATE CASCADE ON DELETE CASCADE;

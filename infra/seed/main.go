@@ -8,6 +8,7 @@ import (
 	"context"
 	"database/sql"
 	"log"
+	"math/rand"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -15,6 +16,7 @@ import (
 
 	"bizMate/utils"
 
+	"github.com/brianvoe/gofakeit/v7"
 	_ "github.com/jackc/pgx/v5/stdlib"
 	"github.com/pressly/goose/v3"
 	"golang.org/x/crypto/bcrypt"
@@ -72,6 +74,9 @@ func main() {
 
 	if err := seedPostgres(ctx, pool, ds); err != nil {
 		log.Fatalf("seed postgres: %v", err)
+	}
+	if err := seedFormResponses(ctx, pool, ds, rand.New(rand.NewSource(ds.Seed+1)), gofakeit.New(uint64(ds.Seed+1))); err != nil {
+		log.Fatalf("seed form responses: %v", err)
 	}
 	if err := seedMongo(ctx, mongoDB, ds); err != nil {
 		log.Fatalf("seed mongo: %v", err)

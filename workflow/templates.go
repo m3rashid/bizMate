@@ -32,7 +32,7 @@ var Templates = []Template{
 			{Type: ActionCreateEvent, Config: map[string]interface{}{
 				"name":             "Interview: {{response.name}}",
 				"description":      "First interview for the application.",
-				"start_in_minutes": 1440,
+				"start_time":       "{{response.interview_time}}",
 				"duration_minutes": 45,
 			}},
 			{Type: ActionNotify, Config: map[string]interface{}{

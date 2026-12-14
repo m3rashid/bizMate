@@ -7,6 +7,11 @@ delete from workspace_invites where id = $1 and workspace_id = $2;
 -- name: GetInviteById :one
 select * from workspace_invites where id = $1;
 
+-- name: GetWorkspaceInvitesByWorkspaceId :many
+select id, workspace_id, email, status, created_by_id, created_at from workspace_invites
+where workspace_id = $1
+order by created_at desc;
+
 -- name: GetWorkspaceInviteByEmail :many
 select 
 	workspace_invites.id as invite_id,

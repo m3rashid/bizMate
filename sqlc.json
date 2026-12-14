@@ -46,8 +46,12 @@
               "go_type": { "type": "RolePermissions" }
             },
             {
-              "column": "form_responses.response",
+              "column": "form_responses.answers",
               "go_type": { "type": "map[string]interface{}" }
+            },
+            {
+              "column": "form_responses.notes",
+              "go_type": { "type": "FormResponseNoteList" }
             },
             {
               "column": "workflows.trigger_config",

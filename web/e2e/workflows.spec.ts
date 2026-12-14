@@ -1,9 +1,22 @@
+import { registerUser } from './accounts';
 import { expect, test, uniqueSuffix, waitForSettled } from './fixtures';
+import { createForm, deleteForm } from './formFactory';
+import { tokenFromMailbox } from './mailbox';
 import type { APIRequestContext, Page } from '@playwright/test';
 
 async function openWorkflows(page: Page, workspaceId: string) {
 	await page.goto(`/app/${workspaceId}/workflows`);
 	await expect(page.getByRole('heading', { name: 'Workflows', exact: true })).toBeVisible();
+}
+
+// the builder is a page now; the `main` locator keeps the old dialog-scoped reads working
+async function openNewWorkflow(page: Page, workspaceId: string) {
+	await openWorkflows(page, workspaceId);
+	await page.getByRole('button', { name: 'New workflow' }).first().click();
+	await page.waitForURL('**/workflows/new');
+	const builder = page.locator('main');
+	await waitForSettled(builder.getByRole('heading', { name: 'New workflow' }));
+	return builder;
 }
 
 function workflowBody(name: string) {
@@ -28,6 +41,52 @@ async function deleteWorkflow(api: APIRequestContext, workspaceId: string, id?: 
 	if (id) await api.post(`/api/${workspaceId}/workflows/delete/${id}`);
 }
 
+type WorkflowRun = {
+	id: string;
+	status: string;
+	trigger_type: string;
+	trigger_payload: Record<string, unknown> | null;
+	action_log: Array<{ index: number; type: string; output?: Record<string, unknown> | null }> | null;
+};
+
+// Conditions keep a workflow pinned to the one object its test created: the
+// workspace and its enabled workflows are shared by every parallel test.
+function conditionOn(field: string, value: string) {
+	return { match: 'all', groups: [{ match: 'all', conditions: [{ field, operator: 'equals', value }] }] };
+}
+
+async function listWorkflowRuns(api: APIRequestContext, workspaceId: string, workflowId: string) {
+	const response = await api.get(`/api/${workspaceId}/workflows/runs/all?workflow_id=${workflowId}&limit=10`);
+	expect(response.ok(), 'runs should be listable').toBeTruthy();
+	return (await response.json()).data.docs as WorkflowRun[];
+}
+
+// Polls a freshly created workflow's run history until its first run reaches a
+// terminal status. Every caller creates the workflow itself, so runs[0] is its own.
+async function waitForRun(api: APIRequestContext, workspaceId: string, workflowId: string, timeout = 30_000) {
+	let run: WorkflowRun | undefined;
+	await expect
+		.poll(
+			async () => {
+				run = (await listWorkflowRuns(api, workspaceId, workflowId))[0];
+				return run?.status;
+			},
+			{ timeout }
+		)
+		.toMatch(/^(success|failed|skipped|canceled)$/);
+	return run as WorkflowRun;
+}
+
+async function waitForSuccessfulRun(api: APIRequestContext, workspaceId: string, workflowId: string, timeout = 30_000) {
+	const run = await waitForRun(api, workspaceId, workflowId, timeout);
+	expect(run.status, `run did not succeed: ${JSON.stringify(run)}`).toBe('success');
+	return run;
+}
+
+function actionOutput(run: WorkflowRun, type: string) {
+	return (run.action_log ?? []).find((entry) => entry.type === type)?.output ?? {};
+}
+
 test.describe('workflows', () => {
 	test('@core default roles can open workflows: admin writes, viewer reads', async ({ pageAs, fixtures }) => {
 		const admin = await pageAs('admin');
@@ -48,10 +107,7 @@ test.describe('workflows', () => {
 		const api = await apiAs('owner');
 		let id: string | undefined;
 		try {
-			await openWorkflows(page, fixtures.workspace.id);
-			await page.getByRole('button', { name: 'New workflow' }).first().click();
-			const dialog = page.getByRole('dialog');
-			await waitForSettled(dialog.getByRole('heading', { name: 'New workflow' }));
+			const dialog = await openNewWorkflow(page, fixtures.workspace.id);
 
 			// a new workflow starts manual, and nothing can be saved while invalid
 			await expect(dialog.getByRole('button', { name: /Starts when/ })).toContainText('Manual run only');
@@ -120,21 +176,19 @@ test.describe('workflows', () => {
 		const templateName = await useTemplate.locator('../..').getByRole('heading').textContent();
 		await useTemplate.click();
 
-		const builder = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: 'New workflow' }) });
-		await expect(builder.getByRole('heading', { name: 'New workflow' })).toBeVisible();
+		await page.waitForURL('**/workflows/new?template=*');
+		const builder = page.locator('main');
+		await waitForSettled(builder.getByRole('heading', { name: 'New workflow' }));
 		await expect(builder.getByLabel(/^Name/)).toHaveValue(templateName ?? '');
 
-		// nothing was created yet, and a clean builder closes without a prompt
+		// nothing was created yet, and a clean builder leaves without a prompt
 		await builder.getByRole('button', { name: 'Cancel' }).click();
-		await expect(page.getByRole('dialog')).toHaveCount(0);
+		await page.waitForURL('**/workflows');
 	});
 
 	test('@core closing a dirty builder asks before discarding', async ({ pageAs, fixtures }) => {
 		const page = await pageAs('owner');
-		await openWorkflows(page, fixtures.workspace.id);
-		await page.getByRole('button', { name: 'New workflow' }).first().click();
-		const dialog = page.getByRole('dialog');
-		await waitForSettled(dialog.getByRole('heading', { name: 'New workflow' }));
+		const dialog = await openNewWorkflow(page, fixtures.workspace.id);
 
 		await dialog.getByLabel(/^Name/).fill('Draft that should survive');
 		await dialog.getByRole('button', { name: 'Cancel' }).click();
@@ -147,15 +201,36 @@ test.describe('workflows', () => {
 
 		await dialog.getByRole('button', { name: 'Cancel' }).click();
 		await page.getByRole('dialog').filter({ hasText: 'Discard this workflow?' }).getByRole('button', { name: 'Discard', exact: true }).click();
-		await expect(page.getByRole('dialog')).toHaveCount(0);
+		await page.waitForURL('**/workflows');
+	});
+
+	test('@core the edit page opens an existing workflow', async ({ pageAs, fixtures, apiAs }, testInfo) => {
+		const suffix = uniqueSuffix(testInfo);
+		const name = `E2E edit ${suffix}`;
+		const api = await apiAs('owner');
+		let id: string | undefined;
+		try {
+			id = await createWorkflow(api, fixtures.workspace.id, workflowBody(name));
+			const page = await pageAs('owner');
+			await openWorkflows(page, fixtures.workspace.id);
+			const card = page.getByText(name, { exact: true }).locator('../..');
+			await card.getByRole('button', { name: 'Edit workflow' }).click();
+
+			await page.waitForURL(`**/workflows/${id}`);
+			const builder = page.locator('main');
+			await expect(builder.getByRole('heading', { name: 'Edit workflow' })).toBeVisible();
+			await expect(builder.getByLabel(/^Name/)).toHaveValue(name);
+
+			await builder.getByRole('button', { name: 'Cancel' }).click();
+			await page.waitForURL('**/workflows');
+		} finally {
+			await deleteWorkflow(api, fixtures.workspace.id, id);
+		}
 	});
 
 	test('@core schedule trigger keeps its config across type switches and previews the next run', async ({ pageAs, fixtures }) => {
 		const page = await pageAs('owner');
-		await openWorkflows(page, fixtures.workspace.id);
-		await page.getByRole('button', { name: 'New workflow' }).first().click();
-		const dialog = page.getByRole('dialog');
-		await waitForSettled(dialog.getByRole('heading', { name: 'New workflow' }));
+		const dialog = await openNewWorkflow(page, fixtures.workspace.id);
 
 		const chooseTrigger = async (label: string) => {
 			await dialog.getByRole('button', { name: /Starts when/ }).click();
@@ -175,7 +250,7 @@ test.describe('workflows', () => {
 
 		await dialog.getByRole('button', { name: 'Cancel' }).click();
 		await page.getByRole('dialog').filter({ hasText: 'Discard this workflow?' }).getByRole('button', { name: 'Discard', exact: true }).click();
-		await expect(page.getByRole('dialog')).toHaveCount(0);
+		await page.waitForURL('**/workflows');
 	});
 
 	test('@core searches the workflow list', async ({ pageAs, fixtures, apiAs }, testInfo) => {
@@ -209,10 +284,7 @@ test.describe('workflows', () => {
 
 	test('@core explains an unmatched test run and blocks an empty condition', async ({ pageAs, fixtures }) => {
 		const page = await pageAs('owner');
-		await openWorkflows(page, fixtures.workspace.id);
-		await page.getByRole('button', { name: 'New workflow' }).first().click();
-		const dialog = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: 'New workflow' }) });
-		await waitForSettled(dialog.getByRole('heading', { name: 'New workflow' }));
+		const dialog = await openNewWorkflow(page, fixtures.workspace.id);
 		await dialog.getByLabel(/^Name/).fill('E2E condition test');
 
 		// an empty condition field is a builder error, not a server toast
@@ -244,10 +316,7 @@ test.describe('workflows', () => {
 
 	test('@core branch conditions suggest the trigger fields', async ({ pageAs, fixtures }) => {
 		const page = await pageAs('owner');
-		await openWorkflows(page, fixtures.workspace.id);
-		await page.getByRole('button', { name: 'New workflow' }).first().click();
-		const dialog = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: 'New workflow' }) });
-		await waitForSettled(dialog.getByRole('heading', { name: 'New workflow' }));
+		const dialog = await openNewWorkflow(page, fixtures.workspace.id);
 		await dialog.getByLabel(/^Name/).fill('E2E branch suggestions');
 		// the suggestions come from the trigger payload fields: use a form trigger
 		await dialog.locator('#trigger').click();
@@ -414,6 +483,182 @@ test.describe('workflows', () => {
 		);
 		await gallery.getByRole('button', { name: 'Try again' }).click();
 		await expect(gallery.getByText('No templates available yet.')).toBeVisible();
+	});
+
+	test('@core a task event starts its workflow', async ({ apiAs, fixtures }, testInfo) => {
+		const suffix = uniqueSuffix(testInfo);
+		const title = `E2E trigger task ${suffix}`;
+		const api = await apiAs('owner');
+		let workflowId: string | undefined;
+		try {
+			workflowId = await createWorkflow(api, fixtures.workspace.id, {
+				...workflowBody(`E2E task trigger ${suffix}`),
+				enabled: true,
+				trigger_type: 'task',
+				trigger_config: { event: 'created' },
+				conditions: conditionOn('title', title),
+			});
+			const created = await api.post(`/api/${fixtures.workspace.id}/tasks/create`, { data: { title } });
+			expect(created.ok(), 'task should be created').toBeTruthy();
+
+			const run = await waitForSuccessfulRun(api, fixtures.workspace.id, workflowId);
+			expect(run.trigger_type).toBe('task');
+			expect(run.trigger_payload?.title).toBe(title);
+			await api.post(`/api/${fixtures.workspace.id}/tasks/delete/${run.trigger_payload?.task_id}`);
+		} finally {
+			await deleteWorkflow(api, fixtures.workspace.id, workflowId);
+		}
+	});
+
+	test('@core a calendar event starts its workflow', async ({ apiAs, fixtures }, testInfo) => {
+		const suffix = uniqueSuffix(testInfo);
+		const name = `E2E trigger event ${suffix}`;
+		const api = await apiAs('owner');
+		let workflowId: string | undefined;
+		try {
+			workflowId = await createWorkflow(api, fixtures.workspace.id, {
+				...workflowBody(`E2E calendar trigger ${suffix}`),
+				enabled: true,
+				trigger_type: 'calendar_event',
+				trigger_config: { event: 'created' },
+				conditions: conditionOn('name', name),
+			});
+			const start = new Date(Date.now() + 60 * 60 * 1000);
+			const end = new Date(start.getTime() + 30 * 60 * 1000);
+			const created = await api.post(`/api/${fixtures.workspace.id}/calendar/create`, {
+				data: { name, description: '', start_time: start.toISOString(), end_time: end.toISOString() },
+			});
+			expect(created.ok(), 'event should be created').toBeTruthy();
+
+			const run = await waitForSuccessfulRun(api, fixtures.workspace.id, workflowId);
+			expect(run.trigger_type).toBe('calendar_event');
+			expect(run.trigger_payload?.name).toBe(name);
+			await api.post(`/api/${fixtures.workspace.id}/calendar/delete/${run.trigger_payload?.event_id}`);
+		} finally {
+			await deleteWorkflow(api, fixtures.workspace.id, workflowId);
+		}
+	});
+
+	test('@core a form response starts its workflow', async ({ apiAs, fixtures }, testInfo) => {
+		const suffix = uniqueSuffix(testInfo);
+		const api = await apiAs('owner');
+		let workflowId: string | undefined;
+		let formId: string | undefined;
+		try {
+			formId = await createForm(api, fixtures.workspace.id, { title: `E2E trigger form ${suffix}` });
+			workflowId = await createWorkflow(api, fixtures.workspace.id, {
+				...workflowBody(`E2E form trigger ${suffix}`),
+				enabled: true,
+				trigger_type: 'form_response',
+				trigger_config: { event: 'created', form_id: formId },
+			});
+			const submitted = await api.post(`/api/${fixtures.workspace.id}/forms/response/${formId}/submit`, {
+				data: { response: { fullName: `E2E ${suffix}` } },
+			});
+			expect(submitted.status(), 'response should be created').toBe(201);
+
+			const run = await waitForSuccessfulRun(api, fixtures.workspace.id, workflowId);
+			expect(run.trigger_type).toBe('form_response');
+			expect(run.trigger_payload?.form_id).toBe(formId);
+			expect((run.trigger_payload?.response as Record<string, unknown> | undefined)?.fullName).toBe(`E2E ${suffix}`);
+		} finally {
+			if (formId) await deleteForm(api, fixtures.workspace.id, formId);
+			await deleteWorkflow(api, fixtures.workspace.id, workflowId);
+		}
+	});
+
+	test('@core accepting an invite starts the invite and user-joined workflows', async ({ apiAs, baseURL, fixtures }, testInfo) => {
+		const suffix = uniqueSuffix(testInfo);
+		const email = `e2e-workflow-invite-${suffix}@bizmate.test`;
+		const owner = await apiAs('owner');
+		const workflowIds: string[] = [];
+		try {
+			const sent = await owner.post(`/api/auth/${fixtures.workspace.id}/invites/send`, { data: { email } });
+			expect(sent.ok(), 'invite should be sent').toBeTruthy();
+			const token = await tokenFromMailbox(email, /inviteToken=([^"&\s]+)/);
+
+			// one acceptance emits both events, so each trigger gets its own workflow
+			workflowIds.push(
+				await createWorkflow(owner, fixtures.workspace.id, {
+					...workflowBody(`E2E invite accepted ${suffix}`),
+					enabled: true,
+					trigger_type: 'invite_accepted',
+					conditions: conditionOn('email', email),
+				})
+			);
+			workflowIds.push(
+				await createWorkflow(owner, fixtures.workspace.id, {
+					...workflowBody(`E2E user joined ${suffix}`),
+					enabled: true,
+					trigger_type: 'user_joined',
+					conditions: conditionOn('email', email),
+				})
+			);
+
+			const invitee = await registerUser(baseURL, { name: `E2E Workflow Invitee ${suffix}`, email, password: fixtures.password });
+			const inviteeApi = await apiAs(invitee.state);
+			const pending = (await (await inviteeApi.get('/api/auth/invites/all')).json()).data as Array<{ id: string; email: string }>;
+			const invite = pending.find((candidate) => candidate.email === email);
+			expect(invite, 'the invite should be pending for the invitee').toBeTruthy();
+			const accepted = await inviteeApi.post('/api/auth/invites/respond', { data: { inviteId: invite?.id, accepted: true, token } });
+			expect(accepted.ok(), 'invite should be accepted').toBeTruthy();
+
+			const inviteRun = await waitForSuccessfulRun(owner, fixtures.workspace.id, workflowIds[0]);
+			expect(inviteRun.trigger_type).toBe('invite_accepted');
+			const joinedRun = await waitForSuccessfulRun(owner, fixtures.workspace.id, workflowIds[1]);
+			expect(joinedRun.trigger_type).toBe('user_joined');
+			expect(joinedRun.trigger_payload?.user_id).toBe(invitee.id);
+		} finally {
+			for (const id of workflowIds) await deleteWorkflow(owner, fixtures.workspace.id, id);
+		}
+	});
+
+	test('@core a schedule trigger fires on the worker tick', async ({ apiAs, fixtures }, testInfo) => {
+		const suffix = uniqueSuffix(testInfo);
+		const api = await apiAs('owner');
+		let workflowId: string | undefined;
+		try {
+			workflowId = await createWorkflow(api, fixtures.workspace.id, {
+				...workflowBody(`E2E schedule trigger ${suffix}`),
+				enabled: true,
+				trigger_type: 'schedule',
+				trigger_config: { mode: 'interval', interval_minutes: 5 },
+			});
+			// the scheduler ticks every 30 seconds; an interval workflow with no
+			// previous run is due on the first tick after it exists
+			const run = await waitForSuccessfulRun(api, fixtures.workspace.id, workflowId, 60_000);
+			expect(run.trigger_type).toBe('schedule');
+			expect(run.trigger_payload?.scheduled_at).toBeTruthy();
+		} finally {
+			await deleteWorkflow(api, fixtures.workspace.id, workflowId);
+		}
+	});
+
+	test('@core an action output is available to later steps', async ({ apiAs, fixtures }, testInfo) => {
+		const suffix = uniqueSuffix(testInfo);
+		const api = await apiAs('owner');
+		let workflowId: string | undefined;
+		let taskId: string | undefined;
+		try {
+			workflowId = await createWorkflow(api, fixtures.workspace.id, {
+				...workflowBody(`E2E step output ${suffix}`),
+				enabled: true,
+				actions: [
+					{ type: 'notify', config: { title: 'first step' } },
+					{ type: 'create_task', config: { title: `step-{{steps.1.notified}}-${suffix}` } },
+				],
+			});
+			const started = await api.post(`/api/${fixtures.workspace.id}/workflows/${workflowId}/run`);
+			expect(started.ok(), 'run should start').toBeTruthy();
+
+			const run = await waitForSuccessfulRun(api, fixtures.workspace.id, workflowId);
+			const task = actionOutput(run, 'create_task');
+			expect(task.title).toBe(`step-1-${suffix}`);
+			taskId = String(task.task_id ?? '');
+		} finally {
+			if (taskId) await api.post(`/api/${fixtures.workspace.id}/tasks/delete/${taskId}`);
+			await deleteWorkflow(api, fixtures.workspace.id, workflowId);
+		}
 	});
 });
 

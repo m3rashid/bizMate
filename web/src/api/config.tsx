@@ -15,13 +15,20 @@ axios.interceptors.response.use(undefined, async (err) => {
 			credentials: 'include',
 			headers: { 'Accept-Language': getCookieLanguage(document.cookie) ?? 'en' },
 		});
-		if (res.status === 401) window.location.replace('/auth/login');
+		if (res.status === 401) {
+			// keep the current page so the user lands back where they were
+			const next = window.location.pathname + window.location.search;
+			window.location.replace('/auth/login?next=' + encodeURIComponent(next));
+		}
 	}
 	return Promise.reject(err);
 });
 
 export function getApiErrorMessage(err: unknown, fallback = 'Something went wrong, please try again') {
 	if (axios.isAxiosError(err)) {
+		const status = err.response?.status;
+		if (status === 401) return 'Your session has expired, please log in again';
+		if (status === 403) return "You don't have permission to do this";
 		const message = (err.response?.data as { message?: string })?.message;
 		if (message) return message;
 	}

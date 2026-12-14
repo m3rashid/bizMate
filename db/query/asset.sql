@@ -13,6 +13,12 @@ insert into assets (
 -- name: GetAsset :one
 select * from assets where id = $1 and workspace_id = $2;
 
+-- name: GetAssetByObjectKey :one
+select * from assets where object_key = $1;
+
+-- name: SetAssetThumbnail :exec
+update assets set thumbnail_key = sqlc.arg(thumbnail_key) where id = sqlc.arg(id);
+
 -- name: AttachAsset :exec
 update assets set expires_at = null where id = $1 and workspace_id = $2;
 

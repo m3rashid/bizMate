@@ -34,7 +34,7 @@ export default async function FormResponses(props: NextjsPageProps<{ workspaceId
 				<FormResponsesTable
 					formId={params.formId}
 					workspaceId={params.workspaceId}
-					initialResponseId={isObjectId(searchParams.response) ? searchParams.response : undefined}
+					initialResponseId={isUuid(searchParams.response ?? '') || isObjectId(searchParams.response) ? searchParams.response : undefined}
 				/>
 			</PageContainer>
 		</HydrationBoundary>

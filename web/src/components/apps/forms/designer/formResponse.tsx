@@ -49,6 +49,7 @@ export function FormResponsesTable(props: FormResponseTableProps) {
 		props.formId,
 		page,
 		formRes,
+		workspaceMembers?.data ?? [],
 		t,
 		formatDateTime,
 		{ search: appliedSearch, from, to, status, assignee }

@@ -1,7 +1,9 @@
 package utils
 
 import (
+	"bytes"
 	"context"
+	"io"
 	"net/http"
 	"time"
 
@@ -105,6 +107,64 @@ func PresignGetObject(key, fileName, contentType string) (string, error) {
 		return "", err
 	}
 	return presigned.URL, nil
+}
+
+// PresignGetInlineObject signs a download meant to render in the browser (an
+// <img> tag), so unlike PresignGetObject it does not force an attachment
+// disposition.
+func PresignGetInlineObject(key, contentType string) (string, error) {
+	client, err := newS3Client(Env.AwsS3PublicEndpoint)
+	if err != nil {
+		return "", err
+	}
+	input := &s3.GetObjectInput{
+		Bucket: aws.String(Env.AwsBucketName),
+		Key:    aws.String(key),
+	}
+	if contentType != "" {
+		input.ResponseContentType = aws.String(contentType)
+	}
+	presigned, err := s3.NewPresignClient(client).PresignGetObject(context.Background(), input, s3.WithPresignExpires(5*time.Minute))
+	if err != nil {
+		return "", err
+	}
+	return presigned.URL, nil
+}
+
+// GetS3Object reads one object into memory. Uploaded assets are capped at
+// 4MB, so a thumbnail job never holds more than that.
+func GetS3Object(key string) ([]byte, string, error) {
+	client, err := GetS3Client()
+	if err != nil {
+		return nil, "", err
+	}
+	out, err := client.GetObject(context.Background(), &s3.GetObjectInput{
+		Bucket: aws.String(Env.AwsBucketName),
+		Key:    aws.String(key),
+	})
+	if err != nil {
+		return nil, "", err
+	}
+	defer out.Body.Close()
+	body, err := io.ReadAll(out.Body)
+	if err != nil {
+		return nil, "", err
+	}
+	return body, aws.ToString(out.ContentType), nil
+}
+
+func PutS3Object(key string, body []byte, contentType string) error {
+	client, err := GetS3Client()
+	if err != nil {
+		return err
+	}
+	_, err = client.PutObject(context.Background(), &s3.PutObjectInput{
+		Bucket:      aws.String(Env.AwsBucketName),
+		Key:         aws.String(key),
+		Body:        bytes.NewReader(body),
+		ContentType: aws.String(contentType),
+	})
+	return err
 }
 
 // HeadS3Object returns the stored size and content type of one object.

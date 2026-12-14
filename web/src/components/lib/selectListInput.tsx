@@ -73,18 +73,18 @@ function SingleOption(props: { option: string; onRemove: () => void; onEdit: () 
 			}}
 		>
 			{mouseOver ? (
-				<div className='absolute -right-0 -top-4 flex gap-1'>
+				<div className='absolute -top-4 -right-0 flex gap-1'>
 					<Tooltip label={t('Edit this option')}>
 						<PencilIcon
 							onClick={props.onEdit}
-							className='h-8 w-8 cursor-pointer rounded-full bg-disabledLight p-2 shadow-md hover:bg-primary hover:text-white'
+							className='bg-disabledLight hover:bg-primary h-8 w-8 cursor-pointer rounded-full p-2 shadow-md hover:text-white'
 						/>
 					</Tooltip>
 
 					<Tooltip label={t('Remove this option')} position='left'>
 						<XMarkIcon
 							onClick={props.onRemove}
-							className='h-8 w-8 cursor-pointer rounded-full bg-disabledLight p-2 shadow-md hover:bg-danger hover:text-white'
+							className='bg-disabledLight hover:bg-danger h-8 w-8 cursor-pointer rounded-full p-2 shadow-md hover:text-white'
 						/>
 					</Tooltip>
 				</div>

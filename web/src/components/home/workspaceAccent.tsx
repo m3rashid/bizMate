@@ -22,7 +22,7 @@ export function WorkspaceBadge(props: { workspaceId: string }) {
 
 	return (
 		<div className='flex min-w-0 items-center gap-1.5'>
-			<span aria-hidden className='h-2.5 w-2.5 shrink-0 rounded-full bg-workspace ring-1 ring-inset ring-black/10' />
+			<span aria-hidden className='bg-workspace h-2.5 w-2.5 shrink-0 rounded-full ring-1 ring-black/10 ring-inset' />
 			<span className='truncate text-sm font-semibold'>{workspace.name}</span>
 		</div>
 	);

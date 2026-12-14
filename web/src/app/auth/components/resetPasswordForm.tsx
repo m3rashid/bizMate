@@ -12,11 +12,24 @@ import { FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 
+// the API verifies the signature on submit; expiry is readable here, so an
+// expired link is rejected before the user types a new password
+function resetTokenExpired(token?: string) {
+	if (!token) return true;
+	try {
+		const encoded = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+		const claims = JSON.parse(atob(encoded.padEnd(Math.ceil(encoded.length / 4) * 4, '=')));
+		return typeof claims.exp === 'number' && claims.exp * 1000 < Date.now();
+	} catch {
+		return true;
+	}
+}
+
 export function ResetPasswordForm(props: { token?: string }) {
 	const { t } = useTranslation();
 	const router = useRouter();
 	const [loading, setLoading] = useState(false);
-	const [invalidToken, setInvalidToken] = useState(!props.token);
+	const [invalidToken, setInvalidToken] = useState(resetTokenExpired(props.token));
 	const [confirmError, setConfirmError] = useState('');
 
 	async function onSubmit(e: FormEvent<HTMLFormElement>) {
@@ -38,7 +51,11 @@ export function ResetPasswordForm(props: { token?: string }) {
 				body: JSON.stringify({ token: props.token, password: formData.password }),
 				headers: { 'Content-Type': 'application/json', 'Accept-Language': getCookieLanguage(document.cookie) ?? 'en' },
 			});
-			const data = await res.json();
+			const data = await res.json().catch(() => null);
+			if (res.status === 429) {
+				toast.error(t('Too many requests, please try again later'));
+				return;
+			}
 
 			if (data && data.success) {
 				toast.success(t('Password reset successfully'));
@@ -60,15 +77,15 @@ export function ResetPasswordForm(props: { token?: string }) {
 	}
 
 	return (
-		<div className='flex h-full items-center justify-center bg-pageBg'>
-			<div className='relative flex w-full max-w-96 flex-col gap-4 rounded-lg bg-white px-6 pb-12 pt-[90px] shadow-xs ring-1 ring-gray-100'>
+		<div className='bg-pageBg flex h-full items-center justify-center'>
+			<div className='relative flex w-full max-w-96 flex-col gap-4 rounded-lg bg-white px-6 pt-[90px] pb-12 shadow-xs ring-1 ring-gray-100'>
 				<BrandLogo className='absolute -top-6 left-6' viewTransitionName='brandLogoImage' />
-				<h1 className='absolute left-[132px] top-6 text-xl font-semibold'>{t('Reset password')}</h1>
+				<h1 className='absolute top-6 left-[132px] text-xl font-semibold'>{t('Reset password')}</h1>
 
 				{invalidToken ? (
 					<div className='flex flex-col gap-3'>
 						<p className='text-sm text-gray-700'>{t('This password reset link is invalid or has expired.')}</p>
-						<Link href='/auth/forgot-password' className='cursor-pointer text-center text-sm text-primary hover:text-danger'>
+						<Link href='/auth/forgot-password' className='text-primary hover:text-danger cursor-pointer text-center text-sm'>
 							{t('Request a new reset link')}
 						</Link>
 					</div>
@@ -98,7 +115,7 @@ export function ResetPasswordForm(props: { token?: string }) {
 					</form>
 				)}
 
-				<Link href='/auth/login' className='mb-1 cursor-pointer text-center text-sm text-primary hover:text-danger'>
+				<Link href='/auth/login' className='text-primary hover:text-danger mb-1 cursor-pointer text-center text-sm'>
 					{t('Back to login')}
 				</Link>
 			</div>

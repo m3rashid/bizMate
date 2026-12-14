@@ -20,6 +20,8 @@ services:
       AWS_ENDPOINT_URL_SES: http://localstack:4566
       AWS_ENDPOINT_URL_SQS: http://localstack:4566
       AWS_ENDPOINT_URL_S3: http://localstack:4566
+      # shared short-lived state (rate limits, throttles)
+      REDIS_URL: redis://redis:6379
       # the browser runs on the host, so presigned URLs must use the published port
       AWS_S3_PUBLIC_ENDPOINT: http://localhost:4566
       AWS_BUCKET_NAME: bizmate
@@ -38,6 +40,8 @@ services:
         condition: service_healthy
       localstack:
         condition: service_started
+      redis:
+        condition: service_healthy
 
   # Executes workflow runs pulled from SQS. No ports: it only talks to Postgres
   # and the queues. Same image as the API, different entrypoint.
@@ -58,6 +62,31 @@ services:
     volumes:
       - .:/app
     command: go run ./cmd/workflow-worker
+    depends_on:
+      postgresdb:
+        condition: service_healthy
+      localstack:
+        condition: service_started
+
+  # Renders thumbnails from S3 object-created events. Same image as the API,
+  # different entrypoint; ffmpeg and poppler come from dev.Dockerfile.
+  thumbnail-worker:
+    build:
+      context: .
+      dockerfile: dev.Dockerfile
+    restart: always
+    env_file:
+      - .env.local
+    environment:
+      POSTGRES_URI: postgres://genos:genos@postgresdb:5432/bizmatedb
+      AWS_ENDPOINT_URL_SQS: http://localstack:4566
+      AWS_ENDPOINT_URL_S3: http://localstack:4566
+      AWS_BUCKET_NAME: bizmate
+      THUMBNAIL_QUEUE_ENABLED: "true"
+      THUMBNAIL_JOBS_QUEUE_URL: http://localstack:4566/000000000000/thumbnail-jobs
+    volumes:
+      - .:/app
+    command: go run ./cmd/thumbnail-worker
     depends_on:
       postgresdb:
         condition: service_healthy
@@ -94,6 +123,19 @@ services:
       - mongodata:/data/db
     healthcheck:
       test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Shared short-lived state so multiple API instances agree on rate limits
+  # and throttles. Optional for single-instance dev.
+  redis:
+    image: redis:7-alpine
+    restart: always
+    ports:
+      - 6379:6379
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
       interval: 5s
       timeout: 3s
       retries: 10

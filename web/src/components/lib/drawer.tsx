@@ -48,9 +48,9 @@ export function Drawer(props: DrawerProps) {
 									props.className
 								)}
 							>
-								<div className='flex w-full items-center justify-between gap-4 border-b border-borderColor p-3'>
+								<div className='border-borderColor flex w-full items-center justify-between gap-4 border-b p-3'>
 									{props.title ? (
-										<DialogTitle as='h3' className='text-base font-semibold leading-6 text-gray-900'>
+										<DialogTitle as='h3' className='text-base leading-6 font-semibold text-gray-900'>
 											{props.title}
 										</DialogTitle>
 									) : null}

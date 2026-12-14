@@ -55,16 +55,16 @@ export function SmallCalendar() {
 				<div className='flex items-center justify-between gap-4'>
 					<button
 						onClick={previousMonth}
-						aria-label={t('Previous')}
-						className='h-6 cursor-pointer rounded-md p-1 outline-hidden focus:ring-2 focus:ring-primary'
+						aria-label={t('Previous month')}
+						className='focus:ring-primary h-6 cursor-pointer rounded-md p-1 outline-hidden focus:ring-2'
 					>
 						<ChevronLeftIcon aria-hidden='true' className='h-4 w-4 text-gray-600' />
 					</button>
 
 					<button
 						onClick={nextMonth}
-						aria-label={t('Next')}
-						className='h-6 cursor-pointer rounded-md p-1 outline-hidden focus:ring-2 focus:ring-primary'
+						aria-label={t('Next month')}
+						className='focus:ring-primary h-6 cursor-pointer rounded-md p-1 outline-hidden focus:ring-2'
 					>
 						<ChevronRightIcon aria-hidden='true' className='h-4 w-4 text-gray-600' />
 					</button>

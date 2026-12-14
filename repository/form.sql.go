@@ -152,10 +152,18 @@ func (q *Queries) GetFormById(ctx context.Context, arg GetFormByIdParams) (Form,
 
 const getFormsCount = `-- name: GetFormsCount :one
 select count(id) from forms where workspace_id = $1 and deleted = false
+	and ($2::text is null or title ilike '%' || $2 || '%')
+	and ($3::boolean is null or active = $3)
 `
 
-func (q *Queries) GetFormsCount(ctx context.Context, workspaceID uuid.UUID) (int64, error) {
-	row := q.db.QueryRow(ctx, getFormsCount, workspaceID)
+type GetFormsCountParams struct {
+	WorkspaceID uuid.UUID `json:"workspace_id"`
+	Search      *string   `json:"search"`
+	Active      *bool     `json:"active"`
+}
+
+func (q *Queries) GetFormsCount(ctx context.Context, arg GetFormsCountParams) (int64, error) {
+	row := q.db.QueryRow(ctx, getFormsCount, arg.WorkspaceID, arg.Search, arg.Active)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -183,13 +191,18 @@ select
 	closes_at,
 	one_response_per_email,
 	allow_response_update
-from forms where workspace_id = $1 and deleted = false order by id desc limit $2 offset $3
+from forms where workspace_id = $1 and deleted = false
+	and ($4::text is null or title ilike '%' || $4 || '%')
+	and ($5::boolean is null or active = $5)
+order by id desc limit $2 offset $3
 `
 
 type PaginateFormsParams struct {
 	WorkspaceID uuid.UUID `json:"workspace_id"`
 	Limit       int32     `json:"limit"`
 	Offset      int32     `json:"offset"`
+	Search      *string   `json:"search"`
+	Active      *bool     `json:"active"`
 }
 
 type PaginateFormsRow struct {
@@ -216,7 +229,13 @@ type PaginateFormsRow struct {
 }
 
 func (q *Queries) PaginateForms(ctx context.Context, arg PaginateFormsParams) ([]PaginateFormsRow, error) {
-	rows, err := q.db.Query(ctx, paginateForms, arg.WorkspaceID, arg.Limit, arg.Offset)
+	rows, err := q.db.Query(ctx, paginateForms,
+		arg.WorkspaceID,
+		arg.Limit,
+		arg.Offset,
+		arg.Search,
+		arg.Active,
+	)
 	if err != nil {
 		return nil, err
 	}

@@ -12,7 +12,7 @@ import { useTranslation } from 'react-i18next';
 
 type VerificationState = 'verifying' | 'verified' | 'invalid';
 
-export function VerifyEmailForm(props: { token?: string }) {
+export function VerifyEmailForm(props: { token?: string; defaultEmail?: string }) {
 	const { t } = useTranslation();
 	const [state, setState] = useState<VerificationState>(props.token ? 'verifying' : 'invalid');
 	const [loading, setLoading] = useState(false);
@@ -64,10 +64,10 @@ export function VerifyEmailForm(props: { token?: string }) {
 	}
 
 	return (
-		<div className='flex h-full items-center justify-center bg-pageBg'>
-			<div className='relative flex w-full max-w-96 flex-col gap-4 rounded-lg bg-white px-6 pb-12 pt-[90px] shadow-xs ring-1 ring-gray-100'>
+		<div className='bg-pageBg flex h-full items-center justify-center'>
+			<div className='relative flex w-full max-w-96 flex-col gap-4 rounded-lg bg-white px-6 pt-[90px] pb-12 shadow-xs ring-1 ring-gray-100'>
 				<BrandLogo className='absolute -top-6 left-6' viewTransitionName='brandLogoImage' />
-				<h1 className='absolute left-[132px] top-6 text-xl font-semibold'>{t('Verify your email')}</h1>
+				<h1 className='absolute top-6 left-[132px] text-xl font-semibold'>{t('Verify your email')}</h1>
 
 				{state === 'verifying' ? (
 					<div className='flex items-center gap-2 text-sm text-gray-700'>
@@ -85,14 +85,21 @@ export function VerifyEmailForm(props: { token?: string }) {
 							<p className='text-sm text-gray-700'>{t('If an account with that email exists, a verification link has been sent.')}</p>
 						) : (
 							<form className='flex w-full flex-col gap-4' onSubmit={onResend}>
-								<Input name='email' type='email' label={t('Email')} placeholder={t('rashid@bizmate.com')} required />
+								<Input
+									name='email'
+									type='email'
+									label={t('Email')}
+									placeholder={t('rashid@bizmate.com')}
+									defaultValue={props.defaultEmail}
+									required
+								/>
 								<Button type='submit' className='mt-2' {...(loading ? { RightIcon: <PingLoader /> } : {})} label={t('Resend verification email')} />
 							</form>
 						)}
 					</div>
 				) : null}
 
-				<Link href='/auth/login' className='mb-1 cursor-pointer text-center text-sm text-primary hover:text-danger'>
+				<Link href='/auth/login' className='text-primary hover:text-danger mb-1 cursor-pointer text-center text-sm'>
 					{t('Back to login')}
 				</Link>
 			</div>

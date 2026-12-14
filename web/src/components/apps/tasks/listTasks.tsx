@@ -33,6 +33,8 @@ import { ModalFooter } from '@/components/lib/modalFooter';
 import { Pagination } from '@/components/lib/pagination';
 import { SingleSelectInput } from '@/components/lib/singleSelectInput';
 import { PillButton, PillGroup } from '@/components/lib/tabs';
+import { usePermission } from '@/hooks/permission';
+import { PERMISSION_CREATE, PERMISSION_EXPORT, PERMISSION_UPDATE } from '@/utils/constants';
 import { Task, TaskDetail } from '@/utils/types';
 import TableCellsIcon from '@heroicons/react/24/outline/TableCellsIcon';
 import { FormEvent, useEffect, useState } from 'react';
@@ -56,15 +58,15 @@ function LabelsModal(props: { open: boolean; setOpen: (open: boolean) => void; w
 		<Modal open={props.open} setOpen={props.setOpen} title={t('Labels')}>
 			<div className='p-4'>
 				<div className='flex flex-col gap-1'>
-					{(data?.data || []).length === 0 ? <span className='text-sm text-disabled'>{t('No labels yet')}</span> : null}
+					{(data?.data || []).length === 0 ? <span className='text-disabled text-sm'>{t('No labels yet')}</span> : null}
 					{(data?.data || []).map((label) => (
-						<div key={label.id} className='flex items-center justify-between rounded-md bg-pageBg px-2 py-1 text-sm'>
+						<div key={label.id} className='bg-pageBg flex items-center justify-between rounded-md px-2 py-1 text-sm'>
 							<span>{label.name}</span>
 							<AlertDialog title={t('Are you sure?')} description={t('This action cannot be undone.')} confirmAction={() => deleteLabel(label.id)}>
 								<button
 									type='button'
 									aria-label={`${t('Delete')} ${label.name}`}
-									className='rounded-md px-2 text-disabled hover:bg-dangerLight hover:text-danger'
+									className='text-disabled hover:bg-dangerLight hover:text-danger rounded-md px-2'
 								>
 									&times;
 								</button>
@@ -87,6 +89,10 @@ function LabelsModal(props: { open: boolean; setOpen: (open: boolean) => void; w
 export function ListTasks(props: { workspaceId: string }) {
 	const { t } = useTranslation();
 	const statusOptions = useTaskStatusOptions();
+	const { hasPermission } = usePermission();
+	const canCreate = hasPermission('task', PERMISSION_CREATE);
+	const canUpdate = hasPermission('task', PERMISSION_UPDATE);
+	const canExport = hasPermission('task', PERMISSION_EXPORT);
 
 	const [formOpen, setFormOpen] = useState(false);
 	const [formTask, setFormTask] = useState<TaskDetail | Task | null>(null);
@@ -229,7 +235,7 @@ export function ListTasks(props: { workspaceId: string }) {
 							onChange={async (e) => setImportCsv(await (e.target.files?.[0]?.text() ?? Promise.resolve('')))}
 						/>
 					</label>
-					{importCsv ? <pre className='max-h-40 overflow-auto rounded bg-pageBg p-2 text-xs text-disabled'>{importCsv.slice(0, 800)}</pre> : null}
+					{importCsv ? <pre className='bg-pageBg text-disabled max-h-40 overflow-auto rounded p-2 text-xs'>{importCsv.slice(0, 800)}</pre> : null}
 					<ModalFooter>
 						<Button type='submit' size='small' disabled={!importCsv.trim() || importing}>
 							{t('Import')}
@@ -257,25 +263,35 @@ export function ListTasks(props: { workspaceId: string }) {
 					isFetching={isFetching}
 					refetch={refetch}
 					otherActions={
-						<div className='flex flex-wrap items-center gap-2'>
-							<Button
-								size='small'
-								variant='sucess'
-								LeftIcon={<TableCellsIcon className='h-5 w-5' />}
-								onClick={() => exportTasksCsv(props.workspaceId)}
-							>
-								{t('Export')}
-							</Button>
-							<Button size='small' variant='simple' onClick={() => setImportOpen(true)}>
-								{t('Import')}
-							</Button>
-							<Button size='small' variant='simple' onClick={() => setLabelsOpen(true)}>
-								{t('Labels')}
-							</Button>
-							<Button size='small' onClick={() => openCreate()}>
-								{t('New task')}
-							</Button>
-						</div>
+						canExport || canCreate || canUpdate ? (
+							<div className='flex flex-wrap items-center gap-2'>
+								{canExport ? (
+									<Button
+										size='small'
+										variant='sucess'
+										LeftIcon={<TableCellsIcon className='h-5 w-5' />}
+										onClick={() => exportTasksCsv(props.workspaceId)}
+									>
+										{t('Export')}
+									</Button>
+								) : null}
+								{canCreate ? (
+									<>
+										<Button size='small' variant='simple' onClick={() => setImportOpen(true)}>
+											{t('Import')}
+										</Button>
+										<Button size='small' onClick={() => openCreate()}>
+											{t('New task')}
+										</Button>
+									</>
+								) : null}
+								{canUpdate ? (
+									<Button size='small' variant='simple' onClick={() => setLabelsOpen(true)}>
+										{t('Labels')}
+									</Button>
+								) : null}
+							</div>
+						) : undefined
 					}
 				/>
 
@@ -345,7 +361,7 @@ export function ListTasks(props: { workspaceId: string }) {
 
 				<div className='flex flex-wrap items-center gap-2'>
 					{(savedViews?.data || []).map((view) => (
-						<div key={view.id} className='flex items-center gap-1 rounded-full bg-pageBg px-3 py-1 text-sm'>
+						<div key={view.id} className='bg-pageBg flex items-center gap-1 rounded-full px-3 py-1 text-sm'>
 							<button type='button' className='hover:underline' onClick={() => applySavedView(view)}>
 								{view.name}
 							</button>
@@ -362,7 +378,7 @@ export function ListTasks(props: { workspaceId: string }) {
 				</div>
 
 				{selected.length > 0 ? (
-					<div className='flex flex-wrap items-center gap-2 rounded-lg bg-primaryLight p-2'>
+					<div className='bg-primaryLight flex flex-wrap items-center gap-2 rounded-lg p-2'>
 						<span className='text-sm font-semibold'>{`${selected.length} ${t('selected')}`}</span>
 						<div className='w-44'>
 							<SingleSelectInput name='bulk_status' value={bulkStatus} options={statusOptions} onChange={setBulkStatus} />
@@ -411,9 +427,11 @@ export function ListTasks(props: { workspaceId: string }) {
 						title={`${t('No')} ${t('tasks')} ${t('found')}`}
 						description={t('Get started by creating one')}
 						action={
-							<Button size='small' onClick={() => openCreate()}>
-								{t('New task')}
-							</Button>
+							canCreate ? (
+								<Button size='small' onClick={() => openCreate()}>
+									{t('New task')}
+								</Button>
+							) : undefined
 						}
 					/>
 				) : (

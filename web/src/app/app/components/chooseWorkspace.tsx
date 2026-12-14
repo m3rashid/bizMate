@@ -41,7 +41,7 @@ export function WorkspaceCard(workspace: Workspace) {
 		<button
 			type='button'
 			onClick={handleSelectWorkspace}
-			className='relative flex h-40 w-40 cursor-pointer select-none items-center justify-center overflow-hidden rounded-lg bg-white p-2.5 text-left shadow-xs ring-1 ring-gray-100 hover:ring-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary'
+			className='hover:ring-primary focus-visible:outline-primary relative flex h-40 w-40 cursor-pointer items-center justify-center overflow-hidden rounded-lg bg-white p-2.5 text-left shadow-xs ring-1 ring-gray-100 select-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2'
 		>
 			<WorkspaceCardBg color={workspace.color} />
 			<h3 className='z-50 text-center font-semibold'>{workspace.name}</h3>
@@ -67,10 +67,10 @@ export function CreateWorkspace() {
 			<button
 				type='button'
 				onClick={() => setOpen(true)}
-				className='group flex h-40 w-40 cursor-pointer select-none items-center justify-center rounded-lg bg-white p-2.5 shadow-xs ring-1 ring-gray-100 hover:ring-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary'
+				className='group hover:ring-primary focus-visible:outline-primary flex h-40 w-40 cursor-pointer items-center justify-center rounded-lg bg-white p-2.5 shadow-xs ring-1 ring-gray-100 select-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2'
 			>
-				<span className='flex flex-col items-center justify-center rounded-lg bg-skeletonLight p-4 group-hover:bg-skeletonDark'>
-					<PlusIcon aria-hidden='true' className='h-12 w-12 text-disabled group-hover:text-black' />
+				<span className='bg-skeletonLight group-hover:bg-skeletonDark flex flex-col items-center justify-center rounded-lg p-4'>
+					<PlusIcon aria-hidden='true' className='text-disabled h-12 w-12 group-hover:text-black' />
 					{t('New workspace')}
 				</span>
 			</button>
@@ -83,7 +83,7 @@ export function CreateWorkspace() {
 						<TextAreaInput name='description' label={t('Description')} />
 					</div>
 
-					<ModalFooter className='border-t border-borderColor p-2'>
+					<ModalFooter className='border-borderColor border-t p-2'>
 						<Button size='small' variant='simple' type='button' onClick={() => setOpen(false)}>
 							{t('Cancel')}
 						</Button>

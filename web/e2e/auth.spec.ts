@@ -512,8 +512,7 @@ test.describe('device list expiry', () => {
 		try {
 			expect((await other.post('/api/auth/login', { data: { email: user.email, password: user.password } })).ok()).toBeTruthy();
 
-			const sessions = async () =>
-				(await (await current.get('/api/auth/account/sessions')).json()).data as Array<{ id: string; userAgent: string }>;
+			const sessions = async () => (await (await current.get('/api/auth/account/sessions')).json()).data as Array<{ id: string; userAgent: string }>;
 			const stale = (await sessions()).find((session) => session.userAgent === 'e2e-stale-device');
 			expect(stale).toBeTruthy();
 

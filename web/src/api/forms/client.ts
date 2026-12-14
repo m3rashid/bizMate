@@ -84,7 +84,7 @@ export function useSubmitFormResponseMutation(workspaceId: string, formId: strin
 export type FormAnalyticsSummary = {
 	views: number;
 	responses: number;
-	completion_rate: number;
+	completion_rate: number | null;
 	responses_over_time: { date: string; count: number }[];
 	sources: Record<string, number>;
 	devices: Record<string, number>;
@@ -96,7 +96,7 @@ export function useGetFormAnalyticsByFormId(workspaceId: string, formId: string)
 		queryKey: [queryKeys.formAnalytics, workspaceId, formId],
 		queryFn: () =>
 			apiClient<ApiResponse<{ title: string; description: string; analysis: Analysis[]; summary: FormAnalyticsSummary }>>(
-				`/${workspaceId}/forms/analysis/${formId}`
+				`/${workspaceId}/forms/analysis/${formId}?timezone=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)}`
 			),
 	});
 }
@@ -140,6 +140,7 @@ export function useUpdateFormMutation(workspaceId: string, props: { onSuccess: (
 			if (data && data.success) {
 				toast.success(data.message || t('Form updated successfully'));
 				getQueryClient().invalidateQueries({ queryKey: [queryKeys.forms] });
+				getQueryClient().invalidateQueries({ queryKey: [queryKeys.singleForm] });
 				props.onSuccess();
 			} else toast.error(data.message || t('An Error occured in updating form'));
 		},

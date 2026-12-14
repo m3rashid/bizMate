@@ -578,7 +578,11 @@ func sendTwoFactorStatusEmail(user repository.User, enabled bool) {
 	if utils.Env.MailerEmail == "" {
 		return
 	}
-	if err := mailer.EmailTwoFactorStatusToUser(user.Locale, user.Email, user.Name, enabled).Send(); err != nil {
+	pgConn, err := utils.GetPostgresDB()
+	if err != nil {
+		return
+	}
+	if err := mailer.Enqueue(context.Background(), repository.New(pgConn), mailer.EmailTwoFactorStatusToUser(user.Locale, user.Email, user.Name, enabled)); err != nil {
 		utils.LogError(two_factor_login, user.Email, uuid.Nil, repository.UserObjectType, repository.LogData{"error": err.Error()})
 	}
 }

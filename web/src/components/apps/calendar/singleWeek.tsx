@@ -176,9 +176,9 @@ export function SingleWeekCalendar() {
 
 			<div className='relative' onMouseUp={handleMouseUp} onMouseLeave={() => setDragSelection(null)}>
 				{/* hour labels live in the left gutter, outside the event layer */}
-				<div className='pointer-events-none absolute -left-14 top-0 w-14'>
+				<div className='pointer-events-none absolute top-0 -left-14 w-14'>
 					{[...Array(24)].map((_, hour) => (
-						<div key={hour} style={{ height: hourHeight }} className='pr-1 text-right text-xs text-disabled'>
+						<div key={hour} style={{ height: hourHeight }} className='text-disabled pr-1 text-right text-xs'>
 							{`${hour}:00`}
 						</div>
 					))}
@@ -203,7 +203,7 @@ export function SingleWeekCalendar() {
 
 				{dragSelection && selectionEnd > selectionStart ? (
 					<div
-						className='pointer-events-none absolute rounded bg-primary/20 ring-1 ring-primary'
+						className='bg-primary/20 ring-primary pointer-events-none absolute rounded ring-1'
 						style={{
 							top: `${selectionStart * hourHeight}px`,
 							height: `${(selectionEnd - selectionStart + 1) * hourHeight}px`,

@@ -158,6 +158,40 @@ func downloadTaskAttachment(ctx *fiber.Ctx) error {
 	return ctx.Redirect(url, fiber.StatusFound)
 }
 
+// downloadTaskAttachmentThumbnail serves the preview jpg: it redirects to a
+// short-lived signed S3 URL, exactly like the full download.
+func downloadTaskAttachmentThumbnail(ctx *fiber.Ctx) error {
+	_, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+	if workspaceId == uuid.Nil {
+		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "User or Workspace not present"))
+	}
+
+	taskId, attachmentId, err := taskAndAttachmentIds(ctx)
+	if err != nil {
+		return err
+	}
+
+	pgConn, err := utils.GetPostgresDB()
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	queries := repository.New(pgConn)
+	attachment, err := queries.GetTaskAttachment(ctx.Context(), repository.GetTaskAttachmentParams{ID: attachmentId, WorkspaceID: workspaceId})
+	if err != nil || attachment.TaskID != taskId {
+		return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Unknown file"))
+	}
+
+	asset, err := queries.GetAsset(ctx.Context(), repository.GetAssetParams{ID: attachment.AssetID, WorkspaceID: workspaceId})
+	if err != nil || asset.ThumbnailKey == nil || *asset.ThumbnailKey == "" {
+		return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Unknown file"))
+	}
+	url, err := utils.PresignGetInlineObject(*asset.ThumbnailKey, "image/jpeg")
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	return ctx.Redirect(url, fiber.StatusFound)
+}
+
 func deleteTaskAttachmentHandler(ctx *fiber.Ctx) error {
 	_, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 	if workspaceId == uuid.Nil {

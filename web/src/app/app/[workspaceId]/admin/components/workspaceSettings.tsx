@@ -58,13 +58,36 @@ export function WorkspaceSettingsTab(props: { workspaceId: string; currentUserId
 
 	return (
 		<div className='flex max-w-2xl flex-col gap-6 p-2 sm:p-4'>
-			<Card title={t('Workspace settings')} description={t('Rename, recolor or describe this workspace')}>
-				<form className='flex flex-col gap-4' onSubmit={handleUpdate}>
-					<Input name='name' label={t('Name')} defaultValue={workspace.name} required minLength={3} maxLength={50} />
-					<ColorInput name='color' label={t('Color')} defaultValue={workspace.color || '#f48a8a'} required />
-					<TextAreaInput name='description' label={t('Description')} defaultValue={workspace.description} maxLength={500} />
-					<Button size='small' type='submit' className='self-start' disabled={!canUpdate} label={t('Save changes')} />
-				</form>
+			<Card
+				title={t('Workspace settings')}
+				description={canUpdate ? t('Rename, recolor or describe this workspace') : t('You do not have permission to update this workspace')}
+			>
+				{canUpdate ? (
+					<form className='flex flex-col gap-4' onSubmit={handleUpdate}>
+						<Input name='name' label={t('Name')} defaultValue={workspace.name} required minLength={3} maxLength={50} />
+						<ColorInput name='color' label={t('Color')} defaultValue={workspace.color || '#f48a8a'} required />
+						<TextAreaInput name='description' label={t('Description')} defaultValue={workspace.description} maxLength={500} />
+						<Button size='small' type='submit' className='self-start' label={t('Save changes')} />
+					</form>
+				) : (
+					<dl className='flex flex-col gap-3 text-sm'>
+						<div>
+							<dt className='text-disabled'>{t('Name')}</dt>
+							<dd>{workspace.name}</dd>
+						</div>
+						<div>
+							<dt className='text-disabled'>{t('Color')}</dt>
+							<dd className='flex items-center gap-2'>
+								<span className='h-4 w-4 rounded border border-black/10' style={{ backgroundColor: workspace.color }} />
+								{workspace.color}
+							</dd>
+						</div>
+						<div>
+							<dt className='text-disabled'>{t('Description')}</dt>
+							<dd>{workspace.description || '-'}</dd>
+						</div>
+					</dl>
+				)}
 			</Card>
 
 			{isOwner ? (

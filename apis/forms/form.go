@@ -6,6 +6,8 @@ import (
 	"bizMate/repository"
 	"bizMate/utils"
 	"encoding/json"
+	"strconv"
+	"strings"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
@@ -119,6 +121,19 @@ func paginateForms(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Incorrect Parameters"))
 	}
 
+	var search *string
+	if value := strings.TrimSpace(ctx.Query("search")); value != "" {
+		search = &value
+	}
+	var active *bool
+	if value := ctx.Query("active"); value != "" {
+		parsed, err := strconv.ParseBool(value)
+		if err != nil {
+			return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Incorrect Parameters"))
+		}
+		active = &parsed
+	}
+
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
@@ -129,6 +144,8 @@ func paginateForms(ctx *fiber.Ctx) error {
 		WorkspaceID: workspaceId,
 		Limit:       paginationRes.Limit,
 		Offset:      (paginationRes.CurrentPage - 1) * paginationRes.Limit,
+		Search:      search,
+		Active:      active,
 	})
 
 	if err != nil {
@@ -136,7 +153,11 @@ func paginateForms(ctx *fiber.Ctx) error {
 	}
 
 	paginationRes.Docs = forms
-	formsCount, err := queries.GetFormsCount(ctx.Context(), workspaceId)
+	formsCount, err := queries.GetFormsCount(ctx.Context(), repository.GetFormsCountParams{
+		WorkspaceID: workspaceId,
+		Search:      search,
+		Active:      active,
+	})
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
@@ -298,6 +319,9 @@ func updateFormById(ctx *fiber.Ctx) error {
 	)
 }
 
+// purgeFormResponsesByFormId is a var so tests can simulate a failing purge.
+var purgeFormResponsesByFormId = repository.DeleteFormResponsesByFormId
+
 func deleteFormById(ctx *fiber.Ctx) error {
 	userId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 	userEmail := utils.GetUserEmailFromCtx(ctx)
@@ -343,23 +367,19 @@ func deleteFormById(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
-	// Purge the Mongo responses only after the soft delete. A submission that
+	// Purge the responses only after the soft delete. A submission that
 	// read the form before the delete can still insert after this purge;
 	// submitFormResponse re-checks the form after inserting and removes its
 	// response if the form is gone. Both steps are idempotent: if the purge
 	// fails the request reports it, and retrying the same delete repeats the
 	// soft delete (a no-op) and the purge, finishing the cleanup.
-	mongoDb, err := utils.GetMongoDB()
-	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
-	}
 
 	// collect the assets the responses reference before the purge removes them
 	assetIds := map[uuid.UUID]bool{}
-	if err := repository.ForEachFormResponse(ctx.Context(), mongoDb, repository.GetAllFormResponsesParams{
+	if err := repository.ForEachFormResponse(ctx.Context(), queries, repository.GetAllFormResponsesParams{
 		FormID:      formId,
 		WorkspaceID: workspaceId,
-	}, func(response repository.FormResponse) error {
+	}, func(response repository.FormResponseView) error {
 		for _, id := range responseAssetIds(form.FormBody, response.Response) {
 			assetIds[id] = true
 		}
@@ -375,7 +395,7 @@ func deleteFormById(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
-	if err := repository.DeleteFormResponsesByFormId(ctx.Context(), mongoDb, repository.GetAllFormResponsesParams{
+	if err := purgeFormResponsesByFormId(ctx.Context(), queries, repository.GetAllFormResponsesParams{
 		FormID:      formId,
 		WorkspaceID: workspaceId,
 	}); err != nil {
@@ -407,6 +427,10 @@ func deleteFormById(ctx *fiber.Ctx) error {
 		}
 	}
 
+	mongoDb, err := utils.GetMongoDB()
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
 	if err := repository.DeleteFormDraftsByFormId(ctx.Context(), mongoDb, repository.GetAllFormResponsesParams{
 		FormID:      formId,
 		WorkspaceID: workspaceId,

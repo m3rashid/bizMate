@@ -34,9 +34,9 @@ func TestPasswordResetThrottleAllowsAfterCooldown(t *testing.T) {
 		t.Fatal("first reset email must be allowed")
 	}
 
-	passwordResetSends.Lock()
-	passwordResetSends.m[email] = time.Now().Add(-passwordResetCooldown)
-	passwordResetSends.Unlock()
+	passwordResetSends.mu.Lock()
+	passwordResetSends.items[passwordResetThrottleKey(email)] = time.Now().Add(-passwordResetCooldown)
+	passwordResetSends.mu.Unlock()
 
 	if !AllowPasswordResetEmail(email) {
 		t.Fatal("reset email must be allowed once the cooldown expired")
@@ -44,13 +44,13 @@ func TestPasswordResetThrottleAllowsAfterCooldown(t *testing.T) {
 }
 
 func TestPasswordResetThrottleMapStaysBounded(t *testing.T) {
-	passwordResetSends.Lock()
-	passwordResetSends.m = map[string]time.Time{}
-	passwordResetSends.Unlock()
+	passwordResetSends.mu.Lock()
+	passwordResetSends.items = map[string]time.Time{}
+	passwordResetSends.mu.Unlock()
 	t.Cleanup(func() {
-		passwordResetSends.Lock()
-		passwordResetSends.m = map[string]time.Time{}
-		passwordResetSends.Unlock()
+		passwordResetSends.mu.Lock()
+		passwordResetSends.items = map[string]time.Time{}
+		passwordResetSends.mu.Unlock()
 	})
 
 	for i := 0; i < passwordResetMapLimit; i++ {
@@ -68,9 +68,7 @@ func TestPasswordResetThrottleMapStaysBounded(t *testing.T) {
 		t.Fatal("cooldown must still block repeats at the cap")
 	}
 
-	passwordResetSends.Lock()
-	size := len(passwordResetSends.m)
-	passwordResetSends.Unlock()
+	size := passwordResetSends.Len()
 	if size > passwordResetMapLimit {
 		t.Fatalf("map grew past the cap: %d > %d", size, passwordResetMapLimit)
 	}

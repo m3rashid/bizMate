@@ -190,6 +190,13 @@ func Setup(initialRoute string, app *fiber.App) {
 		downloadTaskAttachment,
 	)
 
+	app.Get(
+		initialRoute+"/:taskId/attachments/:attachmentId/thumbnail",
+		utils.CheckAuthMiddlewareWithWorkspace,
+		permissions.CheckPermissionMiddleware(repository.TaskObjectType, repository.PermissionLevelRead),
+		downloadTaskAttachmentThumbnail,
+	)
+
 	app.Post(
 		initialRoute+"/:taskId/attachments/:attachmentId/delete",
 		utils.CheckAuthMiddlewareWithWorkspace,

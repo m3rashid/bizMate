@@ -3,6 +3,8 @@
 import { useUpdateTaskStatusMutation } from '@/api/tasks/client';
 import { TaskCard } from '@/components/apps/tasks/taskCard';
 import { TaskStatusChip } from '@/components/apps/tasks/taskMeta';
+import { usePermission } from '@/hooks/permission';
+import { PERMISSION_UPDATE } from '@/utils/constants';
 import { cn } from '@/utils/helpers';
 import { Task, TaskStatus } from '@/utils/types';
 import {
@@ -57,11 +59,11 @@ function BoardColumn(props: {
 		>
 			<div className='flex items-center justify-between gap-2 border-b border-gray-200 px-3 py-2'>
 				<TaskStatusChip status={props.status} />
-				<span className='rounded-full bg-white px-2 text-xs font-medium text-disabled ring-1 ring-gray-200'>{props.tasks.length}</span>
+				<span className='text-disabled rounded-full bg-white px-2 text-xs font-medium ring-1 ring-gray-200'>{props.tasks.length}</span>
 			</div>
 			<div className='flex max-h-[70vh] flex-1 flex-col gap-2 overflow-y-auto p-2'>
 				{props.tasks.length === 0 ? (
-					<div className='flex flex-1 items-center justify-center rounded-lg border border-dashed border-gray-300 px-2 py-6 text-xs text-disabled'>
+					<div className='text-disabled flex flex-1 items-center justify-center rounded-lg border border-dashed border-gray-300 px-2 py-6 text-xs'>
 						{t('Drop tasks here')}
 					</div>
 				) : null}
@@ -81,6 +83,8 @@ function BoardColumn(props: {
 
 export function TaskBoard(props: { workspaceId: string; tasks: Task[]; onOpenTask: (taskId: string) => void; projectNameById: Map<string, string> }) {
 	const { mutate: updateStatus } = useUpdateTaskStatusMutation(props.workspaceId);
+	const { hasPermission } = usePermission();
+	const canUpdate = hasPermission('task', PERMISSION_UPDATE);
 	const [activeTaskId, setActiveTaskId] = useState<string | null>(null);
 	const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }), useSensor(KeyboardSensor));
 	const activeTask = props.tasks.find((task) => task.id === activeTaskId);
@@ -94,6 +98,24 @@ export function TaskBoard(props: { workspaceId: string; tasks: Task[]; onOpenTas
 		updateStatus({ id: taskId, status });
 	}
 
+	const board = (
+		<div className='grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4'>
+			{taskStatusValues.map((status) => (
+				<BoardColumn
+					key={status}
+					status={status}
+					workspaceId={props.workspaceId}
+					tasks={props.tasks.filter((task) => task.status === status)}
+					projectNameById={props.projectNameById}
+					onOpenTask={props.onOpenTask}
+				/>
+			))}
+		</div>
+	);
+
+	// read-only roles still see the board, they just cannot drag cards between columns
+	if (!canUpdate) return board;
+
 	return (
 		<DndContext
 			sensors={sensors}
@@ -102,18 +124,7 @@ export function TaskBoard(props: { workspaceId: string; tasks: Task[]; onOpenTas
 			onDragEnd={handleDragEnd}
 			onDragCancel={() => setActiveTaskId(null)}
 		>
-			<div className='grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4'>
-				{taskStatusValues.map((status) => (
-					<BoardColumn
-						key={status}
-						status={status}
-						workspaceId={props.workspaceId}
-						tasks={props.tasks.filter((task) => task.status === status)}
-						projectNameById={props.projectNameById}
-						onOpenTask={props.onOpenTask}
-					/>
-				))}
-			</div>
+			{board}
 			<DragOverlay>
 				{activeTask ? (
 					<div className='cursor-grabbing rounded-lg shadow-xl'>

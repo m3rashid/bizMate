@@ -3,7 +3,17 @@
 import { Button } from '@/components/lib/button';
 import { Input } from '@/components/lib/input';
 import { FormElementType } from '@/components/apps/forms/renderer/types';
-import { flattenFormBody, FormLogic, LogicCondition, LogicConditionSet, LogicGroup, LogicOperator, LogicIssue, logicOperators, operatorsWithoutValue } from './logic';
+import {
+	flattenFormBody,
+	FormLogic,
+	LogicCondition,
+	LogicConditionSet,
+	LogicGroup,
+	LogicOperator,
+	LogicIssue,
+	logicOperators,
+	operatorsWithoutValue,
+} from './logic';
 import PlusIcon from '@heroicons/react/24/outline/PlusIcon';
 import TrashIcon from '@heroicons/react/24/outline/TrashIcon';
 import { useTranslation } from 'react-i18next';
@@ -84,7 +94,7 @@ export function LogicSelect(props: {
 }) {
 	return (
 		<div className='flex min-w-0 flex-col gap-1'>
-			<label htmlFor={props.name} className='block text-sm font-medium leading-6 text-gray-900'>
+			<label htmlFor={props.name} className='block text-sm leading-6 font-medium text-gray-900'>
 				{props.label}
 			</label>
 			<select
@@ -92,7 +102,7 @@ export function LogicSelect(props: {
 				name={props.name}
 				value={props.value}
 				onChange={(event) => props.onChange(event.target.value)}
-				className='min-h-9 w-full rounded-md bg-white py-1.5 pl-3 pr-8 text-left text-sm text-gray-900 shadow-xs ring-1 ring-inset ring-gray-300 focus:outline-hidden focus:ring-2 focus:ring-primary'
+				className='focus:ring-primary min-h-9 w-full rounded-md bg-white py-1.5 pr-8 pl-3 text-left text-sm text-gray-900 shadow-xs ring-1 ring-gray-300 ring-inset focus:ring-2 focus:outline-hidden'
 			>
 				{props.options.map((option) => (
 					<option key={option.value} value={option.value}>
@@ -111,16 +121,11 @@ function conditionCount(set: LogicConditionSet): number {
 	return (set.groups ?? []).reduce((total, group) => total + (group.conditions?.length ?? 0), 0);
 }
 
-function ValueInput(props: {
-	name: string;
-	condition: LogicCondition;
-	field?: LogicField;
-	onChange: (condition: LogicCondition) => void;
-}) {
+function ValueInput(props: { name: string; condition: LogicCondition; field?: LogicField; onChange: (condition: LogicCondition) => void }) {
 	const { t } = useTranslation();
 	const { name, condition, field, onChange } = props;
 	if (operatorsWithoutValue.includes(condition.operator)) {
-		return <div className='pb-2 text-sm text-disabled'>{t('No value needed')}</div>;
+		return <div className='text-disabled pb-2 text-sm'>{t('No value needed')}</div>;
 	}
 	if (condition.operator === 'in') {
 		return (
@@ -128,7 +133,15 @@ function ValueInput(props: {
 				name={name}
 				label={t('Values (comma separated)')}
 				value={Array.isArray(condition.value) ? condition.value.join(', ') : String(condition.value ?? '')}
-				onChange={(e) => onChange({ ...condition, value: e.target.value.split(',').map((item) => item.trim()).filter(Boolean) })}
+				onChange={(e) =>
+					onChange({
+						...condition,
+						value: e.target.value
+							.split(',')
+							.map((item) => item.trim())
+							.filter(Boolean),
+					})
+				}
 			/>
 		);
 	}
@@ -173,11 +186,7 @@ function ValueInput(props: {
 	);
 }
 
-export function ConditionSetEditor(props: {
-	value?: LogicConditionSet;
-	onChange: (value: LogicConditionSet) => void;
-	fields: LogicField[];
-}) {
+export function ConditionSetEditor(props: { value?: LogicConditionSet; onChange: (value: LogicConditionSet) => void; fields: LogicField[] }) {
 	const { t } = useTranslation();
 	const set: LogicConditionSet = props.value ?? { match: 'all', groups: [] };
 	const groups = set.groups ?? [];
@@ -222,7 +231,14 @@ export function ConditionSetEditor(props: {
 								onChange={(value) => updateGroup(groupIndex, { ...group, match: value as 'all' | 'any' })}
 							/>
 						</div>
-						<Button type='button' variant='simple' size='small' aria-label={t('Remove group')} onClick={() => props.onChange({ ...set, groups: groups.filter((_, i) => i !== groupIndex) })} LeftIcon={<TrashIcon className='h-4 w-4' />} />
+						<Button
+							type='button'
+							variant='simple'
+							size='small'
+							aria-label={t('Remove group')}
+							onClick={() => props.onChange({ ...set, groups: groups.filter((_, i) => i !== groupIndex) })}
+							LeftIcon={<TrashIcon className='h-4 w-4' />}
+						/>
 					</div>
 
 					<div className='flex flex-col gap-2'>
@@ -244,7 +260,12 @@ export function ConditionSetEditor(props: {
 										options={logicOperators.map((operator) => ({ value: operator, label: operatorLabel(t, operator) }))}
 										onChange={(value) => updateCondition(groupIndex, conditionIndex, { ...condition, operator: value as LogicOperator })}
 									/>
-									<ValueInput name={`value-${groupIndex}-${conditionIndex}`} condition={condition} field={field} onChange={(next) => updateCondition(groupIndex, conditionIndex, next)} />
+									<ValueInput
+										name={`value-${groupIndex}-${conditionIndex}`}
+										condition={condition}
+										field={field}
+										onChange={(next) => updateCondition(groupIndex, conditionIndex, next)}
+									/>
 									<Button
 										type='button'
 										variant='simple'
@@ -298,7 +319,14 @@ function ConditionSection(props: {
 		return (
 			<div className='flex items-center justify-between gap-2'>
 				<span className='text-sm'>{props.title}</span>
-				<Button type='button' variant='simple' size='small' aria-label={props.addLabel} onClick={() => props.onChange(emptyConditionSet())} LeftIcon={<PlusIcon className='h-4 w-4' />}>
+				<Button
+					type='button'
+					variant='simple'
+					size='small'
+					aria-label={props.addLabel}
+					onClick={() => props.onChange(emptyConditionSet())}
+					LeftIcon={<PlusIcon className='h-4 w-4' />}
+				>
 					{t('Add')}
 				</Button>
 			</div>
@@ -308,7 +336,14 @@ function ConditionSection(props: {
 		<div className='flex flex-col gap-2'>
 			<div className='flex items-center justify-between gap-2'>
 				<span className='text-sm font-medium'>{props.title}</span>
-				<Button type='button' variant='simple' size='small' aria-label={props.removeLabel} onClick={() => props.onChange(undefined)} LeftIcon={<TrashIcon className='h-4 w-4' />}>
+				<Button
+					type='button'
+					variant='simple'
+					size='small'
+					aria-label={props.removeLabel}
+					onClick={() => props.onChange(undefined)}
+					LeftIcon={<TrashIcon className='h-4 w-4' />}
+				>
 					{t('Remove')}
 				</Button>
 			</div>
@@ -355,7 +390,14 @@ export function LogicEditor(props: {
 						<div key={index} className='flex flex-col gap-2 rounded-md border border-gray-200 bg-white p-2'>
 							<div className='flex items-center justify-between gap-2'>
 								<span className='text-xs font-medium'>{t('Rule {{index}}', { index: index + 1 })}</span>
-								<Button type='button' variant='simple' size='small' aria-label={t('Remove rule')} onClick={() => props.onChange({ ...logic, jumps: jumps.filter((_, i) => i !== index) })} LeftIcon={<TrashIcon className='h-4 w-4' />} />
+								<Button
+									type='button'
+									variant='simple'
+									size='small'
+									aria-label={t('Remove rule')}
+									onClick={() => props.onChange({ ...logic, jumps: jumps.filter((_, i) => i !== index) })}
+									LeftIcon={<TrashIcon className='h-4 w-4' />}
+								/>
 							</div>
 							<ConditionSetEditor value={jump.condition} onChange={(condition) => updateJump(index, { ...jump, condition })} fields={props.fields} />
 							<LogicSelect
@@ -363,7 +405,10 @@ export function LogicEditor(props: {
 								label={t('Go to')}
 								value={String(jump.target)}
 								options={[
-									...Array.from({ length: props.pageCount }, (_, page) => ({ value: String(page + 1), label: t('Page {{page}}', { page: page + 1 }) })),
+									...Array.from({ length: props.pageCount }, (_, page) => ({
+										value: String(page + 1),
+										label: t('Page {{page}}', { page: page + 1 }),
+									})),
 									{ value: 'end', label: t('End the form') },
 								]}
 								onChange={(value) => updateJump(index, { ...jump, target: value === 'end' ? 'end' : Number(value) })}

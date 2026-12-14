@@ -310,7 +310,7 @@ export function AddEditEvent(props: CreateEditEventProps & { readOnly?: boolean;
 						) : null}
 
 						{attendeeIds.length ? (
-							<div className='flex flex-col gap-2 rounded-md border border-borderColor p-3'>
+							<div className='border-borderColor flex flex-col gap-2 rounded-md border p-3'>
 								<p className='font-medium'>{t('Find a time')}</p>
 								<div className='flex flex-col gap-2 sm:flex-row'>
 									<Input name='find_from' type='date' label={t('From')} value={findFrom} onChange={(e) => setFindFrom(e.target.value)} />
@@ -335,7 +335,7 @@ export function AddEditEvent(props: CreateEditEventProps & { readOnly?: boolean;
 												key={slot.toISOString()}
 												type='button'
 												onClick={() => applySuggestedSlot(slot)}
-												className='rounded-full border border-borderColor px-3 py-1 text-sm hover:bg-primaryLight'
+												className='border-borderColor hover:bg-primaryLight rounded-full border px-3 py-1 text-sm'
 											>
 												{format(slot, 'EEE d MMM, p')}
 											</button>
@@ -396,6 +396,7 @@ export function AddEditEvent(props: CreateEditEventProps & { readOnly?: boolean;
 							<DatePicker
 								key={`end-${slotKey}`}
 								defaultValue={endTime}
+								hour24Clock
 								showTime
 								required
 								name='end_time'
@@ -407,7 +408,7 @@ export function AddEditEvent(props: CreateEditEventProps & { readOnly?: boolean;
 					</fieldset>
 
 					<ModalFooter
-						className='border-t border-borderColor p-2'
+						className='border-borderColor border-t p-2'
 						left={
 							calendar.editEvent && canDelete && !props.readOnly ? (
 								<AlertDialog title={t('Are you sure?')} description={t('This action cannot be undone.')} confirmAction={handleDelete}>

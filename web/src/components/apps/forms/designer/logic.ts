@@ -25,8 +25,20 @@ export type FormJump = { condition: LogicConditionSet; target: number | 'end' };
 export type FormLogic = { show?: LogicConditionSet; require?: LogicConditionSet; jumps?: FormJump[] };
 
 export const logicOperators: LogicOperator[] = [
-	'equals', 'not_equals', 'contains', 'not_contains', 'starts_with', 'ends_with',
-	'gt', 'gte', 'lt', 'lte', 'in', 'exists', 'not_exists', 'is_empty',
+	'equals',
+	'not_equals',
+	'contains',
+	'not_contains',
+	'starts_with',
+	'ends_with',
+	'gt',
+	'gte',
+	'lt',
+	'lte',
+	'in',
+	'exists',
+	'not_exists',
+	'is_empty',
 ];
 
 export const operatorsWithoutValue: LogicOperator[] = ['exists', 'not_exists', 'is_empty'];
@@ -167,7 +179,7 @@ export function evaluateConditionSet(set: LogicConditionSet | undefined, answers
 
 export function elementLogic(element: FormElementType | undefined): FormLogic {
 	if (!element) return {};
-	return ((element.props?.logic as FormLogic | undefined) ?? {});
+	return (element.props?.logic as FormLogic | undefined) ?? {};
 }
 
 export function isElementVisible(element: FormElementType, answers: FormAnswers): boolean {

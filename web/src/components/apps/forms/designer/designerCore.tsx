@@ -19,7 +19,7 @@ export function FormDesignerCore() {
 	}));
 
 	return (
-		<form className='flex w-full min-w-80 max-w-[650px] flex-col gap-3'>
+		<form className='flex w-full max-w-[650px] min-w-80 flex-col gap-3'>
 			<SortableContext items={formBody}>
 				<FormBuilder className='flex flex-col gap-2 rounded-md border border-gray-200 bg-white p-3 shadow-xs' formBody={transformedFormBody} />
 			</SortableContext>

@@ -12,12 +12,12 @@ import {
 	nilUuid,
 	PERMISSION_CREATE,
 	PERMISSION_DELETE,
-	permissionLevelNumberToStringMap,
+	permissionLevelLabels,
 	permissionLevelStringToNumberMap,
 	permissionObjectTypes,
 } from '@/utils/constants';
 import { isUuid } from '@/utils/helpers';
-import { PermissionLevel, RolePermission } from '@/utils/types';
+import { RolePermission } from '@/utils/types';
 import { FormEvent } from 'react';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
@@ -76,7 +76,13 @@ export function UserBarePermissions(props: { userId: string; workspaceId: string
 		{
 			dataKey: 'level',
 			title: t('Status'),
-			render: ({ row }) => <p>{t(permissionLevelNumberToStringMap[row.level as PermissionLevel] || '0')}</p>,
+			render: ({ row }) => (
+				<p>
+					{permissionLevelLabels(row.level)
+						.map((label) => t(label))
+						.join(', ') || t('none')}
+				</p>
+			),
 		},
 		{
 			dataKey: 'object_id',
@@ -126,7 +132,7 @@ export function UserBarePermissions(props: { userId: string; workspaceId: string
 				</Button>
 			</form>
 
-			<h2 className='mb-2 mt-4 px-4 font-semibold'>{t('Existing bare permissions')}</h2>
+			<h2 className='mt-4 mb-2 px-4 font-semibold'>{t('Existing bare permissions')}</h2>
 			<SimpleTable<any>
 				columns={tableColumns}
 				data={data.data || []}

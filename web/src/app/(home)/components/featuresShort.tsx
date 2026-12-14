@@ -20,8 +20,8 @@ export function FeaturesShort() {
 
 				<div className='mx-auto grid max-w-2xl grid-cols-1 gap-6 lg:mx-0 lg:max-w-none lg:grid-cols-3 lg:gap-8'>
 					{features.map((feature) => (
-						<div key={feature.title} className='flex gap-x-4 rounded-xl bg-white/5 p-6 ring-1 ring-inset ring-white/10'>
-							<feature.icon aria-hidden='true' className='h-7 w-5 flex-none text-primary' />
+						<div key={feature.title} className='flex gap-x-4 rounded-xl bg-white/5 p-6 ring-1 ring-white/10 ring-inset'>
+							<feature.icon aria-hidden='true' className='text-primary h-7 w-5 flex-none' />
 							<div className='text-base leading-7'>
 								<h3 className='text font-semibold text-white'>{t(feature.title)}</h3>
 								<p className='mt-2 text-gray-300'>{t(feature.description)}</p>

@@ -12,7 +12,6 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"go.mongodb.org/mongo-driver/mongo"
 )
 
 func submitPath(env *harness.Env, formID uuid.UUID) string {
@@ -21,13 +20,28 @@ func submitPath(env *harness.Env, formID uuid.UUID) string {
 
 func responseCount(t *testing.T, env *harness.Env, formID uuid.UUID) int64 {
 	t.Helper()
-	count, err := repository.GetFormResponsesCount(context.Background(), env.Mongo, repository.GetFormResponsesCountParams{
+	count, err := repository.GetFormResponsesCount(context.Background(), env.Queries, repository.GetFormResponsesCountParams{
 		FormID: formID, WorkspaceID: env.Workspace.ID,
 	})
 	if err != nil {
 		t.Fatalf("count responses: %v", err)
 	}
 	return count
+}
+
+func seedFormResponse(t *testing.T, env *harness.Env, formID uuid.UUID, answer string) uuid.UUID {
+	t.Helper()
+	id, err := uuid.NewV7()
+	if err != nil {
+		t.Fatalf("uuid: %v", err)
+	}
+	if _, err := repository.CreateFormResponse(context.Background(), env.Queries, repository.CreateFormResponseParams{
+		ID: id, FormID: formID, WorkspaceID: env.Workspace.ID, CreatedByID: env.User.ID,
+		Response: map[string]interface{}{"answer": answer},
+	}); err != nil {
+		t.Fatalf("seed response: %v", err)
+	}
+	return id
 }
 
 // withRecheck swaps the post-save form re-check for one request, then restores it.
@@ -60,12 +74,7 @@ func TestSavedResponseSurvivesAFailedRecheck(t *testing.T) {
 func TestRacedResponseIsRemovedWhenTheFormIsGone(t *testing.T) {
 	env := harness.Require(t)
 	formID := createFormForTest(t, env)
-	if _, err := repository.CreateFormResponse(context.Background(), env.Mongo, repository.CreateFormResponseParams{
-		FormID: formID, WorkspaceID: env.Workspace.ID, CreatedByID: env.User.ID,
-		Response: map[string]interface{}{"answer": "late"},
-	}); err != nil {
-		t.Fatalf("seed late response: %v", err)
-	}
+	seedFormResponse(t, env, formID, "late")
 	withRecheck(t, func() error { return pgx.ErrNoRows })
 
 	res := env.Post(t, submitPath(env, formID), map[string]any{"response": map[string]any{"answer": "raced"}})
@@ -77,46 +86,25 @@ func TestRacedResponseIsRemovedWhenTheFormIsGone(t *testing.T) {
 	}
 }
 
-// A failed Mongo purge is reported as a failure, and retrying the same delete
-// finishes the cleanup (MD-77).
+// A failed response purge is reported as a failure, and retrying the same
+// delete finishes the cleanup (MD-77).
 func TestFailedResponsePurgeIsReportedAndRetryable(t *testing.T) {
 	env := harness.Require(t)
-	ctx := context.Background()
 	formID := createFormForTest(t, env)
-	if _, err := repository.CreateFormResponse(ctx, env.Mongo, repository.CreateFormResponseParams{
-		FormID: formID, WorkspaceID: env.Workspace.ID, CreatedByID: env.User.ID,
-		Response: map[string]interface{}{"answer": "to purge"},
-	}); err != nil {
-		t.Fatalf("seed response: %v", err)
-	}
+	seedFormResponse(t, env, formID, "to purge")
 
-	collection := repository.FORM_RESPONSES_COLLECTION_NAME
-	restore := func() {
-		if err := env.Mongo.Collection(collection).Drop(ctx); err != nil {
-			t.Fatalf("drop injected view: %v", err)
-		}
-		if err := env.Mongo.CreateCollection(ctx, collection); err != nil {
-			t.Fatalf("recreate responses collection: %v", err)
-		}
-		if err := repository.CreateMongoCollectionIndices(ctx, env.Mongo); err != nil {
-			t.Fatalf("recreate indices: %v", err)
-		}
+	original := purgeFormResponsesByFormId
+	purgeFormResponsesByFormId = func(context.Context, *repository.Queries, repository.GetAllFormResponsesParams) error {
+		return errors.New("injected purge failure")
 	}
-	// a view accepts no writes, so the purge fails like a broken Mongo would
-	if err := env.Mongo.Collection(collection).Drop(ctx); err != nil {
-		t.Fatalf("drop responses collection: %v", err)
-	}
-	if err := env.Mongo.CreateView(ctx, collection, "missing_source", mongo.Pipeline{}); err != nil {
-		t.Fatalf("create injected view: %v", err)
-	}
+	t.Cleanup(func() { purgeFormResponsesByFormId = original })
 
 	res := env.Post(t, fmt.Sprintf("/api/%s/forms/delete/%s", env.Workspace.ID, formID), nil)
 	if res.Status != http.StatusInternalServerError {
-		restore()
 		t.Fatalf("delete with a failing purge = %d, want 500 (%s)", res.Status, res.Raw)
 	}
 
-	restore()
+	purgeFormResponsesByFormId = original
 	retry := env.Post(t, fmt.Sprintf("/api/%s/forms/delete/%s", env.Workspace.ID, formID), nil)
 	if retry.Status != http.StatusOK {
 		t.Fatalf("retried delete = %d, want 200 (%s)", retry.Status, retry.Raw)

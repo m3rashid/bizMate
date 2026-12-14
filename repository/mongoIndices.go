@@ -10,62 +10,12 @@ import (
 )
 
 func CreateMongoCollectionIndices(ctx context.Context, db *mongo.Database) error {
-	_, err := db.Collection(FORM_RESPONSES_COLLECTION_NAME).Indexes().CreateMany(ctx, []mongo.IndexModel{
-		{
-			Keys: bson.D{
-				{Key: "form_id", Value: 1},
-				{Key: "workspace_id", Value: 1},
-				{Key: "deleted", Value: 1},
-				{Key: "created_by_id", Value: 1},
-			},
-			Options: options.Index().SetName("form_workspace_deleted_user"),
-		},
-		{
-			Keys: bson.D{
-				{Key: "form_id", Value: 1},
-				{Key: "workspace_id", Value: 1},
-				{Key: "single_response_user_id", Value: 1},
-			},
-			Options: options.Index().
-				SetName("one_response_per_user").
-				SetUnique(true).
-				SetPartialFilterExpression(bson.D{
-					{Key: "deleted", Value: false},
-					{Key: "single_response_user_id", Value: bson.D{{Key: "$exists", Value: true}}},
-				}),
-		},
-		{
-			Keys: bson.D{
-				{Key: "form_id", Value: 1},
-				{Key: "workspace_id", Value: 1},
-				{Key: "single_response_email", Value: 1},
-			},
-			Options: options.Index().
-				SetName("one_response_per_email").
-				SetUnique(true).
-				SetPartialFilterExpression(bson.D{
-					{Key: "deleted", Value: false},
-					{Key: "single_response_email", Value: bson.D{{Key: "$exists", Value: true}}},
-				}),
-		},
-		{
-			Keys: bson.D{
-				{Key: "form_id", Value: 1},
-				{Key: "workspace_id", Value: 1},
-				{Key: "answers_hash", Value: 1},
-			},
-			Options: options.Index().SetName("form_answers_hash").SetPartialFilterExpression(bson.D{
-				{Key: "answers_hash", Value: bson.D{{Key: "$exists", Value: true}}},
-			}),
-		},
-	})
-	if err != nil {
-		return err
-	}
+	// form responses moved to Postgres; this collection keeps only legacy rows
+	// until the one-off migration is run, so it no longer needs indexes.
 
 	// drafts: resumable partial responses, one per form and draft key, expiring
 	// so an abandoned draft cannot outlive its usefulness
-	_, err = db.Collection(FORM_DRAFTS_COLLECTION_NAME).Indexes().CreateMany(ctx, []mongo.IndexModel{
+	_, err := db.Collection(FORM_DRAFTS_COLLECTION_NAME).Indexes().CreateMany(ctx, []mongo.IndexModel{
 		{
 			Keys:    bson.D{{Key: "form_id", Value: 1}, {Key: "workspace_id", Value: 1}, {Key: "draft_key", Value: 1}},
 			Options: options.Index().SetName("form_draft_unique").SetUnique(true),

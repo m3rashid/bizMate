@@ -1,6 +1,8 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
 	eslint: { ignoreDuringBuilds: true },
+	// the floating dev-tools badge is noise in product screenshots and previews
+	devIndicators: false,
 };
 
 if (process.env.NODE_ENV === 'development' && !process.env.NEXT_PUBLIC_BACKEND_API) {

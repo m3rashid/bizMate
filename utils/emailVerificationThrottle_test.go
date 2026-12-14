@@ -34,9 +34,9 @@ func TestVerificationEmailThrottleAllowsAfterCooldown(t *testing.T) {
 		t.Fatal("first verification email must be allowed")
 	}
 
-	verificationEmailSends.Lock()
-	verificationEmailSends.m[email] = time.Now().Add(-verificationEmailCooldown)
-	verificationEmailSends.Unlock()
+	verificationEmailSends.mu.Lock()
+	verificationEmailSends.items[verificationThrottleKey(email)] = time.Now().Add(-verificationEmailCooldown)
+	verificationEmailSends.mu.Unlock()
 
 	if !AllowVerificationEmail(email) {
 		t.Fatal("verification email must be allowed once the cooldown expired")
@@ -44,13 +44,13 @@ func TestVerificationEmailThrottleAllowsAfterCooldown(t *testing.T) {
 }
 
 func TestVerificationEmailThrottleMapStaysBounded(t *testing.T) {
-	verificationEmailSends.Lock()
-	verificationEmailSends.m = map[string]time.Time{}
-	verificationEmailSends.Unlock()
+	verificationEmailSends.mu.Lock()
+	verificationEmailSends.items = map[string]time.Time{}
+	verificationEmailSends.mu.Unlock()
 	t.Cleanup(func() {
-		verificationEmailSends.Lock()
-		verificationEmailSends.m = map[string]time.Time{}
-		verificationEmailSends.Unlock()
+		verificationEmailSends.mu.Lock()
+		verificationEmailSends.items = map[string]time.Time{}
+		verificationEmailSends.mu.Unlock()
 	})
 
 	for i := 0; i < verificationEmailMapLimit; i++ {
@@ -68,9 +68,7 @@ func TestVerificationEmailThrottleMapStaysBounded(t *testing.T) {
 		t.Fatal("cooldown must still block repeats at the cap")
 	}
 
-	verificationEmailSends.Lock()
-	size := len(verificationEmailSends.m)
-	verificationEmailSends.Unlock()
+	size := verificationEmailSends.Len()
 	if size > verificationEmailMapLimit {
 		t.Fatalf("map grew past the cap: %d > %d", size, verificationEmailMapLimit)
 	}

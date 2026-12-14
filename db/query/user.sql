@@ -51,13 +51,15 @@ left join roles_users_relation
 left join roles
 	on roles.id = roles_users_relation.role_id
 where users_workspaces_relation.workspace_id = $1 and users.deleted = false and users_workspaces_relation.deleted = false
+	and (sqlc.narg('search')::text is null or users.name ilike '%' || sqlc.narg('search') || '%' or users.email ilike '%' || sqlc.narg('search') || '%')
 order by users.id desc, roles.id desc limit $2 offset $3;
 
 -- name: GetAllUsersInWorkspaceCount :one
 select count(distinct users.id) from users
 	inner join users_workspaces_relation 
 	on users.id = users_workspaces_relation.user_id
-	where users_workspaces_relation.workspace_id = $1 and users.deleted = false and users_workspaces_relation.deleted = false;
+	where users_workspaces_relation.workspace_id = $1 and users.deleted = false and users_workspaces_relation.deleted = false
+	and (sqlc.narg('search')::text is null or users.name ilike '%' || sqlc.narg('search') || '%' or users.email ilike '%' || sqlc.narg('search') || '%');
 
 -- name: FilterUsersInWorkspace :many
 select users.id from users

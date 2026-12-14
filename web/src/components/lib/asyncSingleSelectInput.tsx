@@ -80,7 +80,7 @@ export function AsyncSingleSelect<T extends DbRow>(props: AsyncSingleSelectProps
 					{props.errorText ? <p className='mt-1 text-sm text-red-500'>{props.errorText}</p> : null}
 
 					<div className='relative w-full'>
-						<ListboxButton className='text-labelColor relative min-h-9 w-full cursor-default rounded-md bg-white py-1.5 pl-3 pr-10 text-left shadow-xs ring-1 ring-inset ring-gray-300 focus:outline-hidden focus:ring-2 focus:ring-primary sm:text-sm sm:leading-6'>
+						<ListboxButton className='text-labelColor focus:ring-primary relative min-h-9 w-full cursor-default rounded-md bg-white py-1.5 pr-10 pl-3 text-left shadow-xs ring-1 ring-gray-300 ring-inset focus:ring-2 focus:outline-hidden sm:text-sm sm:leading-6'>
 							{props.render ? (
 								<props.render
 									focus={false}
@@ -135,7 +135,7 @@ export function AsyncSingleSelect<T extends DbRow>(props: AsyncSingleSelectProps
 								) : hasNextPageRef.current ? (
 									<div
 										onClick={loadMore}
-										className='mt-1 flex h-8 w-full cursor-pointer items-center justify-center rounded-md bg-skeletonDark px-2 text-sm font-semibold hover:bg-skeletonLight'
+										className='bg-skeletonDark hover:bg-skeletonLight mt-1 flex h-8 w-full cursor-pointer items-center justify-center rounded-md px-2 text-sm font-semibold'
 									>
 										{t('Load more')}
 									</div>

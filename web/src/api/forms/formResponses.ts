@@ -3,6 +3,7 @@
 import { apiClient } from '@/api/config';
 import { getQueryClient } from '@/api/provider';
 import { queryKeys } from '@/api/queryKeys';
+import { WorkspaceMember } from '@/api/workspaces/members';
 import { parseFormResponses } from '@/components/apps/forms/designer/parseFormResponses';
 import { ApiResponse, Form, FormResponse, FormResponseNote } from '@/utils/types';
 import { useMutation, useQuery } from '@tanstack/react-query';
@@ -16,6 +17,7 @@ export function useGetFormResponseQuery(
 	formId: string,
 	page: number,
 	formRes: ApiResponse<Form> | null | undefined,
+	members: WorkspaceMember[],
 	t: (key: string) => string,
 	formatDateTime: (value: Date | string | number, options?: { time?: boolean; year?: boolean }) => string,
 	filters: FormResponsesFilters = {}
@@ -40,7 +42,8 @@ export function useGetFormResponseQuery(
 			filters.status ?? '',
 			filters.assignee ?? '',
 		],
-		select: (data) => parseFormResponses(formRes?.data!, data.data, t, formatDateTime),
+		// oxlint-disable-next-line typescript/no-non-null-asserted-optional-chain
+		select: (data) => parseFormResponses(formRes?.data!, data.data, members, t, formatDateTime),
 		queryFn: () => apiClient(`/${workspaceId}/forms/response/${formId}/all?${params.toString()}`),
 		staleTime: 0,
 		refetchOnMount: 'always',

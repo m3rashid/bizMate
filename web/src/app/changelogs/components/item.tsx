@@ -11,7 +11,6 @@ export const ChangelogItem = memo(function ChangelogItem(props: { item: ChangeLo
 		month: 'short',
 		day: 'numeric',
 		year: 'numeric',
-		timeZone: 'UTC',
 	}).format(new Date(props.item.date));
 	return (
 		<div className='w-full min-w-[300px] sm:min-w-[500px] md:min-w-[700px]'>

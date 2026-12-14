@@ -7,10 +7,33 @@ export type DateTimeFormatOptions = {
 	locale?: Locale;
 };
 
-// date-fns locale for the active UI language, so month and weekday names follow
-// it; a language date-fns does not ship (Urdu) falls back to English
+const urduMonths = ['جنوری', 'فروری', 'مارچ', 'اپریل', 'مئی', 'جون', 'جولائی', 'اگست', 'ستمبر', 'اکتوبر', 'نومبر', 'دسمبر'];
+const urduDays = ['اتوار', 'پیر', 'منگل', 'بدھ', 'جمعرات', 'جمعہ', 'ہفتہ'];
+
+// date-fns ships no Urdu locale: reuse the English one and localize the names
+// the app actually formats (months, weekdays, day periods).
+const urdu: Locale = {
+	...enUS,
+	code: 'ur',
+	localize: {
+		...enUS.localize,
+		month: (index) => urduMonths[index] ?? '',
+		day: (index) => urduDays[index] ?? '',
+		dayPeriod: (period) => {
+			if (period === 'am' || period === 'morning') return 'قبل دوپہر';
+			if (period === 'pm' || period === 'afternoon' || period === 'evening') return 'بعد دوپہر';
+			if (period === 'midnight') return 'آدھی رات';
+			if (period === 'noon') return 'دوپہر';
+			return 'رات';
+		},
+	},
+};
+
+// date-fns locale for the active UI language, so month and weekday names follow it
 export function dateLocaleFor(language?: string): Locale {
-	return language?.startsWith('hi') ? hi : enUS;
+	if (language?.startsWith('hi')) return hi;
+	if (language?.startsWith('ur')) return urdu;
+	return enUS;
 }
 
 // one display format for timestamps across the app: 10 Dec 2026, 05:28 PM

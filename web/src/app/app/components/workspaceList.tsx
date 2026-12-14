@@ -12,7 +12,7 @@ export function WorkspaceList() {
 
 	if (isLoading) {
 		return (
-			<div className='flex h-52 w-52 select-none items-center justify-center'>
+			<div className='flex h-52 w-52 items-center justify-center select-none'>
 				<PingLoader className='mt-8 h-12 w-12 border-8' />
 			</div>
 		);

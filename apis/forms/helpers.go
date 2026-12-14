@@ -5,12 +5,21 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"net/mail"
 	"strings"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgconn"
 )
+
+// isDuplicateKey reports a Postgres unique-violation (23505), the equivalent
+// of the old Mongo duplicate-key error.
+func isDuplicateKey(err error) bool {
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && pgErr.Code == "23505"
+}
 
 const create_form = "create_form"
 const update_form = "update_form"
@@ -176,7 +185,7 @@ type FieldDropOff struct {
 type FormAnalysisSummary struct {
 	Views             int64          `json:"views"`
 	Responses         int64          `json:"responses"`
-	CompletionRate    float64        `json:"completion_rate"`
+	CompletionRate    *float64       `json:"completion_rate"`
 	ResponsesOverTime []TimeBucket   `json:"responses_over_time"`
 	Sources           map[string]int `json:"sources"`
 	Devices           map[string]int `json:"devices"`

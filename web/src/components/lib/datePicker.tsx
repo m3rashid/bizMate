@@ -181,8 +181,8 @@ export const DatePicker = (props: DatePickerProps) => {
 
 						<div className='relative w-full'>
 							<ListboxButton className='relative w-full rounded-md shadow-xs'>
-								<div className='block w-full rounded-md border-0 px-3 py-1.5 pr-10 text-gray-900 ring-1 ring-inset ring-gray-300 placeholder:text-disabled sm:text-sm sm:leading-6'>
-									{format(state.selectedDate, 'EEEE dd MMM - yyyy', { locale })}
+								<div className='placeholder:text-disabled block w-full rounded-md border-0 px-3 py-1.5 pr-10 text-gray-900 ring-1 ring-gray-300 ring-inset sm:text-sm sm:leading-6'>
+									{format(state.selectedDate, 'EEEE, dd MMM yyyy', { locale })}
 								</div>
 
 								<div className='pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3'>
@@ -199,7 +199,7 @@ export const DatePicker = (props: DatePickerProps) => {
 													e.preventDefault();
 													dispatch({ type: 'PREVIOUS_MONTH' });
 												}}
-												className='h-6 cursor-pointer rounded-md p-1 outline-hidden ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-primary'
+												className='focus:ring-primary h-6 cursor-pointer rounded-md p-1 ring-1 ring-gray-300 outline-hidden ring-inset focus:ring-2'
 											>
 												<ChevronLeftIcon className='h-4 w-4 text-gray-400' />
 											</button>
@@ -225,7 +225,7 @@ export const DatePicker = (props: DatePickerProps) => {
 													e.preventDefault();
 													dispatch({ type: 'NEXT_MONTH' });
 												}}
-												className='h-6 cursor-pointer rounded-md p-1 outline-hidden ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-primary'
+												className='focus:ring-primary h-6 cursor-pointer rounded-md p-1 ring-1 ring-gray-300 outline-hidden ring-inset focus:ring-2'
 											>
 												<ChevronRightIcon className='h-4 w-4 text-gray-400' />
 											</button>
@@ -252,7 +252,7 @@ export const DatePicker = (props: DatePickerProps) => {
 					{({ open }) => (
 						<div className='relative min-w-28'>
 							<ListboxButton className='relative rounded-md shadow-xs'>
-								<div className='block rounded-md border-0 px-3 py-1.5 text-gray-900 ring-1 ring-inset ring-gray-300 placeholder:text-disabled sm:text-sm sm:leading-6'>
+								<div className='placeholder:text-disabled block rounded-md border-0 px-3 py-1.5 text-gray-900 ring-1 ring-gray-300 ring-inset sm:text-sm sm:leading-6'>
 									{`${state.selectedHour}:${state.selectedMinute}${props.hour24Clock ? '' : ' ' + t(state.selectedAmPm)}`}
 								</div>
 							</ListboxButton>

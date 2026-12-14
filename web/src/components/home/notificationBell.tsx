@@ -51,14 +51,14 @@ export function NotificationBell(props: { workspaceId: string }) {
 					<CloseOnOutsidePress open={open} close={close} containers={[buttonRef, panelRef]} />
 
 					<div ref={buttonRef} className='relative'>
-						<PopoverButton className='relative flex h-8 w-8 items-center justify-center rounded-full text-gray-700 hover:bg-gray-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary'>
+						<PopoverButton className='focus-visible:outline-primary relative flex h-8 w-8 items-center justify-center rounded-full text-gray-700 hover:bg-gray-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2'>
 							<BellIcon className='h-5 w-5' aria-hidden='true' />
 							<span className='sr-only'>{unreadCount > 0 ? `${t('Notifications')} (${unreadCount})` : t('Notifications')}</span>
 						</PopoverButton>
 						{unreadCount > 0 ? (
 							<span
 								aria-hidden='true'
-								className='pointer-events-none absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-semibold text-white'
+								className='bg-danger pointer-events-none absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-semibold text-white'
 							>
 								{unreadCount}
 							</span>
@@ -69,19 +69,19 @@ export function NotificationBell(props: { workspaceId: string }) {
 						ref={panelRef}
 						transition
 						anchor='bottom end'
-						className='z-10 w-80 overflow-hidden rounded-lg bg-white text-sm shadow-lg ring-1 ring-primary/25 transition [--anchor-gap:6px] data-[closed]:-translate-y-2 data-[closed]:opacity-0 data-[enter]:duration-200 data-[leave]:duration-150'
+						className='ring-primary/25 z-10 w-80 overflow-hidden rounded-lg bg-white text-sm shadow-lg ring-1 transition [--anchor-gap:6px] data-[closed]:-translate-y-2 data-[closed]:opacity-0 data-[enter]:duration-200 data-[leave]:duration-150'
 					>
-						<div className='flex items-center justify-between border-b border-borderColor px-3 py-2.5'>
+						<div className='border-borderColor flex items-center justify-between border-b px-3 py-2.5'>
 							<span className='font-semibold'>{t('Notifications')}</span>
-							<button type='button' className='text-xs font-medium text-primary hover:underline' onClick={() => markAllRead.mutate()}>
+							<button type='button' className='text-primary text-xs font-medium hover:underline' onClick={() => markAllRead.mutate()}>
 								{t('Mark all read')}
 							</button>
 						</div>
 
 						{docs.length === 0 ? (
-							<p className='px-3 py-6 text-center text-disabled'>{t('No notifications yet')}</p>
+							<p className='text-disabled px-3 py-6 text-center'>{t('No notifications yet')}</p>
 						) : (
-							<ul className='max-h-80 divide-y divide-borderColor overflow-y-auto'>
+							<ul className='divide-borderColor max-h-80 divide-y overflow-y-auto'>
 								{docs.map((notification) => (
 									<li key={notification.id} className={notification.read_at ? '' : 'bg-primaryLight/10'}>
 										<Link
@@ -97,8 +97,8 @@ export function NotificationBell(props: { workspaceId: string }) {
 											/>
 											<span className='min-w-0 flex-1'>
 												<span className='block truncate font-medium'>{notification.title}</span>
-												<span className='block truncate text-xs text-disabled'>{notification.body}</span>
-												<span className='block text-xs text-disabled'>{formatDateTime(notification.created_at, { year: false })}</span>
+												<span className='text-disabled block truncate text-xs'>{notification.body}</span>
+												<span className='text-disabled block text-xs'>{formatDateTime(notification.created_at, { year: false })}</span>
 											</span>
 										</Link>
 									</li>
@@ -108,7 +108,7 @@ export function NotificationBell(props: { workspaceId: string }) {
 
 						<Link
 							href={`/app/${props.workspaceId}/notifications`}
-							className='block border-t border-borderColor p-2 text-center text-sm font-medium text-primary hover:bg-gray-50'
+							className='border-borderColor text-primary block border-t p-2 text-center text-sm font-medium hover:bg-gray-50'
 						>
 							{t('View all notifications')}
 						</Link>

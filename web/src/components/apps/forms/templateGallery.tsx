@@ -42,11 +42,11 @@ export function TemplateGallery({ open, setOpen, workspaceId }: TemplateGalleryP
 								allow_multiple_responses: true,
 							})
 						}
-						className='flex flex-col gap-1 rounded-md border-2 border-gray-100 p-3 text-left shadow-xs hover:border-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-60'
+						className='hover:border-primary focus-visible:outline-primary flex flex-col gap-1 rounded-md border-2 border-gray-100 p-3 text-left shadow-xs focus-visible:outline focus-visible:outline-2 disabled:cursor-not-allowed disabled:opacity-60'
 					>
 						<span className='font-semibold text-gray-900'>{t(template.name)}</span>
 						<span className='text-sm text-gray-500'>{t(template.description)}</span>
-						<span className='text-xs text-disabled'>{t('{{count}} fields', { count: template.body.length })}</span>
+						<span className='text-disabled text-xs'>{t('{{count}} fields', { count: template.body.length })}</span>
 					</button>
 				))}
 			</div>

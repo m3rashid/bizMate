@@ -85,7 +85,7 @@ export function MultiSelectInput(props: MultiSelectInputProps) {
 						<ListboxButton
 							id={props.name}
 							aria-label={props.label || props.name}
-							className='text-labelColor relative min-h-9 w-full cursor-default rounded-md bg-white py-1 pl-3 pr-10 text-left shadow-xs ring-1 ring-inset ring-gray-300 focus:outline-hidden focus:ring-2 focus:ring-primary sm:text-sm sm:leading-6'
+							className='text-labelColor focus:ring-primary relative min-h-9 w-full cursor-default rounded-md bg-white py-1 pr-10 pl-3 text-left shadow-xs ring-1 ring-gray-300 ring-inset focus:ring-2 focus:outline-hidden sm:text-sm sm:leading-6'
 						>
 							<div className='flex flex-wrap gap-1'>
 								{props.selectedRender ? (
@@ -94,10 +94,10 @@ export function MultiSelectInput(props: MultiSelectInputProps) {
 									selectedValuesOptions.map((option) => (
 										<div
 											key={option.value}
-											className='flex h-7 cursor-pointer select-none items-center justify-center rounded-lg border-2 border-borderColor bg-white py-1 pl-2 text-sm text-black'
+											className='border-borderColor flex h-7 cursor-pointer items-center justify-center rounded-lg border-2 bg-white py-1 pl-2 text-sm text-black select-none'
 										>
 											{option.label}
-											<span onClick={() => removeSelectedValue(option.value)} className='ml-2 rounded-r-lg bg-disabled px-2 text-xl'>
+											<span onClick={() => removeSelectedValue(option.value)} className='bg-disabled ml-2 rounded-r-lg px-2 text-xl'>
 												&times;
 											</span>
 										</div>
@@ -154,7 +154,7 @@ export function MultiSelectInput(props: MultiSelectInputProps) {
 							name={`${props.name}__other`}
 							required={props.required}
 							placeholder={t('Other')}
-							className='mt-1 block w-full rounded-md border-0 px-3 py-1.5 text-gray-900 ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 sm:text-sm sm:leading-6'
+							className='mt-1 block w-full rounded-md border-0 px-3 py-1.5 text-gray-900 ring-1 ring-gray-300 ring-inset placeholder:text-gray-400 sm:text-sm sm:leading-6'
 						/>
 					) : null}
 

@@ -115,7 +115,7 @@ function AddEditForm(props: AddEditFormProps) {
 				props.form?.allow_anonymous_responses ? 'on' : 'off',
 				t('Does the user need to be logged in to fill this form?'),
 				'togglerInput',
-				true,
+				false,
 				{ defaultChecked: props.form?.allow_anonymous_responses },
 			],
 			[
@@ -123,7 +123,7 @@ function AddEditForm(props: AddEditFormProps) {
 				props.form?.allow_multiple_responses ? 'on' : 'off',
 				t('Can the user submit multiple responses?'),
 				'togglerInput',
-				true,
+				false,
 				{ defaultChecked: props.form?.allow_multiple_responses },
 			],
 		];
@@ -134,7 +134,7 @@ function AddEditForm(props: AddEditFormProps) {
 				props.form.active ? 'on' : 'off',
 				t('Is this form active'),
 				'togglerInput',
-				true,
+				false,
 				{ defaultChecked: props.form.active },
 			]);
 		}
@@ -177,7 +177,7 @@ function AddEditForm(props: AddEditFormProps) {
 				<div className='flex max-h-96 flex-col overflow-y-auto'>
 					<FormRenderer formBody={formBody} className='flex grow flex-col gap-4 p-4' />
 					{props.form ? (
-						<div className='flex flex-col gap-3 border-t border-borderColor px-4 py-3'>
+						<div className='border-borderColor flex flex-col gap-3 border-t px-4 py-3'>
 							<div className='flex items-start justify-between gap-2'>
 								<div>
 									<p className='text-sm font-semibold'>{t('Route response notifications')}</p>
@@ -187,13 +187,18 @@ function AddEditForm(props: AddEditFormProps) {
 									type='button'
 									size='small'
 									variant='simple'
-									onClick={() => setNotificationRules((previous) => [...previous, { condition: emptyConditionSet() as unknown as WorkflowConditionSet, user_ids: [] }])}
+									onClick={() =>
+										setNotificationRules((previous) => [
+											...previous,
+											{ condition: emptyConditionSet() as unknown as WorkflowConditionSet, user_ids: [] },
+										])
+									}
 								>
 									{t('Add rule')}
 								</Button>
 							</div>
 							{notificationRules.map((rule, index) => (
-								<div key={index} className='flex flex-col gap-2 rounded-md border border-borderColor p-2'>
+								<div key={index} className='border-borderColor flex flex-col gap-2 rounded-md border p-2'>
 									<div className='flex items-center justify-between'>
 										<span className='text-xs font-medium'>{t('Rule {{index}}', { index: index + 1 })}</span>
 										<Button
@@ -220,7 +225,9 @@ function AddEditForm(props: AddEditFormProps) {
 										value={rule.user_ids[0] ?? ''}
 										options={[{ value: '', label: t('Nobody') }, ...memberOptions]}
 										onChange={(value) =>
-											setNotificationRules((previous) => previous.map((item, i) => (i === index ? { ...item, user_ids: value ? [value] : [] } : item)))
+											setNotificationRules((previous) =>
+												previous.map((item, i) => (i === index ? { ...item, user_ids: value ? [value] : [] } : item))
+											)
 										}
 									/>
 								</div>
@@ -230,7 +237,7 @@ function AddEditForm(props: AddEditFormProps) {
 				</div>
 
 				<ModalFooter
-					className='grow-0 border-t border-borderColor px-3 py-2'
+					className='border-borderColor grow-0 border-t px-3 py-2'
 					left={
 						<Button variant='simple' type='reset'>
 							{t('Reset')}

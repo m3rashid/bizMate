@@ -15,6 +15,7 @@ import (
 	"bizMate/apis/workflows"
 	"bizMate/assets"
 	"bizMate/i18n"
+	"bizMate/mailer"
 	"bizMate/repository"
 	"bizMate/utils"
 	"bizMate/workflow"
@@ -75,6 +76,7 @@ func main() {
 	app.Use(logger.New())
 
 	utils.InitLogsLocalPubSub()
+	mailer.StartOutboxWorker()
 	notifications.StartEmailDigestWorker()
 	notifications.StartTaskReminderWorker()
 	calendar.StartCalendarReminderWorker()

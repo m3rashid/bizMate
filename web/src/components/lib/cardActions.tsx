@@ -17,7 +17,7 @@ export type CardAction = {
 // destructive actions styled as such, with confirmation when given
 export function CardActions(props: { actions: CardAction[] }) {
 	return (
-		<div className='absolute right-1 top-1 flex items-center gap-1'>
+		<div className='absolute top-1 right-1 flex items-center gap-1'>
 			{props.actions.map((action) => {
 				const button = (
 					<IconButton

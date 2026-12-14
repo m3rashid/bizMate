@@ -13,8 +13,9 @@ import {
 	useSubmitFormResponseMutation,
 } from '@/api/forms/client';
 import { PageLoader } from '@/components/lib/loaders';
-import FaceFrownIcon from '@heroicons/react/24/outline/FaceFrownIcon';
+import { BrandLogo } from '@/components/lib/brandLogo';
 import HandThumbUpIcon from '@heroicons/react/24/outline/HandThumbUpIcon';
+import Link from 'next/link';
 import { FormEvent, MouseEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
@@ -208,18 +209,32 @@ export const FormFillup = (props: FormFillupProps) => {
 	if (isLoading || !draftToken || draftPending || minePending) return <PageLoader />;
 
 	if (!formRes || !formRes.data.active || (!props.loggedIn && !formRes.data.allow_anonymous_responses)) {
+		const message = !formRes
+			? t('Form not found')
+			: !formRes.data.active
+				? t('This Form is not accepting responses')
+				: t('You need to be logged in to fill this form');
+		const needsLogin = !!formRes?.data.active && !props.loggedIn;
 		return (
-			<div className='flex h-screen flex-col items-center justify-center gap-8 p-4'>
-				<label className='text-3xl font-bold leading-6 text-gray-900'>
-					{!formRes
-						? t('Form not found')
-						: !formRes.data.active
-							? t('This Form is not accepting responses')
-							: !props.loggedIn && !formRes.data.allow_anonymous_responses
-								? t('You need to be logged in to fill this form')
-								: ''}
-				</label>
-				<FaceFrownIcon className='h-24 w-24' />
+			<div className='flex h-screen flex-col items-center justify-center gap-6 p-4 text-center'>
+				<BrandLogo imgClassName='h-16 w-16' />
+				<div>
+					<label className='text-3xl leading-9 font-bold text-gray-900'>{message}</label>
+					<p className='mt-2 text-sm text-gray-500'>{t('If you believe this is a mistake, contact the person who shared this form.')}</p>
+				</div>
+				<div className='flex flex-col items-center gap-3'>
+					{needsLogin ? (
+						<Link
+							href={`/auth/login?next=${encodeURIComponent(typeof window === 'undefined' ? '' : window.location.pathname + window.location.search)}`}
+							className='bg-primary rounded-lg px-6 py-2 text-sm font-medium text-white hover:opacity-90'
+						>
+							{t('Login')}
+						</Link>
+					) : null}
+					<Link href='/' className='text-primary text-sm underline'>
+						{t('Go back home')}
+					</Link>
+				</div>
 			</div>
 		);
 	}
@@ -229,7 +244,7 @@ export const FormFillup = (props: FormFillupProps) => {
 			{redirectUrl ? (
 				<PageLoader />
 			) : (
-				<div className='flex items-center gap-4 rounded-lg bg-successLight p-4 px-16'>
+				<div className='bg-successLight flex items-center gap-4 rounded-lg p-4 px-16'>
 					<HandThumbUpIcon className='h-8 w-8 animate-bounce' />
 					<h1>{form?.thank_you_message || t('Your response was recorded')}</h1>
 				</div>

@@ -100,6 +100,13 @@ func Setup(initialRoute string, app *fiber.App) {
 	)
 
 	app.Get(
+		initialRoute+"/file/:assetId/thumbnail",
+		utils.CheckAuthMiddlewareWithWorkspace,
+		permissions.CheckPermissionMiddleware(repository.FormResponsesObjectType, repository.PermissionLevelRead),
+		downloadFormFileThumbnail,
+	)
+
+	app.Get(
 		initialRoute+"/response/:formId/count",
 		utils.CheckAuthMiddlewareWithWorkspace,
 		permissions.CheckPermissionMiddleware(repository.FormResponsesObjectType, repository.PermissionLevelRead),

@@ -49,7 +49,7 @@ export function Modal(props: ModalProps) {
 								)}
 							>
 								{props.title ? (
-									<div className='flex w-full items-center justify-between gap-4 border-b border-borderColor p-3'>
+									<div className='border-borderColor flex w-full items-center justify-between gap-4 border-b p-3'>
 										<DialogTitle as='h3' className={cn('text-base font-semibold leading-6 text-gray-900', props.titleClassName)}>
 											{props.title}
 										</DialogTitle>

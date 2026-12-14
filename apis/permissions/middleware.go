@@ -60,7 +60,7 @@ func CheckPermissionMiddleware(
 		if permitted {
 			return ctx.Next()
 		} else {
-			return fiber.NewError(fiber.StatusUnauthorized)
+			return fiber.NewError(fiber.StatusForbidden)
 		}
 	}
 }

@@ -69,7 +69,7 @@ export function ActivityTab(props: { workspaceId: string }) {
 		<div className='flex flex-col gap-4'>
 			<div className='flex flex-wrap items-center justify-between gap-2'>
 				<div>
-					<h1 className='text-2xl font-semibold leading-6 text-gray-900'>{t('Workspace Activity')}</h1>
+					<h1 className='text-2xl leading-6 font-semibold text-gray-900'>{t('Workspace Activity')}</h1>
 					<p className='mt-2 text-sm text-gray-700'>{t('Who changed what and when, across the workspace')}</p>
 				</div>
 				<div className='flex flex-wrap items-center gap-2'>
@@ -171,30 +171,30 @@ export function ActivityTab(props: { workspaceId: string }) {
 								const expanded = expandedActivity === activity.id;
 								return (
 									<Fragment key={activity.id}>
-										<tr className='border-t border-borderColor align-top'>
-											<td className='whitespace-nowrap px-3 py-2 text-sm'>
+										<tr className='border-borderColor border-t align-top'>
+											<td className='px-3 py-2 text-sm whitespace-nowrap'>
 												<Chip size='small' className='inline-flex items-center gap-1'>
 													<span className={`h-2 w-2 rounded-full ${levelStyles[activity.logLevel] ?? 'bg-gray-400'}`} />
 													{t(levelNames[activity.logLevel] ?? 'Info')}
 												</Chip>
 											</td>
-											<td className='whitespace-nowrap px-3 py-2 text-sm'>{formatDateTime(activity.time)}</td>
-											<td className='whitespace-nowrap px-3 py-2 text-sm'>{activity.userEmail || '-'}</td>
+											<td className='px-3 py-2 text-sm whitespace-nowrap'>{formatDateTime(activity.time)}</td>
+											<td className='px-3 py-2 text-sm whitespace-nowrap'>{activity.userEmail || '-'}</td>
 											<td className='px-3 py-2 text-sm'>
 												<div className='font-medium'>{t(humanizeActivityCode(activity.code))}</div>
-												{detail ? <div className='text-xs text-disabled'>{detail}</div> : null}
+												{detail ? <div className='text-disabled text-xs'>{detail}</div> : null}
 												{activity.data ? (
 													<button
 														type='button'
 														aria-expanded={expanded}
-														className='mt-1 cursor-pointer text-xs text-disabled hover:text-gray-700'
+														className='text-disabled mt-1 cursor-pointer text-xs hover:text-gray-700'
 														onClick={() => setExpandedActivity(expanded ? null : activity.id)}
 													>
 														{t(expanded ? 'Close' : 'Details')}
 													</button>
 												) : null}
 											</td>
-											<td className='whitespace-nowrap px-3 py-2 text-sm'>
+											<td className='px-3 py-2 text-sm whitespace-nowrap'>
 												{target ? (
 													<Link href={target.href} className='text-primary hover:text-danger'>
 														{t(target.label)}
@@ -205,7 +205,7 @@ export function ActivityTab(props: { workspaceId: string }) {
 											</td>
 										</tr>
 										{expanded && activity.data ? (
-											<tr className='border-t border-borderColor bg-gray-50'>
+											<tr className='border-borderColor border-t bg-gray-50'>
 												<td colSpan={5} className='px-3 py-2'>
 													<dl className='grid max-h-64 grid-cols-[minmax(0,auto)_minmax(0,1fr)] gap-x-6 gap-y-1 overflow-auto text-xs'>
 														{Object.entries(activity.data).map(([key, value]) => (

@@ -41,11 +41,11 @@ func seedPostgres(ctx context.Context, pool *pgxpool.Pool, ds *dataset) error {
 	for _, user := range ds.FillerUsers {
 		fillerRows = append(fillerRows, []any{
 			user.ID, user.Name, user.Email, user.Phone, "", repository.PROVIDER_CREDENTIALS,
-			ds.PasswordHash, "", "en",
+			ds.PasswordHash, "", "en", true,
 		})
 	}
 	if err := copyRows(ctx, pool, "users", []string{
-		"id", "name", "email", "phone", "avatar", "provider", "password", "refresh_token", "locale",
+		"id", "name", "email", "phone", "avatar", "provider", "password", "refresh_token", "locale", "email_verified",
 	}, fillerRows); err != nil {
 		return err
 	}
@@ -195,6 +195,67 @@ func seedPostgres(ctx context.Context, pool *pgxpool.Pool, ds *dataset) error {
 	}
 	if err := copyRows(ctx, pool, "bare_permissions", []string{
 		"id", "object_type", "object_id", "user_id", "workspace_id", "level",
+	}, rows); err != nil {
+		return err
+	}
+
+	rows = rows[:0]
+	for _, project := range ds.Projects {
+		rows = append(rows, []any{
+			project.ID, project.WorkspaceID, project.Name, project.Description,
+			project.Status, project.CreatedByID,
+		})
+	}
+	if err := copyRows(ctx, pool, "projects", []string{
+		"id", "workspace_id", "name", "description", "status", "created_by_id",
+	}, rows); err != nil {
+		return err
+	}
+
+	rows = rows[:0]
+	for _, task := range ds.Tasks {
+		var projectID any
+		if task.ProjectID != nil {
+			projectID = *task.ProjectID
+		}
+		var dueDate any
+		if task.DueDate != nil {
+			dueDate = *task.DueDate
+		}
+		rows = append(rows, []any{
+			task.ID, task.WorkspaceID, projectID, task.Title, task.Description,
+			task.Status, task.Priority, dueDate, task.CreatedByID,
+		})
+	}
+	if err := copyRows(ctx, pool, "tasks", []string{
+		"id", "workspace_id", "project_id", "title", "description", "status",
+		"priority", "due_date", "created_by_id",
+	}, rows); err != nil {
+		return err
+	}
+
+	// assignees FK to users_workspaces_relation, so memberships must be in
+	rows = rows[:0]
+	for _, assignee := range ds.TaskAssignees {
+		rows = append(rows, []any{assignee.TaskID, assignee.UserID, assignee.WorkspaceID})
+	}
+	if err := copyRows(ctx, pool, "task_assignees", []string{
+		"task_id", "user_id", "workspace_id",
+	}, rows); err != nil {
+		return err
+	}
+
+	rows = rows[:0]
+	for _, wf := range ds.Workflows {
+		rows = append(rows, []any{
+			wf.ID, wf.WorkspaceID, wf.Name, wf.Description, wf.Enabled,
+			wf.TriggerType, mustJSON(wf.TriggerConfig), mustJSON(wf.Conditions),
+			mustJSON(wf.Actions), wf.CreatedByID,
+		})
+	}
+	if err := copyRows(ctx, pool, "workflows", []string{
+		"id", "workspace_id", "name", "description", "enabled", "trigger_type",
+		"trigger_config", "conditions", "actions", "created_by_id",
 	}, rows); err != nil {
 		return err
 	}

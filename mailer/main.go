@@ -4,28 +4,27 @@ import (
 	"bizMate/repository"
 )
 
-func EmailVerificationWithOtpToUser(lang, recipientEmail, recipientName, otp string) Mail {
-	emailSubject := tr(lang, "Your OTP for email verification on Bizmate", nil)
-	emailBody := emailVerificationWithOtpToUserPartial(lang, recipientName, otp)
-	emailHtml := generateTransactionalMailBody(lang, recipientEmail, emailBody)
+// newMail composes both alternatives from one partial: the HTML body and a
+// plain-text version for clients that do not render HTML.
+func newMail(lang, recipientEmail, emailSubject, emailBody string) Mail {
 	return Mail{
 		To:       []string{recipientEmail},
 		Subject:  emailSubject,
-		BodyText: emailSubject,
-		BodyHtml: emailHtml,
+		BodyText: emailSubject + "\n\n" + plainTextFromHtml(emailBody),
+		BodyHtml: generateTransactionalMailBody(lang, recipientEmail, emailBody),
 	}
+}
+
+func EmailVerificationWithOtpToUser(lang, recipientEmail, recipientName, otp string) Mail {
+	emailSubject := tr(lang, "Your OTP for email verification on Bizmate", nil)
+	emailBody := emailVerificationWithOtpToUserPartial(lang, recipientName, otp)
+	return newMail(lang, recipientEmail, emailSubject, emailBody)
 }
 
 func EmailLoginCodeToUser(lang, recipientEmail, recipientName, code string) Mail {
 	emailSubject := tr(lang, "Your Bizmate login code", nil)
 	emailBody := loginCodeToUserPartial(lang, recipientName, code)
-	emailHtml := generateTransactionalMailBody(lang, recipientEmail, emailBody)
-	return Mail{
-		To:       []string{recipientEmail},
-		Subject:  emailSubject,
-		BodyText: emailSubject,
-		BodyHtml: emailHtml,
-	}
+	return newMail(lang, recipientEmail, emailSubject, emailBody)
 }
 
 func EmailTwoFactorStatusToUser(lang, recipientEmail, recipientName string, enabled bool) Mail {
@@ -35,13 +34,7 @@ func EmailTwoFactorStatusToUser(lang, recipientEmail, recipientName string, enab
 	}
 	emailSubject := tr(lang, subjectKey, nil)
 	emailBody := twoFactorStatusToUserPartial(lang, recipientName, enabled)
-	emailHtml := generateTransactionalMailBody(lang, recipientEmail, emailBody)
-	return Mail{
-		To:       []string{recipientEmail},
-		Subject:  emailSubject,
-		BodyText: emailSubject,
-		BodyHtml: emailHtml,
-	}
+	return newMail(lang, recipientEmail, emailSubject, emailBody)
 }
 
 func EmailRolesUpdateToUser(
@@ -53,13 +46,7 @@ func EmailRolesUpdateToUser(
 ) Mail {
 	emailSubject := tr(lang, "Your roles on {{.Workspace}} have been updated", map[string]interface{}{"Workspace": workspaceName})
 	emailBody := rolesUpdateToUserPartial(lang, recipientName, workspaceName, newRoles)
-	emailHtml := generateTransactionalMailBody(lang, recipientEmail, emailBody)
-	return Mail{
-		To:       []string{recipientEmail},
-		Subject:  emailSubject,
-		BodyText: emailSubject,
-		BodyHtml: emailHtml,
-	}
+	return newMail(lang, recipientEmail, emailSubject, emailBody)
 }
 
 func EmailPermissionsUpdateToUser(
@@ -71,13 +58,7 @@ func EmailPermissionsUpdateToUser(
 ) Mail {
 	emailSubject := tr(lang, "Your permissions on {{.Workspace}} have been updated", map[string]interface{}{"Workspace": workspaceName})
 	emailBody := permissionsUpdateToUserPartial(lang, recipientName, workspaceName, barePermissions)
-	emailHtml := generateTransactionalMailBody(lang, recipientEmail, emailBody)
-	return Mail{
-		To:       []string{recipientEmail},
-		Subject:  emailSubject,
-		BodyText: emailSubject,
-		BodyHtml: emailHtml,
-	}
+	return newMail(lang, recipientEmail, emailSubject, emailBody)
 }
 
 func EmailWorkspaceInvitationRequestToUser(
@@ -89,13 +70,7 @@ func EmailWorkspaceInvitationRequestToUser(
 ) Mail {
 	emailSubject := tr(lang, "You have been invited to a new workspace on Bizmate", nil)
 	emailBody := workspaceInvitationRequestToUserPartial(lang, recipientEmail, ownerName, workspaceName, invitationLink)
-	emailHtml := generateTransactionalMailBody(lang, recipientEmail, emailBody)
-	return Mail{
-		To:       []string{recipientEmail},
-		Subject:  emailSubject,
-		BodyText: emailSubject,
-		BodyHtml: emailHtml,
-	}
+	return newMail(lang, recipientEmail, emailSubject, emailBody)
 }
 
 func EmailWorkspaceInvitationStatusUpdateToAdmin(
@@ -112,49 +87,25 @@ func EmailWorkspaceInvitationStatusUpdateToAdmin(
 	}
 	emailSubject := tr(lang, subjectKey, map[string]interface{}{"Name": recipientName, "Workspace": workspaceName})
 	emailBody := workspaceInvitationStatusUpdateToAdminPartial(lang, ownerName, recipientName, workspaceName, accepted)
-	emailHtml := generateTransactionalMailBody(lang, recipientEmail, emailBody)
-	return Mail{
-		To:       []string{recipientEmail},
-		Subject:  emailSubject,
-		BodyText: emailSubject,
-		BodyHtml: emailHtml,
-	}
+	return newMail(lang, recipientEmail, emailSubject, emailBody)
 }
 
 func EmailRemovedFromWorkspaceStatusUpdateToUser(lang, recipientEmail, recipientName, workspaceName string) Mail {
 	emailSubject := tr(lang, "You have been removed from {{.Workspace}}", map[string]interface{}{"Workspace": workspaceName})
 	emailBody := removedFromWorkspaceStatusUpdateToUserPartial(lang, recipientName, workspaceName)
-	emailHtml := generateTransactionalMailBody(lang, recipientEmail, emailBody)
-	return Mail{
-		To:       []string{recipientEmail},
-		Subject:  emailSubject,
-		BodyText: emailSubject,
-		BodyHtml: emailHtml,
-	}
+	return newMail(lang, recipientEmail, emailSubject, emailBody)
 }
 
 func EmailPasswordResetToUser(lang, recipientEmail, recipientName, resetLink string) Mail {
 	emailSubject := tr(lang, "Reset your Bizmate password", nil)
 	emailBody := passwordResetToUserPartial(lang, recipientName, resetLink)
-	emailHtml := generateTransactionalMailBody(lang, recipientEmail, emailBody)
-	return Mail{
-		To:       []string{recipientEmail},
-		Subject:  emailSubject,
-		BodyText: emailSubject,
-		BodyHtml: emailHtml,
-	}
+	return newMail(lang, recipientEmail, emailSubject, emailBody)
 }
 
 func EmailVerifyEmailToUser(lang, recipientEmail, recipientName, verifyLink string) Mail {
 	emailSubject := tr(lang, "Verify your Bizmate email", nil)
 	emailBody := emailVerificationToUserPartial(lang, recipientName, verifyLink)
-	emailHtml := generateTransactionalMailBody(lang, recipientEmail, emailBody)
-	return Mail{
-		To:       []string{recipientEmail},
-		Subject:  emailSubject,
-		BodyText: emailSubject,
-		BodyHtml: emailHtml,
-	}
+	return newMail(lang, recipientEmail, emailSubject, emailBody)
 }
 
 type NotificationDigestItem struct {
@@ -167,11 +118,5 @@ type NotificationDigestItem struct {
 func NotificationDigestToUser(lang, recipientEmail, recipientName, workspaceName string, items []NotificationDigestItem) Mail {
 	emailSubject := tr(lang, "New notifications in {{.Workspace}}", map[string]interface{}{"Workspace": workspaceName})
 	emailBody := notificationDigestToUserPartial(lang, recipientName, workspaceName, items)
-	emailHtml := generateTransactionalMailBody(lang, recipientEmail, emailBody)
-	return Mail{
-		To:       []string{recipientEmail},
-		Subject:  emailSubject,
-		BodyText: emailSubject,
-		BodyHtml: emailHtml,
-	}
+	return newMail(lang, recipientEmail, emailSubject, emailBody)
 }

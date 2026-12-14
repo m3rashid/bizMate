@@ -52,6 +52,8 @@ export function CredentialsAuthForm(props: CredentialsAuthFormProps) {
 		setLoading(true);
 		try {
 			const formData = Object.fromEntries(new FormData(e.currentTarget).entries());
+			// the verify-email page prefills this, so a resend does not ask for it again
+			document.cookie = `last-auth-email=${encodeURIComponent(String(formData.email || ''))}; path=/; max-age=600; SameSite=Lax`;
 			const res = await fetch(baseUrl + (twoFactorChallenge ? '/auth/login/2fa' : props.type === 'login' ? '/auth/login' : '/auth/register'), {
 				method: 'POST',
 				credentials: 'include',
@@ -61,7 +63,11 @@ export function CredentialsAuthForm(props: CredentialsAuthFormProps) {
 				headers: { 'Content-Type': 'application/json', 'Accept-Language': getCookieLanguage(document.cookie) ?? 'en' },
 			});
 
-			const data = await res.json();
+			// a rate-limited or proxied response may not be JSON at all: never
+			// surface a parse error to the user
+			const data = await res.json().catch(() => null);
+			if (res.status === 429) throw new Error(t('Too many requests, please try again later'));
+			if (!data) throw new Error(t('Something went wrong, please try again'));
 			if (data && data.success && data.data?.twoFactorRequired) {
 				setTwoFactorChallenge(data.data.challenge);
 				toast.info(data.message);
@@ -162,6 +168,10 @@ export function CredentialsAuthForm(props: CredentialsAuthFormProps) {
 					</>
 				)}
 
+				{!twoFactorChallenge && props.type === 'login' && publicConfig?.data?.googleOauthEnabled ? (
+					<Button type='button' variant='simple' label={t('Login with Google')} onClick={() => (window.location.href = `${baseUrl}/auth/google`)} />
+				) : null}
+
 				<Button
 					type='submit'
 					className='mt-2'
@@ -195,7 +205,7 @@ export function CredentialsAuthForm(props: CredentialsAuthFormProps) {
 				) : null}
 
 				{twoFactorChallenge ? (
-					<button type='button' className='text-sm text-primary hover:text-danger' onClick={() => setTwoFactorChallenge('')}>
+					<button type='button' className='text-primary hover:text-danger text-sm' onClick={() => setTwoFactorChallenge('')}>
 						{t('Back to login')}
 					</button>
 				) : null}
@@ -204,7 +214,7 @@ export function CredentialsAuthForm(props: CredentialsAuthFormProps) {
 			{registerError ? (
 				<p className='text-sm text-gray-700'>
 					{registerError}{' '}
-					<Link href={loginHref} className='cursor-pointer text-primary hover:text-danger'>
+					<Link href={loginHref} className='text-primary hover:text-danger cursor-pointer'>
 						{t('Log in instead')}
 					</Link>
 				</p>
