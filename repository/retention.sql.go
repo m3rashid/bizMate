@@ -39,6 +39,19 @@ func (q *Queries) ClearOldAgentRunPrompts(ctx context.Context, updatedAt pgtype.
 	return result.RowsAffected(), nil
 }
 
+const deleteOldAgentConnections = `-- name: DeleteOldAgentConnections :execrows
+delete from agent_connections
+where status = 'revoked' and revoked_at < $1
+`
+
+func (q *Queries) DeleteOldAgentConnections(ctx context.Context, revokedAt pgtype.Timestamptz) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteOldAgentConnections, revokedAt)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const deleteOldAgentRunEvents = `-- name: DeleteOldAgentRunEvents :execrows
 delete from agent_run_events where created_at < $1
 `
@@ -95,6 +108,20 @@ delete from consent_grants where created_at < $1
 
 func (q *Queries) DeleteOldConsentGrants(ctx context.Context, createdAt pgtype.Timestamptz) (int64, error) {
 	result, err := q.db.Exec(ctx, deleteOldConsentGrants, createdAt)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deleteOldCreditAccounts = `-- name: DeleteOldCreditAccounts :execrows
+delete from credit_accounts ca
+where ca.period_start < $1
+  and not exists (select 1 from credit_ledger cl where cl.account_id = ca.id)
+`
+
+func (q *Queries) DeleteOldCreditAccounts(ctx context.Context, periodStart pgtype.Date) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteOldCreditAccounts, periodStart)
 	if err != nil {
 		return 0, err
 	}

@@ -28,3 +28,12 @@ delete from consent_grants where created_at < $1;
 -- name: DeleteOldAgentRuns :execrows
 delete from agent_runs
 where created_at < $1 and status in ('success', 'failed', 'canceled');
+
+-- name: DeleteOldAgentConnections :execrows
+delete from agent_connections
+where status = 'revoked' and revoked_at < $1;
+
+-- name: DeleteOldCreditAccounts :execrows
+delete from credit_accounts ca
+where ca.period_start < $1
+  and not exists (select 1 from credit_ledger cl where cl.account_id = ca.id);

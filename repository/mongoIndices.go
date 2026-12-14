@@ -51,7 +51,7 @@ func CreateMongoCollectionIndices(ctx context.Context, db *mongo.Database) error
 	_, err = db.Collection(LOG_COLLECTION_NAME).Indexes().CreateMany(ctx, []mongo.IndexModel{
 		{
 			Keys:    bson.D{{Key: "time", Value: 1}},
-			Options: options.Index().SetName("log_ttl").SetExpireAfterSeconds(int32((90 * 24 * time.Hour).Seconds())),
+			Options: options.Index().SetName("log_ttl").SetExpireAfterSeconds(int32((365 * 24 * time.Hour).Seconds())),
 		},
 		{
 			Keys:    bson.D{{Key: "wId", Value: 1}, {Key: "time", Value: -1}},

@@ -13,34 +13,40 @@ import (
 )
 
 type Config struct {
-	PromptsAfter   time.Duration
-	PayloadsAfter  time.Duration
-	EventsAfter    time.Duration
-	ApprovalsAfter time.Duration
-	TokensAfter    time.Duration
-	RunsAfter      time.Duration
+	PromptsAfter     time.Duration
+	PayloadsAfter    time.Duration
+	EventsAfter      time.Duration
+	ApprovalsAfter   time.Duration
+	TokensAfter      time.Duration
+	RunsAfter        time.Duration
+	ConnectionsAfter time.Duration
+	AccountsAfter    time.Duration
 }
 
 func DefaultConfig() Config {
 	return Config{
-		PromptsAfter:   90 * 24 * time.Hour,
-		PayloadsAfter:  30 * 24 * time.Hour,
-		EventsAfter:    30 * 24 * time.Hour,
-		ApprovalsAfter: 365 * 24 * time.Hour,
-		TokensAfter:    30 * 24 * time.Hour,
-		RunsAfter:      365 * 24 * time.Hour,
+		PromptsAfter:     90 * 24 * time.Hour,
+		PayloadsAfter:    30 * 24 * time.Hour,
+		EventsAfter:      30 * 24 * time.Hour,
+		ApprovalsAfter:   365 * 24 * time.Hour,
+		TokensAfter:      30 * 24 * time.Hour,
+		RunsAfter:        365 * 24 * time.Hour,
+		ConnectionsAfter: 365 * 24 * time.Hour,
+		AccountsAfter:    2 * 365 * 24 * time.Hour,
 	}
 }
 
 type Stats struct {
-	PromptsCleared   int64
-	EventsDeleted    int64
-	PayloadsCleared  int64
-	ApprovalsDeleted int64
-	TokensDeleted    int64
-	CodesDeleted     int64
-	ConsentDeleted   int64
-	RunsDeleted      int64
+	PromptsCleared     int64
+	EventsDeleted      int64
+	PayloadsCleared    int64
+	ApprovalsDeleted   int64
+	TokensDeleted      int64
+	CodesDeleted       int64
+	ConsentDeleted     int64
+	RunsDeleted        int64
+	ConnectionsDeleted int64
+	AccountsDeleted    int64
 }
 
 func cutoff(now time.Time, after time.Duration) pgtype.Timestamptz {
@@ -75,6 +81,12 @@ func Run(ctx context.Context, queries *repository.Queries, config Config) (Stats
 		return stats, err
 	}
 	if stats.RunsDeleted, err = queries.DeleteOldAgentRuns(ctx, cutoff(now, config.RunsAfter)); err != nil {
+		return stats, err
+	}
+	if stats.ConnectionsDeleted, err = queries.DeleteOldAgentConnections(ctx, cutoff(now, config.ConnectionsAfter)); err != nil {
+		return stats, err
+	}
+	if stats.AccountsDeleted, err = queries.DeleteOldCreditAccounts(ctx, pgtype.Date{Time: now.Add(-config.AccountsAfter), Valid: true}); err != nil {
 		return stats, err
 	}
 
