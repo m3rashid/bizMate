@@ -168,6 +168,22 @@ func removeAllowedClient(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
+	// removing the client forces re-consent: kill its live connections now
+	connections, err := queries.ListAgentConnectionsForWorkspace(ctx.Context(), workspaceId)
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	for _, connection := range connections {
+		if connection.ClientID != clientID || connection.Status != "active" {
+			continue
+		}
+		_, _ = queries.RevokeAgentConnection(ctx.Context(), connection.ID)
+		_ = queries.RevokeConnectionTokens(ctx.Context(), connection.ID)
+		_, _ = queries.UpdateAgentStatus(ctx.Context(), repository.UpdateAgentStatusParams{
+			ID: connection.AgentID, WorkspaceID: workspaceId, Status: "archived",
+		})
+	}
+
 	go utils.LogInfo(repository.AgentEventPolicyUpdated, utils.GetUserEmailFromCtx(ctx), workspaceId, repository.AgentObjectType, repository.LogData{
 		"client_id": clientID.String(),
 	})
