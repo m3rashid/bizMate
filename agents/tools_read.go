@@ -9,6 +9,7 @@ import (
 
 	"bizMate/repository"
 	"bizMate/services/tasks"
+	"bizMate/utils"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -64,6 +65,7 @@ func ReadTools() []Tool {
 		listWorkspaceMembersTool(),
 		listCalendarEventsTool(),
 		listNotificationsTool(),
+		listActivityTool(),
 	}
 }
 
@@ -336,6 +338,34 @@ func listCalendarEventsTool() Tool {
 				IsPrivate:   true,
 				StartTime:   pgtype.Timestamptz{Time: from, Valid: true},
 				EndTime:     pgtype.Timestamptz{Time: to, Valid: true},
+			})
+		})
+}
+
+type listActivityInput struct {
+	ObjectType string `json:"object_type"`
+	AgentID    string `json:"agent_id"`
+	Limit      int    `json:"limit"`
+}
+
+func listActivityTool() Tool {
+	return NewReadTool("activity.list", "List recent activity in the workspace, optionally filtered by object type or agent.",
+		json.RawMessage(`{"type":"object","properties":{"object_type":{"type":"string"},"agent_id":{"type":"string"},"limit":{"type":"integer","minimum":1,"maximum":50}}}`),
+		repository.ActivityObjectType,
+		func(rows []repository.Log) string { return fmt.Sprintf("Found %d activity entries.", len(rows)) },
+		func(ctx context.Context, env ToolEnv, in listActivityInput) ([]repository.Log, error) {
+			mongoConn, err := utils.GetMongoDB()
+			if err != nil {
+				return nil, err
+			}
+			return repository.PaginateWorkspaceActivity(ctx, mongoConn, repository.PaginateWorkspaceActivityParams{
+				Limit:       int64(clampLimit(in.Limit)),
+				Offset:      0,
+				WorkspaceID: env.Actor.WorkspaceID,
+				Filters: repository.ActivityFilters{
+					ObjectType: in.ObjectType,
+					AgentID:    in.AgentID,
+				},
 			})
 		})
 }
