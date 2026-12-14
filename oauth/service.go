@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"bizMate/repository"
+	"bizMate/services/notifications"
 	"bizMate/utils"
 
 	"github.com/google/uuid"
@@ -224,6 +225,8 @@ func ensureConnection(ctx context.Context, q *repository.Queries, clientID, user
 	go utils.LogInfo(repository.AgentEventConnectionCreated, "", workspaceID, repository.AgentObjectType, repository.LogData{
 		"agent_id": agentID.String(), "owner_id": userID.String(), "client_id": clientID.String(),
 	})
+	notifications.NotifyAgentUser(ctx, q, workspaceID, userID, "External agent connected",
+		"An external agent was connected to your account.", "/app/"+workspaceID.String()+"/connections", agentID)
 	return connection, nil
 }
 
