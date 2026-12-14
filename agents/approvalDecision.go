@@ -1,0 +1,146 @@
+package agents
+
+import (
+	"context"
+	"errors"
+
+	"bizMate/repository"
+	"bizMate/services/credits"
+	permissionservice "bizMate/services/permissions"
+	"bizMate/utils"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
+)
+
+var (
+	ErrApprovalNotFound = errors.New("approval not found")
+	ErrApprovalDecided  = errors.New("approval already decided")
+	ErrApprovalStale    = errors.New("approval no longer valid")
+	ErrApprovalBudget   = errors.New("budget exhausted")
+)
+
+// BudgetExhausted reports whether the run's owner can afford another step.
+func BudgetExhausted(ctx context.Context, q *repository.Queries, run repository.AgentRun) (bool, error) {
+	policy, err := q.GetWorkspaceAgentPolicy(ctx, run.WorkspaceID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return true, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	if policy.PoolLimit <= 0 {
+		return true, nil
+	}
+
+	period := pgtype.Date{Time: credits.CurrentPeriod(), Valid: true}
+	pool, err := q.GetPoolAccount(ctx, repository.GetPoolAccountParams{WorkspaceID: run.WorkspaceID, PeriodStart: period})
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return false, err
+	}
+	if err == nil && pool.Used+pool.Reserved >= pool.Limit {
+		return true, nil
+	}
+
+	allowance, err := q.GetAllowanceAccount(ctx, repository.GetAllowanceAccountParams{
+		WorkspaceID: run.WorkspaceID,
+		UserID:      pgtype.UUID{Bytes: run.OwnerID, Valid: true},
+		PeriodStart: period,
+	})
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return false, err
+	}
+	return err == nil && allowance.Used+allowance.Reserved >= allowance.Limit, nil
+}
+
+// ApproveAndResume re-checks the actor and budget, approves the pending action
+// and starts its execution. It never widens what the agent may do.
+func ApproveAndResume(ctx context.Context, queries *repository.Queries, approvalID, approverID uuid.UUID, note string) (uuid.UUID, error) {
+	pgConn, err := utils.GetPostgresDB()
+	if err != nil {
+		return uuid.Nil, err
+	}
+	tx, err := pgConn.Begin(ctx)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	defer tx.Rollback(ctx)
+	q := queries.WithTx(tx)
+
+	approval, err := q.GetApprovalRequestForUpdate(ctx, approvalID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return uuid.Nil, ErrApprovalNotFound
+	}
+	if err != nil {
+		return uuid.Nil, err
+	}
+	if approval.Status != "pending" {
+		return uuid.Nil, ErrApprovalDecided
+	}
+
+	action, err := q.GetAgentActionForUpdate(ctx, approval.ActionID)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	if action.Status != "pending_approval" {
+		return uuid.Nil, ErrApprovalStale
+	}
+
+	run, err := q.GetAgentRun(ctx, action.RunID)
+	if err != nil {
+		return uuid.Nil, err
+	}
+
+	tool, ok := DefaultRegistry().Get(action.ToolName)
+	if !ok {
+		return uuid.Nil, ErrApprovalStale
+	}
+	agentID := run.AgentID
+	reason, err := permissionservice.CanActor(ctx, permissionservice.Actor{
+		UserID:      run.OwnerID,
+		WorkspaceID: run.WorkspaceID,
+		AgentID:     &agentID,
+	}, tool.ObjectType, uuid.Nil, tool.Level)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	if reason != permissionservice.ReasonAllowed {
+		return uuid.Nil, ErrApprovalStale
+	}
+
+	exhausted, err := BudgetExhausted(ctx, q, run)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	if exhausted {
+		return uuid.Nil, ErrApprovalBudget
+	}
+
+	if _, err := q.DecideApprovalRequest(ctx, repository.DecideApprovalRequestParams{
+		ID: approvalID, Status: "approved",
+		ApproverID:   pgtype.UUID{Bytes: approverID, Valid: true},
+		DecisionNote: &note,
+	}); err != nil {
+		return uuid.Nil, err
+	}
+	if _, err := q.SetAgentActionStatus(ctx, repository.SetAgentActionStatusParams{
+		ID: action.ID, Status: "approved", Status_2: "pending_approval",
+	}); err != nil {
+		return uuid.Nil, err
+	}
+	if _, err := q.UpdateAgentRunStatus(ctx, repository.UpdateAgentRunStatusParams{
+		ID: run.ID, Status: "queued", Status_2: "waiting_approval",
+	}); err != nil {
+		return uuid.Nil, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return uuid.Nil, err
+	}
+
+	_, _ = (RunStore{Queries: queries}).AppendEvent(ctx, run.ID, "approval.decided", map[string]interface{}{
+		"approvalId": approvalID.String(), "decision": "approved",
+	})
+	StartApprovalResume(ctx, queries, action.ID)
+	return action.ID, nil
+}

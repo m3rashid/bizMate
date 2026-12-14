@@ -1,7 +1,6 @@
 package agents
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -11,7 +10,6 @@ import (
 	"bizMate/apis/permissions"
 	"bizMate/i18n"
 	"bizMate/repository"
-	"bizMate/services/credits"
 	"bizMate/services/notifications"
 	permissionservice "bizMate/services/permissions"
 	"bizMate/utils"
@@ -301,7 +299,7 @@ func decideApproval(ctx *fiber.Ctx) error {
 		deniedCode = "permission_denied"
 		deniedMessage = "The agent no longer has permission for this action"
 	} else {
-		exhausted, budgetErr := approvalBudgetExhausted(ctx.Context(), txQueries, run)
+		exhausted, budgetErr := agentdomain.BudgetExhausted(ctx.Context(), txQueries, run)
 		if budgetErr != nil {
 			return fiber.NewError(fiber.StatusInternalServerError)
 		}
@@ -355,39 +353,6 @@ func decideApproval(ctx *fiber.Ctx) error {
 		action.ToolName+" was approved.", fmt.Sprintf("/app/%s/approvals", workspaceId), approvalId)
 
 	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(nil, i18n.ToLocalString(ctx, "Approval accepted")))
-}
-
-// approvalBudgetExhausted reports whether the run's owner can afford another step.
-func approvalBudgetExhausted(ctx context.Context, q *repository.Queries, run repository.AgentRun) (bool, error) {
-	policy, err := q.GetWorkspaceAgentPolicy(ctx, run.WorkspaceID)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return true, nil
-	}
-	if err != nil {
-		return false, err
-	}
-	if policy.PoolLimit <= 0 {
-		return true, nil
-	}
-
-	period := pgtype.Date{Time: credits.CurrentPeriod(), Valid: true}
-	pool, err := q.GetPoolAccount(ctx, repository.GetPoolAccountParams{WorkspaceID: run.WorkspaceID, PeriodStart: period})
-	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-		return false, err
-	}
-	if err == nil && pool.Used+pool.Reserved >= pool.Limit {
-		return true, nil
-	}
-
-	allowance, err := q.GetAllowanceAccount(ctx, repository.GetAllowanceAccountParams{
-		WorkspaceID: run.WorkspaceID,
-		UserID:      pgtype.UUID{Bytes: run.OwnerID, Valid: true},
-		PeriodStart: period,
-	})
-	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-		return false, err
-	}
-	return err == nil && allowance.Used+allowance.Reserved >= allowance.Limit, nil
 }
 
 func undoAction(ctx *fiber.Ctx) error {
