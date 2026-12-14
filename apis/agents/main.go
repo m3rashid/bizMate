@@ -74,6 +74,13 @@ func Setup(initialRoute string, app *fiber.App) {
 		streamAgentRun,
 	)
 
+	app.Post(
+		initialRoute+"/runs/:runId/cancel",
+		utils.CheckAuthMiddlewareWithWorkspace,
+		permissions.CheckPermissionMiddleware(repository.AgentObjectType, repository.PermissionLevelRead),
+		cancelAgentRun,
+	)
+
 	app.Get(
 		initialRoute+"/approvals/all",
 		utils.CheckAuthMiddlewareWithWorkspace,

@@ -72,6 +72,34 @@ func createAgentRun(ctx *fiber.Ctx) error {
 	)
 }
 
+func cancelAgentRun(ctx *fiber.Ctx) error {
+	pgConn, err := utils.GetPostgresDB()
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	queries := repository.New(pgConn)
+
+	run, _, err := loadRunForActor(ctx, queries)
+	if err != nil {
+		return err
+	}
+
+	canceled, err := queries.CancelAgentRun(ctx.Context(), run.ID)
+	if err == pgx.ErrNoRows {
+		return fiber.NewError(fiber.StatusConflict, i18n.ToLocalString(ctx, "This run cannot be canceled"))
+	}
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	if err := queries.CancelApprovalsForRun(ctx.Context(), run.ID); err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+
+	return ctx.Status(fiber.StatusOK).JSON(
+		utils.SendResponse(canceled, i18n.ToLocalString(ctx, "Agent run canceled")),
+	)
+}
+
 func listAgentRuns(ctx *fiber.Ctx) error {
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {

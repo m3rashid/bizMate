@@ -121,6 +121,14 @@ func ExecuteRun(ctx context.Context, queries *repository.Queries, runID uuid.UUI
 	loop.Limiter = func(ctx context.Context) (bool, error) {
 		return rateLimiter.Allow(ctx, run.OwnerID, run.WorkspaceID)
 	}
+	loop.Stopped = func(ctx context.Context) bool {
+		current, err := queries.GetAgentRun(ctx, run.ID)
+		if err == nil && current.Status == "canceled" {
+			return true
+		}
+		currentAgent, err := queries.GetAgentById(ctx, run.AgentID)
+		return err == nil && currentAgent.Status != "active"
+	}
 
 	env := ToolEnv{
 		Actor: permissionservice.Actor{

@@ -75,6 +75,7 @@ type Loop struct {
 	Tools    ToolInvoker
 	Registry *Registry
 	Config   LoopConfig
+	Stopped  func(ctx context.Context) bool
 	// Meter is optional: when set, every model call reserves budget first and
 	// settles with the reported usage.
 	Meter Meter
@@ -129,6 +130,9 @@ func (l *Loop) Run(
 	for step := 0; step < l.Config.MaxSteps; step++ {
 		if err := ctx.Err(); err != nil {
 			return result, err
+		}
+		if l.Stopped != nil && l.Stopped(ctx) {
+			return result, context.Canceled
 		}
 		if l.Limiter != nil {
 			allowed, err := l.Limiter(ctx)
