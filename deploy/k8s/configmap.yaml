@@ -1,0 +1,19 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: bizmate-config
+# Non-secret settings shared by the API and every worker.
+data:
+  PORT: "4000"
+  SERVER_MODE: production
+  FRONTEND_URL: https://app.example.com
+  AUTH_CLIENT_CALLBACK: https://app.example.com/auth/login
+  COOKIE_DOMAIN: .example.com
+  AWS_REGION: us-east-1
+  # the API only enqueues; the workflow worker owns execution and the scheduler
+  WORKFLOW_QUEUE_ENABLED: "true"
+  AGENT_QUEUE_ENABLED: "true"
+  THUMBNAIL_QUEUE_ENABLED: "true"
+  WORKFLOW_JOBS_QUEUE_URL: https://sqs.us-east-1.amazonaws.com/000000000000/workflow-jobs
+  AGENT_JOBS_QUEUE_URL: https://sqs.us-east-1.amazonaws.com/000000000000/agent-jobs
+  THUMBNAIL_JOBS_QUEUE_URL: https://sqs.us-east-1.amazonaws.com/000000000000/thumbnail-jobs

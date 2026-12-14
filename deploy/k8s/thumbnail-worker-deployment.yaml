@@ -1,0 +1,35 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bizmate-thumbnail-worker
+  labels:
+    app.kubernetes.io/name: bizmate-thumbnail-worker
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: bizmate-thumbnail-worker
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: bizmate-thumbnail-worker
+    spec:
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+      containers:
+        - name: thumbnail-worker
+          image: bizmate:latest
+          command: ["/app/thumbnail-worker"]
+          envFrom:
+            - configMapRef:
+                name: bizmate-config
+            - secretRef:
+                name: bizmate-secrets
+          resources:
+            # ffmpeg and poppler are CPU-hungry
+            requests:
+              cpu: 200m
+              memory: 256Mi
+            limits:
+              memory: 1Gi
