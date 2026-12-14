@@ -126,7 +126,10 @@ func trimHistory(system string, history []agentruntime.Message, maxTokens, maxOu
 				drop++
 			}
 		}
-		history = append(history[:1], history[drop:]...)
+		trimmed := make([]agentruntime.Message, 0, len(history)-drop+1)
+		trimmed = append(trimmed, history[0])
+		trimmed = append(trimmed, history[drop:]...)
+		history = trimmed
 	}
 	return history
 }

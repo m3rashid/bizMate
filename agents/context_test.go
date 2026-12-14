@@ -7,6 +7,21 @@ import (
 	agentruntime "bizMate/agents/runtime"
 )
 
+func BenchmarkTrimHistory(b *testing.B) {
+	history := []agentruntime.Message{{Role: agentruntime.RoleUser, Content: "original prompt"}}
+	for i := 0; i < 200; i++ {
+		history = append(history,
+			agentruntime.Message{Role: agentruntime.RoleAssistant, Content: strings.Repeat("a", 200), ToolCalls: []agentruntime.ToolCall{{ID: "1", Name: "tasks.list"}}},
+			agentruntime.Message{Role: agentruntime.RoleTool, Content: strings.Repeat("x", 2000), ToolCallID: "1", ToolName: "tasks.list"},
+		)
+	}
+
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		_ = trimHistory("system", history, 4000, 512)
+	}
+}
+
 func TestTrimHistoryKeepsPromptAndToolPairs(t *testing.T) {
 	history := []agentruntime.Message{
 		{Role: agentruntime.RoleUser, Content: "original prompt"},
