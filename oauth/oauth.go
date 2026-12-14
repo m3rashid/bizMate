@@ -170,6 +170,7 @@ var agentObjectTypes = []repository.ObjectType{
 	repository.ProjectObjectType,
 	repository.CalendarEventObjectType,
 	repository.WorkflowObjectType,
+	repository.AgentObjectType,
 }
 
 // AgentScopesForOAuth turns coarse OAuth scopes into the agent scope rows the

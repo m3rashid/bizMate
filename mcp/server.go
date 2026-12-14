@@ -154,6 +154,29 @@ func (s Server) callTool(ctx context.Context, session Session, id json.RawMessag
 		return errorResponse(id, InvalidParams, "the granted scopes do not allow this tool")
 	}
 
+	// writes are always proposed for approval: external clients never act
+	// autonomously in v1, regardless of the agent's own policy
+	if tool.Risk != agents.RiskRead {
+		approvalID, runID, err := agents.ProposeExternalAction(ctx, s.Queries, session.Actor, tool, input.Arguments)
+		if err != nil {
+			var denied *agents.DeniedError
+			if errors.As(err, &denied) {
+				return errorResponse(id, InvalidParams, string(denied.Reason))
+			}
+			return errorResponse(id, InternalError, "could not propose the action")
+		}
+		return okResponse(id, map[string]interface{}{
+			"content": []map[string]string{{"type": "text", "text": "Approval required. The workspace owner must approve this action."}},
+			"structuredContent": map[string]interface{}{
+				"status":     "approval_required",
+				"approvalId": approvalID.String(),
+				"runId":      runID.String(),
+				"pollTool":   "approvals.status",
+			},
+			"isError": false,
+		})
+	}
+
 	result, err := s.Registry.Invoke(ctx, agents.ToolEnv{Actor: session.Actor, Queries: s.Queries}, input.Name, input.Arguments)
 	if err != nil {
 		var denied *agents.DeniedError

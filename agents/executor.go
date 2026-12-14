@@ -20,9 +20,12 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-// DefaultRegistry is the v1 capability set: read tools plus approval-gated writes.
+// DefaultRegistry is the v1 capability set: read tools, approval-gated writes
+// and approval polling.
 func DefaultRegistry() *Registry {
-	return NewRegistry(append(ReadTools(), CreateTools()...)...)
+	tools := append(ReadTools(), CreateTools()...)
+	tools = append(tools, ApprovalStatusTool())
+	return NewRegistry(tools...)
 }
 
 func newProvider() (agentruntime.Provider, string, error) {
@@ -291,50 +294,50 @@ func (i approvalInvoker) Invoke(ctx context.Context, env ToolEnv, name string, i
 	return i.propose(ctx, tool, input)
 }
 
-// propose persists the action and its approval, parks the run, and asks the
-// loop to stop.
-func (i approvalInvoker) propose(ctx context.Context, tool Tool, input json.RawMessage) (ToolResult, error) {
+// ProposeAction persists an action and its approval, parks the run, emits the
+// event and notifies the owner. It returns the approval id.
+func ProposeAction(ctx context.Context, queries *repository.Queries, run repository.AgentRun, agent repository.Agent, tool Tool, input json.RawMessage) (uuid.UUID, error) {
 	objectID, err := utils.GenerateUuidV7()
 	if err != nil {
-		return ToolResult{}, err
+		return uuid.Nil, err
 	}
 	actionID, err := utils.GenerateUuidV7()
 	if err != nil {
-		return ToolResult{}, err
+		return uuid.Nil, err
 	}
 	approvalID, err := utils.GenerateUuidV7()
 	if err != nil {
-		return ToolResult{}, err
+		return uuid.Nil, err
 	}
 
 	diff, undo, err := buildProposal(tool, objectID, input)
 	if err != nil {
-		return ToolResult{}, err
+		return uuid.Nil, err
 	}
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return ToolResult{}, err
+		return uuid.Nil, err
 	}
 	tx, err := pgConn.Begin(ctx)
 	if err != nil {
-		return ToolResult{}, err
+		return uuid.Nil, err
 	}
 	defer tx.Rollback(ctx)
-	txQueries := i.queries.WithTx(tx)
+	txQueries := queries.WithTx(tx)
 
 	// park the run first: if it is no longer running, nothing is proposed
 	if _, err := txQueries.UpdateAgentRunStatus(ctx, repository.UpdateAgentRunStatusParams{
-		ID:       i.run.ID,
+		ID:       run.ID,
 		Status:   "waiting_approval",
 		Status_2: "running",
 	}); err != nil {
-		return ToolResult{}, err
+		return uuid.Nil, err
 	}
 
 	action, err := txQueries.CreateAgentAction(ctx, repository.CreateAgentActionParams{
 		ID:            actionID,
-		RunID:         i.run.ID,
+		RunID:         run.ID,
 		ObjectType:    string(tool.ObjectType),
 		ObjectID:      objectID,
 		Operation:     "create",
@@ -348,23 +351,23 @@ func (i approvalInvoker) propose(ctx context.Context, tool Tool, input json.RawM
 		ToolName:      tool.Name,
 	})
 	if err != nil {
-		return ToolResult{}, err
+		return uuid.Nil, err
 	}
 
 	if _, err := txQueries.CreateApprovalRequest(ctx, repository.CreateApprovalRequestParams{
 		ID:       approvalID,
 		ActionID: action.ID,
-		OwnerID:  i.run.OwnerID,
+		OwnerID:  run.OwnerID,
 	}); err != nil {
-		return ToolResult{}, err
+		return uuid.Nil, err
 	}
 
 	if err := tx.Commit(ctx); err != nil {
-		return ToolResult{}, err
+		return uuid.Nil, err
 	}
 
-	store := RunStore{Queries: i.queries}
-	_, _ = store.AppendEvent(ctx, i.run.ID, "approval.required", map[string]interface{}{
+	store := RunStore{Queries: queries}
+	_, _ = store.AppendEvent(ctx, run.ID, "approval.required", map[string]interface{}{
 		"approvalId": approvalID.String(),
 		"actionId":   actionID.String(),
 		"tool":       tool.Name,
@@ -373,12 +376,68 @@ func (i approvalInvoker) propose(ctx context.Context, tool Tool, input json.RawM
 	})
 
 	notifications.NotifyAgentUser(
-		ctx, i.queries, i.run.WorkspaceID, i.run.OwnerID,
+		ctx, queries, run.WorkspaceID, run.OwnerID,
 		"Approval needed",
-		fmt.Sprintf("%s wants to run %s", i.agent.Name, tool.Name),
-		fmt.Sprintf("/app/%s/approvals", i.run.WorkspaceID),
+		fmt.Sprintf("%s wants to run %s", agent.Name, tool.Name),
+		fmt.Sprintf("/app/%s/approvals", run.WorkspaceID),
 		approvalID,
 	)
 
+	return approvalID, nil
+}
+
+// propose parks the run through the shared proposal path and asks the loop to
+// stop.
+func (i approvalInvoker) propose(ctx context.Context, tool Tool, input json.RawMessage) (ToolResult, error) {
+	if _, err := ProposeAction(ctx, i.queries, i.run, i.agent, tool, input); err != nil {
+		return ToolResult{}, err
+	}
 	return ToolResult{}, ErrApprovalRequired
+}
+
+// ProposeExternalAction creates a run for an MCP call and proposes the action,
+// always approval-gated: external clients never act autonomously in v1.
+func ProposeExternalAction(ctx context.Context, queries *repository.Queries, actor permissionservice.Actor, tool Tool, input json.RawMessage) (uuid.UUID, uuid.UUID, error) {
+	if actor.AgentID == nil {
+		return uuid.Nil, uuid.Nil, errors.New("external action needs an agent")
+	}
+
+	reason, err := permissionservice.CanActor(ctx, actor, tool.ObjectType, uuid.Nil, tool.Level)
+	if err != nil {
+		return uuid.Nil, uuid.Nil, err
+	}
+	if reason != permissionservice.ReasonAllowed {
+		return uuid.Nil, uuid.Nil, &DeniedError{Reason: reason}
+	}
+
+	agentRow, err := queries.GetAgentById(ctx, *actor.AgentID)
+	if err != nil {
+		return uuid.Nil, uuid.Nil, err
+	}
+
+	runID, err := utils.GenerateUuidV7()
+	if err != nil {
+		return uuid.Nil, uuid.Nil, err
+	}
+	run, err := queries.CreateAgentRun(ctx, repository.CreateAgentRunParams{
+		ID:          runID,
+		AgentID:     agentRow.ID,
+		WorkspaceID: actor.WorkspaceID,
+		OwnerID:     actor.UserID,
+		Trigger:     "mcp",
+		Prompt:      "External agent requested " + tool.Name,
+	})
+	if err != nil {
+		return uuid.Nil, uuid.Nil, err
+	}
+	claimed, err := queries.ClaimAgentRun(ctx, run.ID)
+	if err != nil {
+		return uuid.Nil, uuid.Nil, err
+	}
+
+	approvalID, err := ProposeAction(ctx, queries, claimed, agentRow, tool, input)
+	if err != nil {
+		return uuid.Nil, uuid.Nil, err
+	}
+	return approvalID, claimed.ID, nil
 }

@@ -146,7 +146,24 @@ func ensureConnection(ctx context.Context, q *repository.Queries, clientID, user
 		WorkspaceID: workspaceID,
 	})
 	if err == nil {
-		return q.UpdateConnectionScopes(ctx, repository.UpdateConnectionScopesParams{ID: existing.ID, Scopes: marshalJSON(scopes)})
+		updated, err := q.UpdateConnectionScopes(ctx, repository.UpdateConnectionScopesParams{ID: existing.ID, Scopes: marshalJSON(scopes)})
+		if err != nil {
+			return repository.AgentConnection{}, err
+		}
+		// a re-consent can widen or narrow the scopes: mirror them on the agent
+		if err := q.DeleteAgentScopes(ctx, existing.AgentID); err != nil {
+			return repository.AgentConnection{}, err
+		}
+		for _, scope := range AgentScopesForOAuth(scopes) {
+			if err := q.AddAgentScope(ctx, repository.AddAgentScopeParams{
+				AgentID:    existing.AgentID,
+				ObjectType: string(scope.ObjectType),
+				Level:      int32(scope.Level),
+			}); err != nil {
+				return repository.AgentConnection{}, err
+			}
+		}
+		return updated, nil
 	}
 	if !errors.Is(err, pgx.ErrNoRows) {
 		return repository.AgentConnection{}, err
