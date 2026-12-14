@@ -292,6 +292,18 @@ func ExecuteApprovedAction(ctx context.Context, queries *repository.Queries, act
 
 const undoWindow = 24 * time.Hour
 
+// needsHumanApproval decides whether a write must be confirmed by a person.
+// act-within-scope never covers high-risk writes or an approval-floor object.
+func needsHumanApproval(tool Tool, approvalPolicy string, approvalFloor map[string]bool) bool {
+	if tool.Risk == RiskRead {
+		return false
+	}
+	if tool.Risk == RiskHighWrite || approvalFloor[string(tool.ObjectType)] {
+		return true
+	}
+	return approvalPolicy != "act_within_scope"
+}
+
 // approvalInvoker sits between the loop and the registry: read tools execute,
 // write tools are proposed for approval according to the agent's policy.
 type approvalInvoker struct {
@@ -311,11 +323,7 @@ func (i approvalInvoker) Invoke(ctx context.Context, env ToolEnv, name string, i
 		return ToolResult{}, &DeniedError{Reason: reason}
 	}
 
-	needsApproval := tool.Risk != RiskRead
-	// act-within-scope never covers high-risk writes or an approval-floor object
-	if needsApproval && tool.Risk != RiskHighWrite && i.agent.ApprovalPolicy == "act_within_scope" && !i.approvalFloor[string(tool.ObjectType)] {
-		needsApproval = false
-	}
+	needsApproval := needsHumanApproval(tool, i.agent.ApprovalPolicy, i.approvalFloor)
 	if !needsApproval {
 		return i.registry.Invoke(ctx, env, name, input)
 	}
