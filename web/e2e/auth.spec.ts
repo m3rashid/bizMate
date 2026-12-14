@@ -144,11 +144,10 @@ test.describe('password recovery', () => {
 
 	test('an invalid reset token shows the expired-link state', async ({ page }) => {
 		await page.goto('/auth/reset-password?token=not-a-real-token');
-		await page.getByLabel(/^New password/).fill('some-password');
-		await page.getByLabel(/^Confirm new password/).fill('some-password');
-		await page.getByRole('button', { name: 'Reset password' }).click();
 
+		// an unreadable token is rejected before the form is rendered
 		await expect(page.getByText('This password reset link is invalid or has expired.')).toBeVisible();
+		await expect(page.getByLabel(/^New password/)).toHaveCount(0);
 	});
 });
 

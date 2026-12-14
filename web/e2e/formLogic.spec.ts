@@ -51,7 +51,7 @@ test.describe('form logic designer', () => {
 			await expect(preview.getByText(/Company · shown/)).toBeVisible();
 
 			// save, then reload the designer: the server accepted the new prop shape
-			await page.getByRole('button', { name: 'Save form' }).click();
+			await page.getByRole('button', { name: 'Save & preview' }).click();
 			await page.waitForURL(/\/preview/);
 			await page.goto(`/app/${fixtures.workspace.id}/forms/${formId}/designer`);
 			await page.locator('div.group').filter({ hasText: 'Company' }).first().click();
@@ -115,7 +115,7 @@ test.describe('form logic designer', () => {
 			await logicPanel.locator('#jump-target-0').selectOption('end');
 
 			// explicit save (and its preview navigation) before leaving the designer
-			const saveButton = page.getByRole('button', { name: 'Save form' });
+			const saveButton = page.getByRole('button', { name: 'Save & preview' });
 			await expect(saveButton).toBeEnabled({ timeout: 10_000 });
 			await saveButton.click();
 			await page.waitForURL(/\/preview/);

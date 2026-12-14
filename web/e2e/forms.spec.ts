@@ -150,7 +150,7 @@ test.describe('form designer and preview', () => {
 			// settings apply live: the canvas has the label before saving
 			await expect(page.locator('form').first().getByText('E2E Field Label')).toBeVisible();
 
-			await page.getByRole('button', { name: 'Save form' }).click();
+			await page.getByRole('button', { name: 'Save & preview' }).click();
 			await page.waitForURL(/\/preview/);
 			await expect(page.getByLabel('E2E Field Label')).toBeVisible();
 			await expect(page.getByRole('button', { name: 'Send it now' })).toBeVisible();

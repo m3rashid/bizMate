@@ -161,7 +161,7 @@ export function buildMatrix(fixtures: FixturesData): MatrixRow[] {
 				method: 'POST',
 				path: `/api/auth/${workspaceId}/invites/send`,
 				data: { email: 'e2e-matrix-{{suffix}}@bizmate.test' },
-				expectStatus: 401,
+				expectStatus: 403,
 			},
 		});
 		rows.push({
@@ -181,7 +181,7 @@ export function buildMatrix(fixtures: FixturesData): MatrixRow[] {
 					workspaceId: '{{workspaceId}}',
 					permissions: [{ object_type: 'form', level: 2 }],
 				},
-				expectStatus: 401,
+				expectStatus: 403,
 			},
 		});
 	}
@@ -195,7 +195,7 @@ export function buildMatrix(fixtures: FixturesData): MatrixRow[] {
 				method: 'POST',
 				path: `/api/${workspaceId}/tasks/create`,
 				data: { title: 'E2E Matrix task {{suffix}}' },
-				expectStatus: 401,
+				expectStatus: 403,
 			},
 		});
 		rows.push({
@@ -205,7 +205,7 @@ export function buildMatrix(fixtures: FixturesData): MatrixRow[] {
 				method: 'POST',
 				path: `/api/${workspaceId}/projects/create`,
 				data: { name: 'E2E Matrix project {{suffix}}' },
-				expectStatus: 401,
+				expectStatus: 403,
 			},
 		});
 	}
