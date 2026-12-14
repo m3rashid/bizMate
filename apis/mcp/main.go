@@ -35,6 +35,22 @@ func toolName(body []byte) string {
 	return call.Method
 }
 
+func initializeCapabilities(body []byte) (agentmcp.Capabilities, bool) {
+	var request struct {
+		Method string `json:"method"`
+		Params struct {
+			Capabilities struct {
+				Elicitation json.RawMessage `json:"elicitation"`
+			} `json:"capabilities"`
+		} `json:"params"`
+	}
+	if json.Unmarshal(body, &request) != nil || request.Method != "initialize" {
+		return agentmcp.Capabilities{}, false
+	}
+	raw := request.Params.Capabilities.Elicitation
+	return agentmcp.Capabilities{Elicitation: len(raw) > 0 && string(raw) != "null"}, true
+}
+
 func recordToolCall(ctx *fiber.Ctx, queries *repository.Queries, connectionID uuid.UUID, name, outcome string, duration time.Duration, throttled bool) {
 	id, err := utils.GenerateUuidV7()
 	if err != nil {
@@ -61,6 +77,16 @@ func handle(ctx *fiber.Ctx) error {
 	if err != nil {
 		ctx.Set("WWW-Authenticate", `Bearer resource_metadata="`+utils.Env.OAuthServerIssuerUrl+`/.well-known/oauth-protected-resource"`)
 		return ctx.SendStatus(fiber.StatusUnauthorized)
+	}
+
+	if token := ctx.Get("Mcp-Session-Id"); token != "" {
+		if capabilities, ok := agentmcp.ParseSession(utils.Env.McpSessionSecret, token); ok {
+			session.Capabilities = capabilities
+		}
+	}
+	capabilities, isInitialize := initializeCapabilities(ctx.Body())
+	if isInitialize && utils.Env.McpSessionSecret != "" {
+		ctx.Set("Mcp-Session-Id", agentmcp.SignSession(utils.Env.McpSessionSecret, capabilities))
 	}
 
 	start := time.Now()

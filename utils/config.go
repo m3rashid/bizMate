@@ -88,6 +88,7 @@ type Environment struct {
 	// the OAuth authorization server's public URL.
 	McpBaseUrl           string
 	OAuthServerIssuerUrl string
+	McpSessionSecret     string
 
 	// ThumbnailQueueEnabled gates the thumbnail worker; the API never uses
 	// these, it only serves the generated jpgs.
@@ -225,6 +226,7 @@ func SetupEnv() {
 		RetentionEnabled:        getEnv("RETENTION_ENABLED", "false") == "true",
 		McpBaseUrl:              getEnv("MCP_BASE_URL", "http://localhost:4000/mcp"),
 		OAuthServerIssuerUrl:    getEnv("OAUTH_SERVER_ISSUER_URL", "http://localhost:4000"),
+		McpSessionSecret:        getEnv("MCP_SESSION_SECRET", ""),
 
 		SeedDefaultPassword:    getEnv("SEED_DEFAULT_PASSWORD"),
 		SessionSecret:          getEnv("SESSION_SECRET"),

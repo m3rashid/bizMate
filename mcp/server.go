@@ -50,6 +50,7 @@ type Session struct {
 	Scopes       []string
 	Tier         agents.MCPTier
 	ConnectionID uuid.UUID
+	Capabilities Capabilities
 }
 
 type Server struct {
