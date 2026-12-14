@@ -1260,5 +1260,22 @@
 	"Workflow analytics": "वर्कफ़्लो विश्लेषण",
 	"{{count}} runs": "{{count}} रन",
 	"Success rate": "सफलता दर",
-	"Average duration": "औसत अवधि"
+	"Average duration": "औसत अवधि",
+	"Agent": "एजेंट",
+	"Pause": "रोकें",
+	"Resume": "जारी रखें",
+	"Send": "भेजें",
+	"Thinking": "सोच रहा है",
+	"Navigation": "नेविगेशन",
+	"No results": "कोई परिणाम नहीं",
+	"Workspace Home": "वर्कस्पेस होम",
+	"Ask the agent": "एजेंट से पूछें",
+	"Open command bar": "कमांड बार खोलें",
+	"Search or ask": "खोजें या पूछें",
+	"Command results": "कमांड परिणाम",
+	"Session usage": "सत्र का उपयोग",
+	"tokens": "टोकन",
+	"Ask a question or describe a task": "प्रश्न पूछें या कार्य बताएं",
+	"No agent yet": "अभी कोई एजेंट नहीं",
+	"An agent is not set up for you yet.": "आपके लिए अभी तक कोई एजेंट सेट नहीं हुआ है।"
 }

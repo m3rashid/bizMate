@@ -1260,5 +1260,22 @@
 	"Workflow analytics": "ورک فلو تجزیات",
 	"{{count}} runs": "{{count}} رنز",
 	"Success rate": "کامیابی کی شرح",
-	"Average duration": "اوسط مدت"
+	"Average duration": "اوسط مدت",
+	"Agent": "ایجنٹ",
+	"Pause": "روکیں",
+	"Resume": "جاری رکھیں",
+	"Send": "بھیجیں",
+	"Thinking": "سوچ رہا ہے",
+	"Navigation": "نیویگیشن",
+	"No results": "کوئی نتیجہ نہیں",
+	"Workspace Home": "ورک اسپیس ہوم",
+	"Ask the agent": "ایجنٹ سے پوچھیں",
+	"Open command bar": "کمانڈ بار کھولیں",
+	"Search or ask": "تلاش کریں یا پوچھیں",
+	"Command results": "کمانڈ نتائج",
+	"Session usage": "سیشن کا استعمال",
+	"tokens": "ٹوکن",
+	"Ask a question or describe a task": "سوال پوچھیں یا کام بتائیں",
+	"No agent yet": "ابھی کوئی ایجنٹ نہیں",
+	"An agent is not set up for you yet.": "آپ کے لیے ابھی تک کوئی ایجنٹ سیٹ نہیں ہوا۔"
 }

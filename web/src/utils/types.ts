@@ -503,3 +503,46 @@ export type WorkflowTestResult = {
 	failed_conditions?: WorkflowTestConditionCheck[];
 	actions: WorkflowTestAction[];
 };
+
+export type Agent = {
+	id: string;
+	workspace_id: string;
+	owner_id: string;
+	kind: 'builtin' | 'external';
+	name: string;
+	avatar: string;
+	status: 'active' | 'paused' | 'archived';
+	approval_policy: 'read_only' | 'ask' | 'act_within_scope';
+	created_at: string;
+	updated_at: string;
+};
+
+export type AgentRun = {
+	id: string;
+	agent_id: string;
+	workspace_id: string;
+	owner_id: string;
+	trigger: string;
+	prompt: string;
+	status: 'queued' | 'running' | 'waiting_approval' | 'success' | 'failed' | 'canceled';
+	error_code?: string | null;
+	created_at: string;
+	updated_at: string;
+};
+
+export type AgentRunEvent = {
+	id: number;
+	run_id: string;
+	seq: number;
+	type: string;
+	payload: Record<string, unknown>;
+	created_at: string;
+};
+
+// shape emitted by the SSE stream endpoint
+export type AgentStreamEvent = {
+	seq: number;
+	type: string;
+	payload: Record<string, unknown>;
+	createdAt: string;
+};

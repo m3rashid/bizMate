@@ -1260,5 +1260,22 @@
 	"Workflow analytics": "Workflow analytics",
 	"{{count}} runs": "{{count}} runs",
 	"Success rate": "Success rate",
-	"Average duration": "Average duration"
+	"Average duration": "Average duration",
+	"Agent": "Agent",
+	"Pause": "Pause",
+	"Resume": "Resume",
+	"Send": "Send",
+	"Thinking": "Thinking",
+	"Navigation": "Navigation",
+	"No results": "No results",
+	"Workspace Home": "Workspace Home",
+	"Ask the agent": "Ask the agent",
+	"Open command bar": "Open command bar",
+	"Search or ask": "Search or ask",
+	"Command results": "Command results",
+	"Session usage": "Session usage",
+	"tokens": "tokens",
+	"Ask a question or describe a task": "Ask a question or describe a task",
+	"No agent yet": "No agent yet",
+	"An agent is not set up for you yet.": "An agent is not set up for you yet."
 }

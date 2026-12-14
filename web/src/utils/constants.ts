@@ -18,6 +18,7 @@ export const permissionObjectTypes = [
 	'task',
 	'project',
 	'workflow',
+	'agent',
 ] as const;
 
 export const PERMISSION_NONE = 1;
