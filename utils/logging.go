@@ -16,6 +16,10 @@ type logPubSub struct {
 
 var logsPs *logPubSub
 
+// logFlushTimeout bounds one Mongo write: a slow or unreachable database must
+// never hold the API.
+const logFlushTimeout = 10 * time.Second
+
 func InitLogsLocalPubSub() {
 	max_logs_cache_size := Ternary(*Env.IsProduction, 10, 1)
 
@@ -40,6 +44,18 @@ func InitLogsLocalPubSub() {
 	}()
 }
 
+// pushLog never blocks the caller: when the buffer is full (a slow Mongo) the
+// oldest activity entry is dropped instead of stalling the request that logs it.
+func pushLog(log repository.Log) {
+	if logsPs == nil {
+		return
+	}
+	select {
+	case logsPs.logs <- log:
+	default:
+	}
+}
+
 func insertLogsToDatabase() {
 	logs := []interface{}{}
 	for len(logsPs.logs) > 0 {
@@ -55,7 +71,11 @@ func insertLogsToDatabase() {
 		return
 	}
 
-	repository.InsertLogs(context.Background(), mongoConn, logs)
+	ctx, cancel := context.WithTimeout(context.Background(), logFlushTimeout)
+	defer cancel()
+	if err := repository.InsertLogs(ctx, mongoConn, logs); err != nil {
+		fmt.Println("Failed to insert activity logs:", err)
+	}
 }
 
 func createLog(
@@ -97,7 +117,7 @@ func LogInfo(
 	data ...repository.LogData,
 ) {
 	log := createLog(repository.LogLevelInfo, userEmail, workspaceId, objectType, code, data...)
-	logsPs.logs <- log
+	pushLog(log)
 }
 
 func LogWarning(
@@ -108,7 +128,7 @@ func LogWarning(
 	data ...repository.LogData,
 ) {
 	log := createLog(repository.LogLevelWarning, userEmail, workspaceId, objectType, code, data...)
-	logsPs.logs <- log
+	pushLog(log)
 }
 
 func LogError(
@@ -119,5 +139,5 @@ func LogError(
 	data ...repository.LogData,
 ) {
 	log := createLog(repository.LogLevelError, userEmail, workspaceId, objectType, code, data...)
-	logsPs.logs <- log
+	pushLog(log)
 }
