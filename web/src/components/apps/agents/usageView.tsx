@@ -49,6 +49,8 @@ export function UsageView(props: { workspaceId: string }) {
 	const usage = data?.data;
 	if (!usage) return null;
 
+	const exhausted = usage.my_allowance.limit > 0 && usage.my_allowance.remaining <= 0;
+
 	return (
 		<div className='flex flex-col gap-4'>
 			<div>
@@ -65,6 +67,12 @@ export function UsageView(props: { workspaceId: string }) {
 					</a>
 				</p>
 			</div>
+
+			{exhausted ? (
+				<p className='rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-800'>
+					{t('Your allowance is exhausted')} · {t('Ask your admin for more budget')}
+				</p>
+			) : null}
 
 			<div className='grid gap-3 md:grid-cols-2'>
 				<AccountCard title={t('Your allowance')} account={usage.my_allowance} />
@@ -85,7 +93,7 @@ export function UsageView(props: { workspaceId: string }) {
 							</tr>
 						</thead>
 						<tbody>
-							{usage.users.map((user) => (
+							{[...usage.users].sort((a, b) => b.used - a.used).map((user) => (
 								<tr key={user.id} className='border-t border-gray-100'>
 									<td className='p-2'>
 										{user.user_name}
