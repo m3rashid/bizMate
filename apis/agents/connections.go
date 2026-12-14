@@ -3,10 +3,12 @@ package agents
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 
 	"bizMate/apis/permissions"
 	"bizMate/i18n"
 	"bizMate/repository"
+	"bizMate/services/notifications"
 	"bizMate/utils"
 
 	"github.com/gofiber/fiber/v2"
@@ -172,6 +174,8 @@ func revokeConnection(ctx *fiber.Ctx) error {
 		"owner_id":  connection.UserID.String(),
 		"client_id": connection.ClientID.String(),
 	})
+	notifications.NotifyAgentUser(ctx.Context(), queries, workspaceId, connection.UserID, "Connection revoked",
+		"An external agent connection was revoked.", fmt.Sprintf("/app/%s/connections", workspaceId), connection.AgentID)
 
 	view := toConnectionView(revoked, "")
 	view.CreatedAt = connection.CreatedAt
