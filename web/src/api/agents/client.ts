@@ -53,10 +53,10 @@ export function useGetApprovalDetailQuery(workspaceId: string, approvalId?: stri
 export function useDecideApprovalMutation(workspaceId: string) {
 	const queryClient = useQueryClient();
 	return useMutation({
-		mutationFn: (input: { approvalId: string; decision: 'approve' | 'reject' }) =>
+		mutationFn: (input: { approvalId: string; decision: 'approve' | 'reject'; input?: unknown }) =>
 			apiClient<ApiResponse<null>>(`/${workspaceId}/agents/approvals/one/${input.approvalId}/decide`, {
 				method: 'POST',
-				data: { decision: input.decision },
+				data: { decision: input.decision, input: input.input },
 			}),
 		onSuccess: () => {
 			queryClient.invalidateQueries({ queryKey: [queryKeys.agentApprovals, workspaceId] });

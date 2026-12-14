@@ -15,13 +15,24 @@ import { DiffView } from './diffView';
 const buttonClass =
 	'inline-flex cursor-pointer items-center justify-center rounded-md px-2.5 py-1.5 text-xs font-semibold shadow-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50';
 
-function ApprovalDetailPanel(props: { workspaceId: string; approvalId: string }) {
+function ApprovalDetailPanel(props: { workspaceId: string; approvalId: string; onApprove: (input: unknown) => void }) {
 	const { t } = useTranslation();
 	const { data, isPending } = useGetApprovalDetailQuery(props.workspaceId, props.approvalId);
+	const [edited, setEdited] = useState<string | null>(null);
 
 	if (isPending) return <p className='mt-3 text-xs text-gray-500'>{t('Loading')}…</p>;
 	const detail = data?.data;
 	if (!detail) return null;
+
+	const value = edited ?? JSON.stringify(detail.action.input, null, 2);
+
+	function approveEdited() {
+		try {
+			props.onApprove(JSON.parse(value));
+		} catch {
+			toast.error(t('Invalid JSON'));
+		}
+	}
 
 	return (
 		<div className='mt-3 rounded-md bg-gray-50 p-3'>
@@ -29,9 +40,21 @@ function ApprovalDetailPanel(props: { workspaceId: string; approvalId: string })
 				{t('Waiting for approval')} · {detail.agent.name}
 			</p>
 			<DiffView diff={detail.action.diff} />
-			<details className='mt-2'>
-				<summary className='cursor-pointer text-xs text-gray-500'>{t('Raw JSON')}</summary>
-				<pre className='mt-1 overflow-auto rounded bg-white p-2 text-[11px] text-gray-700'>{JSON.stringify(detail.action.input, null, 2)}</pre>
+			<details className='mt-2' open>
+				<summary className='cursor-pointer text-xs text-gray-500'>{t('Edit input')}</summary>
+				<textarea
+					value={value}
+					onChange={(event) => setEdited(event.target.value)}
+					rows={8}
+					className='mt-1 w-full rounded border border-gray-300 bg-white p-2 font-mono text-[11px] text-gray-700'
+				/>
+				<button
+					type='button'
+					onClick={approveEdited}
+					className={cn(buttonClass, 'mt-2 bg-gray-900 text-white hover:bg-gray-700')}
+				>
+					{t('Approve with edits')}
+				</button>
 			</details>
 		</div>
 	);
@@ -50,9 +73,9 @@ export function ApprovalInbox(props: { workspaceId: string }) {
 
 	const cards = data?.data ?? [];
 
-	function decideApproval(card: ApprovalCard, decision: 'approve' | 'reject') {
+	function decideApproval(card: ApprovalCard, decision: 'approve' | 'reject', input?: unknown) {
 		decide.mutate(
-			{ approvalId: card.approval_id, decision },
+			{ approvalId: card.approval_id, decision, input },
 			{
 				onSuccess: () => {
 					if (decision === 'approve') {
@@ -132,7 +155,13 @@ export function ApprovalInbox(props: { workspaceId: string }) {
 							</button>
 						</div>
 
-						{expanded === card.approval_id ? <ApprovalDetailPanel workspaceId={props.workspaceId} approvalId={card.approval_id} /> : null}
+						{expanded === card.approval_id ? (
+							<ApprovalDetailPanel
+								workspaceId={props.workspaceId}
+								approvalId={card.approval_id}
+								onApprove={(input) => decideApproval(card, 'approve', input)}
+							/>
+						) : null}
 					</article>
 				))}
 			</div>
