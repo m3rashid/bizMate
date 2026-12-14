@@ -41,7 +41,7 @@ const defaultConfigs: Record<WorkflowActionType, Record<string, unknown>> = {
   create_event: {
     name: "",
     description: "",
-    start_in_minutes: 60,
+    start_time: "",
     duration_minutes: 30,
     attendee_ids: [],
   },
@@ -52,6 +52,16 @@ const defaultConfigs: Record<WorkflowActionType, Record<string, unknown>> = {
   branch: { condition: { match: "all", groups: [] }, then: [], else: [] },
   stop: {},
 };
+
+// The browser's zone is the one the event author means by a bare date, so a
+// new event action starts with it instead of UTC.
+function defaultConfig(type: WorkflowActionType): Record<string, unknown> {
+  const config = { ...defaultConfigs[type] };
+  if (type === "create_event") {
+    config.timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  }
+  return config;
+}
 
 export function ActionListEditor(props: {
   actions: WorkflowAction[];
@@ -105,7 +115,7 @@ export function ActionListEditor(props: {
   function add() {
     props.onChange([
       ...props.actions,
-      { type: "notify", config: { ...defaultConfigs.notify } },
+      { type: "notify", config: defaultConfig("notify") },
     ]);
   }
 
@@ -125,7 +135,7 @@ export function ActionListEditor(props: {
                 onChange={(value) =>
                   update(index, {
                     type: value as WorkflowActionType,
-                    config: { ...defaultConfigs[value as WorkflowActionType] },
+                    config: defaultConfig(value as WorkflowActionType),
                   })
                 }
               />
@@ -324,13 +334,16 @@ function ActionConfigFields(props: {
             onChange={(e) => props.setConfig("name", e.target.value)}
           />
           <Input
-            label={t("Starts in minutes")}
-            type="number"
-            min={0}
-            value={String(config.start_in_minutes ?? 60)}
-            onChange={(e) =>
-              props.setConfig("start_in_minutes", Number(e.target.value))
-            }
+            label={t("Start time")}
+            placeholder="{{response.meeting_time}}"
+            value={String(config.start_time ?? "")}
+            onChange={(e) => props.setConfig("start_time", e.target.value)}
+          />
+          <Input
+            label={t("Timezone")}
+            placeholder="UTC"
+            value={String(config.timezone ?? "")}
+            onChange={(e) => props.setConfig("timezone", e.target.value)}
           />
           <div className="sm:col-span-2">
             <TextAreaInput
@@ -355,6 +368,11 @@ function ActionConfigFields(props: {
             value={toArray(config.attendee_ids)}
             onChange={(value) => props.setConfig("attendee_ids", value)}
           />
+          <p className="text-xs text-disabled sm:col-span-2">
+            {t(
+              "Start time can use trigger fields, e.g. a form's date answer. A bare date books at 09:00; the timezone applies when the value has no offset.",
+            )}
+          </p>
         </div>
       );
 

@@ -163,6 +163,14 @@ function validateActionFields(
       if (!String(action.config.title ?? "").trim())
         errors[prefix] = "Task title is required";
       break;
+    case "create_event": {
+      if (!String(action.config.start_time ?? "").trim())
+        errors[prefix] = "Start time is required";
+      const timezone = String(action.config.timezone ?? "");
+      if (timezone && !isValidTimeZone(timezone))
+        errors[prefix] = "Unknown timezone";
+      break;
+    }
     case "branch": {
       const condition = action.config.condition as
         WorkflowConditionSet | undefined;

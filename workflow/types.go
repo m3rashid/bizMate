@@ -179,6 +179,22 @@ func validateActions(actions repository.WorkflowActionList, depth int) error {
 			if !strings.HasPrefix(url, "http://") && !strings.HasPrefix(url, "https://") {
 				return fmt.Errorf("webhook url must start with http:// or https://")
 			}
+		case ActionCreateEvent:
+			startRaw := configString(action.Config, "start_time")
+			if strings.TrimSpace(startRaw) == "" {
+				return fmt.Errorf("create_event needs a start_time")
+			}
+			if tz := configString(action.Config, "timezone"); tz != "" {
+				if _, err := time.LoadLocation(tz); err != nil {
+					return fmt.Errorf("unknown timezone %q", tz)
+				}
+			}
+			// a template can only be checked once the run renders it
+			if !strings.Contains(startRaw, "{{") {
+				if _, err := parseEventStart(startRaw, eventLocation(action.Config)); err != nil {
+					return fmt.Errorf("start_time: %w", err)
+				}
+			}
 		}
 	}
 	return nil

@@ -865,12 +865,18 @@ func (r *runContext) createEvent(config map[string]interface{}) (map[string]inte
 	if strings.TrimSpace(name) == "" {
 		return nil, errors.New("event name is required")
 	}
-	startOffset := configInt(config, "start_in_minutes", 60)
+	startRaw := strings.TrimSpace(RenderTemplate(configString(config, "start_time"), r.payload))
+	if startRaw == "" {
+		return nil, errors.New("event start time is required")
+	}
+	start, err := parseEventStart(startRaw, eventLocation(config))
+	if err != nil {
+		return nil, fmt.Errorf("could not understand event start time %q: %w", startRaw, err)
+	}
 	duration := configInt(config, "duration_minutes", 30)
 	if duration < 5 {
 		duration = 5
 	}
-	start := now().Add(time.Duration(startOffset) * time.Minute)
 	end := start.Add(time.Duration(duration) * time.Minute)
 
 	id, err := utils.GenerateUuidV7()
@@ -908,6 +914,42 @@ func (r *runContext) createEvent(config map[string]interface{}) (map[string]inte
 		})
 	}
 	return map[string]interface{}{"event_id": id.String(), "name": name, "start_time": start.Format(time.RFC3339)}, nil
+}
+
+// eventLocation is the zone for start times that carry no offset, mirroring the
+// schedule trigger's timezone config. Bad names fall back to UTC; validation
+// rejects them at save time.
+func eventLocation(config map[string]interface{}) *time.Location {
+	if tz := configString(config, "timezone"); tz != "" {
+		if location, err := time.LoadLocation(tz); err == nil {
+			return location
+		}
+	}
+	return time.UTC
+}
+
+// parseEventStart accepts what triggers usually carry: an RFC3339 timestamp, a
+// naive date and time, or a bare date, which books at 09:00. Naive values are
+// wall-clock in location.
+func parseEventStart(raw string, location *time.Location) (time.Time, error) {
+	raw = strings.TrimSpace(raw)
+	if parsed, err := time.Parse(time.RFC3339, raw); err == nil {
+		return parsed, nil
+	}
+	for _, layout := range []string{
+		"2006-01-02T15:04:05",
+		"2006-01-02T15:04",
+		"2006-01-02 15:04:05",
+		"2006-01-02 15:04",
+	} {
+		if parsed, err := time.ParseInLocation(layout, raw, location); err == nil {
+			return parsed, nil
+		}
+	}
+	if parsed, err := time.ParseInLocation("2006-01-02", raw, location); err == nil {
+		return time.Date(parsed.Year(), parsed.Month(), parsed.Day(), 9, 0, 0, 0, location), nil
+	}
+	return time.Time{}, errors.New("expected a date like 2006-01-02, a time like 2006-01-02 15:04, or a timestamp with an offset")
 }
 
 func (r *runContext) assignRole(config map[string]interface{}) (map[string]interface{}, error) {
