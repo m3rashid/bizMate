@@ -29,6 +29,7 @@ type AgentSurfaceValue = {
 	sessionUsage: { input: number; output: number };
 	budget: AgentAccountUsage;
 	budgetExhausted: boolean;
+	budgetWarning: boolean;
 	toggleAgentStatus: () => void;
 	statusPending: boolean;
 };
@@ -49,6 +50,8 @@ export function AgentSurfaceProvider(props: PropsWithChildren<{ workspaceId: str
 	const usage = usageResponse?.data;
 	const budget = useMemo<AgentAccountUsage>(() => usage?.my_allowance ?? { limit: 0, reserved: 0, used: 0, remaining: 0 }, [usage]);
 	const budgetExhausted = budget.limit <= 0 || budget.remaining <= 0;
+	const budgetPercent = budget.limit > 0 ? ((budget.used + budget.reserved) / budget.limit) * 100 : 100;
+	const budgetWarning = !budgetExhausted && budgetPercent >= 80;
 	const agents = agentsResponse?.data ?? [];
 	const agent = agents.find((item) => item.owner_id === props.userId && item.kind === 'builtin');
 
@@ -122,6 +125,10 @@ export function AgentSurfaceProvider(props: PropsWithChildren<{ workspaceId: str
 						setSessionUsage((prev) => ({ input: prev.input + (usage?.input_tokens ?? 0), output: prev.output + (usage?.output_tokens ?? 0) }));
 						break;
 					}
+					case 'budget.warning': {
+						setMessages((prev) => [...prev, { id: newId(), role: 'tool', toolName: 'Budget', text: '80% of the allowance is used' }]);
+						break;
+					}
 					case 'run.completed': {
 						setStreaming(false);
 						source.close();
@@ -188,6 +195,7 @@ export function AgentSurfaceProvider(props: PropsWithChildren<{ workspaceId: str
 			sessionUsage,
 			budget,
 			budgetExhausted,
+			budgetWarning,
 			toggleAgentStatus,
 			statusPending: updateStatus.isPending,
 		}),
@@ -205,6 +213,7 @@ export function AgentSurfaceProvider(props: PropsWithChildren<{ workspaceId: str
 			sessionUsage,
 			budget,
 			budgetExhausted,
+			budgetWarning,
 			toggleAgentStatus,
 			updateStatus.isPending,
 		]

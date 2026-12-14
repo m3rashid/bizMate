@@ -88,7 +88,17 @@ export function AgentPanel(props: { workspaceId: string }) {
 
 			{surface.budgetExhausted ? (
 				<p className='border-b bg-amber-50 px-3 py-2 text-xs text-amber-800'>
-					{surface.budget.limit <= 0 ? t('No budget set') : t('Budget exhausted')} · {t('Ask your admin for more budget')}
+					{surface.budget.limit <= 0 ? t('No budget set') : t('Budget exhausted')} · {t('Ask your admin for more budget')} ·{' '}
+					<Link href={`/app/${props.workspaceId}/usage`} className='underline'>
+						{t('Request more')}
+					</Link>
+				</p>
+			) : surface.budgetWarning ? (
+				<p className='border-b bg-amber-50 px-3 py-2 text-xs text-amber-800'>
+					{t('You have used 80% of your agent budget')} ·{' '}
+					<Link href={`/app/${props.workspaceId}/usage`} className='underline'>
+						{t('View usage')}
+					</Link>
 				</p>
 			) : null}
 
