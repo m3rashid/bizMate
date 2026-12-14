@@ -7,6 +7,7 @@ import (
 
 	"bizMate/i18n"
 	"bizMate/mailer"
+	oauthdomain "bizMate/oauth"
 	"bizMate/repository"
 	"bizMate/utils"
 
@@ -180,6 +181,7 @@ func changePassword(ctx *fiber.Ctx) error {
 	}); err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
+	oauthdomain.RevokeConnectionsForUser(ctx.Context(), queries, userId)
 
 	updated, err := queries.GetUserById(ctx.Context(), userId)
 	if err != nil {
@@ -521,6 +523,7 @@ func enableTwoFactor(ctx *fiber.Ctx) error {
 		go addUserToCache(updated)
 	}
 
+	oauthdomain.RevokeConnectionsForUser(ctx.Context(), queries, userId)
 	go sendTwoFactorStatusEmail(user, true)
 	go utils.LogInfo(enable_2fa, user.Email, uuid.Nil, repository.UserObjectType)
 	return ctx.Status(fiber.StatusOK).JSON(
@@ -565,6 +568,7 @@ func disableTwoFactor(ctx *fiber.Ctx) error {
 		go addUserToCache(updated)
 	}
 
+	oauthdomain.RevokeConnectionsForUser(ctx.Context(), queries, userId)
 	go sendTwoFactorStatusEmail(user, false)
 	go utils.LogInfo(disable_2fa, user.Email, uuid.Nil, repository.UserObjectType)
 	return ctx.Status(fiber.StatusOK).JSON(

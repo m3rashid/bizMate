@@ -742,6 +742,27 @@ func (q *Queries) RevokeTokenFamily(ctx context.Context, familyID uuid.UUID) err
 	return err
 }
 
+const revokeUserConnectionTokens = `-- name: RevokeUserConnectionTokens :exec
+update oauth_tokens set revoked_at = now()
+where revoked_at is null
+  and connection_id in (select id from agent_connections where agent_connections.user_id = $1)
+`
+
+func (q *Queries) RevokeUserConnectionTokens(ctx context.Context, userID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, revokeUserConnectionTokens, userID)
+	return err
+}
+
+const revokeUserConnections = `-- name: RevokeUserConnections :exec
+update agent_connections set status = 'revoked', revoked_at = now()
+where user_id = $1 and status = 'active'
+`
+
+func (q *Queries) RevokeUserConnections(ctx context.Context, userID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, revokeUserConnections, userID)
+	return err
+}
+
 const touchAgentConnection = `-- name: TouchAgentConnection :exec
 update agent_connections
 set last_used_at = now(), tool_call_count = tool_call_count + 1

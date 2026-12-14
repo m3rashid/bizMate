@@ -27,6 +27,13 @@ type Tokens struct {
 	Scope        string `json:"scope"`
 }
 
+// RevokeConnectionsForUser kills a user's external agent connections, forcing
+// re-consent after a credential change.
+func RevokeConnectionsForUser(ctx context.Context, q *repository.Queries, userID uuid.UUID) {
+	_ = q.RevokeUserConnectionTokens(ctx, userID)
+	_ = q.RevokeUserConnections(ctx, userID)
+}
+
 func marshalJSON(value interface{}) []byte {
 	raw, _ := json.Marshal(value)
 	return raw
