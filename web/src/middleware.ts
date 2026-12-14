@@ -9,7 +9,8 @@ function localeHeader(request: NextRequest) {
 	return isSupportedLanguage(language) ? language : 'en';
 }
 
-async function checkWorkspace(workspaceId: string, language: string) {
+// Public form fill pages have no session, so the workspace is checked directly.
+async function checkWorkspaceExists(workspaceId: string, language: string) {
 	try {
 		const res = await fetch(`${process.env.NEXT_PUBLIC_BACKEND_API}/auth/${workspaceId}/check-workspace`, {
 			headers: { 'Accept-Language': language },
@@ -30,22 +31,42 @@ async function checkIfWorkspaceIdIsValid(fullPath: string, language: string) {
 		// user-level pages under /app are not workspace-scoped
 		if (workspaceId === 'account') return true;
 		if (!isUuid(workspaceId)) return false;
-		const res = await checkWorkspace(workspaceId, language);
+		const res = await checkWorkspaceExists(workspaceId, language);
 		return !!res;
 	}
 }
 
-async function checkSession(sessionCookie: string, language: string) {
+type SessionCheck = {
+	// null means the backend rejected the session (or was unreachable)
+	workspaceIds: string[] | null;
+	// set when the backend wants the stale token cookie deleted
+	staleCookie: string | null;
+};
+
+// One backend call answers both questions: is the session valid, and which
+// workspaces may it open. /auth/workspaces is the authenticated list it needs.
+async function checkSession(sessionCookie: string, language: string): Promise<SessionCheck> {
 	try {
-		const res = await fetch(`${process.env.NEXT_PUBLIC_BACKEND_API}/auth/user`, {
+		const res = await fetch(`${process.env.NEXT_PUBLIC_BACKEND_API}/auth/workspaces`, {
 			headers: { Authorization: sessionCookie, 'Accept-Language': language },
 		});
 
-		if (res.ok) return null;
-		return res.headers.get('set-cookie') || '';
+		if (!res.ok) return { workspaceIds: null, staleCookie: res.headers.get('set-cookie') || '' };
+
+		const body = await res.json();
+		const list = Array.isArray(body?.data) ? body.data : [];
+		return { workspaceIds: list.map((workspace: { id: string }) => workspace.id), staleCookie: null };
 	} catch {
-		return '';
+		return { workspaceIds: null, staleCookie: '' };
 	}
+}
+
+function workspaceIdFromPath(path: string) {
+	const pathParams = path.split('/app')[1];
+	if (!pathParams) return null;
+	const workspaceId = pathParams.split('/')[1];
+	if (!workspaceId || workspaceId === 'account') return null;
+	return workspaceId;
 }
 
 // only bounce back to an app path, never to an attacker-supplied origin
@@ -84,27 +105,29 @@ export async function middleware(request: NextRequest) {
 	if (isUserLoggedIn) {
 		if (!loggedOutPaths.includes(path) && !path.includes('/app')) return NextResponse.next();
 
-		const staleSessionCookies = await checkSession(sessionCookie, language);
+		const { workspaceIds, staleCookie } = await checkSession(sessionCookie, language);
 
 		if (loggedOutPaths.includes(path)) {
 			// recovery links must open with or without a session; only entry pages bounce to the app
-			if (!recoveryPaths.includes(path) && staleSessionCookies === null)
+			if (!recoveryPaths.includes(path) && staleCookie === null)
 				return NextResponse.redirect(new URL(nextAppPath(request) ?? '/app', request.url));
 			const res = NextResponse.next();
-			if (staleSessionCookies) res.headers.set('set-cookie', staleSessionCookies);
+			if (staleCookie) res.headers.set('set-cookie', staleCookie);
 			return res;
 		}
 
-		if (staleSessionCookies !== null) {
+		if (staleCookie !== null) {
 			const loginUrl = new URL('/auth/login', request.url);
 			loginUrl.searchParams.set('next', path + request.nextUrl.search);
 			const res = NextResponse.redirect(loginUrl);
-			if (staleSessionCookies) res.headers.set('set-cookie', staleSessionCookies);
+			if (staleCookie) res.headers.set('set-cookie', staleCookie);
 			return res;
 		}
 
-		const isWorkspaceValid = await checkIfWorkspaceIdIsValid(path, language);
-		if (!isWorkspaceValid) return NextResponse.rewrite(new URL('/app/not-found', request.url));
+		const workspaceId = workspaceIdFromPath(path);
+		if (workspaceId && !workspaceIds?.includes(workspaceId)) {
+			return NextResponse.rewrite(new URL('/app/not-found', request.url));
+		}
 		return NextResponse.next();
 	} else {
 		if (!publicPaths.includes(path)) {
