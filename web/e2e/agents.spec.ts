@@ -11,7 +11,7 @@ test.describe('agents', () => {
 		const workspaceId = fixtures.workspace.id;
 		await page.goto(`/app/${workspaceId}`);
 
-		const trigger = page.getByRole('button', { name: 'Open command bar' });
+		const trigger = page.getByRole('button', { name: 'Search or ask' });
 		await expect(trigger).toBeVisible();
 		await trigger.click();
 
@@ -24,7 +24,7 @@ test.describe('agents', () => {
 		await expect(page).toHaveURL(new RegExp(`/app/${workspaceId}/tasks`));
 
 		// a question opens the panel; with no agent configured it explains that
-		await page.getByRole('button', { name: 'Open command bar' }).click();
+		await page.getByRole('button', { name: 'Search or ask' }).click();
 		await page.getByPlaceholder('Search or ask').fill('summarize my week');
 		await page.keyboard.press('Enter');
 

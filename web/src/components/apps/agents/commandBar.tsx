@@ -104,16 +104,21 @@ export function CommandBar(props: { workspaceId: string }) {
 
 	return (
 		<>
-			<button
-				type='button'
-				onClick={() => setOpen(true)}
-				aria-label={t('Open command bar')}
-				className='flex h-10 cursor-pointer items-center gap-2 rounded-md px-2 text-sm text-gray-600 hover:bg-gray-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-300'
-			>
-				<MagnifyingGlassIcon aria-hidden className='h-5 w-5' />
-				<span className='hidden sm:inline'>{t('Search')}</span>
-				<kbd className='hidden rounded border border-gray-300 bg-gray-50 px-1.5 py-0.5 text-[10px] text-gray-500 md:inline'>⌘K</kbd>
-			</button>
+			<div className='flex items-center'>
+				{/* the accessible name must contain the visible text (axe) */}
+				<button
+					type='button'
+					onClick={() => setOpen(true)}
+					aria-label={t('Search or ask')}
+					className='flex h-10 cursor-pointer items-center gap-2 rounded-md px-2 text-sm text-gray-600 hover:bg-gray-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-300'
+				>
+					<MagnifyingGlassIcon aria-hidden className='h-5 w-5' />
+					<span className='hidden sm:inline'>{t('Search')}</span>
+				</button>
+				<kbd aria-hidden className='hidden rounded border border-gray-300 bg-gray-50 px-1.5 py-0.5 text-[10px] text-gray-500 md:inline'>
+					⌘K
+				</kbd>
+			</div>
 
 			<Dialog open={open} onClose={() => setOpen(false)} className='relative z-50'>
 				<div className='fixed inset-0 bg-gray-500/50' aria-hidden='true' />
