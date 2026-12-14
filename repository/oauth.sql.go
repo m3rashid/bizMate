@@ -407,6 +407,32 @@ func (q *Queries) GetOAuthTokenByHashForUpdate(ctx context.Context, tokenHash st
 	return i, err
 }
 
+const insertAgentToolCall = `-- name: InsertAgentToolCall :exec
+insert into agent_tool_calls (id, connection_id, tool_name, outcome, duration_ms, throttled)
+values ($1, $2, $3, $4, $5, $6)
+`
+
+type InsertAgentToolCallParams struct {
+	ID           uuid.UUID `json:"id"`
+	ConnectionID uuid.UUID `json:"connection_id"`
+	ToolName     string    `json:"tool_name"`
+	Outcome      string    `json:"outcome"`
+	DurationMs   int32     `json:"duration_ms"`
+	Throttled    bool      `json:"throttled"`
+}
+
+func (q *Queries) InsertAgentToolCall(ctx context.Context, arg InsertAgentToolCallParams) error {
+	_, err := q.db.Exec(ctx, insertAgentToolCall,
+		arg.ID,
+		arg.ConnectionID,
+		arg.ToolName,
+		arg.Outcome,
+		arg.DurationMs,
+		arg.Throttled,
+	)
+	return err
+}
+
 const listAgentConnectionsForUser = `-- name: ListAgentConnectionsForUser :many
 select id, agent_id, client_id, user_id, workspace_id, scopes, status, tool_call_count, created_at, last_used_at, revoked_at from agent_connections
 where user_id = $1 and workspace_id = $2

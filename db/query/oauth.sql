@@ -81,6 +81,10 @@ update agent_connections
 set last_used_at = now(), tool_call_count = tool_call_count + 1
 where id = $1;
 
+-- name: InsertAgentToolCall :exec
+insert into agent_tool_calls (id, connection_id, tool_name, outcome, duration_ms, throttled)
+values ($1, $2, $3, $4, $5, $6);
+
 -- name: CreateAuthorizationCode :one
 insert into oauth_authorization_codes
   (code_hash, client_id, user_id, workspace_id, scopes, redirect_uri, code_challenge, resource, expires_at)
