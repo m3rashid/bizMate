@@ -142,6 +142,28 @@ func ExecuteRun(ctx context.Context, queries *repository.Queries, runID uuid.UUI
 		Queries: queries,
 	}
 
+	warnedBudget := false
+	warnBudget := func() {
+		if warnedBudget {
+			return
+		}
+		period := pgtype.Date{Time: credits.CurrentPeriod(), Valid: true}
+		allowance, err := queries.GetAllowanceAccount(ctx, repository.GetAllowanceAccountParams{
+			WorkspaceID: run.WorkspaceID,
+			UserID:      pgtype.UUID{Bytes: run.OwnerID, Valid: true},
+			PeriodStart: period,
+		})
+		if err != nil || allowance.Limit <= 0 || allowance.Used+allowance.Reserved < allowance.Limit*0.8 {
+			return
+		}
+		warnedBudget = true
+		_, _ = store.AppendEvent(persistCtx, runID, "budget.warning", map[string]interface{}{
+			"used": allowance.Used, "reserved": allowance.Reserved, "limit": allowance.Limit,
+		})
+		notifications.NotifyAgentUser(ctx, queries, run.WorkspaceID, run.OwnerID, "Agent budget running low",
+			"Your agent has used 80% of its allowance.", "/app/"+run.WorkspaceID.String()+"/usage", run.AgentID)
+	}
+
 	emit := func(event LoopEvent) {
 		payload := map[string]interface{}{"kind": event.Kind}
 		if event.Text != "" {
@@ -161,6 +183,7 @@ func ExecuteRun(ctx context.Context, queries *repository.Queries, runID uuid.UUI
 		}
 		if event.Usage != nil {
 			payload["usage"] = event.Usage
+			warnBudget()
 		}
 		_, _ = store.AppendEvent(persistCtx, runID, loopEventType(event.Kind), payload)
 	}
