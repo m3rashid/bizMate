@@ -151,6 +151,13 @@ func Setup(initialRoute string, app *fiber.App) {
 		revokeConnection,
 	)
 
+	app.Post(
+		initialRoute+"/connections/one/:connectionId/approve",
+		utils.CheckAuthMiddlewareWithWorkspace,
+		permissions.CheckPermissionMiddleware(repository.AgentObjectType, repository.PermissionLevelUpdate),
+		approveConnection,
+	)
+
 	app.Get(
 		initialRoute+"/usage",
 		utils.CheckAuthMiddlewareWithWorkspace,

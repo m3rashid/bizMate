@@ -817,6 +817,34 @@ func (q *Queries) RevokeUserConnections(ctx context.Context, userID uuid.UUID) e
 	return err
 }
 
+const setAgentConnectionStatus = `-- name: SetAgentConnectionStatus :one
+update agent_connections set status = $2 where id = $1 returning id, agent_id, client_id, user_id, workspace_id, scopes, status, tool_call_count, created_at, last_used_at, revoked_at
+`
+
+type SetAgentConnectionStatusParams struct {
+	ID     uuid.UUID `json:"id"`
+	Status string    `json:"status"`
+}
+
+func (q *Queries) SetAgentConnectionStatus(ctx context.Context, arg SetAgentConnectionStatusParams) (AgentConnection, error) {
+	row := q.db.QueryRow(ctx, setAgentConnectionStatus, arg.ID, arg.Status)
+	var i AgentConnection
+	err := row.Scan(
+		&i.ID,
+		&i.AgentID,
+		&i.ClientID,
+		&i.UserID,
+		&i.WorkspaceID,
+		&i.Scopes,
+		&i.Status,
+		&i.ToolCallCount,
+		&i.CreatedAt,
+		&i.LastUsedAt,
+		&i.RevokedAt,
+	)
+	return i, err
+}
+
 const touchAgentConnection = `-- name: TouchAgentConnection :exec
 update agent_connections
 set last_used_at = now(), tool_call_count = tool_call_count + 1

@@ -222,6 +222,15 @@ func ensureConnection(ctx context.Context, q *repository.Queries, clientID, user
 	if err != nil {
 		return repository.AgentConnection{}, err
 	}
+
+	// a client flagged require_approval waits for an admin before use
+	if allowed, allowErr := q.GetAllowedClient(ctx, repository.GetAllowedClientParams{WorkspaceID: workspaceID, ClientID: clientID}); allowErr == nil && allowed.RequireApproval {
+		connection, err = q.SetAgentConnectionStatus(ctx, repository.SetAgentConnectionStatusParams{ID: connection.ID, Status: "suspended"})
+		if err != nil {
+			return repository.AgentConnection{}, err
+		}
+	}
+
 	go utils.LogInfo(repository.AgentEventConnectionCreated, "", workspaceID, repository.AgentObjectType, repository.LogData{
 		"agent_id": agentID.String(), "owner_id": userID.String(), "client_id": clientID.String(),
 	})

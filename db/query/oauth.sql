@@ -83,6 +83,9 @@ update agent_connections set status = 'revoked', revoked_at = now()
 where id = $1 and status <> 'revoked'
 returning *;
 
+-- name: SetAgentConnectionStatus :one
+update agent_connections set status = $2 where id = $1 returning *;
+
 -- name: TouchAgentConnection :exec
 update agent_connections
 set last_used_at = now(), tool_call_count = tool_call_count + 1

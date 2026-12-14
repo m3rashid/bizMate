@@ -107,6 +107,45 @@ func listConnections(ctx *fiber.Ctx) error {
 	)
 }
 
+func approveConnection(ctx *fiber.Ctx) error {
+	_, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+	if workspaceId == uuid.Nil {
+		return fiber.NewError(fiber.StatusUnauthorized)
+	}
+
+	connectionId, err := utils.StringToUuid(ctx.Params("connectionId"))
+	if err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid connection ID"))
+	}
+
+	pgConn, err := utils.GetPostgresDB()
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	queries := repository.New(pgConn)
+
+	connection, err := queries.GetAgentConnection(ctx.Context(), connectionId)
+	if errors.Is(err, pgx.ErrNoRows) || (err == nil && connection.WorkspaceID != workspaceId) {
+		return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Connection not found"))
+	}
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	if connection.Status != "suspended" {
+		return fiber.NewError(fiber.StatusConflict, i18n.ToLocalString(ctx, "This connection is not waiting for approval"))
+	}
+
+	approved, err := queries.SetAgentConnectionStatus(ctx.Context(), repository.SetAgentConnectionStatusParams{ID: connection.ID, Status: "active"})
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+
+	notifications.NotifyAgentUser(ctx.Context(), queries, workspaceId, connection.UserID, "External agent approved",
+		"An external agent connection was approved.", fmt.Sprintf("/app/%s/connections", workspaceId), connection.AgentID)
+
+	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(toConnectionView(approved, ""), i18n.ToLocalString(ctx, "Connection approved")))
+}
+
 func revokeConnection(ctx *fiber.Ctx) error {
 	userId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 	if userId == uuid.Nil || workspaceId == uuid.Nil {
