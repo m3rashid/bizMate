@@ -753,6 +753,15 @@ func (q *Queries) TouchAgentConnection(ctx context.Context, id uuid.UUID) error 
 	return err
 }
 
+const touchOAuthToken = `-- name: TouchOAuthToken :exec
+update oauth_tokens set last_used_at = now() where id = $1
+`
+
+func (q *Queries) TouchOAuthToken(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, touchOAuthToken, id)
+	return err
+}
+
 const updateConnectionScopes = `-- name: UpdateConnectionScopes :one
 update agent_connections set scopes = $2 where id = $1 returning id, agent_id, client_id, user_id, workspace_id, scopes, status, tool_call_count, created_at, last_used_at, revoked_at
 `

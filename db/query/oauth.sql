@@ -114,6 +114,9 @@ update oauth_tokens set revoked_at = now() where family_id = $1 and revoked_at i
 -- name: RevokeConnectionTokens :exec
 update oauth_tokens set revoked_at = now() where connection_id = $1 and revoked_at is null;
 
+-- name: TouchOAuthToken :exec
+update oauth_tokens set last_used_at = now() where id = $1;
+
 -- name: CreateConsentGrant :one
 insert into consent_grants (id, user_id, client_id, workspace_id, scopes, decision)
 values ($1, $2, $3, $4, $5, $6)

@@ -63,6 +63,7 @@ func ResolveBearer(ctx context.Context, queries *repository.Queries, header stri
 	scopes := oauth.UnmarshalScopes(connection.Scopes)
 	agentID := connection.AgentID
 	clientID := connection.ClientID
+	_ = queries.TouchOAuthToken(ctx, row.ID)
 
 	return Session{
 		Actor: permissions.Actor{

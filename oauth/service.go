@@ -312,12 +312,19 @@ func (s Service) Refresh(ctx context.Context, clientID uuid.UUID, refreshToken s
 	if !row.ExpiresAt.Valid || time.Now().After(row.ExpiresAt.Time) {
 		return Tokens{}, ErrInvalidGrant
 	}
+	if row.LastUsedAt.Valid && time.Since(row.LastUsedAt.Time) > RefreshTokenTTL*time.Second {
+		_ = q.RevokeTokenFamily(ctx, row.FamilyID)
+		_, _ = q.RevokeAgentConnection(ctx, row.ConnectionID)
+		_ = tx.Commit(ctx)
+		return Tokens{}, ErrInvalidGrant
+	}
 
 	connection, err := q.GetAgentConnection(ctx, row.ConnectionID)
 	if err != nil || connection.Status != "active" {
 		return Tokens{}, ErrInvalidGrant
 	}
 
+	_ = q.TouchOAuthToken(ctx, row.ID)
 	if err := q.RevokeOAuthToken(ctx, row.ID); err != nil {
 		return Tokens{}, err
 	}
