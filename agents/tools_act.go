@@ -9,6 +9,7 @@ import (
 
 	"bizMate/repository"
 	"bizMate/services/tasks"
+	"bizMate/utils"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -65,9 +66,61 @@ func createEventTool() Tool {
 	})
 }
 
+type sendNotificationInput struct {
+	UserID string `json:"user_id"`
+	Title  string `json:"title"`
+	Body   string `json:"body"`
+	Link   string `json:"link"`
+}
+
+func sendNotificationTool() Tool {
+	return NewQueriesTool("notifications.send", func(ctx context.Context, env ToolEnv, in sendNotificationInput) (map[string]string, error) {
+		userID, err := uuid.Parse(in.UserID)
+		if err != nil || strings.TrimSpace(in.Title) == "" {
+			return nil, ErrInvalidInput
+		}
+		member, err := env.Queries.IsUserWorkspaceMember(ctx, repository.IsUserWorkspaceMemberParams{
+			UserID: userID, WorkspaceID: env.Actor.WorkspaceID,
+		})
+		if err != nil {
+			return nil, err
+		}
+		if !member {
+			return nil, ErrInvalidInput
+		}
+
+		id, err := utils.GenerateUuidV7()
+		if err != nil {
+			return nil, err
+		}
+		if _, err := env.Queries.CreateNotification(ctx, repository.CreateNotificationParams{
+			ID:          id,
+			WorkspaceID: env.Actor.WorkspaceID,
+			UserID:      userID,
+			Category:    "agent",
+			Title:       in.Title,
+			Body:        in.Body,
+			Link:        in.Link,
+			InApp:       true,
+		}); err != nil {
+			return nil, err
+		}
+		return map[string]string{"id": id.String()}, nil
+	}, ToolOptions[sendNotificationInput, map[string]string]{
+		Description: "Send an in-app notification to a member of this workspace.",
+		Schema:      json.RawMessage(`{"type":"object","required":["user_id","title"],"properties":{"user_id":{"type":"string"},"title":{"type":"string"},"body":{"type":"string"},"link":{"type":"string"}}}`),
+		ObjectType:  repository.WorkspaceObjectType,
+		Level:       repository.PermissionLevelCreate,
+		Risk:        RiskLowWrite,
+		MCPTier:     MCPTierAct,
+		Summary:     func(out map[string]string) string { return "Sent notification " + out["id"] },
+	})
+}
+
 func CreateTools() []Tool {
 	return []Tool{
 		createEventTool(),
+		sendNotificationTool(),
 		NewTool("tasks.create", tasks.Create, ToolOptions[tasks.CreateInput, repository.Task]{
 			Description: "Create a task in the workspace. The change is proposed and needs approval unless the agent may act within scope.",
 			Schema:      json.RawMessage(`{"type":"object","required":["title"],"properties":{"title":{"type":"string"},"description":{"type":"string"},"status":{"type":"string","enum":["todo","in_progress","done","canceled"]},"priority":{"type":"integer","minimum":0,"maximum":4},"due_date":{"type":"string","description":"RFC3339 timestamp"},"project_id":{"type":"string"},"parent_id":{"type":"string"},"assignees":{"type":"array","items":{"type":"string"}},"label_ids":{"type":"array","items":{"type":"string"}}}}`),
