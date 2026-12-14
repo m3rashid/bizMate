@@ -199,7 +199,7 @@ func changePassword(ctx *fiber.Ctx) error {
 }
 
 type changeEmailReq struct {
-	Email    string `json:"email" validate:"required,email,min=5,max=50"`
+	Email    string `json:"email" validate:"required,email,min=5,max=254"`
 	Password string `json:"password" validate:"required"`
 }
 

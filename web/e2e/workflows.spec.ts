@@ -597,10 +597,10 @@ test.describe('workflows', () => {
 
 			const invitee = await registerUser(baseURL, { name: `E2E Workflow Invitee ${suffix}`, email, password: fixtures.password });
 			const inviteeApi = await apiAs(invitee.state);
-			const pending = (await (await inviteeApi.get('/api/auth/invites/all')).json()).data as Array<{ id: string; email: string }>;
+			const pending = (await (await inviteeApi.get('/api/auth/invites/all')).json()).data as Array<{ invite_id: string; email: string }>;
 			const invite = pending.find((candidate) => candidate.email === email);
 			expect(invite, 'the invite should be pending for the invitee').toBeTruthy();
-			const accepted = await inviteeApi.post('/api/auth/invites/respond', { data: { inviteId: invite?.id, accepted: true, token } });
+			const accepted = await inviteeApi.post('/api/auth/invites/respond', { data: { inviteId: invite?.invite_id, accepted: true, token } });
 			expect(accepted.ok(), 'invite should be accepted').toBeTruthy();
 
 			const inviteRun = await waitForSuccessfulRun(owner, fixtures.workspace.id, workflowIds[0]);
