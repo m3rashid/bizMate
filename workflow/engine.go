@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
 	"time"
 
 	"bizMate/repository"
@@ -149,11 +150,34 @@ func dispatch(ctx context.Context, workspaceID uuid.UUID, triggerType string, so
 // executeOrEnqueue hands the run to the queue when one is configured, otherwise
 // executes it in this process. A run that could not be enqueued stays queued and
 // is re-sent by the reconciler, so it is never executed inline as a fallback.
+// inlineSlots caps the goroutines of inline execution to the same concurrency
+// the queue worker uses; a burst of triggers must not spawn runs without limit.
+var (
+	inlineSlots     chan struct{}
+	inlineSlotsOnce sync.Once
+)
+
+func inlineSemaphore() chan struct{} {
+	inlineSlotsOnce.Do(func() {
+		size := utils.Env.WorkflowWorkerConcurrency
+		if size < 1 {
+			size = 5
+		}
+		inlineSlots = make(chan struct{}, size)
+	})
+	return inlineSlots
+}
+
 func executeOrEnqueue(run repository.WorkflowRun, queries *repository.Queries, wf repository.Workflow) error {
 	if jobQueue != nil {
 		return enqueueRun(run)
 	}
-	go ExecuteRun(context.Background(), queries, wf, run)
+	go func() {
+		slots := inlineSemaphore()
+		slots <- struct{}{}
+		defer func() { <-slots }()
+		ExecuteRun(context.Background(), queries, wf, run)
+	}()
 	return nil
 }
 
@@ -289,11 +313,17 @@ func ResumeWaitingRuns(ctx context.Context, queries *repository.Queries) {
 			_ = enqueueRun(run)
 			continue
 		}
-		wf, err := queries.GetWorkflowById(ctx, repository.GetWorkflowByIdParams{ID: run.WorkflowID, WorkspaceID: run.WorkspaceID})
+		// claim first: every API instance lists the same due runs, and only the
+		// claim decides which one executes it
+		claimed, err := queries.ClaimWorkflowRun(ctx, repository.ClaimWorkflowRunParams{ID: run.ID, WorkspaceID: run.WorkspaceID})
 		if err != nil {
 			continue
 		}
-		ExecuteRun(ctx, queries, wf, run)
+		wf, err := queries.GetWorkflowById(ctx, repository.GetWorkflowByIdParams{ID: claimed.WorkflowID, WorkspaceID: claimed.WorkspaceID})
+		if err != nil {
+			continue
+		}
+		ExecuteRun(ctx, queries, wf, claimed)
 	}
 }
 
