@@ -55,7 +55,9 @@ export async function tokenFromMailbox(email: string, pattern: RegExp): Promise<
 				token = html.match(pattern)?.[1];
 				return token;
 			},
-			{ timeout: 30_000, message: `no email matching ${pattern} delivered to ${email}` }
+			// mail goes through the outbox worker, which can lag under a loaded
+			// stack (a failed SES send backs off a minute before retrying)
+			{ timeout: 60_000, message: `no email matching ${pattern} delivered to ${email}` }
 		)
 		.toBeTruthy();
 	return decodeURIComponent(token!);

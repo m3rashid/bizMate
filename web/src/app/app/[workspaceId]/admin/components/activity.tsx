@@ -20,7 +20,7 @@ import { useFormatDateTime } from '@/hooks/dateLocale';
 import FunnelIcon from '@heroicons/react/24/outline/FunnelIcon';
 import TableCellsIcon from '@heroicons/react/24/outline/TableCellsIcon';
 import { Link } from 'next-view-transitions';
-import { Fragment, useEffect, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 const levelStyles = ['bg-cyan-500', 'bg-orange-500', 'bg-red-500'];
@@ -47,7 +47,12 @@ export function ActivityTab(props: { workspaceId: string }) {
 	const { data, isPending, isFetching } = useGetWorkspaceActivityQuery(props.workspaceId, page, 15, filters);
 
 	// typing must not fire a request per keystroke
+	const lastUserEmail = useRef(userEmail);
 	useEffect(() => {
+		// the mount run must not reset the page: it fires 300ms later and would
+		// undo a click on Next made in the meantime
+		if (lastUserEmail.current === userEmail) return;
+		lastUserEmail.current = userEmail;
 		const timer = setTimeout(() => {
 			setFilters((prev) => ({ ...prev, userEmail: userEmail || undefined }));
 			setPage(1);
