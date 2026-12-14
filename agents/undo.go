@@ -16,6 +16,7 @@ import (
 var (
 	ErrUndoNotAllowed   = errors.New("undo not allowed")
 	ErrUndoWindowClosed = errors.New("undo window closed")
+	ErrUndoConflict     = errors.New("undo conflict")
 )
 
 // ExecuteUndo reverses one completed action inside its undo window. It is
@@ -33,12 +34,23 @@ func ExecuteUndo(ctx context.Context, queries *repository.Queries, workspaceID, 
 	}
 
 	var payload struct {
-		Op         string    `json:"op"`
-		ObjectType string    `json:"object_type"`
-		ObjectID   uuid.UUID `json:"object_id"`
+		Op         string     `json:"op"`
+		ObjectType string     `json:"object_type"`
+		ObjectID   uuid.UUID  `json:"object_id"`
+		Version    *time.Time `json:"version,omitempty"`
 	}
 	if err := json.Unmarshal(action.UndoPayload, &payload); err != nil {
 		return repository.AgentAction{}, ErrUndoNotAllowed
+	}
+
+	if payload.Version != nil && payload.ObjectType == string(repository.TaskObjectType) {
+		task, err := queries.GetTaskById(ctx, repository.GetTaskByIdParams{ID: payload.ObjectID, WorkspaceID: workspaceID})
+		if err != nil {
+			return repository.AgentAction{}, err
+		}
+		if !task.UpdatedAt.Time.Equal(*payload.Version) {
+			return repository.AgentAction{}, ErrUndoConflict
+		}
 	}
 
 	switch payload.Op {

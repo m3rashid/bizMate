@@ -341,6 +341,7 @@ func ExecuteApprovedAction(ctx context.Context, queries *repository.Queries, act
 		return
 	}
 
+	stampUndoVersion(ctx, queries, run, action)
 	_, _ = queries.SetAgentActionStatus(persistCtx, repository.SetAgentActionStatusParams{
 		ID:         action.ID,
 		Status:     "done",
@@ -360,6 +361,29 @@ func ExecuteApprovedAction(ctx context.Context, queries *repository.Queries, act
 	go utils.LogInfo(repository.AgentEventActionExecuted, "", run.WorkspaceID, repository.AgentObjectType, repository.LogData{
 		"agent_id": run.AgentID.String(), "owner_id": run.OwnerID.String(), "action_id": action.ID.String(),
 	})
+}
+
+// stampUndoVersion records the object's version after execution so undo can
+// refuse to delete an object that changed since.
+func stampUndoVersion(ctx context.Context, queries *repository.Queries, run repository.AgentRun, action repository.AgentAction) {
+	if action.UndoPayload == nil {
+		return
+	}
+	var payload undoPayload
+	if json.Unmarshal(action.UndoPayload, &payload) != nil || payload.Op != "delete" || payload.ObjectType != string(repository.TaskObjectType) {
+		return
+	}
+	task, err := queries.GetTaskById(ctx, repository.GetTaskByIdParams{ID: payload.ObjectID, WorkspaceID: run.WorkspaceID})
+	if err != nil {
+		return
+	}
+	version := task.UpdatedAt.Time
+	payload.Version = &version
+	raw, err := json.Marshal(payload)
+	if err != nil {
+		return
+	}
+	_ = queries.SetAgentActionUndoPayload(ctx, repository.SetAgentActionUndoPayloadParams{ID: action.ID, UndoPayload: raw})
 }
 
 const undoWindow = 24 * time.Hour

@@ -2,6 +2,7 @@ package agents
 
 import (
 	"encoding/json"
+	"time"
 
 	"github.com/google/uuid"
 )
@@ -18,9 +19,10 @@ type proposalDiff struct {
 // undoPayload is stored with the action so an approved change can be reversed
 // inside its undo window.
 type undoPayload struct {
-	Op         string    `json:"op"`
-	ObjectType string    `json:"object_type"`
-	ObjectID   uuid.UUID `json:"object_id"`
+	Op         string     `json:"op"`
+	ObjectType string     `json:"object_type"`
+	ObjectID   uuid.UUID  `json:"object_id"`
+	Version    *time.Time `json:"version,omitempty"`
 }
 
 func buildProposal(tool Tool, objectID uuid.UUID, input json.RawMessage) (diff json.RawMessage, undo json.RawMessage, err error) {

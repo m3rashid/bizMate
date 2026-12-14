@@ -575,6 +575,20 @@ func (q *Queries) SetAgentActionStatus(ctx context.Context, arg SetAgentActionSt
 	return i, err
 }
 
+const setAgentActionUndoPayload = `-- name: SetAgentActionUndoPayload :exec
+update agent_actions set undo_payload = $2 where id = $1
+`
+
+type SetAgentActionUndoPayloadParams struct {
+	ID          uuid.UUID `json:"id"`
+	UndoPayload []byte    `json:"undo_payload"`
+}
+
+func (q *Queries) SetAgentActionUndoPayload(ctx context.Context, arg SetAgentActionUndoPayloadParams) error {
+	_, err := q.db.Exec(ctx, setAgentActionUndoPayload, arg.ID, arg.UndoPayload)
+	return err
+}
+
 const updateAgentActionProposal = `-- name: UpdateAgentActionProposal :one
 update agent_actions set input = $2, diff = $3
 where id = $1 and status = 'pending_approval'

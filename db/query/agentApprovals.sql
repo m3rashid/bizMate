@@ -78,6 +78,9 @@ update agent_actions set input = $2, diff = $3
 where id = $1 and status = 'pending_approval'
 returning *;
 
+-- name: SetAgentActionUndoPayload :exec
+update agent_actions set undo_payload = $2 where id = $1;
+
 -- name: ListUndoableActionsForRun :many
 select * from agent_actions
 where run_id = $1 and status = 'done' and undo_payload is not null
