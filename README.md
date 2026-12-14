@@ -138,8 +138,6 @@ docker compose exec -T mongodb mongodump -u genos -p genos --authenticationDatab
 
 Restore with `psql -U genos <databasename> < backup.sql` / `mongorestore --archive < backup.mongo.archive`.
 
-Upgrading from a version that stored form responses in MongoDB: after applying the migrations, run `go run ./cmd/migrate-form-responses` once. It is idempotent, keeps the old ids resolvable, and leaves the legacy collection in place until you drop it.
-
 #### Two-factor authentication recovery
 
 When a user loses their authenticator app, they can still get in, in this order:
