@@ -45,7 +45,7 @@ export async function mailCountTo(email: string, pattern: RegExp): Promise<numbe
 
 // Returns the first capture group of `pattern` from the newest email sent to
 // `email`, url-decoded (tokens are url-encoded in links).
-export async function tokenFromMailbox(email: string, pattern: RegExp): Promise<string> {
+export async function tokenFromMailbox(email: string, pattern: RegExp, timeout = 60_000): Promise<string> {
 	let token: string | undefined;
 	await expect
 		.poll(
@@ -57,7 +57,7 @@ export async function tokenFromMailbox(email: string, pattern: RegExp): Promise<
 			},
 			// mail goes through the outbox worker, which can lag under a loaded
 			// stack (a failed SES send backs off a minute before retrying)
-			{ timeout: 60_000, message: `no email matching ${pattern} delivered to ${email}` }
+			{ timeout, message: `no email matching ${pattern} delivered to ${email}` }
 		)
 		.toBeTruthy();
 	return decodeURIComponent(token!);

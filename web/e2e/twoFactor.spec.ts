@@ -113,6 +113,8 @@ test.describe('two-factor upgrades', () => {
 	});
 
 	test('@core an emailed fallback code completes the login exactly once', async ({ baseURL }, testInfo) => {
+		// delivery can wait out an outbox retry backoff: allow two minutes
+		test.slow();
 		const suffix = uniqueSuffix(testInfo);
 		const user = await registerUser(baseURL, {
 			name: `E2E Mail OTP ${suffix}`,
@@ -125,7 +127,7 @@ test.describe('two-factor upgrades', () => {
 			try {
 				const requested = await loginApi.post('/api/auth/login/2fa/email', { data: { challenge } });
 				expect(requested.ok()).toBeTruthy();
-				const code = await tokenFromMailbox(user.email, /login code is\s*(\d{6})/i);
+				const code = await tokenFromMailbox(user.email, /login code is\s*(\d{6})/i, 120_000);
 
 				const login = await loginApi.post('/api/auth/login/2fa', { data: { challenge, code } });
 				expect(login.ok()).toBeTruthy();

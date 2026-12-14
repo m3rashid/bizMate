@@ -148,7 +148,6 @@ test.describe('hr as a workspace admin', () => {
 			await page.goto(`/app/${fixtures.workspace.id}/hr/edit-role/${roleId}`);
 			await expect(page.getByRole('heading', { name: `Edit Role (${roleName})` })).toBeVisible();
 
-			await page.getByLabel('Description').fill('updated by the HR spec');
 			await page.getByRole('button', { name: 'Add Permissions' }).click();
 			const dialog = page.getByRole('dialog');
 			await expect(dialog.getByRole('heading', { name: 'Add Permission' })).toBeVisible();
@@ -160,6 +159,12 @@ test.describe('hr as a workspace admin', () => {
 			await page.getByRole('option', { name: 'read', exact: true }).click();
 			await dialog.getByRole('button', { name: 'Save', exact: true }).click();
 			await expect(dialog).toBeHidden();
+
+			// fill after the dialog proves hydration: a fill before it is reset
+			// by the hydrating form
+			const description = page.getByLabel('Description');
+			await description.fill('updated by the HR spec');
+			await expect(description).toHaveValue('updated by the HR spec');
 
 			await page
 				.locator('form')
