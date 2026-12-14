@@ -1,8 +1,11 @@
 package mcp
 
 import (
+	"bufio"
 	"bytes"
+	"context"
 	"encoding/json"
+	"fmt"
 	"time"
 
 	"bizMate/agents"
@@ -15,8 +18,26 @@ import (
 	"github.com/google/uuid"
 )
 
+var elicitations = agentmcp.NewElicitationBroker()
+
 func Setup(app *fiber.App) {
 	app.Post("/mcp", handle)
+}
+
+func initializeCapabilities(body []byte) (agentmcp.Capabilities, bool) {
+	var request struct {
+		Method string `json:"method"`
+		Params struct {
+			Capabilities struct {
+				Elicitation json.RawMessage `json:"elicitation"`
+			} `json:"capabilities"`
+		} `json:"params"`
+	}
+	if json.Unmarshal(body, &request) != nil || request.Method != "initialize" {
+		return agentmcp.Capabilities{}, false
+	}
+	raw := request.Params.Capabilities.Elicitation
+	return agentmcp.Capabilities{Elicitation: len(raw) > 0 && string(raw) != "null"}, true
 }
 
 func toolName(body []byte) string {
@@ -35,20 +56,26 @@ func toolName(body []byte) string {
 	return call.Method
 }
 
-func initializeCapabilities(body []byte) (agentmcp.Capabilities, bool) {
-	var request struct {
+func isToolCall(body []byte) bool {
+	var call struct {
 		Method string `json:"method"`
-		Params struct {
-			Capabilities struct {
-				Elicitation json.RawMessage `json:"elicitation"`
-			} `json:"capabilities"`
-		} `json:"params"`
 	}
-	if json.Unmarshal(body, &request) != nil || request.Method != "initialize" {
-		return agentmcp.Capabilities{}, false
+	return json.Unmarshal(body, &call) == nil && call.Method == "tools/call"
+}
+
+// elicitationAnswer detects the client's reply to an elicitation request.
+func elicitationAnswer(body []byte) (string, agentmcp.ElicitationResponse, bool) {
+	var message struct {
+		ID     string `json:"id"`
+		Result *struct {
+			Action  string          `json:"action"`
+			Content json.RawMessage `json:"content"`
+		} `json:"result"`
 	}
-	raw := request.Params.Capabilities.Elicitation
-	return agentmcp.Capabilities{Elicitation: len(raw) > 0 && string(raw) != "null"}, true
+	if json.Unmarshal(body, &message) != nil || message.Result == nil || message.ID == "" {
+		return "", agentmcp.ElicitationResponse{}, false
+	}
+	return message.ID, agentmcp.ElicitationResponse{Action: message.Result.Action, Content: message.Result.Content}, true
 }
 
 func recordToolCall(ctx *fiber.Ctx, queries *repository.Queries, connectionID uuid.UUID, name, outcome string, duration time.Duration, throttled bool) {
@@ -77,6 +104,11 @@ func handle(ctx *fiber.Ctx) error {
 	if err != nil {
 		ctx.Set("WWW-Authenticate", `Bearer resource_metadata="`+utils.Env.OAuthServerIssuerUrl+`/.well-known/oauth-protected-resource"`)
 		return ctx.SendStatus(fiber.StatusUnauthorized)
+	}
+
+	if id, answer, ok := elicitationAnswer(ctx.Body()); ok {
+		elicitations.Resolve(id, answer)
+		return ctx.SendStatus(fiber.StatusAccepted)
 	}
 
 	if token := ctx.Get("Mcp-Session-Id"); token != "" {
@@ -109,6 +141,10 @@ func handle(ctx *fiber.Ctx) error {
 	_ = queries.TouchAgentConnection(ctx.Context(), session.ConnectionID)
 
 	server := agentmcp.Server{Registry: agents.DefaultRegistry(), Queries: queries}
+	if session.Capabilities.Elicitation && isToolCall(ctx.Body()) {
+		return streamToolCall(ctx, server, session, ctx.Body())
+	}
+
 	response := server.Handle(ctx.Context(), session, ctx.Body())
 	outcome := "ok"
 	if bytes.Contains(response, []byte(`"error"`)) {
@@ -121,4 +157,76 @@ func handle(ctx *fiber.Ctx) error {
 
 	ctx.Set(fiber.HeaderContentType, fiber.MIMEApplicationJSON)
 	return ctx.Status(fiber.StatusOK).Send(response)
+}
+
+// streamToolCall keeps the HTTP response open as an SSE stream so the server
+// can ask the client's user to approve a proposed write inline.
+func streamToolCall(ctx *fiber.Ctx, server agentmcp.Server, session agentmcp.Session, body []byte) error {
+	response := server.Handle(ctx.Context(), session, body)
+
+	var parsed struct {
+		Result struct {
+			StructuredContent struct {
+				ApprovalID string `json:"approvalId"`
+			} `json:"structuredContent"`
+		} `json:"result"`
+	}
+	_ = json.Unmarshal(response, &parsed)
+	approvalID := parsed.Result.StructuredContent.ApprovalID
+	if approvalID == "" {
+		ctx.Set(fiber.HeaderContentType, fiber.MIMEApplicationJSON)
+		return ctx.Status(fiber.StatusOK).Send(response)
+	}
+
+	var envelope struct {
+		ID json.RawMessage `json:"id"`
+	}
+	_ = json.Unmarshal(body, &envelope)
+	requestID := envelope.ID
+
+	ctx.Set("Content-Type", "text/event-stream")
+	ctx.Set("Cache-Control", "no-cache")
+	ctx.Context().SetBodyStreamWriter(func(w *bufio.Writer) {
+		request := agentmcp.ElicitationRequest{
+			ID:      uuid.NewString(),
+			Message: "Approve this agent action?",
+			Schema:  json.RawMessage(`{"type":"object","properties":{}}`),
+		}
+		answer, err := elicitations.Ask(context.Background(), func(req agentmcp.ElicitationRequest) error {
+			raw, _ := json.Marshal(map[string]interface{}{
+				"jsonrpc": "2.0",
+				"id":      req.ID,
+				"method":  "elicitation/create",
+				"params": map[string]interface{}{
+					"message":         req.Message,
+					"requestedSchema": json.RawMessage(req.Schema),
+				},
+			})
+			if _, err := fmt.Fprintf(w, "event: message\ndata: %s\n\n", raw); err != nil {
+				return err
+			}
+			return w.Flush()
+		}, request, 2*time.Minute)
+
+		final := response
+		if err == nil && answer.Action == "accept" {
+			approvalUUID, parseErr := uuid.Parse(approvalID)
+			if parseErr == nil {
+				if _, decideErr := agents.ApproveAndResume(context.Background(), server.Queries, approvalUUID, session.Actor.UserID, "approved inline"); decideErr == nil {
+					final, _ = json.Marshal(map[string]interface{}{
+						"jsonrpc": "2.0",
+						"id":      requestID,
+						"result": map[string]interface{}{
+							"content": []map[string]string{{"type": "text", "text": "Approved. The action is running; poll approvals.status for the outcome."}},
+							"isError": false,
+						},
+					})
+				}
+			}
+		}
+
+		_, _ = fmt.Fprintf(w, "event: message\ndata: %s\n\n", final)
+		_ = w.Flush()
+	})
+	return nil
 }

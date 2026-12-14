@@ -78,6 +78,9 @@ func ApproveAndResume(ctx context.Context, queries *repository.Queries, approval
 	if approval.Status != "pending" {
 		return uuid.Nil, ErrApprovalDecided
 	}
+	if approval.OwnerID != approverID {
+		return uuid.Nil, ErrApprovalStale
+	}
 
 	action, err := q.GetAgentActionForUpdate(ctx, approval.ActionID)
 	if err != nil {
