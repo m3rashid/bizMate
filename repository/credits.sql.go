@@ -238,6 +238,48 @@ func (q *Queries) InsertPoolAccount(ctx context.Context, arg InsertPoolAccountPa
 	return err
 }
 
+const listAgentUsageForWorkspace = `-- name: ListAgentUsageForWorkspace :many
+select r.agent_id, coalesce(a.name, '')::text as agent_name, sum(cl.used_delta)::float8 as used
+from credit_ledger cl
+join credit_accounts ca on ca.id = cl.account_id
+left join agent_runs r on r.id = cl.run_id
+left join agents a on a.id = r.agent_id
+where ca.workspace_id = $1 and ca.period_start = $2 and cl.used_delta <> 0
+group by r.agent_id, a.name
+order by used desc
+`
+
+type ListAgentUsageForWorkspaceParams struct {
+	WorkspaceID uuid.UUID   `json:"workspace_id"`
+	PeriodStart pgtype.Date `json:"period_start"`
+}
+
+type ListAgentUsageForWorkspaceRow struct {
+	AgentID   pgtype.UUID `json:"agent_id"`
+	AgentName string      `json:"agent_name"`
+	Used      float64     `json:"used"`
+}
+
+func (q *Queries) ListAgentUsageForWorkspace(ctx context.Context, arg ListAgentUsageForWorkspaceParams) ([]ListAgentUsageForWorkspaceRow, error) {
+	rows, err := q.db.Query(ctx, listAgentUsageForWorkspace, arg.WorkspaceID, arg.PeriodStart)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListAgentUsageForWorkspaceRow
+	for rows.Next() {
+		var i ListAgentUsageForWorkspaceRow
+		if err := rows.Scan(&i.AgentID, &i.AgentName, &i.Used); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listAllowanceAccountsForWorkspace = `-- name: ListAllowanceAccountsForWorkspace :many
 select ca.id, ca.user_id, ca."limit", ca.reserved, ca.used, u.name as user_name, u.email as user_email
 from credit_accounts ca

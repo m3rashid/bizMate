@@ -83,3 +83,13 @@ where workspace_id = $1 and user_id = $2 and kind = 'allowance' and period_start
 -- name: UpdateWorkspaceAccountLimit :exec
 update credit_accounts set "limit" = $3
 where workspace_id = $1 and kind = $2 and period_start = $4 and user_id is null;
+
+-- name: ListAgentUsageForWorkspace :many
+select r.agent_id, coalesce(a.name, '')::text as agent_name, sum(cl.used_delta)::float8 as used
+from credit_ledger cl
+join credit_accounts ca on ca.id = cl.account_id
+left join agent_runs r on r.id = cl.run_id
+left join agents a on a.id = r.agent_id
+where ca.workspace_id = $1 and ca.period_start = $2 and cl.used_delta <> 0
+group by r.agent_id, a.name
+order by used desc;

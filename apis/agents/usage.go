@@ -109,13 +109,21 @@ func getUsage(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
+	background := repository.CreditAccount{}
+	if row, err := queries.GetBackgroundAccount(ctx.Context(), repository.GetBackgroundAccountParams{WorkspaceID: workspaceId, PeriodStart: period}); err == nil {
+		background = row
+	} else if !errors.Is(err, pgx.ErrNoRows) {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+
 	response := map[string]interface{}{
 		"period_start": period.Time.Format("2006-01-02"),
 		"pool":         toAccountUsage(pool),
 		"my_allowance": toAccountUsage(allowance),
+		"background":   toAccountUsage(background),
 	}
 
-	// admins see every member's allowance
+	// admins see every member's allowance and the per-agent breakdown
 	if permissions.HasPermission(ctx, repository.AgentObjectType, repository.PermissionLevelUpdate) {
 		users, err := queries.ListAllowanceAccountsForWorkspace(ctx.Context(), repository.ListAllowanceAccountsForWorkspaceParams{
 			WorkspaceID: workspaceId,
@@ -128,6 +136,18 @@ func getUsage(ctx *fiber.Ctx) error {
 			users = []repository.ListAllowanceAccountsForWorkspaceRow{}
 		}
 		response["users"] = users
+
+		agents, err := queries.ListAgentUsageForWorkspace(ctx.Context(), repository.ListAgentUsageForWorkspaceParams{
+			WorkspaceID: workspaceId,
+			PeriodStart: period,
+		})
+		if err != nil {
+			return fiber.NewError(fiber.StatusInternalServerError)
+		}
+		if agents == nil {
+			agents = []repository.ListAgentUsageForWorkspaceRow{}
+		}
+		response["agents"] = agents
 	}
 
 	return ctx.Status(fiber.StatusOK).JSON(
