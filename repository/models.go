@@ -54,6 +54,12 @@ type AgentConnection struct {
 	RevokedAt     pgtype.Timestamptz `json:"revoked_at"`
 }
 
+type AgentElicitationAnswer struct {
+	ID        string             `json:"id"`
+	Answer    []byte             `json:"answer"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+}
+
 type AgentRateBucket struct {
 	UserID      uuid.UUID          `json:"user_id"`
 	WorkspaceID uuid.UUID          `json:"workspace_id"`

@@ -286,6 +286,15 @@ func (q *Queries) DeleteAllowedClient(ctx context.Context, arg DeleteAllowedClie
 	return err
 }
 
+const deleteOldElicitationAnswers = `-- name: DeleteOldElicitationAnswers :exec
+delete from agent_elicitation_answers where created_at < $1
+`
+
+func (q *Queries) DeleteOldElicitationAnswers(ctx context.Context, createdAt pgtype.Timestamptz) error {
+	_, err := q.db.Exec(ctx, deleteOldElicitationAnswers, createdAt)
+	return err
+}
+
 const getActiveConnection = `-- name: GetActiveConnection :one
 select id, agent_id, client_id, user_id, workspace_id, scopes, status, tool_call_count, created_at, last_used_at, revoked_at from agent_connections
 where client_id = $1 and user_id = $2 and workspace_id = $3 and status = 'active'
@@ -380,6 +389,17 @@ func (q *Queries) GetAuthorizationCodeForUpdate(ctx context.Context, codeHash st
 		&i.Used,
 	)
 	return i, err
+}
+
+const getElicitationAnswer = `-- name: GetElicitationAnswer :one
+select answer from agent_elicitation_answers where id = $1
+`
+
+func (q *Queries) GetElicitationAnswer(ctx context.Context, id string) ([]byte, error) {
+	row := q.db.QueryRow(ctx, getElicitationAnswer, id)
+	var answer []byte
+	err := row.Scan(&answer)
+	return answer, err
 }
 
 const getOAuthClient = `-- name: GetOAuthClient :one
@@ -832,6 +852,21 @@ where user_id = $1 and status = 'active'
 
 func (q *Queries) RevokeUserConnections(ctx context.Context, userID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, revokeUserConnections, userID)
+	return err
+}
+
+const saveElicitationAnswer = `-- name: SaveElicitationAnswer :exec
+insert into agent_elicitation_answers (id, answer) values ($1, $2)
+on conflict (id) do update set answer = excluded.answer
+`
+
+type SaveElicitationAnswerParams struct {
+	ID     string `json:"id"`
+	Answer []byte `json:"answer"`
+}
+
+func (q *Queries) SaveElicitationAnswer(ctx context.Context, arg SaveElicitationAnswerParams) error {
+	_, err := q.db.Exec(ctx, saveElicitationAnswer, arg.ID, arg.Answer)
 	return err
 }
 

@@ -144,6 +144,16 @@ where user_id = $1 and status = 'active';
 select count(*) from agent_connections
 where user_id = $1 and workspace_id = $2 and created_at > $3;
 
+-- name: SaveElicitationAnswer :exec
+insert into agent_elicitation_answers (id, answer) values ($1, $2)
+on conflict (id) do update set answer = excluded.answer;
+
+-- name: GetElicitationAnswer :one
+select answer from agent_elicitation_answers where id = $1;
+
+-- name: DeleteOldElicitationAnswers :exec
+delete from agent_elicitation_answers where created_at < $1;
+
 -- name: CreateConsentGrant :one
 insert into consent_grants (id, user_id, client_id, workspace_id, scopes, decision)
 values ($1, $2, $3, $4, $5, $6)
