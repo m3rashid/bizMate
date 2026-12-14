@@ -64,6 +64,7 @@ export function UsageView(props: { workspaceId: string }) {
 			<div className='grid gap-3 md:grid-cols-2'>
 				<AccountCard title={t('Your allowance')} account={usage.my_allowance} />
 				<AccountCard title={t('Workspace pool')} account={usage.pool} />
+				<AccountCard title={t('Background runs')} account={usage.background} />
 			</div>
 
 			{usage.users ? (
@@ -89,6 +90,27 @@ export function UsageView(props: { workspaceId: string }) {
 									<td className='p-2'>{Math.round(user.reserved)}</td>
 									<td className='p-2'>{Math.round(user.used)}</td>
 									<td className='p-2'>{Math.round(user.limit - user.reserved - user.used)}</td>
+								</tr>
+							))}
+						</tbody>
+					</table>
+				</div>
+			) : null}
+
+			{usage.agents ? (
+				<div className='overflow-x-auto rounded-lg border border-gray-200'>
+					<table className='w-full text-left text-sm'>
+						<thead className='bg-gray-50 text-xs text-gray-500'>
+							<tr>
+								<th className='p-2 font-medium'>{t('Agent')}</th>
+								<th className='p-2 font-medium'>{t('Credits used')}</th>
+							</tr>
+						</thead>
+						<tbody>
+							{usage.agents.map((agent) => (
+								<tr key={agent.agent_id ?? agent.agent_name} className='border-t border-gray-100'>
+									<td className='p-2'>{agent.agent_name || t('Deleted agent')}</td>
+									<td className='p-2'>{Math.round(agent.used)}</td>
 								</tr>
 							))}
 						</tbody>

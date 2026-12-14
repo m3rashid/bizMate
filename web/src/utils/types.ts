@@ -597,11 +597,19 @@ export type AgentUsageUser = {
 	user_email: string;
 };
 
+export type AgentUsageAgent = {
+	agent_id: string | null;
+	agent_name: string;
+	used: number;
+};
+
 export type AgentUsage = {
 	period_start: string;
 	pool: AgentAccountUsage;
 	my_allowance: AgentAccountUsage;
+	background: AgentAccountUsage;
 	users?: AgentUsageUser[];
+	agents?: AgentUsageAgent[];
 };
 
 export type AgentConnection = {
