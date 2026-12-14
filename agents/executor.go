@@ -529,6 +529,15 @@ func ProposeExternalAction(ctx context.Context, queries *repository.Queries, act
 		return uuid.Nil, uuid.Nil, err
 	}
 
+	// a retried MCP call returns the existing proposal instead of a duplicate
+	if existing, lookupErr := queries.FindPendingActionByInput(ctx, repository.FindPendingActionByInputParams{
+		AgentID:  agentRow.ID,
+		ToolName: tool.Name,
+		Input:    input,
+	}); lookupErr == nil && existing.ApprovalID.Valid {
+		return uuid.UUID(existing.ApprovalID.Bytes), existing.RunID, nil
+	}
+
 	runID, err := utils.GenerateUuidV7()
 	if err != nil {
 		return uuid.Nil, uuid.Nil, err

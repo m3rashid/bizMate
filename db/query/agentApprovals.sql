@@ -83,3 +83,13 @@ select * from agent_actions
 where run_id = $1 and status = 'done' and undo_payload is not null
   and (undo_expires_at is null or undo_expires_at > now())
 order by created_at;
+
+-- name: FindPendingActionByInput :one
+select aa.* from agent_actions aa
+join agent_runs r on r.id = aa.run_id
+where r.agent_id = $1
+  and aa.tool_name = $2
+  and aa.input = $3
+  and aa.status = 'pending_approval'
+order by aa.created_at desc
+limit 1;

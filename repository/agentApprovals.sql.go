@@ -211,6 +211,46 @@ func (q *Queries) ExpireStaleApprovals(ctx context.Context, createdAt pgtype.Tim
 	return items, nil
 }
 
+const findPendingActionByInput = `-- name: FindPendingActionByInput :one
+select aa.id, aa.run_id, aa.object_type, aa.object_id, aa.operation, aa.input, aa.diff, aa.risk, aa.status, aa.approval_id, aa.undo_payload, aa.undo_expires_at, aa.executed_at, aa.created_at, aa.tool_name from agent_actions aa
+join agent_runs r on r.id = aa.run_id
+where r.agent_id = $1
+  and aa.tool_name = $2
+  and aa.input = $3
+  and aa.status = 'pending_approval'
+order by aa.created_at desc
+limit 1
+`
+
+type FindPendingActionByInputParams struct {
+	AgentID  uuid.UUID `json:"agent_id"`
+	ToolName string    `json:"tool_name"`
+	Input    []byte    `json:"input"`
+}
+
+func (q *Queries) FindPendingActionByInput(ctx context.Context, arg FindPendingActionByInputParams) (AgentAction, error) {
+	row := q.db.QueryRow(ctx, findPendingActionByInput, arg.AgentID, arg.ToolName, arg.Input)
+	var i AgentAction
+	err := row.Scan(
+		&i.ID,
+		&i.RunID,
+		&i.ObjectType,
+		&i.ObjectID,
+		&i.Operation,
+		&i.Input,
+		&i.Diff,
+		&i.Risk,
+		&i.Status,
+		&i.ApprovalID,
+		&i.UndoPayload,
+		&i.UndoExpiresAt,
+		&i.ExecutedAt,
+		&i.CreatedAt,
+		&i.ToolName,
+	)
+	return i, err
+}
+
 const getAgentAction = `-- name: GetAgentAction :one
 select id, run_id, object_type, object_id, operation, input, diff, risk, status, approval_id, undo_payload, undo_expires_at, executed_at, created_at, tool_name from agent_actions where id = $1
 `
