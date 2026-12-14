@@ -362,6 +362,14 @@ func (i approvalInvoker) Invoke(ctx context.Context, env ToolEnv, name string, i
 
 	needsApproval := needsHumanApproval(tool, i.agent.ApprovalPolicy, i.approvalFloor)
 	if !needsApproval {
+		// act-within-scope creates still need the pre-generated object id
+		if tool.Undo == UndoDelete {
+			objectID, err := utils.GenerateUuidV7()
+			if err != nil {
+				return ToolResult{}, err
+			}
+			env.ObjectID = objectID
+		}
 		return i.registry.Invoke(ctx, env, name, input)
 	}
 	return i.propose(ctx, tool, input)

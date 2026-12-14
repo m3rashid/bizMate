@@ -1,19 +1,73 @@
 package agents
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
+	"time"
 
 	"bizMate/repository"
 	"bizMate/services/tasks"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 // CreateTools are the v1 write capabilities. Every one goes through the
 // approval policy in the executor; none of them changes permissions.
+type createEventInput struct {
+	Name      string `json:"name"`
+	StartTime string `json:"start_time"`
+	EndTime   string `json:"end_time"`
+	Location  string `json:"location"`
+	IsAllDay  bool   `json:"is_all_day"`
+}
+
+func createEventTool() Tool {
+	return NewQueriesTool("events.create", func(ctx context.Context, env ToolEnv, in createEventInput) (map[string]string, error) {
+		name := strings.TrimSpace(in.Name)
+		if name == "" || len(name) > 200 {
+			return nil, ErrInvalidInput
+		}
+		start, err := time.Parse(time.RFC3339, in.StartTime)
+		if err != nil {
+			return nil, ErrInvalidInput
+		}
+		end, err := time.Parse(time.RFC3339, in.EndTime)
+		if err != nil || !end.After(start) {
+			return nil, ErrInvalidInput
+		}
+		if env.ObjectID == uuid.Nil {
+			return nil, ErrInvalidInput
+		}
+		if err := env.Queries.CreateCalendarEvent(ctx, repository.CreateCalendarEventParams{
+			WorkspaceID: env.Actor.WorkspaceID,
+			ID:          env.ObjectID,
+			Name:        name,
+			StartTime:   pgtype.Timestamptz{Time: start, Valid: true},
+			EndTime:     pgtype.Timestamptz{Time: end, Valid: true},
+			CreatedByID: env.Actor.UserID,
+			Location:    optionalString(in.Location),
+			IsAllDay:    in.IsAllDay,
+		}); err != nil {
+			return nil, err
+		}
+		return map[string]string{"id": env.ObjectID.String()}, nil
+	}, ToolOptions[createEventInput, map[string]string]{
+		Description: "Create a calendar event. The change is proposed and needs approval unless the agent may act within scope.",
+		Schema:      json.RawMessage(`{"type":"object","required":["name","start_time","end_time"],"properties":{"name":{"type":"string"},"start_time":{"type":"string","description":"RFC3339"},"end_time":{"type":"string","description":"RFC3339"},"location":{"type":"string"},"is_all_day":{"type":"boolean"}}}`),
+		ObjectType:  repository.CalendarEventObjectType,
+		Level:       repository.PermissionLevelCreate,
+		Risk:        RiskLowWrite,
+		MCPTier:     MCPTierAct,
+		Summary:     func(out map[string]string) string { return "Created event " + out["id"] },
+	})
+}
+
 func CreateTools() []Tool {
 	return []Tool{
+		createEventTool(),
 		NewTool("tasks.create", tasks.Create, ToolOptions[tasks.CreateInput, repository.Task]{
 			Description: "Create a task in the workspace. The change is proposed and needs approval unless the agent may act within scope.",
 			Schema:      json.RawMessage(`{"type":"object","required":["title"],"properties":{"title":{"type":"string"},"description":{"type":"string"},"status":{"type":"string","enum":["todo","in_progress","done","canceled"]},"priority":{"type":"integer","minimum":0,"maximum":4},"due_date":{"type":"string","description":"RFC3339 timestamp"},"project_id":{"type":"string"},"parent_id":{"type":"string"},"assignees":{"type":"array","items":{"type":"string"}},"label_ids":{"type":"array","items":{"type":"string"}}}}`),
