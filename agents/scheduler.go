@@ -121,6 +121,11 @@ func runDueSchedules(ctx context.Context, q queue.Queue) {
 	}
 
 	for _, schedule := range due {
+		policy, policyErr := queries.GetWorkspaceAgentPolicy(ctx, schedule.WorkspaceID)
+		if policyErr != nil || !policy.BackgroundEnabled {
+			continue
+		}
+
 		location := time.UTC
 		if schedule.Timezone != "" {
 			if loc, err := time.LoadLocation(schedule.Timezone); err == nil {

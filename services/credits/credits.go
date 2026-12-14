@@ -73,11 +73,12 @@ func ensureAccounts(ctx context.Context, q *repository.Queries, workspaceID, use
 			if idErr != nil {
 				return repository.CreditAccount{}, repository.CreditAccount{}, idErr
 			}
+			backgroundLimit, _ := policy.BackgroundLimit.Float64Value()
 			if err := q.InsertBackgroundAccount(ctx, repository.InsertBackgroundAccountParams{
 				ID:          backgroundID,
 				WorkspaceID: workspaceID,
 				PeriodStart: period,
-				Limit:       policy.PoolLimit,
+				Limit:       backgroundLimit.Float64,
 			}); err != nil {
 				return repository.CreditAccount{}, repository.CreditAccount{}, err
 			}

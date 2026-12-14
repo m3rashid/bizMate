@@ -43,8 +43,8 @@ select * from agent_scopes where agent_id = $1 order by object_type;
 
 -- name: UpsertWorkspaceAgentPolicy :one
 insert into workspace_agent_policies
-  (workspace_id, enabled, external_policy, forbidden_object_types, approval_floor, pool_limit, period_start, updated_at)
-values ($1, $2, $3, $4, $5, $6, $7, now())
+  (workspace_id, enabled, external_policy, forbidden_object_types, approval_floor, pool_limit, period_start, background_enabled, background_limit, updated_at)
+values ($1, $2, $3, $4, $5, $6, $7, $8, $9, now())
 on conflict (workspace_id) do update set
   enabled = excluded.enabled,
   external_policy = excluded.external_policy,
@@ -52,6 +52,8 @@ on conflict (workspace_id) do update set
   approval_floor = excluded.approval_floor,
   pool_limit = excluded.pool_limit,
   period_start = excluded.period_start,
+  background_enabled = excluded.background_enabled,
+  background_limit = excluded.background_limit,
   updated_at = now()
 returning *;
 

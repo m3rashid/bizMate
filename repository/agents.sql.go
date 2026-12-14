@@ -145,7 +145,7 @@ func (q *Queries) GetAgentForOwner(ctx context.Context, arg GetAgentForOwnerPara
 }
 
 const getWorkspaceAgentPolicy = `-- name: GetWorkspaceAgentPolicy :one
-select workspace_id, enabled, external_policy, forbidden_object_types, approval_floor, pool_limit, period_start, updated_at from workspace_agent_policies where workspace_id = $1
+select workspace_id, enabled, external_policy, forbidden_object_types, approval_floor, pool_limit, period_start, updated_at, background_enabled, background_limit from workspace_agent_policies where workspace_id = $1
 `
 
 func (q *Queries) GetWorkspaceAgentPolicy(ctx context.Context, workspaceID uuid.UUID) (WorkspaceAgentPolicy, error) {
@@ -160,6 +160,8 @@ func (q *Queries) GetWorkspaceAgentPolicy(ctx context.Context, workspaceID uuid.
 		&i.PoolLimit,
 		&i.PeriodStart,
 		&i.UpdatedAt,
+		&i.BackgroundEnabled,
+		&i.BackgroundLimit,
 	)
 	return i, err
 }
@@ -329,8 +331,8 @@ func (q *Queries) UpdateAgentStatus(ctx context.Context, arg UpdateAgentStatusPa
 
 const upsertWorkspaceAgentPolicy = `-- name: UpsertWorkspaceAgentPolicy :one
 insert into workspace_agent_policies
-  (workspace_id, enabled, external_policy, forbidden_object_types, approval_floor, pool_limit, period_start, updated_at)
-values ($1, $2, $3, $4, $5, $6, $7, now())
+  (workspace_id, enabled, external_policy, forbidden_object_types, approval_floor, pool_limit, period_start, background_enabled, background_limit, updated_at)
+values ($1, $2, $3, $4, $5, $6, $7, $8, $9, now())
 on conflict (workspace_id) do update set
   enabled = excluded.enabled,
   external_policy = excluded.external_policy,
@@ -338,18 +340,22 @@ on conflict (workspace_id) do update set
   approval_floor = excluded.approval_floor,
   pool_limit = excluded.pool_limit,
   period_start = excluded.period_start,
+  background_enabled = excluded.background_enabled,
+  background_limit = excluded.background_limit,
   updated_at = now()
-returning workspace_id, enabled, external_policy, forbidden_object_types, approval_floor, pool_limit, period_start, updated_at
+returning workspace_id, enabled, external_policy, forbidden_object_types, approval_floor, pool_limit, period_start, updated_at, background_enabled, background_limit
 `
 
 type UpsertWorkspaceAgentPolicyParams struct {
-	WorkspaceID          uuid.UUID   `json:"workspace_id"`
-	Enabled              bool        `json:"enabled"`
-	ExternalPolicy       string      `json:"external_policy"`
-	ForbiddenObjectTypes []byte      `json:"forbidden_object_types"`
-	ApprovalFloor        []byte      `json:"approval_floor"`
-	PoolLimit            float64     `json:"pool_limit"`
-	PeriodStart          pgtype.Date `json:"period_start"`
+	WorkspaceID          uuid.UUID      `json:"workspace_id"`
+	Enabled              bool           `json:"enabled"`
+	ExternalPolicy       string         `json:"external_policy"`
+	ForbiddenObjectTypes []byte         `json:"forbidden_object_types"`
+	ApprovalFloor        []byte         `json:"approval_floor"`
+	PoolLimit            float64        `json:"pool_limit"`
+	PeriodStart          pgtype.Date    `json:"period_start"`
+	BackgroundEnabled    bool           `json:"background_enabled"`
+	BackgroundLimit      pgtype.Numeric `json:"background_limit"`
 }
 
 func (q *Queries) UpsertWorkspaceAgentPolicy(ctx context.Context, arg UpsertWorkspaceAgentPolicyParams) (WorkspaceAgentPolicy, error) {
@@ -361,6 +367,8 @@ func (q *Queries) UpsertWorkspaceAgentPolicy(ctx context.Context, arg UpsertWork
 		arg.ApprovalFloor,
 		arg.PoolLimit,
 		arg.PeriodStart,
+		arg.BackgroundEnabled,
+		arg.BackgroundLimit,
 	)
 	var i WorkspaceAgentPolicy
 	err := row.Scan(
@@ -372,6 +380,8 @@ func (q *Queries) UpsertWorkspaceAgentPolicy(ctx context.Context, arg UpsertWork
 		&i.PoolLimit,
 		&i.PeriodStart,
 		&i.UpdatedAt,
+		&i.BackgroundEnabled,
+		&i.BackgroundLimit,
 	)
 	return i, err
 }

@@ -29,10 +29,13 @@ type workspacePolicyResponse struct {
 	ApprovalFloor        json.RawMessage `json:"approval_floor"`
 	PoolLimit            float64         `json:"pool_limit"`
 	PeriodStart          string          `json:"period_start"`
+	BackgroundEnabled    bool            `json:"background_enabled"`
+	BackgroundLimit      float64         `json:"background_limit"`
 	UpdatedAt            *time.Time      `json:"updated_at,omitempty"`
 }
 
 func policyToResponse(row repository.WorkspaceAgentPolicy) workspacePolicyResponse {
+	backgroundLimit, _ := row.BackgroundLimit.Float64Value()
 	res := workspacePolicyResponse{
 		WorkspaceID:          row.WorkspaceID,
 		Enabled:              row.Enabled,
@@ -41,6 +44,8 @@ func policyToResponse(row repository.WorkspaceAgentPolicy) workspacePolicyRespon
 		ApprovalFloor:        rawJsonArray(row.ApprovalFloor),
 		PoolLimit:            row.PoolLimit,
 		PeriodStart:          dateString(row.PeriodStart),
+		BackgroundEnabled:    row.BackgroundEnabled,
+		BackgroundLimit:      backgroundLimit.Float64,
 	}
 	if row.UpdatedAt.Valid {
 		updated := row.UpdatedAt.Time
@@ -114,6 +119,8 @@ type updateWorkspacePolicyRequest struct {
 	ApprovalFloor        []string `json:"approval_floor"`
 	PoolLimit            float64  `json:"pool_limit"`
 	PeriodStart          string   `json:"period_start"`
+	BackgroundEnabled    bool     `json:"background_enabled"`
+	BackgroundLimit      float64  `json:"background_limit"`
 }
 
 func updateWorkspacePolicy(ctx *fiber.Ctx) error {
@@ -170,6 +177,9 @@ func updateWorkspacePolicy(ctx *fiber.Ctx) error {
 	}
 	queries := repository.New(pgConn)
 
+	backgroundLimit := pgtype.Numeric{}
+	_ = backgroundLimit.Scan(req.BackgroundLimit)
+
 	row, err := queries.UpsertWorkspaceAgentPolicy(ctx.Context(), repository.UpsertWorkspaceAgentPolicyParams{
 		WorkspaceID:          workspaceId,
 		Enabled:              req.Enabled,
@@ -178,6 +188,8 @@ func updateWorkspacePolicy(ctx *fiber.Ctx) error {
 		ApprovalFloor:        floor,
 		PoolLimit:            req.PoolLimit,
 		PeriodStart:          pgtype.Date{Time: periodStart, Valid: true},
+		BackgroundEnabled:    req.BackgroundEnabled,
+		BackgroundLimit:      backgroundLimit,
 	})
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
@@ -186,10 +198,14 @@ func updateWorkspacePolicy(ctx *fiber.Ctx) error {
 	// existing accounts for the period must see the new pool limit immediately
 	period := pgtype.Date{Time: firstOfMonth(), Valid: true}
 	for _, kind := range []string{"pool", "background"} {
+		limit := req.PoolLimit
+		if kind == "background" {
+			limit = req.BackgroundLimit
+		}
 		_ = queries.UpdateWorkspaceAccountLimit(ctx.Context(), repository.UpdateWorkspaceAccountLimitParams{
 			WorkspaceID: workspaceId,
 			Kind:        kind,
-			Limit:       req.PoolLimit,
+			Limit:       limit,
 			PeriodStart: period,
 		})
 	}
