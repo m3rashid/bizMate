@@ -9,6 +9,68 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type Agent struct {
+	ID             uuid.UUID          `json:"id"`
+	WorkspaceID    uuid.UUID          `json:"workspace_id"`
+	OwnerID        uuid.UUID          `json:"owner_id"`
+	Kind           string             `json:"kind"`
+	Name           string             `json:"name"`
+	Avatar         string             `json:"avatar"`
+	Status         string             `json:"status"`
+	ApprovalPolicy string             `json:"approval_policy"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+}
+
+type AgentAction struct {
+	ID            uuid.UUID          `json:"id"`
+	RunID         uuid.UUID          `json:"run_id"`
+	ObjectType    string             `json:"object_type"`
+	ObjectID      uuid.UUID          `json:"object_id"`
+	Operation     string             `json:"operation"`
+	Input         []byte             `json:"input"`
+	Diff          []byte             `json:"diff"`
+	Risk          string             `json:"risk"`
+	Status        string             `json:"status"`
+	ApprovalID    pgtype.UUID        `json:"approval_id"`
+	UndoPayload   []byte             `json:"undo_payload"`
+	UndoExpiresAt pgtype.Timestamptz `json:"undo_expires_at"`
+	ExecutedAt    pgtype.Timestamptz `json:"executed_at"`
+	CreatedAt     pgtype.Timestamptz `json:"created_at"`
+}
+
+type AgentRun struct {
+	ID              uuid.UUID          `json:"id"`
+	AgentID         uuid.UUID          `json:"agent_id"`
+	WorkspaceID     uuid.UUID          `json:"workspace_id"`
+	OwnerID         uuid.UUID          `json:"owner_id"`
+	Trigger         string             `json:"trigger"`
+	Prompt          string             `json:"prompt"`
+	Status          string             `json:"status"`
+	CreditsReserved pgtype.Numeric     `json:"credits_reserved"`
+	CreditsSettled  pgtype.Numeric     `json:"credits_settled"`
+	ErrorCode       *string            `json:"error_code"`
+	CreatedAt       pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
+}
+
+type AgentScope struct {
+	AgentID    uuid.UUID `json:"agent_id"`
+	ObjectType string    `json:"object_type"`
+	Level      int32     `json:"level"`
+}
+
+type ApprovalRequest struct {
+	ID           uuid.UUID          `json:"id"`
+	ActionID     uuid.UUID          `json:"action_id"`
+	OwnerID      uuid.UUID          `json:"owner_id"`
+	ApproverID   pgtype.UUID        `json:"approver_id"`
+	Status       string             `json:"status"`
+	DecisionNote *string            `json:"decision_note"`
+	DecidedAt    pgtype.Timestamptz `json:"decided_at"`
+	CreatedAt    pgtype.Timestamptz `json:"created_at"`
+}
+
 type Asset struct {
 	ID           uuid.UUID          `json:"id"`
 	WorkspaceID  uuid.UUID          `json:"workspace_id"`
@@ -306,6 +368,13 @@ type User struct {
 	TwoFactorEnabled bool               `json:"two_factor_enabled"`
 }
 
+type UserAllowance struct {
+	WorkspaceID uuid.UUID      `json:"workspace_id"`
+	UserID      uuid.UUID      `json:"user_id"`
+	PeriodStart pgtype.Date    `json:"period_start"`
+	Limit       pgtype.Numeric `json:"limit"`
+}
+
 type UserEmailOtp struct {
 	ID        uuid.UUID          `json:"id"`
 	UserID    uuid.UUID          `json:"user_id"`
@@ -444,6 +513,17 @@ type Workspace struct {
 	Color       string             `json:"color"`
 	CreatedAt   pgtype.Timestamptz `json:"created_at"`
 	CreatedByID uuid.UUID          `json:"created_by_id"`
+}
+
+type WorkspaceAgentPolicy struct {
+	WorkspaceID          uuid.UUID          `json:"workspace_id"`
+	Enabled              bool               `json:"enabled"`
+	ExternalPolicy       string             `json:"external_policy"`
+	ForbiddenObjectTypes []byte             `json:"forbidden_object_types"`
+	ApprovalFloor        []byte             `json:"approval_floor"`
+	PoolLimit            pgtype.Numeric     `json:"pool_limit"`
+	PeriodStart          pgtype.Date        `json:"period_start"`
+	UpdatedAt            pgtype.Timestamptz `json:"updated_at"`
 }
 
 type WorkspaceInvite struct {
