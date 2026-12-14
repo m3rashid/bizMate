@@ -1,6 +1,7 @@
 package tasks
 
 import (
+	taskservice "bizMate/services/tasks"
 	"encoding/json"
 	"strings"
 
@@ -138,7 +139,7 @@ func bulkUpdateTasks(ctx *fiber.Ctx) error {
 	var affected int64
 	switch reqBody.Action {
 	case "status":
-		status, ok := normalizeTaskStatus(reqBody.Status)
+		status, ok := taskservice.NormalizeTaskStatus(reqBody.Status)
 		if !ok {
 			return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid task status"))
 		}
@@ -149,7 +150,7 @@ func bulkUpdateTasks(ctx *fiber.Ctx) error {
 			UpdatedByID: pgtype.UUID{Bytes: userId, Valid: true},
 		})
 	case "priority":
-		priority, ok := normalizeTaskPriority(reqBody.Priority)
+		priority, ok := taskservice.NormalizeTaskPriority(reqBody.Priority)
 		if !ok {
 			return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid task priority"))
 		}
@@ -163,7 +164,7 @@ func bulkUpdateTasks(ctx *fiber.Ctx) error {
 		affected, err = queries.BulkUpdateTaskProject(ctx.Context(), repository.BulkUpdateTaskProjectParams{
 			Column1:     reqBody.IDs,
 			WorkspaceID: workspaceId,
-			ProjectID:   toPgUUID(reqBody.ProjectID),
+			ProjectID:   taskservice.ToPgUUID(reqBody.ProjectID),
 			UpdatedByID: pgtype.UUID{Bytes: userId, Valid: true},
 		})
 	default:

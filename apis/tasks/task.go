@@ -1,15 +1,16 @@
 package tasks
 
 import (
+	permissionservice "bizMate/services/permissions"
+	taskservice "bizMate/services/tasks"
 	"context"
 	"errors"
 	"fmt"
-	"strings"
 	"time"
 
-	"bizMate/apis/notifications"
 	"bizMate/i18n"
 	"bizMate/repository"
+	"bizMate/services/notifications"
 	"bizMate/utils"
 	"bizMate/workflow"
 
@@ -17,20 +18,6 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
-
-type createTaskReqBody struct {
-	Title       string      `json:"title" validate:"required"`
-	Description string      `json:"description"`
-	Status      string      `json:"status"`
-	Priority    int16       `json:"priority"`
-	DueDate     *time.Time  `json:"due_date"`
-	ProjectID   *uuid.UUID  `json:"project_id"`
-	ParentID    *uuid.UUID  `json:"parent_id"`
-	Assignees   []uuid.UUID `json:"assignees"`
-	LabelIDs    []uuid.UUID `json:"label_ids"`
-	SourceType  string      `json:"source_type"`
-	SourceID    *string     `json:"source_id"`
-}
 
 type updateTaskReqBody struct {
 	ID          uuid.UUID   `json:"id" validate:"required"`
@@ -54,87 +41,36 @@ func createTask(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "User or Workspace not present"))
 	}
 
-	reqBody := createTaskReqBody{}
-	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
+	input := taskservice.CreateInput{}
+	if err := utils.ParseBodyAndValidate(ctx, &input); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
 
-	title, ok := normalizeTaskTitle(reqBody.Title)
-	if !ok {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid task title"))
-	}
-	status, ok := normalizeTaskStatus(reqBody.Status)
-	if !ok {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid task status"))
-	}
-	priority, ok := normalizeTaskPriority(reqBody.Priority)
-	if !ok {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid task priority"))
+	created, err := taskservice.Create(ctx.Context(), permissionservice.Actor{UserID: userId, WorkspaceID: workspaceId}, input)
+	if err != nil {
+		switch {
+		case errors.Is(err, taskservice.ErrInvalidTitle):
+			return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid task title"))
+		case errors.Is(err, taskservice.ErrInvalidStatus):
+			return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid task status"))
+		case errors.Is(err, taskservice.ErrInvalidPriority):
+			return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid task priority"))
+		case errors.Is(err, taskservice.ErrUnknownParent):
+			return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Unknown parent task"))
+		case errors.Is(err, taskservice.ErrUnknownAssignee):
+			return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Unknown assignee"))
+		case errors.Is(err, taskservice.ErrUnknownLabel):
+			return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Unknown label"))
+		default:
+			return fiber.NewError(fiber.StatusInternalServerError)
+		}
 	}
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
-	queries := repository.New(pgConn)
-
-	if reqBody.ParentID != nil {
-		if _, err := queries.GetTaskById(ctx.Context(), repository.GetTaskByIdParams{ID: *reqBody.ParentID, WorkspaceID: workspaceId}); err != nil {
-			return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Unknown parent task"))
-		}
-	}
-
-	id, err := utils.GenerateUuidV7()
-	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
-	}
-
-	sourceType := strings.TrimSpace(reqBody.SourceType)
-	if sourceType == "" {
-		sourceType = "manual"
-	}
-
-	tx, err := pgConn.Begin(ctx.Context())
-	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
-	}
-	defer tx.Rollback(ctx.Context())
-	txQueries := queries.WithTx(tx)
-
-	created, err := txQueries.CreateTask(ctx.Context(), repository.CreateTaskParams{
-		ID:          id,
-		WorkspaceID: workspaceId,
-		ProjectID:   toPgUUID(reqBody.ProjectID),
-		ParentID:    toPgUUID(reqBody.ParentID),
-		Title:       title,
-		Description: reqBody.Description,
-		Status:      status,
-		Priority:    priority,
-		DueDate:     toPgTimestamptz(reqBody.DueDate),
-		SourceType:  sourceType,
-		SourceID:    toPgText(reqBody.SourceID),
-		CreatedByID: userId,
-	})
-	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
-	}
-
-	if err := replaceTaskAssignees(ctx, txQueries, id, workspaceId, reqBody.Assignees); err != nil {
-		return err
-	}
-	if err := replaceTaskLabels(ctx, txQueries, id, workspaceId, reqBody.LabelIDs); err != nil {
-		return err
-	}
-
-	if err := tx.Commit(ctx.Context()); err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
-	}
-
-	// tell each newly assigned member; the task is already saved
-	notifications.NotifyTaskAssigned(ctx.Context(), queries, created, userId, reqBody.Assignees)
-	go workflow.Dispatch(context.Background(), workspaceId, workflow.TriggerTask, taskTriggerPayload("created", created, reqBody.Assignees), "task_created:"+created.ID.String())
-
-	detail, err := loadTaskDetail(ctx.Context(), queries, created)
+	detail, err := loadTaskDetail(ctx.Context(), repository.New(pgConn), created)
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
@@ -152,15 +88,15 @@ func updateTask(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
 
-	title, ok := normalizeTaskTitle(reqBody.Title)
+	title, ok := taskservice.NormalizeTaskTitle(reqBody.Title)
 	if !ok {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid task title"))
 	}
-	status, ok := normalizeTaskStatus(reqBody.Status)
+	status, ok := taskservice.NormalizeTaskStatus(reqBody.Status)
 	if !ok {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid task status"))
 	}
-	priority, ok := normalizeTaskPriority(reqBody.Priority)
+	priority, ok := taskservice.NormalizeTaskPriority(reqBody.Priority)
 	if !ok {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid task priority"))
 	}
@@ -194,7 +130,7 @@ func updateTask(ctx *fiber.Ctx) error {
 		}
 	}
 
-	dueDate := toPgTimestamptz(reqBody.DueDate)
+	dueDate := taskservice.ToPgTimestamptz(reqBody.DueDate)
 	dueDateChanged := existing.DueDate.Valid != dueDate.Valid || (dueDate.Valid && !existing.DueDate.Time.Equal(dueDate.Time))
 
 	tx, err := pgConn.Begin(ctx.Context())
@@ -212,8 +148,8 @@ func updateTask(ctx *fiber.Ctx) error {
 		Status:      status,
 		Priority:    priority,
 		DueDate:     dueDate,
-		ProjectID:   toPgUUID(reqBody.ProjectID),
-		UpdatedByID: toPgUUID(&userId),
+		ProjectID:   taskservice.ToPgUUID(reqBody.ProjectID),
+		UpdatedByID: taskservice.ToPgUUID(&userId),
 	}); err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
@@ -225,11 +161,17 @@ func updateTask(ctx *fiber.Ctx) error {
 		}
 	}
 
-	if err := replaceTaskAssignees(ctx, txQueries, existing.ID, workspaceId, reqBody.Assignees); err != nil {
-		return err
+	if err := taskservice.ReplaceTaskAssignees(ctx.Context(), txQueries, existing.ID, workspaceId, reqBody.Assignees); err != nil {
+		if errors.Is(err, taskservice.ErrUnknownAssignee) {
+			return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Unknown assignee"))
+		}
+		return fiber.NewError(fiber.StatusInternalServerError)
 	}
-	if err := replaceTaskLabels(ctx, txQueries, existing.ID, workspaceId, reqBody.LabelIDs); err != nil {
-		return err
+	if err := taskservice.ReplaceTaskLabels(ctx.Context(), txQueries, existing.ID, workspaceId, reqBody.LabelIDs); err != nil {
+		if errors.Is(err, taskservice.ErrUnknownLabel) {
+			return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Unknown label"))
+		}
+		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
 	if err := tx.Commit(ctx.Context()); err != nil {
@@ -241,7 +183,7 @@ func updateTask(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 	notifications.NotifyTaskAssigned(ctx.Context(), queries, updated, userId, newlyAssigned)
-	go workflow.Dispatch(context.Background(), workspaceId, workflow.TriggerTask, taskTriggerPayload("updated", updated, reqBody.Assignees), fmt.Sprintf("task_updated:%s:%d", updated.ID, updated.UpdatedAt.Time.UnixNano()))
+	go workflow.Dispatch(context.Background(), workspaceId, workflow.TriggerTask, taskservice.TaskTriggerPayload("updated", updated, reqBody.Assignees), fmt.Sprintf("task_updated:%s:%d", updated.ID, updated.UpdatedAt.Time.UnixNano()))
 
 	detail, err := loadTaskDetail(ctx.Context(), queries, updated)
 	if err != nil {
@@ -265,7 +207,7 @@ func updateTaskStatus(ctx *fiber.Ctx) error {
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
-	status, ok := normalizeTaskStatus(reqBody.Status)
+	status, ok := taskservice.NormalizeTaskStatus(reqBody.Status)
 	if !ok {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid task status"))
 	}
@@ -279,7 +221,7 @@ func updateTaskStatus(ctx *fiber.Ctx) error {
 		ID:          taskId,
 		WorkspaceID: workspaceId,
 		Status:      status,
-		UpdatedByID: toPgUUID(&userId),
+		UpdatedByID: taskservice.ToPgUUID(&userId),
 	}); err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
@@ -424,28 +366,4 @@ func paginateTasks(ctx *fiber.Ctx) error {
 	pgRes.BuildPaginationResponse()
 
 	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(pgRes, i18n.ToLocalString(ctx, "Tasks fetched successfully")))
-}
-
-func replaceTaskAssignees(ctx *fiber.Ctx, queries *repository.Queries, taskId uuid.UUID, workspaceId uuid.UUID, assignees []uuid.UUID) error {
-	if err := queries.RemoveAllTaskAssignees(ctx.Context(), repository.RemoveAllTaskAssigneesParams{TaskID: taskId, WorkspaceID: workspaceId}); err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
-	}
-	for _, assignee := range assignees {
-		if err := queries.AddTaskAssignee(ctx.Context(), repository.AddTaskAssigneeParams{TaskID: taskId, UserID: assignee, WorkspaceID: workspaceId}); err != nil {
-			return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Unknown assignee"))
-		}
-	}
-	return nil
-}
-
-func replaceTaskLabels(ctx *fiber.Ctx, queries *repository.Queries, taskId uuid.UUID, workspaceId uuid.UUID, labelIds []uuid.UUID) error {
-	if err := queries.RemoveAllTaskLabels(ctx.Context(), repository.RemoveAllTaskLabelsParams{TaskID: taskId, WorkspaceID: workspaceId}); err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
-	}
-	for _, labelId := range labelIds {
-		if err := queries.AddTaskLabel(ctx.Context(), repository.AddTaskLabelParams{TaskID: taskId, LabelID: labelId, WorkspaceID: workspaceId}); err != nil {
-			return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Unknown label"))
-		}
-	}
-	return nil
 }

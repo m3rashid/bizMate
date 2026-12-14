@@ -1,6 +1,7 @@
 package tasks
 
 import (
+	taskservice "bizMate/services/tasks"
 	"errors"
 	"strings"
 	"time"
@@ -223,7 +224,7 @@ func taskFiltersFromQuery(ctx *fiber.Ctx, currentUserId uuid.UUID) taskFilters {
 		filters.ProjectID = pgtype.UUID{Bytes: id, Valid: true}
 	}
 	if raw := ctx.Query("status"); raw != "" {
-		if status, ok := normalizeTaskStatus(raw); ok {
+		if status, ok := taskservice.NormalizeTaskStatus(raw); ok {
 			filters.Status = &status
 		}
 	}

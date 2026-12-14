@@ -3,9 +3,9 @@ package tasks
 import (
 	"strings"
 
-	"bizMate/apis/notifications"
 	"bizMate/i18n"
 	"bizMate/repository"
+	"bizMate/services/notifications"
 	"bizMate/utils"
 
 	"github.com/gofiber/fiber/v2"

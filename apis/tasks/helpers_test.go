@@ -1,6 +1,7 @@
 package tasks
 
 import (
+	taskservice "bizMate/services/tasks"
 	"testing"
 	"time"
 )
@@ -18,9 +19,9 @@ func TestNormalizeTaskStatus(t *testing.T) {
 		{"canceled", "canceled", true},
 		{"archived", "", false},
 	} {
-		got, ok := normalizeTaskStatus(test.in)
+		got, ok := taskservice.NormalizeTaskStatus(test.in)
 		if got != test.want || ok != test.ok {
-			t.Errorf("normalizeTaskStatus(%q) = %q, %v; want %q, %v", test.in, got, ok, test.want, test.ok)
+			t.Errorf("taskservice.NormalizeTaskStatus(%q) = %q, %v; want %q, %v", test.in, got, ok, test.want, test.ok)
 		}
 	}
 }
@@ -36,25 +37,25 @@ func TestNormalizeTaskPriority(t *testing.T) {
 		{5, 0, false},
 		{-1, 0, false},
 	} {
-		got, ok := normalizeTaskPriority(test.in)
+		got, ok := taskservice.NormalizeTaskPriority(test.in)
 		if got != test.want || ok != test.ok {
-			t.Errorf("normalizeTaskPriority(%d) = %d, %v; want %d, %v", test.in, got, ok, test.want, test.ok)
+			t.Errorf("taskservice.NormalizeTaskPriority(%d) = %d, %v; want %d, %v", test.in, got, ok, test.want, test.ok)
 		}
 	}
 }
 
 func TestNormalizeTaskTitle(t *testing.T) {
-	if title, ok := normalizeTaskTitle("  Ship it  "); !ok || title != "Ship it" {
+	if title, ok := taskservice.NormalizeTaskTitle("  Ship it  "); !ok || title != "Ship it" {
 		t.Fatalf("title = %q, %v; want trimmed and valid", title, ok)
 	}
-	if _, ok := normalizeTaskTitle("   "); ok {
+	if _, ok := taskservice.NormalizeTaskTitle("   "); ok {
 		t.Fatal("blank title must be rejected")
 	}
-	long := make([]rune, maxTaskTitleLength+1)
+	long := make([]rune, taskservice.MaxTaskTitleLength+1)
 	for i := range long {
 		long[i] = 'a'
 	}
-	if _, ok := normalizeTaskTitle(string(long)); ok {
+	if _, ok := taskservice.NormalizeTaskTitle(string(long)); ok {
 		t.Fatal("overlong title must be rejected")
 	}
 }
