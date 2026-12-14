@@ -11,6 +11,9 @@ import (
 var (
 	ErrStepLimit     = errors.New("agent step limit reached")
 	ErrToolCallLimit = errors.New("agent tool call limit reached")
+	// ErrApprovalRequired pauses the loop: the executor persisted a proposal
+	// and the run is waiting for a human decision.
+	ErrApprovalRequired = errors.New("agent action requires approval")
 )
 
 // ToolInvoker is the narrow dependency the loop needs; Registry implements it
@@ -158,6 +161,9 @@ func (l *Loop) Run(
 			toolResult, err := l.Tools.Invoke(ctx, env, call.Name, call.Arguments)
 			denied := false
 			if err != nil {
+				if errors.Is(err, ErrApprovalRequired) {
+					return result, ErrApprovalRequired
+				}
 				var deniedErr *DeniedError
 				if errors.As(err, &deniedErr) {
 					denied = true

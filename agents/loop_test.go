@@ -177,6 +177,26 @@ func TestLoopDeniedToolFeedsBack(t *testing.T) {
 	}
 }
 
+type fakeApprovalInvoker struct{}
+
+func (fakeApprovalInvoker) Invoke(context.Context, ToolEnv, string, json.RawMessage) (ToolResult, error) {
+	return ToolResult{}, ErrApprovalRequired
+}
+
+func TestLoopStopsForApproval(t *testing.T) {
+	provider := &scriptedProvider{turns: [][]agentruntime.Event{
+		{toolCallEvent("call_1", "tasks.create", `{"title":"Write docs"}`)},
+	}}
+	loop := NewLoop(provider, fakeApprovalInvoker{}, NewRegistry(testTool("tasks.create", MCPTierAct)), LoopConfig{MaxSteps: 5, MaxToolCalls: 5})
+
+	if _, err := loop.Run(context.Background(), ToolEnv{}, "", nil, nil); !errors.Is(err, ErrApprovalRequired) {
+		t.Fatalf("err = %v, want ErrApprovalRequired", err)
+	}
+	if provider.index != 1 {
+		t.Fatal("the loop must not continue after a proposal")
+	}
+}
+
 func TestLoopHonorsCanceledContext(t *testing.T) {
 	provider := &scriptedProvider{}
 	loop := testLoop(provider, &fakeInvoker{}, LoopConfig{})

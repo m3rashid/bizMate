@@ -46,12 +46,23 @@ func mcpTierRank(tier MCPTier) int {
 	}
 }
 
+// UndoKind says how an executed action can be reversed.
+type UndoKind string
+
+const (
+	UndoNone    UndoKind = ""
+	UndoDelete  UndoKind = "delete"  // created objects are deleted
+	UndoRestore UndoKind = "restore" // updated objects are restored from a snapshot
+)
+
 // ToolEnv is what a tool handler is allowed to use. Queries are workspace-aware
-// by argument, never by ambient state.
+// by argument, never by ambient state. ObjectID is the pre-generated id of the
+// object a proposed action will create or change.
 type ToolEnv struct {
 	Actor    permissionservice.Actor
 	RunID    uuid.UUID
 	ActionID uuid.UUID
+	ObjectID uuid.UUID
 	Queries  *repository.Queries
 }
 
@@ -70,6 +81,7 @@ type Tool struct {
 	Level       repository.PermissionLevel
 	Risk        Risk
 	MCPTier     MCPTier
+	Undo        UndoKind
 	Handler     func(ctx context.Context, env ToolEnv, input json.RawMessage) (ToolResult, error)
 }
 
@@ -144,23 +156,30 @@ func (r *Registry) ForMCP(maxTier MCPTier) []Tool {
 	return out
 }
 
+// Check resolves a tool and evaluates the actor's permission for it.
+func (r *Registry) Check(ctx context.Context, env ToolEnv, name string) (Tool, permissionservice.Reason, error) {
+	tool, ok := r.tools[name]
+	if !ok {
+		return Tool{}, "", ErrUnknownTool
+	}
+	reason, err := permissionservice.CanActor(ctx, env.Actor, tool.ObjectType, uuid.Nil, tool.Level)
+	if err != nil {
+		return tool, "", err
+	}
+	return tool, reason, nil
+}
+
 // Invoke enforces the actor's permission before running the tool. Every caller
 // (internal executor, MCP pipeline) goes through here, so a tool can never be
 // reached without the intersection check.
 func (r *Registry) Invoke(ctx context.Context, env ToolEnv, name string, input json.RawMessage) (ToolResult, error) {
-	tool, ok := r.tools[name]
-	if !ok {
-		return ToolResult{}, ErrUnknownTool
-	}
-
-	reason, err := permissionservice.CanActor(ctx, env.Actor, tool.ObjectType, uuid.Nil, tool.Level)
+	tool, reason, err := r.Check(ctx, env, name)
 	if err != nil {
 		return ToolResult{}, err
 	}
 	if reason != permissionservice.ReasonAllowed {
 		return ToolResult{}, &DeniedError{Reason: reason}
 	}
-
 	return tool.Handler(ctx, env, input)
 }
 

@@ -2,8 +2,11 @@ package agents
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"log"
 	"strings"
+	"time"
 
 	agentruntime "bizMate/agents/runtime"
 	"bizMate/repository"
@@ -11,11 +14,12 @@ import (
 	"bizMate/utils"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
-// DefaultRegistry is the v1 capability set: read tools only.
+// DefaultRegistry is the v1 capability set: read tools plus approval-gated writes.
 func DefaultRegistry() *Registry {
-	return NewRegistry(ReadTools()...)
+	return NewRegistry(append(ReadTools(), CreateTools()...)...)
 }
 
 func newProvider() (agentruntime.Provider, string, error) {
@@ -87,7 +91,8 @@ func ExecuteRun(ctx context.Context, queries *repository.Queries, runID uuid.UUI
 	}
 
 	registry := DefaultRegistry()
-	loop := NewLoop(provider, registry, registry, LoopConfig{
+	invoker := approvalInvoker{registry: registry, queries: queries, run: run, agent: agentRow}
+	loop := NewLoop(provider, invoker, registry, LoopConfig{
 		Model:        model,
 		MaxSteps:     utils.Env.AgentMaxSteps,
 		MaxToolCalls: utils.Env.AgentMaxToolCalls,
@@ -136,6 +141,10 @@ func ExecuteRun(ctx context.Context, queries *repository.Queries, runID uuid.UUI
 		emit,
 	)
 	if err != nil {
+		// the proposal already moved the run to waiting_approval
+		if errors.Is(err, ErrApprovalRequired) {
+			return
+		}
 		code := "run_failed"
 		switch {
 		case errors.Is(err, context.Canceled):
@@ -148,6 +157,8 @@ func ExecuteRun(ctx context.Context, queries *repository.Queries, runID uuid.UUI
 			code = "tool_call_limit"
 		}
 		if code != "canceled" {
+			// log the cause, never the prompt
+			log.Println("agent: run failed:", code, err)
 			fail(code)
 		}
 		return
@@ -159,4 +170,118 @@ func ExecuteRun(ctx context.Context, queries *repository.Queries, runID uuid.UUI
 		"toolCalls": result.ToolCalls,
 		"usage":     result.Usage,
 	})
+}
+
+const undoWindow = 24 * time.Hour
+
+// approvalInvoker sits between the loop and the registry: read tools execute,
+// write tools are proposed for approval according to the agent's policy.
+type approvalInvoker struct {
+	registry *Registry
+	queries  *repository.Queries
+	run      repository.AgentRun
+	agent    repository.Agent
+}
+
+func (i approvalInvoker) Invoke(ctx context.Context, env ToolEnv, name string, input json.RawMessage) (ToolResult, error) {
+	tool, reason, err := i.registry.Check(ctx, env, name)
+	if err != nil {
+		return ToolResult{}, err
+	}
+	if reason != permissionservice.ReasonAllowed {
+		return ToolResult{}, &DeniedError{Reason: reason}
+	}
+
+	needsApproval := tool.Risk != RiskRead
+	// act-within-scope never covers high-risk writes
+	if needsApproval && tool.Risk != RiskHighWrite && i.agent.ApprovalPolicy == "act_within_scope" {
+		needsApproval = false
+	}
+	if !needsApproval {
+		return i.registry.Invoke(ctx, env, name, input)
+	}
+	return i.propose(ctx, tool, input)
+}
+
+// propose persists the action and its approval, parks the run, and asks the
+// loop to stop.
+func (i approvalInvoker) propose(ctx context.Context, tool Tool, input json.RawMessage) (ToolResult, error) {
+	objectID, err := utils.GenerateUuidV7()
+	if err != nil {
+		return ToolResult{}, err
+	}
+	actionID, err := utils.GenerateUuidV7()
+	if err != nil {
+		return ToolResult{}, err
+	}
+	approvalID, err := utils.GenerateUuidV7()
+	if err != nil {
+		return ToolResult{}, err
+	}
+
+	diff, undo, err := buildProposal(tool, objectID, input)
+	if err != nil {
+		return ToolResult{}, err
+	}
+
+	pgConn, err := utils.GetPostgresDB()
+	if err != nil {
+		return ToolResult{}, err
+	}
+	tx, err := pgConn.Begin(ctx)
+	if err != nil {
+		return ToolResult{}, err
+	}
+	defer tx.Rollback(ctx)
+	txQueries := i.queries.WithTx(tx)
+
+	// park the run first: if it is no longer running, nothing is proposed
+	if _, err := txQueries.UpdateAgentRunStatus(ctx, repository.UpdateAgentRunStatusParams{
+		ID:       i.run.ID,
+		Status:   "waiting_approval",
+		Status_2: "running",
+	}); err != nil {
+		return ToolResult{}, err
+	}
+
+	action, err := txQueries.CreateAgentAction(ctx, repository.CreateAgentActionParams{
+		ID:            actionID,
+		RunID:         i.run.ID,
+		ObjectType:    string(tool.ObjectType),
+		ObjectID:      objectID,
+		Operation:     "create",
+		Input:         input,
+		Diff:          diff,
+		Risk:          riskName(tool.Risk),
+		Status:        "pending_approval",
+		ApprovalID:    pgtype.UUID{Bytes: approvalID, Valid: true},
+		UndoPayload:   undo,
+		UndoExpiresAt: pgtype.Timestamptz{Time: time.Now().Add(undoWindow), Valid: true},
+	})
+	if err != nil {
+		return ToolResult{}, err
+	}
+
+	if _, err := txQueries.CreateApprovalRequest(ctx, repository.CreateApprovalRequestParams{
+		ID:       approvalID,
+		ActionID: action.ID,
+		OwnerID:  i.run.OwnerID,
+	}); err != nil {
+		return ToolResult{}, err
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return ToolResult{}, err
+	}
+
+	store := RunStore{Queries: i.queries}
+	_, _ = store.AppendEvent(ctx, i.run.ID, "approval.required", map[string]interface{}{
+		"approvalId": approvalID.String(),
+		"actionId":   actionID.String(),
+		"tool":       tool.Name,
+		"objectType": string(tool.ObjectType),
+		"risk":       riskName(tool.Risk),
+	})
+
+	return ToolResult{}, ErrApprovalRequired
 }
