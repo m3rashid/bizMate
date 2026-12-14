@@ -72,6 +72,7 @@ type Environment struct {
 	AgentsEnabled           bool
 	AgentModelProvider      string
 	AgentModel              string
+	AgentMeteringEnabled    bool
 	AgentApiKey             string
 	AgentBaseUrl            string
 	AgentQueueEnabled       bool
@@ -209,6 +210,7 @@ func SetupEnv() {
 		AgentsEnabled:           getEnv("AGENTS_ENABLED", "true") == "true",
 		AgentModelProvider:      getEnv("AGENT_MODEL_PROVIDER", "openai_compatible"),
 		AgentModel:              getEnv("AGENT_MODEL"),
+		AgentMeteringEnabled:    getEnv("AGENT_METERING_ENABLED", "true") == "true",
 		AgentApiKey:             getEnv("AGENT_API_KEY"),
 		AgentBaseUrl:            getEnv("AGENT_BASE_URL"),
 		AgentQueueEnabled:       getEnv("AGENT_QUEUE_ENABLED", "false") == "true",
