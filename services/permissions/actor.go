@@ -134,10 +134,23 @@ func CanActor(ctx context.Context, actor Actor, objectType repository.ObjectType
 		return ReasonNotOwner, nil
 	}
 
-	// External connections are validated by the MCP layer (connection, client
-	// allowlist, scopes). Until that lands, fail closed.
+	// External callers must have a live connection for this client, user and
+	// workspace, pointing at the same agent. Scope tiers are checked by MCP.
 	if actor.ClientID != nil {
-		return ReasonClientNotAllowed, nil
+		connection, err := queries.GetActiveConnection(ctx, repository.GetActiveConnectionParams{
+			ClientID:    *actor.ClientID,
+			UserID:      actor.UserID,
+			WorkspaceID: actor.WorkspaceID,
+		})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ReasonClientNotAllowed, nil
+		}
+		if err != nil {
+			return "", err
+		}
+		if connection.AgentID != *actor.AgentID {
+			return ReasonClientNotAllowed, nil
+		}
 	}
 
 	agentRow, err := queries.GetAgentById(ctx, *actor.AgentID)

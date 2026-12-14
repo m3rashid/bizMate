@@ -82,6 +82,9 @@ insert into oauth_tokens
 values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 returning *;
 
+-- name: GetOAuthTokenByHash :one
+select * from oauth_tokens where token_hash = $1;
+
 -- name: GetOAuthTokenByHashForUpdate :one
 select * from oauth_tokens where token_hash = $1 for update;
 

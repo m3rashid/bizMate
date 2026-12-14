@@ -340,6 +340,30 @@ func (q *Queries) GetOAuthClient(ctx context.Context, id uuid.UUID) (OauthClient
 	return i, err
 }
 
+const getOAuthTokenByHash = `-- name: GetOAuthTokenByHash :one
+select id, client_id, connection_id, user_id, workspace_id, kind, token_hash, family_id, scopes, expires_at, revoked_at, last_used_at from oauth_tokens where token_hash = $1
+`
+
+func (q *Queries) GetOAuthTokenByHash(ctx context.Context, tokenHash string) (OauthToken, error) {
+	row := q.db.QueryRow(ctx, getOAuthTokenByHash, tokenHash)
+	var i OauthToken
+	err := row.Scan(
+		&i.ID,
+		&i.ClientID,
+		&i.ConnectionID,
+		&i.UserID,
+		&i.WorkspaceID,
+		&i.Kind,
+		&i.TokenHash,
+		&i.FamilyID,
+		&i.Scopes,
+		&i.ExpiresAt,
+		&i.RevokedAt,
+		&i.LastUsedAt,
+	)
+	return i, err
+}
+
 const getOAuthTokenByHashForUpdate = `-- name: GetOAuthTokenByHashForUpdate :one
 select id, client_id, connection_id, user_id, workspace_id, kind, token_hash, family_id, scopes, expires_at, revoked_at, last_used_at from oauth_tokens where token_hash = $1 for update
 `

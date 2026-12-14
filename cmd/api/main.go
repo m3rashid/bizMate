@@ -9,6 +9,7 @@ import (
 	"bizMate/apis/dashboard"
 	"bizMate/apis/export"
 	"bizMate/apis/forms"
+	mcpapi "bizMate/apis/mcp"
 	"bizMate/apis/notifications"
 	oauthapi "bizMate/apis/oauth"
 	"bizMate/apis/payments"
@@ -142,6 +143,7 @@ func main() {
 	payments.Setup("/api/:workspaceId/payments", app)
 	permissions.Setup("/api/:workspaceId/permissions", app)
 	oauthapi.Setup(app)
+	mcpapi.Setup(app)
 	activity.Setup("/api/:workspaceId/activity", app)
 	calendar.Setup("/api/:workspaceId/calendar", app)
 	dashboard.Setup("/api/:workspaceId/dashboard", app)
