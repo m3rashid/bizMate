@@ -51,13 +51,15 @@ func loopEventType(kind string) string {
 	case LoopEventTextDelta:
 		return "text.delta"
 	case LoopEventToolCall:
-		return "tool.call"
+		return "tool.proposed"
 	case LoopEventToolResult:
 		return "tool.result"
 	case LoopEventUsage:
 		return "usage"
 	case LoopEventDone:
 		return "done"
+	case "step_started":
+		return "step.started"
 	default:
 		return kind
 	}

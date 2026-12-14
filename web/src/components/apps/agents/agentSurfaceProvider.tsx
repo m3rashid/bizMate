@@ -112,7 +112,7 @@ export function AgentSurfaceProvider(props: PropsWithChildren<{ workspaceId: str
 						}
 						break;
 					}
-					case 'tool.call': {
+					case 'tool.proposed': {
 						setMessages((prev) => [...prev, { id: newId(), role: 'tool', toolName: String(payload.tool ?? ''), text: 'running…' }]);
 						break;
 					}

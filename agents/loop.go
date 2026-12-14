@@ -144,6 +144,7 @@ func (l *Loop) Run(
 			}
 		}
 		result.Steps++
+		emit(LoopEvent{Kind: "step_started"})
 
 		var reservation Reservation
 		if l.Meter != nil {

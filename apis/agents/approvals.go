@@ -258,6 +258,7 @@ func decideApproval(ctx *fiber.Ctx) error {
 			return fiber.NewError(fiber.StatusInternalServerError)
 		}
 
+		_, _ = (agentdomain.RunStore{Queries: queries}).AppendEvent(ctx.Context(), run.ID, "approval.decided", map[string]interface{}{"approvalId": approvalId.String(), "decision": "rejected"})
 		go utils.LogInfo(repository.AgentEventActionRejected, utils.GetUserEmailFromCtx(ctx), workspaceId, repository.AgentObjectType, repository.LogData{
 			"agent_id": run.AgentID.String(), "owner_id": run.OwnerID.String(), "approval_id": approvalId.String(),
 		})
@@ -344,6 +345,7 @@ func decideApproval(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
+	_, _ = (agentdomain.RunStore{Queries: queries}).AppendEvent(ctx.Context(), run.ID, "approval.decided", map[string]interface{}{"approvalId": approvalId.String(), "decision": "approved"})
 	agentdomain.StartApprovalResume(ctx.Context(), queries, action.ID)
 
 	go utils.LogInfo(repository.AgentEventActionApproved, utils.GetUserEmailFromCtx(ctx), workspaceId, repository.AgentObjectType, repository.LogData{
