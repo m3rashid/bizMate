@@ -77,6 +77,16 @@ func errorResponse(id json.RawMessage, code int, message string) []byte {
 	return raw
 }
 
+// domainError keeps the stable machine code in data while the message stays human.
+func domainError(id json.RawMessage, reason string) []byte {
+	raw, _ := json.Marshal(rpcResponse{JSONRPC: "2.0", ID: id, Error: &rpcError{
+		Code:    InvalidParams,
+		Message: reason,
+		Data:    map[string]string{"code": reason},
+	}})
+	return raw
+}
+
 func tierRank(tier agents.MCPTier) int {
 	switch tier {
 	case agents.MCPTierRead:
@@ -161,7 +171,7 @@ func (s Server) callTool(ctx context.Context, session Session, id json.RawMessag
 		if err != nil {
 			var denied *agents.DeniedError
 			if errors.As(err, &denied) {
-				return errorResponse(id, InvalidParams, string(denied.Reason))
+				return domainError(id, string(denied.Reason))
 			}
 			return errorResponse(id, InternalError, "could not propose the action")
 		}
@@ -181,7 +191,7 @@ func (s Server) callTool(ctx context.Context, session Session, id json.RawMessag
 	if err != nil {
 		var denied *agents.DeniedError
 		if errors.As(err, &denied) {
-			return errorResponse(id, InvalidParams, string(denied.Reason))
+			return domainError(id, string(denied.Reason))
 		}
 		return errorResponse(id, InternalError, "tool failed")
 	}
