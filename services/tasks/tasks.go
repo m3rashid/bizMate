@@ -25,6 +25,7 @@ var (
 	ErrUnknownParent   = errors.New("unknown parent task")
 	ErrUnknownAssignee = errors.New("unknown assignee")
 	ErrUnknownLabel    = errors.New("unknown label")
+	ErrInvalidComment  = errors.New("invalid comment")
 )
 
 const MaxTaskTitleLength = 200

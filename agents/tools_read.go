@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"bizMate/repository"
+	"bizMate/services/tasks"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -49,11 +50,24 @@ func decodeInput(input json.RawMessage, target interface{}) error {
 // internal runtime and to MCP clients at the read tier.
 func ReadTools() []Tool {
 	return []Tool{
+		getTaskTool(),
 		listTasksTool(),
 		listProjectsTool(),
 		listWorkflowsTool(),
 		listWorkspaceMembersTool(),
 	}
+}
+
+func getTaskTool() Tool {
+	return NewTool("tasks.get", tasks.Get, ToolOptions[tasks.GetInput, repository.Task]{
+		Description: "Read one task by id.",
+		Schema:      json.RawMessage(`{"type":"object","required":["id"],"properties":{"id":{"type":"string"}}}`),
+		ObjectType:  repository.TaskObjectType,
+		Level:       repository.PermissionLevelRead,
+		Risk:        RiskRead,
+		MCPTier:     MCPTierRead,
+		Summary:     func(task repository.Task) string { return "Task: " + task.Title },
+	})
 }
 
 type listTasksInput struct {

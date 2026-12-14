@@ -89,8 +89,10 @@ func TestReadToolsAreWellFormed(t *testing.T) {
 			t.Fatalf("tool %q has no handler", tool.Name)
 		}
 	}
-	if len(seen) != 4 {
-		t.Fatalf("got %d read tools, want 4", len(seen))
+	for _, name := range []string{"tasks.get", "tasks.list", "projects.list", "workflows.list", "workspace.members"} {
+		if !seen[name] {
+			t.Fatalf("read tool %q is missing", name)
+		}
 	}
 }
 
