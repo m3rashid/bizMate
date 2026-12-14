@@ -14,6 +14,7 @@ var (
 	// ErrApprovalRequired pauses the loop: the executor persisted a proposal
 	// and the run is waiting for a human decision.
 	ErrApprovalRequired = errors.New("agent action requires approval")
+	ErrRateLimited      = errors.New("agent rate limit reached")
 )
 
 // ToolInvoker is the narrow dependency the loop needs; Registry implements it
@@ -77,6 +78,8 @@ type Loop struct {
 	// Meter is optional: when set, every model call reserves budget first and
 	// settles with the reported usage.
 	Meter Meter
+	// Limiter is optional: when set, every step must take a rate-limit token.
+	Limiter func(ctx context.Context) (bool, error)
 }
 
 func NewLoop(provider agentruntime.Provider, tools ToolInvoker, registry *Registry, config LoopConfig) *Loop {
@@ -126,6 +129,15 @@ func (l *Loop) Run(
 	for step := 0; step < l.Config.MaxSteps; step++ {
 		if err := ctx.Err(); err != nil {
 			return result, err
+		}
+		if l.Limiter != nil {
+			allowed, err := l.Limiter(ctx)
+			if err != nil {
+				return result, err
+			}
+			if !allowed {
+				return result, ErrRateLimited
+			}
 		}
 		result.Steps++
 

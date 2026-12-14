@@ -15,119 +15,185 @@
           "overrides": [
             {
               "db_type": "uuid",
-              "go_type": { "import": "github.com/google/uuid", "type": "UUID" }
+              "go_type": {
+                "import": "github.com/google/uuid",
+                "type": "UUID"
+              }
             },
             {
               "db_type": "text",
-              "go_type": { "type": "string" }
+              "go_type": {
+                "type": "string"
+              }
             },
             {
               "column": "forms.form_body",
-              "go_type": { "type": "FormBody" }
+              "go_type": {
+                "type": "FormBody"
+              }
             },
             {
               "column": "forms.notification_rules",
-              "go_type": { "type": "FormNotificationRuleList" }
+              "go_type": {
+                "type": "FormNotificationRuleList"
+              }
             },
             {
               "column": "bare_permissions.object_id",
-              "go_type": { "import": "github.com/google/uuid", "type": "UUID" }
+              "go_type": {
+                "import": "github.com/google/uuid",
+                "type": "UUID"
+              }
             },
             {
               "column": "bare_permissions.object_type",
-              "go_type": { "type": "ObjectType" }
+              "go_type": {
+                "type": "ObjectType"
+              }
             },
             {
               "column": "bare_permissions.level",
-              "go_type": { "type": "PermissionLevel" }
+              "go_type": {
+                "type": "PermissionLevel"
+              }
             },
             {
               "column": "roles.permissions",
-              "go_type": { "type": "RolePermissions" }
+              "go_type": {
+                "type": "RolePermissions"
+              }
             },
             {
               "column": "form_responses.answers",
-              "go_type": { "type": "map[string]interface{}" }
+              "go_type": {
+                "type": "map[string]interface{}"
+              }
             },
             {
               "column": "form_responses.notes",
-              "go_type": { "type": "FormResponseNoteList" }
+              "go_type": {
+                "type": "FormResponseNoteList"
+              }
             },
             {
               "column": "workflows.trigger_config",
-              "go_type": { "type": "WorkflowTriggerConfig" }
+              "go_type": {
+                "type": "WorkflowTriggerConfig"
+              }
             },
             {
               "column": "workflows.conditions",
-              "go_type": { "type": "WorkflowConditionSet" }
+              "go_type": {
+                "type": "WorkflowConditionSet"
+              }
             },
             {
               "column": "workflows.actions",
-              "go_type": { "type": "WorkflowActionList" }
+              "go_type": {
+                "type": "WorkflowActionList"
+              }
             },
             {
               "column": "workflow_runs.trigger_payload",
-              "go_type": { "type": "WorkflowTriggerConfig" }
+              "go_type": {
+                "type": "WorkflowTriggerConfig"
+              }
             },
             {
               "column": "workflow_runs.actions_snapshot",
-              "go_type": { "type": "WorkflowActionList" }
+              "go_type": {
+                "type": "WorkflowActionList"
+              }
             },
             {
               "column": "workflow_runs.action_log",
-              "go_type": { "type": "WorkflowActionLogList" }
+              "go_type": {
+                "type": "WorkflowActionLogList"
+              }
             },
             {
               "column": "workflow_commands.output",
-              "go_type": { "type": "WorkflowTriggerConfig" }
+              "go_type": {
+                "type": "WorkflowTriggerConfig"
+              }
             },
             {
               "column": "workflows.graph",
-              "go_type": { "type": "WorkflowGraph" }
+              "go_type": {
+                "type": "WorkflowGraph"
+              }
             },
             {
               "column": "workflow_runs.graph_snapshot",
-              "go_type": { "type": "WorkflowGraph" }
+              "go_type": {
+                "type": "WorkflowGraph"
+              }
             },
             {
               "column": "workflow_run_nodes.output",
-              "go_type": { "type": "WorkflowTriggerConfig" }
+              "go_type": {
+                "type": "WorkflowTriggerConfig"
+              }
             },
             {
               "column": "workflows.draft",
-              "go_type": { "type": "WorkflowDefinition" }
+              "go_type": {
+                "type": "WorkflowDefinition"
+              }
             },
             {
               "column": "workflow_versions.definition",
-              "go_type": { "type": "WorkflowDefinition" }
+              "go_type": {
+                "type": "WorkflowDefinition"
+              }
             },
             {
               "column": "workspace_agent_policies.pool_limit",
-              "go_type": { "type": "float64" }
+              "go_type": {
+                "type": "float64"
+              }
             },
             {
               "column": "user_allowances.limit",
-              "go_type": { "type": "float64" }
+              "go_type": {
+                "type": "float64"
+              }
             },
             {
               "column": "credit_accounts.limit",
-              "go_type": { "type": "float64" }
+              "go_type": {
+                "type": "float64"
+              }
             },
             {
               "column": "credit_accounts.reserved",
-              "go_type": { "type": "float64" }
+              "go_type": {
+                "type": "float64"
+              }
             },
             {
               "column": "credit_accounts.used",
-              "go_type": { "type": "float64" }
+              "go_type": {
+                "type": "float64"
+              }
             },
             {
               "column": "credit_ledger.reserved_delta",
-              "go_type": { "type": "float64" }
+              "go_type": {
+                "type": "float64"
+              }
             },
             {
               "column": "credit_ledger.used_delta",
-              "go_type": { "type": "float64" }
+              "go_type": {
+                "type": "float64"
+              }
+            },
+            {
+              "column": "agent_rate_buckets.tokens",
+              "go_type": {
+                "type": "float64"
+              }
             }
           ]
         }

@@ -274,6 +274,19 @@ func TestLoopReleasesReservationWhenStreamFails(t *testing.T) {
 	}
 }
 
+func TestLoopStopsAtRateLimit(t *testing.T) {
+	provider := &scriptedProvider{turns: [][]agentruntime.Event{{textEvent("hi")}}}
+	loop := testLoop(provider, &fakeInvoker{}, LoopConfig{})
+	loop.Limiter = func(context.Context) (bool, error) { return false, nil }
+
+	if _, err := loop.Run(context.Background(), ToolEnv{}, "", nil, nil); !errors.Is(err, ErrRateLimited) {
+		t.Fatalf("err = %v, want ErrRateLimited", err)
+	}
+	if len(provider.requests) != 0 {
+		t.Fatal("no model call may happen after a rate-limit denial")
+	}
+}
+
 func TestLoopHonorsCanceledContext(t *testing.T) {
 	provider := &scriptedProvider{}
 	loop := testLoop(provider, &fakeInvoker{}, LoopConfig{})

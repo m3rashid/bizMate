@@ -69,16 +69,18 @@ type Environment struct {
 	WorkflowCommandsQueueUrl  string
 	WorkflowWorkerConcurrency int
 
-	AgentsEnabled          bool
-	AgentModelProvider     string
-	AgentModel             string
-	AgentApiKey            string
-	AgentBaseUrl           string
-	AgentQueueEnabled      bool
-	AgentJobsQueueUrl      string
-	AgentWorkerConcurrency int
-	AgentMaxSteps          int
-	AgentMaxToolCalls      int
+	AgentsEnabled           bool
+	AgentModelProvider      string
+	AgentModel              string
+	AgentApiKey             string
+	AgentBaseUrl            string
+	AgentQueueEnabled       bool
+	AgentJobsQueueUrl       string
+	AgentWorkerConcurrency  int
+	AgentMaxSteps           int
+	AgentMaxToolCalls       int
+	AgentRateLimitPerMinute int
+	AgentRateLimitBurst     int
 	// McpBaseUrl is the public MCP endpoint tokens are bound to; the issuer is
 	// the OAuth authorization server's public URL.
 	McpBaseUrl           string
@@ -203,18 +205,20 @@ func SetupEnv() {
 
 		// the workspace policy is the real gate; this is only the global kill
 		// switch, so it defaults on for self-hosted installs
-		AgentsEnabled:          getEnv("AGENTS_ENABLED", "true") == "true",
-		AgentModelProvider:     getEnv("AGENT_MODEL_PROVIDER", "openai_compatible"),
-		AgentModel:             getEnv("AGENT_MODEL"),
-		AgentApiKey:            getEnv("AGENT_API_KEY"),
-		AgentBaseUrl:           getEnv("AGENT_BASE_URL"),
-		AgentQueueEnabled:      getEnv("AGENT_QUEUE_ENABLED", "false") == "true",
-		AgentJobsQueueUrl:      getEnv("AGENT_JOBS_QUEUE_URL"),
-		AgentWorkerConcurrency: getEnvInt("AGENT_WORKER_CONCURRENCY", 4),
-		AgentMaxSteps:          getEnvInt("AGENT_MAX_STEPS", 20),
-		AgentMaxToolCalls:      getEnvInt("AGENT_MAX_TOOL_CALLS", 30),
-		McpBaseUrl:             getEnv("MCP_BASE_URL", "http://localhost:4000/mcp"),
-		OAuthServerIssuerUrl:   getEnv("OAUTH_SERVER_ISSUER_URL", "http://localhost:4000"),
+		AgentsEnabled:           getEnv("AGENTS_ENABLED", "true") == "true",
+		AgentModelProvider:      getEnv("AGENT_MODEL_PROVIDER", "openai_compatible"),
+		AgentModel:              getEnv("AGENT_MODEL"),
+		AgentApiKey:             getEnv("AGENT_API_KEY"),
+		AgentBaseUrl:            getEnv("AGENT_BASE_URL"),
+		AgentQueueEnabled:       getEnv("AGENT_QUEUE_ENABLED", "false") == "true",
+		AgentJobsQueueUrl:       getEnv("AGENT_JOBS_QUEUE_URL"),
+		AgentWorkerConcurrency:  getEnvInt("AGENT_WORKER_CONCURRENCY", 4),
+		AgentMaxSteps:           getEnvInt("AGENT_MAX_STEPS", 20),
+		AgentMaxToolCalls:       getEnvInt("AGENT_MAX_TOOL_CALLS", 30),
+		AgentRateLimitPerMinute: getEnvInt("AGENT_RATE_LIMIT_PER_MINUTE", 60),
+		AgentRateLimitBurst:     getEnvInt("AGENT_RATE_LIMIT_BURST", 120),
+		McpBaseUrl:              getEnv("MCP_BASE_URL", "http://localhost:4000/mcp"),
+		OAuthServerIssuerUrl:    getEnv("OAUTH_SERVER_ISSUER_URL", "http://localhost:4000"),
 
 		SeedDefaultPassword:    getEnv("SEED_DEFAULT_PASSWORD"),
 		SessionSecret:          getEnv("SESSION_SECRET"),

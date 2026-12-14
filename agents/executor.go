@@ -14,6 +14,7 @@ import (
 	"bizMate/services/credits"
 	"bizMate/services/notifications"
 	permissionservice "bizMate/services/permissions"
+	"bizMate/services/ratelimit"
 	"bizMate/utils"
 
 	"github.com/google/uuid"
@@ -104,6 +105,14 @@ func ExecuteRun(ctx context.Context, queries *repository.Queries, runID uuid.UUI
 		MaxToolCalls: utils.Env.AgentMaxToolCalls,
 	})
 	loop.Meter = NewCreditMeter(run.WorkspaceID, run.OwnerID, run.ID, uuid.Nil, run.Trigger == "schedule")
+	rateLimiter := ratelimit.Limiter{
+		Queries:   queries,
+		PerMinute: float64(utils.Env.AgentRateLimitPerMinute),
+		Burst:     float64(utils.Env.AgentRateLimitBurst),
+	}
+	loop.Limiter = func(ctx context.Context) (bool, error) {
+		return rateLimiter.Allow(ctx, run.OwnerID, run.WorkspaceID)
+	}
 
 	env := ToolEnv{
 		Actor: permissionservice.Actor{
@@ -156,6 +165,8 @@ func ExecuteRun(ctx context.Context, queries *repository.Queries, runID uuid.UUI
 		switch {
 		case errors.Is(err, credits.ErrBudgetExhausted):
 			code = "budget_exhausted"
+		case errors.Is(err, ErrRateLimited):
+			code = "rate_limited"
 		case errors.Is(err, context.Canceled):
 			code = "canceled"
 			_, _ = store.Transition(persistCtx, runID, "running", "canceled", nil)
