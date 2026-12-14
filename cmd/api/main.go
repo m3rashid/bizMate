@@ -17,6 +17,7 @@ import (
 	"bizMate/assets"
 	"bizMate/i18n"
 	"bizMate/mailer"
+	"bizMate/queue"
 	"bizMate/repository"
 	"bizMate/utils"
 	"bizMate/workflow"
@@ -94,10 +95,10 @@ func main() {
 		}
 		// the worker process owns execution and the scheduler; this process
 		// only enqueues, so one API instance never executes a run twice
-		workflow.SetQueue(workflow.NewSQSQueue(sqsClient, utils.Env.WorkflowJobsQueueUrl))
+		workflow.SetQueue(queue.NewSQSQueue(sqsClient, utils.Env.WorkflowJobsQueueUrl))
 		if utils.Env.WorkflowCommandsQueueUrl != "" {
 			// the worker requests domain writes; this process applies them
-			commandsQueue := workflow.NewSQSQueue(sqsClient, utils.Env.WorkflowCommandsQueueUrl)
+			commandsQueue := queue.NewSQSQueue(sqsClient, utils.Env.WorkflowCommandsQueueUrl)
 			workflow.SetCommandQueue(commandsQueue)
 			go workflow.ConsumeCommands(workflowCtx, commandsQueue)
 		}
