@@ -158,11 +158,62 @@ func publishWorkflowTool() Tool {
 	})
 }
 
+type publishFormInput struct {
+	FormID string `json:"form_id"`
+}
+
+func publishFormTool() Tool {
+	return NewQueriesTool("forms.publish", func(ctx context.Context, env ToolEnv, in publishFormInput) (map[string]string, error) {
+		id, err := uuid.Parse(in.FormID)
+		if err != nil {
+			return nil, ErrInvalidInput
+		}
+		form, err := env.Queries.GetFormById(ctx, repository.GetFormByIdParams{ID: id, WorkspaceID: env.Actor.WorkspaceID})
+		if err != nil {
+			return nil, err
+		}
+		activeValue := true
+		if err := env.Queries.UpdateForm(ctx, repository.UpdateFormParams{
+			ID:                      form.ID,
+			WorkspaceID:             form.WorkspaceID,
+			Title:                   form.Title,
+			Description:             form.Description,
+			Active:                  &activeValue,
+			SendResponseEmail:       form.SendResponseEmail,
+			AllowAnonymousResponses: form.AllowAnonymousResponses,
+			AllowMultipleResponses:  form.AllowMultipleResponses,
+			SubmitText:              form.SubmitText,
+			CancelText:              form.CancelText,
+			LogoUrl:                 form.LogoUrl,
+			PrimaryColor:            form.PrimaryColor,
+			ThankYouMessage:         form.ThankYouMessage,
+			RedirectUrl:             form.RedirectUrl,
+			MaxResponses:            form.MaxResponses,
+			ClosesAt:                form.ClosesAt,
+			OneResponsePerEmail:     form.OneResponsePerEmail,
+			AllowResponseUpdate:     form.AllowResponseUpdate,
+			NotificationRules:       form.NotificationRules,
+		}); err != nil {
+			return nil, err
+		}
+		return map[string]string{"id": form.ID.String()}, nil
+	}, ToolOptions[publishFormInput, map[string]string]{
+		Description: "Publish (activate) a form after reviewing it. Requires approval.",
+		Schema:      json.RawMessage(`{"type":"object","required":["form_id"],"properties":{"form_id":{"type":"string"}}}`),
+		ObjectType:  repository.FormObjectType,
+		Level:       repository.PermissionLevelUpdate,
+		Risk:        RiskHighWrite,
+		MCPTier:     MCPTierAct,
+		Summary:     func(out map[string]string) string { return "Published form " + out["id"] },
+	})
+}
+
 func CreateTools() []Tool {
 	return []Tool{
 		createEventTool(),
 		sendNotificationTool(),
 		publishWorkflowTool(),
+		publishFormTool(),
 		NewTool("tasks.create", tasks.Create, ToolOptions[tasks.CreateInput, repository.Task]{
 			Description: "Create a task in the workspace. The change is proposed and needs approval unless the agent may act within scope.",
 			Schema:      json.RawMessage(`{"type":"object","required":["title"],"properties":{"title":{"type":"string"},"description":{"type":"string"},"status":{"type":"string","enum":["todo","in_progress","done","canceled"]},"priority":{"type":"integer","minimum":0,"maximum":4},"due_date":{"type":"string","description":"RFC3339 timestamp"},"project_id":{"type":"string"},"parent_id":{"type":"string"},"assignees":{"type":"array","items":{"type":"string"}},"label_ids":{"type":"array","items":{"type":"string"}}}}`),
