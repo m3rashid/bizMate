@@ -125,6 +125,44 @@ func limited(ctx *fiber.Ctx, perMinute, burst float64) bool {
 	return true
 }
 
+// capScopesToUser drops scopes the user has no permission to exercise. The
+// workspace is chosen at decision time, so this can only run on POST.
+func capScopesToUser(scopes []string, permissions repository.RolePermissions) []string {
+	out := []string{}
+	for _, scope := range scopes {
+		if scope == oauthdomain.ScopeOffline {
+			out = append(out, scope)
+			continue
+		}
+		level := repository.PermissionLevelRead
+		switch scope {
+		case oauthdomain.ScopeDraft:
+			level = repository.PermissionLevelCreate
+		case oauthdomain.ScopeAct:
+			level = repository.PermissionLevelUpdate
+		}
+		if userCanAny(permissions, level) {
+			out = append(out, scope)
+		}
+	}
+	return out
+}
+
+func userCanAny(permissions repository.RolePermissions, level repository.PermissionLevel) bool {
+	for _, permission := range permissions {
+		if permission.ObjectID != uuid.Nil {
+			continue
+		}
+		if permission.ObjectType == repository.WorkspaceObjectType && permission.Level == repository.PermissionLevelAdmin {
+			return true
+		}
+		if permission.Level&level != 0 {
+			return true
+		}
+	}
+	return false
+}
+
 func canUseAgents(permissions repository.RolePermissions) bool {
 	for _, permission := range permissions {
 		if permission.ObjectID != uuid.Nil {
@@ -293,6 +331,11 @@ func decideAuthorize(ctx *fiber.Ctx) error {
 	}
 	if !canUseAgents(userPermissions) {
 		return fiber.NewError(fiber.StatusForbidden, i18n.ToLocalString(ctx, "You do not have access to agents in this workspace"))
+	}
+
+	granted = capScopesToUser(granted, userPermissions)
+	if len(granted) == 0 {
+		return oauthJSONError(ctx, fiber.StatusForbidden, "invalid_scope", "You do not have permission for the requested scopes")
 	}
 
 	consentID, err := utils.GenerateUuidV7()
