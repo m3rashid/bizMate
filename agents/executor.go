@@ -98,7 +98,15 @@ func ExecuteRun(ctx context.Context, queries *repository.Queries, runID uuid.UUI
 	}
 
 	registry := DefaultRegistry()
-	invoker := approvalInvoker{registry: registry, queries: queries, run: run, agent: agentRow}
+	approvalFloor := map[string]bool{}
+	if policyRow, err := queries.GetWorkspaceAgentPolicy(ctx, run.WorkspaceID); err == nil {
+		var floor []string
+		_ = json.Unmarshal(policyRow.ApprovalFloor, &floor)
+		for _, objectType := range floor {
+			approvalFloor[objectType] = true
+		}
+	}
+	invoker := approvalInvoker{registry: registry, queries: queries, run: run, agent: agentRow, approvalFloor: approvalFloor}
 	loop := NewLoop(provider, invoker, registry, LoopConfig{
 		Model:        model,
 		MaxSteps:     utils.Env.AgentMaxSteps,
@@ -279,10 +287,11 @@ const undoWindow = 24 * time.Hour
 // approvalInvoker sits between the loop and the registry: read tools execute,
 // write tools are proposed for approval according to the agent's policy.
 type approvalInvoker struct {
-	registry *Registry
-	queries  *repository.Queries
-	run      repository.AgentRun
-	agent    repository.Agent
+	registry      *Registry
+	queries       *repository.Queries
+	run           repository.AgentRun
+	agent         repository.Agent
+	approvalFloor map[string]bool
 }
 
 func (i approvalInvoker) Invoke(ctx context.Context, env ToolEnv, name string, input json.RawMessage) (ToolResult, error) {
@@ -295,8 +304,8 @@ func (i approvalInvoker) Invoke(ctx context.Context, env ToolEnv, name string, i
 	}
 
 	needsApproval := tool.Risk != RiskRead
-	// act-within-scope never covers high-risk writes
-	if needsApproval && tool.Risk != RiskHighWrite && i.agent.ApprovalPolicy == "act_within_scope" {
+	// act-within-scope never covers high-risk writes or an approval-floor object
+	if needsApproval && tool.Risk != RiskHighWrite && i.agent.ApprovalPolicy == "act_within_scope" && !i.approvalFloor[string(tool.ObjectType)] {
 		needsApproval = false
 	}
 	if !needsApproval {

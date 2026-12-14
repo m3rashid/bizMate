@@ -151,6 +151,15 @@ func CanActor(ctx context.Context, actor Actor, objectType repository.ObjectType
 		if connection.AgentID != *actor.AgentID {
 			return ReasonClientNotAllowed, nil
 		}
+		// removing a client from the allowlist must take effect on the next call
+		if _, err := queries.GetAllowedClient(ctx, repository.GetAllowedClientParams{
+			WorkspaceID: actor.WorkspaceID,
+			ClientID:    *actor.ClientID,
+		}); errors.Is(err, pgx.ErrNoRows) {
+			return ReasonClientNotAllowed, nil
+		} else if err != nil {
+			return "", err
+		}
 	}
 
 	agentRow, err := queries.GetAgentById(ctx, *actor.AgentID)
