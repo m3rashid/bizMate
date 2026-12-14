@@ -18,5 +18,11 @@ set last_run_at = $2, next_run_at = $3
 where id = $1
 returning *;
 
+-- name: ClaimAgentScheduleRun :one
+update agent_schedules
+set last_run_at = $2, next_run_at = $3
+where id = $1 and next_run_at = $4 and enabled
+returning *;
+
 -- name: DeleteAgentSchedule :exec
 delete from agent_schedules where id = $1 and agent_id = $2;

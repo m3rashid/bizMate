@@ -48,7 +48,7 @@ func ParseSchedule(spec string, now time.Time) (time.Time, error) {
 		if err != nil {
 			return time.Time{}, ErrInvalidSchedule
 		}
-		next := time.Date(now.Year(), now.Month(), now.Day(), clock.Hour(), clock.Minute(), 0, 0, time.UTC)
+		next := time.Date(now.Year(), now.Month(), now.Day(), clock.Hour(), clock.Minute(), 0, 0, now.Location())
 		if !next.After(now) {
 			next = next.Add(24 * time.Hour)
 		}
@@ -121,10 +121,26 @@ func runDueSchedules(ctx context.Context, q queue.Queue) {
 	}
 
 	for _, schedule := range due {
-		next, parseErr := ParseSchedule(schedule.Schedule, now)
+		location := time.UTC
+		if schedule.Timezone != "" {
+			if loc, err := time.LoadLocation(schedule.Timezone); err == nil {
+				location = loc
+			}
+		}
+		next, parseErr := ParseSchedule(schedule.Schedule, now.In(location))
 		if parseErr != nil {
 			// a broken schedule parks itself for a day instead of hot-looping
 			next = now.Add(24 * time.Hour)
+		}
+
+		// claim first: two workers must not dispatch the same schedule twice
+		if _, err := queries.ClaimAgentScheduleRun(ctx, repository.ClaimAgentScheduleRunParams{
+			ID:          schedule.ID,
+			LastRunAt:   pgtype.Timestamptz{Time: now, Valid: true},
+			NextRunAt:   pgtype.Timestamptz{Time: next, Valid: true},
+			NextRunAt_2: schedule.NextRunAt,
+		}); err != nil {
+			continue
 		}
 
 		agentRow, agentErr := queries.GetAgentById(ctx, schedule.AgentID)
@@ -144,12 +160,6 @@ func runDueSchedules(ctx context.Context, q queue.Queue) {
 				}
 			}
 		}
-
-		_, _ = queries.MarkAgentScheduleRun(ctx, repository.MarkAgentScheduleRunParams{
-			ID:        schedule.ID,
-			LastRunAt: pgtype.Timestamptz{Time: now, Valid: true},
-			NextRunAt: pgtype.Timestamptz{Time: next, Valid: true},
-		})
 	}
 }
 

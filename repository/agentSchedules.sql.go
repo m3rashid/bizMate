@@ -12,6 +12,44 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const claimAgentScheduleRun = `-- name: ClaimAgentScheduleRun :one
+update agent_schedules
+set last_run_at = $2, next_run_at = $3
+where id = $1 and next_run_at = $4 and enabled
+returning id, workspace_id, agent_id, prompt, schedule, timezone, enabled, last_run_at, next_run_at, created_by_id, created_at
+`
+
+type ClaimAgentScheduleRunParams struct {
+	ID          uuid.UUID          `json:"id"`
+	LastRunAt   pgtype.Timestamptz `json:"last_run_at"`
+	NextRunAt   pgtype.Timestamptz `json:"next_run_at"`
+	NextRunAt_2 pgtype.Timestamptz `json:"next_run_at_2"`
+}
+
+func (q *Queries) ClaimAgentScheduleRun(ctx context.Context, arg ClaimAgentScheduleRunParams) (AgentSchedule, error) {
+	row := q.db.QueryRow(ctx, claimAgentScheduleRun,
+		arg.ID,
+		arg.LastRunAt,
+		arg.NextRunAt,
+		arg.NextRunAt_2,
+	)
+	var i AgentSchedule
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.AgentID,
+		&i.Prompt,
+		&i.Schedule,
+		&i.Timezone,
+		&i.Enabled,
+		&i.LastRunAt,
+		&i.NextRunAt,
+		&i.CreatedByID,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const createAgentSchedule = `-- name: CreateAgentSchedule :one
 insert into agent_schedules (id, workspace_id, agent_id, prompt, schedule, timezone, next_run_at, created_by_id)
 values ($1, $2, $3, $4, $5, $6, $7, $8)
