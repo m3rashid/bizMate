@@ -83,6 +83,9 @@ func ExecuteRun(ctx context.Context, queries *repository.Queries, runID uuid.UUI
 	fail := func(code string) {
 		_, _ = store.Transition(persistCtx, runID, "running", "failed", &code)
 		_, _ = store.AppendEvent(persistCtx, runID, "run.failed", map[string]string{"code": code})
+		go utils.LogInfo(repository.AgentEventRunFailed, "", run.WorkspaceID, repository.AgentObjectType, repository.LogData{
+			"agent_id": run.AgentID.String(), "owner_id": run.OwnerID.String(), "run_id": runID.String(), "error_code": code,
+		})
 	}
 
 	agentRow, err := queries.GetAgentById(ctx, run.AgentID)
@@ -218,6 +221,9 @@ func ExecuteRun(ctx context.Context, queries *repository.Queries, runID uuid.UUI
 	}
 
 	_, _ = store.AppendEvent(persistCtx, runID, "run.started", map[string]string{"model": model})
+	go utils.LogInfo(repository.AgentEventRunStarted, "", run.WorkspaceID, repository.AgentObjectType, repository.LogData{
+		"agent_id": run.AgentID.String(), "owner_id": run.OwnerID.String(), "run_id": runID.String(),
+	})
 
 	runCtx, cancel := context.WithTimeout(ctx, runTimeout)
 	defer cancel()
@@ -264,6 +270,9 @@ func ExecuteRun(ctx context.Context, queries *repository.Queries, runID uuid.UUI
 		"steps":     result.Steps,
 		"toolCalls": result.ToolCalls,
 		"usage":     result.Usage,
+	})
+	go utils.LogInfo(repository.AgentEventRunCompleted, "", run.WorkspaceID, repository.AgentObjectType, repository.LogData{
+		"agent_id": run.AgentID.String(), "owner_id": run.OwnerID.String(), "run_id": runID.String(),
 	})
 }
 

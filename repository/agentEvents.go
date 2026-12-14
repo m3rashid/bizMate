@@ -18,6 +18,9 @@ const (
 	AgentEventActionExecuted    = "agent_action_executed"
 	AgentEventActionUndone      = "agent_action_undone"
 	AgentEventBudgetThreshold   = "agent_budget_threshold"
+	AgentEventRunStarted        = "agent_run_started"
+	AgentEventRunCompleted      = "agent_run_completed"
+	AgentEventRunFailed         = "agent_run_failed"
 )
 
 // AgentEventCodes is the catalog, used by tests and by the frontend mapping.
@@ -36,4 +39,7 @@ var AgentEventCodes = []string{
 	AgentEventActionExecuted,
 	AgentEventActionUndone,
 	AgentEventBudgetThreshold,
+	AgentEventRunStarted,
+	AgentEventRunCompleted,
+	AgentEventRunFailed,
 }
