@@ -521,7 +521,7 @@ type WorkspaceAgentPolicy struct {
 	ExternalPolicy       string             `json:"external_policy"`
 	ForbiddenObjectTypes []byte             `json:"forbidden_object_types"`
 	ApprovalFloor        []byte             `json:"approval_floor"`
-	PoolLimit            pgtype.Numeric     `json:"pool_limit"`
+	PoolLimit            float64            `json:"pool_limit"`
 	PeriodStart          pgtype.Date        `json:"period_start"`
 	UpdatedAt            pgtype.Timestamptz `json:"updated_at"`
 }

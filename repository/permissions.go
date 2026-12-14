@@ -34,6 +34,7 @@ const (
 	TaskObjectType            ObjectType = "task"
 	ProjectObjectType         ObjectType = "project"
 	WorkflowObjectType        ObjectType = "workflow"
+	AgentObjectType           ObjectType = "agent"
 )
 
 type SingleRolePermission struct {

@@ -57,3 +57,10 @@ returning *;
 
 -- name: GetWorkspaceAgentPolicy :one
 select * from workspace_agent_policies where workspace_id = $1;
+
+-- name: CancelPendingApprovalsForAgent :exec
+update approval_requests set status = 'canceled', decided_at = now()
+where status = 'pending'
+  and action_id in (
+    select a.id from agent_actions a join agent_runs r on r.id = a.run_id where r.agent_id = $1
+  );

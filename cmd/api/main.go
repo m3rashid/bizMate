@@ -2,6 +2,7 @@ package main
 
 import (
 	"bizMate/apis/activity"
+	"bizMate/apis/agents"
 	"bizMate/apis/auth"
 	"bizMate/apis/calendar"
 	"bizMate/apis/dashboard"
@@ -121,6 +122,7 @@ func main() {
 	tasks.Setup("/api/:workspaceId/tasks", app)
 	projects.Setup("/api/:workspaceId/projects", app)
 	workflows.Setup("/api/:workspaceId/workflows", app)
+	agents.Setup("/api/:workspaceId/agents", app)
 
 	log.Println("Server is running in "+utils.Env.ServerMode+" mode on port:", utils.Env.Port)
 	go func() {

@@ -1,0 +1,62 @@
+package agents
+
+import (
+	"bizMate/apis/permissions"
+	"bizMate/repository"
+	"bizMate/utils"
+
+	"github.com/gofiber/fiber/v2"
+)
+
+func Setup(initialRoute string, app *fiber.App) {
+	app.Post(
+		initialRoute+"/create",
+		utils.CheckAuthMiddlewareWithWorkspace,
+		permissions.CheckPermissionMiddleware(repository.AgentObjectType, repository.PermissionLevelCreate),
+		createAgent,
+	)
+
+	app.Get(
+		initialRoute+"/all",
+		utils.CheckAuthMiddlewareWithWorkspace,
+		permissions.CheckPermissionMiddleware(repository.AgentObjectType, repository.PermissionLevelRead),
+		listAgents,
+	)
+
+	app.Get(
+		initialRoute+"/one/:agentId",
+		utils.CheckAuthMiddlewareWithWorkspace,
+		permissions.CheckPermissionMiddleware(repository.AgentObjectType, repository.PermissionLevelRead),
+		getAgent,
+	)
+
+	// managing an agent you own needs only read (ownership is the gate);
+	// updating someone else's needs the manage level (update)
+	app.Post(
+		initialRoute+"/one/:agentId/status",
+		utils.CheckAuthMiddlewareWithWorkspace,
+		permissions.CheckPermissionMiddleware(repository.AgentObjectType, repository.PermissionLevelRead),
+		updateAgentStatus,
+	)
+
+	app.Post(
+		initialRoute+"/one/:agentId/scopes",
+		utils.CheckAuthMiddlewareWithWorkspace,
+		permissions.CheckPermissionMiddleware(repository.AgentObjectType, repository.PermissionLevelRead),
+		updateAgentScopes,
+	)
+
+	app.Get(
+		initialRoute+"/settings/policy",
+		utils.CheckAuthMiddlewareWithWorkspace,
+		permissions.CheckPermissionMiddleware(repository.WorkspaceObjectType, repository.PermissionLevelRead),
+		getWorkspacePolicy,
+	)
+
+	app.Post(
+		initialRoute+"/settings/policy",
+		utils.CheckAuthMiddlewareWithWorkspace,
+		permissions.CheckPermissionMiddleware(repository.WorkspaceObjectType, repository.PermissionLevelUpdate),
+		updateWorkspacePolicy,
+	)
+}

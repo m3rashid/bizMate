@@ -29,6 +29,19 @@ func (q *Queries) AddAgentScope(ctx context.Context, arg AddAgentScopeParams) er
 	return err
 }
 
+const cancelPendingApprovalsForAgent = `-- name: CancelPendingApprovalsForAgent :exec
+update approval_requests set status = 'canceled', decided_at = now()
+where status = 'pending'
+  and action_id in (
+    select a.id from agent_actions a join agent_runs r on r.id = a.run_id where r.agent_id = $1
+  )
+`
+
+func (q *Queries) CancelPendingApprovalsForAgent(ctx context.Context, agentID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, cancelPendingApprovalsForAgent, agentID)
+	return err
+}
+
 const createAgent = `-- name: CreateAgent :one
 insert into agents (id, workspace_id, owner_id, kind, name, avatar, approval_policy)
 values ($1, $2, $3, $4, $5, $6, $7)
@@ -330,13 +343,13 @@ returning workspace_id, enabled, external_policy, forbidden_object_types, approv
 `
 
 type UpsertWorkspaceAgentPolicyParams struct {
-	WorkspaceID          uuid.UUID      `json:"workspace_id"`
-	Enabled              bool           `json:"enabled"`
-	ExternalPolicy       string         `json:"external_policy"`
-	ForbiddenObjectTypes []byte         `json:"forbidden_object_types"`
-	ApprovalFloor        []byte         `json:"approval_floor"`
-	PoolLimit            pgtype.Numeric `json:"pool_limit"`
-	PeriodStart          pgtype.Date    `json:"period_start"`
+	WorkspaceID          uuid.UUID   `json:"workspace_id"`
+	Enabled              bool        `json:"enabled"`
+	ExternalPolicy       string      `json:"external_policy"`
+	ForbiddenObjectTypes []byte      `json:"forbidden_object_types"`
+	ApprovalFloor        []byte      `json:"approval_floor"`
+	PoolLimit            float64     `json:"pool_limit"`
+	PeriodStart          pgtype.Date `json:"period_start"`
 }
 
 func (q *Queries) UpsertWorkspaceAgentPolicy(ctx context.Context, arg UpsertWorkspaceAgentPolicyParams) (WorkspaceAgentPolicy, error) {
