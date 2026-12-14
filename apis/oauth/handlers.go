@@ -189,19 +189,35 @@ func decideAuthorize(ctx *fiber.Ctx) error {
 		return oauthJSONError(ctx, fiber.StatusBadRequest, err.Error(), "invalid authorization request")
 	}
 
+	policy, err := queries.GetWorkspaceAgentPolicy(ctx.Context(), workspaceID)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	externalPolicy := "allowlist"
+	if err == nil {
+		externalPolicy = policy.ExternalPolicy
+	}
+	if externalPolicy == "closed" {
+		return oauthJSONError(ctx, fiber.StatusForbidden, "client_not_allowed", "External connections are disabled in this workspace")
+	}
+
+	maxScopes := oauthdomain.KnownScopes
 	allowed, err := queries.GetAllowedClient(ctx.Context(), repository.GetAllowedClientParams{WorkspaceID: workspaceID, ClientID: clientID})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return oauthJSONError(ctx, fiber.StatusForbidden, "client_not_allowed", "This client is not allowed in this workspace")
-	}
-	if err != nil {
+		if externalPolicy != "open" {
+			return oauthJSONError(ctx, fiber.StatusForbidden, "client_not_allowed", "This client is not allowed in this workspace")
+		}
+	} else if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
+	} else {
+		maxScopes = oauthdomain.UnmarshalStrings(allowed.MaxScopes)
 	}
 
 	granted := body.GrantedScopes
 	if len(granted) == 0 {
 		granted = oauthdomain.ParseScopes(body.Scope)
 	}
-	if err := oauthdomain.ValidateScopes(granted, oauthdomain.UnmarshalStrings(allowed.MaxScopes)); err != nil {
+	if err := oauthdomain.ValidateScopes(granted, maxScopes); err != nil {
 		return oauthJSONError(ctx, fiber.StatusBadRequest, err.Error(), "invalid scope")
 	}
 
