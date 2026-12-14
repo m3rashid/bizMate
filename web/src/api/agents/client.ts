@@ -101,6 +101,15 @@ export function useRevokeConnectionMutation(workspaceId: string) {
 	});
 }
 
+export function useApproveConnectionMutation(workspaceId: string) {
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: (connectionId: string) =>
+			apiClient<ApiResponse<AgentConnection>>(`/${workspaceId}/agents/connections/one/${connectionId}/approve`, { method: 'POST' }),
+		onSuccess: () => queryClient.invalidateQueries({ queryKey: [queryKeys.agentConnections, workspaceId] }),
+	});
+}
+
 export function useGetAgentPolicyQuery(workspaceId: string) {
 	return useQuery({
 		queryKey: [queryKeys.agentPolicy, workspaceId],

@@ -1,10 +1,10 @@
 'use client';
 
-import { useGetConnectionsQuery, useRevokeConnectionMutation } from '@/api/agents/client';
+import { useApproveConnectionMutation, useGetConnectionsQuery, useRevokeConnectionMutation } from '@/api/agents/client';
 import { EmptyState } from '@/components/lib/emptyState';
 import { usePermission } from '@/hooks/permission';
 import { UnAuthorizedPage } from '@/components/lib/notFound';
-import { PERMISSION_READ } from '@/utils/constants';
+import { PERMISSION_READ, PERMISSION_UPDATE } from '@/utils/constants';
 import { cn } from '@/utils/helpers';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
@@ -14,6 +14,7 @@ export function ConnectionsView(props: { workspaceId: string }) {
 	const { hasPermission } = usePermission();
 	const { data, isPending } = useGetConnectionsQuery(props.workspaceId);
 	const revoke = useRevokeConnectionMutation(props.workspaceId);
+	const approve = useApproveConnectionMutation(props.workspaceId);
 
 	if (!hasPermission('agent', PERMISSION_READ)) return <UnAuthorizedPage />;
 
@@ -49,8 +50,22 @@ export function ConnectionsView(props: { workspaceId: string }) {
 									connection.status === 'active' ? 'bg-green-50 text-green-700' : 'bg-gray-100 text-gray-600'
 								)}
 							>
-								{connection.status === 'active' ? t('Active') : t('Revoked')}
+								{connection.status === 'active' ? t('Active') : connection.status === 'suspended' ? t('Pending approval') : t('Revoked')}
 							</span>
+							{connection.status === 'suspended' && hasPermission('agent', PERMISSION_UPDATE) ? (
+								<button
+									type='button'
+									disabled={approve.isPending}
+									onClick={() =>
+										approve.mutate(connection.id, {
+											onSuccess: () => toast.success(t('Connection approved')),
+										})
+									}
+									className='cursor-pointer rounded-md bg-gray-900 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-gray-700 disabled:cursor-not-allowed disabled:opacity-50'
+								>
+									{t('Approve')}
+								</button>
+							) : null}
 							{connection.status === 'active' ? (
 								<button
 									type='button'
