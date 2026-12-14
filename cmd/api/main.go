@@ -30,6 +30,7 @@ import (
 	"time"
 
 	"github.com/gofiber/contrib/fiberi18n/v2"
+	"github.com/ansrivas/fiberprometheus/v2"
 	"github.com/gofiber/fiber/v2"
 	"github.com/gofiber/fiber/v2/middleware/cors"
 	"github.com/gofiber/fiber/v2/middleware/limiter"
@@ -61,19 +62,28 @@ func main() {
 	}
 
 	app := fiber.New(server.AppConfig)
+	app.Use(utils.RequestID)
 
 	// registered before the limiter so orchestrator probes never hit the rate budget
 	app.Get("/health", func(ctx *fiber.Ctx) error {
 		return ctx.SendStatus(fiber.StatusOK)
 	})
 
+	// the scrape endpoint stays outside the rest of the chain: no rate limit,
+	// no CORS, no auth
+	metrics := fiberprometheus.New(utils.Env.AppName)
+	metrics.RegisterAt(app, "/metrics")
+
 	app.Use(recover.New())
+	app.Use(metrics.Middleware)
 	app.Use(cors.New(server.CorsConfig))
 	// before auth/CSRF/limiter so their errors can be localized too
 	app.Use(fiberi18n.New(&server.I18nConfig))
 	app.Use(utils.CheckCSRFForCookieAuth)
 	app.Use(limiter.New(server.RateLimitConfig))
-	app.Use(logger.New())
+	app.Use(logger.New(logger.Config{
+		Format: "${time} ${status} ${latency} ${method} ${path} req=${respHeader:X-Request-Id}\n",
+	}))
 
 	utils.InitLogsLocalPubSub()
 	mailer.StartOutboxWorker()

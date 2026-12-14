@@ -90,13 +90,18 @@ func TestInvalidSessionExpiresTokenCookie(t *testing.T) {
 			t.Fatalf("401 for a rejected session must expire the cookie: %q missing %q", delCookie, attr)
 		}
 	}
-	expiresAt := strings.TrimSpace(strings.SplitN(strings.Split(delCookie, "expires=")[1], ";", 2)[0])
-	parsed, err := time.Parse(time.RFC1123, expiresAt)
-	if err != nil {
-		t.Fatalf("deletion cookie %q has unparsable expires %q: %v", delCookie, expiresAt, err)
-	}
-	if !parsed.Before(time.Now()) {
-		t.Fatalf("deletion expires %q is not in the past", expiresAt)
+	// clients honor either an expires in the past or max-age=0
+	if strings.Contains(delCookie, "expires=") {
+		expiresAt := strings.TrimSpace(strings.SplitN(strings.Split(delCookie, "expires=")[1], ";", 2)[0])
+		parsed, err := time.Parse(time.RFC1123, expiresAt)
+		if err != nil {
+			t.Fatalf("deletion cookie %q has unparsable expires %q: %v", delCookie, expiresAt, err)
+		}
+		if !parsed.Before(time.Now()) {
+			t.Fatalf("deletion expires %q is not in the past", expiresAt)
+		}
+	} else if !strings.Contains(delCookie, "max-age=0") {
+		t.Fatalf("deletion cookie must expire immediately: %q", delCookie)
 	}
 
 	token, err := GenerateJWT(userID, "x@example.com", "", currentVersion, uuid.New())
