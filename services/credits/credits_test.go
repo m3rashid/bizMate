@@ -1,0 +1,105 @@
+package credits
+
+import (
+	"context"
+	"errors"
+	"os"
+	"sync"
+	"testing"
+
+	"bizMate/infra/test/harness"
+	"bizMate/repository"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
+)
+
+func TestMain(m *testing.M) {
+	os.Exit(harness.Main(m))
+}
+
+// TestReserveNeverOvershoots runs concurrent reservations against the real
+// schema: the pool must never be over-committed, and settle/refund must leave
+// the account reconciled with its ledger.
+func TestReserveNeverOvershoots(t *testing.T) {
+	env := harness.Require(t)
+	ctx := context.Background()
+
+	if _, err := env.Queries.UpsertWorkspaceAgentPolicy(ctx, repository.UpsertWorkspaceAgentPolicyParams{
+		WorkspaceID:          env.Workspace.ID,
+		Enabled:              true,
+		ExternalPolicy:       "allowlist",
+		ForbiddenObjectTypes: []byte("[]"),
+		ApprovalFloor:        []byte("[]"),
+		PoolLimit:            1000,
+		PeriodStart:          pgtype.Date{Time: CurrentPeriod(), Valid: true},
+	}); err != nil {
+		t.Fatalf("policy: %v", err)
+	}
+
+	const workers = 50
+	const amount = 100
+
+	var wg sync.WaitGroup
+	var mu sync.Mutex
+	stepIDs := []uuid.UUID{}
+
+	for i := 0; i < workers; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			stepID, err := Reserve(ctx, env.Workspace.ID, env.User.ID, uuid.Nil, uuid.Nil, amount)
+			mu.Lock()
+			defer mu.Unlock()
+			switch {
+			case err == nil:
+				stepIDs = append(stepIDs, stepID)
+			case errors.Is(err, ErrBudgetExhausted):
+				// expected once the pool is full
+			default:
+				t.Errorf("unexpected reserve error: %v", err)
+			}
+		}()
+	}
+	wg.Wait()
+
+	if len(stepIDs) != 10 {
+		t.Fatalf("successful reservations = %d, want exactly 10 for a 1000 pool at 100 each", len(stepIDs))
+	}
+
+	period := periodDate()
+	pool, err := env.Queries.GetPoolAccount(ctx, repository.GetPoolAccountParams{WorkspaceID: env.Workspace.ID, PeriodStart: period})
+	if err != nil {
+		t.Fatalf("pool: %v", err)
+	}
+	if pool.Reserved != 1000 || pool.Used != 0 {
+		t.Fatalf("pool reserved/used = %v/%v, want 1000/0", pool.Reserved, pool.Used)
+	}
+
+	if err := Settle(ctx, stepIDs[0], 40); err != nil {
+		t.Fatalf("settle: %v", err)
+	}
+	// idempotent
+	if err := Settle(ctx, stepIDs[0], 40); err != nil {
+		t.Fatalf("second settle: %v", err)
+	}
+	if err := Refund(ctx, stepIDs[1]); err != nil {
+		t.Fatalf("refund: %v", err)
+	}
+
+	pool, err = env.Queries.GetPoolAccount(ctx, repository.GetPoolAccountParams{WorkspaceID: env.Workspace.ID, PeriodStart: period})
+	if err != nil {
+		t.Fatalf("pool: %v", err)
+	}
+	if pool.Reserved != 800 || pool.Used != 40 {
+		t.Fatalf("pool reserved/used = %v/%v, want 800/40", pool.Reserved, pool.Used)
+	}
+
+	drift, err := Reconcile(ctx)
+	if err != nil {
+		t.Fatalf("reconcile: %v", err)
+	}
+	if len(drift) != 0 {
+		t.Fatalf("ledger drift: %+v", drift)
+	}
+}

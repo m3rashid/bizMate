@@ -1,0 +1,290 @@
+// Package credits owns the agent credit ledger: reservations against the
+// workspace pool and a user's allowance, and their settlement or refund.
+package credits
+
+import (
+	"context"
+	"errors"
+	"math"
+	"time"
+
+	"bizMate/repository"
+	"bizMate/utils"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
+)
+
+var ErrBudgetExhausted = errors.New("credit budget exhausted")
+
+// CurrentPeriod is the first day of the current UTC month.
+func CurrentPeriod() time.Time {
+	now := time.Now().UTC()
+	return time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.UTC)
+}
+
+func periodDate() pgtype.Date {
+	return pgtype.Date{Time: CurrentPeriod(), Valid: true}
+}
+
+// ensureAccounts creates the pool and allowance accounts for the period if
+// they do not exist and returns them. The allowance defaults to the pool limit
+// until an admin sets a per-user allowance.
+func ensureAccounts(ctx context.Context, q *repository.Queries, workspaceID, userID uuid.UUID, period pgtype.Date) (repository.CreditAccount, repository.CreditAccount, error) {
+	policy, err := q.GetWorkspaceAgentPolicy(ctx, workspaceID)
+	if err != nil {
+		return repository.CreditAccount{}, repository.CreditAccount{}, err
+	}
+
+	allowanceLimit := policy.PoolLimit
+	if allowance, err := q.GetUserAllowance(ctx, repository.GetUserAllowanceParams{
+		WorkspaceID: workspaceID,
+		UserID:      userID,
+		PeriodStart: period,
+	}); err == nil {
+		allowanceLimit = allowance.Limit
+	} else if !errors.Is(err, pgx.ErrNoRows) {
+		return repository.CreditAccount{}, repository.CreditAccount{}, err
+	}
+
+	poolID, err := utils.GenerateUuidV7()
+	if err != nil {
+		return repository.CreditAccount{}, repository.CreditAccount{}, err
+	}
+	if err := q.InsertPoolAccount(ctx, repository.InsertPoolAccountParams{
+		ID:          poolID,
+		WorkspaceID: workspaceID,
+		PeriodStart: period,
+		Limit:       policy.PoolLimit,
+	}); err != nil {
+		return repository.CreditAccount{}, repository.CreditAccount{}, err
+	}
+
+	allowanceID, err := utils.GenerateUuidV7()
+	if err != nil {
+		return repository.CreditAccount{}, repository.CreditAccount{}, err
+	}
+	if err := q.InsertAllowanceAccount(ctx, repository.InsertAllowanceAccountParams{
+		ID:          allowanceID,
+		WorkspaceID: workspaceID,
+		UserID:      pgtype.UUID{Bytes: userID, Valid: true},
+		PeriodStart: period,
+		Limit:       allowanceLimit,
+	}); err != nil {
+		return repository.CreditAccount{}, repository.CreditAccount{}, err
+	}
+
+	pool, err := q.GetPoolAccount(ctx, repository.GetPoolAccountParams{WorkspaceID: workspaceID, PeriodStart: period})
+	if err != nil {
+		return repository.CreditAccount{}, repository.CreditAccount{}, err
+	}
+	allowance, err := q.GetAllowanceAccount(ctx, repository.GetAllowanceAccountParams{
+		WorkspaceID: workspaceID,
+		UserID:      pgtype.UUID{Bytes: userID, Valid: true},
+		PeriodStart: period,
+	})
+	if err != nil {
+		return repository.CreditAccount{}, repository.CreditAccount{}, err
+	}
+	return pool, allowance, nil
+}
+
+// Reserve locks the pool and the user's allowance and reserves amount on both.
+// It returns the step id used to settle or refund the reservation. A zero
+// amount is a no-op.
+func Reserve(ctx context.Context, workspaceID, userID, runID, actionID uuid.UUID, amount float64) (uuid.UUID, error) {
+	if amount <= 0 {
+		return uuid.Nil, nil
+	}
+
+	pgConn, err := utils.GetPostgresDB()
+	if err != nil {
+		return uuid.Nil, err
+	}
+	tx, err := pgConn.Begin(ctx)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	defer tx.Rollback(ctx)
+	q := repository.New(pgConn).WithTx(tx)
+
+	period := periodDate()
+	pool, allowance, err := ensureAccounts(ctx, q, workspaceID, userID, period)
+	if err != nil {
+		return uuid.Nil, err
+	}
+
+	accounts, err := q.LockCreditAccounts(ctx, []uuid.UUID{pool.ID, allowance.ID})
+	if err != nil {
+		return uuid.Nil, err
+	}
+	if len(accounts) != 2 {
+		return uuid.Nil, ErrBudgetExhausted
+	}
+
+	// both rows are locked in id order; a failure on either rolls back both
+	for _, accountID := range []uuid.UUID{pool.ID, allowance.ID} {
+		if _, err := q.ReserveCreditAccount(ctx, repository.ReserveCreditAccountParams{Amount: amount, ID: accountID}); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return uuid.Nil, ErrBudgetExhausted
+			}
+			return uuid.Nil, err
+		}
+	}
+
+	stepID := uuid.New()
+	for _, accountID := range []uuid.UUID{pool.ID, allowance.ID} {
+		if _, err := q.InsertCreditLedgerEntry(ctx, repository.InsertCreditLedgerEntryParams{
+			ID:            uuid.New(),
+			StepID:        stepID,
+			AccountID:     accountID,
+			RunID:         optionalUUID(runID),
+			ActionID:      optionalUUID(actionID),
+			Kind:          "reserve",
+			ReservedDelta: amount,
+		}); err != nil {
+			return uuid.Nil, err
+		}
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return uuid.Nil, err
+	}
+	return stepID, nil
+}
+
+// Settle closes a reservation with the actual cost. It is idempotent: a step
+// that is already settled or refunded is a no-op.
+func Settle(ctx context.Context, stepID uuid.UUID, actual float64) error {
+	return closeReservation(ctx, stepID, "settle", actual)
+}
+
+// Refund releases a reservation without charging anything.
+func Refund(ctx context.Context, stepID uuid.UUID) error {
+	return closeReservation(ctx, stepID, "refund", 0)
+}
+
+func closeReservation(ctx context.Context, stepID uuid.UUID, kind string, actual float64) error {
+	if stepID == uuid.Nil {
+		return nil
+	}
+	if actual < 0 {
+		actual = 0
+	}
+
+	pgConn, err := utils.GetPostgresDB()
+	if err != nil {
+		return err
+	}
+	tx, err := pgConn.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	q := repository.New(pgConn).WithTx(tx)
+
+	done, err := q.HasFinalLedgerEntry(ctx, stepID)
+	if err != nil {
+		return err
+	}
+	if done {
+		return nil
+	}
+
+	entries, err := q.ListReserveLedgerEntries(ctx, stepID)
+	if err != nil {
+		return err
+	}
+	if len(entries) == 0 {
+		return nil
+	}
+
+	for _, entry := range entries {
+		if kind == "settle" {
+			if err := q.SettleCreditAccount(ctx, repository.SettleCreditAccountParams{
+				ReservedAmount: entry.ReservedDelta,
+				UsedAmount:     actual,
+				ID:             entry.AccountID,
+			}); err != nil {
+				return err
+			}
+		} else {
+			if err := q.RefundCreditAccount(ctx, repository.RefundCreditAccountParams{
+				ReservedAmount: entry.ReservedDelta,
+				ID:             entry.AccountID,
+			}); err != nil {
+				return err
+			}
+		}
+
+		if _, err := q.InsertCreditLedgerEntry(ctx, repository.InsertCreditLedgerEntryParams{
+			ID:            uuid.New(),
+			StepID:        stepID,
+			AccountID:     entry.AccountID,
+			RunID:         entry.RunID,
+			ActionID:      entry.ActionID,
+			Kind:          kind,
+			ReservedDelta: -entry.ReservedDelta,
+			UsedDelta:     actual,
+		}); err != nil {
+			return err
+		}
+	}
+
+	return tx.Commit(ctx)
+}
+
+func optionalUUID(id uuid.UUID) pgtype.UUID {
+	if id == uuid.Nil {
+		return pgtype.UUID{}
+	}
+	return pgtype.UUID{Bytes: id, Valid: true}
+}
+
+// Drift is one account whose materialized balance disagrees with its ledger.
+type Drift struct {
+	AccountID        uuid.UUID
+	Reserved         float64
+	Used             float64
+	ExpectedReserved float64
+	ExpectedUsed     float64
+}
+
+// Reconcile compares every account with the sum of its ledger entries.
+func Reconcile(ctx context.Context) ([]Drift, error) {
+	pgConn, err := utils.GetPostgresDB()
+	if err != nil {
+		return nil, err
+	}
+	q := repository.New(pgConn)
+
+	accounts, err := q.ListCreditAccounts(ctx)
+	if err != nil {
+		return nil, err
+	}
+	totals, err := q.ListCreditLedgerTotals(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	expected := map[uuid.UUID]struct{ reserved, used float64 }{}
+	for _, total := range totals {
+		expected[total.AccountID] = struct{ reserved, used float64 }{reserved: total.ReservedDelta, used: total.UsedDelta}
+	}
+
+	drift := []Drift{}
+	for _, account := range accounts {
+		want := expected[account.ID]
+		if math.Abs(account.Reserved-want.reserved) > 1e-6 || math.Abs(account.Used-want.used) > 1e-6 {
+			drift = append(drift, Drift{
+				AccountID:        account.ID,
+				Reserved:         account.Reserved,
+				Used:             account.Used,
+				ExpectedReserved: want.reserved,
+				ExpectedUsed:     want.used,
+			})
+		}
+	}
+	return drift, nil
+}

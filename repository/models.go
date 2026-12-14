@@ -150,6 +150,29 @@ type CalendarEventReminderLog struct {
 	SentAt         pgtype.Timestamptz `json:"sent_at"`
 }
 
+type CreditAccount struct {
+	ID          uuid.UUID   `json:"id"`
+	WorkspaceID uuid.UUID   `json:"workspace_id"`
+	UserID      pgtype.UUID `json:"user_id"`
+	Kind        string      `json:"kind"`
+	PeriodStart pgtype.Date `json:"period_start"`
+	Limit       float64     `json:"limit"`
+	Reserved    float64     `json:"reserved"`
+	Used        float64     `json:"used"`
+}
+
+type CreditLedger struct {
+	ID            uuid.UUID          `json:"id"`
+	StepID        uuid.UUID          `json:"step_id"`
+	AccountID     uuid.UUID          `json:"account_id"`
+	RunID         pgtype.UUID        `json:"run_id"`
+	ActionID      pgtype.UUID        `json:"action_id"`
+	Kind          string             `json:"kind"`
+	ReservedDelta float64            `json:"reserved_delta"`
+	UsedDelta     float64            `json:"used_delta"`
+	CreatedAt     pgtype.Timestamptz `json:"created_at"`
+}
+
 type EmailOutbox struct {
 	ID            uuid.UUID          `json:"id"`
 	ToAddress     string             `json:"to_address"`
@@ -379,10 +402,10 @@ type User struct {
 }
 
 type UserAllowance struct {
-	WorkspaceID uuid.UUID      `json:"workspace_id"`
-	UserID      uuid.UUID      `json:"user_id"`
-	PeriodStart pgtype.Date    `json:"period_start"`
-	Limit       pgtype.Numeric `json:"limit"`
+	WorkspaceID uuid.UUID   `json:"workspace_id"`
+	UserID      uuid.UUID   `json:"user_id"`
+	PeriodStart pgtype.Date `json:"period_start"`
+	Limit       float64     `json:"limit"`
 }
 
 type UserEmailOtp struct {
