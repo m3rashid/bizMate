@@ -144,9 +144,9 @@ func ExecuteRun(ctx context.Context, queries *repository.Queries, runID uuid.UUI
 		Queries: queries,
 	}
 
-	warnedBudget := false
+	budgetWarned := 0
 	warnBudget := func() {
-		if warnedBudget {
+		if budgetWarned >= 100 {
 			return
 		}
 		period := pgtype.Date{Time: credits.CurrentPeriod(), Valid: true}
@@ -155,18 +155,39 @@ func ExecuteRun(ctx context.Context, queries *repository.Queries, runID uuid.UUI
 			UserID:      pgtype.UUID{Bytes: run.OwnerID, Valid: true},
 			PeriodStart: period,
 		})
-		if err != nil || allowance.Limit <= 0 || allowance.Used+allowance.Reserved < allowance.Limit*0.8 {
+		if err != nil || allowance.Limit <= 0 {
 			return
 		}
-		warnedBudget = true
+
+		used := allowance.Used + allowance.Reserved
+		threshold := 0
+		switch {
+		case used >= allowance.Limit:
+			threshold = 100
+		case used >= allowance.Limit*0.8:
+			threshold = 80
+		}
+		if threshold <= budgetWarned {
+			return
+		}
+		budgetWarned = threshold
+
+		event := "budget.warning"
+		title := "Agent budget running low"
+		body := "Your agent has used 80% of its allowance."
+		if threshold == 100 {
+			event = "budget.exhausted"
+			title = "Agent budget exhausted"
+			body = "Your agent has used its whole allowance."
+		}
 		go utils.LogInfo(repository.AgentEventBudgetThreshold, "", run.WorkspaceID, repository.AgentObjectType, repository.LogData{
-			"agent_id": run.AgentID.String(), "owner_id": run.OwnerID.String(),
+			"agent_id": run.AgentID.String(), "owner_id": run.OwnerID.String(), "threshold": fmt.Sprint(threshold),
 		})
-		_, _ = store.AppendEvent(persistCtx, runID, "budget.warning", map[string]interface{}{
+		_, _ = store.AppendEvent(persistCtx, runID, event, map[string]interface{}{
 			"used": allowance.Used, "reserved": allowance.Reserved, "limit": allowance.Limit,
 		})
-		notifications.NotifyAgentUser(ctx, queries, run.WorkspaceID, run.OwnerID, "Agent budget running low",
-			"Your agent has used 80% of its allowance.", "/app/"+run.WorkspaceID.String()+"/usage", run.AgentID)
+		notifications.NotifyAgentUser(ctx, queries, run.WorkspaceID, run.OwnerID, title, body,
+			"/app/"+run.WorkspaceID.String()+"/usage", run.AgentID)
 	}
 
 	emit := func(event LoopEvent) {
