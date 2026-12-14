@@ -117,10 +117,52 @@ func sendNotificationTool() Tool {
 	})
 }
 
+type publishWorkflowInput struct {
+	WorkflowID string `json:"workflow_id"`
+}
+
+func publishWorkflowTool() Tool {
+	return NewQueriesTool("workflows.publish", func(ctx context.Context, env ToolEnv, in publishWorkflowInput) (map[string]string, error) {
+		id, err := uuid.Parse(in.WorkflowID)
+		if err != nil {
+			return nil, ErrInvalidInput
+		}
+		workflow, err := env.Queries.GetWorkflowById(ctx, repository.GetWorkflowByIdParams{ID: id, WorkspaceID: env.Actor.WorkspaceID})
+		if err != nil {
+			return nil, err
+		}
+		if err := env.Queries.UpdateWorkflow(ctx, repository.UpdateWorkflowParams{
+			ID:            workflow.ID,
+			WorkspaceID:   workflow.WorkspaceID,
+			Name:          workflow.Name,
+			Description:   workflow.Description,
+			Enabled:       true,
+			TriggerType:   workflow.TriggerType,
+			TriggerConfig: workflow.TriggerConfig,
+			Conditions:    workflow.Conditions,
+			Actions:       workflow.Actions,
+			Graph:         workflow.Graph,
+			UpdatedByID:   pgtype.UUID{Bytes: env.Actor.UserID, Valid: true},
+		}); err != nil {
+			return nil, err
+		}
+		return map[string]string{"id": workflow.ID.String()}, nil
+	}, ToolOptions[publishWorkflowInput, map[string]string]{
+		Description: "Publish (enable) a workflow after reviewing it. Requires approval.",
+		Schema:      json.RawMessage(`{"type":"object","required":["workflow_id"],"properties":{"workflow_id":{"type":"string"}}}`),
+		ObjectType:  repository.WorkflowObjectType,
+		Level:       repository.PermissionLevelUpdate,
+		Risk:        RiskHighWrite,
+		MCPTier:     MCPTierAct,
+		Summary:     func(out map[string]string) string { return "Published workflow " + out["id"] },
+	})
+}
+
 func CreateTools() []Tool {
 	return []Tool{
 		createEventTool(),
 		sendNotificationTool(),
+		publishWorkflowTool(),
 		NewTool("tasks.create", tasks.Create, ToolOptions[tasks.CreateInput, repository.Task]{
 			Description: "Create a task in the workspace. The change is proposed and needs approval unless the agent may act within scope.",
 			Schema:      json.RawMessage(`{"type":"object","required":["title"],"properties":{"title":{"type":"string"},"description":{"type":"string"},"status":{"type":"string","enum":["todo","in_progress","done","canceled"]},"priority":{"type":"integer","minimum":0,"maximum":4},"due_date":{"type":"string","description":"RFC3339 timestamp"},"project_id":{"type":"string"},"parent_id":{"type":"string"},"assignees":{"type":"array","items":{"type":"string"}},"label_ids":{"type":"array","items":{"type":"string"}}}}`),
