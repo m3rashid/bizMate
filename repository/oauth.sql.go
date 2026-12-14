@@ -176,9 +176,9 @@ func (q *Queries) CreateOAuthClient(ctx context.Context, arg CreateOAuthClientPa
 
 const createOAuthToken = `-- name: CreateOAuthToken :one
 insert into oauth_tokens
-  (id, client_id, connection_id, user_id, workspace_id, kind, token_hash, family_id, scopes, expires_at)
-values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-returning id, client_id, connection_id, user_id, workspace_id, kind, token_hash, family_id, scopes, expires_at, revoked_at, last_used_at
+  (id, client_id, connection_id, user_id, workspace_id, kind, token_hash, family_id, scopes, expires_at, resource)
+values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+returning id, client_id, connection_id, user_id, workspace_id, kind, token_hash, family_id, scopes, expires_at, revoked_at, last_used_at, resource
 `
 
 type CreateOAuthTokenParams struct {
@@ -192,6 +192,7 @@ type CreateOAuthTokenParams struct {
 	FamilyID     uuid.UUID          `json:"family_id"`
 	Scopes       []byte             `json:"scopes"`
 	ExpiresAt    pgtype.Timestamptz `json:"expires_at"`
+	Resource     string             `json:"resource"`
 }
 
 func (q *Queries) CreateOAuthToken(ctx context.Context, arg CreateOAuthTokenParams) (OauthToken, error) {
@@ -206,6 +207,7 @@ func (q *Queries) CreateOAuthToken(ctx context.Context, arg CreateOAuthTokenPara
 		arg.FamilyID,
 		arg.Scopes,
 		arg.ExpiresAt,
+		arg.Resource,
 	)
 	var i OauthToken
 	err := row.Scan(
@@ -221,6 +223,7 @@ func (q *Queries) CreateOAuthToken(ctx context.Context, arg CreateOAuthTokenPara
 		&i.ExpiresAt,
 		&i.RevokedAt,
 		&i.LastUsedAt,
+		&i.Resource,
 	)
 	return i, err
 }
@@ -355,7 +358,7 @@ func (q *Queries) GetOAuthClient(ctx context.Context, id uuid.UUID) (OauthClient
 }
 
 const getOAuthTokenByHash = `-- name: GetOAuthTokenByHash :one
-select id, client_id, connection_id, user_id, workspace_id, kind, token_hash, family_id, scopes, expires_at, revoked_at, last_used_at from oauth_tokens where token_hash = $1
+select id, client_id, connection_id, user_id, workspace_id, kind, token_hash, family_id, scopes, expires_at, revoked_at, last_used_at, resource from oauth_tokens where token_hash = $1
 `
 
 func (q *Queries) GetOAuthTokenByHash(ctx context.Context, tokenHash string) (OauthToken, error) {
@@ -374,12 +377,13 @@ func (q *Queries) GetOAuthTokenByHash(ctx context.Context, tokenHash string) (Oa
 		&i.ExpiresAt,
 		&i.RevokedAt,
 		&i.LastUsedAt,
+		&i.Resource,
 	)
 	return i, err
 }
 
 const getOAuthTokenByHashForUpdate = `-- name: GetOAuthTokenByHashForUpdate :one
-select id, client_id, connection_id, user_id, workspace_id, kind, token_hash, family_id, scopes, expires_at, revoked_at, last_used_at from oauth_tokens where token_hash = $1 for update
+select id, client_id, connection_id, user_id, workspace_id, kind, token_hash, family_id, scopes, expires_at, revoked_at, last_used_at, resource from oauth_tokens where token_hash = $1 for update
 `
 
 func (q *Queries) GetOAuthTokenByHashForUpdate(ctx context.Context, tokenHash string) (OauthToken, error) {
@@ -398,6 +402,7 @@ func (q *Queries) GetOAuthTokenByHashForUpdate(ctx context.Context, tokenHash st
 		&i.ExpiresAt,
 		&i.RevokedAt,
 		&i.LastUsedAt,
+		&i.Resource,
 	)
 	return i, err
 }

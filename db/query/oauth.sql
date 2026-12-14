@@ -95,8 +95,8 @@ update oauth_authorization_codes set used = true where code_hash = $1;
 
 -- name: CreateOAuthToken :one
 insert into oauth_tokens
-  (id, client_id, connection_id, user_id, workspace_id, kind, token_hash, family_id, scopes, expires_at)
-values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+  (id, client_id, connection_id, user_id, workspace_id, kind, token_hash, family_id, scopes, expires_at, resource)
+values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
 returning *;
 
 -- name: GetOAuthTokenByHash :one

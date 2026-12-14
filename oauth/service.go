@@ -129,7 +129,7 @@ func (s Service) ExchangeCode(ctx context.Context, clientID uuid.UUID, code, red
 	if err != nil {
 		return Tokens{}, err
 	}
-	tokens, err := issueTokens(ctx, q, connection, uuid.New(), scopes)
+	tokens, err := issueTokens(ctx, q, connection, uuid.New(), scopes, row.Resource)
 	if err != nil {
 		return Tokens{}, err
 	}
@@ -220,7 +220,7 @@ func ensureConnection(ctx context.Context, q *repository.Queries, clientID, user
 	return connection, nil
 }
 
-func issueTokens(ctx context.Context, q *repository.Queries, connection repository.AgentConnection, familyID uuid.UUID, scopes []string) (Tokens, error) {
+func issueTokens(ctx context.Context, q *repository.Queries, connection repository.AgentConnection, familyID uuid.UUID, scopes []string, resource string) (Tokens, error) {
 	access, err := NewSecret(AccessPrefix)
 	if err != nil {
 		return Tokens{}, err
@@ -245,6 +245,7 @@ func issueTokens(ctx context.Context, q *repository.Queries, connection reposito
 		FamilyID:     familyID,
 		Scopes:       marshalJSON(scopes),
 		ExpiresAt:    pgtype.Timestamptz{Time: time.Now().Add(AccessTokenTTL * time.Second), Valid: true},
+		Resource:     resource,
 	}); err != nil {
 		return Tokens{}, err
 	}
@@ -264,6 +265,7 @@ func issueTokens(ctx context.Context, q *repository.Queries, connection reposito
 		FamilyID:     familyID,
 		Scopes:       marshalJSON(scopes),
 		ExpiresAt:    pgtype.Timestamptz{Time: time.Now().Add(RefreshTokenTTL * time.Second), Valid: true},
+		Resource:     resource,
 	}); err != nil {
 		return Tokens{}, err
 	}
@@ -319,7 +321,7 @@ func (s Service) Refresh(ctx context.Context, clientID uuid.UUID, refreshToken s
 	if err := q.RevokeOAuthToken(ctx, row.ID); err != nil {
 		return Tokens{}, err
 	}
-	tokens, err := issueTokens(ctx, q, connection, row.FamilyID, UnmarshalScopes(row.Scopes))
+	tokens, err := issueTokens(ctx, q, connection, row.FamilyID, UnmarshalScopes(row.Scopes), row.Resource)
 	if err != nil {
 		return Tokens{}, err
 	}
