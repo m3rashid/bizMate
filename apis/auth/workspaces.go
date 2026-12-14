@@ -533,7 +533,32 @@ func leaveWorkspace(ctx *fiber.Ctx) error {
 
 // removeMemberAndGrants drops the membership together with the roles and bare
 // permissions it carried, so a later re-invite cannot restore old access.
+// pauseAgentsForDepartingMember stops everything a departing member's agents
+// could still do: runs fail closed on paused agents and connections are cut.
+func pauseAgentsForDepartingMember(ctx context.Context, queries *repository.Queries, userId, workspaceId uuid.UUID) {
+	agents, err := queries.ListAgentsByOwner(ctx, repository.ListAgentsByOwnerParams{WorkspaceID: workspaceId, OwnerID: userId})
+	if err == nil {
+		for _, agent := range agents {
+			_, _ = queries.UpdateAgentStatus(ctx, repository.UpdateAgentStatusParams{ID: agent.ID, WorkspaceID: workspaceId, Status: "paused"})
+			_ = queries.CancelPendingApprovalsForAgent(ctx, agent.ID)
+		}
+	}
+
+	connections, err := queries.ListAgentConnectionsForUser(ctx, repository.ListAgentConnectionsForUserParams{UserID: userId, WorkspaceID: workspaceId})
+	if err != nil {
+		return
+	}
+	for _, connection := range connections {
+		if connection.Status != "active" {
+			continue
+		}
+		_, _ = queries.SetAgentConnectionStatus(ctx, repository.SetAgentConnectionStatusParams{ID: connection.ID, Status: "suspended"})
+		_ = queries.RevokeConnectionTokens(ctx, connection.ID)
+	}
+}
+
 func removeMemberAndGrants(ctx context.Context, queries *repository.Queries, userId, workspaceId uuid.UUID) error {
+	pauseAgentsForDepartingMember(ctx, queries, userId, workspaceId)
 	if err := queries.RemoveUserFromWorkspace(ctx, repository.RemoveUserFromWorkspaceParams{
 		UserID:      userId,
 		WorkspaceID: workspaceId,
