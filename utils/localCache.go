@@ -130,11 +130,3 @@ func (c *LocalCache[Key, Value]) Delete(key Key) {
 		delete(items, key)
 	}
 }
-
-func (c *LocalCache[Key, Value]) Close() {
-	close(c.ops)
-}
-
-func (c *LocalCache[Key, Value]) Len() int {
-	return len(c.items)
-}

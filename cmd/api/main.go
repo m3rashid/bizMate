@@ -12,7 +12,6 @@ import (
 	mcpapi "bizMate/apis/mcp"
 	"bizMate/apis/notifications"
 	oauthapi "bizMate/apis/oauth"
-	"bizMate/apis/payments"
 	"bizMate/apis/permissions"
 	"bizMate/apis/projects"
 	"bizMate/apis/tasks"
@@ -136,7 +135,6 @@ func main() {
 	go auth.MigrateTwoFactorSecrets()
 	export.Setup("/api/:workspaceId/export", app)
 	forms.Setup("/api/:workspaceId/forms", app)
-	payments.Setup("/api/:workspaceId/payments", app)
 	permissions.Setup("/api/:workspaceId/permissions", app)
 	oauthapi.Setup(app)
 	mcpapi.Setup(app)
