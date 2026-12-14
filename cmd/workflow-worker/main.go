@@ -15,7 +15,7 @@ import (
 )
 
 func main() {
-	utils.SetupEnv()
+	utils.SetupEnv("cmd/workflow-worker/.env.local")
 	utils.InitLogsLocalPubSub()
 
 	if !utils.Env.WorkflowQueueEnabled || utils.Env.WorkflowJobsQueueUrl == "" {

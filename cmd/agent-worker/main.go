@@ -14,7 +14,7 @@ import (
 )
 
 func main() {
-	utils.SetupEnv()
+	utils.SetupEnv("cmd/agent-worker/.env.local")
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {

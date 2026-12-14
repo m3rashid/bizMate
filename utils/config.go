@@ -2,6 +2,7 @@ package utils
 
 import (
 	"bizMate/i18n"
+	"errors"
 	"fmt"
 	"log"
 	"net"
@@ -128,10 +129,16 @@ func getEnvInt(key string, fallback int) int {
 	return value
 }
 
-func SetupEnv() {
-	err := godotenv.Load(".env.local") // this will fail in production because we set environment variables in the server directly
-	if err != nil {
-		fmt.Println("Error loading .env file", err)
+// SetupEnv loads the given env files and builds Env from the process
+// environment. Variables already exported in the environment win over file
+// values, and a missing file is expected when they come from the shell, so
+// only real load errors are reported. With no paths it reads the environment
+// as-is, which is how tests run.
+func SetupEnv(paths ...string) {
+	for _, path := range paths {
+		if err := godotenv.Load(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+			fmt.Println("Error loading env file", path, err)
+		}
 	}
 
 	serverMode := getEnv("SERVER_MODE", "development")
@@ -237,7 +244,12 @@ func SetupEnv() {
 		WebauthnOrigins:        webauthnOrigins,
 	}
 	Env = serverEnv
+}
 
+// ValidateAPIEnv checks the settings only the HTTP API needs: session and 2FA
+// secrets, passkeys, proxy trust and email. Workers never serve requests or
+// authenticate users, so they call SetupEnv alone and do not need these.
+func ValidateAPIEnv() {
 	// signing JWTs with a weak/empty secret lets anyone forge admin sessions
 	if len(Env.SessionSecret) < 32 {
 		log.Fatal("SESSION_SECRET must be set to at least 32 characters of entropy — generate one with: openssl rand -base64 32")
@@ -256,8 +268,8 @@ func SetupEnv() {
 
 	// an empty trusted-proxy list behind a reverse proxy means every client
 	// shares the proxy's IP — one rate-limit bucket for the whole user base
-	if len(trustedProxies) == 0 {
-		if isProduction {
+	if len(Env.TrustedProxies) == 0 {
+		if *Env.IsProduction {
 			log.Fatal("TRUSTED_PROXIES must be set in production to the reverse proxy's IP or CIDR (e.g. 127.0.0.1) — without it every client shares one rate-limit bucket")
 		}
 		log.Println("WARNING: TRUSTED_PROXIES is empty — if the server runs behind a reverse proxy, all clients share one rate-limit bucket. Set TRUSTED_PROXIES to the proxy's IP or CIDR.")
@@ -266,7 +278,7 @@ func SetupEnv() {
 	// signup verification and password recovery depend on email; without a
 	// sender those flows silently do nothing
 	if Env.MailerEmail == "" {
-		if isProduction {
+		if *Env.IsProduction {
 			log.Fatal("MAILER_EMAIL must be set in production: without it signup verification and password recovery emails are never sent")
 		}
 		log.Println("WARNING: MAILER_EMAIL is empty — verification and password recovery emails will not be sent, and registration is refused")

@@ -3,6 +3,7 @@ package utils
 import (
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -58,11 +59,12 @@ func TestCorsUsesConfiguredFrontendOrigin(t *testing.T) {
 
 // A production server behind the proxy but without TRUSTED_PROXIES sees one IP
 // for every client, collapsing the rate limiter into a single bucket, so it
-// must refuse to start (MD-81). SetupEnv exits the process, hence the
+// must refuse to start (MD-81). ValidateAPIEnv exits the process, hence the
 // re-executed test binary.
 func TestProductionStartupRequiresTrustedProxies(t *testing.T) {
 	if os.Getenv("SETUP_ENV_HELPER") == "1" {
 		SetupEnv()
+		ValidateAPIEnv()
 		return
 	}
 	run := func(trustedProxies string) (string, error) {
@@ -99,6 +101,7 @@ func TestProductionStartupRequiresTrustedProxies(t *testing.T) {
 func TestStartupRequiresTwoFactorEncryptionKey(t *testing.T) {
 	if os.Getenv("SETUP_ENV_2FA_HELPER") == "1" {
 		SetupEnv()
+		ValidateAPIEnv()
 		return
 	}
 	run := func(key string) (string, error) {
@@ -125,5 +128,21 @@ func TestStartupRequiresTwoFactorEncryptionKey(t *testing.T) {
 
 	if output, err := run(strings.Repeat("k", 32)); err != nil {
 		t.Fatalf("startup with TWO_FACTOR_ENCRYPTION_KEY must succeed: %v\n%s", err, output)
+	}
+}
+
+// Each binary passes its own env file, so SetupEnv must load every path it is
+// given and ignore a file that does not exist (deployment exports the vars).
+func TestSetupEnvLoadsGivenPaths(t *testing.T) {
+	t.Setenv("FRONTEND_URL", "http://localhost:3000")
+	envFile := filepath.Join(t.TempDir(), ".env.local")
+	if err := os.WriteFile(envFile, []byte("BIZMATE_SETUP_ENV_TEST=loaded\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	SetupEnv(envFile, filepath.Join(t.TempDir(), "missing.env"))
+
+	if got := os.Getenv("BIZMATE_SETUP_ENV_TEST"); got != "loaded" {
+		t.Fatalf("env file not loaded: got %q", got)
 	}
 }

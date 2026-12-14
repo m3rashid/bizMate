@@ -44,7 +44,8 @@ func init() {
 		return
 	}
 
-	utils.SetupEnv()
+	utils.SetupEnv("cmd/api/.env.local")
+	utils.ValidateAPIEnv()
 }
 
 func main() {
