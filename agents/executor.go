@@ -157,6 +157,9 @@ func ExecuteRun(ctx context.Context, queries *repository.Queries, runID uuid.UUI
 			return
 		}
 		warnedBudget = true
+		go utils.LogInfo(repository.AgentEventBudgetThreshold, "", run.WorkspaceID, repository.AgentObjectType, repository.LogData{
+			"agent_id": run.AgentID.String(), "owner_id": run.OwnerID.String(),
+		})
 		_, _ = store.AppendEvent(persistCtx, runID, "budget.warning", map[string]interface{}{
 			"used": allowance.Used, "reserved": allowance.Reserved, "limit": allowance.Limit,
 		})
@@ -318,6 +321,10 @@ func ExecuteApprovedAction(ctx context.Context, queries *repository.Queries, act
 		Status:   "success",
 		Status_2: "running",
 	})
+
+	go utils.LogInfo(repository.AgentEventActionExecuted, "", run.WorkspaceID, repository.AgentObjectType, repository.LogData{
+		"agent_id": run.AgentID.String(), "owner_id": run.OwnerID.String(), "action_id": action.ID.String(),
+	})
 }
 
 const undoWindow = 24 * time.Hour
@@ -443,6 +450,10 @@ func ProposeAction(ctx context.Context, queries *repository.Queries, run reposit
 		"tool":       tool.Name,
 		"objectType": string(tool.ObjectType),
 		"risk":       riskName(tool.Risk),
+	})
+
+	go utils.LogInfo(repository.AgentEventActionProposed, "", run.WorkspaceID, repository.AgentObjectType, repository.LogData{
+		"agent_id": agent.ID.String(), "owner_id": run.OwnerID.String(), "action_id": actionID.String(),
 	})
 
 	notifications.NotifyAgentUser(

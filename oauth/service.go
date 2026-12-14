@@ -203,7 +203,7 @@ func ensureConnection(ctx context.Context, q *repository.Queries, clientID, user
 	if err != nil {
 		return repository.AgentConnection{}, err
 	}
-	return q.CreateAgentConnection(ctx, repository.CreateAgentConnectionParams{
+	connection, err := q.CreateAgentConnection(ctx, repository.CreateAgentConnectionParams{
 		ID:          connectionID,
 		AgentID:     agentID,
 		ClientID:    clientID,
@@ -211,6 +211,13 @@ func ensureConnection(ctx context.Context, q *repository.Queries, clientID, user
 		WorkspaceID: workspaceID,
 		Scopes:      marshalJSON(scopes),
 	})
+	if err != nil {
+		return repository.AgentConnection{}, err
+	}
+	go utils.LogInfo(repository.AgentEventConnectionCreated, "", workspaceID, repository.AgentObjectType, repository.LogData{
+		"agent_id": agentID.String(), "owner_id": userID.String(), "client_id": clientID.String(),
+	})
+	return connection, nil
 }
 
 func issueTokens(ctx context.Context, q *repository.Queries, connection repository.AgentConnection, familyID uuid.UUID, scopes []string) (Tokens, error) {
