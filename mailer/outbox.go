@@ -10,8 +10,8 @@ import (
 )
 
 const (
-	outboxBatchSize   = 20
-	outboxPollEvery   = 10 * time.Second
+	outboxBatchSize   = 50
+	outboxPollEvery   = 2 * time.Second
 	outboxMaxAttempts = 5
 	outboxRetryBase   = time.Minute
 )
