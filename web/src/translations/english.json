@@ -1292,5 +1292,18 @@
 	"Low risk": "Low risk",
 	"Review": "Review",
 	"Hide details": "Hide details",
-	"Changes your agents want to make, waiting for your decision": "Changes your agents want to make, waiting for your decision"
+	"Changes your agents want to make, waiting for your decision": "Changes your agents want to make, waiting for your decision",
+	"Usage": "Usage",
+	"Your allowance": "Your allowance",
+	"Workspace pool": "Workspace pool",
+	"Limit": "Limit",
+	"Reserved": "Reserved",
+	"Used": "Used",
+	"Remaining": "Remaining",
+	"Member": "Member",
+	"This month": "This month",
+	"Budget exhausted": "Budget exhausted",
+	"No budget set": "No budget set",
+	"Ask your admin for more budget": "Ask your admin for more budget",
+	"The workspace pays for agent runs; each member has an allowance inside the pool.": "The workspace pays for agent runs; each member has an allowance inside the pool."
 }

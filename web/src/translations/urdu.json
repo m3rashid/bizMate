@@ -1292,5 +1292,18 @@
 	"Low risk": "کم خطرہ",
 	"Review": "جائزہ لیں",
 	"Hide details": "تفصیلات چھپائیں",
-	"Changes your agents want to make, waiting for your decision": "وہ تبدیلیاں جو آپ کے ایجنٹس کرنا چاہتے ہیں، آپ کے فیصلے کے انتظار میں"
+	"Changes your agents want to make, waiting for your decision": "وہ تبدیلیاں جو آپ کے ایجنٹس کرنا چاہتے ہیں، آپ کے فیصلے کے انتظار میں",
+	"Usage": "استعمال",
+	"Your allowance": "آپ کا کوٹہ",
+	"Workspace pool": "ورک اسپیس پول",
+	"Limit": "حد",
+	"Reserved": "محفوظ",
+	"Used": "استعمال شدہ",
+	"Remaining": "باقی",
+	"Member": "رکن",
+	"This month": "اس مہینے",
+	"Budget exhausted": "بجٹ ختم",
+	"No budget set": "کوئی بجٹ مقرر نہیں",
+	"Ask your admin for more budget": "مزید بجٹ کے لیے اپنے ایڈمن سے کہیں",
+	"The workspace pays for agent runs; each member has an allowance inside the pool.": "ورک اسپیس ایجنٹ رنز کی ادائیگی کرتا ہے؛ ہر رکن کا پول کے اندر ایک کوٹہ ہے۔"
 }

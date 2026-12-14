@@ -103,6 +103,13 @@ func Setup(initialRoute string, app *fiber.App) {
 	)
 
 	app.Get(
+		initialRoute+"/usage",
+		utils.CheckAuthMiddlewareWithWorkspace,
+		permissions.CheckPermissionMiddleware(repository.AgentObjectType, repository.PermissionLevelRead),
+		getUsage,
+	)
+
+	app.Get(
 		initialRoute+"/settings/policy",
 		utils.CheckAuthMiddlewareWithWorkspace,
 		permissions.CheckPermissionMiddleware(repository.WorkspaceObjectType, repository.PermissionLevelRead),

@@ -15,6 +15,7 @@ type scriptedProvider struct {
 	turns    [][]agentruntime.Event
 	requests []agentruntime.Request
 	index    int
+	failNext bool
 }
 
 func (p *scriptedProvider) Name() string { return "scripted" }
@@ -22,6 +23,10 @@ func (p *scriptedProvider) Name() string { return "scripted" }
 func (p *scriptedProvider) Stream(ctx context.Context, req agentruntime.Request) (<-chan agentruntime.Event, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
+	}
+	if p.failNext {
+		p.failNext = false
+		return nil, errors.New("provider down")
 	}
 	p.requests = append(p.requests, req)
 	if p.index >= len(p.turns) {
@@ -194,6 +199,78 @@ func TestLoopStopsForApproval(t *testing.T) {
 	}
 	if provider.index != 1 {
 		t.Fatal("the loop must not continue after a proposal")
+	}
+}
+
+func TestEstimateTokens(t *testing.T) {
+	if got := estimateTokens("", nil, 100); got != 101 {
+		t.Fatalf("estimateTokens(empty) = %d, want 101", got)
+	}
+	larger := estimateTokens("1234", []agentruntime.Message{{Content: "1234"}}, 100)
+	if larger != 103 {
+		t.Fatalf("estimateTokens(with prompt) = %d, want 103", larger)
+	}
+}
+
+type fakeMeter struct {
+	reserved   []int
+	settled    []int
+	released   int
+	reserveErr error
+}
+
+type fakeReservation struct{ meter *fakeMeter }
+
+func (r fakeReservation) Settle(actual int) error {
+	r.meter.settled = append(r.meter.settled, actual)
+	return nil
+}
+func (r fakeReservation) Release() error { r.meter.released++; return nil }
+
+func (m *fakeMeter) Reserve(_ context.Context, estimate int) (Reservation, error) {
+	m.reserved = append(m.reserved, estimate)
+	if m.reserveErr != nil {
+		return nil, m.reserveErr
+	}
+	return fakeReservation{meter: m}, nil
+}
+
+func TestLoopMetersEachModelCall(t *testing.T) {
+	provider := &scriptedProvider{turns: [][]agentruntime.Event{
+		{textEvent("first"), toolCallEvent("call_1", "tasks.list", `{}`), {Kind: agentruntime.EventUsage, Usage: &agentruntime.Usage{InputTokens: 3, OutputTokens: 2}}},
+		{textEvent("second"), {Kind: agentruntime.EventUsage, Usage: &agentruntime.Usage{InputTokens: 4, OutputTokens: 2}}},
+	}}
+	meter := &fakeMeter{}
+	loop := testLoop(provider, &fakeInvoker{}, LoopConfig{MaxTokens: 100})
+	loop.Meter = meter
+
+	result, err := loop.Run(context.Background(), ToolEnv{}, "", nil, nil)
+	if err != nil {
+		t.Fatalf("Run() error = %v", err)
+	}
+	if len(meter.reserved) != 2 || meter.reserved[0] != 101 || meter.reserved[1] <= meter.reserved[0] {
+		t.Fatalf("reserved = %v, want two growing reservations starting at 101", meter.reserved)
+	}
+	if len(meter.settled) != 2 || meter.settled[0] != 5 || meter.settled[1] != 6 {
+		t.Fatalf("settled = %v, want [5 6]", meter.settled)
+	}
+	if result.Usage.InputTokens != 7 || result.Usage.OutputTokens != 4 {
+		t.Fatalf("run usage = %+v", result.Usage)
+	}
+}
+
+func TestLoopReleasesReservationWhenStreamFails(t *testing.T) {
+	provider := &scriptedProvider{}
+	provider.failNext = true
+	meter := &fakeMeter{}
+	loop := testLoop(provider, &fakeInvoker{}, LoopConfig{MaxTokens: 100})
+	loop.Meter = meter
+
+	if _, err := loop.Run(context.Background(), ToolEnv{}, "", nil, nil); err == nil {
+		t.Fatal("expected error")
+	}
+	if meter.released != 1 {
+		t.Fatalf("released = %d, want 1", meter.released)
 	}
 }
 

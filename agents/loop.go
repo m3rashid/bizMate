@@ -74,6 +74,9 @@ type Loop struct {
 	Tools    ToolInvoker
 	Registry *Registry
 	Config   LoopConfig
+	// Meter is optional: when set, every model call reserves budget first and
+	// settles with the reported usage.
+	Meter Meter
 }
 
 func NewLoop(provider agentruntime.Provider, tools ToolInvoker, registry *Registry, config LoopConfig) *Loop {
@@ -85,6 +88,23 @@ type LoopResult struct {
 	Usage     agentruntime.Usage
 	Steps     int
 	ToolCalls int
+}
+
+// estimateTokens is a conservative upper bound for one model call: the prompt
+// size at roughly four characters per token plus the maximum output.
+func estimateTokens(system string, messages []agentruntime.Message, maxTokens int) int {
+	chars := len(system)
+	for _, message := range messages {
+		chars += len(message.Content) + len(message.ToolCallID) + len(message.ToolName)
+		for _, call := range message.ToolCalls {
+			chars += len(call.Name) + len(call.Arguments)
+		}
+	}
+	total := chars/4 + 1 + maxTokens
+	if total < 1 {
+		total = 1
+	}
+	return total
 }
 
 func (l *Loop) Run(
@@ -109,6 +129,15 @@ func (l *Loop) Run(
 		}
 		result.Steps++
 
+		var reservation Reservation
+		if l.Meter != nil {
+			reserved, reserveErr := l.Meter.Reserve(ctx, estimateTokens(system, history, l.Config.MaxTokens))
+			if reserveErr != nil {
+				return result, reserveErr
+			}
+			reservation = reserved
+		}
+
 		stream, err := l.Provider.Stream(ctx, agentruntime.Request{
 			Model:     l.Config.Model,
 			System:    system,
@@ -117,11 +146,15 @@ func (l *Loop) Run(
 			MaxTokens: l.Config.MaxTokens,
 		})
 		if err != nil {
+			if reservation != nil {
+				_ = reservation.Release()
+			}
 			return result, err
 		}
 
 		assistant := agentruntime.Message{Role: agentruntime.RoleAssistant}
 		toolCalls := []agentruntime.ToolCall{}
+		stepUsage := agentruntime.Usage{}
 
 		for event := range stream {
 			switch event.Kind {
@@ -135,12 +168,19 @@ func (l *Loop) Run(
 				}
 			case agentruntime.EventUsage:
 				if event.Usage != nil {
+					stepUsage.InputTokens += event.Usage.InputTokens
+					stepUsage.OutputTokens += event.Usage.OutputTokens
+					stepUsage.CachedTokens += event.Usage.CachedTokens
 					result.Usage.InputTokens += event.Usage.InputTokens
 					result.Usage.OutputTokens += event.Usage.OutputTokens
 					result.Usage.CachedTokens += event.Usage.CachedTokens
 					emit(LoopEvent{Kind: LoopEventUsage, Usage: event.Usage})
 				}
 			}
+		}
+
+		if reservation != nil {
+			_ = reservation.Settle(stepUsage.InputTokens + stepUsage.OutputTokens)
 		}
 
 		assistant.ToolCalls = toolCalls

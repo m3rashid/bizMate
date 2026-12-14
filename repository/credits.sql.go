@@ -189,6 +189,57 @@ func (q *Queries) InsertPoolAccount(ctx context.Context, arg InsertPoolAccountPa
 	return err
 }
 
+const listAllowanceAccountsForWorkspace = `-- name: ListAllowanceAccountsForWorkspace :many
+select ca.id, ca.user_id, ca."limit", ca.reserved, ca.used, u.name as user_name, u.email as user_email
+from credit_accounts ca
+join users u on u.id = ca.user_id
+where ca.workspace_id = $1 and ca.period_start = $2 and ca.kind = 'allowance'
+order by u.name
+`
+
+type ListAllowanceAccountsForWorkspaceParams struct {
+	WorkspaceID uuid.UUID   `json:"workspace_id"`
+	PeriodStart pgtype.Date `json:"period_start"`
+}
+
+type ListAllowanceAccountsForWorkspaceRow struct {
+	ID        uuid.UUID   `json:"id"`
+	UserID    pgtype.UUID `json:"user_id"`
+	Limit     float64     `json:"limit"`
+	Reserved  float64     `json:"reserved"`
+	Used      float64     `json:"used"`
+	UserName  string      `json:"user_name"`
+	UserEmail string      `json:"user_email"`
+}
+
+func (q *Queries) ListAllowanceAccountsForWorkspace(ctx context.Context, arg ListAllowanceAccountsForWorkspaceParams) ([]ListAllowanceAccountsForWorkspaceRow, error) {
+	rows, err := q.db.Query(ctx, listAllowanceAccountsForWorkspace, arg.WorkspaceID, arg.PeriodStart)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListAllowanceAccountsForWorkspaceRow
+	for rows.Next() {
+		var i ListAllowanceAccountsForWorkspaceRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserID,
+			&i.Limit,
+			&i.Reserved,
+			&i.Used,
+			&i.UserName,
+			&i.UserEmail,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listCreditAccounts = `-- name: ListCreditAccounts :many
 select id, workspace_id, user_id, kind, period_start, "limit", reserved, used from credit_accounts
 `

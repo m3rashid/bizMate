@@ -1,0 +1,89 @@
+package agents
+
+import (
+	"errors"
+
+	"bizMate/apis/permissions"
+	"bizMate/i18n"
+	"bizMate/repository"
+	"bizMate/services/credits"
+	"bizMate/utils"
+
+	"github.com/gofiber/fiber/v2"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
+)
+
+type accountUsageView struct {
+	Limit     float64 `json:"limit"`
+	Reserved  float64 `json:"reserved"`
+	Used      float64 `json:"used"`
+	Remaining float64 `json:"remaining"`
+}
+
+func toAccountUsage(account repository.CreditAccount) accountUsageView {
+	remaining := account.Limit - account.Reserved - account.Used
+	if remaining < 0 {
+		remaining = 0
+	}
+	return accountUsageView{Limit: account.Limit, Reserved: account.Reserved, Used: account.Used, Remaining: remaining}
+}
+
+func getUsage(ctx *fiber.Ctx) error {
+	userId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+	if userId == uuid.Nil || workspaceId == uuid.Nil {
+		return fiber.NewError(fiber.StatusUnauthorized)
+	}
+
+	pgConn, err := utils.GetPostgresDB()
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	queries := repository.New(pgConn)
+
+	period := pgtype.Date{Time: credits.CurrentPeriod(), Valid: true}
+
+	pool := repository.CreditAccount{}
+	if row, err := queries.GetPoolAccount(ctx.Context(), repository.GetPoolAccountParams{WorkspaceID: workspaceId, PeriodStart: period}); err == nil {
+		pool = row
+	} else if !errors.Is(err, pgx.ErrNoRows) {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+
+	allowance := repository.CreditAccount{}
+	if row, err := queries.GetAllowanceAccount(ctx.Context(), repository.GetAllowanceAccountParams{
+		WorkspaceID: workspaceId,
+		UserID:      pgtype.UUID{Bytes: userId, Valid: true},
+		PeriodStart: period,
+	}); err == nil {
+		allowance = row
+	} else if !errors.Is(err, pgx.ErrNoRows) {
+		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+
+	response := map[string]interface{}{
+		"period_start": period.Time.Format("2006-01-02"),
+		"pool":         toAccountUsage(pool),
+		"my_allowance": toAccountUsage(allowance),
+	}
+
+	// admins see every member's allowance
+	if permissions.HasPermission(ctx, repository.AgentObjectType, repository.PermissionLevelUpdate) {
+		users, err := queries.ListAllowanceAccountsForWorkspace(ctx.Context(), repository.ListAllowanceAccountsForWorkspaceParams{
+			WorkspaceID: workspaceId,
+			PeriodStart: period,
+		})
+		if err != nil {
+			return fiber.NewError(fiber.StatusInternalServerError)
+		}
+		if users == nil {
+			users = []repository.ListAllowanceAccountsForWorkspaceRow{}
+		}
+		response["users"] = users
+	}
+
+	return ctx.Status(fiber.StatusOK).JSON(
+		utils.SendResponse(response, i18n.ToLocalString(ctx, "Agent usage fetched successfully")),
+	)
+}

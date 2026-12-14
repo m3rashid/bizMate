@@ -11,6 +11,7 @@ import (
 
 	agentruntime "bizMate/agents/runtime"
 	"bizMate/repository"
+	"bizMate/services/credits"
 	"bizMate/services/notifications"
 	permissionservice "bizMate/services/permissions"
 	"bizMate/utils"
@@ -99,6 +100,7 @@ func ExecuteRun(ctx context.Context, queries *repository.Queries, runID uuid.UUI
 		MaxSteps:     utils.Env.AgentMaxSteps,
 		MaxToolCalls: utils.Env.AgentMaxToolCalls,
 	})
+	loop.Meter = NewCreditMeter(run.WorkspaceID, run.OwnerID, run.ID, uuid.Nil)
 
 	env := ToolEnv{
 		Actor: permissionservice.Actor{
@@ -149,6 +151,8 @@ func ExecuteRun(ctx context.Context, queries *repository.Queries, runID uuid.UUI
 		}
 		code := "run_failed"
 		switch {
+		case errors.Is(err, credits.ErrBudgetExhausted):
+			code = "budget_exhausted"
 		case errors.Is(err, context.Canceled):
 			code = "canceled"
 			_, _ = store.Transition(persistCtx, runID, "running", "canceled", nil)

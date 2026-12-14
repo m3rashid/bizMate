@@ -2,7 +2,7 @@
 
 import { apiClient } from '@/api/config';
 import { queryKeys } from '@/api/queryKeys';
-import { Agent, AgentRun, ApiResponse, ApprovalCard, ApprovalDetail } from '@/utils/types';
+import { Agent, AgentRun, AgentUsage, ApiResponse, ApprovalCard, ApprovalDetail } from '@/utils/types';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 export function useGetAgentsQuery(workspaceId: string, enabled = true) {
@@ -63,6 +63,15 @@ export function useUndoActionMutation(workspaceId: string) {
 			queryClient.invalidateQueries({ queryKey: [queryKeys.agentApprovals, workspaceId] });
 			queryClient.invalidateQueries({ queryKey: [queryKeys.agentRuns, workspaceId] });
 		},
+	});
+}
+
+export function useGetAgentUsageQuery(workspaceId: string, enabled = true) {
+	return useQuery({
+		queryKey: [queryKeys.agentUsage, workspaceId],
+		queryFn: () => apiClient<ApiResponse<AgentUsage>>(`/${workspaceId}/agents/usage`),
+		enabled,
+		refetchInterval: 30000,
 	});
 }
 

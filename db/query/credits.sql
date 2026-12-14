@@ -59,3 +59,10 @@ insert into user_allowances (workspace_id, user_id, period_start, "limit")
 values ($1, $2, $3, $4)
 on conflict (workspace_id, user_id, period_start) do update set "limit" = excluded."limit"
 returning *;
+
+-- name: ListAllowanceAccountsForWorkspace :many
+select ca.id, ca.user_id, ca."limit", ca.reserved, ca.used, u.name as user_name, u.email as user_email
+from credit_accounts ca
+join users u on u.id = ca.user_id
+where ca.workspace_id = $1 and ca.period_start = $2 and ca.kind = 'allowance'
+order by u.name;

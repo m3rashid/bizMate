@@ -1292,5 +1292,18 @@
 	"Low risk": "कम जोखिम",
 	"Review": "समीक्षा करें",
 	"Hide details": "विवरण छिपाएं",
-	"Changes your agents want to make, waiting for your decision": "आपके एजेंट जो बदलाव करना चाहते हैं, आपके निर्णय की प्रतीक्षा में"
+	"Changes your agents want to make, waiting for your decision": "आपके एजेंट जो बदलाव करना चाहते हैं, आपके निर्णय की प्रतीक्षा में",
+	"Usage": "उपयोग",
+	"Your allowance": "आपका कोटा",
+	"Workspace pool": "वर्कस्पेस पूल",
+	"Limit": "सीमा",
+	"Reserved": "आरक्षित",
+	"Used": "उपयोग किया",
+	"Remaining": "शेष",
+	"Member": "सदस्य",
+	"This month": "इस महीने",
+	"Budget exhausted": "बजट समाप्त",
+	"No budget set": "कोई बजट सेट नहीं",
+	"Ask your admin for more budget": "अधिक बजट के लिए अपने एडमिन से कहें",
+	"The workspace pays for agent runs; each member has an allowance inside the pool.": "वर्कस्पेस एजेंट रन का भुगतान करता है; हर सदस्य का पूल के अंदर एक कोटा है।"
 }

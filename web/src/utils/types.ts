@@ -579,3 +579,27 @@ export type AgentStreamEvent = {
 	payload: Record<string, unknown>;
 	createdAt: string;
 };
+
+export type AgentAccountUsage = {
+	limit: number;
+	reserved: number;
+	used: number;
+	remaining: number;
+};
+
+export type AgentUsageUser = {
+	id: string;
+	user_id: string;
+	limit: number;
+	reserved: number;
+	used: number;
+	user_name: string;
+	user_email: string;
+};
+
+export type AgentUsage = {
+	period_start: string;
+	pool: AgentAccountUsage;
+	my_allowance: AgentAccountUsage;
+	users?: AgentUsageUser[];
+};

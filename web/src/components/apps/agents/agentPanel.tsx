@@ -38,6 +38,7 @@ export function AgentPanel(props: { workspaceId: string }) {
 	if (!open || !surface.canUseAgent) return null;
 
 	const agent = surface.agent;
+	const budgetPercent = surface.budget.limit > 0 ? ((surface.budget.used + surface.budget.reserved) / surface.budget.limit) * 100 : 100;
 
 	return (
 		<aside
@@ -51,9 +52,17 @@ export function AgentPanel(props: { workspaceId: string }) {
 					</span>
 					<div className='min-w-0'>
 						<p className='truncate text-sm font-semibold'>{agent?.name ?? t('Agent')}</p>
-						<p className='text-xs text-gray-500'>
-							{t('Session usage')}: {surface.sessionUsage.input + surface.sessionUsage.output} {t('tokens')}
-						</p>
+						<div className='mt-1 flex items-center gap-2'>
+							<div className='h-1.5 w-24 overflow-hidden rounded-full bg-gray-200' aria-hidden>
+								<div
+									className={cn('h-full', budgetPercent >= 100 ? 'bg-red-500' : budgetPercent >= 80 ? 'bg-amber-500' : 'bg-gray-500')}
+									style={{ width: `${Math.min(budgetPercent, 100)}%` }}
+								/>
+							</div>
+							<Link href={`/app/${props.workspaceId}/usage`} className='text-xs text-gray-500 underline'>
+								{Math.round(surface.budget.used + surface.budget.reserved)} / {Math.round(surface.budget.limit)}
+							</Link>
+						</div>
 					</div>
 				</div>
 				<div className='flex items-center gap-1'>
@@ -76,6 +85,12 @@ export function AgentPanel(props: { workspaceId: string }) {
 					</button>
 				</div>
 			</header>
+
+			{surface.budgetExhausted ? (
+				<p className='border-b bg-amber-50 px-3 py-2 text-xs text-amber-800'>
+					{surface.budget.limit <= 0 ? t('No budget set') : t('Budget exhausted')} · {t('Ask your admin for more budget')}
+				</p>
+			) : null}
 
 			<div className='flex-1 overflow-y-auto p-3' aria-live='polite'>
 				{surface.agentsLoading ? <p className='text-sm text-gray-500'>{t('Loading')}…</p> : null}
@@ -136,12 +151,12 @@ export function AgentPanel(props: { workspaceId: string }) {
 					}}
 					placeholder={t('Ask a question or describe a task')}
 					aria-label={t('Ask a question or describe a task')}
-					disabled={!agent}
+					disabled={!agent || surface.budgetExhausted}
 					className='min-h-10 flex-1 resize-none rounded-md border border-gray-300 px-2 py-1.5 text-sm outline-none focus:border-gray-400 disabled:bg-gray-50'
 				/>
 				<button
 					type='submit'
-					disabled={!agent || surface.streaming || !surface.prompt.trim()}
+					disabled={!agent || surface.streaming || !surface.prompt.trim() || surface.budgetExhausted}
 					aria-label={t('Send')}
 					className='flex h-9 w-9 cursor-pointer items-center justify-center rounded-md bg-gray-900 text-white hover:bg-gray-700 disabled:cursor-not-allowed disabled:opacity-40'
 				>

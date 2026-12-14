@@ -1,10 +1,10 @@
 'use client';
 
-import { useCreateAgentRunMutation, useGetAgentsQuery, useUpdateAgentStatusMutation } from '@/api/agents/client';
+import { useCreateAgentRunMutation, useGetAgentUsageQuery, useGetAgentsQuery, useUpdateAgentStatusMutation } from '@/api/agents/client';
 import { baseUrl, getApiErrorMessage } from '@/api/config';
 import { usePermission } from '@/hooks/permission';
 import { PERMISSION_READ } from '@/utils/constants';
-import { Agent, AgentStreamEvent } from '@/utils/types';
+import { Agent, AgentAccountUsage, AgentStreamEvent } from '@/utils/types';
 import { createContext, PropsWithChildren, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
 export type AgentChatMessage = {
@@ -27,6 +27,8 @@ type AgentSurfaceValue = {
 	sendPrompt: () => void;
 	streaming: boolean;
 	sessionUsage: { input: number; output: number };
+	budget: AgentAccountUsage;
+	budgetExhausted: boolean;
 	toggleAgentStatus: () => void;
 	statusPending: boolean;
 };
@@ -43,6 +45,10 @@ export function AgentSurfaceProvider(props: PropsWithChildren<{ workspaceId: str
 	const canUseAgent = hasPermission('agent', PERMISSION_READ);
 
 	const { data: agentsResponse, isPending: agentsLoading } = useGetAgentsQuery(props.workspaceId, canUseAgent);
+	const { data: usageResponse } = useGetAgentUsageQuery(props.workspaceId, canUseAgent);
+	const usage = usageResponse?.data;
+	const budget = useMemo<AgentAccountUsage>(() => usage?.my_allowance ?? { limit: 0, reserved: 0, used: 0, remaining: 0 }, [usage]);
+	const budgetExhausted = budget.limit <= 0 || budget.remaining <= 0;
 	const agents = agentsResponse?.data ?? [];
 	const agent = agents.find((item) => item.owner_id === props.userId && item.kind === 'builtin');
 
@@ -180,6 +186,8 @@ export function AgentSurfaceProvider(props: PropsWithChildren<{ workspaceId: str
 			sendPrompt,
 			streaming,
 			sessionUsage,
+			budget,
+			budgetExhausted,
 			toggleAgentStatus,
 			statusPending: updateStatus.isPending,
 		}),
@@ -195,6 +203,8 @@ export function AgentSurfaceProvider(props: PropsWithChildren<{ workspaceId: str
 			sendPrompt,
 			streaming,
 			sessionUsage,
+			budget,
+			budgetExhausted,
 			toggleAgentStatus,
 			updateStatus.isPending,
 		]
