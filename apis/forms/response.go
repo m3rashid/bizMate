@@ -2,7 +2,6 @@ package forms
 
 import (
 	"bizMate/apis/notifications"
-	"bizMate/assets"
 	"bizMate/i18n"
 	"bizMate/repository"
 	"bizMate/utils"
@@ -119,7 +118,7 @@ func submitFormResponse(ctx *fiber.Ctx) error {
 		if err != nil {
 			return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Unknown file"))
 		}
-		if _, err := assets.ValidateForAttach(ctx.Context(), queries, assetId, form.WorkspaceID); err != nil {
+		if _, err := utils.ValidateForAttach(ctx.Context(), queries, assetId, form.WorkspaceID); err != nil {
 			return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Unknown file"))
 		}
 	}
@@ -153,7 +152,7 @@ func submitFormResponse(ctx *fiber.Ctx) error {
 				return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Unknown response"))
 			}
 			if assetIds := responseAssetIds(form.FormBody, reqBody.Responses); len(assetIds) > 0 {
-				if err := assets.AttachMany(ctx.Context(), queries, assetIds, form.WorkspaceID); err != nil {
+				if err := utils.AttachMany(ctx.Context(), queries, assetIds, form.WorkspaceID); err != nil {
 					go utils.LogError(create_form_response, userEmail, form.WorkspaceID, repository.FormResponsesObjectType,
 						repository.LogData{"error": "could not attach files to the edited response: " + err.Error()})
 				}
@@ -266,7 +265,7 @@ func submitFormResponse(ctx *fiber.Ctx) error {
 	// pin the uploaded assets to the stored response: they now live and die
 	// with it
 	if assetIds := responseAssetIds(form.FormBody, reqBody.Responses); len(assetIds) > 0 {
-		if err := assets.AttachMany(ctx.Context(), queries, assetIds, form.WorkspaceID); err != nil {
+		if err := utils.AttachMany(ctx.Context(), queries, assetIds, form.WorkspaceID); err != nil {
 			go utils.LogError(create_form_response, userEmail, form.WorkspaceID, repository.FormResponsesObjectType,
 				repository.LogData{"error": "could not attach files to the response: " + err.Error(), "form_id": form.ID.String()})
 		}
@@ -658,7 +657,7 @@ func deleteFormResponse(ctx *fiber.Ctx) error {
 				removableAssets = append(removableAssets, asset)
 			}
 		}
-		assets.DeleteMany(ctx.Context(), queries, removableAssets)
+		utils.DeleteMany(ctx.Context(), queries, removableAssets)
 	}
 
 	// the analytics cache would otherwise serve the deleted answer for up to an hour

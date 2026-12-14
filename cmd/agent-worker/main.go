@@ -8,7 +8,6 @@ import (
 	"syscall"
 
 	"bizMate/agents"
-	"bizMate/queue"
 	"bizMate/repository"
 	"bizMate/services/retention"
 	"bizMate/utils"
@@ -51,7 +50,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	q := queue.NewSQSQueue(sqsClient, utils.Env.AgentJobsQueueUrl)
+	q := utils.NewSQSQueue(sqsClient, utils.Env.AgentJobsQueueUrl)
 
 	agents.RunWorker(ctx, q, agents.WorkerOptions{Concurrency: utils.Env.AgentWorkerConcurrency})
 }

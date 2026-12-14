@@ -1,7 +1,8 @@
-// Package queue is the shared transport seam for background jobs: the SQS
+// The queue types are the shared transport seam for background jobs: the SQS
 // implementation in production and the in-memory one in tests. Bodies are
-// opaque so different job kinds (workflow runs, agent runs) can share it.
-package queue
+// opaque so different job kinds (workflow runs, agent runs) can share them.
+
+package utils
 
 import (
 	"context"

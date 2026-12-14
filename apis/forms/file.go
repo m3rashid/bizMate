@@ -1,7 +1,6 @@
 package forms
 
 import (
-	"bizMate/assets"
 	"bizMate/i18n"
 	"bizMate/repository"
 	"bizMate/utils"
@@ -88,7 +87,7 @@ func createFormFileUploadUrl(ctx *fiber.Ctx) error {
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
-	if reqBody.Size > assets.MaxFileSize {
+	if reqBody.Size > utils.MaxFileSize {
 		return fiber.NewError(fiber.StatusRequestEntityTooLarge, i18n.ToLocalString(ctx, "File is too large"))
 	}
 
@@ -96,7 +95,7 @@ func createFormFileUploadUrl(ctx *fiber.Ctx) error {
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
-	upload, err := assets.CreateUpload(ctx.Context(), repository.New(pgConn), assets.CreateParams{
+	upload, err := utils.CreateUpload(ctx.Context(), repository.New(pgConn), utils.CreateParams{
 		WorkspaceID: form.WorkspaceID,
 		CreatedByID: userId,
 		Name:        reqBody.Name,
@@ -104,7 +103,7 @@ func createFormFileUploadUrl(ctx *fiber.Ctx) error {
 		Size:        reqBody.Size,
 	})
 	if err != nil {
-		if errors.Is(err, assets.ErrTooLarge) {
+		if errors.Is(err, utils.ErrTooLarge) {
 			return fiber.NewError(fiber.StatusRequestEntityTooLarge, i18n.ToLocalString(ctx, "File is too large"))
 		}
 		return fiber.NewError(fiber.StatusInternalServerError)
@@ -135,7 +134,7 @@ func downloadFormFile(ctx *fiber.Ctx) error {
 	if err != nil {
 		return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Unknown file"))
 	}
-	url, err := assets.SignedGetURL(asset)
+	url, err := utils.SignedGetURL(asset)
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}

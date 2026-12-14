@@ -9,8 +9,8 @@ import (
 	"time"
 
 	"bizMate/i18n"
-	oauthdomain "bizMate/oauth"
 	"bizMate/repository"
+	oauthdomain "bizMate/services/oauth"
 	permissionservice "bizMate/services/permissions"
 	"bizMate/utils"
 

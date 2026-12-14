@@ -7,8 +7,8 @@ import (
 
 	"bizMate/i18n"
 	"bizMate/mailer"
-	oauthdomain "bizMate/oauth"
 	"bizMate/repository"
+	oauthdomain "bizMate/services/oauth"
 	"bizMate/utils"
 
 	"github.com/gofiber/fiber/v2"

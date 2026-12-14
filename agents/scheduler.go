@@ -8,7 +8,6 @@ import (
 	"strings"
 	"time"
 
-	"bizMate/queue"
 	"bizMate/repository"
 	"bizMate/utils"
 
@@ -88,7 +87,7 @@ func expireStaleApprovals(ctx context.Context, queries *repository.Queries) {
 }
 
 // StartScheduler checks due schedules every 30 seconds until ctx is canceled.
-func StartScheduler(ctx context.Context, q queue.Queue) {
+func StartScheduler(ctx context.Context, q utils.Queue) {
 	go func() {
 		ticker := time.NewTicker(30 * time.Second)
 		defer ticker.Stop()
@@ -103,7 +102,7 @@ func StartScheduler(ctx context.Context, q queue.Queue) {
 	}()
 }
 
-func runDueSchedules(ctx context.Context, q queue.Queue) {
+func runDueSchedules(ctx context.Context, q utils.Queue) {
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
 		return
@@ -168,7 +167,7 @@ func runDueSchedules(ctx context.Context, q queue.Queue) {
 	}
 }
 
-func dispatchScheduledRun(ctx context.Context, q queue.Queue, queries *repository.Queries, runID uuid.UUID) {
+func dispatchScheduledRun(ctx context.Context, q utils.Queue, queries *repository.Queries, runID uuid.UUID) {
 	if q == nil {
 		go ExecuteRun(context.Background(), queries, runID)
 		return

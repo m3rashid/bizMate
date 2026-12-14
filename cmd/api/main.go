@@ -17,10 +17,8 @@ import (
 	"bizMate/apis/projects"
 	"bizMate/apis/tasks"
 	"bizMate/apis/workflows"
-	"bizMate/assets"
 	"bizMate/i18n"
 	"bizMate/mailer"
-	"bizMate/queue"
 	"bizMate/repository"
 	"bizMate/utils"
 	"bizMate/workflow"
@@ -35,7 +33,6 @@ import (
 	"github.com/gofiber/contrib/fiberi18n/v2"
 	"github.com/gofiber/fiber/v2"
 	"github.com/gofiber/fiber/v2/middleware/cors"
-	"github.com/gofiber/fiber/v2/middleware/favicon"
 	"github.com/gofiber/fiber/v2/middleware/limiter"
 	"github.com/gofiber/fiber/v2/middleware/logger"
 	"github.com/gofiber/fiber/v2/middleware/recover"
@@ -75,8 +72,6 @@ func main() {
 	// before auth/CSRF/limiter so their errors can be localized too
 	app.Use(fiberi18n.New(&server.I18nConfig))
 	app.Use(utils.CheckCSRFForCookieAuth)
-	app.Static("/public", server.PublicFolderConfig.Path, server.PublicFolderConfig.Config)
-	app.Use(favicon.New(server.FaviconConfig))
 	app.Use(limiter.New(server.RateLimitConfig))
 	app.Use(logger.New())
 
@@ -85,7 +80,7 @@ func main() {
 	notifications.StartEmailDigestWorker()
 	notifications.StartTaskReminderWorker()
 	calendar.StartCalendarReminderWorker()
-	assets.StartCleanupWorker()
+	utils.StartCleanupWorker()
 	workflowCtx, stopWorkflow := context.WithCancel(context.Background())
 	defer stopWorkflow()
 
@@ -105,10 +100,10 @@ func main() {
 		}
 		// the worker process owns execution and the scheduler; this process
 		// only enqueues, so one API instance never executes a run twice
-		workflow.SetQueue(queue.NewSQSQueue(sqsClient, utils.Env.WorkflowJobsQueueUrl))
+		workflow.SetQueue(utils.NewSQSQueue(sqsClient, utils.Env.WorkflowJobsQueueUrl))
 		if utils.Env.WorkflowCommandsQueueUrl != "" {
 			// the worker requests domain writes; this process applies them
-			commandsQueue := queue.NewSQSQueue(sqsClient, utils.Env.WorkflowCommandsQueueUrl)
+			commandsQueue := utils.NewSQSQueue(sqsClient, utils.Env.WorkflowCommandsQueueUrl)
 			workflow.SetCommandQueue(commandsQueue)
 			go workflow.ConsumeCommands(workflowCtx, commandsQueue)
 		}
@@ -129,7 +124,7 @@ func main() {
 		if err != nil {
 			log.Fatal(err)
 		}
-		agentdomain.SetQueue(queue.NewSQSQueue(sqsClient, utils.Env.AgentJobsQueueUrl))
+		agentdomain.SetQueue(utils.NewSQSQueue(sqsClient, utils.Env.AgentJobsQueueUrl))
 	}
 
 	app.Get("/api", func(ctx *fiber.Ctx) error {

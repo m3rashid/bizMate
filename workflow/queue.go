@@ -5,8 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 
-	"bizMate/queue"
 	"bizMate/repository"
+	"bizMate/utils"
 )
 
 // Job is the whole message: the worker reads the run from Postgres, so the
@@ -20,15 +20,15 @@ type Job struct {
 // jobQueue and commandQueue are set once at startup. When they are nil the
 // engine executes inline, which keeps single-process dev and tests working.
 var (
-	jobQueue     queue.Queue
-	commandQueue queue.Queue
+	jobQueue     utils.Queue
+	commandQueue utils.Queue
 )
 
-func SetQueue(q queue.Queue) {
+func SetQueue(q utils.Queue) {
 	jobQueue = q
 }
 
-func SetCommandQueue(q queue.Queue) {
+func SetCommandQueue(q utils.Queue) {
 	commandQueue = q
 }
 

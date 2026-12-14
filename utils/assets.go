@@ -1,6 +1,7 @@
-// Package assets owns uploaded files: one Postgres row per file and the S3
-// object it points at. Consumers reference the row from their own records.
-package assets
+// Uploaded files: one Postgres row per file and the S3 object it points at.
+// Consumers reference the row from their own records.
+
+package utils
 
 import (
 	"context"
@@ -12,7 +13,6 @@ import (
 	"time"
 
 	"bizMate/repository"
-	"bizMate/utils"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -83,7 +83,7 @@ func CreateUpload(ctx context.Context, q *repository.Queries, params CreateParam
 		return Upload{}, err
 	}
 
-	uploadURL, headers, err := utils.PresignPutObject(asset.ObjectKey, asset.ContentType, asset.Size)
+	uploadURL, headers, err := PresignPutObject(asset.ObjectKey, asset.ContentType, asset.Size)
 	if err != nil {
 		_ = q.DeleteAsset(ctx, repository.DeleteAssetParams{ID: asset.ID, WorkspaceID: asset.WorkspaceID})
 		return Upload{}, err
@@ -110,7 +110,7 @@ func ValidateForAttach(ctx context.Context, q *repository.Queries, assetID, work
 		return repository.Asset{}, err
 	}
 
-	size, _, err := utils.HeadS3Object(asset.ObjectKey)
+	size, _, err := HeadS3Object(asset.ObjectKey)
 	if err != nil || size != asset.Size {
 		return repository.Asset{}, ErrUnknown
 	}
@@ -158,13 +158,13 @@ func Delete(ctx context.Context, q *repository.Queries, asset repository.Asset) 
 
 // deleteObjects removes the stored bytes and the thumbnail, best effort.
 func deleteObjects(asset repository.Asset) {
-	if err := utils.DeleteS3Object(asset.ObjectKey); err != nil {
+	if err := DeleteS3Object(asset.ObjectKey); err != nil {
 		log.Printf("assets: could not delete S3 object %s: %v", asset.ObjectKey, err)
 	}
 	if asset.ThumbnailKey == nil || *asset.ThumbnailKey == "" {
 		return
 	}
-	if err := utils.DeleteS3Object(*asset.ThumbnailKey); err != nil {
+	if err := DeleteS3Object(*asset.ThumbnailKey); err != nil {
 		log.Printf("assets: could not delete thumbnail %s: %v", *asset.ThumbnailKey, err)
 	}
 }
@@ -178,7 +178,7 @@ func DeleteMany(ctx context.Context, q *repository.Queries, list []repository.As
 }
 
 func SignedGetURL(asset repository.Asset) (string, error) {
-	return utils.PresignGetObject(asset.ObjectKey, asset.Name, asset.ContentType)
+	return PresignGetObject(asset.ObjectKey, asset.Name, asset.ContentType)
 }
 
 // StartCleanupWorker deletes expired, never-attached uploads from Postgres
@@ -194,7 +194,7 @@ func StartCleanupWorker() {
 }
 
 func cleanupExpired() {
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := GetPostgresDB()
 	if err != nil {
 		log.Printf("assets cleanup: postgres: %v", err)
 		return
@@ -227,7 +227,7 @@ func uuidValue(id uuid.UUID) pgtype.UUID {
 }
 
 func normalizeFileName(name string) string {
-	name = utils.SafeFileName(name)
+	name = SafeFileName(name)
 	runes := []rune(name)
 	if len(runes) > 255 {
 		name = string(runes[:255])

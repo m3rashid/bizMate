@@ -8,7 +8,6 @@ import (
 	"sync"
 	"time"
 
-	"bizMate/queue"
 	"bizMate/repository"
 	"bizMate/utils"
 
@@ -32,9 +31,9 @@ type Job struct {
 
 // agentQueue is set once at startup. When it is nil the API executes runs
 // inline, which keeps single-process dev working.
-var agentQueue queue.Queue
+var agentQueue utils.Queue
 
-func SetQueue(q queue.Queue) {
+func SetQueue(q utils.Queue) {
 	agentQueue = q
 }
 
@@ -94,7 +93,7 @@ type WorkerOptions struct {
 }
 
 // RunWorker consumes agent jobs until the context is canceled.
-func RunWorker(ctx context.Context, q queue.Queue, opts WorkerOptions) {
+func RunWorker(ctx context.Context, q utils.Queue, opts WorkerOptions) {
 	concurrency := opts.Concurrency
 	if concurrency < 1 {
 		concurrency = 1
@@ -117,7 +116,7 @@ func RunWorker(ctx context.Context, q queue.Queue, opts WorkerOptions) {
 		for _, message := range messages {
 			sem <- struct{}{}
 			wg.Add(1)
-			go func(m queue.QueueMessage) {
+			go func(m utils.QueueMessage) {
 				defer wg.Done()
 				defer func() { <-sem }()
 				handleQueueMessage(ctx, q, m)
@@ -128,7 +127,7 @@ func RunWorker(ctx context.Context, q queue.Queue, opts WorkerOptions) {
 	wg.Wait()
 }
 
-func handleQueueMessage(ctx context.Context, q queue.Queue, message queue.QueueMessage) {
+func handleQueueMessage(ctx context.Context, q utils.Queue, message utils.QueueMessage) {
 	var job Job
 	if err := json.Unmarshal(message.Body, &job); err != nil {
 		_ = q.Delete(ctx, message.ReceiptHandle)

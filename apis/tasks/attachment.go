@@ -3,7 +3,6 @@ package tasks
 import (
 	"errors"
 
-	"bizMate/assets"
 	"bizMate/i18n"
 	"bizMate/repository"
 	"bizMate/utils"
@@ -45,7 +44,7 @@ func createTaskAttachmentUploadUrl(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
 
-	upload, err := assets.CreateUpload(ctx.Context(), queries, assets.CreateParams{
+	upload, err := utils.CreateUpload(ctx.Context(), queries, utils.CreateParams{
 		WorkspaceID: workspaceId,
 		CreatedByID: userId,
 		Name:        reqBody.Name,
@@ -53,7 +52,7 @@ func createTaskAttachmentUploadUrl(ctx *fiber.Ctx) error {
 		Size:        reqBody.Size,
 	})
 	if err != nil {
-		if errors.Is(err, assets.ErrTooLarge) {
+		if errors.Is(err, utils.ErrTooLarge) {
 			return fiber.NewError(fiber.StatusRequestEntityTooLarge, i18n.ToLocalString(ctx, "File is too large"))
 		}
 		return fiber.NewError(fiber.StatusInternalServerError)
@@ -95,7 +94,7 @@ func uploadTaskAttachment(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Unknown task"))
 	}
 
-	asset, err := assets.ValidateForAttach(ctx.Context(), queries, reqBody.AssetID, workspaceId)
+	asset, err := utils.ValidateForAttach(ctx.Context(), queries, reqBody.AssetID, workspaceId)
 	if err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Unknown file"))
 	}
@@ -117,7 +116,7 @@ func uploadTaskAttachment(ctx *fiber.Ctx) error {
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
-	if err := assets.Attach(ctx.Context(), queries, asset); err != nil {
+	if err := utils.Attach(ctx.Context(), queries, asset); err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
@@ -151,7 +150,7 @@ func downloadTaskAttachment(ctx *fiber.Ctx) error {
 	if err != nil {
 		return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Unknown file"))
 	}
-	url, err := assets.SignedGetURL(asset)
+	url, err := utils.SignedGetURL(asset)
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
@@ -222,7 +221,7 @@ func deleteTaskAttachmentHandler(ctx *fiber.Ctx) error {
 	if asset, err := queries.GetAsset(ctx.Context(), repository.GetAssetParams{
 		ID: attachment.AssetID, WorkspaceID: workspaceId,
 	}); err == nil {
-		if err := assets.Delete(ctx.Context(), queries, asset); err != nil {
+		if err := utils.Delete(ctx.Context(), queries, asset); err != nil {
 			return fiber.NewError(fiber.StatusInternalServerError)
 		}
 	}
@@ -236,7 +235,7 @@ func deleteTaskAttachmentFiles(ctx *fiber.Ctx, queries *repository.Queries, work
 		if asset, err := queries.GetAsset(ctx.Context(), repository.GetAssetParams{
 			ID: attachment.AssetID, WorkspaceID: workspaceId,
 		}); err == nil {
-			_ = assets.Delete(ctx.Context(), queries, asset)
+			_ = utils.Delete(ctx.Context(), queries, asset)
 		}
 	}
 }

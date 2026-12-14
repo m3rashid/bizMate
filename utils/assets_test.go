@@ -1,4 +1,4 @@
-package assets
+package utils
 
 import (
 	"bytes"
@@ -7,8 +7,6 @@ import (
 	"os"
 	"strings"
 	"testing"
-
-	"bizMate/utils"
 
 	"github.com/google/uuid"
 )
@@ -50,7 +48,7 @@ func TestPresignedUploadAndDownload(t *testing.T) {
 	if endpoint == "" || bucket == "" {
 		t.Skip("TEST_S3_ENDPOINT and TEST_S3_BUCKET not set; skipping S3 test")
 	}
-	utils.Env = utils.Environment{
+	Env = Environment{
 		AwsRegion:           "us-east-1",
 		AwsBucketName:       bucket,
 		AwsS3Endpoint:       endpoint,
@@ -59,7 +57,7 @@ func TestPresignedUploadAndDownload(t *testing.T) {
 
 	key := ObjectKey(uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()))
 	body := []byte("hello signed world")
-	uploadURL, headers, err := utils.PresignPutObject(key, "text/plain", int64(len(body)))
+	uploadURL, headers, err := PresignPutObject(key, "text/plain", int64(len(body)))
 	if err != nil {
 		t.Fatalf("presign put: %v", err)
 	}
@@ -80,7 +78,7 @@ func TestPresignedUploadAndDownload(t *testing.T) {
 		t.Fatalf("put status = %d, want 200", res.StatusCode)
 	}
 
-	downloadURL, err := utils.PresignGetObject(key, "hello.txt", "text/plain")
+	downloadURL, err := PresignGetObject(key, "hello.txt", "text/plain")
 	if err != nil {
 		t.Fatalf("presign get: %v", err)
 	}
@@ -100,7 +98,7 @@ func TestPresignedUploadAndDownload(t *testing.T) {
 		t.Fatalf("Content-Disposition = %q, want an attachment", disposition)
 	}
 
-	if err := utils.DeleteS3Object(key); err != nil {
+	if err := DeleteS3Object(key); err != nil {
 		t.Fatalf("delete: %v", err)
 	}
 }

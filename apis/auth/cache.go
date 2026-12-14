@@ -1,14 +1,15 @@
 package auth
 
 import (
-	"bizMate/async"
-	"bizMate/repository"
 	"time"
+
+	"bizMate/repository"
+	"bizMate/utils"
 
 	"github.com/google/uuid"
 )
 
-var localWorkspacesCache *async.LocalCache[string, repository.Workspace] = async.NewLocalCache[string, repository.Workspace](
+var localWorkspacesCache *utils.LocalCache[string, repository.Workspace] = utils.NewLocalCache[string, repository.Workspace](
 	"workspaces",
 	100,
 	30*time.Minute,
@@ -23,7 +24,7 @@ func getWorkSpaceFromCache(workspaceID uuid.UUID) (repository.Workspace, bool) {
 	return localWorkspacesCache.Get(workspaceID.String())
 }
 
-var localUsersCache *async.LocalCache[string, repository.User] = async.NewLocalCache[string, repository.User](
+var localUsersCache *utils.LocalCache[string, repository.User] = utils.NewLocalCache[string, repository.User](
 	"users",
 	1000,
 	30*time.Minute,

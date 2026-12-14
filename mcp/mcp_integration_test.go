@@ -8,8 +8,8 @@ import (
 
 	"bizMate/agents"
 	"bizMate/infra/test/harness"
-	"bizMate/oauth"
 	"bizMate/repository"
+	"bizMate/services/oauth"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"

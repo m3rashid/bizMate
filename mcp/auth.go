@@ -7,8 +7,8 @@ import (
 	"time"
 
 	"bizMate/agents"
-	"bizMate/oauth"
 	"bizMate/repository"
+	"bizMate/services/oauth"
 	"bizMate/services/permissions"
 	"bizMate/utils"
 

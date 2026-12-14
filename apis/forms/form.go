@@ -1,7 +1,6 @@
 package forms
 
 import (
-	"bizMate/assets"
 	"bizMate/i18n"
 	"bizMate/repository"
 	"bizMate/utils"
@@ -416,7 +415,7 @@ func deleteFormById(ctx *fiber.Ctx) error {
 		if err != nil {
 			continue
 		}
-		if err := assets.Delete(ctx.Context(), queries, asset); err != nil {
+		if err := utils.Delete(ctx.Context(), queries, asset); err != nil {
 			go utils.LogError(
 				delete_form,
 				userEmail,

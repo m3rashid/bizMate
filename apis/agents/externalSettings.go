@@ -4,8 +4,8 @@ import (
 	"errors"
 
 	"bizMate/i18n"
-	oauthdomain "bizMate/oauth"
 	"bizMate/repository"
+	oauthdomain "bizMate/services/oauth"
 	"bizMate/utils"
 
 	"github.com/gofiber/fiber/v2"
