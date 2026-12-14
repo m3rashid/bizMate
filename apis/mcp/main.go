@@ -223,6 +223,19 @@ func streamToolCall(ctx *fiber.Ctx, server agentmcp.Server, session agentmcp.Ses
 					})
 				}
 			}
+		} else if err == nil && answer.Action == "decline" {
+			if approvalUUID, parseErr := uuid.Parse(approvalID); parseErr == nil {
+				if rejectErr := agents.RejectApproval(context.Background(), server.Queries, approvalUUID, session.Actor.UserID, "declined inline"); rejectErr == nil {
+					final, _ = json.Marshal(map[string]interface{}{
+						"jsonrpc": "2.0",
+						"id":      requestID,
+						"result": map[string]interface{}{
+							"content": []map[string]string{{"type": "text", "text": "Declined."}},
+							"isError": false,
+						},
+					})
+				}
+			}
 		}
 
 		_, _ = fmt.Fprintf(w, "event: message\ndata: %s\n\n", final)

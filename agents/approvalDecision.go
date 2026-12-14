@@ -147,3 +147,66 @@ func ApproveAndResume(ctx context.Context, queries *repository.Queries, approval
 	StartApprovalResume(ctx, queries, action.ID)
 	return action.ID, nil
 }
+
+// RejectApproval declines a pending action on behalf of its owner.
+func RejectApproval(ctx context.Context, queries *repository.Queries, approvalID, approverID uuid.UUID, note string) error {
+	pgConn, err := utils.GetPostgresDB()
+	if err != nil {
+		return err
+	}
+	tx, err := pgConn.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	q := queries.WithTx(tx)
+
+	approval, err := q.GetApprovalRequestForUpdate(ctx, approvalID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrApprovalNotFound
+	}
+	if err != nil {
+		return err
+	}
+	if approval.Status != "pending" {
+		return ErrApprovalDecided
+	}
+	if approval.OwnerID != approverID {
+		return ErrApprovalStale
+	}
+
+	action, err := q.GetAgentActionForUpdate(ctx, approval.ActionID)
+	if err != nil {
+		return err
+	}
+	if action.Status != "pending_approval" {
+		return ErrApprovalStale
+	}
+
+	if _, err := q.DecideApprovalRequest(ctx, repository.DecideApprovalRequestParams{
+		ID: approvalID, Status: "rejected",
+		ApproverID:   pgtype.UUID{Bytes: approverID, Valid: true},
+		DecisionNote: &note,
+	}); err != nil {
+		return err
+	}
+	if _, err := q.SetAgentActionStatus(ctx, repository.SetAgentActionStatusParams{
+		ID: action.ID, Status: "rejected", Status_2: "pending_approval",
+	}); err != nil {
+		return err
+	}
+	code := "approval_rejected"
+	if _, err := q.UpdateAgentRunStatus(ctx, repository.UpdateAgentRunStatusParams{
+		ID: action.RunID, Status: "canceled", ErrorCode: &code, Status_2: "waiting_approval",
+	}); err != nil {
+		return err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return err
+	}
+
+	_, _ = (RunStore{Queries: queries}).AppendEvent(ctx, action.RunID, "approval.decided", map[string]interface{}{
+		"approvalId": approvalID.String(), "decision": "rejected",
+	})
+	return nil
+}
