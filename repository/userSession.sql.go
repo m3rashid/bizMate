@@ -9,6 +9,7 @@ import (
 	"context"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const createUserSession = `-- name: CreateUserSession :exec
@@ -47,6 +48,87 @@ func (q *Queries) GetUserSession(ctx context.Context, id uuid.UUID) (UserSession
 		&i.CreatedAt,
 		&i.LastSeenAt,
 		&i.Revoked,
+	)
+	return i, err
+}
+
+const getUserSessionWithTokenVersion = `-- name: GetUserSessionWithTokenVersion :one
+select s.id, s.user_id, s.user_agent, s.ip, s.created_at, s.last_seen_at, s.revoked, u.token_version
+from user_sessions s
+join users u on u.id = s.user_id
+where s.id = $1 and s.revoked = false and u.deleted = false
+`
+
+type GetUserSessionWithTokenVersionRow struct {
+	ID           uuid.UUID          `json:"id"`
+	UserID       uuid.UUID          `json:"user_id"`
+	UserAgent    string             `json:"user_agent"`
+	Ip           string             `json:"ip"`
+	CreatedAt    pgtype.Timestamptz `json:"created_at"`
+	LastSeenAt   pgtype.Timestamptz `json:"last_seen_at"`
+	Revoked      bool               `json:"revoked"`
+	TokenVersion int64              `json:"token_version"`
+}
+
+// the auth middleware needs the session, its owner and the user's token
+// version: one round trip instead of three
+func (q *Queries) GetUserSessionWithTokenVersion(ctx context.Context, id uuid.UUID) (GetUserSessionWithTokenVersionRow, error) {
+	row := q.db.QueryRow(ctx, getUserSessionWithTokenVersion, id)
+	var i GetUserSessionWithTokenVersionRow
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.UserAgent,
+		&i.Ip,
+		&i.CreatedAt,
+		&i.LastSeenAt,
+		&i.Revoked,
+		&i.TokenVersion,
+	)
+	return i, err
+}
+
+const getUserSessionWithTokenVersionForWorkspace = `-- name: GetUserSessionWithTokenVersionForWorkspace :one
+select s.id, s.user_id, s.user_agent, s.ip, s.created_at, s.last_seen_at, s.revoked, u.token_version
+from user_sessions s
+join users u on u.id = s.user_id
+where s.id = $1 and s.revoked = false and u.deleted = false
+  and exists (
+    select 1 from users_workspaces_relation m
+    where m.user_id = s.user_id and m.workspace_id = $2 and m.deleted = false
+  )
+`
+
+type GetUserSessionWithTokenVersionForWorkspaceParams struct {
+	ID          uuid.UUID `json:"id"`
+	WorkspaceID uuid.UUID `json:"workspace_id"`
+}
+
+type GetUserSessionWithTokenVersionForWorkspaceRow struct {
+	ID           uuid.UUID          `json:"id"`
+	UserID       uuid.UUID          `json:"user_id"`
+	UserAgent    string             `json:"user_agent"`
+	Ip           string             `json:"ip"`
+	CreatedAt    pgtype.Timestamptz `json:"created_at"`
+	LastSeenAt   pgtype.Timestamptz `json:"last_seen_at"`
+	Revoked      bool               `json:"revoked"`
+	TokenVersion int64              `json:"token_version"`
+}
+
+// same row, but only while the user is a member of the URL workspace: this
+// replaces the separate membership lookup
+func (q *Queries) GetUserSessionWithTokenVersionForWorkspace(ctx context.Context, arg GetUserSessionWithTokenVersionForWorkspaceParams) (GetUserSessionWithTokenVersionForWorkspaceRow, error) {
+	row := q.db.QueryRow(ctx, getUserSessionWithTokenVersionForWorkspace, arg.ID, arg.WorkspaceID)
+	var i GetUserSessionWithTokenVersionForWorkspaceRow
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.UserAgent,
+		&i.Ip,
+		&i.CreatedAt,
+		&i.LastSeenAt,
+		&i.Revoked,
+		&i.TokenVersion,
 	)
 	return i, err
 }

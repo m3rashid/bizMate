@@ -4,6 +4,7 @@ import (
 	"bizMate/i18n"
 	"bizMate/mailer"
 	"bizMate/repository"
+	permissionservice "bizMate/services/permissions"
 	"bizMate/utils"
 	"context"
 
@@ -370,6 +371,7 @@ func addUserToRole(ctx *fiber.Ctx) error {
 	if rowsAffected == 0 {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "User and role must belong to this workspace"))
 	}
+	permissionservice.InvalidateUserPermissions(reqBody.UserId, workspaceId)
 
 	go utils.LogInfo(
 		add_user_to_role,
@@ -453,6 +455,7 @@ func removeUserFromRole(ctx *fiber.Ctx) error {
 		)
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
+	permissionservice.InvalidateUserPermissions(reqBody.UserId, workspaceId)
 
 	go utils.LogInfo(
 		remove_user_from_role,
@@ -555,6 +558,7 @@ func addBarePermissionToUser(ctx *fiber.Ctx) error {
 		)
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
+	permissionservice.InvalidateUserPermissions(reqBody.UserId, workspaceId)
 
 	go utils.LogInfo(
 		add_bare_permission_to_user,
@@ -654,6 +658,7 @@ func removeBarePermissionFromUser(ctx *fiber.Ctx) error {
 		)
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
+	permissionservice.InvalidateUserPermissions(reqBody.UserId, workspaceId)
 
 	go utils.LogInfo(
 		remove_bare_permission_from_user,

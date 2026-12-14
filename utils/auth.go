@@ -95,27 +95,24 @@ func ExpireTokenCookie(ctx *fiber.Ctx) {
 }
 
 func CheckAuthMiddlewareWithWorkspace(ctx *fiber.Ctx) error {
-	claims := getClaims(ctx)
+	workspaceId, err := uuid.Parse(ctx.Params("workspaceId"))
+	if err != nil || workspaceId == uuid.Nil {
+		return ctx.SendStatus(fiber.StatusUnauthorized)
+	}
+
+	// one query proves both the session and the workspace membership
+	claims := getClaims(ctx, workspaceId)
 	if claims == nil {
-		ExpireTokenCookie(ctx)
+		// distinguish "not a member" (keep the cookie) from a dead session
+		// (expire it) only on the failure path
+		if getClaims(ctx) == nil {
+			ExpireTokenCookie(ctx)
+		}
 		return ctx.SendStatus(fiber.StatusUnauthorized)
 	}
 
-	userId, workspaceId := parseAndGetAuthLocals(claims, ctx)
-	if userId == uuid.Nil || workspaceId == uuid.Nil {
-		return ctx.SendStatus(fiber.StatusUnauthorized)
-	}
-
-	// fail closed: the URL workspace must actually be one the user belongs to
-	pgConn, err := GetPostgresDB()
-	if err != nil {
-		return ctx.SendStatus(fiber.StatusUnauthorized)
-	}
-	member, err := repository.New(pgConn).IsUserWorkspaceMember(ctx.Context(), repository.IsUserWorkspaceMemberParams{
-		UserID:      userId,
-		WorkspaceID: workspaceId,
-	})
-	if err != nil || !member {
+	userId, _ := parseAndGetAuthLocals(claims, ctx)
+	if userId == uuid.Nil {
 		return ctx.SendStatus(fiber.StatusUnauthorized)
 	}
 
@@ -191,37 +188,43 @@ func setAuthLocals(
 	ctx.Locals("authorized", authorized)
 }
 
-// fetchUserTokenVersion is a var so unit tests can run without a database.
-var fetchUserTokenVersion = func(ctx context.Context, userID uuid.UUID) (int64, error) {
-	pgConn, err := GetPostgresDB()
-	if err != nil {
-		return 0, err
-	}
-	return repository.New(pgConn).GetUserTokenVersion(ctx, userID)
+// sessionSnapshot is the single row the auth middleware needs per request.
+type sessionSnapshot struct {
+	session      repository.UserSession
+	tokenVersion int64
 }
 
-// tokenVersionMatches rejects sessions minted before a password change: the
-// stored version is bumped in the same update that changes the password.
-// Tokens without the claim decode as 0, so they die on the first bump.
-func tokenVersionMatches(ctx *fiber.Ctx, claims *Claims) bool {
-	userId, err := uuid.Parse(claims.UserID)
-	if err != nil || userId == uuid.Nil {
-		return false
-	}
-	version, err := fetchUserTokenVersion(ctx.Context(), userId)
-	if err != nil {
-		return false
-	}
-	return version == claims.TokenVersion
-}
-
-// fetchUserSession is a var so unit tests can run without a database.
-var fetchUserSession = func(ctx context.Context, sessionID uuid.UUID) (repository.UserSession, error) {
+// fetchSession is a var so unit tests can run without a database. A nil
+// workspace skips the membership join.
+var fetchSession = func(ctx context.Context, sessionID uuid.UUID, workspaceID uuid.UUID) (sessionSnapshot, error) {
 	pgConn, err := GetPostgresDB()
 	if err != nil {
-		return repository.UserSession{}, err
+		return sessionSnapshot{}, err
 	}
-	return repository.New(pgConn).GetUserSession(ctx, sessionID)
+	queries := repository.New(pgConn)
+
+	if workspaceID == uuid.Nil {
+		row, err := queries.GetUserSessionWithTokenVersion(ctx, sessionID)
+		if err != nil {
+			return sessionSnapshot{}, err
+		}
+		return sessionSnapshot{
+			session:      repository.UserSession{ID: row.ID, UserID: row.UserID, LastSeenAt: row.LastSeenAt, Revoked: row.Revoked},
+			tokenVersion: row.TokenVersion,
+		}, nil
+	}
+
+	row, err := queries.GetUserSessionWithTokenVersionForWorkspace(ctx, repository.GetUserSessionWithTokenVersionForWorkspaceParams{
+		ID:          sessionID,
+		WorkspaceID: workspaceID,
+	})
+	if err != nil {
+		return sessionSnapshot{}, err
+	}
+	return sessionSnapshot{
+		session:      repository.UserSession{ID: row.ID, UserID: row.UserID, LastSeenAt: row.LastSeenAt, Revoked: row.Revoked},
+		tokenVersion: row.TokenVersion,
+	}, nil
 }
 
 // touchUserSession is a var so unit tests can run without a database.
@@ -239,34 +242,21 @@ func shouldTouchSession(lastSeenAt time.Time, now time.Time) bool {
 	return !lastSeenAt.IsZero() && now.Sub(lastSeenAt) > sessionTouchInterval
 }
 
-// sessionMatches rejects tokens whose session row was revoked or belongs to
-// another user; it is what makes "revoke this device" take effect immediately.
-func sessionMatches(ctx *fiber.Ctx, claims *Claims) bool {
-	sessionID, err := uuid.Parse(claims.SessionID)
-	if err != nil || sessionID == uuid.Nil {
-		return false
-	}
-	userID, err := uuid.Parse(claims.UserID)
-	if err != nil || userID == uuid.Nil {
-		return false
-	}
-	session, err := fetchUserSession(ctx.Context(), sessionID)
-	if err != nil || session.Revoked || session.UserID != userID {
-		return false
-	}
-	// keep the device list's "last seen" honest without a write per request
-	if session.LastSeenAt.Valid && shouldTouchSession(session.LastSeenAt.Time, time.Now()) {
-		go touchUserSession(context.Background(), sessionID)
-	}
-	ctx.Locals("sessionId", sessionID)
-	return true
-}
-
 func GetSessionIdFromCtx(ctx *fiber.Ctx) uuid.UUID {
 	return getId("sessionId", ctx)
 }
 
-func getClaims(ctx *fiber.Ctx) *Claims {
+// getClaims validates the token, its session row, the user's token version and
+// (when a workspace is given) membership in one database round trip. Rejecting
+// a bumped token version is what kills sessions minted before a password
+// change; rejecting a revoked session is what makes "revoke this device" take
+// effect immediately.
+func getClaims(ctx *fiber.Ctx, workspaceID ...uuid.UUID) *Claims {
+	workspaceId := uuid.Nil
+	if len(workspaceID) > 0 {
+		workspaceId = workspaceID[0]
+	}
+
 	token := ""
 	tokenFromCookie := ctx.Cookies("token", "")
 	tokenFromHeader := ctx.Get("Authorization", "")
@@ -283,13 +273,26 @@ func getClaims(ctx *fiber.Ctx) *Claims {
 	if err != nil {
 		return nil
 	}
-	if !tokenVersionMatches(ctx, claims) {
+	sessionID, err := uuid.Parse(claims.SessionID)
+	if err != nil || sessionID == uuid.Nil {
 		return nil
 	}
-	if !sessionMatches(ctx, claims) {
+	userID, err := uuid.Parse(claims.UserID)
+	if err != nil || userID == uuid.Nil {
 		return nil
 	}
-	ctx.Locals("tokenVersion", claims.TokenVersion)
+
+	snapshot, err := fetchSession(ctx.Context(), sessionID, workspaceId)
+	if err != nil || snapshot.session.Revoked || snapshot.session.UserID != userID || snapshot.tokenVersion != claims.TokenVersion {
+		return nil
+	}
+
+	// keep the device list's "last seen" honest without a write per request
+	if snapshot.session.LastSeenAt.Valid && shouldTouchSession(snapshot.session.LastSeenAt.Time, time.Now()) {
+		go touchUserSession(context.Background(), sessionID)
+	}
+	ctx.Locals("sessionId", sessionID)
+	ctx.Locals("tokenVersion", snapshot.tokenVersion)
 	return claims
 }
 
