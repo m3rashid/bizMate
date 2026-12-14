@@ -77,3 +77,9 @@ returning *;
 update agent_actions set input = $2, diff = $3
 where id = $1 and status = 'pending_approval'
 returning *;
+
+-- name: ListUndoableActionsForRun :many
+select * from agent_actions
+where run_id = $1 and status = 'done' and undo_payload is not null
+  and (undo_expires_at is null or undo_expires_at > now())
+order by created_at;

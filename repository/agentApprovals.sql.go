@@ -451,6 +451,49 @@ func (q *Queries) ListPendingApprovalsForWorkspace(ctx context.Context, arg List
 	return items, nil
 }
 
+const listUndoableActionsForRun = `-- name: ListUndoableActionsForRun :many
+select id, run_id, object_type, object_id, operation, input, diff, risk, status, approval_id, undo_payload, undo_expires_at, executed_at, created_at, tool_name from agent_actions
+where run_id = $1 and status = 'done' and undo_payload is not null
+  and (undo_expires_at is null or undo_expires_at > now())
+order by created_at
+`
+
+func (q *Queries) ListUndoableActionsForRun(ctx context.Context, runID uuid.UUID) ([]AgentAction, error) {
+	rows, err := q.db.Query(ctx, listUndoableActionsForRun, runID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []AgentAction
+	for rows.Next() {
+		var i AgentAction
+		if err := rows.Scan(
+			&i.ID,
+			&i.RunID,
+			&i.ObjectType,
+			&i.ObjectID,
+			&i.Operation,
+			&i.Input,
+			&i.Diff,
+			&i.Risk,
+			&i.Status,
+			&i.ApprovalID,
+			&i.UndoPayload,
+			&i.UndoExpiresAt,
+			&i.ExecutedAt,
+			&i.CreatedAt,
+			&i.ToolName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const setAgentActionStatus = `-- name: SetAgentActionStatus :one
 update agent_actions set status = $2, executed_at = $3
 where id = $1 and status = $4
