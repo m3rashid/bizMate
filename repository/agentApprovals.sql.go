@@ -175,6 +175,42 @@ func (q *Queries) DecideApprovalRequest(ctx context.Context, arg DecideApprovalR
 	return i, err
 }
 
+const expireStaleApprovals = `-- name: ExpireStaleApprovals :many
+update approval_requests
+set status = 'expired', decided_at = now()
+where status = 'pending' and created_at < $1
+returning id, action_id, owner_id, approver_id, status, decision_note, decided_at, created_at
+`
+
+func (q *Queries) ExpireStaleApprovals(ctx context.Context, createdAt pgtype.Timestamptz) ([]ApprovalRequest, error) {
+	rows, err := q.db.Query(ctx, expireStaleApprovals, createdAt)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ApprovalRequest
+	for rows.Next() {
+		var i ApprovalRequest
+		if err := rows.Scan(
+			&i.ID,
+			&i.ActionID,
+			&i.OwnerID,
+			&i.ApproverID,
+			&i.Status,
+			&i.DecisionNote,
+			&i.DecidedAt,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getAgentAction = `-- name: GetAgentAction :one
 select id, run_id, object_type, object_id, operation, input, diff, risk, status, approval_id, undo_payload, undo_expires_at, executed_at, created_at, tool_name from agent_actions where id = $1
 `

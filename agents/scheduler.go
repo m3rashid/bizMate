@@ -58,6 +58,35 @@ func ParseSchedule(spec string, now time.Time) (time.Time, error) {
 	return time.Time{}, ErrInvalidSchedule
 }
 
+const approvalTTL = 7 * 24 * time.Hour
+
+// expireStaleApprovals fails actions and runs whose approval was never decided.
+func expireStaleApprovals(ctx context.Context, queries *repository.Queries) {
+	expired, err := queries.ExpireStaleApprovals(ctx, pgtype.Timestamptz{Time: time.Now().Add(-approvalTTL), Valid: true})
+	if err != nil {
+		return
+	}
+	code := "approval_expired"
+	for _, approval := range expired {
+		_, _ = queries.SetAgentActionStatus(ctx, repository.SetAgentActionStatusParams{
+			ID:         approval.ActionID,
+			Status:     "failed",
+			ExecutedAt: pgtype.Timestamptz{Time: time.Now(), Valid: true},
+			Status_2:   "pending_approval",
+		})
+		action, err := queries.GetAgentAction(ctx, approval.ActionID)
+		if err != nil {
+			continue
+		}
+		_, _ = queries.UpdateAgentRunStatus(ctx, repository.UpdateAgentRunStatusParams{
+			ID:        action.RunID,
+			Status:    "failed",
+			ErrorCode: &code,
+			Status_2:  "waiting_approval",
+		})
+	}
+}
+
 // StartScheduler checks due schedules every 30 seconds until ctx is canceled.
 func StartScheduler(ctx context.Context, q queue.Queue) {
 	go func() {
@@ -80,6 +109,7 @@ func runDueSchedules(ctx context.Context, q queue.Queue) {
 		return
 	}
 	queries := repository.New(pgConn)
+	expireStaleApprovals(ctx, queries)
 	now := time.Now().UTC()
 
 	due, err := queries.ListDueAgentSchedules(ctx, repository.ListDueAgentSchedulesParams{

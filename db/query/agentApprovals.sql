@@ -66,3 +66,9 @@ order by ar.created_at desc;
 update approval_requests set status = 'canceled', decided_at = now()
 where status = 'pending'
   and action_id in (select id from agent_actions where run_id = $1);
+
+-- name: ExpireStaleApprovals :many
+update approval_requests
+set status = 'expired', decided_at = now()
+where status = 'pending' and created_at < $1
+returning *;
