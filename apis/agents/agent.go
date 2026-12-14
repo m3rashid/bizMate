@@ -114,8 +114,9 @@ func createAgent(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
-	go utils.LogInfo("agent_created", utils.GetUserEmailFromCtx(ctx), workspaceId, repository.AgentObjectType, repository.LogData{
+	go utils.LogInfo(repository.AgentEventCreated, utils.GetUserEmailFromCtx(ctx), workspaceId, repository.AgentObjectType, repository.LogData{
 		"agent_id": created.ID.String(),
+		"owner_id": created.OwnerID.String(),
 	})
 
 	scopes, err := queries.ListAgentScopes(ctx.Context(), created.ID)
@@ -225,8 +226,9 @@ func updateAgentStatus(ctx *fiber.Ctx) error {
 		}
 	}
 
-	go utils.LogInfo("agent_"+req.Status, utils.GetUserEmailFromCtx(ctx), agent.WorkspaceID, repository.AgentObjectType, repository.LogData{
+	go utils.LogInfo(agentStatusEventCode(req.Status), utils.GetUserEmailFromCtx(ctx), agent.WorkspaceID, repository.AgentObjectType, repository.LogData{
 		"agent_id": agent.ID.String(),
+		"owner_id": agent.OwnerID.String(),
 	})
 
 	return ctx.Status(fiber.StatusOK).JSON(
@@ -293,8 +295,9 @@ func updateAgentScopes(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
-	go utils.LogInfo("agent_scopes_updated", utils.GetUserEmailFromCtx(ctx), agent.WorkspaceID, repository.AgentObjectType, repository.LogData{
+	go utils.LogInfo(repository.AgentEventScopesUpdated, utils.GetUserEmailFromCtx(ctx), agent.WorkspaceID, repository.AgentObjectType, repository.LogData{
 		"agent_id": agent.ID.String(),
+		"owner_id": agent.OwnerID.String(),
 	})
 
 	scopes, err := queries.ListAgentScopes(ctx.Context(), agent.ID)

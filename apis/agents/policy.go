@@ -183,7 +183,7 @@ func updateWorkspacePolicy(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
-	go utils.LogInfo("agent_policy_updated", utils.GetUserEmailFromCtx(ctx), workspaceId, repository.AgentObjectType, repository.LogData{
+	go utils.LogInfo(repository.AgentEventPolicyUpdated, utils.GetUserEmailFromCtx(ctx), workspaceId, repository.AgentObjectType, repository.LogData{
 		"enabled": req.Enabled,
 	})
 

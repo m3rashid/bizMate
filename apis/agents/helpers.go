@@ -94,6 +94,17 @@ func requestedPermissions(scopes []agentScopeInput, userId uuid.UUID) (repositor
 	return out, nil
 }
 
+func agentStatusEventCode(status string) string {
+	switch status {
+	case "paused":
+		return repository.AgentEventPaused
+	case "archived":
+		return repository.AgentEventArchived
+	default:
+		return repository.AgentEventResumed
+	}
+}
+
 func validStatusTransition(from, to string) bool {
 	if !validAgentStatuses[to] {
 		return false

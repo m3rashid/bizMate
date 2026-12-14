@@ -54,6 +54,20 @@ const actionLabels: Record<string, string> = {
 	add_passkey: 'Added a passkey',
 	remove_passkey: 'Removed a passkey',
 	passkey_login: 'Signed in with a passkey',
+	agent_created: 'Created an agent',
+	agent_paused: 'Paused an agent',
+	agent_resumed: 'Resumed an agent',
+	agent_archived: 'Archived an agent',
+	agent_scopes_updated: 'Updated agent scopes',
+	agent_policy_updated: 'Updated the agent policy',
+	agent_connection_created: 'Connected an external agent',
+	agent_connection_revoked: 'Revoked an external agent',
+	agent_action_proposed: 'Agent proposed an action',
+	agent_action_approved: 'Approved an agent action',
+	agent_action_rejected: 'Rejected an agent action',
+	agent_action_executed: 'Agent executed an action',
+	agent_action_undone: 'Undid an agent action',
+	agent_budget_threshold: 'Agent budget threshold reached',
 };
 
 export const knownActivityCodes = Object.keys(actionLabels);

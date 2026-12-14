@@ -68,6 +68,19 @@ func TestValidStatusTransition(t *testing.T) {
 	}
 }
 
+func TestAgentStatusEventCode(t *testing.T) {
+	cases := map[string]string{
+		"paused":   repository.AgentEventPaused,
+		"archived": repository.AgentEventArchived,
+		"active":   repository.AgentEventResumed,
+	}
+	for status, want := range cases {
+		if got := agentStatusEventCode(status); got != want {
+			t.Fatalf("agentStatusEventCode(%q) = %q, want %q", status, got, want)
+		}
+	}
+}
+
 func TestKnownObjectTypesIncludesCoreTypes(t *testing.T) {
 	for _, objectType := range []repository.ObjectType{
 		repository.FormObjectType,

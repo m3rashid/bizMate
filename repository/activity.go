@@ -46,8 +46,10 @@ type ActivityFilters struct {
 	// Code matches one event code, Codes matches any of several
 	Code  string
 	Codes []string
-	From  *time.Time
-	To    *time.Time
+	// AgentID matches entries whose data.agent_id equals it
+	AgentID string
+	From    *time.Time
+	To      *time.Time
 }
 
 func activityFilters(filters ActivityFilters) bson.D {
@@ -67,6 +69,9 @@ func activityFilters(filters ActivityFilters) bson.D {
 		filter = append(filter, bson.E{Key: "code", Value: filters.Code})
 	} else if len(filters.Codes) > 0 {
 		filter = append(filter, bson.E{Key: "code", Value: bson.D{{Key: "$in", Value: filters.Codes}}})
+	}
+	if filters.AgentID != "" {
+		filter = append(filter, bson.E{Key: "data.agent_id", Value: filters.AgentID})
 	}
 	if filters.From != nil || filters.To != nil {
 		timeRange := bson.D{}
