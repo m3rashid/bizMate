@@ -111,9 +111,10 @@ export function useGetWorkflowAnalytics(
   });
 }
 
-export function useGetWorkflowTemplates(workspaceId: string) {
+export function useGetWorkflowTemplates(workspaceId: string, enabled = true) {
   return useQuery({
     queryKey: [queryKeys.workflowTemplates, workspaceId],
+    enabled,
     queryFn: () =>
       apiClient<ApiResponse<WorkflowTemplate[]>>(
         `/${workspaceId}/workflows/templates/all`,

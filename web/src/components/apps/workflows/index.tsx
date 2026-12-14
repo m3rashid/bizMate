@@ -1,6 +1,5 @@
 "use client";
 
-import { WorkflowBuilder } from "./builder";
 import { runStatusLabel, triggerOptions, triggerSummary } from "./meta";
 import { WorkflowRunHistory } from "./runHistory";
 import { WorkflowAnalyticsDrawer } from "./workflowAnalytics";
@@ -33,7 +32,6 @@ import {
   Form,
   PaginationResponse,
   Workflow,
-  WorkflowTemplate,
 } from "@/utils/types";
 import BoltIcon from "@heroicons/react/24/outline/BoltIcon";
 import ChartBarIcon from "@heroicons/react/24/outline/ChartBarIcon";
@@ -44,17 +42,14 @@ import PlusIcon from "@heroicons/react/24/outline/PlusIcon";
 import Squares2X2Icon from "@heroicons/react/24/outline/Squares2X2Icon";
 import TrashIcon from "@heroicons/react/24/outline/TrashIcon";
 import { useQuery } from "@tanstack/react-query";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 export function ListWorkflows(props: { workspaceId: string }) {
   const { t } = useTranslation();
+  const router = useRouter();
   const { hasPermission } = usePermission();
-  const [builderOpen, setBuilderOpen] = useState(false);
-  const [editing, setEditing] = useState<Workflow | null>(null);
-  const [templateDraft, setTemplateDraft] = useState<WorkflowTemplate | null>(
-    null,
-  );
   const [templatesOpen, setTemplatesOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [analyticsOpen, setAnalyticsOpen] = useState(false);
@@ -132,28 +127,14 @@ export function ListWorkflows(props: { workspaceId: string }) {
 
   return (
     <>
-      <WorkflowBuilder
-        open={builderOpen}
-        setOpen={(open) => {
-          setBuilderOpen(open);
-          if (!open) {
-            setEditing(null);
-            setTemplateDraft(null);
-          }
-        }}
-        workspaceId={props.workspaceId}
-        workflow={editing}
-        template={templateDraft}
-      />
       <WorkflowTemplateGallery
         open={templatesOpen}
         setOpen={setTemplatesOpen}
         workspaceId={props.workspaceId}
         onUse={(template) => {
-          setTemplatesOpen(false);
-          setEditing(null);
-          setTemplateDraft(template);
-          setBuilderOpen(true);
+          router.push(
+            `/app/${props.workspaceId}/workflows/new?template=${template.id}`,
+          );
         }}
       />
       <WorkflowRunHistory
@@ -231,8 +212,7 @@ export function ListWorkflows(props: { workspaceId: string }) {
                 {canCreate ? (
                   <Button
                     onClick={() => {
-                      setEditing(null);
-                      setBuilderOpen(true);
+                      router.push(`/app/${props.workspaceId}/workflows/new`);
                     }}
                     LeftIcon={<PlusIcon className="h-5 w-5" />}
                   >
@@ -287,8 +267,7 @@ export function ListWorkflows(props: { workspaceId: string }) {
               <Button
                 size="small"
                 onClick={() => {
-                  setEditing(null);
-                  setBuilderOpen(true);
+                  router.push(`/app/${props.workspaceId}/workflows/new`);
                 }}
                 LeftIcon={<PlusIcon className="h-4 w-4" />}
               >
@@ -304,8 +283,9 @@ export function ListWorkflows(props: { workspaceId: string }) {
             canUpdate={canUpdate}
             canDelete={canDelete}
             onEdit={() => {
-              setEditing(workflow);
-              setBuilderOpen(true);
+              router.push(
+                `/app/${props.workspaceId}/workflows/${workflow.id}`,
+              );
             }}
             onRun={() => runWorkflow(workflow.id)}
             running={running && runningWorkflowId === workflow.id}

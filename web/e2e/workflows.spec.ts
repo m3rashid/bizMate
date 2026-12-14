@@ -9,6 +9,16 @@ async function openWorkflows(page: Page, workspaceId: string) {
 	await expect(page.getByRole('heading', { name: 'Workflows', exact: true })).toBeVisible();
 }
 
+// the builder is a page now; the `main` locator keeps the old dialog-scoped reads working
+async function openNewWorkflow(page: Page, workspaceId: string) {
+	await openWorkflows(page, workspaceId);
+	await page.getByRole('button', { name: 'New workflow' }).first().click();
+	await page.waitForURL('**/workflows/new');
+	const builder = page.locator('main');
+	await waitForSettled(builder.getByRole('heading', { name: 'New workflow' }));
+	return builder;
+}
+
 function workflowBody(name: string) {
 	return {
 		name,
@@ -97,10 +107,7 @@ test.describe('workflows', () => {
 		const api = await apiAs('owner');
 		let id: string | undefined;
 		try {
-			await openWorkflows(page, fixtures.workspace.id);
-			await page.getByRole('button', { name: 'New workflow' }).first().click();
-			const dialog = page.getByRole('dialog');
-			await waitForSettled(dialog.getByRole('heading', { name: 'New workflow' }));
+			const dialog = await openNewWorkflow(page, fixtures.workspace.id);
 
 			// a new workflow starts manual, and nothing can be saved while invalid
 			await expect(dialog.getByRole('button', { name: /Starts when/ })).toContainText('Manual run only');
@@ -169,21 +176,19 @@ test.describe('workflows', () => {
 		const templateName = await useTemplate.locator('../..').getByRole('heading').textContent();
 		await useTemplate.click();
 
-		const builder = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: 'New workflow' }) });
-		await expect(builder.getByRole('heading', { name: 'New workflow' })).toBeVisible();
+		await page.waitForURL('**/workflows/new?template=*');
+		const builder = page.locator('main');
+		await waitForSettled(builder.getByRole('heading', { name: 'New workflow' }));
 		await expect(builder.getByLabel(/^Name/)).toHaveValue(templateName ?? '');
 
-		// nothing was created yet, and a clean builder closes without a prompt
+		// nothing was created yet, and a clean builder leaves without a prompt
 		await builder.getByRole('button', { name: 'Cancel' }).click();
-		await expect(page.getByRole('dialog')).toHaveCount(0);
+		await page.waitForURL('**/workflows');
 	});
 
 	test('@core closing a dirty builder asks before discarding', async ({ pageAs, fixtures }) => {
 		const page = await pageAs('owner');
-		await openWorkflows(page, fixtures.workspace.id);
-		await page.getByRole('button', { name: 'New workflow' }).first().click();
-		const dialog = page.getByRole('dialog');
-		await waitForSettled(dialog.getByRole('heading', { name: 'New workflow' }));
+		const dialog = await openNewWorkflow(page, fixtures.workspace.id);
 
 		await dialog.getByLabel(/^Name/).fill('Draft that should survive');
 		await dialog.getByRole('button', { name: 'Cancel' }).click();
@@ -196,15 +201,36 @@ test.describe('workflows', () => {
 
 		await dialog.getByRole('button', { name: 'Cancel' }).click();
 		await page.getByRole('dialog').filter({ hasText: 'Discard this workflow?' }).getByRole('button', { name: 'Discard', exact: true }).click();
-		await expect(page.getByRole('dialog')).toHaveCount(0);
+		await page.waitForURL('**/workflows');
+	});
+
+	test('@core the edit page opens an existing workflow', async ({ pageAs, fixtures, apiAs }, testInfo) => {
+		const suffix = uniqueSuffix(testInfo);
+		const name = `E2E edit ${suffix}`;
+		const api = await apiAs('owner');
+		let id: string | undefined;
+		try {
+			id = await createWorkflow(api, fixtures.workspace.id, workflowBody(name));
+			const page = await pageAs('owner');
+			await openWorkflows(page, fixtures.workspace.id);
+			const card = page.getByText(name, { exact: true }).locator('../..');
+			await card.getByRole('button', { name: 'Edit workflow' }).click();
+
+			await page.waitForURL(`**/workflows/${id}`);
+			const builder = page.locator('main');
+			await expect(builder.getByRole('heading', { name: 'Edit workflow' })).toBeVisible();
+			await expect(builder.getByLabel(/^Name/)).toHaveValue(name);
+
+			await builder.getByRole('button', { name: 'Cancel' }).click();
+			await page.waitForURL('**/workflows');
+		} finally {
+			await deleteWorkflow(api, fixtures.workspace.id, id);
+		}
 	});
 
 	test('@core schedule trigger keeps its config across type switches and previews the next run', async ({ pageAs, fixtures }) => {
 		const page = await pageAs('owner');
-		await openWorkflows(page, fixtures.workspace.id);
-		await page.getByRole('button', { name: 'New workflow' }).first().click();
-		const dialog = page.getByRole('dialog');
-		await waitForSettled(dialog.getByRole('heading', { name: 'New workflow' }));
+		const dialog = await openNewWorkflow(page, fixtures.workspace.id);
 
 		const chooseTrigger = async (label: string) => {
 			await dialog.getByRole('button', { name: /Starts when/ }).click();
@@ -224,7 +250,7 @@ test.describe('workflows', () => {
 
 		await dialog.getByRole('button', { name: 'Cancel' }).click();
 		await page.getByRole('dialog').filter({ hasText: 'Discard this workflow?' }).getByRole('button', { name: 'Discard', exact: true }).click();
-		await expect(page.getByRole('dialog')).toHaveCount(0);
+		await page.waitForURL('**/workflows');
 	});
 
 	test('@core searches the workflow list', async ({ pageAs, fixtures, apiAs }, testInfo) => {
@@ -258,10 +284,7 @@ test.describe('workflows', () => {
 
 	test('@core explains an unmatched test run and blocks an empty condition', async ({ pageAs, fixtures }) => {
 		const page = await pageAs('owner');
-		await openWorkflows(page, fixtures.workspace.id);
-		await page.getByRole('button', { name: 'New workflow' }).first().click();
-		const dialog = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: 'New workflow' }) });
-		await waitForSettled(dialog.getByRole('heading', { name: 'New workflow' }));
+		const dialog = await openNewWorkflow(page, fixtures.workspace.id);
 		await dialog.getByLabel(/^Name/).fill('E2E condition test');
 
 		// an empty condition field is a builder error, not a server toast
@@ -293,10 +316,7 @@ test.describe('workflows', () => {
 
 	test('@core branch conditions suggest the trigger fields', async ({ pageAs, fixtures }) => {
 		const page = await pageAs('owner');
-		await openWorkflows(page, fixtures.workspace.id);
-		await page.getByRole('button', { name: 'New workflow' }).first().click();
-		const dialog = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: 'New workflow' }) });
-		await waitForSettled(dialog.getByRole('heading', { name: 'New workflow' }));
+		const dialog = await openNewWorkflow(page, fixtures.workspace.id);
 		await dialog.getByLabel(/^Name/).fill('E2E branch suggestions');
 		// the suggestions come from the trigger payload fields: use a form trigger
 		await dialog.locator('#trigger').click();

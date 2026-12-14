@@ -20,7 +20,9 @@ import { apiClient } from "@/api/config";
 import { queryKeys } from "@/api/queryKeys";
 import {
   useCreateWorkflowMutation,
+  useGetWorkflow,
   useGetWorkflowRuns,
+  useGetWorkflowTemplates,
   useGetWorkflowVersions,
   usePublishWorkflowMutation,
   useRollbackWorkflowVersionMutation,
@@ -31,26 +33,28 @@ import {
 } from "@/api/workflows/client";
 import { Button } from "@/components/lib/button";
 import { Input } from "@/components/lib/input";
+import { PageLoader } from "@/components/lib/loaders";
 import { Modal } from "@/components/lib/modal";
 import { ModalFooter } from "@/components/lib/modalFooter";
+import { PageNotFound } from "@/components/lib/notFound";
 import { SingleSelectInput } from "@/components/lib/singleSelectInput";
 import { TextAreaInput } from "@/components/lib/textAreaInput";
 import {
   ApiResponse,
   Form,
   PaginationResponse,
-  Workflow,
   WorkflowAction,
   WorkflowConditionSet,
   WorkflowGraph,
-  WorkflowTemplate,
   WorkflowTestResult,
   WorkflowTriggerType,
 } from "@/utils/types";
 import PlusIcon from "@heroicons/react/24/outline/PlusIcon";
+import ArrowLeftIcon from "@heroicons/react/24/outline/ArrowLeftIcon";
 import TrashIcon from "@heroicons/react/24/outline/TrashIcon";
 import { useFormatDateTime } from "@/hooks/dateLocale";
 import { useQuery } from "@tanstack/react-query";
+import { useRouter } from "next/navigation";
 import { FormEvent, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -184,21 +188,21 @@ function validateActionFields(
   }
 }
 
-export function WorkflowBuilder(props: {
-  open: boolean;
-  setOpen: (open: boolean) => void;
+export function WorkflowEditor(props: {
   workspaceId: string;
-  workflow?: Workflow | null;
-  template?: WorkflowTemplate | null;
-  onSaved?: (workflow: Workflow) => void;
+  workflowId?: string;
+  templateId?: string;
 }) {
   const { t } = useTranslation();
+  const router = useRouter();
   const formatDateTime = useFormatDateTime();
+  const listUrl = `/app/${props.workspaceId}/workflows`;
   const [payloadRunId, setPayloadRunId] = useState("");
   const [form, setForm] = useState<BuilderState>(emptyState);
   const [initialForm, setInitialForm] = useState(() =>
     JSON.stringify(emptyState),
   );
+  const [ready, setReady] = useState(false);
   // per-trigger config kept aside while another trigger type is active
   const [triggerConfigs, setTriggerConfigs] = useState<
     Record<string, Record<string, unknown>>
@@ -210,19 +214,34 @@ export function WorkflowBuilder(props: {
     [],
   );
   const [testResult, setTestResult] = useState<WorkflowTestResult | null>(null);
+  const {
+    data: workflowRes,
+    isPending: workflowPending,
+    isError: workflowError,
+  } = useGetWorkflow(props.workspaceId, props.workflowId);
+  const workflow = workflowRes?.data ?? null;
+  const { data: templatesRes, isPending: templatesPending } =
+    useGetWorkflowTemplates(
+      props.workspaceId,
+      !!props.templateId && !props.workflowId,
+    );
+  const template = props.templateId
+    ? (templatesRes?.data?.find((item) => item.id === props.templateId) ?? null)
+    : null;
   const { data: forms } = useQuery({
     queryKey: [queryKeys.forms, props.workspaceId, "picker"],
     queryFn: () =>
       apiClient<ApiResponse<PaginationResponse<Form>>>(
         `/${props.workspaceId}/forms/all?page=1&limit=100`,
       ),
-    enabled: props.open,
   });
 
   useEffect(() => {
-    if (!props.open) return;
-    const wf = props.workflow;
-    const template = props.template;
+    if (ready) return;
+    // wait for the record (or the template) the page was opened for
+    if (props.workflowId && !workflow) return;
+    if (!props.workflowId && props.templateId && templatesPending) return;
+    const wf = workflow;
     // an unpublished draft wins over the live definition
     const draft = wf?.draft?.trigger_type ? wf.draft : undefined;
     const next = wf
@@ -265,39 +284,38 @@ export function WorkflowBuilder(props: {
     setSample(
       sampleRows(wf?.trigger_type ?? template?.trigger_type ?? "form_response"),
     );
-  }, [props.open, props.workflow, props.template]);
+    setReady(true);
+  }, [ready, workflow, template, templatesPending, props.workflowId, props.templateId]);
 
   const isDirty = JSON.stringify(form) !== initialForm;
 
-  // Every close path (X, Escape, backdrop) goes through the Modal's setOpen,
-  // so guarding here covers them all; saving closes the parent directly.
-  function requestClose(open: boolean) {
-    if (open) {
-      props.setOpen(true);
-      return;
-    }
+  // the page has no close event, so only the explicit exits and the tab
+  // itself are guarded; browser back still drops the draft
+  function requestClose() {
     if (isDirty) {
       setDiscardOpen(true);
       return;
     }
-    props.setOpen(false);
+    router.push(listUrl);
   }
+
+  useEffect(() => {
+    function onBeforeUnload(e: BeforeUnloadEvent) {
+      if (isDirty) e.preventDefault();
+    }
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [isDirty]);
 
   const { mutate: createWorkflow, isPending: creating } =
     useCreateWorkflowMutation(props.workspaceId, {
-      onSuccess: (wf) => {
-        props.setOpen(false);
-        props.onSaved?.(wf);
-      },
+      onSuccess: () => router.push(listUrl),
     });
   const { mutate: updateWorkflow, isPending: updating } =
     useUpdateWorkflowMutation(props.workspaceId, {
-      onSuccess: (wf) => {
-        props.setOpen(false);
-        props.onSaved?.(wf);
-      },
+      onSuccess: () => router.push(listUrl),
     });
-  const workflowId = props.workflow?.id ?? "";
+  const workflowId = props.workflowId ?? "";
   const { mutateAsync: saveDraftAsync, isPending: savingDraft } =
     useSaveWorkflowDraftMutation(props.workspaceId, workflowId);
   const { mutateAsync: publishAsync, isPending: publishing } =
@@ -310,12 +328,12 @@ export function WorkflowBuilder(props: {
   const { data: versionsData } = useGetWorkflowVersions(
     props.workspaceId,
     workflowId,
-    props.open,
+    ready && !!workflowId,
   );
   const { data: recentRuns } = useGetWorkflowRuns(
     props.workspaceId,
     { workflowId: workflowId || undefined, page: 1, limit: 5 },
-    props.open && !!props.workflow,
+    ready && !!workflowId,
   );
 
   const { mutate: testWorkflow, isPending: testing } = useTestWorkflowMutation(
@@ -336,7 +354,7 @@ export function WorkflowBuilder(props: {
   }
 
   async function publishCurrent() {
-    if (!props.workflow) return;
+    if (!workflowId) return;
     try {
       await saveDraftAsync(currentDefinition());
       await publishAsync();
@@ -399,7 +417,7 @@ export function WorkflowBuilder(props: {
       actions: graphHasNodes(form.graph) ? [] : form.actions,
       graph: form.graph,
     };
-    if (props.workflow) updateWorkflow({ ...body, id: props.workflow.id });
+    if (workflowId) updateWorkflow({ ...body, id: workflowId });
     else createWorkflow(body);
   }
 
@@ -427,18 +445,31 @@ export function WorkflowBuilder(props: {
     })) as Array<{ value: string; label: string }>),
   ];
 
+  if (props.workflowId) {
+    if (workflowError) return <PageNotFound />;
+    if (workflowPending || !ready) return <PageLoader />;
+  } else if (!ready) {
+    return <PageLoader />;
+  }
+
   return (
     <>
-      <Modal
-        open={props.open}
-        setOpen={requestClose}
-        title={props.workflow ? t("Edit workflow") : t("New workflow")}
-        className="max-w-3xl"
-      >
-        <form
-          className="flex h-full max-h-[80vh] flex-col gap-5 overflow-y-auto p-4"
-          onSubmit={handleSubmit}
-        >
+      <div className="mx-auto flex w-full max-w-4xl flex-col gap-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="simple"
+            size="small"
+            onClick={() => requestClose()}
+            LeftIcon={<ArrowLeftIcon className="h-4 w-4" />}
+          >
+            {t("Back")}
+          </Button>
+          <h1 className="text-xl font-semibold leading-6 text-gray-900">
+            {workflowId ? t("Edit workflow") : t("New workflow")}
+          </h1>
+        </div>
+        <form className="flex flex-col gap-5" onSubmit={handleSubmit}>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Input
               name="name"
@@ -672,7 +703,7 @@ export function WorkflowBuilder(props: {
             </details>
           </section>
 
-          {props.workflow ? (
+          {workflowId ? (
             <section className="flex flex-col gap-2">
               <h3 className="text-base font-semibold">{t("Versions")}</h3>
               {(versionsData?.data ?? []).length === 0 ? (
@@ -735,7 +766,7 @@ export function WorkflowBuilder(props: {
               </Button>
             </div>
 
-            {props.workflow && (recentRuns?.data?.docs ?? []).length > 0 ? (
+            {workflowId && (recentRuns?.data?.docs ?? []).length > 0 ? (
               <div className="flex flex-wrap items-end gap-2">
                 <SingleSelectInput
                   name="payload-run"
@@ -882,7 +913,7 @@ export function WorkflowBuilder(props: {
             ) : null}
           </section>
 
-          <ModalFooter className="flex-col items-stretch gap-2 sm:flex-row sm:items-center">
+          <ModalFooter className="sticky bottom-0 z-10 flex-col items-stretch gap-2 border-t border-borderColor bg-white py-3 sm:flex-row sm:items-center">
             {submitAttempted && Object.keys(errors).length > 0 ? (
               <p className="mr-auto text-xs text-danger">
                 {t("Fix the highlighted fields before saving.")}
@@ -893,11 +924,11 @@ export function WorkflowBuilder(props: {
               variant="simple"
               size="small"
               className="sm:ml-auto"
-              onClick={() => requestClose(false)}
+              onClick={() => requestClose()}
             >
               {t("Cancel")}
             </Button>
-            {props.workflow ? (
+            {workflowId ? (
               <>
                 <Button
                   type="button"
@@ -924,11 +955,11 @@ export function WorkflowBuilder(props: {
               size="small"
               disabled={creating || updating || Object.keys(errors).length > 0}
             >
-              {props.workflow ? t("Update") : t("Create")}
+              {workflowId ? t("Update") : t("Create")}
             </Button>
           </ModalFooter>
         </form>
-      </Modal>
+      </div>
 
       <Modal
         open={discardOpen}
@@ -953,7 +984,7 @@ export function WorkflowBuilder(props: {
               size="small"
               onClick={() => {
                 setDiscardOpen(false);
-                props.setOpen(false);
+                router.push(listUrl);
               }}
             >
               {t("Discard")}
