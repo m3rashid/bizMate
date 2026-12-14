@@ -39,6 +39,7 @@ const (
 )
 
 type LoopConfig struct {
+	Model        string
 	MaxSteps     int
 	MaxToolCalls int
 	MaxTokens    int
@@ -106,6 +107,7 @@ func (l *Loop) Run(
 		result.Steps++
 
 		stream, err := l.Provider.Stream(ctx, agentruntime.Request{
+			Model:     l.Config.Model,
 			System:    system,
 			Messages:  history,
 			Tools:     specs,

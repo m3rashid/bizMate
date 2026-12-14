@@ -6,6 +6,15 @@ returning *;
 -- name: GetAgentRun :one
 select * from agent_runs where id = $1;
 
+-- name: GetAgentRunForWorkspace :one
+select * from agent_runs where id = $1 and workspace_id = $2;
+
+-- name: ListAgentRuns :many
+select * from agent_runs
+where agent_id = $1
+order by created_at desc
+limit $2 offset $3;
+
 -- name: ClaimAgentRun :one
 update agent_runs set status = 'running', updated_at = now()
 where id = $1 and status = 'queued'

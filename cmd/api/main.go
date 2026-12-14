@@ -1,6 +1,7 @@
 package main
 
 import (
+	agentdomain "bizMate/agents"
 	"bizMate/apis/activity"
 	"bizMate/apis/agents"
 	"bizMate/apis/auth"
@@ -85,6 +86,13 @@ func main() {
 	assets.StartCleanupWorker()
 	workflowCtx, stopWorkflow := context.WithCancel(context.Background())
 	defer stopWorkflow()
+
+	// SSE listeners across API instances wake up from Postgres NOTIFY
+	if pgConn, err := utils.GetPostgresDB(); err == nil {
+		agentdomain.ListenForRunNotifications(workflowCtx, pgConn)
+	} else {
+		log.Println("agent run notifications disabled:", err)
+	}
 	if utils.Env.WorkflowQueueEnabled {
 		if utils.Env.WorkflowJobsQueueUrl == "" {
 			log.Fatal("WORKFLOW_JOBS_QUEUE_URL must be set when WORKFLOW_QUEUE_ENABLED=true")
@@ -104,6 +112,18 @@ func main() {
 		}
 	} else {
 		workflow.StartWorker()
+	}
+
+	// without a queue the API executes agent runs inline (single-process dev)
+	if utils.Env.AgentQueueEnabled {
+		if utils.Env.AgentJobsQueueUrl == "" {
+			log.Fatal("AGENT_JOBS_QUEUE_URL must be set when AGENT_QUEUE_ENABLED=true")
+		}
+		sqsClient, err := utils.GetSqsClient()
+		if err != nil {
+			log.Fatal(err)
+		}
+		agentdomain.SetQueue(queue.NewSQSQueue(sqsClient, utils.Env.AgentJobsQueueUrl))
 	}
 
 	app.Get("/api", func(ctx *fiber.Ctx) error {

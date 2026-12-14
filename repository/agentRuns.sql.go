@@ -191,6 +191,35 @@ func (q *Queries) GetAgentRun(ctx context.Context, id uuid.UUID) (AgentRun, erro
 	return i, err
 }
 
+const getAgentRunForWorkspace = `-- name: GetAgentRunForWorkspace :one
+select id, agent_id, workspace_id, owner_id, trigger, prompt, status, credits_reserved, credits_settled, error_code, created_at, updated_at from agent_runs where id = $1 and workspace_id = $2
+`
+
+type GetAgentRunForWorkspaceParams struct {
+	ID          uuid.UUID `json:"id"`
+	WorkspaceID uuid.UUID `json:"workspace_id"`
+}
+
+func (q *Queries) GetAgentRunForWorkspace(ctx context.Context, arg GetAgentRunForWorkspaceParams) (AgentRun, error) {
+	row := q.db.QueryRow(ctx, getAgentRunForWorkspace, arg.ID, arg.WorkspaceID)
+	var i AgentRun
+	err := row.Scan(
+		&i.ID,
+		&i.AgentID,
+		&i.WorkspaceID,
+		&i.OwnerID,
+		&i.Trigger,
+		&i.Prompt,
+		&i.Status,
+		&i.CreditsReserved,
+		&i.CreditsSettled,
+		&i.ErrorCode,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const listAgentRunEventsAfter = `-- name: ListAgentRunEventsAfter :many
 select id, run_id, seq, type, payload, created_at from agent_run_events
 where run_id = $1 and seq > $2
@@ -218,6 +247,52 @@ func (q *Queries) ListAgentRunEventsAfter(ctx context.Context, arg ListAgentRunE
 			&i.Type,
 			&i.Payload,
 			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listAgentRuns = `-- name: ListAgentRuns :many
+select id, agent_id, workspace_id, owner_id, trigger, prompt, status, credits_reserved, credits_settled, error_code, created_at, updated_at from agent_runs
+where agent_id = $1
+order by created_at desc
+limit $2 offset $3
+`
+
+type ListAgentRunsParams struct {
+	AgentID uuid.UUID `json:"agent_id"`
+	Limit   int32     `json:"limit"`
+	Offset  int32     `json:"offset"`
+}
+
+func (q *Queries) ListAgentRuns(ctx context.Context, arg ListAgentRunsParams) ([]AgentRun, error) {
+	rows, err := q.db.Query(ctx, listAgentRuns, arg.AgentID, arg.Limit, arg.Offset)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []AgentRun
+	for rows.Next() {
+		var i AgentRun
+		if err := rows.Scan(
+			&i.ID,
+			&i.AgentID,
+			&i.WorkspaceID,
+			&i.OwnerID,
+			&i.Trigger,
+			&i.Prompt,
+			&i.Status,
+			&i.CreditsReserved,
+			&i.CreditsSettled,
+			&i.ErrorCode,
+			&i.CreatedAt,
+			&i.UpdatedAt,
 		); err != nil {
 			return nil, err
 		}

@@ -1,0 +1,130 @@
+package agents
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"log"
+	"sync"
+	"time"
+
+	"bizMate/queue"
+	"bizMate/repository"
+	"bizMate/utils"
+
+	"github.com/google/uuid"
+)
+
+type JobKind string
+
+const (
+	JobKindRun            JobKind = "run"
+	JobKindApprovalResume JobKind = "approval_resume"
+	JobKindUndo           JobKind = "undo"
+)
+
+type Job struct {
+	Kind     JobKind   `json:"kind"`
+	RunID    uuid.UUID `json:"run_id"`
+	ActionID uuid.UUID `json:"action_id,omitempty"`
+}
+
+// agentQueue is set once at startup. When it is nil the API executes runs
+// inline, which keeps single-process dev working.
+var agentQueue queue.Queue
+
+func SetQueue(q queue.Queue) {
+	agentQueue = q
+}
+
+// StartRun enqueues a run, or executes it inline when no queue is configured.
+func StartRun(ctx context.Context, queries *repository.Queries, runID uuid.UUID) {
+	if agentQueue == nil {
+		go ExecuteRun(context.Background(), queries, runID)
+		return
+	}
+
+	body, err := json.Marshal(Job{Kind: JobKindRun, RunID: runID})
+	if err != nil {
+		return
+	}
+	if err := agentQueue.Send(ctx, body); err != nil {
+		// the run stays queued; a reconciler can re-send it later
+		log.Println("agent: enqueue run failed:", err)
+	}
+}
+
+type WorkerOptions struct {
+	Concurrency int
+}
+
+// RunWorker consumes agent jobs until the context is canceled.
+func RunWorker(ctx context.Context, q queue.Queue, opts WorkerOptions) {
+	concurrency := opts.Concurrency
+	if concurrency < 1 {
+		concurrency = 1
+	}
+
+	sem := make(chan struct{}, concurrency)
+	var wg sync.WaitGroup
+
+	for ctx.Err() == nil {
+		messages, err := q.Receive(ctx, concurrency)
+		if err != nil {
+			if ctx.Err() != nil {
+				break
+			}
+			continue
+		}
+		for _, message := range messages {
+			sem <- struct{}{}
+			wg.Add(1)
+			go func(m queue.QueueMessage) {
+				defer wg.Done()
+				defer func() { <-sem }()
+				handleQueueMessage(ctx, q, m)
+			}(message)
+		}
+	}
+
+	wg.Wait()
+}
+
+func handleQueueMessage(ctx context.Context, q queue.Queue, message queue.QueueMessage) {
+	var job Job
+	if err := json.Unmarshal(message.Body, &job); err != nil {
+		_ = q.Delete(ctx, message.ReceiptHandle)
+		return
+	}
+
+	// keep the message invisible while the run works
+	_ = q.Extend(ctx, message.ReceiptHandle, 2*time.Minute)
+
+	if err := processJob(ctx, job); err != nil {
+		log.Println("agent: job failed:", err)
+	}
+
+	// on shutdown, leave the message for a retry after restart
+	if ctx.Err() != nil {
+		return
+	}
+	_ = q.Delete(ctx, message.ReceiptHandle)
+}
+
+func processJob(ctx context.Context, job Job) error {
+	pgConn, err := utils.GetPostgresDB()
+	if err != nil {
+		return err
+	}
+	queries := repository.New(pgConn)
+
+	switch job.Kind {
+	case JobKindRun:
+		ExecuteRun(ctx, queries, job.RunID)
+	case JobKindApprovalResume, JobKindUndo:
+		// implemented with the approval state machine (M2)
+	default:
+		return errors.New("unknown agent job kind")
+	}
+	return nil
+}

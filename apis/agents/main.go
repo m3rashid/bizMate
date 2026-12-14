@@ -46,6 +46,34 @@ func Setup(initialRoute string, app *fiber.App) {
 		updateAgentScopes,
 	)
 
+	app.Post(
+		initialRoute+"/one/:agentId/runs",
+		utils.CheckAuthMiddlewareWithWorkspace,
+		permissions.CheckPermissionMiddleware(repository.AgentObjectType, repository.PermissionLevelRead),
+		createAgentRun,
+	)
+
+	app.Get(
+		initialRoute+"/one/:agentId/runs",
+		utils.CheckAuthMiddlewareWithWorkspace,
+		permissions.CheckPermissionMiddleware(repository.AgentObjectType, repository.PermissionLevelRead),
+		listAgentRuns,
+	)
+
+	app.Get(
+		initialRoute+"/runs/:runId",
+		utils.CheckAuthMiddlewareWithWorkspace,
+		permissions.CheckPermissionMiddleware(repository.AgentObjectType, repository.PermissionLevelRead),
+		getAgentRun,
+	)
+
+	app.Get(
+		initialRoute+"/runs/:runId/stream",
+		utils.CheckAuthMiddlewareWithWorkspace,
+		permissions.CheckPermissionMiddleware(repository.AgentObjectType, repository.PermissionLevelRead),
+		streamAgentRun,
+	)
+
 	app.Get(
 		initialRoute+"/settings/policy",
 		utils.CheckAuthMiddlewareWithWorkspace,
