@@ -230,7 +230,7 @@ export function useRequestEmailOtpMutation() {
 export function usePublicConfigQuery() {
 	return useQuery({
 		queryKey: [queryKeys.publicConfig],
-		queryFn: () => apiClient<ApiResponse<{ passkeysEnabled: boolean }>>('/auth/public-config'),
+		queryFn: () => apiClient<ApiResponse<{ passkeysEnabled: boolean; googleOauthEnabled: boolean }>>('/auth/public-config'),
 	});
 }
 

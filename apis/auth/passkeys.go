@@ -563,6 +563,12 @@ func finishPasskeyPrimaryLogin(ctx *fiber.Ctx) error {
 // publicConfig exposes non-sensitive deployment flags the web app renders.
 func publicConfig(ctx *fiber.Ctx) error {
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(fiber.Map{"passkeysEnabled": passkeysEnabled()}, i18n.ToLocalString(ctx, "Public config fetched successfully")),
+		utils.SendResponse(
+			fiber.Map{
+				"passkeysEnabled":    passkeysEnabled(),
+				"googleOauthEnabled": utils.Env.GoogleOauthClientId != "" && utils.Env.GoogleOauthClientSecret != "",
+			},
+			i18n.ToLocalString(ctx, "Public config fetched successfully"),
+		),
 	)
 }
