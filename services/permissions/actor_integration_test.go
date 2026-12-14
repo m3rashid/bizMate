@@ -2,6 +2,7 @@ package permissions
 
 import (
 	"context"
+	"math/big"
 	"testing"
 	"time"
 
@@ -27,10 +28,15 @@ func TestCanActorIntersectsAgentOwnerAndPolicy(t *testing.T) {
 		ApprovalFloor:        []byte("[]"),
 		PoolLimit:            1000,
 		PeriodStart:          pgtype.Date{Time: time.Now(), Valid: true},
+		BackgroundLimit:      pgtype.Numeric{Int: big.NewInt(0), Valid: true},
 	}
 	if _, err := env.Queries.UpsertWorkspaceAgentPolicy(ctx, policy); err != nil {
 		t.Fatalf("policy: %v", err)
 	}
+
+	// a non-admin member owns the agent: the fixture user is a workspace admin
+	// and would make every owner-bound check pass
+	plain := env.AddMember(t, "Plain member")
 
 	if err := env.Queries.AddBarePermissionToUser(ctx, repository.AddBarePermissionToUserParams{
 		ID: uuid.Must(uuid.NewV7()), UserID: env.User.ID, WorkspaceID: env.Workspace.ID,
@@ -40,7 +46,7 @@ func TestCanActorIntersectsAgentOwnerAndPolicy(t *testing.T) {
 	}
 
 	agent, err := env.Queries.CreateAgent(ctx, repository.CreateAgentParams{
-		ID: uuid.Must(uuid.NewV7()), WorkspaceID: env.Workspace.ID, OwnerID: env.User.ID,
+		ID: uuid.Must(uuid.NewV7()), WorkspaceID: env.Workspace.ID, OwnerID: plain.User.ID,
 		Kind: "builtin", Name: "CanActor agent", ApprovalPolicy: "ask",
 	})
 	if err != nil {
@@ -52,14 +58,16 @@ func TestCanActorIntersectsAgentOwnerAndPolicy(t *testing.T) {
 		t.Fatalf("agent scope: %v", err)
 	}
 	agentID := agent.ID
-	agentActor := Actor{UserID: env.User.ID, WorkspaceID: env.Workspace.ID, AgentID: &agentID}
+	agentActor := Actor{UserID: plain.User.ID, WorkspaceID: env.Workspace.ID, AgentID: &agentID}
 
-	// management endpoints use the user's own RBAC
+	// management endpoints use the user's own RBAC: the fixture user is a
+	// workspace admin, so everything is allowed
 	if reason, err := CanActor(ctx, Actor{UserID: env.User.ID, WorkspaceID: env.Workspace.ID}, repository.TaskObjectType, uuid.Nil, repository.PermissionLevelRead); err != nil || reason != ReasonAllowed {
 		t.Fatalf("management read = %s (%v), want allowed", reason, err)
 	}
-	if reason, _ := CanActor(ctx, Actor{UserID: env.User.ID, WorkspaceID: env.Workspace.ID}, repository.TaskObjectType, uuid.Nil, repository.PermissionLevelUpdate); reason != ReasonNotOwner {
-		t.Fatalf("management update = %s, want not_owner", reason)
+	// a plain member without a grant is denied
+	if reason, err := CanActor(ctx, Actor{UserID: plain.User.ID, WorkspaceID: env.Workspace.ID}, repository.TaskObjectType, uuid.Nil, repository.PermissionLevelUpdate); err != nil || reason != ReasonNotOwner {
+		t.Fatalf("management update without grants = %s (%v), want not_owner", reason, err)
 	}
 
 	// the agent is bounded by the owner's current permissions
@@ -67,7 +75,7 @@ func TestCanActorIntersectsAgentOwnerAndPolicy(t *testing.T) {
 		t.Fatalf("owner-bounded = %s (%v), want owner_lost_permission", reason, err)
 	}
 	if err := env.Queries.AddBarePermissionToUser(ctx, repository.AddBarePermissionToUserParams{
-		ID: uuid.Must(uuid.NewV7()), UserID: env.User.ID, WorkspaceID: env.Workspace.ID,
+		ID: uuid.Must(uuid.NewV7()), UserID: plain.User.ID, WorkspaceID: env.Workspace.ID,
 		ObjectType: repository.TaskObjectType, ObjectID: uuid.Nil, Level: repository.PermissionLevelUpdate,
 	}); err != nil {
 		t.Fatalf("owner update: %v", err)

@@ -3,6 +3,7 @@ package credits
 import (
 	"context"
 	"errors"
+	"math/big"
 	"os"
 	"sync"
 	"testing"
@@ -33,6 +34,7 @@ func TestReserveNeverOvershoots(t *testing.T) {
 		ApprovalFloor:        []byte("[]"),
 		PoolLimit:            1000,
 		PeriodStart:          pgtype.Date{Time: CurrentPeriod(), Valid: true},
+		BackgroundLimit:      pgtype.Numeric{Int: big.NewInt(1000), Valid: true},
 	}); err != nil {
 		t.Fatalf("policy: %v", err)
 	}
