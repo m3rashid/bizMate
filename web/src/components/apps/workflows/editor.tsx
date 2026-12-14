@@ -462,7 +462,7 @@ export function WorkflowEditor(props: {
 
   return (
     <>
-      <div className="mx-auto flex w-full max-w-4xl flex-col gap-4">
+      <div className="flex w-full flex-col gap-4">
         <div className="flex flex-wrap items-center gap-2">
           <Button
             type="button"

@@ -4,12 +4,14 @@ import { SingleActionEditor } from "./actionEditor";
 import { ConditionSetEditor } from "./conditionEditor";
 import { actionLabel, actionOptions } from "./meta";
 import { Button } from "@/components/lib/button";
+import { IconButton } from "@/components/lib/iconButton";
 import { Input } from "@/components/lib/input";
 import { SingleSelectInput } from "@/components/lib/singleSelectInput";
 import { cn } from "@/utils/helpers";
 import { WorkflowAction, WorkflowGraph, WorkflowNode } from "@/utils/types";
 import PlusIcon from "@heroicons/react/24/outline/PlusIcon";
 import TrashIcon from "@heroicons/react/24/outline/TrashIcon";
+import XMarkIcon from "@heroicons/react/24/outline/XMarkIcon";
 import {
   Background,
   Connection,
@@ -25,8 +27,10 @@ import {
   NodeTypes,
   Position,
   ReactFlow,
+  ReactFlowProvider,
+  useReactFlow,
 } from "@xyflow/react";
-import { useEffect, useState } from "react";
+import { ReactNode, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 const emptyGraph: WorkflowGraph = { nodes: [], edges: [] };
@@ -62,6 +66,21 @@ function WorkflowNodeView({ data, selected }: NodeProps<CanvasNode>) {
 }
 
 const nodeTypes: NodeTypes = { workflow: WorkflowNodeView };
+
+// Opening the details panel shrinks the canvas; re-fit so nodes stay in view.
+function FitOnResize(props: { detailsOpen: boolean; children: ReactNode }) {
+  const { fitView } = useReactFlow();
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    const frame = requestAnimationFrame(() => fitView({ padding: 0.2 }));
+    return () => cancelAnimationFrame(frame);
+  }, [props.detailsOpen, fitView]);
+  return props.children;
+}
 
 // Layered layout for nodes that have no saved position: each dependency level
 // is a column, nodes within a level stack vertically.
@@ -248,6 +267,7 @@ export function GraphEditor(props: {
     selected?.kind === "node" ? graph.nodes[selected.index] : undefined;
   const selectedEdge =
     selected?.kind === "edge" ? graph.edges[selected.index] : undefined;
+  const detailsOpen = selected !== null;
 
   return (
     <div className="flex flex-col gap-3">
@@ -266,194 +286,177 @@ export function GraphEditor(props: {
         </Button>
       </div>
 
-      <div className="grid grid-cols-1 gap-3 lg:grid-cols-[1fr_320px]">
-        <div className="border-cardBorder h-[460px] overflow-hidden rounded-md border">
-          <ReactFlow
-            nodes={nodes}
-            edges={edges}
-            nodeTypes={nodeTypes}
-            proOptions={{ hideAttribution: true }}
-            onNodesChange={onNodesChange}
-            onEdgesChange={onEdgesChange}
-            onConnect={onConnect}
-            onNodeClick={(_, node) =>
-              setSelected({ kind: "node", index: indexFromRfId(node.id) })
-            }
-            onEdgeClick={(_, edge) =>
-              setSelected({ kind: "edge", index: indexFromRfId(edge.id) })
-            }
-            onPaneClick={() => setSelected(null)}
-            fitView
-          >
-            <Background />
-            <Controls />
-            <MiniMap pannable zoomable />
-          </ReactFlow>
-        </div>
+      <div
+        className={cn(
+          "grid grid-cols-1 gap-3",
+          detailsOpen && "lg:grid-cols-[1fr_360px]",
+        )}
+      >
+        <ReactFlowProvider>
+          <div className="border-cardBorder h-[560px] overflow-hidden rounded-md border">
+            <FitOnResize detailsOpen={detailsOpen}>
+              <ReactFlow
+                nodes={nodes}
+                edges={edges}
+                nodeTypes={nodeTypes}
+                proOptions={{ hideAttribution: true }}
+                onNodesChange={onNodesChange}
+                onEdgesChange={onEdgesChange}
+                onConnect={onConnect}
+                onNodeClick={(_, node) =>
+                  setSelected({ kind: "node", index: indexFromRfId(node.id) })
+                }
+                onEdgeClick={(_, edge) =>
+                  setSelected({ kind: "edge", index: indexFromRfId(edge.id) })
+                }
+                onPaneClick={() => setSelected(null)}
+                fitView
+              >
+                <Background />
+                <Controls />
+                <MiniMap pannable zoomable />
+              </ReactFlow>
+            </FitOnResize>
+          </div>
+        </ReactFlowProvider>
 
-        <div className="flex flex-col gap-3">
-          {!selectedNode && !selectedEdge ? (
-            <p className="text-sm text-disabled">
-              {t("Select a node or an edge to edit it.")}
-            </p>
-          ) : null}
-
-          {selectedNode ? (
-            <div className="border-cardBorder flex flex-col gap-3 rounded-md border p-3">
-              <div className="flex items-center justify-between gap-2">
-                <h4 className="text-sm font-semibold">{t("Node")}</h4>
-                <Button
-                  type="button"
-                  variant="simple"
-                  size="small"
-                  aria-label={t("Remove node")}
-                  onClick={() => removeNodes([selected!.index])}
-                  LeftIcon={<TrashIcon className="h-4 w-4" />}
-                >
-                  {t("Remove")}
-                </Button>
-              </div>
-              <Input
-                label={t("ID")}
-                value={selectedNode.id}
-                onChange={(e) =>
-                  updateNode(selected!.index, {
-                    ...selectedNode,
-                    id: e.target.value.trim(),
-                  })
-                }
-              />
-              <SingleSelectInput
-                name="node-type"
-                label={t("Type")}
-                value={selectedNode.type}
-                options={actionOptions(t, false)}
-                onChange={(value) =>
-                  updateNode(selected!.index, {
-                    ...selectedNode,
-                    type: value as WorkflowNode["type"],
-                    config: {},
-                  })
-                }
-              />
-              <SingleSelectInput
-                name="node-join"
-                label={t("Join")}
-                value={selectedNode.join ?? "all"}
-                options={[
-                  { value: "all", label: t("All incoming") },
-                  { value: "any", label: t("Any incoming") },
-                ]}
-                onChange={(value) =>
-                  updateNode(selected!.index, {
-                    ...selectedNode,
-                    join: value as "all" | "any",
-                  })
-                }
-              />
-              <SingleActionEditor
-                action={{
-                  type: selectedNode.type,
-                  config: selectedNode.config ?? {},
-                }}
-                onChange={(action: WorkflowAction) =>
-                  updateNode(selected!.index, {
-                    ...selectedNode,
-                    type: action.type,
-                    config: action.config,
-                  })
-                }
-                workspaceId={props.workspaceId}
-                fieldSuggestions={props.fieldSuggestions}
-              />
-            </div>
-          ) : null}
-
-          {selectedEdge ? (
-            <div className="border-cardBorder flex flex-col gap-3 rounded-md border p-3">
-              <div className="flex items-center justify-between gap-2">
-                <h4 className="text-sm font-semibold">{t("Edge")}</h4>
-                <Button
-                  type="button"
-                  variant="simple"
-                  size="small"
-                  aria-label={t("Remove edge")}
-                  onClick={() => {
-                    props.onChange({
-                      ...graph,
-                      edges: graph.edges.filter(
-                        (_, index) => index !== selected!.index,
-                      ),
-                    });
-                    setSelected(null);
-                  }}
-                  LeftIcon={<TrashIcon className="h-4 w-4" />}
-                >
-                  {t("Remove")}
-                </Button>
-              </div>
-              <SingleSelectInput
-                name="edge-from"
-                label={t("From")}
-                value={selectedEdge.from}
-                options={graph.nodes.map((node) => ({
-                  value: node.id,
-                  label: node.id,
-                }))}
-                onChange={(value) =>
-                  props.onChange({
-                    ...graph,
-                    edges: graph.edges.map((edge, index) =>
-                      index === selected!.index
-                        ? { ...edge, from: value }
-                        : edge,
-                    ),
-                  })
-                }
-              />
-              <SingleSelectInput
-                name="edge-to"
-                label={t("To")}
-                value={selectedEdge.to}
-                options={graph.nodes.map((node) => ({
-                  value: node.id,
-                  label: node.id,
-                }))}
-                onChange={(value) =>
-                  props.onChange({
-                    ...graph,
-                    edges: graph.edges.map((edge, index) =>
-                      index === selected!.index ? { ...edge, to: value } : edge,
-                    ),
-                  })
-                }
-              />
-              <div>
-                <p className="mb-1 text-sm font-medium">
-                  {t("Run this edge only when")}
-                </p>
-                <ConditionSetEditor
-                  value={selectedEdge.when ?? { match: "all", groups: [] }}
-                  onChange={(value) =>
-                    props.onChange({
-                      ...graph,
-                      edges: graph.edges.map((edge, index) =>
-                        index === selected!.index
-                          ? {
-                              ...edge,
-                              when: value.groups.length > 0 ? value : undefined,
-                            }
-                          : edge,
-                      ),
+        {detailsOpen ? (
+          <div className="flex flex-col gap-3">
+            {selectedNode ? (
+              <div className="border-cardBorder flex flex-col gap-3 rounded-md border p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <h4 className="text-sm font-semibold">{t("Node")}</h4>
+                  <div className="flex items-center gap-1">
+                    <Button
+                      type="button"
+                      variant="simple"
+                      size="small"
+                      aria-label={t("Remove node")}
+                      onClick={() => removeNodes([selected!.index])}
+                      LeftIcon={<TrashIcon className="h-4 w-4" />}
+                    >
+                      {t("Remove")}
+                    </Button>
+                    <IconButton
+                      label={t("Close")}
+                      onClick={() => setSelected(null)}
+                      icon={<XMarkIcon className="h-5 w-5" />}
+                    />
+                  </div>
+                </div>
+                <Input
+                  label={t("ID")}
+                  value={selectedNode.id}
+                  onChange={(e) =>
+                    updateNode(selected!.index, {
+                      ...selectedNode,
+                      id: e.target.value.trim(),
                     })
                   }
+                />
+                <SingleSelectInput
+                  name="node-type"
+                  label={t("Type")}
+                  value={selectedNode.type}
+                  options={actionOptions(t, false)}
+                  onChange={(value) =>
+                    updateNode(selected!.index, {
+                      ...selectedNode,
+                      type: value as WorkflowNode["type"],
+                      config: {},
+                    })
+                  }
+                />
+                <SingleSelectInput
+                  name="node-join"
+                  label={t("Join")}
+                  value={selectedNode.join ?? "all"}
+                  options={[
+                    { value: "all", label: t("All incoming") },
+                    { value: "any", label: t("Any incoming") },
+                  ]}
+                  onChange={(value) =>
+                    updateNode(selected!.index, {
+                      ...selectedNode,
+                      join: value as "all" | "any",
+                    })
+                  }
+                />
+                <SingleActionEditor
+                  action={{
+                    type: selectedNode.type,
+                    config: selectedNode.config ?? {},
+                  }}
+                  onChange={(action: WorkflowAction) =>
+                    updateNode(selected!.index, {
+                      ...selectedNode,
+                      type: action.type,
+                      config: action.config,
+                    })
+                  }
+                  workspaceId={props.workspaceId}
                   fieldSuggestions={props.fieldSuggestions}
-                  pathPrefix="edge"
                 />
               </div>
-            </div>
-          ) : null}
-        </div>
+            ) : null}
+  
+            {selectedEdge ? (
+              <div className="border-cardBorder flex flex-col gap-3 rounded-md border p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <h4 className="text-sm font-semibold">{t("Edge")}</h4>
+                  <div className="flex items-center gap-1">
+                    <Button
+                      type="button"
+                      variant="simple"
+                      size="small"
+                      aria-label={t("Remove edge")}
+                      onClick={() => {
+                        props.onChange({
+                          ...graph,
+                          edges: graph.edges.filter(
+                            (_, index) => index !== selected!.index,
+                          ),
+                        });
+                        setSelected(null);
+                      }}
+                      LeftIcon={<TrashIcon className="h-4 w-4" />}
+                    >
+                      {t("Remove")}
+                    </Button>
+                    <IconButton
+                      label={t("Close")}
+                      onClick={() => setSelected(null)}
+                      icon={<XMarkIcon className="h-5 w-5" />}
+                    />
+                  </div>
+                </div>
+                <div>
+                  <p className="mb-1 text-sm font-medium">
+                    {t("Run this edge only when")}
+                  </p>
+                  <ConditionSetEditor
+                    value={selectedEdge.when ?? { match: "all", groups: [] }}
+                    onChange={(value) =>
+                      props.onChange({
+                        ...graph,
+                        edges: graph.edges.map((edge, index) =>
+                          index === selected!.index
+                            ? {
+                                ...edge,
+                                when: value.groups.length > 0 ? value : undefined,
+                              }
+                            : edge,
+                        ),
+                      })
+                    }
+                    fieldSuggestions={props.fieldSuggestions}
+                    pathPrefix="edge"
+                  />
+                </div>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
       </div>
     </div>
   );
