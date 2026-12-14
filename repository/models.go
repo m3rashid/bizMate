@@ -105,6 +105,16 @@ type AgentScope struct {
 	Level      int32     `json:"level"`
 }
 
+type AgentToolCall struct {
+	ID           uuid.UUID          `json:"id"`
+	ConnectionID uuid.UUID          `json:"connection_id"`
+	ToolName     string             `json:"tool_name"`
+	Outcome      string             `json:"outcome"`
+	DurationMs   int32              `json:"duration_ms"`
+	Throttled    bool               `json:"throttled"`
+	CreatedAt    pgtype.Timestamptz `json:"created_at"`
+}
+
 type AllowedClient struct {
 	WorkspaceID     uuid.UUID `json:"workspace_id"`
 	ClientID        uuid.UUID `json:"client_id"`
@@ -346,6 +356,7 @@ type OauthToken struct {
 	ExpiresAt    pgtype.Timestamptz `json:"expires_at"`
 	RevokedAt    pgtype.Timestamptz `json:"revoked_at"`
 	LastUsedAt   pgtype.Timestamptz `json:"last_used_at"`
+	Resource     string             `json:"resource"`
 }
 
 type Project struct {
@@ -647,6 +658,8 @@ type WorkspaceAgentPolicy struct {
 	PoolLimit            float64            `json:"pool_limit"`
 	PeriodStart          pgtype.Date        `json:"period_start"`
 	UpdatedAt            pgtype.Timestamptz `json:"updated_at"`
+	BackgroundEnabled    bool               `json:"background_enabled"`
+	BackgroundLimit      pgtype.Numeric     `json:"background_limit"`
 }
 
 type WorkspaceInvite struct {
