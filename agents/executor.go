@@ -112,9 +112,10 @@ func ExecuteRun(ctx context.Context, queries *repository.Queries, runID uuid.UUI
 	}
 	invoker := approvalInvoker{registry: registry, queries: queries, run: run, agent: agentRow, approvalFloor: approvalFloor}
 	loop := NewLoop(provider, invoker, registry, LoopConfig{
-		Model:        model,
-		MaxSteps:     utils.Env.AgentMaxSteps,
-		MaxToolCalls: utils.Env.AgentMaxToolCalls,
+		Model:            model,
+		MaxSteps:         utils.Env.AgentMaxSteps,
+		MaxToolCalls:     utils.Env.AgentMaxToolCalls,
+		MaxContextTokens: utils.Env.AgentMaxContextTokens,
 	})
 	if utils.Env.AgentMeteringEnabled {
 		loop.Meter = NewCreditMeter(run.WorkspaceID, run.OwnerID, run.ID, uuid.Nil, run.Trigger == "schedule")

@@ -80,6 +80,7 @@ type Environment struct {
 	AgentWorkerConcurrency  int
 	AgentMaxSteps           int
 	AgentMaxToolCalls       int
+	AgentMaxContextTokens   int
 	AgentRateLimitPerMinute int
 	AgentRateLimitBurst     int
 	RetentionEnabled        bool
@@ -218,6 +219,7 @@ func SetupEnv() {
 		AgentWorkerConcurrency:  getEnvInt("AGENT_WORKER_CONCURRENCY", 4),
 		AgentMaxSteps:           getEnvInt("AGENT_MAX_STEPS", 20),
 		AgentMaxToolCalls:       getEnvInt("AGENT_MAX_TOOL_CALLS", 30),
+		AgentMaxContextTokens:   getEnvInt("AGENT_MAX_CONTEXT_TOKENS", 120000),
 		AgentRateLimitPerMinute: getEnvInt("AGENT_RATE_LIMIT_PER_MINUTE", 60),
 		AgentRateLimitBurst:     getEnvInt("AGENT_RATE_LIMIT_BURST", 120),
 		RetentionEnabled:        getEnv("RETENTION_ENABLED", "false") == "true",

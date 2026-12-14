@@ -43,10 +43,11 @@ const (
 )
 
 type LoopConfig struct {
-	Model        string
-	MaxSteps     int
-	MaxToolCalls int
-	MaxTokens    int
+	Model            string
+	MaxSteps         int
+	MaxToolCalls     int
+	MaxTokens        int
+	MaxContextTokens int
 }
 
 const (
@@ -111,6 +112,25 @@ func estimateTokens(system string, messages []agentruntime.Message, maxTokens in
 	return total
 }
 
+// trimHistory drops the oldest turns until the estimate fits. The original
+// user prompt is always kept, and an assistant tool-call turn is dropped
+// together with its tool results so the message sequence stays valid.
+func trimHistory(system string, history []agentruntime.Message, maxTokens, maxOutput int) []agentruntime.Message {
+	if maxTokens <= 0 || len(history) <= 2 {
+		return history
+	}
+	for estimateTokens(system, history, maxOutput) > maxTokens && len(history) > 2 {
+		drop := 2
+		if history[1].Role == agentruntime.RoleAssistant && len(history[1].ToolCalls) > 0 {
+			for drop < len(history) && history[drop].Role == agentruntime.RoleTool {
+				drop++
+			}
+		}
+		history = append(history[:1], history[drop:]...)
+	}
+	return history
+}
+
 func (l *Loop) Run(
 	ctx context.Context,
 	env ToolEnv,
@@ -154,6 +174,8 @@ func (l *Loop) Run(
 			}
 			reservation = reserved
 		}
+
+		history = trimHistory(system, history, l.Config.MaxContextTokens, l.Config.MaxTokens)
 
 		stream, err := l.Provider.Stream(ctx, agentruntime.Request{
 			Model:     l.Config.Model,
