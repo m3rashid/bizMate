@@ -2,7 +2,7 @@ import { Input } from '@/components/lib/input';
 import { SingleSelectInput } from '@/components/lib/singleSelectInput';
 import { cn } from '@/utils/helpers';
 import { Option } from '@/utils/types';
-import { FC, useReducer } from 'react';
+import { FC, useEffect, useReducer } from 'react';
 
 export type PhoneNumberInputProps = {
 	name: string;
@@ -56,6 +56,14 @@ function getDefaultValue(props: PhoneNumberInputProps): State {
 
 export function PhoneNumberInput(props: PhoneNumberInputProps) {
 	const [{ phone, phoneExt, phoneNumber }, dispatch] = useReducer(phoneNumberReducer, getDefaultValue(props));
+
+	// start from the visitor's own country when we support it (after mount, so SSR and client agree)
+	useEffect(() => {
+		if (props.defaultValue) return;
+		const region = (navigator.language || '').split('-')[1]?.toUpperCase();
+		const ext = region ? ({ IN: '+91', US: '+1', CA: '+1' } as Record<string, string>)[region] : undefined;
+		if (ext) dispatch({ type: 'CHANGE_EXT', ext });
+	}, [props.defaultValue]);
 
 	return (
 		<div>
