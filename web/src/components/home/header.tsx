@@ -90,7 +90,7 @@ export async function Header(props: { workspaceId?: string; currentPage?: 'accou
 							</Link>
 						) : (
 							<Link href='/app'>
-								<TranslatedText text='Goto App' />
+								<TranslatedText text='Go to App' />
 							</Link>
 						)}
 					</div>
