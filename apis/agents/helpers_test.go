@@ -106,3 +106,16 @@ func TestKnownObjectTypesIncludesCoreTypes(t *testing.T) {
 		t.Fatal("unexpected object type")
 	}
 }
+
+func TestNumericFromFloat(t *testing.T) {
+	for _, value := range []float64{0, 12.5, 1000} {
+		numeric, err := numericFromFloat(value)
+		if err != nil || !numeric.Valid {
+			t.Fatalf("numericFromFloat(%v) = %+v, err = %v", value, numeric, err)
+		}
+		got, err := numeric.Float64Value()
+		if err != nil || got.Float64 != value {
+			t.Fatalf("round trip = %+v, err = %v, want %v", got, err, value)
+		}
+	}
+}

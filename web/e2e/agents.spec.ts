@@ -30,6 +30,8 @@ test.describe('agents', () => {
 
 		const panel = page.getByLabel('Agent');
 		await expect(panel).toBeVisible();
-		await expect(panel.getByText('No agent yet')).toBeVisible();
+		// another spec may already have created an agent for this user: both
+		// the explanatory state and the composer are valid panel content
+		await expect(panel.getByText('No agent yet').or(panel.getByPlaceholder('Ask a question or describe a task')).first()).toBeVisible();
 	});
 });

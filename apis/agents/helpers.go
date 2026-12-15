@@ -1,12 +1,23 @@
 package agents
 
 import (
+	"strconv"
 	"strings"
 
 	"bizMate/repository"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
+
+// numericFromFloat builds a pgtype.Numeric for a JSON number:
+// pgtype.Numeric.Scan only accepts a string, and a failed scan silently
+// yields an invalid (NULL) value.
+func numericFromFloat(value float64) (pgtype.Numeric, error) {
+	out := pgtype.Numeric{}
+	err := out.Scan(strconv.FormatFloat(value, 'f', -1, 64))
+	return out, err
+}
 
 var validApprovalPolicies = map[string]bool{
 	"read_only":        true,

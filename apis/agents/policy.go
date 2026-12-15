@@ -124,8 +124,10 @@ func updateWorkspacePolicy(ctx *fiber.Ctx) error {
 	}
 	queries := repository.New(pgConn)
 
-	backgroundLimit := pgtype.Numeric{}
-	_ = backgroundLimit.Scan(req.BackgroundLimit)
+	backgroundLimit, err := numericFromFloat(req.BackgroundLimit)
+	if err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid request body"))
+	}
 
 	row, err := queries.UpsertWorkspaceAgentPolicy(ctx.Context(), repository.UpsertWorkspaceAgentPolicyParams{
 		WorkspaceID:          workspaceId,

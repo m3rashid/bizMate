@@ -148,6 +148,10 @@ services:
       MAILER_EMAIL: no-reply@bizmate.test
       # OAuth e2e: a generic OIDC provider (mock-oauth2) replaces Google
       OAUTH_ISSUER_URL: http://mock-oauth2:8080/default
+      # the agent OAuth resource server: tokens are bound to this origin
+      MCP_BASE_URL: https://bizmate.test/mcp
+      OAUTH_SERVER_ISSUER_URL: https://bizmate.test
+      MCP_SESSION_SECRET: test-mcp-session-secret-0123456789
       GOOGLE_OAUTH_CLIENT_ID: bizmate-e2e
       GOOGLE_OAUTH_CLIENT_SECRET: e2e-secret
       GOOGLE_OAUTH_CALLBACK_URL: https://bizmate.test/api/auth/openid-connect/callback
