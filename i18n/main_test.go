@@ -97,7 +97,7 @@ func TestAcceptLanguageSelectsStaticResponseLocale(t *testing.T) {
 		{language: "ur", want: "ہیلو، دنیا!"},
 	} {
 		t.Run(test.language, func(t *testing.T) {
-			req, err := http.NewRequest(http.MethodGet, "/", nil)
+			req, err := http.NewRequest(http.MethodGet, "http://example.com/", nil)
 			if err != nil {
 				t.Fatal(err)
 			}

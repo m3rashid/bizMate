@@ -61,13 +61,18 @@ func TestRemoveCookieExpiresTheExactCookieSetTokenCookieCreated(t *testing.T) {
 				t.Fatalf("deletion cookie %q must use matching SameSite", delCookie)
 			}
 
-			expiresAt := strings.TrimSpace(strings.SplitN(strings.Split(delCookie, "expires=")[1], ";", 2)[0])
-			parsed, err := time.Parse(time.RFC1123, expiresAt)
-			if err != nil {
-				t.Fatalf("deletion cookie %q has unparsable expires %q: %v", delCookie, expiresAt, err)
-			}
-			if !parsed.Before(time.Now()) {
-				t.Fatalf("deletion expires %q is not in the past", expiresAt)
+			// clients honor either an expires in the past or max-age=0
+			if strings.Contains(delCookieLower, "expires=") {
+				expiresAt := strings.TrimSpace(strings.SplitN(strings.Split(delCookie, "expires=")[1], ";", 2)[0])
+				parsed, err := time.Parse(time.RFC1123, expiresAt)
+				if err != nil {
+					t.Fatalf("deletion cookie %q has unparsable expires %q: %v", delCookie, expiresAt, err)
+				}
+				if !parsed.Before(time.Now()) {
+					t.Fatalf("deletion expires %q is not in the past", expiresAt)
+				}
+			} else if !strings.Contains(delCookieLower, "max-age=0") {
+				t.Fatalf("deletion cookie must expire immediately: %q", delCookie)
 			}
 		})
 	}
