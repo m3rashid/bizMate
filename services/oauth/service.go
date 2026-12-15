@@ -366,17 +366,22 @@ func (s Service) Refresh(ctx context.Context, clientID uuid.UUID, refreshToken s
 	if !row.ExpiresAt.Valid || time.Now().After(row.ExpiresAt.Time) {
 		return Tokens{}, ErrInvalidGrant
 	}
-	if row.LastUsedAt.Valid && time.Since(row.LastUsedAt.Time) > RefreshTokenTTL*time.Second {
-		connection, _ := q.GetAgentConnection(ctx, row.ConnectionID)
+
+	connection, err := q.GetAgentConnection(ctx, row.ConnectionID)
+	if err != nil || connection.Status != "active" {
+		return Tokens{}, ErrInvalidGrant
+	}
+	// idle means no use of the connection at all: MCP calls touch the
+	// connection, so a busy connection must never expire under the user
+	lastUsed := row.LastUsedAt
+	if connection.LastUsedAt.Valid {
+		lastUsed = connection.LastUsedAt
+	}
+	if lastUsed.Valid && time.Since(lastUsed.Time) > RefreshTokenTTL*time.Second {
 		_ = q.RevokeTokenFamily(ctx, row.FamilyID)
 		_, _ = q.RevokeAgentConnection(ctx, row.ConnectionID)
 		_ = tx.Commit(ctx)
 		logConnectionRevoked(connection.WorkspaceID, connection.AgentID, connection.UserID, connection.ID, "idle_expiry")
-		return Tokens{}, ErrInvalidGrant
-	}
-
-	connection, err := q.GetAgentConnection(ctx, row.ConnectionID)
-	if err != nil || connection.Status != "active" {
 		return Tokens{}, ErrInvalidGrant
 	}
 
@@ -418,17 +423,15 @@ func (s Service) Revoke(ctx context.Context, clientID uuid.UUID, token string) e
 		return nil
 	}
 
+	// revoking either token kills the whole grant: access and refresh tokens
+	// of a connection always die together (PRD 8.3)
 	_ = q.RevokeOAuthToken(ctx, row.ID)
 	connection, _ := q.GetAgentConnection(ctx, row.ConnectionID)
-	if row.Kind == "refresh" {
-		_ = q.RevokeTokenFamily(ctx, row.FamilyID)
-		_, _ = q.RevokeAgentConnection(ctx, row.ConnectionID)
-	}
+	_ = q.RevokeTokenFamily(ctx, row.FamilyID)
+	_, _ = q.RevokeAgentConnection(ctx, row.ConnectionID)
 	if err := tx.Commit(ctx); err != nil {
 		return err
 	}
-	if row.Kind == "refresh" {
-		logConnectionRevoked(connection.WorkspaceID, connection.AgentID, connection.UserID, connection.ID, "client_revoke")
-	}
+	logConnectionRevoked(connection.WorkspaceID, connection.AgentID, connection.UserID, connection.ID, "client_revoke")
 	return nil
 }

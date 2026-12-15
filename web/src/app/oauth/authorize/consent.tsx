@@ -8,12 +8,12 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 type AuthorizeDetails = {
-	client: { id: string; name: string };
+	client: { id: string; name: string; origin: string };
 	redirect_uri: string;
 	scopes: string[];
 	state: string;
 	resource: string;
-	workspaces: { id: string; name: string }[];
+	workspaces: { id: string; name: string; scopes: string[] }[];
 };
 
 const scopeLabels: Record<string, string> = {
@@ -40,8 +40,8 @@ export function AuthorizeConsent() {
 			.then((response) => {
 				if (canceled) return;
 				setDetails(response.data);
-				setGranted(response.data.scopes);
 				setWorkspaceId(response.data.workspaces[0]?.id ?? '');
+				setGranted(response.data.workspaces[0]?.scopes ?? []);
 			})
 			.catch((err) => {
 				if (!canceled) setError(getApiErrorMessage(err));
@@ -95,6 +95,7 @@ export function AuthorizeConsent() {
 						{t('Connect')} {details.client.name}
 					</h1>
 					<p className='mt-1 text-sm text-gray-600'>{t('wants to connect to your workspace')}</p>
+					{details.client.origin ? <p className='mt-1 text-xs text-gray-500'>{details.client.origin}</p> : null}
 
 					<label className='mt-4 block text-xs font-medium text-gray-700' htmlFor='consent-workspace'>
 						{t('Choose a workspace')}
@@ -102,7 +103,11 @@ export function AuthorizeConsent() {
 					<select
 						id='consent-workspace'
 						value={workspaceId}
-						onChange={(event) => setWorkspaceId(event.target.value)}
+						onChange={(event) => {
+							const next = details.workspaces.find((workspace) => workspace.id === event.target.value);
+							setWorkspaceId(event.target.value);
+							setGranted(next?.scopes ?? []);
+						}}
 						className='mt-1 w-full rounded-md border border-gray-300 px-2 py-1.5 text-sm'
 					>
 						{details.workspaces.map((workspace) => (
@@ -115,7 +120,7 @@ export function AuthorizeConsent() {
 					<fieldset className='mt-4'>
 						<legend className='text-xs font-medium text-gray-700'>{t('This agent will be able to')}</legend>
 						<div className='mt-2 flex flex-col gap-2'>
-							{details.scopes.map((scope) => (
+							{(details.workspaces.find((workspace) => workspace.id === workspaceId)?.scopes ?? []).map((scope) => (
 								<label key={scope} className='flex items-start gap-2 text-sm text-gray-700'>
 									<input
 										type='checkbox'

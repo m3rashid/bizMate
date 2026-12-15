@@ -198,7 +198,25 @@ func validateClient(ctx *fiber.Ctx, queries *repository.Queries, clientID uuid.U
 	return client, nil
 }
 
+// intersectScopes keeps the requested scopes the client is allowed to use.
+func intersectScopes(requested, allowed []string) []string {
+	allowedSet := map[string]bool{}
+	for _, scope := range allowed {
+		allowedSet[scope] = true
+	}
+	out := []string{}
+	for _, scope := range requested {
+		if allowedSet[scope] {
+			out = append(out, scope)
+		}
+	}
+	return out
+}
+
 func getAuthorize(ctx *fiber.Ctx) error {
+	if limited(ctx, float64(utils.Env.AgentRateLimitPerMinute), float64(utils.Env.AgentRateLimitBurst)) {
+		return oauthJSONError(ctx, fiber.StatusTooManyRequests, "slow_down", "too many requests")
+	}
 	userId, _ := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 	if userId == uuid.Nil {
 		return fiber.NewError(fiber.StatusUnauthorized)
@@ -228,13 +246,59 @@ func getAuthorize(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
+	// only offer workspaces where this client is allowed and the user can
+	// actually exercise the requested scopes (PRD AC-8)
+	requested := oauthdomain.ParseScopes(ctx.Query("scope"))
+	workspaceViews := []fiber.Map{}
+	for _, workspace := range workspaces {
+		externalPolicy := "allowlist"
+		if policy, err := queries.GetWorkspaceAgentPolicy(ctx.Context(), workspace.ID); err == nil {
+			externalPolicy = policy.ExternalPolicy
+		} else if !errors.Is(err, pgx.ErrNoRows) {
+			return fiber.NewError(fiber.StatusInternalServerError)
+		}
+		if externalPolicy == "closed" {
+			continue
+		}
+
+		maxScopes := oauthdomain.KnownScopes
+		allowed, err := queries.GetAllowedClient(ctx.Context(), repository.GetAllowedClientParams{WorkspaceID: workspace.ID, ClientID: client.ID})
+		if errors.Is(err, pgx.ErrNoRows) {
+			if externalPolicy != "open" {
+				continue
+			}
+		} else if err != nil {
+			return fiber.NewError(fiber.StatusInternalServerError)
+		} else {
+			maxScopes = oauthdomain.UnmarshalStrings(allowed.MaxScopes)
+		}
+
+		userPermissions, err := permissionservice.GetUserPermissions(ctx.Context(), userId, workspace.ID)
+		if err != nil || !canUseAgents(userPermissions) {
+			continue
+		}
+		granted := capScopesToUser(intersectScopes(requested, maxScopes), userPermissions)
+		if len(granted) == 0 {
+			continue
+		}
+		workspaceViews = append(workspaceViews, fiber.Map{"id": workspace.ID, "name": workspace.Name, "scopes": granted})
+	}
+	if len(workspaceViews) == 0 {
+		return oauthJSONError(ctx, fiber.StatusForbidden, "client_not_allowed", "This client is not allowed in any of your workspaces")
+	}
+
+	origin := ""
+	if parsed, err := url.Parse(ctx.Query("redirect_uri")); err == nil {
+		origin = parsed.Scheme + "://" + parsed.Host
+	}
+
 	return ctx.JSON(utils.SendResponse(fiber.Map{
-		"client":       fiber.Map{"id": client.ID, "name": client.Name},
+		"client":       fiber.Map{"id": client.ID, "name": client.Name, "origin": origin},
 		"redirect_uri": ctx.Query("redirect_uri"),
-		"scopes":       oauthdomain.ParseScopes(ctx.Query("scope")),
+		"scopes":       requested,
 		"state":        ctx.Query("state"),
 		"resource":     ctx.Query("resource"),
-		"workspaces":   workspaces,
+		"workspaces":   workspaceViews,
 	}, "Authorization request"))
 }
 
@@ -253,6 +317,9 @@ type authorizeDecision struct {
 }
 
 func decideAuthorize(ctx *fiber.Ctx) error {
+	if limited(ctx, float64(utils.Env.AgentRateLimitPerMinute), float64(utils.Env.AgentRateLimitBurst)) {
+		return oauthJSONError(ctx, fiber.StatusTooManyRequests, "slow_down", "too many requests")
+	}
 	userId, _ := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 	if userId == uuid.Nil {
 		return fiber.NewError(fiber.StatusUnauthorized)
@@ -449,6 +516,9 @@ func registerClient(ctx *fiber.Ctx) error {
 }
 
 func revokeToken(ctx *fiber.Ctx) error {
+	if limited(ctx, float64(utils.Env.AgentRateLimitPerMinute), float64(utils.Env.AgentRateLimitBurst)) {
+		return oauthJSONError(ctx, fiber.StatusTooManyRequests, "slow_down", "too many requests")
+	}
 	clientID, err := uuid.Parse(ctx.FormValue("client_id"))
 	tokenValue := ctx.FormValue("token")
 	if err == nil && tokenValue != "" {
