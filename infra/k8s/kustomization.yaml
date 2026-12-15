@@ -9,8 +9,11 @@ resources:
   - workflow-worker-deployment.yaml
   - agent-worker-deployment.yaml
   - thumbnail-worker-deployment.yaml
-  - migrate-job.yaml
-# Point this at your registry instead of editing every Deployment.
+# migrate-job.yaml is not part of the base on purpose: applying it together
+# with the Deployments lets new pods start before the schema is migrated.
+# Run it first: kubectl apply -f infra/k8s/migrate-job.yaml && kubectl wait ...
+# Point this at your registry instead of editing every Deployment, and pin an
+# immutable tag: :latest makes rollback impossible.
 images:
   - name: bizmate
     newTag: latest

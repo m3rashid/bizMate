@@ -17,7 +17,7 @@ BizMate is an open-source business management system that aims to streamline the
 #### Tech Stack
 
 - **Frontend**: TypeScript, NextJs, React, HeadlessUI, Tailwindcss
-- **Backend**: Golang, GoFiber, AWS
+- **Backend**: Golang, net/http, AWS
 - **Database**: PostgreSQL, SQLC (query-parser and codegen), Goose (database migrations), MongoDB (activity logs and form drafts), Redis (shared rate limits and throttles when scaled)
 - **Others**: Docker, Docker compose, Makefile, Shell, Caddy server, Air (hot-reload)
 
@@ -29,7 +29,7 @@ To get started with BizMate, follow these steps:
 
 - Docker & Docker Compose installed on your machine
 - Go 1.27+ (for migrations and running the backend outside Docker; the exact toolchain is pinned in `go.mod`)
-- Node.js 18+ and pnpm (for the frontend)
+- Node.js 26+ and pnpm (for the frontend)
 - Goose (for database migrations)
 
 **Steps**

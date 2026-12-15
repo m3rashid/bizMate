@@ -6,7 +6,7 @@ Thanks for considering a contribution!
 
 1. Fork, then clone the repo and follow the [installation steps in the README](README.md#installation).
 2. `make up` starts the databases and API; `make migrate-up` applies migrations. `make seed` loads a small demo dataset (log in as `e2e-owner@bizmate.test` with `SEED_DEFAULT_PASSWORD`, `password123` by default); run `docker compose down -v` before re-seeding.
-3. The backend is Go + Fiber at the repo root, the frontend is Next.js in `web/`.
+3. The backend is Go (net/http) at the repo root, the frontend is Next.js in `web/`.
 
 ## End-to-end tests
 
@@ -32,7 +32,7 @@ echo '127.0.0.1 bizmate.test' | sudo tee -a /etc/hosts
 `E2E_SEED_SCALE` controls how much data is seeded (default `100`; CI uses `500`), and
 `E2E_SEED` fixes the seed for reproducible runs. Failures leave traces, videos and
 screenshots in `web/test-results/` (the HTML report goes to `web/playwright-report/`).
-CI runs the same stack on every push to `main` (`.github/workflows/e2e.yml`).
+The E2E suite is not run in CI: run it locally with `make e2e`.
 
 ## Ground rules
 

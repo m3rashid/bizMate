@@ -34,7 +34,7 @@ services:
       retries: 10
 
   mongo:
-    image: mongo
+    image: mongo:8
     environment:
       MONGO_INITDB_ROOT_USERNAME: genos
       MONGO_INITDB_ROOT_PASSWORD: genos
@@ -75,8 +75,8 @@ services:
     build:
       context: .
       dockerfile: infra/test/seed.Dockerfile
-      # GHA layer cache, per service scope. Opt-in via GHA_CACHE (set in
-      # .github/workflows/e2e.yml) so local builds are unaffected.
+      # GHA layer cache, per service scope. Opt-in via GHA_CACHE so local
+      # builds are unaffected.
       cache_from:
         - ${GHA_CACHE:+type=gha,scope=seed}
       cache_to:
@@ -167,6 +167,12 @@ services:
         condition: service_started
       redis:
         condition: service_healthy
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -qO- http://127.0.0.1:4000/health || exit 1']
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 15s
 
   # Renders thumbnails from S3 object-created events. Same image as the API,
   # different entrypoint; the e2e file-answer spec asserts the preview appears.
