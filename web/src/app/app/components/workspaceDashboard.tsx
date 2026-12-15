@@ -21,17 +21,22 @@ export function WorkspaceDashboard(props: { workspaceId: string }) {
 
 	if (isPending || !data?.data) return null;
 	const tasks = data.data.tasks ?? { open: 0, dueThisWeek: 0, overdue: 0, thisWeek: [] };
-	const isNewWorkspace = data.data.form.active + data.data.form.inactive === 0 && tasks.open === 0;
+	const hasForm = data.data.form.active + data.data.form.inactive > 0;
+	const getStartedSteps = [
+		!hasForm && { href: `/app/${props.workspaceId}/forms`, label: t('Create your first form') },
+		data.data.users <= 1 && { href: `/app/${props.workspaceId}/hr?tab=invitations`, label: t('Invite your team') },
+		tasks.open === 0 && { href: `/app/${props.workspaceId}/tasks`, label: t('Create a task') },
+	].filter((step): step is { href: string; label: string } => !!step);
 	return (
 		<div className='mt-4 mb-8 py-2'>
-			{isNewWorkspace ? (
+			{getStartedSteps.length > 0 ? (
 				<div className='mb-4 rounded-lg p-4 shadow-xs ring-1 ring-gray-100'>
 					<h2 className='text-lg font-semibold'>{t('Get started')}</h2>
 					<p className='text-disabled mt-1 text-sm'>{t('A few quick steps to make this workspace yours')}</p>
 					<div className='mt-4 flex flex-wrap gap-3'>
-						<GettingStartedLink href={`/app/${props.workspaceId}/forms`} label={t('Create your first form')} />
-						{data.data.users <= 1 ? <GettingStartedLink href={`/app/${props.workspaceId}/hr?tab=invitations`} label={t('Invite your team')} /> : null}
-						<GettingStartedLink href={`/app/${props.workspaceId}/tasks`} label={t('Create a task')} />
+						{getStartedSteps.map((step) => (
+							<GettingStartedLink key={step.href} href={step.href} label={step.label} />
+						))}
 					</div>
 				</div>
 			) : null}
