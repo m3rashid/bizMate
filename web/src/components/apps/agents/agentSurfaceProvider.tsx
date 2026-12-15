@@ -12,6 +12,7 @@ export type AgentChatMessage = {
 	role: 'user' | 'assistant' | 'tool' | 'error';
 	text: string;
 	toolName?: string;
+	approvalId?: string;
 };
 
 type AgentSurfaceValue = {
@@ -114,6 +115,13 @@ export function AgentSurfaceProvider(props: PropsWithChildren<{ workspaceId: str
 					}
 					case 'tool.proposed': {
 						setMessages((prev) => [...prev, { id: newId(), role: 'tool', toolName: String(payload.tool ?? ''), text: 'running…' }]);
+						break;
+					}
+					case 'approval.required': {
+						setMessages((prev) => [
+							...prev,
+							{ id: newId(), role: 'tool', toolName: String(payload.tool ?? ''), text: 'Approval required', approvalId: String(payload.approvalId ?? '') },
+						]);
 						break;
 					}
 					case 'tool.result': {

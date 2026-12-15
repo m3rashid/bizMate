@@ -111,13 +111,32 @@ export function ApprovalInbox(props: { workspaceId: string }) {
 
 			<div className='flex flex-col gap-3'>
 				{cards.map((card) => (
-					<article key={card.approval_id} className='rounded-lg border border-gray-200 p-3'>
+					<article
+						key={card.approval_id}
+						tabIndex={0}
+						aria-keyshortcuts='a r'
+						onKeyDown={(event) => {
+							if (event.target !== event.currentTarget) return;
+							if (event.key === 'a') {
+								event.preventDefault();
+								decideApproval(card, 'approve');
+							}
+							if (event.key === 'r') {
+								event.preventDefault();
+								decideApproval(card, 'reject');
+							}
+						}}
+						className='rounded-lg border border-gray-200 p-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-400'
+					>
 						<div className='flex flex-wrap items-start justify-between gap-2'>
 							<div className='min-w-0'>
 								<p className='text-sm font-medium text-gray-900'>
 									{card.agent_name} · {card.tool_name}
 								</p>
 								<p className='mt-1 line-clamp-2 text-xs text-gray-500'>{card.prompt}</p>
+								<p className='mt-1 text-[11px] text-gray-400'>
+									{t('Owner')}: {String(card.owner_id).slice(0, 8)} · {t('Press a to approve, r to reject')}
+								</p>
 							</div>
 							<span
 								className={cn(

@@ -22,11 +22,17 @@ export function AgentPanel(props: { workspaceId: string }) {
 	const runs = useGetAgentRunsQuery(props.workspaceId, surface.agent?.id);
 	const undoRun = useUndoRunMutation(props.workspaceId);
 	const bottomRef = useRef<HTMLDivElement | null>(null);
+	const composerRef = useRef<HTMLTextAreaElement | null>(null);
 	const { open, closeAgent, messages, streaming } = surface;
 
 	useEffect(() => {
 		bottomRef.current?.scrollIntoView({ block: 'end' });
 	}, [messages, streaming]);
+
+	// opening the panel moves focus to the composer, closing gives it back
+	useEffect(() => {
+		if (open) composerRef.current?.focus();
+	}, [open]);
 
 	// the panel is not modal, so Escape is handled globally while it is open
 	useEffect(() => {
@@ -157,6 +163,14 @@ export function AgentPanel(props: { workspaceId: string }) {
 								<span>
 									<span className='font-medium'>{message.toolName}</span>
 									{message.text ? ` → ${message.text}` : null}
+									{message.approvalId ? (
+										<>
+											{' · '}
+											<Link href={`/app/${props.workspaceId}/approvals`} className='underline'>
+												{t('Review approval')}
+											</Link>
+										</>
+									) : null}
 								</span>
 							) : (
 								message.text
@@ -177,6 +191,7 @@ export function AgentPanel(props: { workspaceId: string }) {
 				className='flex items-end gap-2 border-t p-3'
 			>
 				<textarea
+					ref={composerRef}
 					rows={2}
 					value={surface.prompt}
 					onChange={(event) => surface.setPrompt(event.target.value)}
