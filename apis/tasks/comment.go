@@ -3,6 +3,7 @@ package tasks
 import (
 	"strings"
 
+	"bizMate/contracts"
 	"bizMate/i18n"
 	"bizMate/repository"
 	"bizMate/services/notifications"
@@ -11,10 +12,6 @@ import (
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 )
-
-type addTaskCommentReqBody struct {
-	Body string `json:"body" validate:"required"`
-}
 
 func addTaskComment(ctx *fiber.Ctx) error {
 	userId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
@@ -27,7 +24,7 @@ func addTaskComment(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Unknown task"))
 	}
 
-	reqBody := addTaskCommentReqBody{}
+	reqBody := contracts.AddTaskCommentReqBody{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}

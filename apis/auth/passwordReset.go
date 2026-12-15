@@ -16,7 +16,7 @@ import (
 )
 
 func forgotPassword(ctx *fiber.Ctx) error {
-	reqBody := forgotPasswordReq{}
+	reqBody := contracts.ForgotPasswordReq{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
@@ -95,7 +95,7 @@ func forgotPassword(ctx *fiber.Ctx) error {
 }
 
 func resetPassword(ctx *fiber.Ctx) error {
-	reqBody := resetPasswordReq{}
+	reqBody := contracts.ResetPasswordReq{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}

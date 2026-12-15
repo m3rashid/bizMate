@@ -4,6 +4,7 @@ import (
 	"strconv"
 	"strings"
 
+	"bizMate/contracts"
 	"bizMate/repository"
 
 	"github.com/google/uuid"
@@ -51,11 +52,6 @@ var knownObjectTypes = map[string]bool{
 	string(repository.AgentObjectType):           true,
 }
 
-type agentScopeInput struct {
-	ObjectType string `json:"object_type"`
-	Level      int32  `json:"level"`
-}
-
 func normalizeApprovalPolicy(raw string) (string, error) {
 	policy := strings.TrimSpace(raw)
 	if policy == "" {
@@ -70,7 +66,7 @@ func normalizeApprovalPolicy(raw string) (string, error) {
 // requestedPermissions validates scope inputs and converts them into the role
 // permission vocabulary, so the existing CanGrantPermissions rule can decide
 // whether the owner is allowed to delegate them.
-func requestedPermissions(scopes []agentScopeInput, userId uuid.UUID) (repository.RolePermissions, error) {
+func requestedPermissions(scopes []contracts.AgentScopeInput, userId uuid.UUID) (repository.RolePermissions, error) {
 	out := repository.RolePermissions{}
 	seen := map[string]bool{}
 

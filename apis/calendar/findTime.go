@@ -4,6 +4,7 @@ import (
 	"sort"
 	"time"
 
+	"bizMate/contracts"
 	"bizMate/i18n"
 	"bizMate/repository"
 	"bizMate/utils"
@@ -58,7 +59,7 @@ func findCalendarTime(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "User or Workspace not present"))
 	}
 
-	reqBody := findTimeReqBody{}
+	reqBody := contracts.FindTimeReqBody{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}

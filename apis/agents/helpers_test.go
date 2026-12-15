@@ -32,7 +32,7 @@ func TestNormalizeApprovalPolicy(t *testing.T) {
 
 func TestRequestedPermissions(t *testing.T) {
 	userId := uuid.New()
-	scopes := []agentScopeInput{
+	scopes := []contracts.AgentScopeInput{
 		{ObjectType: string(repository.FormObjectType), Level: int32(repository.PermissionLevelCreate | repository.PermissionLevelUpdate)},
 		{ObjectType: string(repository.TaskObjectType), Level: int32(repository.PermissionLevelRead)},
 	}
@@ -48,16 +48,16 @@ func TestRequestedPermissions(t *testing.T) {
 		t.Fatal("scope must be a workspace-wide grant owned by the user")
 	}
 
-	if _, err := requestedPermissions([]agentScopeInput{{ObjectType: "form", Level: 1}, {ObjectType: "form", Level: 2}}, userId); err == nil {
+	if _, err := requestedPermissions([]contracts.AgentScopeInput{{ObjectType: "form", Level: 1}, {ObjectType: "form", Level: 2}}, userId); err == nil {
 		t.Fatal("duplicate object type must be rejected")
 	}
-	if _, err := requestedPermissions([]agentScopeInput{{ObjectType: "form", Level: 0}}, userId); err == nil {
+	if _, err := requestedPermissions([]contracts.AgentScopeInput{{ObjectType: "form", Level: 0}}, userId); err == nil {
 		t.Fatal("zero level must be rejected")
 	}
-	if _, err := requestedPermissions([]agentScopeInput{{ObjectType: "form", Level: 128}}, userId); err == nil {
+	if _, err := requestedPermissions([]contracts.AgentScopeInput{{ObjectType: "form", Level: 128}}, userId); err == nil {
 		t.Fatal("level outside the mask must be rejected")
 	}
-	if _, err := requestedPermissions([]agentScopeInput{{ObjectType: " ", Level: 2}}, userId); err == nil {
+	if _, err := requestedPermissions([]contracts.AgentScopeInput{{ObjectType: " ", Level: 2}}, userId); err == nil {
 		t.Fatal("blank object type must be rejected")
 	}
 }

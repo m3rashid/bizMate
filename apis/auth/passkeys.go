@@ -194,7 +194,7 @@ func beginPasskeyRegistration(ctx *fiber.Ctx) error {
 		return passkeyDenied(ctx)
 	}
 	userId, _ := utils.GetUserAndWorkspaceIdsOrZero(ctx)
-	reqBody := twoFactorPasswordReq{}
+	reqBody := contracts.TwoFactorPasswordReq{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
@@ -306,17 +306,12 @@ func passkeyName(raw string) string {
 	return string(name)
 }
 
-type deletePasskeyReq struct {
-	ID       uuid.UUID `json:"id" validate:"required"`
-	Password string    `json:"password"`
-}
-
 func deletePasskey(ctx *fiber.Ctx) error {
 	if !passkeysEnabled() {
 		return passkeyDenied(ctx)
 	}
 	userId, _ := utils.GetUserAndWorkspaceIdsOrZero(ctx)
-	reqBody := deletePasskeyReq{}
+	reqBody := contracts.DeletePasskeyReq{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
@@ -351,7 +346,7 @@ func beginPasskeyLogin(ctx *fiber.Ctx) error {
 	if !passkeysEnabled() {
 		return passkeyDenied(ctx)
 	}
-	reqBody := twoFactorChallengeReq{}
+	reqBody := contracts.TwoFactorChallengeReq{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}

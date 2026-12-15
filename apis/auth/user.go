@@ -94,7 +94,7 @@ func getUser(ctx *fiber.Ctx) error {
 }
 
 func credentialsLogin(ctx *fiber.Ctx) error {
-	reqBody := loginBodyReq{}
+	reqBody := contracts.LoginBodyReq{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		go utils.LogError(
 			user_login,
@@ -193,7 +193,7 @@ func credentialsLogin(ctx *fiber.Ctx) error {
 }
 
 func credentialsRegister(ctx *fiber.Ctx) error {
-	reqBody := redisterBodyReq{}
+	reqBody := contracts.RegisterBodyReq{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		go utils.LogError(
 			user_register,

@@ -580,3 +580,81 @@ type AgentAllowanceUpdate struct {
 type AgentUndoRequested struct {
 	Requested int `json:"requested"`
 }
+
+// AgentScopeInput is one requested permission scope for an agent.
+type AgentScopeInput struct {
+	ObjectType string `json:"object_type"`
+	Level      int32  `json:"level"`
+}
+
+// CreateAgentRequest is the request to create an agent.
+type CreateAgentRequest struct {
+	Name           string            `json:"name"`
+	Avatar         string            `json:"avatar"`
+	ApprovalPolicy string            `json:"approval_policy"`
+	Scopes         []AgentScopeInput `json:"scopes"`
+}
+
+// UpdateAgentStatusRequest pauses, resumes or archives an agent.
+type UpdateAgentStatusRequest struct {
+	Status string `json:"status"`
+}
+
+// UpdateAgentScopesRequest replaces an agent's permission scopes.
+type UpdateAgentScopesRequest struct {
+	Scopes []AgentScopeInput `json:"scopes"`
+}
+
+// CreateScheduleRequest schedules a recurring agent prompt.
+type CreateScheduleRequest struct {
+	Prompt   string `json:"prompt"`
+	Schedule string `json:"schedule"`
+	Timezone string `json:"timezone"`
+}
+
+// CreateAgentRunRequest starts one agent run.
+type CreateAgentRunRequest struct {
+	Prompt string `json:"prompt"`
+}
+
+// UpdateAllowanceRequest sets a member's credit allowance.
+type UpdateAllowanceRequest struct {
+	UserID string  `json:"user_id"`
+	Limit  float64 `json:"limit"`
+}
+
+// DecideApprovalRequest approves or rejects a pending agent action.
+type DecideApprovalRequest struct {
+	Decision string          `json:"decision"`
+	Note     string          `json:"note"`
+	Input    json.RawMessage `json:"input"`
+}
+
+// UpdateWorkspacePolicyRequest changes the workspace's agent policy.
+type UpdateWorkspacePolicyRequest struct {
+	Enabled              bool     `json:"enabled"`
+	ExternalPolicy       string   `json:"external_policy"`
+	ForbiddenObjectTypes []string `json:"forbidden_object_types"`
+	ApprovalFloor        []string `json:"approval_floor"`
+	PoolLimit            float64  `json:"pool_limit"`
+	BackgroundEnabled    bool     `json:"background_enabled"`
+	BackgroundLimit      float64  `json:"background_limit"`
+}
+
+// AllowClientRequest allows an external OAuth client in the workspace.
+type AllowClientRequest struct {
+	ClientID        string   `json:"client_id"`
+	MaxScopes       []string `json:"max_scopes"`
+	RequireApproval bool     `json:"require_approval"`
+}
+
+// ClientOnlyRequest identifies one external client.
+type ClientOnlyRequest struct {
+	ClientID string `json:"client_id"`
+}
+
+// ApprovePendingClientRequest approves a pending external client.
+type ApprovePendingClientRequest struct {
+	MaxScopes       []string `json:"max_scopes"`
+	RequireApproval bool     `json:"require_approval"`
+}

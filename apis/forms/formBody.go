@@ -1,6 +1,7 @@
 package forms
 
 import (
+	"bizMate/contracts"
 	"bizMate/i18n"
 	"bizMate/repository"
 	"bizMate/utils"
@@ -23,7 +24,7 @@ func updateFormBody(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid form id"))
 	}
 
-	reqBody := FormBodyReqBody{}
+	reqBody := contracts.FormBodyReqBody{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		go utils.LogError(
 			update_form_body,

@@ -25,10 +25,7 @@ func updateAllowance(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusUnauthorized)
 	}
 
-	var req struct {
-		UserID string  `json:"user_id"`
-		Limit  float64 `json:"limit"`
-	}
+	var req contracts.UpdateAllowanceRequest
 	if err := ctx.BodyParser(&req); err != nil || req.Limit < 0 {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid request body"))
 	}

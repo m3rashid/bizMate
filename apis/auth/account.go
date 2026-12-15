@@ -70,18 +70,11 @@ func getAccount(ctx *fiber.Ctx) error {
 	)
 }
 
-type updateAccountProfileReq struct {
-	Name   string `json:"name" validate:"required,min=1,max=50"`
-	Phone  string `json:"phone" validate:"max=15"`
-	Avatar string `json:"avatar" validate:"max=500"`
-	Locale string `json:"locale" validate:"required,oneof=en hi ur"`
-}
-
 func updateAccountProfile(ctx *fiber.Ctx) error {
 	userId, _ := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 	userEmail := utils.GetUserEmailFromCtx(ctx)
 
-	reqBody := updateAccountProfileReq{}
+	reqBody := contracts.UpdateAccountProfileReq{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
@@ -110,16 +103,11 @@ func updateAccountProfile(ctx *fiber.Ctx) error {
 	)
 }
 
-type changePasswordReq struct {
-	CurrentPassword string `json:"currentPassword" validate:"required,min=8,max=72"`
-	NewPassword     string `json:"newPassword" validate:"required,min=8,max=72"`
-}
-
 func changePassword(ctx *fiber.Ctx) error {
 	userId, _ := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 	userEmail := utils.GetUserEmailFromCtx(ctx)
 
-	reqBody := changePasswordReq{}
+	reqBody := contracts.ChangePasswordReq{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
@@ -187,16 +175,11 @@ func changePassword(ctx *fiber.Ctx) error {
 	)
 }
 
-type changeEmailReq struct {
-	Email    string `json:"email" validate:"required,email,min=5,max=254"`
-	Password string `json:"password" validate:"required"`
-}
-
 func changeEmail(ctx *fiber.Ctx) error {
 	userId, _ := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 	userEmail := utils.GetUserEmailFromCtx(ctx)
 
-	reqBody := changeEmailReq{}
+	reqBody := contracts.ChangeEmailReq{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
@@ -258,15 +241,11 @@ func changeEmail(ctx *fiber.Ctx) error {
 	)
 }
 
-type deleteAccountReq struct {
-	Password string `json:"password"`
-}
-
 func deleteAccount(ctx *fiber.Ctx) error {
 	userId, _ := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 	userEmail := utils.GetUserEmailFromCtx(ctx)
 
-	reqBody := deleteAccountReq{}
+	reqBody := contracts.DeleteAccountReq{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
@@ -338,14 +317,10 @@ func getAccountSessions(ctx *fiber.Ctx) error {
 	)
 }
 
-type revokeSessionReq struct {
-	SessionId uuid.UUID `json:"sessionId" validate:"required"`
-}
-
 func revokeAccountSession(ctx *fiber.Ctx) error {
 	userId, _ := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 
-	reqBody := revokeSessionReq{}
+	reqBody := contracts.RevokeSessionReq{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
@@ -374,14 +349,6 @@ func revokeAccountSession(ctx *fiber.Ctx) error {
 	return ctx.Status(fiber.StatusOK).JSON(
 		utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Session revoked")),
 	)
-}
-
-type twoFactorPasswordReq struct {
-	Password string `json:"password"`
-}
-
-type twoFactorCodeReq struct {
-	Code string `json:"code" validate:"required"`
 }
 
 func checkAccountPassword(ctx *fiber.Ctx, user repository.User, password string) error {
@@ -420,7 +387,7 @@ func checkReauth(ctx *fiber.Ctx, queries *repository.Queries, user repository.Us
 func setupTwoFactor(ctx *fiber.Ctx) error {
 	userId, _ := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 
-	reqBody := twoFactorPasswordReq{}
+	reqBody := contracts.TwoFactorPasswordReq{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
@@ -465,7 +432,7 @@ func setupTwoFactor(ctx *fiber.Ctx) error {
 func enableTwoFactor(ctx *fiber.Ctx) error {
 	userId, _ := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 
-	reqBody := twoFactorCodeReq{}
+	reqBody := contracts.TwoFactorCodeReq{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
@@ -512,7 +479,7 @@ func enableTwoFactor(ctx *fiber.Ctx) error {
 func disableTwoFactor(ctx *fiber.Ctx) error {
 	userId, _ := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 
-	reqBody := twoFactorPasswordReq{}
+	reqBody := contracts.TwoFactorPasswordReq{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
@@ -609,7 +576,7 @@ func rotateRecoveryCodes(ctx context.Context, pool *pgxpool.Pool, queries *repos
 func regenerateRecoveryCodes(ctx *fiber.Ctx) error {
 	userId, _ := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 
-	reqBody := twoFactorPasswordReq{}
+	reqBody := contracts.TwoFactorPasswordReq{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
@@ -641,15 +608,8 @@ func regenerateRecoveryCodes(ctx *fiber.Ctx) error {
 	)
 }
 
-type twoFactorLoginReq struct {
-	Challenge string `json:"challenge" validate:"required"`
-	Code      string `json:"code" validate:"required"`
-	// skip the code on this browser for 30 days
-	RememberDevice bool `json:"rememberDevice"`
-}
-
 func twoFactorLogin(ctx *fiber.Ctx) error {
-	reqBody := twoFactorLoginReq{}
+	reqBody := contracts.TwoFactorLoginReq{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}

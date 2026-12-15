@@ -14,12 +14,6 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-type createScheduleRequest struct {
-	Prompt   string `json:"prompt"`
-	Schedule string `json:"schedule"`
-	Timezone string `json:"timezone"`
-}
-
 func createAgentSchedule(ctx *fiber.Ctx) error {
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
@@ -32,7 +26,7 @@ func createAgentSchedule(ctx *fiber.Ctx) error {
 		return err
 	}
 
-	var req createScheduleRequest
+	var req contracts.CreateScheduleRequest
 	if err := ctx.BodyParser(&req); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid request body"))
 	}

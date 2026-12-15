@@ -6,7 +6,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"time"
 
 	"bizMate/contracts"
 	"bizMate/i18n"
@@ -19,22 +18,6 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
-
-type updateTaskReqBody struct {
-	ID          uuid.UUID   `json:"id" validate:"required"`
-	Title       string      `json:"title" validate:"required"`
-	Description string      `json:"description"`
-	Status      string      `json:"status"`
-	Priority    int16       `json:"priority"`
-	DueDate     *time.Time  `json:"due_date"`
-	ProjectID   *uuid.UUID  `json:"project_id"`
-	Assignees   []uuid.UUID `json:"assignees"`
-	LabelIDs    []uuid.UUID `json:"label_ids"`
-}
-
-type updateTaskStatusReqBody struct {
-	Status string `json:"status" validate:"required"`
-}
 
 func createTask(ctx *fiber.Ctx) error {
 	userId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
@@ -84,7 +67,7 @@ func updateTask(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "User or Workspace not present"))
 	}
 
-	reqBody := updateTaskReqBody{}
+	reqBody := contracts.UpdateTaskReqBody{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
@@ -204,7 +187,7 @@ func updateTaskStatus(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Unknown task"))
 	}
 
-	reqBody := updateTaskStatusReqBody{}
+	reqBody := contracts.UpdateTaskStatusReqBody{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}

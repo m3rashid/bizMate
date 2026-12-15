@@ -1,8 +1,8 @@
 package forms
 
 import (
-	"bizMate/i18n"
 	"bizMate/contracts"
+	"bizMate/i18n"
 	"bizMate/repository"
 	"bizMate/utils"
 	"encoding/json"
@@ -56,18 +56,13 @@ func formFromUrl(ctx *fiber.Ctx) (repository.Form, error) {
 	return form, nil
 }
 
-type saveDraftReqBody struct {
-	Token    string                 `json:"token"`
-	Response map[string]interface{} `json:"response"`
-}
-
 func saveFormDraft(ctx *fiber.Ctx) error {
 	form, err := formFromUrl(ctx)
 	if err != nil {
 		return err
 	}
 
-	reqBody := saveDraftReqBody{}
+	reqBody := contracts.SaveDraftReqBody{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}

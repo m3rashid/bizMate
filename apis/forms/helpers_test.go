@@ -1,6 +1,7 @@
 package forms
 
 import (
+	"bizMate/contracts"
 	"bizMate/repository"
 	"testing"
 	"time"
@@ -31,9 +32,7 @@ func TestNormalizeFormTitle(t *testing.T) {
 
 func TestCreateFormRequiresAtLeastOneElement(t *testing.T) {
 	validate := validator.New()
-	req := CreateFormWithBodyReqBody{
-		CreateFormReqBody: CreateFormReqBody{Title: "A valid title", SubmitText: "Submit", CancelText: "Cancel"},
-	}
+	req := contracts.CreateFormWithBodyReqBody{Title: "A valid title", SubmitText: "Submit", CancelText: "Cancel"}
 
 	if err := validate.Struct(req); err == nil {
 		t.Fatal("a form without elements must be rejected at creation")

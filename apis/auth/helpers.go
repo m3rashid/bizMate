@@ -77,60 +77,6 @@ func isUniqueViolation(err error) bool {
 
 const remove_user_from_workspace = "remove_user_from_workspace"
 
-type redisterBodyReq struct {
-	Name     string `json:"name" validate:"required,min=3,max=50"`
-	Email    string `json:"email" validate:"required,email,min=5,max=254"`
-	Phone    string `json:"phone,omitempty"`
-	Password string `json:"password" validate:"required,min=8,max=72"`
-}
-
-type loginBodyReq struct {
-	Email    string `json:"email" validate:"required,email,min=3,max=254"`
-	Password string `json:"password" validate:"required"`
-}
-
-type forgotPasswordReq struct {
-	Email string `json:"email" validate:"required,email,min=5,max=254"`
-}
-
-type resetPasswordReq struct {
-	Token    string `json:"token"`
-	Password string `json:"password" validate:"required,min=8,max=72"`
-}
-
-type verifyEmailReq struct {
-	Token string `json:"token"`
-}
-
-type resendVerificationReq struct {
-	Email string `json:"email" validate:"required,email,min=5,max=254"`
-}
-
-type createWorkspaceReq struct {
-	Name        string `json:"name" validate:"required,min=3,max=50"`
-	Color       string `json:"color" validate:"required"`
-	Description string `json:"description" validate:"max=500"`
-}
-
-type acceptOrRejectWorkspaceInviteReq struct {
-	InviteID uuid.UUID `json:"inviteId" validate:"required"`
-	Accepted *bool     `json:"accepted" validate:"required"`
-	// only required when accepting: it proves ownership of the invited email
-	Token string `json:"token"`
-}
-
-type sendWorkspaceInviteReq struct {
-	Email string `json:"email" validate:"required,email"`
-}
-
-type revokeWorkspaceInviteReq struct {
-	InviteID uuid.UUID `json:"inviteId" validate:"required"`
-}
-
-type removeUserFromWorkspaceReqBody struct {
-	UserID uuid.UUID `json:"userId" validate:"required"`
-}
-
 func toPartialUser(user repository.User) contracts.PartialUser {
 	return contracts.PartialUserFromModel(user)
 }
@@ -175,18 +121,4 @@ func hashPassword(password string) (string, error) {
 	}
 
 	return string(bytes), nil
-}
-
-type updateWorkspaceReq struct {
-	Name        string `json:"name" validate:"required,min=3,max=50"`
-	Color       string `json:"color" validate:"required"`
-	Description string `json:"description" validate:"max=500"`
-}
-
-type transferWorkspaceOwnershipReq struct {
-	UserID uuid.UUID `json:"userId" validate:"required"`
-}
-
-type deleteWorkspaceReq struct {
-	Password string `json:"password"`
 }

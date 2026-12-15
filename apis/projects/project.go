@@ -18,23 +18,6 @@ import (
 
 var projectStatuses = []string{"active", "paused", "completed", "archived"}
 
-type createProjectReqBody struct {
-	Name        string      `json:"name" validate:"required"`
-	Description string      `json:"description"`
-	Status      string      `json:"status"`
-	TargetDate  *time.Time  `json:"target_date"`
-	Members     []uuid.UUID `json:"members"`
-}
-
-type updateProjectReqBody struct {
-	ID          uuid.UUID   `json:"id" validate:"required"`
-	Name        string      `json:"name" validate:"required"`
-	Description string      `json:"description"`
-	Status      string      `json:"status"`
-	TargetDate  *time.Time  `json:"target_date"`
-	Members     []uuid.UUID `json:"members"`
-}
-
 func normalizeProjectStatus(status string) (string, bool) {
 	status = strings.TrimSpace(status)
 	if status == "" {
@@ -98,7 +81,7 @@ func createProject(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "User or Workspace not present"))
 	}
 
-	reqBody := createProjectReqBody{}
+	reqBody := contracts.CreateProjectReqBody{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
@@ -163,7 +146,7 @@ func updateProject(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "User or Workspace not present"))
 	}
 
-	reqBody := updateProjectReqBody{}
+	reqBody := contracts.UpdateProjectReqBody{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}

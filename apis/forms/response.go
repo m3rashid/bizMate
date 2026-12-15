@@ -2,8 +2,8 @@ package forms
 
 import (
 	"bizMate/apis/notifications"
-	"bizMate/i18n"
 	"bizMate/contracts"
+	"bizMate/i18n"
 	"bizMate/repository"
 	"bizMate/utils"
 	"bizMate/workflow"
@@ -41,7 +41,7 @@ func submitFormResponse(ctx *fiber.Ctx) error {
 	userId, _ := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 	userEmail := utils.GetUserEmailFromCtx(ctx)
 
-	reqBody := formResponseReqBody{}
+	reqBody := contracts.FormResponseReqBody{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil || formId == "" {
 		go utils.LogError(
 			create_form_response,
@@ -669,10 +669,6 @@ func deleteFormResponse(ctx *fiber.Ctx) error {
 	)
 }
 
-type addFormResponseNoteReqBody struct {
-	Note string `json:"note" validate:"required,min=1,max=2000"`
-}
-
 func addFormResponseNote(ctx *fiber.Ctx) error {
 	ref, err := formResponseRef(ctx)
 	if err != nil {
@@ -680,7 +676,7 @@ func addFormResponseNote(ctx *fiber.Ctx) error {
 	}
 
 	userId, _ := utils.GetUserAndWorkspaceIdsOrZero(ctx)
-	reqBody := addFormResponseNoteReqBody{}
+	reqBody := contracts.AddFormResponseNoteReqBody{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
@@ -736,18 +732,13 @@ func deleteFormResponseNote(ctx *fiber.Ctx) error {
 	)
 }
 
-type updateFormResponseReqBody struct {
-	Status     *string `json:"status" validate:"omitempty,oneof=new reviewed archived"`
-	AssigneeID *string `json:"assignee_id"`
-}
-
 func updateFormResponse(ctx *fiber.Ctx) error {
 	ref, err := formResponseRef(ctx)
 	if err != nil {
 		return err
 	}
 
-	reqBody := updateFormResponseReqBody{}
+	reqBody := contracts.UpdateFormResponseReqBody{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}

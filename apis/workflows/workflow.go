@@ -25,28 +25,7 @@ const (
 	retry_workflow_run = "retry_workflow_run"
 )
 
-type saveWorkflowReqBody struct {
-	ID            uuid.UUID                        `json:"id"`
-	Name          string                           `json:"name" validate:"required"`
-	Description   string                           `json:"description"`
-	Enabled       bool                             `json:"enabled"`
-	TriggerType   string                           `json:"trigger_type" validate:"required"`
-	TriggerConfig repository.WorkflowTriggerConfig `json:"trigger_config"`
-	Conditions    repository.WorkflowConditionSet  `json:"conditions"`
-	Actions       repository.WorkflowActionList    `json:"actions"`
-	Graph         repository.WorkflowGraph         `json:"graph"`
-}
-
-type testWorkflowReqBody struct {
-	TriggerType    string                           `json:"trigger_type"`
-	TriggerConfig  repository.WorkflowTriggerConfig `json:"trigger_config"`
-	Conditions     repository.WorkflowConditionSet  `json:"conditions"`
-	Actions        repository.WorkflowActionList    `json:"actions"`
-	Graph          repository.WorkflowGraph         `json:"graph"`
-	TriggerPayload repository.WorkflowTriggerConfig `json:"trigger_payload"`
-}
-
-func (req *saveWorkflowReqBody) normalize() {
+func normalizeSaveWorkflow(req *contracts.SaveWorkflowReqBody) {
 	req.Name = strings.TrimSpace(req.Name)
 	if req.Conditions.Match == "" {
 		req.Conditions.Match = "all"
@@ -64,7 +43,7 @@ func (req *saveWorkflowReqBody) normalize() {
 	}
 }
 
-func (req saveWorkflowReqBody) validate() error {
+func validateSaveWorkflow(req contracts.SaveWorkflowReqBody) error {
 	if req.Name == "" {
 		return errors.New("name is required")
 	}
@@ -166,12 +145,12 @@ func createWorkflow(ctx *fiber.Ctx) error {
 	userId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 	userEmail := utils.GetUserEmailFromCtx(ctx)
 
-	reqBody := saveWorkflowReqBody{}
+	reqBody := contracts.SaveWorkflowReqBody{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
-	reqBody.normalize()
-	if err := reqBody.validate(); err != nil {
+	normalizeSaveWorkflow(&reqBody)
+	if err := validateSaveWorkflow(reqBody); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
 
@@ -212,15 +191,15 @@ func updateWorkflow(ctx *fiber.Ctx) error {
 	userId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 	userEmail := utils.GetUserEmailFromCtx(ctx)
 
-	reqBody := saveWorkflowReqBody{}
+	reqBody := contracts.SaveWorkflowReqBody{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
 	if reqBody.ID == uuid.Nil {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid Workflow ID"))
 	}
-	reqBody.normalize()
-	if err := reqBody.validate(); err != nil {
+	normalizeSaveWorkflow(&reqBody)
+	if err := validateSaveWorkflow(reqBody); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
 
@@ -314,7 +293,7 @@ func runWorkflow(ctx *fiber.Ctx) error {
 }
 
 func testWorkflow(ctx *fiber.Ctx) error {
-	reqBody := testWorkflowReqBody{}
+	reqBody := contracts.TestWorkflowReqBody{}
 	if err := ctx.BodyParser(&reqBody); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "invalid data provided"))
 	}

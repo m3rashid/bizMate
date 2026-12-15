@@ -68,3 +68,34 @@ type MyFormResponse struct {
 	Response  map[string]interface{} `json:"response"`
 	CreatedAt time.Time              `json:"created_at"`
 }
+
+// FormResponseReqBody is one submitted answer.
+type FormResponseReqBody struct {
+	Responses  map[string]interface{} `json:"response" validate:"required"`
+	Honeypot   string                 `json:"_hp"`
+	DraftToken string                 `json:"draft_token"`
+}
+
+// AddFormResponseNoteReqBody adds a reviewer note to a response.
+type AddFormResponseNoteReqBody struct {
+	Note string `json:"note" validate:"required,min=1,max=2000"`
+}
+
+// UpdateFormResponseReqBody changes a response's review status or assignee.
+type UpdateFormResponseReqBody struct {
+	Status     *string `json:"status" validate:"omitempty,oneof=new reviewed archived"`
+	AssigneeID *string `json:"assignee_id"`
+}
+
+// SaveDraftReqBody stores a partially filled answer.
+type SaveDraftReqBody struct {
+	Token    string                 `json:"token"`
+	Response map[string]interface{} `json:"response"`
+}
+
+// FormFileUploadReqBody reserves an asset for one file answer.
+type FormFileUploadReqBody struct {
+	Name        string `json:"name" validate:"required,max=255"`
+	ContentType string `json:"content_type" validate:"max=150"`
+	Size        int64  `json:"size" validate:"required,gt=0"`
+}

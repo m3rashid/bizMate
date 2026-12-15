@@ -25,7 +25,7 @@ func acceptOrRejectWorkspaceInvite(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusUnauthorized)
 	}
 
-	reqBody := acceptOrRejectWorkspaceInviteReq{}
+	reqBody := contracts.AcceptOrRejectWorkspaceInviteReq{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		go utils.LogError(
 			user_login,
@@ -260,7 +260,7 @@ func sendWorkspaceInvite(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusUnauthorized)
 	}
 
-	reqBody := sendWorkspaceInviteReq{}
+	reqBody := contracts.SendWorkspaceInviteReq{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		go utils.LogError(
 			send_workspace_invite,
@@ -301,7 +301,7 @@ func sendWorkspaceInvite(ctx *fiber.Ctx) error {
 func revokeWorkspaceInvite(ctx *fiber.Ctx) error {
 	_, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 	userEmail := utils.GetUserEmailFromCtx(ctx)
-	reqBody := revokeWorkspaceInviteReq{}
+	reqBody := contracts.RevokeWorkspaceInviteReq{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		go utils.LogError(
 			revoke_workspace_invite,

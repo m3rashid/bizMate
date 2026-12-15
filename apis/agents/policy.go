@@ -66,23 +66,13 @@ func getWorkspacePolicy(ctx *fiber.Ctx) error {
 	)
 }
 
-type updateWorkspacePolicyRequest struct {
-	Enabled              bool     `json:"enabled"`
-	ExternalPolicy       string   `json:"external_policy"`
-	ForbiddenObjectTypes []string `json:"forbidden_object_types"`
-	ApprovalFloor        []string `json:"approval_floor"`
-	PoolLimit            float64  `json:"pool_limit"`
-	BackgroundEnabled    bool     `json:"background_enabled"`
-	BackgroundLimit      float64  `json:"background_limit"`
-}
-
 func updateWorkspacePolicy(ctx *fiber.Ctx) error {
 	userId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 	if userId == uuid.Nil || workspaceId == uuid.Nil {
 		return fiber.NewError(fiber.StatusUnauthorized)
 	}
 
-	var req updateWorkspacePolicyRequest
+	var req contracts.UpdateWorkspacePolicyRequest
 	if err := ctx.BodyParser(&req); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid request body"))
 	}

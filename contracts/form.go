@@ -13,30 +13,30 @@ import (
 // (the element tree, routing rules) are opaque here: the web app refines them
 // with its own union types.
 type Form struct {
-	ID                      uuid.UUID       `json:"id"`
-	Deleted                 *bool           `json:"deleted"`
-	CreatedAt               time.Time       `json:"created_at"`
-	WorkspaceID             uuid.UUID       `json:"workspace_id"`
-	CreatedByID             uuid.UUID       `json:"created_by_id"`
-	Title                   string          `json:"title"`
-	Description             string          `json:"description"`
-	FormBody                interface{}     `json:"form_body"`
-	Active                  *bool           `json:"active"`
-	SubmitText              *string         `json:"submit_text"`
-	CancelText              *string         `json:"cancel_text"`
-	SendResponseEmail       *bool           `json:"send_response_email"`
-	AllowAnonymousResponses *bool           `json:"allow_anonymous_responses"`
-	AllowMultipleResponses  *bool           `json:"allow_multiple_responses"`
-	FirstViewedAt           *time.Time      `json:"first_viewed_at"`
-	LogoUrl                 string          `json:"logo_url"`
-	PrimaryColor            string          `json:"primary_color"`
-	ThankYouMessage         string          `json:"thank_you_message"`
-	RedirectUrl             string          `json:"redirect_url"`
-	MaxResponses            int32           `json:"max_responses"`
-	ClosesAt                *time.Time      `json:"closes_at"`
-	OneResponsePerEmail     bool            `json:"one_response_per_email"`
-	AllowResponseUpdate     bool            `json:"allow_response_update"`
-	NotificationRules       interface{}     `json:"notification_rules"`
+	ID                      uuid.UUID   `json:"id"`
+	Deleted                 *bool       `json:"deleted"`
+	CreatedAt               time.Time   `json:"created_at"`
+	WorkspaceID             uuid.UUID   `json:"workspace_id"`
+	CreatedByID             uuid.UUID   `json:"created_by_id"`
+	Title                   string      `json:"title"`
+	Description             string      `json:"description"`
+	FormBody                interface{} `json:"form_body"`
+	Active                  *bool       `json:"active"`
+	SubmitText              *string     `json:"submit_text"`
+	CancelText              *string     `json:"cancel_text"`
+	SendResponseEmail       *bool       `json:"send_response_email"`
+	AllowAnonymousResponses *bool       `json:"allow_anonymous_responses"`
+	AllowMultipleResponses  *bool       `json:"allow_multiple_responses"`
+	FirstViewedAt           *time.Time  `json:"first_viewed_at"`
+	LogoUrl                 string      `json:"logo_url"`
+	PrimaryColor            string      `json:"primary_color"`
+	ThankYouMessage         string      `json:"thank_you_message"`
+	RedirectUrl             string      `json:"redirect_url"`
+	MaxResponses            int32       `json:"max_responses"`
+	ClosesAt                *time.Time  `json:"closes_at"`
+	OneResponsePerEmail     bool        `json:"one_response_per_email"`
+	AllowResponseUpdate     bool        `json:"allow_response_update"`
+	NotificationRules       interface{} `json:"notification_rules"`
 }
 
 func optionalTime(value pgtype.Timestamptz) *time.Time {
@@ -136,4 +136,77 @@ func FormSummariesFromRows(rows []repository.PaginateFormsRow) []FormSummary {
 		})
 	}
 	return out
+}
+
+// CreateFormReqBody is the shared form settings payload.
+type CreateFormReqBody struct {
+	Title                   string     `json:"title" validate:"required,min=5,max=50"`
+	Description             string     `json:"description" validate:"max=50"`
+	Active                  *bool      `json:"active"`
+	SendResponseEmail       *bool      `json:"send_response_email"`
+	AllowAnonymousResponses *bool      `json:"allow_anonymous_responses"`
+	SubmitText              string     `json:"submit_text" validate:"min=5,max=50"`
+	CancelText              string     `json:"cancel_text" validate:"min=5,max=50"`
+	AllowMultipleResponses  *bool      `json:"allow_multiple_responses"`
+	LogoUrl                 string     `json:"logo_url" validate:"omitempty,url,max=500"`
+	PrimaryColor            string     `json:"primary_color" validate:"max=20"`
+	ThankYouMessage         string     `json:"thank_you_message" validate:"max=500"`
+	RedirectUrl             string     `json:"redirect_url" validate:"omitempty,url,max=500"`
+	MaxResponses            int32      `json:"max_responses" validate:"gte=0,lte=1000000"`
+	ClosesAt                *time.Time `json:"closes_at"`
+	OneResponsePerEmail     bool       `json:"one_response_per_email"`
+	AllowResponseUpdate     bool       `json:"allow_response_update"`
+}
+
+// CreateFormWithBodyReqBody is the create request; a new form must start with
+// at least one element. The create fields are repeated flat because tygo does
+// not flatten embedded structs.
+type CreateFormWithBodyReqBody struct {
+	Title                   string              `json:"title" validate:"required,min=5,max=50"`
+	Description             string              `json:"description" validate:"max=50"`
+	Active                  *bool               `json:"active"`
+	SendResponseEmail       *bool               `json:"send_response_email"`
+	AllowAnonymousResponses *bool               `json:"allow_anonymous_responses"`
+	SubmitText              string              `json:"submit_text" validate:"min=5,max=50"`
+	CancelText              string              `json:"cancel_text" validate:"min=5,max=50"`
+	AllowMultipleResponses  *bool               `json:"allow_multiple_responses"`
+	LogoUrl                 string              `json:"logo_url" validate:"omitempty,url,max=500"`
+	PrimaryColor            string              `json:"primary_color" validate:"max=20"`
+	ThankYouMessage         string              `json:"thank_you_message" validate:"max=500"`
+	RedirectUrl             string              `json:"redirect_url" validate:"omitempty,url,max=500"`
+	MaxResponses            int32               `json:"max_responses" validate:"gte=0,lte=1000000"`
+	ClosesAt                *time.Time          `json:"closes_at"`
+	OneResponsePerEmail     bool                `json:"one_response_per_email"`
+	AllowResponseUpdate     bool                `json:"allow_response_update"`
+	FormBody                repository.FormBody `json:"form_body" validate:"required,min=1"`
+}
+
+// UpdateFormReqBody is the update request. The create fields are repeated flat
+// because tygo does not flatten embedded structs.
+type UpdateFormReqBody struct {
+	Title                   string                              `json:"title" validate:"required,min=5,max=50"`
+	Description             string                              `json:"description" validate:"max=50"`
+	Active                  *bool                               `json:"active"`
+	SendResponseEmail       *bool                               `json:"send_response_email"`
+	AllowAnonymousResponses *bool                               `json:"allow_anonymous_responses"`
+	SubmitText              string                              `json:"submit_text" validate:"min=5,max=50"`
+	CancelText              string                              `json:"cancel_text" validate:"min=5,max=50"`
+	AllowMultipleResponses  *bool                               `json:"allow_multiple_responses"`
+	LogoUrl                 string                              `json:"logo_url" validate:"omitempty,url,max=500"`
+	PrimaryColor            string                              `json:"primary_color" validate:"max=20"`
+	ThankYouMessage         string                              `json:"thank_you_message" validate:"max=500"`
+	RedirectUrl             string                              `json:"redirect_url" validate:"omitempty,url,max=500"`
+	MaxResponses            int32                               `json:"max_responses" validate:"gte=0,lte=1000000"`
+	ClosesAt                *time.Time                          `json:"closes_at"`
+	OneResponsePerEmail     bool                                `json:"one_response_per_email"`
+	AllowResponseUpdate     bool                                `json:"allow_response_update"`
+	ID                      uuid.UUID                           `json:"id" validate:"required"`
+	NotificationRules       repository.FormNotificationRuleList `json:"notification_rules"`
+}
+
+// FormBodyReqBody replaces a form's element tree and button labels.
+type FormBodyReqBody struct {
+	FormBody   repository.FormBody `json:"form_body" validate:"required"`
+	SubmitText *string             `json:"submit_text" validate:"omitempty,max=50"`
+	CancelText *string             `json:"cancel_text" validate:"omitempty,max=50"`
 }

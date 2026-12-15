@@ -19,20 +19,13 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
-type createAgentRequest struct {
-	Name           string            `json:"name"`
-	Avatar         string            `json:"avatar"`
-	ApprovalPolicy string            `json:"approval_policy"`
-	Scopes         []agentScopeInput `json:"scopes"`
-}
-
 func createAgent(ctx *fiber.Ctx) error {
 	userId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 	if userId == uuid.Nil || workspaceId == uuid.Nil {
 		return fiber.NewError(fiber.StatusUnauthorized)
 	}
 
-	var req createAgentRequest
+	var req contracts.CreateAgentRequest
 	if err := ctx.BodyParser(&req); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid request body"))
 	}
@@ -185,10 +178,6 @@ func getAgent(ctx *fiber.Ctx) error {
 	)
 }
 
-type updateAgentStatusRequest struct {
-	Status string `json:"status"`
-}
-
 func updateAgentStatus(ctx *fiber.Ctx) error {
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
@@ -201,7 +190,7 @@ func updateAgentStatus(ctx *fiber.Ctx) error {
 		return err
 	}
 
-	var req updateAgentStatusRequest
+	var req contracts.UpdateAgentStatusRequest
 	if err := ctx.BodyParser(&req); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid request body"))
 	}
@@ -240,10 +229,6 @@ func updateAgentStatus(ctx *fiber.Ctx) error {
 	)
 }
 
-type updateAgentScopesRequest struct {
-	Scopes []agentScopeInput `json:"scopes"`
-}
-
 func updateAgentScopes(ctx *fiber.Ctx) error {
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
@@ -256,7 +241,7 @@ func updateAgentScopes(ctx *fiber.Ctx) error {
 		return err
 	}
 
-	var req updateAgentScopesRequest
+	var req contracts.UpdateAgentScopesRequest
 	if err := ctx.BodyParser(&req); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid request body"))
 	}

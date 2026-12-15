@@ -146,10 +146,6 @@ func getCalendarFeed(ctx *fiber.Ctx) error {
 	return ctx.SendString(ics)
 }
 
-type importCalendarICSReqBody struct {
-	ICS string `json:"ics" validate:"required,max=1000000"`
-}
-
 // importedCalendarEvent is the subset of a VEVENT BizMate keeps.
 type importedCalendarEvent struct {
 	Name           string
@@ -167,7 +163,7 @@ func importCalendarICS(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "User or Workspace not present"))
 	}
 
-	reqBody := importCalendarICSReqBody{}
+	reqBody := contracts.ImportCalendarICSReqBody{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}

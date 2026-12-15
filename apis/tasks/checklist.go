@@ -12,17 +12,6 @@ import (
 	"github.com/google/uuid"
 )
 
-type addChecklistItemReqBody struct {
-	Text     string `json:"text" validate:"required"`
-	Position int32  `json:"position"`
-}
-
-type updateChecklistItemReqBody struct {
-	Text     string `json:"text" validate:"required"`
-	Done     bool   `json:"done"`
-	Position int32  `json:"position"`
-}
-
 func addChecklistItem(ctx *fiber.Ctx) error {
 	_, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 	if workspaceId == uuid.Nil {
@@ -34,7 +23,7 @@ func addChecklistItem(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Unknown task"))
 	}
 
-	reqBody := addChecklistItemReqBody{}
+	reqBody := contracts.AddChecklistItemReqBody{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
@@ -86,7 +75,7 @@ func updateChecklistItem(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Unknown checklist item"))
 	}
 
-	reqBody := updateChecklistItemReqBody{}
+	reqBody := contracts.UpdateChecklistItemReqBody{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}

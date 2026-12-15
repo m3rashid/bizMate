@@ -43,12 +43,6 @@ func activeFormFromUrl(ctx *fiber.Ctx) (repository.Form, error) {
 	return form, nil
 }
 
-type formFileUploadReqBody struct {
-	Name        string `json:"name" validate:"required,max=255"`
-	ContentType string `json:"content_type" validate:"max=150"`
-	Size        int64  `json:"size" validate:"required,gt=0"`
-}
-
 // createFormFileUploadUrl reserves an asset for one answer and returns a
 // presigned S3 URL. The browser uploads directly; the answer then stores the
 // asset id.
@@ -84,7 +78,7 @@ func createFormFileUploadUrl(ctx *fiber.Ctx) error {
 		}
 	}
 
-	reqBody := formFileUploadReqBody{}
+	reqBody := contracts.FormFileUploadReqBody{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}

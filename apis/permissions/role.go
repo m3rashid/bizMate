@@ -17,7 +17,7 @@ func createRole(ctx *fiber.Ctx) error {
 	userId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 	userEmail := utils.GetUserEmailFromCtx(ctx)
 
-	reqBody := createRoleReqBody{}
+	reqBody := contracts.CreateRoleReqBody{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		go utils.LogError(
 			create_role,
@@ -161,7 +161,7 @@ func updateRole(ctx *fiber.Ctx) error {
 	userId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 	userEmail := utils.GetUserEmailFromCtx(ctx)
 
-	reqBody := updateRoleReqBody{}
+	reqBody := contracts.UpdateRoleReqBody{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		go utils.LogError(
 			update_role,
@@ -237,7 +237,7 @@ func deleteRole(ctx *fiber.Ctx) error {
 	_, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 	userEmail := utils.GetUserEmailFromCtx(ctx)
 
-	reqBody := deleteRoleReqBody{}
+	reqBody := contracts.DeleteRoleReqBody{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		go utils.LogError(
 			delete_role,
@@ -304,7 +304,7 @@ func addUserToRole(ctx *fiber.Ctx) error {
 	callerId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 	userEmail := utils.GetUserEmailFromCtx(ctx)
 
-	reqBody := addRemoveUserToRoleReqBody{}
+	reqBody := contracts.AddRemoveUserToRoleReqBody{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		go utils.LogError(
 			add_user_to_role,
@@ -394,7 +394,7 @@ func removeUserFromRole(ctx *fiber.Ctx) error {
 	callerId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 	userEmail := utils.GetUserEmailFromCtx(ctx)
 
-	reqBody := addRemoveUserToRoleReqBody{}
+	reqBody := contracts.AddRemoveUserToRoleReqBody{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		go utils.LogError(
 			remove_user_from_role,
@@ -478,7 +478,7 @@ func addBarePermissionToUser(ctx *fiber.Ctx) error {
 	callerId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 	userEmail := utils.GetUserEmailFromCtx(ctx)
 
-	reqBody := addBarePermissionReqBody{}
+	reqBody := contracts.AddBarePermissionReqBody{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		go utils.LogError(
 			add_bare_permission_to_user,
@@ -583,7 +583,7 @@ func removeBarePermissionFromUser(ctx *fiber.Ctx) error {
 	callerId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 	userEmail := utils.GetUserEmailFromCtx(ctx)
 
-	reqBody := addBarePermissionReqBody{}
+	reqBody := contracts.AddBarePermissionReqBody{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		go utils.LogError(
 			remove_bare_permission_from_user,

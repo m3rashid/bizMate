@@ -8,14 +8,14 @@
  * Activity is one workspace activity-log entry.
  */
 export interface Activity {
-	id: string;
-	time: any /* time.Time */;
-	userEmail: string;
-	logLevel: number /* int */;
-	workspaceId: string;
-	objectType: string;
-	code: string;
-	data: { [key: string]: any };
+  id: string;
+  time: any /* time.Time */;
+  userEmail: string;
+  logLevel: number /* int */;
+  workspaceId: string;
+  objectType: string;
+  code: string;
+  data: { [key: string]: any};
 }
 
 //////////
@@ -25,284 +25,374 @@ export interface Activity {
  * Agent is one agent row.
  */
 export interface Agent {
-	id: any /* uuid.UUID */;
-	workspace_id: any /* uuid.UUID */;
-	owner_id: any /* uuid.UUID */;
-	kind: string;
-	name: string;
-	avatar: string;
-	status: string;
-	approval_policy: string;
-	created_at: any /* time.Time */;
-	updated_at: any /* time.Time */;
+  id: any /* uuid.UUID */;
+  workspace_id: any /* uuid.UUID */;
+  owner_id: any /* uuid.UUID */;
+  kind: string;
+  name: string;
+  avatar: string;
+  status: string;
+  approval_policy: string;
+  created_at: any /* time.Time */;
+  updated_at: any /* time.Time */;
 }
 /**
  * AgentScope is one permission scope granted to an agent.
  */
 export interface AgentScope {
-	agent_id: any /* uuid.UUID */;
-	object_type: string;
-	level: number /* int32 */;
+  agent_id: any /* uuid.UUID */;
+  object_type: string;
+  level: number /* int32 */;
 }
 /**
  * AgentDetail is the agent document plus its scopes. The agent fields are flat
  * because tygo does not flatten Go embedding.
  */
 export interface AgentDetail {
-	id: any /* uuid.UUID */;
-	workspace_id: any /* uuid.UUID */;
-	owner_id: any /* uuid.UUID */;
-	kind: string;
-	name: string;
-	avatar: string;
-	status: string;
-	approval_policy: string;
-	created_at: any /* time.Time */;
-	updated_at: any /* time.Time */;
-	scopes: AgentScope[];
+  id: any /* uuid.UUID */;
+  workspace_id: any /* uuid.UUID */;
+  owner_id: any /* uuid.UUID */;
+  kind: string;
+  name: string;
+  avatar: string;
+  status: string;
+  approval_policy: string;
+  created_at: any /* time.Time */;
+  updated_at: any /* time.Time */;
+  scopes: AgentScope[];
 }
 /**
  * AgentRun is one run of an agent.
  */
 export interface AgentRun {
-	id: any /* uuid.UUID */;
-	agent_id: any /* uuid.UUID */;
-	workspace_id: any /* uuid.UUID */;
-	owner_id: any /* uuid.UUID */;
-	trigger: string;
-	prompt: string;
-	status: string;
-	credits_reserved: number /* float64 */;
-	credits_settled: number /* float64 */;
-	error_code?: string;
-	created_at: any /* time.Time */;
-	updated_at: any /* time.Time */;
+  id: any /* uuid.UUID */;
+  agent_id: any /* uuid.UUID */;
+  workspace_id: any /* uuid.UUID */;
+  owner_id: any /* uuid.UUID */;
+  trigger: string;
+  prompt: string;
+  status: string;
+  credits_reserved: number /* float64 */;
+  credits_settled: number /* float64 */;
+  error_code?: string;
+  created_at: any /* time.Time */;
+  updated_at: any /* time.Time */;
 }
 /**
  * AgentRunEvent is one stored event of a run. Payload stays bytes so the JSON
  * encoding (base64 in the run endpoint) is unchanged.
  */
 export interface AgentRunEvent {
-	id: number /* int64 */;
-	run_id: any /* uuid.UUID */;
-	seq: number /* int32 */;
-	type: string;
-	payload: string /* []byte */;
-	created_at: any /* time.Time */;
+  id: number /* int64 */;
+  run_id: any /* uuid.UUID */;
+  seq: number /* int32 */;
+  type: string;
+  payload: string /* []byte */;
+  created_at: any /* time.Time */;
 }
 /**
  * AgentRunDetail is one run with its event log.
  */
 export interface AgentRunDetail {
-	run: AgentRun;
-	events: AgentRunEvent[];
+  run: AgentRun;
+  events: AgentRunEvent[];
 }
 /**
  * AgentStreamEvent is one event emitted by the SSE stream endpoint.
  */
 export interface AgentStreamEvent {
-	seq: number /* int32 */;
-	type: string;
-	payload: any /* json.RawMessage */;
-	createdAt: any /* time.Time */;
+  seq: number /* int32 */;
+  type: string;
+  payload: any /* json.RawMessage */;
+  createdAt: any /* time.Time */;
 }
 /**
  * ApprovalRequest is one approval row.
  */
 export interface ApprovalRequest {
-	id: any /* uuid.UUID */;
-	action_id: any /* uuid.UUID */;
-	owner_id: any /* uuid.UUID */;
-	approver_id?: string;
-	status: string;
-	decision_note?: string;
-	decided_at?: any /* time.Time */;
-	created_at: any /* time.Time */;
+  id: any /* uuid.UUID */;
+  action_id: any /* uuid.UUID */;
+  owner_id: any /* uuid.UUID */;
+  approver_id?: string;
+  status: string;
+  decision_note?: string;
+  decided_at?: any /* time.Time */;
+  created_at: any /* time.Time */;
 }
 /**
  * ApprovalCard is one pending approval in the inbox list.
  */
 export interface ApprovalCard {
-	approval_id: any /* uuid.UUID */;
-	owner_id: any /* uuid.UUID */;
-	created_at: any /* time.Time */;
-	action_id: any /* uuid.UUID */;
-	tool_name: string;
-	risk: string;
-	object_type: string;
-	object_id: any /* uuid.UUID */;
-	run_id: any /* uuid.UUID */;
-	prompt: string;
-	run_status: string;
-	agent_id: any /* uuid.UUID */;
-	agent_name: string;
+  approval_id: any /* uuid.UUID */;
+  owner_id: any /* uuid.UUID */;
+  created_at: any /* time.Time */;
+  action_id: any /* uuid.UUID */;
+  tool_name: string;
+  risk: string;
+  object_type: string;
+  object_id: any /* uuid.UUID */;
+  run_id: any /* uuid.UUID */;
+  prompt: string;
+  run_status: string;
+  agent_id: any /* uuid.UUID */;
+  agent_name: string;
 }
 /**
  * ApprovalAction is the proposed action shown on the approval detail page.
  */
 export interface ApprovalAction {
-	id: any /* uuid.UUID */;
-	tool_name: string;
-	risk: string;
-	object_type: string;
-	object_id: any /* uuid.UUID */;
-	status: string;
-	input: any /* json.RawMessage */;
-	diff: any /* json.RawMessage */;
-	undo_expires_at?: any /* time.Time */;
+  id: any /* uuid.UUID */;
+  tool_name: string;
+  risk: string;
+  object_type: string;
+  object_id: any /* uuid.UUID */;
+  status: string;
+  input: any /* json.RawMessage */;
+  diff: any /* json.RawMessage */;
+  undo_expires_at?: any /* time.Time */;
 }
 /**
  * ApprovalRun is the run an approval belongs to.
  */
 export interface ApprovalRun {
-	id: any /* uuid.UUID */;
-	prompt: string;
-	status: string;
+  id: any /* uuid.UUID */;
+  prompt: string;
+  status: string;
 }
 /**
  * ApprovalAgent is the agent that proposed the action.
  */
 export interface ApprovalAgent {
-	id: any /* uuid.UUID */;
-	name: string;
+  id: any /* uuid.UUID */;
+  name: string;
 }
 /**
  * ApprovalDetail is the full approval document.
  */
 export interface ApprovalDetail {
-	approval: ApprovalRequest;
-	action: ApprovalAction;
-	run: ApprovalRun;
-	agent: ApprovalAgent;
+  approval: ApprovalRequest;
+  action: ApprovalAction;
+  run: ApprovalRun;
+  agent: ApprovalAgent;
 }
 /**
  * AgentConnection is one external client connection.
  */
 export interface AgentConnection {
-	id: any /* uuid.UUID */;
-	agent_id: any /* uuid.UUID */;
-	client_id: any /* uuid.UUID */;
-	client_name: string;
-	user_id: any /* uuid.UUID */;
-	status: string;
-	scopes: string[];
-	tool_call_count: number /* int64 */;
-	created_at?: any /* time.Time */;
-	last_used_at?: any /* time.Time */;
-	revoked_at?: any /* time.Time */;
+  id: any /* uuid.UUID */;
+  agent_id: any /* uuid.UUID */;
+  client_id: any /* uuid.UUID */;
+  client_name: string;
+  user_id: any /* uuid.UUID */;
+  status: string;
+  scopes: string[];
+  tool_call_count: number /* int64 */;
+  created_at?: any /* time.Time */;
+  last_used_at?: any /* time.Time */;
+  revoked_at?: any /* time.Time */;
 }
 /**
  * AgentSchedule is one recurring run of an agent.
  */
 export interface AgentSchedule {
-	id: any /* uuid.UUID */;
-	workspace_id: any /* uuid.UUID */;
-	agent_id: any /* uuid.UUID */;
-	prompt: string;
-	schedule: string;
-	timezone: string;
-	enabled: boolean;
-	last_run_at?: any /* time.Time */;
-	next_run_at?: any /* time.Time */;
-	created_by_id: any /* uuid.UUID */;
-	created_at: any /* time.Time */;
+  id: any /* uuid.UUID */;
+  workspace_id: any /* uuid.UUID */;
+  agent_id: any /* uuid.UUID */;
+  prompt: string;
+  schedule: string;
+  timezone: string;
+  enabled: boolean;
+  last_run_at?: any /* time.Time */;
+  next_run_at?: any /* time.Time */;
+  created_by_id: any /* uuid.UUID */;
+  created_at: any /* time.Time */;
 }
 /**
  * AgentAccountUsage is one credit account's balance.
  */
 export interface AgentAccountUsage {
-	limit: number /* float64 */;
-	reserved: number /* float64 */;
-	used: number /* float64 */;
-	remaining: number /* float64 */;
+  limit: number /* float64 */;
+  reserved: number /* float64 */;
+  used: number /* float64 */;
+  remaining: number /* float64 */;
 }
 /**
  * AgentUsageUser is one member's allowance in the usage report.
  */
 export interface AgentUsageUser {
-	id: any /* uuid.UUID */;
-	user_id?: string;
-	limit: number /* float64 */;
-	reserved: number /* float64 */;
-	used: number /* float64 */;
-	user_name: string;
-	user_email: string;
+  id: any /* uuid.UUID */;
+  user_id?: string;
+  limit: number /* float64 */;
+  reserved: number /* float64 */;
+  used: number /* float64 */;
+  user_name: string;
+  user_email: string;
 }
 /**
  * AgentUsageAgent is one agent's spend in the usage report.
  */
 export interface AgentUsageAgent {
-	agent_id?: string;
-	agent_name: string;
-	used: number /* float64 */;
+  agent_id?: string;
+  agent_name: string;
+  used: number /* float64 */;
 }
 /**
  * AgentUsage is the credit usage report. The admin-only lists are pointers so
  * non-admins get no keys at all while admins still get [] when empty.
  */
 export interface AgentUsage {
-	period_start: string;
-	reset_date: string;
-	pool: AgentAccountUsage;
-	my_allowance: AgentAccountUsage;
-	background: AgentAccountUsage;
-	users?: AgentUsageUser[];
-	agents?: AgentUsageAgent[];
-	top_consumers?: AgentUsageAgent[];
+  period_start: string;
+  reset_date: string;
+  pool: AgentAccountUsage;
+  my_allowance: AgentAccountUsage;
+  background: AgentAccountUsage;
+  users?: AgentUsageUser[];
+  agents?: AgentUsageAgent[];
+  top_consumers?: AgentUsageAgent[];
 }
 /**
  * WorkspaceAgentPolicy is the workspace agent policy document.
  */
 export interface WorkspaceAgentPolicy {
-	workspace_id: any /* uuid.UUID */;
-	enabled: boolean;
-	external_policy: string;
-	forbidden_object_types: any /* json.RawMessage */;
-	approval_floor: any /* json.RawMessage */;
-	pool_limit: number /* float64 */;
-	period_start: string;
-	background_enabled: boolean;
-	background_limit: number /* float64 */;
-	updated_at?: any /* time.Time */;
+  workspace_id: any /* uuid.UUID */;
+  enabled: boolean;
+  external_policy: string;
+  forbidden_object_types: any /* json.RawMessage */;
+  approval_floor: any /* json.RawMessage */;
+  pool_limit: number /* float64 */;
+  period_start: string;
+  background_enabled: boolean;
+  background_limit: number /* float64 */;
+  updated_at?: any /* time.Time */;
 }
 /**
  * AllowedExternalClient is one external OAuth client allowed in the workspace.
  */
 export interface AllowedExternalClient {
-	client_id: any /* uuid.UUID */;
-	client_name: string;
-	max_scopes: string[];
-	require_approval: boolean;
-	status: string;
+  client_id: any /* uuid.UUID */;
+  client_name: string;
+  max_scopes: string[];
+  require_approval: boolean;
+  status: string;
 }
 /**
  * PendingExternalClient is one external OAuth client waiting for approval.
  */
 export interface PendingExternalClient {
-	id: any /* uuid.UUID */;
-	name: string;
-	redirect_uris: string[];
-	created_at: string;
+  id: any /* uuid.UUID */;
+  name: string;
+  redirect_uris: string[];
+  created_at: string;
 }
 /**
  * ExternalClients is the external client settings page.
  */
 export interface ExternalClients {
-	allowed: AllowedExternalClient[];
-	pending: PendingExternalClient[];
+  allowed: AllowedExternalClient[];
+  pending: PendingExternalClient[];
 }
 /**
  * AgentAllowanceUpdate is the answer of an allowance change.
  */
 export interface AgentAllowanceUpdate {
-	user_id: any /* uuid.UUID */;
-	limit: number /* float64 */;
+  user_id: any /* uuid.UUID */;
+  limit: number /* float64 */;
 }
 /**
  * AgentUndoRequested reports how many run actions were queued for undo.
  */
 export interface AgentUndoRequested {
-	requested: number /* int */;
+  requested: number /* int */;
+}
+/**
+ * AgentScopeInput is one requested permission scope for an agent.
+ */
+export interface AgentScopeInput {
+  object_type: string;
+  level: number /* int32 */;
+}
+/**
+ * CreateAgentRequest is the request to create an agent.
+ */
+export interface CreateAgentRequest {
+  name: string;
+  avatar: string;
+  approval_policy: string;
+  scopes: AgentScopeInput[];
+}
+/**
+ * UpdateAgentStatusRequest pauses, resumes or archives an agent.
+ */
+export interface UpdateAgentStatusRequest {
+  status: string;
+}
+/**
+ * UpdateAgentScopesRequest replaces an agent's permission scopes.
+ */
+export interface UpdateAgentScopesRequest {
+  scopes: AgentScopeInput[];
+}
+/**
+ * CreateScheduleRequest schedules a recurring agent prompt.
+ */
+export interface CreateScheduleRequest {
+  prompt: string;
+  schedule: string;
+  timezone: string;
+}
+/**
+ * CreateAgentRunRequest starts one agent run.
+ */
+export interface CreateAgentRunRequest {
+  prompt: string;
+}
+/**
+ * UpdateAllowanceRequest sets a member's credit allowance.
+ */
+export interface UpdateAllowanceRequest {
+  user_id: string;
+  limit: number /* float64 */;
+}
+/**
+ * DecideApprovalRequest approves or rejects a pending agent action.
+ */
+export interface DecideApprovalRequest {
+  decision: string;
+  note: string;
+  input: any /* json.RawMessage */;
+}
+/**
+ * UpdateWorkspacePolicyRequest changes the workspace's agent policy.
+ */
+export interface UpdateWorkspacePolicyRequest {
+  enabled: boolean;
+  external_policy: string;
+  forbidden_object_types: string[];
+  approval_floor: string[];
+  pool_limit: number /* float64 */;
+  background_enabled: boolean;
+  background_limit: number /* float64 */;
+}
+/**
+ * AllowClientRequest allows an external OAuth client in the workspace.
+ */
+export interface AllowClientRequest {
+  client_id: string;
+  max_scopes: string[];
+  require_approval: boolean;
+}
+/**
+ * ClientOnlyRequest identifies one external client.
+ */
+export interface ClientOnlyRequest {
+  client_id: string;
+}
+/**
+ * ApprovePendingClientRequest approves a pending external client.
+ */
+export interface ApprovePendingClientRequest {
+  max_scopes: string[];
+  require_approval: boolean;
 }
 
 //////////
@@ -312,168 +402,335 @@ export interface AgentUndoRequested {
  * PartialUser is the public user payload returned by the auth endpoints.
  */
 export interface PartialUser {
-	id: any /* uuid.UUID */;
-	name: string;
-	email: string;
-	avatar: string;
-	createdAt: any /* time.Time */;
+  id: any /* uuid.UUID */;
+  name: string;
+  email: string;
+  avatar: string;
+  createdAt: any /* time.Time */;
 }
 /**
  * AccountUser is the signed-in user's account settings payload.
  */
 export interface AccountUser {
-	id: any /* uuid.UUID */;
-	name: string;
-	email: string;
-	phone: string;
-	avatar: string;
-	locale: string;
-	provider: string;
-	twoFactorEnabled: boolean;
-	/**
-	 * remaining unused recovery codes; zero when 2FA is off
-	 */
-	recoveryCodesRemaining: number /* int64 */;
-	passkeysEnabled: boolean;
+  id: any /* uuid.UUID */;
+  name: string;
+  email: string;
+  phone: string;
+  avatar: string;
+  locale: string;
+  provider: string;
+  twoFactorEnabled: boolean;
+  /**
+   * remaining unused recovery codes; zero when 2FA is off
+   */
+  recoveryCodesRemaining: number /* int64 */;
+  passkeysEnabled: boolean;
 }
 /**
  * AccountSession is one device entry of the account session list.
  */
 export interface AccountSession {
-	id: any /* uuid.UUID */;
-	userAgent: string;
-	ip: string;
-	createdAt: any /* time.Time */;
-	lastSeenAt: any /* time.Time */;
-	current: boolean;
+  id: any /* uuid.UUID */;
+  userAgent: string;
+  ip: string;
+  createdAt: any /* time.Time */;
+  lastSeenAt: any /* time.Time */;
+  current: boolean;
 }
 /**
  * AccountPasskey is one registered passkey.
  */
 export interface AccountPasskey {
-	id: any /* uuid.UUID */;
-	name: string;
-	createdAt: any /* time.Time */;
-	lastUsedAt?: any /* time.Time */;
+  id: any /* uuid.UUID */;
+  name: string;
+  createdAt: any /* time.Time */;
+  lastUsedAt?: any /* time.Time */;
 }
 /**
  * Workspace mirrors the workspace row returned by the workspace endpoints.
  */
 export interface Workspace {
-	id: any /* uuid.UUID */;
-	name: string;
-	description?: string;
-	deleted?: boolean;
-	color: string;
-	created_at: any /* time.Time */;
-	created_by_id: any /* uuid.UUID */;
+  id: any /* uuid.UUID */;
+  name: string;
+  description?: string;
+  deleted?: boolean;
+  color: string;
+  created_at: any /* time.Time */;
+  created_by_id: any /* uuid.UUID */;
 }
 /**
  * WorkspaceInviteRecord is one invitation as the workspace admin sees it.
  */
 export interface WorkspaceInviteRecord {
-	id: any /* uuid.UUID */;
-	workspace_id: any /* uuid.UUID */;
-	email: string;
-	status: number /* int32 */;
-	created_by_id: any /* uuid.UUID */;
-	created_at: any /* time.Time */;
+  id: any /* uuid.UUID */;
+  workspace_id: any /* uuid.UUID */;
+  email: string;
+  status: number /* int32 */;
+  created_by_id: any /* uuid.UUID */;
+  created_at: any /* time.Time */;
 }
 /**
  * WorkspaceInvite is one pending invitation as the invited user sees it.
  */
 export interface WorkspaceInvite {
-	invite_id: any /* uuid.UUID */;
-	workspace_id: any /* uuid.UUID */;
-	workspace_name: string;
-	email: string;
-	status: number /* int32 */;
-	created_by_id: any /* uuid.UUID */;
+  invite_id: any /* uuid.UUID */;
+  workspace_id: any /* uuid.UUID */;
+  workspace_name: string;
+  email: string;
+  status: number /* int32 */;
+  created_by_id: any /* uuid.UUID */;
 }
 /**
  * WorkspaceUser is one member row of the workspace user list: the member's
  * account fields plus the role they hold in the workspace.
  */
 export interface WorkspaceUser {
-	id: any /* uuid.UUID */;
-	name: string;
-	email: string;
-	phone: string;
-	avatar: string;
-	deactivated?: boolean;
-	created_at: any /* time.Time */;
-	provider: string;
-	role_id?: string;
-	role_name?: string;
+  id: any /* uuid.UUID */;
+  name: string;
+  email: string;
+  phone: string;
+  avatar: string;
+  deactivated?: boolean;
+  created_at: any /* time.Time */;
+  provider: string;
+  role_id?: string;
+  role_name?: string;
 }
 /**
  * WorkspaceMember is one workspace member as pickers see it: id and display
  * name only, so emails stay private.
  */
 export interface WorkspaceMember {
-	id: any /* uuid.UUID */;
-	name: string;
+  id: any /* uuid.UUID */;
+  name: string;
 }
 /**
  * AuthSession is the check-auth answer: the signed-in user and a bearer token.
  */
 export interface AuthSession {
-	user: PartialUser;
-	token: string;
+  user: PartialUser;
+  token: string;
 }
 /**
  * TwoFactorChallenge is the login answer when a second factor is required.
  */
 export interface TwoFactorChallenge {
-	twoFactorRequired: boolean;
-	challenge: string;
+  twoFactorRequired: boolean;
+  challenge: string;
 }
 /**
  * TwoFactorSetup is the secret and otpauth URI shown while enrolling.
  */
 export interface TwoFactorSetup {
-	secret: string;
-	otpauthUri: string;
+  secret: string;
+  otpauthUri: string;
 }
 /**
  * RecoveryCodes are the one-time codes returned when 2FA is enabled or
  * regenerated.
  */
 export interface RecoveryCodes {
-	recoveryCodes: string[];
+  recoveryCodes: string[];
 }
 /**
  * OAuthRedirect is the consent decision answer: where the browser goes next.
  */
 export interface OAuthRedirect {
-	redirect_to: string;
+  redirect_to: string;
 }
 /**
  * OAuthConsentClient is the client asking for access on the consent page.
  */
 export interface OAuthConsentClient {
-	id: any /* uuid.UUID */;
-	name: string;
-	origin: string;
+  id: any /* uuid.UUID */;
+  name: string;
+  origin: string;
 }
 /**
  * OAuthConsentWorkspace is one workspace the user can grant the client in.
  */
 export interface OAuthConsentWorkspace {
-	id: any /* uuid.UUID */;
-	name: string;
-	scopes: string[];
+  id: any /* uuid.UUID */;
+  name: string;
+  scopes: string[];
 }
 /**
  * OAuthConsent is the authorization request the consent page renders.
  */
 export interface OAuthConsent {
-	client: OAuthConsentClient;
-	redirect_uri: string;
-	scopes: string[];
-	state: string;
-	resource: string;
-	workspaces: OAuthConsentWorkspace[];
+  client: OAuthConsentClient;
+  redirect_uri: string;
+  scopes: string[];
+  state: string;
+  resource: string;
+  workspaces: OAuthConsentWorkspace[];
+}
+/**
+ * RegisterBodyReq is the sign-up request.
+ */
+export interface RegisterBodyReq {
+  name: string;
+  email: string;
+  phone?: string;
+  password: string;
+}
+/**
+ * LoginBodyReq is the password login request.
+ */
+export interface LoginBodyReq {
+  email: string;
+  password: string;
+}
+/**
+ * ForgotPasswordReq asks for a password reset link.
+ */
+export interface ForgotPasswordReq {
+  email: string;
+}
+/**
+ * ResetPasswordReq sets a new password with a reset token.
+ */
+export interface ResetPasswordReq {
+  token: string;
+  password: string;
+}
+/**
+ * VerifyEmailReq proves an email address with a token.
+ */
+export interface VerifyEmailReq {
+  token: string;
+}
+/**
+ * ResendVerificationReq asks for a new verification email.
+ */
+export interface ResendVerificationReq {
+  email: string;
+}
+/**
+ * CreateWorkspaceReq is the request to create a workspace.
+ */
+export interface CreateWorkspaceReq {
+  name: string;
+  color: string;
+  description: string;
+}
+/**
+ * AcceptOrRejectWorkspaceInviteReq answers a workspace invite. Token is only
+ * required when accepting: it proves ownership of the invited email.
+ */
+export interface AcceptOrRejectWorkspaceInviteReq {
+  inviteId: any /* uuid.UUID */;
+  accepted?: boolean;
+  token: string;
+}
+/**
+ * SendWorkspaceInviteReq invites an email to the workspace.
+ */
+export interface SendWorkspaceInviteReq {
+  email: string;
+}
+/**
+ * RevokeWorkspaceInviteReq revokes a pending workspace invite.
+ */
+export interface RevokeWorkspaceInviteReq {
+  inviteId: any /* uuid.UUID */;
+}
+/**
+ * RemoveUserFromWorkspaceReqBody removes a member from the workspace.
+ */
+export interface RemoveUserFromWorkspaceReqBody {
+  userId: any /* uuid.UUID */;
+}
+/**
+ * UpdateWorkspaceReq is the request to edit a workspace.
+ */
+export interface UpdateWorkspaceReq {
+  name: string;
+  color: string;
+  description: string;
+}
+/**
+ * TransferWorkspaceOwnershipReq hands the workspace to another member.
+ */
+export interface TransferWorkspaceOwnershipReq {
+  userId: any /* uuid.UUID */;
+}
+/**
+ * DeleteWorkspaceReq deletes a workspace; the password is rechecked.
+ */
+export interface DeleteWorkspaceReq {
+  password: string;
+}
+/**
+ * UpdateAccountProfileReq edits the signed-in user's profile.
+ */
+export interface UpdateAccountProfileReq {
+  name: string;
+  phone: string;
+  avatar: string;
+  locale: string;
+}
+/**
+ * ChangePasswordReq changes the password after proving the current one.
+ */
+export interface ChangePasswordReq {
+  currentPassword: string;
+  newPassword: string;
+}
+/**
+ * ChangeEmailReq changes the account email after proving the password.
+ */
+export interface ChangeEmailReq {
+  email: string;
+  password: string;
+}
+/**
+ * DeleteAccountReq deletes the account; the password is rechecked.
+ */
+export interface DeleteAccountReq {
+  password: string;
+}
+/**
+ * RevokeSessionReq revokes one signed-in session.
+ */
+export interface RevokeSessionReq {
+  sessionId: any /* uuid.UUID */;
+}
+/**
+ * TwoFactorPasswordReq rechecks the password for a 2FA change.
+ */
+export interface TwoFactorPasswordReq {
+  password: string;
+}
+/**
+ * TwoFactorCodeReq confirms a change with a 2FA code.
+ */
+export interface TwoFactorCodeReq {
+  code: string;
+}
+/**
+ * TwoFactorLoginReq completes a login with a second factor.
+ */
+export interface TwoFactorLoginReq {
+  challenge: string;
+  code: string;
+  /**
+   * skip the code on this browser for 30 days
+   */
+  rememberDevice: boolean;
+}
+/**
+ * DeletePasskeyReq removes one registered passkey.
+ */
+export interface DeletePasskeyReq {
+  id: any /* uuid.UUID */;
+  password: string;
+}
+/**
+ * TwoFactorChallengeReq names a pending 2FA login challenge.
+ */
+export interface TwoFactorChallengeReq {
+  challenge: string;
 }
 
 //////////
@@ -483,60 +740,144 @@ export interface OAuthConsent {
  * CalendarEventParticipant is one person on an event, with their invite state.
  */
 export interface CalendarEventParticipant {
-	event_id: any /* uuid.UUID */;
-	user_id: any /* uuid.UUID */;
-	name: string;
-	email: string;
-	invite_status?: number /* int32 */;
+  event_id: any /* uuid.UUID */;
+  user_id: any /* uuid.UUID */;
+  name: string;
+  email: string;
+  invite_status?: number /* int32 */;
 }
 /**
  * CalendarEvent is one event row plus the people on it, so the UI can describe
  * a meeting without one request per event.
  */
 export interface CalendarEvent {
-	id: any /* uuid.UUID */;
-	deleted?: boolean;
-	created_at: any /* time.Time */;
-	name: string;
-	is_private?: boolean;
-	start_time: any /* time.Time */;
-	end_time: any /* time.Time */;
-	recurrence_rule?: string;
-	description?: string;
-	created_by_id: any /* uuid.UUID */;
-	workspace_id: any /* uuid.UUID */;
-	location?: string;
-	is_all_day: boolean;
-	color?: string;
-	reminder_minutes: number /* int32 */;
-	participants: CalendarEventParticipant[];
+  id: any /* uuid.UUID */;
+  deleted?: boolean;
+  created_at: any /* time.Time */;
+  name: string;
+  is_private?: boolean;
+  start_time: any /* time.Time */;
+  end_time: any /* time.Time */;
+  recurrence_rule?: string;
+  description?: string;
+  created_by_id: any /* uuid.UUID */;
+  workspace_id: any /* uuid.UUID */;
+  location?: string;
+  is_all_day: boolean;
+  color?: string;
+  reminder_minutes: number /* int32 */;
+  participants: CalendarEventParticipant[];
 }
 /**
  * CalendarEventException is one overridden occurrence of a recurring event.
  */
 export interface CalendarEventException {
-	id: any /* uuid.UUID */;
-	event_id: any /* uuid.UUID */;
-	occurrence_time: any /* time.Time */;
-	action: number /* int32 */;
-	created_by_id: any /* uuid.UUID */;
+  id: any /* uuid.UUID */;
+  event_id: any /* uuid.UUID */;
+  occurrence_time: any /* time.Time */;
+  action: number /* int32 */;
+  created_by_id: any /* uuid.UUID */;
 }
 /**
  * CalendarEventInvite is one attendee's invitation to an event.
  */
 export interface CalendarEventInvite {
-	id: any /* uuid.UUID */;
-	event_id: any /* uuid.UUID */;
-	user_id: any /* uuid.UUID */;
-	status: number /* int32 */;
-	created_by_id: any /* uuid.UUID */;
-	created_at: any /* time.Time */;
+  id: any /* uuid.UUID */;
+  event_id: any /* uuid.UUID */;
+  user_id: any /* uuid.UUID */;
+  status: number /* int32 */;
+  created_by_id: any /* uuid.UUID */;
+  created_at: any /* time.Time */;
 }
 /**
  * CalendarFeedToken is the signed token of the user's calendar feed URL.
  */
 export interface CalendarFeedToken {
-	token: string;
+  token: string;
+}
+/**
+ * CreateCalendarEventReqBody is the request to create a calendar event.
+ */
+export interface CreateCalendarEventReqBody {
+  name: string;
+  description: string;
+  start_time: string;
+  end_time: string;
+  is_private?: boolean;
+  location: string;
+  is_all_day: boolean;
+  color: string;
+  attendee_ids: any /* uuid.UUID */[];
+  attendee_role_ids: any /* uuid.UUID */[];
+  /**
+   * minutes before the event starts; 0 = no reminder
+   */
+  reminder_minutes: number /* int32 */;
+  /**
+   * iCal-style rule, e.g. "FREQ=WEEKLY"; empty/absent = one-off event.
+   * shortcut: occurrence-level exceptions (skip/modify one date) are not
+   * implemented — editing or deleting acts on the whole series
+   */
+  recurrence_rule: string;
+}
+/**
+ * UpdateCalendarEventReqBody repeats the create fields flat because tygo does
+ * not flatten embedded structs.
+ */
+export interface UpdateCalendarEventReqBody {
+  name: string;
+  description: string;
+  start_time: string;
+  end_time: string;
+  is_private?: boolean;
+  location: string;
+  is_all_day: boolean;
+  color: string;
+  attendee_ids: any /* uuid.UUID */[];
+  attendee_role_ids: any /* uuid.UUID */[];
+  reminder_minutes: number /* int32 */;
+  recurrence_rule: string;
+  event_id: any /* uuid.UUID */;
+  /**
+   * which occurrences an edit applies to; empty or "all" edits the whole series
+   */
+  edit_scope: string;
+  occurrence_time: string;
+}
+/**
+ * DeleteCalendarEventReqBody picks which occurrences a delete applies to.
+ */
+export interface DeleteCalendarEventReqBody {
+  delete_scope: string;
+  occurrence_time: string;
+}
+/**
+ * FindTimeWindow is one candidate window for a meeting.
+ */
+export interface FindTimeWindow {
+  from: string;
+  to: string;
+}
+/**
+ * FindTimeReqBody is the request to find a free slot for a meeting.
+ */
+export interface FindTimeReqBody {
+  attendee_ids: any /* uuid.UUID */[];
+  duration_minutes: number /* int */;
+  windows: FindTimeWindow[];
+}
+/**
+ * RespondCalendarInviteReqBody accepts or declines an invite.
+ */
+export interface RespondCalendarInviteReqBody {
+  event_id: any /* uuid.UUID */;
+  accepted: boolean;
+}
+/**
+ * ImportCalendarICSReqBody imports events from an iCalendar file.
+ */
+export interface ImportCalendarICSReqBody {
+  ics: string;
 }
 
 //////////
@@ -551,17 +892,17 @@ generated with tygo (`make types`) - never hand-edited.
  * PublicConfig is the non-sensitive deployment flags the web app renders.
  */
 export interface PublicConfig {
-	passkeysEnabled: boolean;
-	googleOauthEnabled: boolean;
+  passkeysEnabled: boolean;
+  googleOauthEnabled: boolean;
 }
 /**
  * AssetUpload is one presigned direct upload: where to PUT the bytes, with
  * which headers, and the asset id the caller stores afterwards.
  */
 export interface AssetUpload {
-	asset_id: any /* uuid.UUID */;
-	upload_url: string;
-	headers: { [key: string]: string };
+  asset_id: any /* uuid.UUID */;
+  upload_url: string;
+  headers: { [key: string]: string};
 }
 
 //////////
@@ -571,35 +912,35 @@ export interface AssetUpload {
  * DashboardFormCounts is the active/inactive split of workspace forms.
  */
 export interface DashboardFormCounts {
-	active: number /* int64 */;
-	inactive: number /* int64 */;
+  active: number /* int64 */;
+  inactive: number /* int64 */;
 }
 /**
  * DashboardTaskPreview is one of this week's tasks shown on the dashboard.
  */
 export interface DashboardTaskPreview {
-	id: any /* uuid.UUID */;
-	title: string;
-	status: string;
-	due_date?: any /* time.Time */;
+  id: any /* uuid.UUID */;
+  title: string;
+  status: string;
+  due_date?: any /* time.Time */;
 }
 /**
  * DashboardTaskSummary is the signed-in user's own work: open tasks, what is
  * due this week, what is already late, and the first few of this week's tasks.
  */
 export interface DashboardTaskSummary {
-	open: number /* int64 */;
-	dueThisWeek: number /* int64 */;
-	overdue: number /* int64 */;
-	thisWeek: DashboardTaskPreview[];
+  open: number /* int64 */;
+  dueThisWeek: number /* int64 */;
+  overdue: number /* int64 */;
+  thisWeek: DashboardTaskPreview[];
 }
 /**
  * DashboardResponse is the workspace home payload.
  */
 export interface DashboardResponse {
-	form: DashboardFormCounts;
-	users: number /* int64 */;
-	tasks: DashboardTaskSummary;
+  form: DashboardFormCounts;
+  users: number /* int64 */;
+  tasks: DashboardTaskSummary;
 }
 
 //////////
@@ -609,21 +950,21 @@ export interface DashboardResponse {
  * ApiResponse is the envelope every JSON endpoint returns.
  */
 export interface ApiResponse<T extends any> {
-	data: T;
-	message: string;
-	success: boolean;
+  data: T;
+  message: string;
+  success: boolean;
 }
 /**
  * PaginationResponse is a page of documents plus its metadata.
  */
 export interface PaginationResponse<T extends any> {
-	docs: T[];
-	limit: number /* int32 */;
-	count: number /* int */;
-	totalDocs: number /* int64 */;
-	page: number /* int32 */;
-	hasNextPage: boolean;
-	hasPreviousPage: boolean;
+  docs: T[];
+  limit: number /* int32 */;
+  count: number /* int */;
+  totalDocs: number /* int64 */;
+  page: number /* int32 */;
+  hasNextPage: boolean;
+  hasPreviousPage: boolean;
 }
 
 //////////
@@ -633,16 +974,39 @@ export interface PaginationResponse<T extends any> {
  * ExportField is one exportable column: the JSON key and its display label.
  */
 export interface ExportField {
-	name: string;
-	label: string;
+  name: string;
+  label: string;
 }
 /**
  * ExportTableFields is the column list the export dialog requests before
  * exporting a table.
  */
 export interface ExportTableFields {
-	fileNameWithoutExt: string;
-	fields: ExportField[];
+  fileNameWithoutExt: string;
+  fields: ExportField[];
+}
+/**
+ * ExportFormat is the file format of a table export.
+ */
+export const ExportFormatExcel = "xlsx";
+export const ExportFormatCsv = "csv";
+export type ExportFormat = typeof ExportFormatExcel | typeof ExportFormatCsv;
+/**
+ * ExportTableReqBody is the request to export one table.
+ */
+export interface ExportTableReqBody {
+  tableName: string;
+  fields: string[];
+  format: ExportFormat;
+  formId: string;
+  responseId: string;
+}
+/**
+ * ExportTableFieldsReqBody asks which columns a table can export.
+ */
+export interface ExportTableFieldsReqBody {
+  tableName: string;
+  formId: string;
 }
 
 //////////
@@ -654,56 +1018,133 @@ export interface ExportTableFields {
  * with its own union types.
  */
 export interface Form {
-	id: any /* uuid.UUID */;
-	deleted?: boolean;
-	created_at: any /* time.Time */;
-	workspace_id: any /* uuid.UUID */;
-	created_by_id: any /* uuid.UUID */;
-	title: string;
-	description: string;
-	form_body: any;
-	active?: boolean;
-	submit_text?: string;
-	cancel_text?: string;
-	send_response_email?: boolean;
-	allow_anonymous_responses?: boolean;
-	allow_multiple_responses?: boolean;
-	first_viewed_at?: any /* time.Time */;
-	logo_url: string;
-	primary_color: string;
-	thank_you_message: string;
-	redirect_url: string;
-	max_responses: number /* int32 */;
-	closes_at?: any /* time.Time */;
-	one_response_per_email: boolean;
-	allow_response_update: boolean;
-	notification_rules: any;
+  id: any /* uuid.UUID */;
+  deleted?: boolean;
+  created_at: any /* time.Time */;
+  workspace_id: any /* uuid.UUID */;
+  created_by_id: any /* uuid.UUID */;
+  title: string;
+  description: string;
+  form_body: any;
+  active?: boolean;
+  submit_text?: string;
+  cancel_text?: string;
+  send_response_email?: boolean;
+  allow_anonymous_responses?: boolean;
+  allow_multiple_responses?: boolean;
+  first_viewed_at?: any /* time.Time */;
+  logo_url: string;
+  primary_color: string;
+  thank_you_message: string;
+  redirect_url: string;
+  max_responses: number /* int32 */;
+  closes_at?: any /* time.Time */;
+  one_response_per_email: boolean;
+  allow_response_update: boolean;
+  notification_rules: any;
 }
 /**
  * FormSummary is one row of the forms list: the query leaves out the body and
  * routing rules, which only the single-form endpoint returns.
  */
 export interface FormSummary {
-	id: any /* uuid.UUID */;
-	created_at: any /* time.Time */;
-	workspace_id: any /* uuid.UUID */;
-	created_by_id: any /* uuid.UUID */;
-	title: string;
-	active?: boolean;
-	description: string;
-	send_response_email?: boolean;
-	allow_anonymous_responses?: boolean;
-	allow_multiple_responses?: boolean;
-	submit_text?: string;
-	cancel_text?: string;
-	logo_url: string;
-	primary_color: string;
-	thank_you_message: string;
-	redirect_url: string;
-	max_responses: number /* int32 */;
-	closes_at?: any /* time.Time */;
-	one_response_per_email: boolean;
-	allow_response_update: boolean;
+  id: any /* uuid.UUID */;
+  created_at: any /* time.Time */;
+  workspace_id: any /* uuid.UUID */;
+  created_by_id: any /* uuid.UUID */;
+  title: string;
+  active?: boolean;
+  description: string;
+  send_response_email?: boolean;
+  allow_anonymous_responses?: boolean;
+  allow_multiple_responses?: boolean;
+  submit_text?: string;
+  cancel_text?: string;
+  logo_url: string;
+  primary_color: string;
+  thank_you_message: string;
+  redirect_url: string;
+  max_responses: number /* int32 */;
+  closes_at?: any /* time.Time */;
+  one_response_per_email: boolean;
+  allow_response_update: boolean;
+}
+/**
+ * CreateFormReqBody is the shared form settings payload.
+ */
+export interface CreateFormReqBody {
+  title: string;
+  description: string;
+  active?: boolean;
+  send_response_email?: boolean;
+  allow_anonymous_responses?: boolean;
+  submit_text: string;
+  cancel_text: string;
+  allow_multiple_responses?: boolean;
+  logo_url: string;
+  primary_color: string;
+  thank_you_message: string;
+  redirect_url: string;
+  max_responses: number /* int32 */;
+  closes_at?: any /* time.Time */;
+  one_response_per_email: boolean;
+  allow_response_update: boolean;
+}
+/**
+ * CreateFormWithBodyReqBody is the create request; a new form must start with
+ * at least one element. The create fields are repeated flat because tygo does
+ * not flatten embedded structs.
+ */
+export interface CreateFormWithBodyReqBody {
+  title: string;
+  description: string;
+  active?: boolean;
+  send_response_email?: boolean;
+  allow_anonymous_responses?: boolean;
+  submit_text: string;
+  cancel_text: string;
+  allow_multiple_responses?: boolean;
+  logo_url: string;
+  primary_color: string;
+  thank_you_message: string;
+  redirect_url: string;
+  max_responses: number /* int32 */;
+  closes_at?: any /* time.Time */;
+  one_response_per_email: boolean;
+  allow_response_update: boolean;
+  form_body: any /* repository.FormBody */;
+}
+/**
+ * UpdateFormReqBody is the update request. The create fields are repeated flat
+ * because tygo does not flatten embedded structs.
+ */
+export interface UpdateFormReqBody {
+  title: string;
+  description: string;
+  active?: boolean;
+  send_response_email?: boolean;
+  allow_anonymous_responses?: boolean;
+  submit_text: string;
+  cancel_text: string;
+  allow_multiple_responses?: boolean;
+  logo_url: string;
+  primary_color: string;
+  thank_you_message: string;
+  redirect_url: string;
+  max_responses: number /* int32 */;
+  closes_at?: any /* time.Time */;
+  one_response_per_email: boolean;
+  allow_response_update: boolean;
+  id: any /* uuid.UUID */;
+  notification_rules: any /* repository.FormNotificationRuleList */;
+}
+/**
+ * FormBodyReqBody replaces a form's element tree and button labels.
+ */
+export interface FormBodyReqBody {
+  form_body: any /* repository.FormBody */;
+  submit_text?: string;
+  cancel_text?: string;
 }
 
 //////////
@@ -713,36 +1154,72 @@ export interface FormSummary {
  * FormResponseNote is one reviewer note on a response.
  */
 export interface FormResponseNote {
-	id: string;
-	body: string;
-	created_by_id: string;
-	created_at: any /* time.Time */;
+  id: string;
+  body: string;
+  created_by_id: string;
+  created_at: any /* time.Time */;
 }
 /**
  * FormResponse is the response document the API returns. Internal columns
  * (single-response keys, answer hash, legacy id) never leave the server.
  */
 export interface FormResponse {
-	id: any /* uuid.UUID */;
-	form_id: string;
-	deleted?: boolean;
-	workspace_id: string;
-	created_at: any /* time.Time */;
-	created_by_id: string;
-	device_ip?: string;
-	duplicate_of?: string;
-	status?: string;
-	assignee_id?: string;
-	notes?: FormResponseNote[];
-	response: { [key: string]: any };
+  id: any /* uuid.UUID */;
+  form_id: string;
+  deleted?: boolean;
+  workspace_id: string;
+  created_at: any /* time.Time */;
+  created_by_id: string;
+  device_ip?: string;
+  duplicate_of?: string;
+  status?: string;
+  assignee_id?: string;
+  notes?: FormResponseNote[];
+  response: { [key: string]: any};
 }
 /**
  * MyFormResponse is the responder's own earlier answer, reopened for editing.
  */
 export interface MyFormResponse {
-	id: any /* uuid.UUID */;
-	response: { [key: string]: any };
-	created_at: any /* time.Time */;
+  id: any /* uuid.UUID */;
+  response: { [key: string]: any};
+  created_at: any /* time.Time */;
+}
+/**
+ * FormResponseReqBody is one submitted answer.
+ */
+export interface FormResponseReqBody {
+  response: { [key: string]: any};
+  _hp: string;
+  draft_token: string;
+}
+/**
+ * AddFormResponseNoteReqBody adds a reviewer note to a response.
+ */
+export interface AddFormResponseNoteReqBody {
+  note: string;
+}
+/**
+ * UpdateFormResponseReqBody changes a response's review status or assignee.
+ */
+export interface UpdateFormResponseReqBody {
+  status?: string;
+  assignee_id?: string;
+}
+/**
+ * SaveDraftReqBody stores a partially filled answer.
+ */
+export interface SaveDraftReqBody {
+  token: string;
+  response: { [key: string]: any};
+}
+/**
+ * FormFileUploadReqBody reserves an asset for one file answer.
+ */
+export interface FormFileUploadReqBody {
+  name: string;
+  content_type: string;
+  size: number /* int64 */;
 }
 
 //////////
@@ -752,27 +1229,63 @@ export interface MyFormResponse {
  * Notification is one in-app notification row.
  */
 export interface Notification {
-	id: any /* uuid.UUID */;
-	workspace_id: any /* uuid.UUID */;
-	user_id: any /* uuid.UUID */;
-	category: string;
-	title: string;
-	body: string;
-	link: string;
-	entity_id?: string;
-	subject_id?: string;
-	in_app: boolean;
-	read_at?: any /* time.Time */;
-	emailed_at?: any /* time.Time */;
-	created_at: any /* time.Time */;
+  id: any /* uuid.UUID */;
+  workspace_id: any /* uuid.UUID */;
+  user_id: any /* uuid.UUID */;
+  category: string;
+  title: string;
+  body: string;
+  link: string;
+  entity_id?: string;
+  subject_id?: string;
+  in_app: boolean;
+  read_at?: any /* time.Time */;
+  emailed_at?: any /* time.Time */;
+  created_at: any /* time.Time */;
 }
 /**
  * NotificationPreference is one category's delivery choice.
  */
 export interface NotificationPreference {
-	category: string;
-	in_app: boolean;
-	email: boolean;
+  category: string;
+  in_app: boolean;
+  email: boolean;
+}
+/**
+ * UpdateNotificationPreferenceReqBody is the request to change one
+ * notification category's delivery channels.
+ */
+export interface UpdateNotificationPreferenceReqBody {
+  category: string;
+  in_app?: boolean;
+  email?: boolean;
+}
+
+//////////
+// source: oauth.go
+
+/**
+ * AuthorizeDecision is the consent page's answer to an authorization request.
+ */
+export interface AuthorizeDecision {
+  client_id: string;
+  redirect_uri: string;
+  response_type: string;
+  scope: string;
+  state: string;
+  code_challenge: string;
+  code_challenge_method: string;
+  resource: string;
+  workspace_id: string;
+  decision: string;
+  granted_scopes: string[];
+}
+/**
+ * RegisterClientReqBody registers a dynamic OAuth client.
+ */
+export interface RegisterClientReqBody {
+  client_name: string;
+  redirect_uris: string[];
 }
 
 //////////
@@ -783,35 +1296,21 @@ export interface NotificationPreference {
  * domain type, so handlers keep using repository.ObjectType; the constants
  * below exist so tygo can emit the string-literal union for the web client.
  */
-export const PermissionObjectTypeUser = 'user';
-export const PermissionObjectTypeWorkspace = 'workspace';
-export const PermissionObjectTypeWorkspaceInvite = 'workspace_invite';
-export const PermissionObjectTypeForm = 'form';
-export const PermissionObjectTypeFormResponses = 'form_responses';
-export const PermissionObjectTypeFormAnalysis = 'form_analysis';
-export const PermissionObjectTypePermission = 'permission';
-export const PermissionObjectTypeRole = 'role';
-export const PermissionObjectTypeActivity = 'activity';
-export const PermissionObjectTypeCalendarEvent = 'calendar_event';
-export const PermissionObjectTypeTask = 'task';
-export const PermissionObjectTypeProject = 'project';
-export const PermissionObjectTypeWorkflow = 'workflow';
-export const PermissionObjectTypeAgent = 'agent';
-export type PermissionObjectType =
-	| typeof PermissionObjectTypeUser
-	| typeof PermissionObjectTypeWorkspace
-	| typeof PermissionObjectTypeWorkspaceInvite
-	| typeof PermissionObjectTypeForm
-	| typeof PermissionObjectTypeFormResponses
-	| typeof PermissionObjectTypeFormAnalysis
-	| typeof PermissionObjectTypePermission
-	| typeof PermissionObjectTypeRole
-	| typeof PermissionObjectTypeActivity
-	| typeof PermissionObjectTypeCalendarEvent
-	| typeof PermissionObjectTypeTask
-	| typeof PermissionObjectTypeProject
-	| typeof PermissionObjectTypeWorkflow
-	| typeof PermissionObjectTypeAgent;
+export const PermissionObjectTypeUser = "user";
+export const PermissionObjectTypeWorkspace = "workspace";
+export const PermissionObjectTypeWorkspaceInvite = "workspace_invite";
+export const PermissionObjectTypeForm = "form";
+export const PermissionObjectTypeFormResponses = "form_responses";
+export const PermissionObjectTypeFormAnalysis = "form_analysis";
+export const PermissionObjectTypePermission = "permission";
+export const PermissionObjectTypeRole = "role";
+export const PermissionObjectTypeActivity = "activity";
+export const PermissionObjectTypeCalendarEvent = "calendar_event";
+export const PermissionObjectTypeTask = "task";
+export const PermissionObjectTypeProject = "project";
+export const PermissionObjectTypeWorkflow = "workflow";
+export const PermissionObjectTypeAgent = "agent";
+export type PermissionObjectType = typeof PermissionObjectTypeUser | typeof PermissionObjectTypeWorkspace | typeof PermissionObjectTypeWorkspaceInvite | typeof PermissionObjectTypeForm | typeof PermissionObjectTypeFormResponses | typeof PermissionObjectTypeFormAnalysis | typeof PermissionObjectTypePermission | typeof PermissionObjectTypeRole | typeof PermissionObjectTypeActivity | typeof PermissionObjectTypeCalendarEvent | typeof PermissionObjectTypeTask | typeof PermissionObjectTypeProject | typeof PermissionObjectTypeWorkflow | typeof PermissionObjectTypeAgent;
 /**
  * PermissionLevel is a permission bitmask: one entry can hold several single
  * levels OR-ed together, so the constants are the single bits, not every
@@ -824,23 +1323,16 @@ export const PermissionLevelUpdate = 8;
 export const PermissionLevelDelete = 16;
 export const PermissionLevelExport = 32;
 export const PermissionLevelAdmin = 64;
-export type PermissionLevel =
-	| typeof PermissionLevelNone
-	| typeof PermissionLevelRead
-	| typeof PermissionLevelCreate
-	| typeof PermissionLevelUpdate
-	| typeof PermissionLevelDelete
-	| typeof PermissionLevelExport
-	| typeof PermissionLevelAdmin;
+export type PermissionLevel = typeof PermissionLevelNone | typeof PermissionLevelRead | typeof PermissionLevelCreate | typeof PermissionLevelUpdate | typeof PermissionLevelDelete | typeof PermissionLevelExport | typeof PermissionLevelAdmin;
 /**
  * RolePermission is one permission entry: a level on an object type, scoped to
  * an object (nil uuid means workspace-wide) and optionally granted to a user.
  */
 export interface RolePermission {
-	object_type: PermissionObjectType;
-	object_id: any /* uuid.UUID */;
-	user_id: any /* uuid.UUID */;
-	level: PermissionLevel;
+  object_type: PermissionObjectType;
+  object_id: any /* uuid.UUID */;
+  user_id: any /* uuid.UUID */;
+  level: PermissionLevel;
 }
 /**
  * Role is one workspace role plus display-only translated labels. Name and
@@ -848,26 +1340,67 @@ export interface RolePermission {
  * locale must never replace them.
  */
 export interface Role {
-	id: any /* uuid.UUID */;
-	name: string;
-	description?: string;
-	permissions: RolePermission[];
-	workspace_id: any /* uuid.UUID */;
-	created_at: any /* time.Time */;
-	created_by_id: any /* uuid.UUID */;
-	display_name: string;
-	display_description?: string;
+  id: any /* uuid.UUID */;
+  name: string;
+  description?: string;
+  permissions: RolePermission[];
+  workspace_id: any /* uuid.UUID */;
+  created_at: any /* time.Time */;
+  created_by_id: any /* uuid.UUID */;
+  display_name: string;
+  display_description?: string;
 }
 /**
  * BarePermission is one direct permission grant on a user, outside any role.
  */
 export interface BarePermission {
-	id: any /* uuid.UUID */;
-	object_type: PermissionObjectType;
-	object_id: any /* uuid.UUID */;
-	user_id: any /* uuid.UUID */;
-	workspace_id: any /* uuid.UUID */;
-	level: PermissionLevel;
+  id: any /* uuid.UUID */;
+  object_type: PermissionObjectType;
+  object_id: any /* uuid.UUID */;
+  user_id: any /* uuid.UUID */;
+  workspace_id: any /* uuid.UUID */;
+  level: PermissionLevel;
+}
+/**
+ * CreateRoleReqBody is the request to create a workspace role.
+ */
+export interface CreateRoleReqBody {
+  name: string;
+  description: string;
+  workspaceId: any /* uuid.UUID */;
+  permissions: any /* repository.RolePermissions */;
+}
+/**
+ * UpdateRoleReqBody is the request to update a workspace role.
+ */
+export interface UpdateRoleReqBody {
+  roleId: any /* uuid.UUID */;
+  name: string;
+  description: string;
+  workspaceId: any /* uuid.UUID */;
+  permissions: any /* repository.RolePermissions */;
+}
+/**
+ * AddRemoveUserToRoleReqBody assigns or unassigns a user on a role.
+ */
+export interface AddRemoveUserToRoleReqBody {
+  userId: any /* uuid.UUID */;
+  roleId: any /* uuid.UUID */;
+}
+/**
+ * DeleteRoleReqBody is the request to delete a role.
+ */
+export interface DeleteRoleReqBody {
+  roleId: any /* uuid.UUID */;
+}
+/**
+ * AddBarePermissionReqBody grants one direct permission to a user.
+ */
+export interface AddBarePermissionReqBody {
+  object_type: any /* repository.ObjectType */;
+  object_id: any /* uuid.UUID */;
+  user_id: any /* uuid.UUID */;
+  level: any /* repository.PermissionLevel */;
 }
 
 //////////
@@ -876,63 +1409,84 @@ export interface BarePermission {
 /**
  * ProjectStatus is the project lifecycle state.
  */
-export const ProjectStatusActive = 'active';
-export const ProjectStatusPaused = 'paused';
-export const ProjectStatusCompleted = 'completed';
-export const ProjectStatusArchived = 'archived';
+export const ProjectStatusActive = "active";
+export const ProjectStatusPaused = "paused";
+export const ProjectStatusCompleted = "completed";
+export const ProjectStatusArchived = "archived";
 export type ProjectStatus = typeof ProjectStatusActive | typeof ProjectStatusPaused | typeof ProjectStatusCompleted | typeof ProjectStatusArchived;
 /**
  * ProjectProgress is the task completion summary attached to a project.
  */
 export interface ProjectProgress {
-	total: number /* int64 */;
-	done: number /* int64 */;
-	percent: number /* int */;
+  total: number /* int64 */;
+  done: number /* int64 */;
+  percent: number /* int */;
 }
 /**
  * ProjectMember is one workspace member assigned to a project.
  */
 export interface ProjectMember {
-	id: any /* uuid.UUID */;
-	name: string;
-	email: string;
-	avatar: string;
+  id: any /* uuid.UUID */;
+  name: string;
+  email: string;
+  avatar: string;
 }
 /**
  * Project is one project row of the list endpoint, plus its progress.
  */
 export interface Project {
-	id: any /* uuid.UUID */;
-	workspace_id: any /* uuid.UUID */;
-	name: string;
-	description: string;
-	status: string;
-	target_date?: any /* time.Time */;
-	created_by_id: any /* uuid.UUID */;
-	updated_by_id?: string;
-	deleted: boolean;
-	created_at: any /* time.Time */;
-	updated_at: any /* time.Time */;
-	progress: ProjectProgress;
+  id: any /* uuid.UUID */;
+  workspace_id: any /* uuid.UUID */;
+  name: string;
+  description: string;
+  status: string;
+  target_date?: any /* time.Time */;
+  created_by_id: any /* uuid.UUID */;
+  updated_by_id?: string;
+  deleted: boolean;
+  created_at: any /* time.Time */;
+  updated_at: any /* time.Time */;
+  progress: ProjectProgress;
 }
 /**
  * ProjectDetail is the project document returned by the single-project
  * endpoints: the project row plus its members and progress.
  */
 export interface ProjectDetail {
-	id: any /* uuid.UUID */;
-	workspace_id: any /* uuid.UUID */;
-	name: string;
-	description: string;
-	status: string;
-	target_date?: any /* time.Time */;
-	created_by_id: any /* uuid.UUID */;
-	updated_by_id?: string;
-	deleted: boolean;
-	created_at: any /* time.Time */;
-	updated_at: any /* time.Time */;
-	members: ProjectMember[];
-	progress: ProjectProgress;
+  id: any /* uuid.UUID */;
+  workspace_id: any /* uuid.UUID */;
+  name: string;
+  description: string;
+  status: string;
+  target_date?: any /* time.Time */;
+  created_by_id: any /* uuid.UUID */;
+  updated_by_id?: string;
+  deleted: boolean;
+  created_at: any /* time.Time */;
+  updated_at: any /* time.Time */;
+  members: ProjectMember[];
+  progress: ProjectProgress;
+}
+/**
+ * CreateProjectReqBody is the request to create a project.
+ */
+export interface CreateProjectReqBody {
+  name: string;
+  description: string;
+  status: string;
+  target_date?: any /* time.Time */;
+  members: any /* uuid.UUID */[];
+}
+/**
+ * UpdateProjectReqBody is the request to update a project.
+ */
+export interface UpdateProjectReqBody {
+  id: any /* uuid.UUID */;
+  name: string;
+  description: string;
+  status: string;
+  target_date?: any /* time.Time */;
+  members: any /* uuid.UUID */[];
 }
 
 //////////
@@ -942,144 +1496,247 @@ export interface ProjectDetail {
  * Task is one task row.
  */
 export interface Task {
-	id: any /* uuid.UUID */;
-	workspace_id: any /* uuid.UUID */;
-	project_id?: string;
-	parent_id?: string;
-	title: string;
-	description: string;
-	status: string;
-	priority: number /* int16 */;
-	due_date?: any /* time.Time */;
-	source_type: string;
-	source_id?: string;
-	created_by_id: any /* uuid.UUID */;
-	updated_by_id?: string;
-	deleted: boolean;
-	created_at: any /* time.Time */;
-	updated_at: any /* time.Time */;
+  id: any /* uuid.UUID */;
+  workspace_id: any /* uuid.UUID */;
+  project_id?: string;
+  parent_id?: string;
+  title: string;
+  description: string;
+  status: string;
+  priority: number /* int16 */;
+  due_date?: any /* time.Time */;
+  source_type: string;
+  source_id?: string;
+  created_by_id: any /* uuid.UUID */;
+  updated_by_id?: string;
+  deleted: boolean;
+  created_at: any /* time.Time */;
+  updated_at: any /* time.Time */;
 }
 /**
  * TaskStatus is the task lifecycle state.
  */
-export const TaskStatusTodo = 'todo';
-export const TaskStatusInProgress = 'in_progress';
-export const TaskStatusDone = 'done';
-export const TaskStatusCanceled = 'canceled';
+export const TaskStatusTodo = "todo";
+export const TaskStatusInProgress = "in_progress";
+export const TaskStatusDone = "done";
+export const TaskStatusCanceled = "canceled";
 export type TaskStatus = typeof TaskStatusTodo | typeof TaskStatusInProgress | typeof TaskStatusDone | typeof TaskStatusCanceled;
 /**
  * TaskAssignee is one member assigned to a task.
  */
 export interface TaskAssignee {
-	id: any /* uuid.UUID */;
-	name: string;
-	email: string;
-	avatar: string;
+  id: any /* uuid.UUID */;
+  name: string;
+  email: string;
+  avatar: string;
 }
 /**
  * TaskLabel is one label of a workspace. CreatedAt is nullable because the list
  * endpoint builds labels from the relation rows, which do not select it.
  */
 export interface TaskLabel {
-	id: any /* uuid.UUID */;
-	workspace_id: any /* uuid.UUID */;
-	name: string;
-	color: string;
-	created_at?: any /* time.Time */;
+  id: any /* uuid.UUID */;
+  workspace_id: any /* uuid.UUID */;
+  name: string;
+  color: string;
+  created_at?: any /* time.Time */;
 }
 /**
  * TaskChecklistItem is one checklist entry.
  */
 export interface TaskChecklistItem {
-	id: any /* uuid.UUID */;
-	task_id: any /* uuid.UUID */;
-	workspace_id: any /* uuid.UUID */;
-	text: string;
-	done: boolean;
-	position: number /* int32 */;
-	created_at: any /* time.Time */;
+  id: any /* uuid.UUID */;
+  task_id: any /* uuid.UUID */;
+  workspace_id: any /* uuid.UUID */;
+  text: string;
+  done: boolean;
+  position: number /* int32 */;
+  created_at: any /* time.Time */;
 }
 /**
  * TaskComment is one comment with its author's display data.
  */
 export interface TaskComment {
-	id: any /* uuid.UUID */;
-	task_id: any /* uuid.UUID */;
-	workspace_id: any /* uuid.UUID */;
-	body: string;
-	created_by_id: any /* uuid.UUID */;
-	deleted: boolean;
-	created_at: any /* time.Time */;
-	updated_at: any /* time.Time */;
-	user_name: string;
-	user_avatar: string;
+  id: any /* uuid.UUID */;
+  task_id: any /* uuid.UUID */;
+  workspace_id: any /* uuid.UUID */;
+  body: string;
+  created_by_id: any /* uuid.UUID */;
+  deleted: boolean;
+  created_at: any /* time.Time */;
+  updated_at: any /* time.Time */;
+  user_name: string;
+  user_avatar: string;
 }
 /**
  * TaskAttachment is one uploaded file attached to a task.
  */
 export interface TaskAttachment {
-	id: any /* uuid.UUID */;
-	task_id: any /* uuid.UUID */;
-	workspace_id: any /* uuid.UUID */;
-	name: string;
-	content_type: string;
-	size: number /* int64 */;
-	asset_id: any /* uuid.UUID */;
-	created_by_id: any /* uuid.UUID */;
-	created_at: any /* time.Time */;
+  id: any /* uuid.UUID */;
+  task_id: any /* uuid.UUID */;
+  workspace_id: any /* uuid.UUID */;
+  name: string;
+  content_type: string;
+  size: number /* int64 */;
+  asset_id: any /* uuid.UUID */;
+  created_by_id: any /* uuid.UUID */;
+  created_at: any /* time.Time */;
 }
 /**
  * TaskListItem is one row of the task list: the task row plus the assignees,
  * labels and subtask count the list query adds.
  */
 export interface TaskListItem {
-	id: any /* uuid.UUID */;
-	workspace_id: any /* uuid.UUID */;
-	project_id?: string;
-	parent_id?: string;
-	title: string;
-	description: string;
-	status: string;
-	priority: number /* int16 */;
-	due_date?: any /* time.Time */;
-	source_type: string;
-	source_id?: string;
-	created_by_id: any /* uuid.UUID */;
-	updated_by_id?: string;
-	deleted: boolean;
-	created_at: any /* time.Time */;
-	updated_at: any /* time.Time */;
-	assignees: TaskAssignee[];
-	labels: TaskLabel[];
-	subtask_count: number /* int64 */;
+  id: any /* uuid.UUID */;
+  workspace_id: any /* uuid.UUID */;
+  project_id?: string;
+  parent_id?: string;
+  title: string;
+  description: string;
+  status: string;
+  priority: number /* int16 */;
+  due_date?: any /* time.Time */;
+  source_type: string;
+  source_id?: string;
+  created_by_id: any /* uuid.UUID */;
+  updated_by_id?: string;
+  deleted: boolean;
+  created_at: any /* time.Time */;
+  updated_at: any /* time.Time */;
+  assignees: TaskAssignee[];
+  labels: TaskLabel[];
+  subtask_count: number /* int64 */;
 }
 /**
  * TaskDetail is the full task document: the task row plus every related
  * collection the detail endpoints load. Subtasks are plain task rows.
  */
 export interface TaskDetail {
-	id: any /* uuid.UUID */;
-	workspace_id: any /* uuid.UUID */;
-	project_id?: string;
-	parent_id?: string;
-	title: string;
-	description: string;
-	status: string;
-	priority: number /* int16 */;
-	due_date?: any /* time.Time */;
-	source_type: string;
-	source_id?: string;
-	created_by_id: any /* uuid.UUID */;
-	updated_by_id?: string;
-	deleted: boolean;
-	created_at: any /* time.Time */;
-	updated_at: any /* time.Time */;
-	assignees: TaskAssignee[];
-	labels: TaskLabel[];
-	checklist: TaskChecklistItem[];
-	comments: TaskComment[];
-	attachments: TaskAttachment[];
-	subtasks: Task[];
+  id: any /* uuid.UUID */;
+  workspace_id: any /* uuid.UUID */;
+  project_id?: string;
+  parent_id?: string;
+  title: string;
+  description: string;
+  status: string;
+  priority: number /* int16 */;
+  due_date?: any /* time.Time */;
+  source_type: string;
+  source_id?: string;
+  created_by_id: any /* uuid.UUID */;
+  updated_by_id?: string;
+  deleted: boolean;
+  created_at: any /* time.Time */;
+  updated_at: any /* time.Time */;
+  assignees: TaskAssignee[];
+  labels: TaskLabel[];
+  checklist: TaskChecklistItem[];
+  comments: TaskComment[];
+  attachments: TaskAttachment[];
+  subtasks: Task[];
+}
+/**
+ * AddTaskCommentReqBody is the request to comment on a task.
+ */
+export interface AddTaskCommentReqBody {
+  body: string;
+}
+/**
+ * UpdateTaskReqBody is the request to edit a task.
+ */
+export interface UpdateTaskReqBody {
+  id: any /* uuid.UUID */;
+  title: string;
+  description: string;
+  status: string;
+  priority: number /* int16 */;
+  due_date?: any /* time.Time */;
+  project_id?: any /* uuid.UUID */;
+  assignees: any /* uuid.UUID */[];
+  label_ids: any /* uuid.UUID */[];
+}
+/**
+ * UpdateTaskStatusReqBody is the request to change a task's status.
+ */
+export interface UpdateTaskStatusReqBody {
+  status: string;
+}
+/**
+ * AddChecklistItemReqBody is the request to append a checklist item.
+ */
+export interface AddChecklistItemReqBody {
+  text: string;
+  position: number /* int32 */;
+}
+/**
+ * UpdateChecklistItemReqBody is the request to edit a checklist item.
+ */
+export interface UpdateChecklistItemReqBody {
+  text: string;
+  done: boolean;
+  position: number /* int32 */;
+}
+/**
+ * ImportTasksReqBody is the request to import tasks from a CSV export.
+ */
+export interface ImportTasksReqBody {
+  csv: string;
+}
+/**
+ * CreateTaskLabelReqBody is the request to create a task label.
+ */
+export interface CreateTaskLabelReqBody {
+  name: string;
+  color: string;
+}
+/**
+ * DeleteTaskLabelReqBody is the request to delete a task label.
+ */
+export interface DeleteTaskLabelReqBody {
+  id: any /* uuid.UUID */;
+}
+/**
+ * CreateTaskAttachmentUploadReqBody reserves an asset for a task attachment.
+ */
+export interface CreateTaskAttachmentUploadReqBody {
+  name: string;
+  content_type: string;
+  size: number /* int64 */;
+}
+/**
+ * CreateTaskAttachmentReqBody attaches an uploaded asset to a task.
+ */
+export interface CreateTaskAttachmentReqBody {
+  asset_id: any /* uuid.UUID */;
+}
+/**
+ * CreateSavedViewReqBody is the request to save a task list view.
+ */
+export interface CreateSavedViewReqBody {
+  name: string;
+  filters: string;
+}
+/**
+ * DeleteSavedViewReqBody is the request to delete a saved view.
+ */
+export interface DeleteSavedViewReqBody {
+  id: any /* uuid.UUID */;
+}
+/**
+ * BulkTaskReqBody applies one action to a set of tasks.
+ */
+export interface BulkTaskReqBody {
+  ids: any /* uuid.UUID */[];
+  action: string;
+  status: string;
+  priority: number /* int16 */;
+  project_id?: any /* uuid.UUID */;
+}
+/**
+ * BulkDeleteTasksReqBody deletes a set of tasks.
+ */
+export interface BulkDeleteTasksReqBody {
+  ids: any /* uuid.UUID */[];
 }
 
 //////////
@@ -1092,194 +1749,235 @@ export interface TaskDetail {
  * its own union types.
  */
 export interface WorkflowDefinition {
-	trigger_type: string;
-	trigger_config: any;
-	conditions: any;
-	actions: any;
-	graph: any;
+  trigger_type: string;
+  trigger_config: any;
+  conditions: any;
+  actions: any;
+  graph: any;
 }
 /**
  * Workflow mirrors the workflow row returned by the workflow endpoints.
  */
 export interface Workflow {
-	id: any /* uuid.UUID */;
-	workspace_id: any /* uuid.UUID */;
-	name: string;
-	description: string;
-	enabled: boolean;
-	trigger_type: string;
-	trigger_config: any;
-	conditions: any;
-	actions: any;
-	created_by_id: any /* uuid.UUID */;
-	updated_by_id?: string;
-	run_count: number /* int32 */;
-	last_run_at?: any /* time.Time */;
-	deleted: boolean;
-	created_at: any /* time.Time */;
-	updated_at: any /* time.Time */;
-	last_run_status?: string;
-	last_run_error?: string;
-	graph: any;
-	consecutive_failures: number /* int32 */;
-	draft: WorkflowDefinition;
+  id: any /* uuid.UUID */;
+  workspace_id: any /* uuid.UUID */;
+  name: string;
+  description: string;
+  enabled: boolean;
+  trigger_type: string;
+  trigger_config: any;
+  conditions: any;
+  actions: any;
+  created_by_id: any /* uuid.UUID */;
+  updated_by_id?: string;
+  run_count: number /* int32 */;
+  last_run_at?: any /* time.Time */;
+  deleted: boolean;
+  created_at: any /* time.Time */;
+  updated_at: any /* time.Time */;
+  last_run_status?: string;
+  last_run_error?: string;
+  graph: any;
+  consecutive_failures: number /* int32 */;
+  draft: WorkflowDefinition;
 }
 /**
  * WorkflowRun is one execution of a workflow.
  */
 export interface WorkflowRun {
-	id: any /* uuid.UUID */;
-	workflow_id: any /* uuid.UUID */;
-	workspace_id: any /* uuid.UUID */;
-	status: string;
-	trigger_type: string;
-	trigger_payload: any;
-	idempotency_key?: string;
-	actions_snapshot: any;
-	action_log: any;
-	next_action_index: number /* int32 */;
-	conditions_matched?: boolean;
-	depth: number /* int32 */;
-	retry_of?: string;
-	error?: string;
-	started_at?: any /* time.Time */;
-	resume_at?: any /* time.Time */;
-	finished_at?: any /* time.Time */;
-	created_at?: any /* time.Time */;
-	claimed_at?: any /* time.Time */;
-	source_type?: string;
-	source_id?: string;
-	cancel_requested_at?: any /* time.Time */;
-	graph_snapshot: any;
-	deadline_at?: any /* time.Time */;
-	outcome_recorded: boolean;
-	retry_attempt: number /* int32 */;
+  id: any /* uuid.UUID */;
+  workflow_id: any /* uuid.UUID */;
+  workspace_id: any /* uuid.UUID */;
+  status: string;
+  trigger_type: string;
+  trigger_payload: any;
+  idempotency_key?: string;
+  actions_snapshot: any;
+  action_log: any;
+  next_action_index: number /* int32 */;
+  conditions_matched?: boolean;
+  depth: number /* int32 */;
+  retry_of?: string;
+  error?: string;
+  started_at?: any /* time.Time */;
+  resume_at?: any /* time.Time */;
+  finished_at?: any /* time.Time */;
+  created_at?: any /* time.Time */;
+  claimed_at?: any /* time.Time */;
+  source_type?: string;
+  source_id?: string;
+  cancel_requested_at?: any /* time.Time */;
+  graph_snapshot: any;
+  deadline_at?: any /* time.Time */;
+  outcome_recorded: boolean;
+  retry_attempt: number /* int32 */;
 }
 /**
  * WorkflowRunListItem is one row of the run list: the run plus the workflow
  * name the list query joins in.
  */
 export interface WorkflowRunListItem {
-	id: any /* uuid.UUID */;
-	workflow_id: any /* uuid.UUID */;
-	workspace_id: any /* uuid.UUID */;
-	status: string;
-	trigger_type: string;
-	trigger_payload: any;
-	idempotency_key?: string;
-	actions_snapshot: any;
-	action_log: any;
-	next_action_index: number /* int32 */;
-	conditions_matched?: boolean;
-	depth: number /* int32 */;
-	retry_of?: string;
-	error?: string;
-	started_at?: any /* time.Time */;
-	resume_at?: any /* time.Time */;
-	finished_at?: any /* time.Time */;
-	created_at?: any /* time.Time */;
-	claimed_at?: any /* time.Time */;
-	source_type?: string;
-	source_id?: string;
-	cancel_requested_at?: any /* time.Time */;
-	graph_snapshot: any;
-	deadline_at?: any /* time.Time */;
-	outcome_recorded: boolean;
-	retry_attempt: number /* int32 */;
-	workflow_name: string;
+  id: any /* uuid.UUID */;
+  workflow_id: any /* uuid.UUID */;
+  workspace_id: any /* uuid.UUID */;
+  status: string;
+  trigger_type: string;
+  trigger_payload: any;
+  idempotency_key?: string;
+  actions_snapshot: any;
+  action_log: any;
+  next_action_index: number /* int32 */;
+  conditions_matched?: boolean;
+  depth: number /* int32 */;
+  retry_of?: string;
+  error?: string;
+  started_at?: any /* time.Time */;
+  resume_at?: any /* time.Time */;
+  finished_at?: any /* time.Time */;
+  created_at?: any /* time.Time */;
+  claimed_at?: any /* time.Time */;
+  source_type?: string;
+  source_id?: string;
+  cancel_requested_at?: any /* time.Time */;
+  graph_snapshot: any;
+  deadline_at?: any /* time.Time */;
+  outcome_recorded: boolean;
+  retry_attempt: number /* int32 */;
+  workflow_name: string;
 }
 /**
  * WorkflowRunNode is one node of a graph run.
  */
 export interface WorkflowRunNode {
-	run_id: any /* uuid.UUID */;
-	node_id: string;
-	status: string;
-	attempt: number /* int32 */;
-	output: any;
-	error?: string;
-	started_at?: any /* time.Time */;
-	finished_at?: any /* time.Time */;
-	resume_at?: any /* time.Time */;
+  run_id: any /* uuid.UUID */;
+  node_id: string;
+  status: string;
+  attempt: number /* int32 */;
+  output: any;
+  error?: string;
+  started_at?: any /* time.Time */;
+  finished_at?: any /* time.Time */;
+  resume_at?: any /* time.Time */;
 }
 /**
  * WorkflowVersion is one published snapshot of a workflow definition.
  */
 export interface WorkflowVersion {
-	id: any /* uuid.UUID */;
-	workflow_id: any /* uuid.UUID */;
-	workspace_id: any /* uuid.UUID */;
-	definition: WorkflowDefinition;
-	created_by_id: any /* uuid.UUID */;
-	created_at?: any /* time.Time */;
+  id: any /* uuid.UUID */;
+  workflow_id: any /* uuid.UUID */;
+  workspace_id: any /* uuid.UUID */;
+  definition: WorkflowDefinition;
+  created_by_id: any /* uuid.UUID */;
+  created_at?: any /* time.Time */;
 }
 /**
  * WorkflowTemplate is a ready-made workflow recipe offered in the builder.
  */
 export interface WorkflowTemplate {
-	id: string;
-	name: string;
-	description: string;
-	category: string;
-	trigger_type: string;
-	trigger_config: any;
-	conditions: any;
-	actions: any;
+  id: string;
+  name: string;
+  description: string;
+  category: string;
+  trigger_type: string;
+  trigger_config: any;
+  conditions: any;
+  actions: any;
 }
 /**
  * WorkflowMeta lists the trigger types, action types and condition operators
  * the builder can offer.
  */
 export interface WorkflowMeta {
-	triggers: string[];
-	actions: string[];
-	operators: string[];
+  triggers: string[];
+  actions: string[];
+  operators: string[];
 }
 /**
  * WorkflowFailureReason is one grouped run error with its occurrence count.
  */
 export interface WorkflowFailureReason {
-	error: string;
-	failures: number /* int64 */;
+  error: string;
+  failures: number /* int64 */;
 }
 /**
  * WorkflowAnalytics is the run summary of one workflow.
  */
 export interface WorkflowAnalytics {
-	workflow_id: any /* uuid.UUID */;
-	total_runs: number /* int64 */;
-	succeeded: number /* int64 */;
-	failed: number /* int64 */;
-	canceled: number /* int64 */;
-	avg_seconds: number /* float64 */;
-	top_errors: WorkflowFailureReason[];
+  workflow_id: any /* uuid.UUID */;
+  total_runs: number /* int64 */;
+  succeeded: number /* int64 */;
+  failed: number /* int64 */;
+  canceled: number /* int64 */;
+  avg_seconds: number /* float64 */;
+  top_errors: WorkflowFailureReason[];
 }
 /**
  * WorkflowTestAction is one action of a dry run: what would run and whether it
  * would fire.
  */
 export interface WorkflowTestAction {
-	type: string;
-	status: string;
-	config?: { [key: string]: any };
-	note?: string;
+  type: string;
+  status: string;
+  config?: { [key: string]: any};
+  note?: string;
 }
 /**
  * WorkflowTestConditionCheck explains one condition that did not match: what
  * was compared and what the payload actually held.
  */
 export interface WorkflowTestConditionCheck {
-	field: string;
-	operator: string;
-	expected: any;
-	actual: any;
-	exists: boolean;
+  field: string;
+  operator: string;
+  expected: any;
+  actual: any;
+  exists: boolean;
 }
 /**
  * WorkflowTestResult is what the builder shows for a dry run.
  */
 export interface WorkflowTestResult {
-	conditions_matched: boolean;
-	failed_conditions: WorkflowTestConditionCheck[];
-	actions: WorkflowTestAction[];
+  conditions_matched: boolean;
+  failed_conditions: WorkflowTestConditionCheck[];
+  actions: WorkflowTestAction[];
+}
+/**
+ * SaveWorkflowReqBody is the create/update workflow request.
+ */
+export interface SaveWorkflowReqBody {
+  id: any /* uuid.UUID */;
+  name: string;
+  description: string;
+  enabled: boolean;
+  trigger_type: string;
+  trigger_config: any /* repository.WorkflowTriggerConfig */;
+  conditions: any /* repository.WorkflowConditionSet */;
+  actions: any /* repository.WorkflowActionList */;
+  graph: any /* repository.WorkflowGraph */;
+}
+/**
+ * TestWorkflowReqBody dry-runs a workflow definition.
+ */
+export interface TestWorkflowReqBody {
+  trigger_type: string;
+  trigger_config: any /* repository.WorkflowTriggerConfig */;
+  conditions: any /* repository.WorkflowConditionSet */;
+  actions: any /* repository.WorkflowActionList */;
+  graph: any /* repository.WorkflowGraph */;
+  trigger_payload: any /* repository.WorkflowTriggerConfig */;
+}
+/**
+ * WorkflowDefinitionReqBody is an unpublished workflow definition.
+ */
+export interface WorkflowDefinitionReqBody {
+  trigger_type: string;
+  trigger_config: any /* repository.WorkflowTriggerConfig */;
+  conditions: any /* repository.WorkflowConditionSet */;
+  actions: any /* repository.WorkflowActionList */;
+  graph: any /* repository.WorkflowGraph */;
+}
+/**
+ * CreateFromTemplateReqBody optionally names a workflow created from a template.
+ */
+export interface CreateFromTemplateReqBody {
+  name: string;
 }

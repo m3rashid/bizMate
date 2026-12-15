@@ -71,7 +71,7 @@ func createWorkspace(ctx *fiber.Ctx) error {
 	if userId == uuid.Nil {
 		return fiber.NewError(fiber.StatusUnauthorized, i18n.ToLocalString(ctx, "Unauthorized"))
 	}
-	reqBody := createWorkspaceReq{}
+	reqBody := contracts.CreateWorkspaceReq{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		go utils.LogError(
 			create_workspace,
@@ -200,7 +200,7 @@ func removeUserFromWorkspace(ctx *fiber.Ctx) error {
 	if userId == uuid.Nil {
 		return fiber.NewError(fiber.StatusUnauthorized, i18n.ToLocalString(ctx, "Unauthorized"))
 	}
-	reqBody := removeUserFromWorkspaceReqBody{}
+	reqBody := contracts.RemoveUserFromWorkspaceReqBody{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		go utils.LogError(
 			remove_user_from_workspace,
@@ -279,7 +279,7 @@ func updateWorkspace(ctx *fiber.Ctx) error {
 	_, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 	userEmail := utils.GetUserEmailFromCtx(ctx)
 
-	reqBody := updateWorkspaceReq{}
+	reqBody := contracts.UpdateWorkspaceReq{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
@@ -311,7 +311,7 @@ func deleteWorkspace(ctx *fiber.Ctx) error {
 	userId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 	userEmail := utils.GetUserEmailFromCtx(ctx)
 
-	reqBody := deleteWorkspaceReq{}
+	reqBody := contracts.DeleteWorkspaceReq{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
@@ -395,7 +395,7 @@ func transferWorkspaceOwnership(ctx *fiber.Ctx) error {
 	callerId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 	userEmail := utils.GetUserEmailFromCtx(ctx)
 
-	reqBody := transferWorkspaceOwnershipReq{}
+	reqBody := contracts.TransferWorkspaceOwnershipReq{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}

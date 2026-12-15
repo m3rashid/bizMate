@@ -128,12 +128,6 @@ func rawJson(raw []byte) json.RawMessage {
 	return json.RawMessage(raw)
 }
 
-type decideApprovalRequest struct {
-	Decision string          `json:"decision"`
-	Note     string          `json:"note"`
-	Input    json.RawMessage `json:"input"`
-}
-
 func decideApproval(ctx *fiber.Ctx) error {
 	userId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 	if userId == uuid.Nil || workspaceId == uuid.Nil {
@@ -145,7 +139,7 @@ func decideApproval(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid approval ID"))
 	}
 
-	var req decideApprovalRequest
+	var req contracts.DecideApprovalRequest
 	if err := ctx.BodyParser(&req); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid request body"))
 	}

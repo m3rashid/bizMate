@@ -16,7 +16,7 @@ import (
 )
 
 func verifyEmail(ctx *fiber.Ctx) error {
-	reqBody := verifyEmailReq{}
+	reqBody := contracts.VerifyEmailReq{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
@@ -69,7 +69,7 @@ func verifyEmail(ctx *fiber.Ctx) error {
 }
 
 func resendVerificationEmail(ctx *fiber.Ctx) error {
-	reqBody := resendVerificationReq{}
+	reqBody := contracts.ResendVerificationReq{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}

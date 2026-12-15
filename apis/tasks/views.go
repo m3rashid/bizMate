@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"strings"
 
+	"bizMate/contracts"
 	"bizMate/i18n"
 	"bizMate/repository"
 	"bizMate/utils"
@@ -15,23 +16,6 @@ import (
 )
 
 const maxSavedViewFiltersLength = 4000
-
-type createSavedViewReqBody struct {
-	Name    string `json:"name" validate:"required"`
-	Filters string `json:"filters"`
-}
-
-type deleteSavedViewReqBody struct {
-	ID uuid.UUID `json:"id" validate:"required"`
-}
-
-type bulkTaskReqBody struct {
-	IDs       []uuid.UUID `json:"ids" validate:"required"`
-	Action    string      `json:"action" validate:"required"`
-	Status    string      `json:"status"`
-	Priority  int16       `json:"priority"`
-	ProjectID *uuid.UUID  `json:"project_id"`
-}
 
 func listSavedViews(ctx *fiber.Ctx) error {
 	userId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
@@ -56,7 +40,7 @@ func createSavedView(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "User or Workspace not present"))
 	}
 
-	reqBody := createSavedViewReqBody{}
+	reqBody := contracts.CreateSavedViewReqBody{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
@@ -97,7 +81,7 @@ func deleteSavedView(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "User or Workspace not present"))
 	}
 
-	reqBody := deleteSavedViewReqBody{}
+	reqBody := contracts.DeleteSavedViewReqBody{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
@@ -122,7 +106,7 @@ func bulkUpdateTasks(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "User or Workspace not present"))
 	}
 
-	reqBody := bulkTaskReqBody{}
+	reqBody := contracts.BulkTaskReqBody{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
@@ -177,17 +161,13 @@ func bulkUpdateTasks(ctx *fiber.Ctx) error {
 	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(affected, i18n.ToLocalString(ctx, "Tasks updated successfully")))
 }
 
-type bulkDeleteTasksReqBody struct {
-	IDs []uuid.UUID `json:"ids" validate:"required"`
-}
-
 func bulkDeleteTasks(ctx *fiber.Ctx) error {
 	_, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 	if workspaceId == uuid.Nil {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "User or Workspace not present"))
 	}
 
-	reqBody := bulkDeleteTasksReqBody{}
+	reqBody := contracts.BulkDeleteTasksReqBody{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}

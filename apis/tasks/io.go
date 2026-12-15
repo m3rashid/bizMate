@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"bizMate/contracts"
 	"bizMate/i18n"
 	"bizMate/repository"
 	"bizMate/utils"
@@ -109,10 +110,6 @@ func exportTasks(ctx *fiber.Ctx) error {
 	return nil
 }
 
-type importTasksReqBody struct {
-	CSV string `json:"csv" validate:"required"`
-}
-
 type importTasksResult struct {
 	Imported int `json:"imported"`
 	Skipped  int `json:"skipped"`
@@ -126,7 +123,7 @@ func importTasks(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "User or Workspace not present"))
 	}
 
-	reqBody := importTasksReqBody{}
+	reqBody := contracts.ImportTasksReqBody{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}

@@ -12,12 +12,6 @@ import (
 	"github.com/google/uuid"
 )
 
-type createTaskAttachmentUploadReqBody struct {
-	Name        string `json:"name" validate:"required,max=255"`
-	ContentType string `json:"content_type" validate:"max=150"`
-	Size        int64  `json:"size" validate:"required,gt=0"`
-}
-
 // createTaskAttachmentUploadUrl reserves an asset and returns a presigned S3
 // URL; the browser uploads the bytes directly and then attaches the asset id.
 func createTaskAttachmentUploadUrl(ctx *fiber.Ctx) error {
@@ -40,7 +34,7 @@ func createTaskAttachmentUploadUrl(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Unknown task"))
 	}
 
-	reqBody := createTaskAttachmentUploadReqBody{}
+	reqBody := contracts.CreateTaskAttachmentUploadReqBody{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
@@ -66,10 +60,6 @@ func createTaskAttachmentUploadUrl(ctx *fiber.Ctx) error {
 	}, i18n.ToLocalString(ctx, "Upload URL created successfully")))
 }
 
-type createTaskAttachmentReqBody struct {
-	AssetID uuid.UUID `json:"asset_id" validate:"required"`
-}
-
 func uploadTaskAttachment(ctx *fiber.Ctx) error {
 	userId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 	if userId == uuid.Nil || workspaceId == uuid.Nil {
@@ -81,7 +71,7 @@ func uploadTaskAttachment(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Unknown task"))
 	}
 
-	reqBody := createTaskAttachmentReqBody{}
+	reqBody := contracts.CreateTaskAttachmentReqBody{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}

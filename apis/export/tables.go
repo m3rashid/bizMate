@@ -14,9 +14,9 @@ type exportableTable struct {
 	name       string
 	objectType repository.ObjectType
 	schema     map[string]repository.JsonFieldType
-	fetch      func(ctx *fiber.Ctx, reqBody exportTableReqBodyType, workspaceId uuid.UUID) ([]map[string]interface{}, error)
-	stream     func(ctx *fiber.Ctx, reqBody exportTableReqBodyType, workspaceId uuid.UUID, writeRow func(map[string]interface{}) error) error
-	fields     func(ctx *fiber.Ctx, reqBody exportTableFieldsReqBody, workspaceId uuid.UUID) ([]contracts.ExportField, error)
+	fetch      func(ctx *fiber.Ctx, reqBody contracts.ExportTableReqBody, workspaceId uuid.UUID) ([]map[string]interface{}, error)
+	stream     func(ctx *fiber.Ctx, reqBody contracts.ExportTableReqBody, workspaceId uuid.UUID, writeRow func(map[string]interface{}) error) error
+	fields     func(ctx *fiber.Ctx, reqBody contracts.ExportTableFieldsReqBody, workspaceId uuid.UUID) ([]contracts.ExportField, error)
 }
 
 var exportableTables = map[string]exportableTable{
@@ -43,8 +43,8 @@ var exportableTables = map[string]exportableTable{
 }
 
 // jsonModelFields lists a table's exportable columns from its json model schema.
-func jsonModelFields(schema map[string]repository.JsonFieldType) func(ctx *fiber.Ctx, reqBody exportTableFieldsReqBody, workspaceId uuid.UUID) ([]contracts.ExportField, error) {
-	return func(ctx *fiber.Ctx, reqBody exportTableFieldsReqBody, workspaceId uuid.UUID) ([]contracts.ExportField, error) {
+func jsonModelFields(schema map[string]repository.JsonFieldType) func(ctx *fiber.Ctx, reqBody contracts.ExportTableFieldsReqBody, workspaceId uuid.UUID) ([]contracts.ExportField, error) {
+	return func(ctx *fiber.Ctx, reqBody contracts.ExportTableFieldsReqBody, workspaceId uuid.UUID) ([]contracts.ExportField, error) {
 		fields := []contracts.ExportField{}
 		for key := range schema {
 			fields = append(fields, contracts.ExportField{Name: key, Label: i18n.ToLocalString(ctx, utils.CamelCaseToSentenceCase(key))})
@@ -54,7 +54,7 @@ func jsonModelFields(schema map[string]repository.JsonFieldType) func(ctx *fiber
 }
 
 // formResponseFields lists the metadata columns plus one column per form question.
-func formResponseFields(ctx *fiber.Ctx, reqBody exportTableFieldsReqBody, workspaceId uuid.UUID) ([]contracts.ExportField, error) {
+func formResponseFields(ctx *fiber.Ctx, reqBody contracts.ExportTableFieldsReqBody, workspaceId uuid.UUID) ([]contracts.ExportField, error) {
 	formUid, err := utils.StringToUuid(reqBody.FormId)
 	if err != nil || formUid == uuid.Nil {
 		return nil, fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "formId is required for this export"))

@@ -348,3 +348,40 @@ type WorkflowTestResult struct {
 	FailedConditions  []WorkflowTestConditionCheck `json:"failed_conditions"`
 	Actions           []WorkflowTestAction         `json:"actions"`
 }
+
+// SaveWorkflowReqBody is the create/update workflow request.
+type SaveWorkflowReqBody struct {
+	ID            uuid.UUID                        `json:"id"`
+	Name          string                           `json:"name" validate:"required"`
+	Description   string                           `json:"description"`
+	Enabled       bool                             `json:"enabled"`
+	TriggerType   string                           `json:"trigger_type" validate:"required"`
+	TriggerConfig repository.WorkflowTriggerConfig `json:"trigger_config"`
+	Conditions    repository.WorkflowConditionSet  `json:"conditions"`
+	Actions       repository.WorkflowActionList    `json:"actions"`
+	Graph         repository.WorkflowGraph         `json:"graph"`
+}
+
+// TestWorkflowReqBody dry-runs a workflow definition.
+type TestWorkflowReqBody struct {
+	TriggerType    string                           `json:"trigger_type"`
+	TriggerConfig  repository.WorkflowTriggerConfig `json:"trigger_config"`
+	Conditions     repository.WorkflowConditionSet  `json:"conditions"`
+	Actions        repository.WorkflowActionList    `json:"actions"`
+	Graph          repository.WorkflowGraph         `json:"graph"`
+	TriggerPayload repository.WorkflowTriggerConfig `json:"trigger_payload"`
+}
+
+// WorkflowDefinitionReqBody is an unpublished workflow definition.
+type WorkflowDefinitionReqBody struct {
+	TriggerType   string                           `json:"trigger_type"`
+	TriggerConfig repository.WorkflowTriggerConfig `json:"trigger_config"`
+	Conditions    repository.WorkflowConditionSet  `json:"conditions"`
+	Actions       repository.WorkflowActionList    `json:"actions"`
+	Graph         repository.WorkflowGraph         `json:"graph"`
+}
+
+// CreateFromTemplateReqBody optionally names a workflow created from a template.
+type CreateFromTemplateReqBody struct {
+	Name string `json:"name"`
+}

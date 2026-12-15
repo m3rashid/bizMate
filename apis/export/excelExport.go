@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"fmt"
 
+	"bizMate/contracts"
+
 	"github.com/gofiber/fiber/v2"
 	"github.com/xuri/excelize/v2"
 )
@@ -23,7 +25,7 @@ func getCell(n int) string {
 	return getCell(n/26-1) + cells[folds]
 }
 
-func handleExcelExport(reqBody exportTableReqBodyType, allData []map[string]interface{}, ctx *fiber.Ctx, releaseGlobal func()) error {
+func handleExcelExport(reqBody contracts.ExportTableReqBody, allData []map[string]interface{}, ctx *fiber.Ctx, releaseGlobal func()) error {
 	excelFileName := getExcelFileName(reqBody.TableName, ctx)
 	if excelFileName == "" {
 		return fiber.NewError(fiber.StatusInternalServerError)
@@ -78,7 +80,7 @@ func handleExcelExport(reqBody exportTableReqBodyType, allData []map[string]inte
 }
 
 func handleExcelExportRows(
-	reqBody exportTableReqBodyType,
+	reqBody contracts.ExportTableReqBody,
 	visitRows func(func(map[string]interface{}) error) error,
 	ctx *fiber.Ctx,
 	releaseGlobal func(),

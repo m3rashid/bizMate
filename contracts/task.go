@@ -299,3 +299,92 @@ func TaskDetailFromModel(task repository.Task) TaskDetail {
 		Subtasks:    []Task{},
 	}
 }
+
+// AddTaskCommentReqBody is the request to comment on a task.
+type AddTaskCommentReqBody struct {
+	Body string `json:"body" validate:"required"`
+}
+
+// UpdateTaskReqBody is the request to edit a task.
+type UpdateTaskReqBody struct {
+	ID          uuid.UUID   `json:"id" validate:"required"`
+	Title       string      `json:"title" validate:"required"`
+	Description string      `json:"description"`
+	Status      string      `json:"status"`
+	Priority    int16       `json:"priority"`
+	DueDate     *time.Time  `json:"due_date"`
+	ProjectID   *uuid.UUID  `json:"project_id"`
+	Assignees   []uuid.UUID `json:"assignees"`
+	LabelIDs    []uuid.UUID `json:"label_ids"`
+}
+
+// UpdateTaskStatusReqBody is the request to change a task's status.
+type UpdateTaskStatusReqBody struct {
+	Status string `json:"status" validate:"required"`
+}
+
+// AddChecklistItemReqBody is the request to append a checklist item.
+type AddChecklistItemReqBody struct {
+	Text     string `json:"text" validate:"required"`
+	Position int32  `json:"position"`
+}
+
+// UpdateChecklistItemReqBody is the request to edit a checklist item.
+type UpdateChecklistItemReqBody struct {
+	Text     string `json:"text" validate:"required"`
+	Done     bool   `json:"done"`
+	Position int32  `json:"position"`
+}
+
+// ImportTasksReqBody is the request to import tasks from a CSV export.
+type ImportTasksReqBody struct {
+	CSV string `json:"csv" validate:"required"`
+}
+
+// CreateTaskLabelReqBody is the request to create a task label.
+type CreateTaskLabelReqBody struct {
+	Name  string `json:"name" validate:"required"`
+	Color string `json:"color"`
+}
+
+// DeleteTaskLabelReqBody is the request to delete a task label.
+type DeleteTaskLabelReqBody struct {
+	ID uuid.UUID `json:"id" validate:"required"`
+}
+
+// CreateTaskAttachmentUploadReqBody reserves an asset for a task attachment.
+type CreateTaskAttachmentUploadReqBody struct {
+	Name        string `json:"name" validate:"required,max=255"`
+	ContentType string `json:"content_type" validate:"max=150"`
+	Size        int64  `json:"size" validate:"required,gt=0"`
+}
+
+// CreateTaskAttachmentReqBody attaches an uploaded asset to a task.
+type CreateTaskAttachmentReqBody struct {
+	AssetID uuid.UUID `json:"asset_id" validate:"required"`
+}
+
+// CreateSavedViewReqBody is the request to save a task list view.
+type CreateSavedViewReqBody struct {
+	Name    string `json:"name" validate:"required"`
+	Filters string `json:"filters"`
+}
+
+// DeleteSavedViewReqBody is the request to delete a saved view.
+type DeleteSavedViewReqBody struct {
+	ID uuid.UUID `json:"id" validate:"required"`
+}
+
+// BulkTaskReqBody applies one action to a set of tasks.
+type BulkTaskReqBody struct {
+	IDs       []uuid.UUID `json:"ids" validate:"required"`
+	Action    string      `json:"action" validate:"required"`
+	Status    string      `json:"status"`
+	Priority  int16       `json:"priority"`
+	ProjectID *uuid.UUID  `json:"project_id"`
+}
+
+// BulkDeleteTasksReqBody deletes a set of tasks.
+type BulkDeleteTasksReqBody struct {
+	IDs []uuid.UUID `json:"ids" validate:"required"`
+}

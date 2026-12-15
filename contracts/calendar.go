@@ -121,3 +121,74 @@ func CalendarEventInviteFromModel(invite repository.CalendarEventInvite) Calenda
 type CalendarFeedToken struct {
 	Token string `json:"token"`
 }
+
+// CreateCalendarEventReqBody is the request to create a calendar event.
+type CreateCalendarEventReqBody struct {
+	Name            string      `json:"name" validate:"required,min=2,max=100"`
+	Description     string      `json:"description" validate:"max=2000"`
+	StartTime       string      `json:"start_time" validate:"required"`
+	EndTime         string      `json:"end_time" validate:"required"`
+	IsPrivate       *bool       `json:"is_private"`
+	Location        string      `json:"location" validate:"max=255"`
+	IsAllDay        bool        `json:"is_all_day"`
+	Color           string      `json:"color" validate:"max=20"`
+	AttendeeIDs     []uuid.UUID `json:"attendee_ids"`
+	AttendeeRoleIDs []uuid.UUID `json:"attendee_role_ids"`
+	// minutes before the event starts; 0 = no reminder
+	ReminderMinutes int32 `json:"reminder_minutes" validate:"omitempty,min=0,max=10080"`
+	// iCal-style rule, e.g. "FREQ=WEEKLY"; empty/absent = one-off event.
+	// shortcut: occurrence-level exceptions (skip/modify one date) are not
+	// implemented — editing or deleting acts on the whole series
+	RecurrenceRule string `json:"recurrence_rule" validate:"max=500"`
+}
+
+// UpdateCalendarEventReqBody repeats the create fields flat because tygo does
+// not flatten embedded structs.
+type UpdateCalendarEventReqBody struct {
+	Name            string      `json:"name" validate:"required,min=2,max=100"`
+	Description     string      `json:"description" validate:"max=2000"`
+	StartTime       string      `json:"start_time" validate:"required"`
+	EndTime         string      `json:"end_time" validate:"required"`
+	IsPrivate       *bool       `json:"is_private"`
+	Location        string      `json:"location" validate:"max=255"`
+	IsAllDay        bool        `json:"is_all_day"`
+	Color           string      `json:"color" validate:"max=20"`
+	AttendeeIDs     []uuid.UUID `json:"attendee_ids"`
+	AttendeeRoleIDs []uuid.UUID `json:"attendee_role_ids"`
+	ReminderMinutes int32       `json:"reminder_minutes" validate:"omitempty,min=0,max=10080"`
+	RecurrenceRule  string      `json:"recurrence_rule" validate:"max=500"`
+	EventId         uuid.UUID   `json:"event_id" validate:"required"`
+	// which occurrences an edit applies to; empty or "all" edits the whole series
+	EditScope      string `json:"edit_scope" validate:"omitempty,oneof=this future all"`
+	OccurrenceTime string `json:"occurrence_time"`
+}
+
+// DeleteCalendarEventReqBody picks which occurrences a delete applies to.
+type DeleteCalendarEventReqBody struct {
+	DeleteScope    string `json:"delete_scope" validate:"omitempty,oneof=this future all"`
+	OccurrenceTime string `json:"occurrence_time"`
+}
+
+// FindTimeWindow is one candidate window for a meeting.
+type FindTimeWindow struct {
+	From string `json:"from" validate:"required"`
+	To   string `json:"to" validate:"required"`
+}
+
+// FindTimeReqBody is the request to find a free slot for a meeting.
+type FindTimeReqBody struct {
+	AttendeeIDs     []uuid.UUID      `json:"attendee_ids" validate:"required,min=1,max=50"`
+	DurationMinutes int              `json:"duration_minutes" validate:"required,min=15,max=480"`
+	Windows         []FindTimeWindow `json:"windows" validate:"required,min=1,max=31"`
+}
+
+// RespondCalendarInviteReqBody accepts or declines an invite.
+type RespondCalendarInviteReqBody struct {
+	EventId  uuid.UUID `json:"event_id" validate:"required"`
+	Accepted bool      `json:"accepted"`
+}
+
+// ImportCalendarICSReqBody imports events from an iCalendar file.
+type ImportCalendarICSReqBody struct {
+	ICS string `json:"ics" validate:"required,max=1000000"`
+}

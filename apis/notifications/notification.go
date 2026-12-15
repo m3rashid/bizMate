@@ -10,12 +10,6 @@ import (
 	"github.com/google/uuid"
 )
 
-type updateNotificationPreferenceReqBody struct {
-	Category string `json:"category" validate:"required"`
-	InApp    *bool  `json:"in_app" validate:"required"`
-	Email    *bool  `json:"email" validate:"required"`
-}
-
 func notificationQueries(ctx *fiber.Ctx) (*repository.Queries, uuid.UUID, uuid.UUID, error) {
 	userId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 	if userId == uuid.Nil || workspaceId == uuid.Nil {
@@ -172,7 +166,7 @@ func updateNotificationPreference(ctx *fiber.Ctx) error {
 		return err
 	}
 
-	reqBody := updateNotificationPreferenceReqBody{}
+	reqBody := contracts.UpdateNotificationPreferenceReqBody{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}

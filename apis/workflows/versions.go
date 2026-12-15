@@ -15,15 +15,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-type workflowDefinitionReqBody struct {
-	TriggerType   string                           `json:"trigger_type"`
-	TriggerConfig repository.WorkflowTriggerConfig `json:"trigger_config"`
-	Conditions    repository.WorkflowConditionSet  `json:"conditions"`
-	Actions       repository.WorkflowActionList    `json:"actions"`
-	Graph         repository.WorkflowGraph         `json:"graph"`
-}
-
-func (req workflowDefinitionReqBody) definition() repository.WorkflowDefinition {
+func definitionFromReq(req contracts.WorkflowDefinitionReqBody) repository.WorkflowDefinition {
 	return repository.WorkflowDefinition{
 		TriggerType:   req.TriggerType,
 		TriggerConfig: req.TriggerConfig,
@@ -50,11 +42,11 @@ func saveWorkflowDraft(ctx *fiber.Ctx) error {
 	if err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid Workflow ID"))
 	}
-	reqBody := workflowDefinitionReqBody{}
+	reqBody := contracts.WorkflowDefinitionReqBody{}
 	if err := ctx.BodyParser(&reqBody); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "invalid data provided"))
 	}
-	definition := reqBody.definition()
+	definition := definitionFromReq(reqBody)
 	if err := validateDefinition(definition); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}

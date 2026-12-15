@@ -38,16 +38,10 @@ func getExternalClients(ctx *fiber.Ctx) error {
 	)
 }
 
-type allowClientRequest struct {
-	ClientID        string   `json:"client_id"`
-	MaxScopes       []string `json:"max_scopes"`
-	RequireApproval bool     `json:"require_approval"`
-}
-
 func allowClient(ctx *fiber.Ctx) error {
 	_, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 
-	var req allowClientRequest
+	var req contracts.AllowClientRequest
 	if err := ctx.BodyParser(&req); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid request body"))
 	}
@@ -106,14 +100,10 @@ func allowClient(ctx *fiber.Ctx) error {
 	}, i18n.ToLocalString(ctx, "External client allowed")))
 }
 
-type clientOnlyRequest struct {
-	ClientID string `json:"client_id"`
-}
-
 func removeAllowedClient(ctx *fiber.Ctx) error {
 	_, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 
-	var req clientOnlyRequest
+	var req contracts.ClientOnlyRequest
 	if err := ctx.BodyParser(&req); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid request body"))
 	}
@@ -161,10 +151,7 @@ func approvePendingClient(ctx *fiber.Ctx) error {
 	if err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid client ID"))
 	}
-	var req struct {
-		MaxScopes       []string `json:"max_scopes"`
-		RequireApproval bool     `json:"require_approval"`
-	}
+	var req contracts.ApprovePendingClientRequest
 	if err := ctx.BodyParser(&req); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid request body"))
 	}

@@ -306,20 +306,6 @@ func getAuthorize(ctx *fiber.Ctx) error {
 	}, "Authorization request"))
 }
 
-type authorizeDecision struct {
-	ClientID            string   `json:"client_id"`
-	RedirectURI         string   `json:"redirect_uri"`
-	ResponseType        string   `json:"response_type"`
-	Scope               string   `json:"scope"`
-	State               string   `json:"state"`
-	CodeChallenge       string   `json:"code_challenge"`
-	CodeChallengeMethod string   `json:"code_challenge_method"`
-	Resource            string   `json:"resource"`
-	WorkspaceID         string   `json:"workspace_id"`
-	Decision            string   `json:"decision"`
-	GrantedScopes       []string `json:"granted_scopes"`
-}
-
 func decideAuthorize(ctx *fiber.Ctx) error {
 	if limited(ctx, float64(utils.Env.AgentRateLimitPerMinute), float64(utils.Env.AgentRateLimitBurst)) {
 		return oauthJSONError(ctx, fiber.StatusTooManyRequests, "slow_down", "too many requests")
@@ -329,7 +315,7 @@ func decideAuthorize(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusUnauthorized)
 	}
 
-	var body authorizeDecision
+	var body contracts.AuthorizeDecision
 	if err := ctx.BodyParser(&body); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest)
 	}
@@ -497,10 +483,7 @@ func registerClient(ctx *fiber.Ctx) error {
 	if limited(ctx, 10, 20) {
 		return oauthJSONError(ctx, fiber.StatusTooManyRequests, "slow_down", "too many requests")
 	}
-	var body struct {
-		ClientName   string   `json:"client_name"`
-		RedirectURIs []string `json:"redirect_uris"`
-	}
+	var body contracts.RegisterClientReqBody
 	if err := ctx.BodyParser(&body); err != nil {
 		return oauthJSONError(ctx, fiber.StatusBadRequest, "invalid_client_metadata", "invalid JSON")
 	}

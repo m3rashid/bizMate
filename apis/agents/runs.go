@@ -21,10 +21,6 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-type createAgentRunRequest struct {
-	Prompt string `json:"prompt"`
-}
-
 func createAgentRun(ctx *fiber.Ctx) error {
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
@@ -40,7 +36,7 @@ func createAgentRun(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "This agent is paused"))
 	}
 
-	var req createAgentRunRequest
+	var req contracts.CreateAgentRunRequest
 	if err := ctx.BodyParser(&req); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid request body"))
 	}

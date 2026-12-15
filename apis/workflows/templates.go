@@ -12,10 +12,6 @@ import (
 	"github.com/gofiber/fiber/v2"
 )
 
-type createFromTemplateReqBody struct {
-	Name string `json:"name"`
-}
-
 func listTemplates(ctx *fiber.Ctx) error {
 	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(templateContracts(workflow.Templates), i18n.ToLocalString(ctx, "Workflow templates fetched successfully")))
 }
@@ -46,7 +42,7 @@ func createFromTemplate(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Workflow template not found"))
 	}
 
-	reqBody := createFromTemplateReqBody{}
+	reqBody := contracts.CreateFromTemplateReqBody{}
 	_ = ctx.BodyParser(&reqBody)
 	name := strings.TrimSpace(reqBody.Name)
 	if name == "" {

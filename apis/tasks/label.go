@@ -12,15 +12,6 @@ import (
 	"github.com/google/uuid"
 )
 
-type createTaskLabelReqBody struct {
-	Name  string `json:"name" validate:"required"`
-	Color string `json:"color"`
-}
-
-type deleteTaskLabelReqBody struct {
-	ID uuid.UUID `json:"id" validate:"required"`
-}
-
 func listTaskLabels(ctx *fiber.Ctx) error {
 	_, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 	if workspaceId == uuid.Nil {
@@ -45,7 +36,7 @@ func createTaskLabel(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "User or Workspace not present"))
 	}
 
-	reqBody := createTaskLabelReqBody{}
+	reqBody := contracts.CreateTaskLabelReqBody{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
@@ -82,7 +73,7 @@ func deleteTaskLabel(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "User or Workspace not present"))
 	}
 
-	reqBody := deleteTaskLabelReqBody{}
+	reqBody := contracts.DeleteTaskLabelReqBody{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
