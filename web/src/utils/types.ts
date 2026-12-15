@@ -80,24 +80,7 @@ export type FormNotificationRule = {
 	user_ids: string[];
 };
 
-export type FormResponseNote = {
-	id: ID;
-	body: string;
-	created_by_id: ID;
-	created_at: string;
-};
-
-export type FormResponse = BaseModel &
-	CreatedBy &
-	UpdatedBy & {
-		formId: ID;
-		response: string | Record<string, string>;
-		device_ip?: string;
-		status?: string;
-		assignee_id?: string | null;
-		notes?: FormResponseNote[];
-		duplicate_of?: string;
-	};
+export type { FormResponse, FormResponseNote } from '@/api/generated/contracts';
 
 export type TaskStatus = 'todo' | 'in_progress' | 'done' | 'canceled';
 

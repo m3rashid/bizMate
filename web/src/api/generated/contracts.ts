@@ -180,3 +180,42 @@ export interface FormSummary {
   one_response_per_email: boolean;
   allow_response_update: boolean;
 }
+
+//////////
+// source: formResponse.go
+
+/**
+ * FormResponseNote is one reviewer note on a response.
+ */
+export interface FormResponseNote {
+  id: string;
+  body: string;
+  created_by_id: string;
+  created_at: any /* time.Time */;
+}
+/**
+ * FormResponse is the response document the API returns. Internal columns
+ * (single-response keys, answer hash, legacy id) never leave the server.
+ */
+export interface FormResponse {
+  id: any /* uuid.UUID */;
+  form_id: string;
+  deleted?: boolean;
+  workspace_id: string;
+  created_at: any /* time.Time */;
+  created_by_id: string;
+  device_ip?: string;
+  duplicate_of?: string;
+  status?: string;
+  assignee_id?: string;
+  notes?: FormResponseNote[];
+  response: { [key: string]: any};
+}
+/**
+ * MyFormResponse is the responder's own earlier answer, reopened for editing.
+ */
+export interface MyFormResponse {
+  id: any /* uuid.UUID */;
+  response: { [key: string]: any};
+  created_at: any /* time.Time */;
+}

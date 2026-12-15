@@ -2,11 +2,11 @@ package forms
 
 import (
 	"bizMate/i18n"
+	"bizMate/contracts"
 	"bizMate/repository"
 	"bizMate/utils"
 	"encoding/json"
 	"errors"
-	"time"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
@@ -195,17 +195,11 @@ func getMyFormResponse(ctx *fiber.Ctx) error {
 	}
 
 	// only the answers: notes, status and assignee are member-only review data
-	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(myFormResponse{
+	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(contracts.MyFormResponse{
 		ID:        response.ID,
 		Response:  response.Response,
 		CreatedAt: response.CreatedAt,
 	}, i18n.ToLocalString(ctx, "Response fetched successfully")))
-}
-
-type myFormResponse struct {
-	ID        uuid.UUID              `json:"id"`
-	Response  map[string]interface{} `json:"response"`
-	CreatedAt time.Time              `json:"created_at"`
 }
 
 // clearDraft removes a draft once its answers were submitted; failures are
