@@ -160,19 +160,14 @@ func TestRunPrunesEveryRuleAndDryRunChangesNothing(t *testing.T) {
 		oldApprovalID, actionID, env.User.ID); err != nil {
 		t.Fatalf("approval: %v", err)
 	}
+	secondActionID := uuid.New()
+	if _, err := env.Pool.Exec(ctx, `insert into agent_actions (id, run_id, object_type, object_id, operation, risk, status, tool_name)
+		values ($1, $2, 'task', $3, 'create', 'low', 'pending_approval', 'tasks.create')`, secondActionID, runID, uuid.New()); err != nil {
+		t.Fatalf("second action: %v", err)
+	}
 	if _, err := env.Pool.Exec(ctx, `insert into approval_requests (id, action_id, owner_id, status, created_at)
-		values ($1, (select id from agent_actions where id = $2), $3, 'pending', now() - interval '400 days')
-		on conflict do nothing`, pendingApprovalID, actionID, env.User.ID); err != nil {
-		// action_id is unique, so the pending approval needs its own action
-		secondActionID := uuid.New()
-		if _, err := env.Pool.Exec(ctx, `insert into agent_actions (id, run_id, object_type, object_id, operation, risk, status, tool_name)
-			values ($1, $2, 'task', $3, 'create', 'low', 'pending_approval', 'tasks.create')`, secondActionID, runID, uuid.New()); err != nil {
-			t.Fatalf("second action: %v", err)
-		}
-		if _, err := env.Pool.Exec(ctx, `insert into approval_requests (id, action_id, owner_id, status, created_at)
-			values ($1, $2, $3, 'pending', now() - interval '400 days')`, pendingApprovalID, secondActionID, env.User.ID); err != nil {
-			t.Fatalf("pending approval: %v", err)
-		}
+		values ($1, $2, $3, 'pending', now() - interval '400 days')`, pendingApprovalID, secondActionID, env.User.ID); err != nil {
+		t.Fatalf("pending approval: %v", err)
 	}
 
 	// one old account with no ledger rows (prunable) and one with a ledger row

@@ -30,11 +30,24 @@ func InvalidateUserPermissions(userId, workspaceId uuid.UUID) {
 }
 
 // GetUserPermissions returns the effective permission set of a user in a
-// workspace: their role permissions plus bare grants.
+// workspace: their role permissions plus bare grants. The short cache is for
+// the HTTP hot path; agent enforcement uses GetUserPermissionsUncached.
 func GetUserPermissions(ctx context.Context, userId uuid.UUID, workspaceId uuid.UUID) (repository.RolePermissions, error) {
+	return getUserPermissions(ctx, userId, workspaceId, true)
+}
+
+// GetUserPermissionsUncached always reads the database. Agent decisions must
+// see a role change on the very next action (TRD D11: no caching for CanActor).
+func GetUserPermissionsUncached(ctx context.Context, userId uuid.UUID, workspaceId uuid.UUID) (repository.RolePermissions, error) {
+	return getUserPermissions(ctx, userId, workspaceId, false)
+}
+
+func getUserPermissions(ctx context.Context, userId uuid.UUID, workspaceId uuid.UUID, cached bool) (repository.RolePermissions, error) {
 	cacheKey := permissionCacheKey(userId, workspaceId)
-	if cached, ok := permissionCache.Get(cacheKey); ok {
-		return cached, nil
+	if cached {
+		if entry, ok := permissionCache.Get(cacheKey); ok {
+			return entry, nil
+		}
 	}
 
 	pgConn, err := utils.GetPostgresDB()
@@ -71,7 +84,9 @@ func GetUserPermissions(ctx context.Context, userId uuid.UUID, workspaceId uuid.
 	for _, role := range roles {
 		permissions = append(permissions, role.Permissions...)
 	}
-	permissionCache.Set(cacheKey, permissions)
+	if cached {
+		permissionCache.Set(cacheKey, permissions)
+	}
 	return permissions, nil
 }
 

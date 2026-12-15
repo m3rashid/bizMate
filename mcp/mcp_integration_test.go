@@ -22,6 +22,7 @@ import (
 func TestMCPReadToolEndToEnd(t *testing.T) {
 	env := harness.Require(t)
 	ctx := context.Background()
+	utils.Env.McpBaseUrl = "https://mcp.example.test/mcp"
 
 	if _, err := env.Queries.UpsertWorkspaceAgentPolicy(ctx, repository.UpsertWorkspaceAgentPolicyParams{
 		WorkspaceID: env.Workspace.ID, Enabled: true, ExternalPolicy: "allowlist",

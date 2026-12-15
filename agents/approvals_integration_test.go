@@ -118,8 +118,9 @@ func TestExecuteUndoRestoresTheSnapshotAndRefusesLaterChanges(t *testing.T) {
 	env := harness.Require(t)
 	ctx := context.Background()
 
+	owner := env.AddMember(t, "Undo owner")
 	agentRow, err := env.Queries.CreateAgent(ctx, repository.CreateAgentParams{
-		ID: uuid.New(), WorkspaceID: env.Workspace.ID, OwnerID: env.User.ID,
+		ID: uuid.New(), WorkspaceID: env.Workspace.ID, OwnerID: owner.User.ID,
 		Kind: "builtin", Name: "Undo agent", ApprovalPolicy: "ask",
 	})
 	if err != nil {
@@ -146,7 +147,7 @@ func TestExecuteUndoRestoresTheSnapshotAndRefusesLaterChanges(t *testing.T) {
 		t.Fatalf("reload task: %v", err)
 	}
 	version := executed.UpdatedAt.Time
-	payload := undoPayload{Op: "restore", ObjectType: "task", ObjectID: taskID, Version: &version, Snapshot: snapshot, Assignees: []uuid.UUID{env.User.ID}}
+	payload := undoPayload{Op: "restore", ObjectType: "task", ObjectID: taskID, Version: &version, Snapshot: snapshot, Assignees: []uuid.UUID{owner.User.ID}}
 	actionID := doneAction(t, env, agentRow.ID, uuid.New(), taskID, payload)
 
 	if _, err := ExecuteUndo(ctx, env.Queries, env.Workspace.ID, actionID); err != nil {
@@ -160,7 +161,7 @@ func TestExecuteUndoRestoresTheSnapshotAndRefusesLaterChanges(t *testing.T) {
 		t.Fatalf("task not restored: %+v", restored)
 	}
 	assignees, err := env.Queries.ListTaskAssignees(ctx, repository.ListTaskAssigneesParams{TaskID: taskID, WorkspaceID: env.Workspace.ID})
-	if err != nil || len(assignees) != 1 || assignees[0].ID != env.User.ID {
+	if err != nil || len(assignees) != 1 || assignees[0].ID != owner.User.ID {
 		t.Fatalf("assignees = %+v, err = %v", assignees, err)
 	}
 

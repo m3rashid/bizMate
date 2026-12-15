@@ -131,7 +131,7 @@ func CanActor(ctx context.Context, actor Actor, objectType repository.ObjectType
 	// Management endpoints check the user's own RBAC; only agent actions go
 	// through the agent intersection.
 	if actor.AgentID == nil {
-		userPermissions, err := GetUserPermissions(ctx, actor.UserID, actor.WorkspaceID)
+		userPermissions, err := GetUserPermissionsUncached(ctx, actor.UserID, actor.WorkspaceID)
 		if err != nil {
 			return "", err
 		}
@@ -197,7 +197,7 @@ func CanActor(ctx context.Context, actor Actor, objectType repository.ObjectType
 		_ = json.Unmarshal(policyRow.ForbiddenObjectTypes, &policy.ForbiddenObjectTypes)
 	}
 
-	ownerPermissions, err := GetUserPermissions(ctx, actor.UserID, actor.WorkspaceID)
+	ownerPermissions, err := GetUserPermissionsUncached(ctx, actor.UserID, actor.WorkspaceID)
 	if err != nil {
 		return "", err
 	}
