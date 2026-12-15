@@ -75,7 +75,7 @@ export function FormAnalyticsSummaryCards({ summary }: { summary: FormAnalyticsS
 					<div className='overflow-x-auto'>
 						<table className='w-full text-sm'>
 							<thead>
-								<tr className='text-disabled text-left text-xs uppercase'>
+								<tr className='text-disabled text-start text-xs uppercase'>
 									<th className='py-1'>{t('Question')}</th>
 									<th className='py-1'>{t('Answered')}</th>
 									<th className='py-1'>{t('Dropped')}</th>

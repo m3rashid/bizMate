@@ -181,11 +181,11 @@ export const DatePicker = (props: DatePickerProps) => {
 
 						<div className='relative w-full'>
 							<ListboxButton className='relative w-full rounded-md shadow-xs'>
-								<div className='placeholder:text-disabled block w-full rounded-md border-0 px-3 py-1.5 pr-10 text-gray-900 ring-1 ring-gray-300 ring-inset sm:text-sm sm:leading-6'>
+								<div className='placeholder:text-disabled block w-full rounded-md border-0 px-3 py-1.5 pe-10 text-gray-900 ring-1 ring-gray-300 ring-inset sm:text-sm sm:leading-6'>
 									{format(state.selectedDate, 'EEEE, dd MMM yyyy', { locale })}
 								</div>
 
-								<div className='pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3'>
+								<div className='pointer-events-none absolute inset-y-0 end-0 flex items-center pe-3'>
 									<CalendarDaysIcon className='h-5 w-5 text-gray-400' aria-hidden='true' />
 								</div>
 							</ListboxButton>

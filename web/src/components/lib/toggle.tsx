@@ -40,7 +40,7 @@ function Component({ label, className, descriptionText, ...props }: TogglerProps
 				</Switch>
 
 				{label ? (
-					<Label as='span' className='ml-3 text-sm'>
+					<Label as='span' className='ms-3 text-sm'>
 						{label}
 						{props.required ? <span className='text-red-500'> *</span> : null}
 					</Label>

@@ -154,7 +154,7 @@ function RunRow(props: {
 		<div className='border-cardBorder rounded-md border p-3'>
 			<div className='flex w-full flex-wrap items-center justify-between gap-2'>
 				<span className='flex flex-wrap items-center gap-2'>
-					<button type='button' className='flex items-center gap-2 text-left' onClick={props.onToggle} aria-expanded={props.open}>
+					<button type='button' className='flex items-center gap-2 text-start' onClick={props.onToggle} aria-expanded={props.open}>
 						<span className={cn('rounded px-2 py-0.5 text-xs font-medium capitalize', statusClassName(run.status))}>{t(capitalize(run.status))}</span>
 						<span className='text-sm'>{triggerLabel(t, run.trigger_type)}</span>
 					</button>

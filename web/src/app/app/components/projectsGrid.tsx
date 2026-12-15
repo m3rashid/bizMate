@@ -43,7 +43,7 @@ export function ProjectsGrid(props: { workspaceId: string }) {
 	const { t } = useTranslation();
 	return (
 		<div className='py-2'>
-			<h2 className='mb-4 ml-0.5 text-lg font-semibold'>{t('Apps and Services')}</h2>
+			<h2 className='ms-0.5 mb-4 text-lg font-semibold'>{t('Apps and Services')}</h2>
 
 			<MasonryGrid columnsCountBreakPoints={{ 350: 1, 750: 2, 900: 3 }} gutter='1rem'>
 				{[...apps, sideApp].map((app) => (

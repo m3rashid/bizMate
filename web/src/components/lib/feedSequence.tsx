@@ -17,7 +17,7 @@ export function FeedSequence<T extends DbRow>(props: FeedSequenceProps<T>) {
 					<li key={activityItem.id}>
 						<div className='relative pb-8'>
 							{!props.endNode && activityItemIdx !== props.items.length - 1 ? (
-								<span className='absolute top-5 left-5 -ml-px h-full w-0.5 bg-gray-200' aria-hidden='true' />
+								<span className='absolute start-5 top-5 -ms-px h-full w-0.5 bg-gray-200' aria-hidden='true' />
 							) : null}
 							<props.itemRender {...{ item: activityItem, itemIndex: activityItemIdx }} />
 						</div>
@@ -27,7 +27,7 @@ export function FeedSequence<T extends DbRow>(props: FeedSequenceProps<T>) {
 				{props.endNode ? (
 					<li>
 						<div className='relative pb-8'>
-							<span className='absolute top-5 left-5 -ml-px h-full w-0.5 bg-gray-200' aria-hidden='true' />
+							<span className='absolute start-5 top-5 -ms-px h-full w-0.5 bg-gray-200' aria-hidden='true' />
 							{props.endNode}
 						</div>
 					</li>

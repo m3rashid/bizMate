@@ -725,9 +725,9 @@ export function WorkflowEditor(props: { workspaceId: string; workflowId?: string
 
 					<ModalFooter className='border-borderColor sticky bottom-0 z-10 flex-col items-stretch gap-2 border-t bg-white py-3 sm:flex-row sm:items-center'>
 						{submitAttempted && Object.keys(errors).length > 0 ? (
-							<p className='text-danger mr-auto text-xs'>{t('Fix the highlighted fields before saving.')}</p>
+							<p className='text-danger me-auto text-xs'>{t('Fix the highlighted fields before saving.')}</p>
 						) : null}
-						<Button type='button' variant='simple' size='small' className='sm:ml-auto' onClick={() => requestClose()}>
+						<Button type='button' variant='simple' size='small' className='sm:ms-auto' onClick={() => requestClose()}>
 							{t('Cancel')}
 						</Button>
 						{workflowId ? (

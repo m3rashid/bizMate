@@ -37,7 +37,7 @@ export function FileUploadInput({ name, label, required, accept, maxSizeMb, desc
 				required={required}
 				onChange={onChange}
 				className={cn(
-					'block w-full cursor-pointer rounded-md border-0 text-sm text-gray-900 ring-1 ring-inset ring-gray-300 file:mr-3 file:cursor-pointer file:border-0 file:bg-gray-100 file:px-3 file:py-1.5 file:text-sm file:font-medium hover:file:bg-gray-200',
+					'block w-full cursor-pointer rounded-md border-0 text-sm text-gray-900 ring-1 ring-inset ring-gray-300 file:me-3 file:cursor-pointer file:border-0 file:bg-gray-100 file:px-3 file:py-1.5 file:text-sm file:font-medium hover:file:bg-gray-200',
 					sizeError ? 'ring-red-300' : ''
 				)}
 			/>

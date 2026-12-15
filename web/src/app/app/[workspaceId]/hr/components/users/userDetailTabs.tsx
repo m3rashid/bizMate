@@ -45,7 +45,7 @@ export function UserDetailDrawer({ open, onClose, workspaceId, ...user }: UserDe
 
 	return (
 		<Drawer open={open} setOpen={onClose} from='right' title={t('Member Details')}>
-			<Tabs tabClassName='p-2 pt-4 pl-4' tabs={tabs} {...{ selectedTab, setSelectedTab }} />
+			<Tabs tabClassName='p-2 pt-4 ps-4' tabs={tabs} {...{ selectedTab, setSelectedTab }} />
 		</Drawer>
 	);
 }

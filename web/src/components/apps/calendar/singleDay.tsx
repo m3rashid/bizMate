@@ -86,7 +86,7 @@ export function SingleDayCalendar() {
 	const selectionEnd = dragSelection ? Math.max(dragSelection.startHour, dragSelection.endHour) : 0;
 
 	return (
-		<div className='ml-14 pb-12'>
+		<div className='ms-14 pb-12'>
 			<div className='flex items-center gap-2 pb-2'>
 				<div className='bg-primary flex h-7 w-7 items-center justify-center rounded-full text-white'>{format(activeDate, 'd')}</div>
 				<h3 className='font-semibold'>{format(activeDate, 'EEEE, dd MMMM yyyy', { locale })}</h3>
@@ -110,7 +110,7 @@ export function SingleDayCalendar() {
 				{/* hour labels live in the left gutter, outside the event layer */}
 				<div className='pointer-events-none absolute top-0 -left-14 w-14'>
 					{[...Array(24)].map((_, hour) => (
-						<div key={hour} style={{ height: hourHeight }} className='text-disabled pr-1 text-right text-xs'>
+						<div key={hour} style={{ height: hourHeight }} className='text-disabled pe-1 text-end text-xs'>
 							{`${hour}:00`}
 						</div>
 					))}

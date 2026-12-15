@@ -102,7 +102,7 @@ export function LogicSelect(props: {
 				name={props.name}
 				value={props.value}
 				onChange={(event) => props.onChange(event.target.value)}
-				className='focus:ring-primary min-h-9 w-full rounded-md bg-white py-1.5 pr-8 pl-3 text-left text-sm text-gray-900 shadow-xs ring-1 ring-gray-300 ring-inset focus:ring-2 focus:outline-hidden'
+				className='focus:ring-primary min-h-9 w-full rounded-md bg-white py-1.5 ps-3 pe-8 text-start text-sm text-gray-900 shadow-xs ring-1 ring-gray-300 ring-inset focus:ring-2 focus:outline-hidden'
 			>
 				{props.options.map((option) => (
 					<option key={option.value} value={option.value}>

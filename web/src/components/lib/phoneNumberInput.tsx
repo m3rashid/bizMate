@@ -83,7 +83,7 @@ export function PhoneNumberInput(props: PhoneNumberInputProps) {
 					render={({ focus, option, selected }) => (
 						<div className='flex'>
 							<span className={cn('min-w-7 truncate', selected ? 'font-semibold' : 'font-normal')}>{option.value}</span>
-							<span className={cn('ml-2 truncate', focus ? 'text-indigo-200' : 'text-gray-500')}>
+							<span className={cn('ms-2 truncate', focus ? 'text-indigo-200' : 'text-gray-500')}>
 								{phoneOptions.find((op) => op.value === option.value)?.label || phoneOptions[0].label}
 							</span>
 						</div>

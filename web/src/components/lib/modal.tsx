@@ -44,7 +44,7 @@ export function Modal(props: ModalProps) {
 						>
 							<DialogPanel
 								className={cn(
-									'relative w-full transform rounded-lg bg-white text-left shadow-md transition-all sm:my-8 sm:max-w-xl md:max-w-3xl',
+									'relative w-full transform rounded-lg bg-white text-start shadow-md transition-all sm:my-8 sm:max-w-xl md:max-w-3xl',
 									props.className
 								)}
 							>

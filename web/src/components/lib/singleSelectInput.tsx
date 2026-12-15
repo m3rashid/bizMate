@@ -91,8 +91,8 @@ export function SingleSelectInput(props: SingleSelectInputProps) {
 							id={props.name}
 							aria-label={accessibleName}
 							className={cn(
-								'text-labelColor relative min-h-9 w-full cursor-default rounded-md bg-white py-1.5 pl-3 text-left shadow-xs ring-1 ring-inset ring-gray-300 focus:outline-hidden focus:ring-2 focus:ring-primary disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm sm:leading-6',
-								!props.noIcon ? 'pr-10' : 'pr-3',
+								'text-labelColor relative min-h-9 w-full cursor-default rounded-md bg-white py-1.5 ps-3 text-start shadow-xs ring-1 ring-inset ring-gray-300 focus:outline-hidden focus:ring-2 focus:ring-primary disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm sm:leading-6',
+								!props.noIcon ? 'pe-10' : 'pe-3',
 								props.buttonClassName
 							)}
 						>
@@ -107,7 +107,7 @@ export function SingleSelectInput(props: SingleSelectInputProps) {
 							)}
 
 							{!props.noIcon ? (
-								<span className='pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2'>
+								<span className='pointer-events-none absolute inset-y-0 end-0 flex items-center pe-2'>
 									<ChevronUpDownIcon className='h-5 w-5 text-gray-400' aria-hidden='true' />
 								</span>
 							) : null}
@@ -120,7 +120,7 @@ export function SingleSelectInput(props: SingleSelectInputProps) {
 										key={option.value}
 										value={option}
 										className={({ focus }) =>
-											cn('relative cursor-default select-none py-1 pl-3 pr-9', focus ? 'bg-primary text-white' : 'text-gray-900')
+											cn('relative cursor-default select-none py-1 ps-3 pe-9', focus ? 'bg-primary text-white' : 'text-gray-900')
 										}
 									>
 										{({ selected, focus }) => (
@@ -128,7 +128,7 @@ export function SingleSelectInput(props: SingleSelectInputProps) {
 												{props.render ? <props.render {...{ option, selected, focus }} /> : <div className='w-full'>{option.label}</div>}
 
 												{selected ? (
-													<span className={cn('absolute inset-y-0 right-0 flex items-center pr-4', focus ? 'text-white' : 'text-primary')}>
+													<span className={cn('absolute inset-y-0 end-0 flex items-center pe-4', focus ? 'text-white' : 'text-primary')}>
 														<CheckIcon className='h-5 w-5' aria-hidden='true' />
 													</span>
 												) : null}

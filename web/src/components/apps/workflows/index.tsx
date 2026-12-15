@@ -259,7 +259,7 @@ function WorkflowCard(props: {
 
 	return (
 		<div className='hover:ring-primary relative h-min rounded-lg p-2.5 shadow-xs ring-1 ring-gray-100 select-none'>
-			<div className='mb-1 flex flex-wrap items-center gap-2 pr-20'>
+			<div className='mb-1 flex flex-wrap items-center gap-2 pe-20'>
 				<BoltIcon className='text-primary h-4 w-4' />
 				<span className='font-semibold'>{workflow.name}</span>
 				{props.canUpdate ? (

@@ -32,7 +32,7 @@ export function CalendarHeader(props: { readOnly?: boolean }) {
 	return (
 		<div className='flex flex-col items-center justify-between gap-4 p-2 sm:flex-row sm:p-3'>
 			<div className='flex flex-wrap items-center gap-4'>
-				<h1 className='mr-4 text-xl font-semibold'>{t('Calendar Events')}</h1>
+				<h1 className='me-4 text-xl font-semibold'>{t('Calendar Events')}</h1>
 
 				{!isToday(getActiveDate()) ? (
 					<Button variant='simple' size='small' onClick={resetCalendar}>
