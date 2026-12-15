@@ -2,6 +2,9 @@ package tasks
 
 import (
 	taskservice "bizMate/services/tasks"
+	"bizMate/utils"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 	"time"
 )
@@ -104,5 +107,24 @@ func TestSplitCsvList(t *testing.T) {
 	}
 	if len(splitCsvList("")) != 0 {
 		t.Fatal("empty input must produce no values")
+	}
+}
+
+func TestParsePagination(t *testing.T) {
+	for _, test := range []struct {
+		query string
+		page  int32
+		limit int32
+	}{
+		{"", 1, 10},
+		{"?page=3&limit=25", 3, 25},
+		{"?page=0&limit=0", 1, 10},
+		{"?limit=500", 1, 100},
+		{"?page=abc&limit=xyz", 1, 10},
+	} {
+		page, limit := utils.ParsePagination(httptest.NewRequest(http.MethodGet, "/tasks"+test.query, nil), 100)
+		if page != test.page || limit != test.limit {
+			t.Errorf("parsePagination(%q) = %d, %d; want %d, %d", test.query, page, limit, test.page, test.limit)
+		}
 	}
 }

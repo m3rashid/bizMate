@@ -1,12 +1,13 @@
 package export
 
 import (
+	"net/http"
+
 	"bizMate/contracts"
 	"bizMate/i18n"
 	"bizMate/repository"
 	"bizMate/utils"
 
-	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 )
 
@@ -14,9 +15,9 @@ type exportableTable struct {
 	name       string
 	objectType repository.ObjectType
 	schema     map[string]repository.JsonFieldType
-	fetch      func(ctx *fiber.Ctx, reqBody contracts.ExportTableReqBody, workspaceId uuid.UUID) ([]map[string]interface{}, error)
-	stream     func(ctx *fiber.Ctx, reqBody contracts.ExportTableReqBody, workspaceId uuid.UUID, writeRow func(map[string]interface{}) error) error
-	fields     func(ctx *fiber.Ctx, reqBody contracts.ExportTableFieldsReqBody, workspaceId uuid.UUID) ([]contracts.ExportField, error)
+	fetch      func(r *http.Request, reqBody contracts.ExportTableReqBody, workspaceId uuid.UUID) ([]map[string]interface{}, error)
+	stream     func(r *http.Request, reqBody contracts.ExportTableReqBody, workspaceId uuid.UUID, writeRow func(map[string]interface{}) error) error
+	fields     func(r *http.Request, reqBody contracts.ExportTableFieldsReqBody, workspaceId uuid.UUID) ([]contracts.ExportField, error)
 }
 
 var exportableTables = map[string]exportableTable{
@@ -43,37 +44,37 @@ var exportableTables = map[string]exportableTable{
 }
 
 // jsonModelFields lists a table's exportable columns from its json model schema.
-func jsonModelFields(schema map[string]repository.JsonFieldType) func(ctx *fiber.Ctx, reqBody contracts.ExportTableFieldsReqBody, workspaceId uuid.UUID) ([]contracts.ExportField, error) {
-	return func(ctx *fiber.Ctx, reqBody contracts.ExportTableFieldsReqBody, workspaceId uuid.UUID) ([]contracts.ExportField, error) {
+func jsonModelFields(schema map[string]repository.JsonFieldType) func(r *http.Request, reqBody contracts.ExportTableFieldsReqBody, workspaceId uuid.UUID) ([]contracts.ExportField, error) {
+	return func(r *http.Request, reqBody contracts.ExportTableFieldsReqBody, workspaceId uuid.UUID) ([]contracts.ExportField, error) {
 		fields := []contracts.ExportField{}
 		for key := range schema {
-			fields = append(fields, contracts.ExportField{Name: key, Label: i18n.ToLocalString(ctx, utils.CamelCaseToSentenceCase(key))})
+			fields = append(fields, contracts.ExportField{Name: key, Label: i18n.ToLocalStringCtx(r.Context(), utils.CamelCaseToSentenceCase(key))})
 		}
 		return fields, nil
 	}
 }
 
 // formResponseFields lists the metadata columns plus one column per form question.
-func formResponseFields(ctx *fiber.Ctx, reqBody contracts.ExportTableFieldsReqBody, workspaceId uuid.UUID) ([]contracts.ExportField, error) {
+func formResponseFields(r *http.Request, reqBody contracts.ExportTableFieldsReqBody, workspaceId uuid.UUID) ([]contracts.ExportField, error) {
 	formUid, err := utils.StringToUuid(reqBody.FormId)
 	if err != nil || formUid == uuid.Nil {
-		return nil, fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "formId is required for this export"))
+		return nil, utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "formId is required for this export"))
 	}
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return nil, fiber.NewError(fiber.StatusInternalServerError)
+		return nil, utils.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 
-	form, err := queries.GetFormById(ctx.Context(), repository.GetFormByIdParams{ID: formUid, WorkspaceID: workspaceId})
+	form, err := queries.GetFormById(r.Context(), repository.GetFormByIdParams{ID: formUid, WorkspaceID: workspaceId})
 	if err != nil {
-		return nil, fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "form not found"))
+		return nil, utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "form not found"))
 	}
 
 	fields := []contracts.ExportField{}
 	for _, name := range exportMetadataFields {
-		fields = append(fields, contracts.ExportField{Name: name, Label: i18n.ToLocalString(ctx, utils.CamelCaseToSentenceCase(name))})
+		fields = append(fields, contracts.ExportField{Name: name, Label: i18n.ToLocalStringCtx(r.Context(), utils.CamelCaseToSentenceCase(name))})
 	}
 
 	seen := map[string]bool{}

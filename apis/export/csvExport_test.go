@@ -1,29 +1,27 @@
 package export
 
 import (
-	"bizMate/contracts"
 	"encoding/csv"
+	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 
-	"github.com/gofiber/fiber/v2"
+	"bizMate/contracts"
 )
 
 func TestCsvExportEscapesHeadersAndStreamsRows(t *testing.T) {
-	app := fiber.New()
-	app.Get("/", func(ctx *fiber.Ctx) error {
-		return handleCsvExportRows(contracts.ExportTableReqBody{
-			TableName: "form_response_table",
-			Fields:    []string{"=header", "answer"},
-		}, func(writeRow func(map[string]interface{}) error) error {
-			return writeRow(map[string]interface{}{"answer": "=2+2"})
-		}, ctx, func() {})
-	})
-	response, err := app.Test(httptest.NewRequest(fiber.MethodGet, "/", nil))
-	if err != nil {
+	recorder := httptest.NewRecorder()
+	request := httptest.NewRequest(http.MethodGet, "/", nil)
+	if err := handleCsvExportRows(contracts.ExportTableReqBody{
+		TableName: "form_response_table",
+		Fields:    []string{"=header", "answer"},
+	}, func(writeRow func(map[string]interface{}) error) error {
+		return writeRow(map[string]interface{}{"answer": "=2+2"})
+	}, recorder, request, func() {}); err != nil {
 		t.Fatal(err)
 	}
+	response := recorder.Result()
 	defer response.Body.Close()
 	rows, err := csv.NewReader(response.Body).ReadAll()
 	if err != nil {

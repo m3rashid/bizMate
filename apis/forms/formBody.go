@@ -6,26 +6,26 @@ import (
 	"bizMate/repository"
 	"bizMate/utils"
 	"encoding/json"
+	"net/http"
 
-	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 )
 
-func updateFormBody(ctx *fiber.Ctx) error {
-	userId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
-	userEmail := utils.GetUserEmailFromCtx(ctx)
+func updateFormBody(w http.ResponseWriter, r *http.Request) error {
+	userId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
+	userEmail := utils.UserEmailFromContext(r.Context())
 	if userId == uuid.Nil || workspaceId == uuid.Nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "User or Workspace not present"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
 	}
 
-	_formId := ctx.Params("formId")
+	_formId := r.PathValue("formId")
 	formUuid, err := utils.StringToUuid(_formId)
 	if err != nil || formUuid == uuid.Nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid form id"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid form id"))
 	}
 
 	reqBody := contracts.FormBodyReqBody{}
-	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
+	if err := utils.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
 		go utils.LogError(
 			update_form_body,
 			userEmail,
@@ -33,20 +33,20 @@ func updateFormBody(ctx *fiber.Ctx) error {
 			repository.FormObjectType,
 			repository.LogData{"error": err.Error()},
 		)
-		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+		return utils.NewError(http.StatusBadRequest, err.Error())
 	}
 
 	if len(reqBody.FormBody) == 0 {
-		return fiber.NewError(fiber.StatusBadRequest)
+		return utils.NewError(http.StatusBadRequest)
 	}
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	queries := repository.New(pgConn)
-	form, err := queries.GetFormById(ctx.Context(), repository.GetFormByIdParams{
+	form, err := queries.GetFormById(r.Context(), repository.GetFormByIdParams{
 		ID:          formUuid,
 		WorkspaceID: workspaceId,
 	})
@@ -58,10 +58,10 @@ func updateFormBody(ctx *fiber.Ctx) error {
 			repository.FormObjectType,
 			repository.LogData{"error": err.Error()},
 		)
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Form not found"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Form not found"))
 	}
 
-	validationErrors := repository.ValidateFormBodyMeta(i18n.LangFromCtx(ctx), reqBody.FormBody)
+	validationErrors := repository.ValidateFormBodyMeta(i18n.LangFromContext(r.Context()), reqBody.FormBody)
 	if len(validationErrors) > 0 {
 		jsonStr, err := json.Marshal(validationErrors)
 		go utils.LogError(
@@ -73,12 +73,12 @@ func updateFormBody(ctx *fiber.Ctx) error {
 		)
 
 		if err != nil {
-			return fiber.NewError(fiber.StatusInternalServerError)
+			return utils.NewError(http.StatusInternalServerError)
 		}
-		return fiber.NewError(fiber.StatusBadRequest, string(jsonStr))
+		return utils.NewError(http.StatusBadRequest, string(jsonStr))
 	}
 
-	if err = queries.UpdateFormBody(ctx.Context(), repository.UpdateFormBodyParams{
+	if err = queries.UpdateFormBody(r.Context(), repository.UpdateFormBodyParams{
 		ID:          form.ID,
 		WorkspaceID: workspaceId,
 		FormBody:    reqBody.FormBody,
@@ -92,7 +92,7 @@ func updateFormBody(ctx *fiber.Ctx) error {
 			repository.FormObjectType,
 			repository.LogData{"error": err.Error(), "formId": form.ID.String()},
 		)
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	go utils.LogInfo(
@@ -102,7 +102,6 @@ func updateFormBody(ctx *fiber.Ctx) error {
 		repository.FormObjectType,
 		repository.LogData{"form_id": form.ID.String()},
 	)
-	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Form Body created successfully")),
-	)
+	utils.SendJSON(w, http.StatusOK, utils.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "Form Body created successfully")))
+	return nil
 }

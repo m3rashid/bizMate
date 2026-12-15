@@ -22,20 +22,20 @@ import (
 )
 
 func TestMain(m *testing.M) {
-	os.Exit(harness.Main(m, func(env *harness.Env) {
-		env.App.Post("/mcp", handle)
-	}))
+	os.Exit(harness.Main(m))
 }
 
-func postMCP(t *testing.T, token, sessionID, body string) *http.Request {
-	t.Helper()
-	req := httptest.NewRequest(http.MethodPost, "/mcp", strings.NewReader(body))
+func postMCP(server *httptest.Server, token, sessionID, body string) (*http.Request, error) {
+	req, err := http.NewRequest(http.MethodPost, server.URL+"/mcp", strings.NewReader(body))
+	if err != nil {
+		return nil, err
+	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Authorization", "Bearer "+token)
 	if sessionID != "" {
 		req.Header.Set("Mcp-Session-Id", sessionID)
 	}
-	return req
+	return req, nil
 }
 
 // TestStreamToolCallElicitsAndDeclines drives the real SSE path: a tools/call
@@ -107,12 +107,22 @@ func TestStreamToolCallElicitsAndDeclines(t *testing.T) {
 		t.Fatalf("token: %v", err)
 	}
 
+	mux := http.NewServeMux()
+	SetupHTTP(mux)
+	server := httptest.NewServer(mux)
+	t.Cleanup(server.Close)
+
 	// initialize first: the signed session carries the elicitation capability
-	initResp, err := env.App.Test(postMCP(t, secret, "", `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{"elicitation":{}},"clientInfo":{"name":"mock","version":"1"}}}`), -1)
+	initReq, err := postMCP(server, secret, "", `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{"elicitation":{}},"clientInfo":{"name":"mock","version":"1"}}}`)
+	if err != nil {
+		t.Fatalf("initialize request: %v", err)
+	}
+	initResp, err := server.Client().Do(initReq)
 	if err != nil {
 		t.Fatalf("initialize: %v", err)
 	}
 	sessionID := initResp.Header.Get("Mcp-Session-Id")
+	initResp.Body.Close()
 	if sessionID == "" {
 		t.Fatal("initialize issued no session id")
 	}
@@ -123,7 +133,12 @@ func TestStreamToolCallElicitsAndDeclines(t *testing.T) {
 	}
 	done := make(chan outcome, 1)
 	go func() {
-		resp, err := env.App.Test(postMCP(t, secret, sessionID, `{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"tasks.create","arguments":{"title":"SSE write"}}}`), -1)
+		req, err := postMCP(server, secret, sessionID, `{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"tasks.create","arguments":{"title":"SSE write"}}}`)
+		if err != nil {
+			done <- outcome{err: err}
+			return
+		}
+		resp, err := server.Client().Do(req)
 		if err != nil {
 			done <- outcome{err: err}
 			return

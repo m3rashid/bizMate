@@ -1,12 +1,13 @@
 package mcp
 
 import (
-	"bufio"
 	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
+	"net/http"
 	"time"
 
 	"bizMate/agents"
@@ -15,18 +16,17 @@ import (
 	"bizMate/services/ratelimit"
 	"bizMate/utils"
 
-	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 )
 
 var elicitations = agentmcp.NewElicitationBroker()
 
-// newElicitationID is a test seam: the SSE test must know the id before the
-// stream starts, since Fiber buffers the response until the handler returns.
+// newElicitationID is a test seam so the SSE test knows the id before the
+// stream starts.
 var newElicitationID = uuid.NewString
 
-func Setup(app *fiber.App) {
-	app.Post("/mcp", handle)
+func SetupHTTP(mux *http.ServeMux) {
+	utils.Route(mux, "POST /mcp", utils.Handler(handle))
 }
 
 func initializeCapabilities(body []byte) (agentmcp.Capabilities, bool) {
@@ -120,12 +120,12 @@ func elicitationAnswer(body []byte) (string, agentmcp.ElicitationResponse, bool)
 	return message.ID, agentmcp.ElicitationResponse{Action: message.Result.Action, Content: message.Result.Content}, true
 }
 
-func recordToolCall(ctx *fiber.Ctx, queries *repository.Queries, connectionID uuid.UUID, name, outcome string, duration time.Duration, throttled bool) {
+func recordToolCall(ctx context.Context, queries *repository.Queries, connectionID uuid.UUID, name, outcome string, duration time.Duration, throttled bool) {
 	id, err := utils.GenerateUuidV7()
 	if err != nil {
 		return
 	}
-	_ = queries.InsertAgentToolCall(ctx.Context(), repository.InsertAgentToolCallParams{
+	_ = queries.InsertAgentToolCall(ctx, repository.InsertAgentToolCallParams{
 		ID:           id,
 		ConnectionID: connectionID,
 		ToolName:     name,
@@ -135,32 +135,39 @@ func recordToolCall(ctx *fiber.Ctx, queries *repository.Queries, connectionID uu
 	})
 }
 
-func handle(ctx *fiber.Ctx) error {
+func handle(w http.ResponseWriter, r *http.Request) error {
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 
-	session, err := agentmcp.ResolveBearer(ctx.Context(), queries, ctx.Get("Authorization"))
+	session, err := agentmcp.ResolveBearer(r.Context(), queries, r.Header.Get("Authorization"))
 	if err != nil {
-		ctx.Set("WWW-Authenticate", `Bearer resource_metadata="`+utils.Env.OAuthServerIssuerUrl+`/.well-known/oauth-protected-resource"`)
-		return ctx.SendStatus(fiber.StatusUnauthorized)
+		w.Header().Set("WWW-Authenticate", `Bearer resource_metadata="`+utils.Env.OAuthServerIssuerUrl+`/.well-known/oauth-protected-resource"`)
+		utils.SendStatus(w, http.StatusUnauthorized)
+		return nil
 	}
 
-	if id, answer, ok := elicitationAnswer(ctx.Body()); ok {
-		elicitations.Resolve(ctx.Context(), queries, id, answer)
-		return ctx.SendStatus(fiber.StatusAccepted)
+	body, err := io.ReadAll(r.Body)
+	if err != nil {
+		return utils.NewError(http.StatusBadRequest)
 	}
 
-	if token := ctx.Get("Mcp-Session-Id"); token != "" {
+	if id, answer, ok := elicitationAnswer(body); ok {
+		elicitations.Resolve(r.Context(), queries, id, answer)
+		utils.SendStatus(w, http.StatusAccepted)
+		return nil
+	}
+
+	if token := r.Header.Get("Mcp-Session-Id"); token != "" {
 		if capabilities, ok := agentmcp.ParseSession(utils.Env.McpSessionSecret, token); ok {
 			session.Capabilities = capabilities
 		}
 	}
-	capabilities, isInitialize := initializeCapabilities(ctx.Body())
+	capabilities, isInitialize := initializeCapabilities(body)
 	if isInitialize && utils.Env.McpSessionSecret != "" {
-		ctx.Set("Mcp-Session-Id", agentmcp.SignSession(utils.Env.McpSessionSecret, capabilities))
+		w.Header().Set("Mcp-Session-Id", agentmcp.SignSession(utils.Env.McpSessionSecret, capabilities))
 	}
 
 	start := time.Now()
@@ -170,41 +177,45 @@ func handle(ctx *fiber.Ctx) error {
 		PerMinute: float64(utils.Env.AgentRateLimitPerMinute),
 		Burst:     float64(utils.Env.AgentRateLimitBurst),
 	}
-	allowed, err := limiter.Allow(ctx.Context(), session.Actor.UserID, session.Actor.WorkspaceID)
+	allowed, err := limiter.Allow(r.Context(), session.Actor.UserID, session.Actor.WorkspaceID)
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	if !allowed {
-		recordToolCall(ctx, queries, session.ConnectionID, toolName(ctx.Body()), "throttled", time.Since(start), true)
-		ctx.Set("Retry-After", "60")
-		return ctx.SendStatus(fiber.StatusTooManyRequests)
+		recordToolCall(r.Context(), queries, session.ConnectionID, toolName(body), "throttled", time.Since(start), true)
+		w.Header().Set("Retry-After", "60")
+		utils.SendStatus(w, http.StatusTooManyRequests)
+		return nil
 	}
 
-	_ = queries.TouchAgentConnection(ctx.Context(), session.ConnectionID)
+	_ = queries.TouchAgentConnection(r.Context(), session.ConnectionID)
 
 	server := agentmcp.Server{Registry: agents.DefaultRegistry(), Queries: queries}
-	if session.Capabilities.Elicitation && isToolCall(ctx.Body()) {
-		return streamToolCall(ctx, server, session, ctx.Body())
+	if session.Capabilities.Elicitation && isToolCall(body) {
+		return streamToolCall(w, r, server, session, body)
 	}
 
-	response := server.Handle(ctx.Context(), session, ctx.Body())
+	response := server.Handle(r.Context(), session, body)
 	outcome := "ok"
 	if bytes.Contains(response, []byte(`"error"`)) {
 		outcome = "error"
 	}
-	recordToolCall(ctx, queries, session.ConnectionID, toolName(ctx.Body()), outcome, time.Since(start), false)
+	recordToolCall(r.Context(), queries, session.ConnectionID, toolName(body), outcome, time.Since(start), false)
 	if len(response) == 0 {
-		return ctx.SendStatus(fiber.StatusAccepted)
+		utils.SendStatus(w, http.StatusAccepted)
+		return nil
 	}
 
-	ctx.Set(fiber.HeaderContentType, fiber.MIMEApplicationJSON)
-	return ctx.Status(fiber.StatusOK).Send(response)
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(response)
+	return nil
 }
 
 // streamToolCall keeps the HTTP response open as an SSE stream so the server
 // can ask the client's user to approve a proposed write inline.
-func streamToolCall(ctx *fiber.Ctx, server agentmcp.Server, session agentmcp.Session, body []byte) error {
-	response := server.Handle(ctx.Context(), session, body)
+func streamToolCall(w http.ResponseWriter, r *http.Request, server agentmcp.Server, session agentmcp.Session, body []byte) error {
+	response := server.Handle(r.Context(), session, body)
 
 	var parsed struct {
 		Result struct {
@@ -216,8 +227,10 @@ func streamToolCall(ctx *fiber.Ctx, server agentmcp.Server, session agentmcp.Ses
 	_ = json.Unmarshal(response, &parsed)
 	approvalID := parsed.Result.StructuredContent.ApprovalID
 	if approvalID == "" {
-		ctx.Set(fiber.HeaderContentType, fiber.MIMEApplicationJSON)
-		return ctx.Status(fiber.StatusOK).Send(response)
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write(response)
+		return nil
 	}
 
 	var envelope struct {
@@ -226,52 +239,51 @@ func streamToolCall(ctx *fiber.Ctx, server agentmcp.Server, session agentmcp.Ses
 	_ = json.Unmarshal(body, &envelope)
 	requestID := envelope.ID
 
-	ctx.Set("Content-Type", "text/event-stream")
-	ctx.Set("Cache-Control", "no-cache")
-	ctx.Context().SetBodyStreamWriter(func(w *bufio.Writer) {
-		request := agentmcp.ElicitationRequest{
-			ID:      newElicitationID(),
-			Message: "Approve this agent action?",
-			Schema:  json.RawMessage(`{"type":"object","properties":{}}`),
+	w.Header().Set("Content-Type", "text/event-stream")
+	w.Header().Set("Cache-Control", "no-cache")
+	flusher := http.NewResponseController(w)
+	request := agentmcp.ElicitationRequest{
+		ID:      newElicitationID(),
+		Message: "Approve this agent action?",
+		Schema:  json.RawMessage(`{"type":"object","properties":{}}`),
+	}
+	answer, err := elicitations.Ask(r.Context(), server.Queries, func(req agentmcp.ElicitationRequest) error {
+		raw, _ := json.Marshal(map[string]interface{}{
+			"jsonrpc": "2.0",
+			"id":      req.ID,
+			"method":  "elicitation/create",
+			"params": map[string]interface{}{
+				"message":         req.Message,
+				"requestedSchema": json.RawMessage(req.Schema),
+			},
+		})
+		if _, err := fmt.Fprintf(w, "event: message\ndata: %s\n\n", raw); err != nil {
+			return err
 		}
-		answer, err := elicitations.Ask(context.Background(), server.Queries, func(req agentmcp.ElicitationRequest) error {
-			raw, _ := json.Marshal(map[string]interface{}{
-				"jsonrpc": "2.0",
-				"id":      req.ID,
-				"method":  "elicitation/create",
-				"params": map[string]interface{}{
-					"message":         req.Message,
-					"requestedSchema": json.RawMessage(req.Schema),
-				},
-			})
-			if _, err := fmt.Fprintf(w, "event: message\ndata: %s\n\n", raw); err != nil {
-				return err
-			}
-			return w.Flush()
-		}, request, 2*time.Minute)
+		return flusher.Flush()
+	}, request, 2*time.Minute)
 
-		final := response
-		if err == nil {
-			if approvalUUID, parseErr := uuid.Parse(approvalID); parseErr == nil {
-				switch answer.Action {
-				case "accept":
-					if _, decideErr := agents.ApproveAndResume(context.Background(), server.Queries, approvalUUID, session.Actor.UserID, "approved inline"); decideErr == nil {
-						final = toolText(requestID, "Approved. The action is running; poll approvals.status for the outcome.", false)
-					} else {
-						final = approvalFailure(requestID, decideErr)
-					}
-				case "decline":
-					if rejectErr := agents.RejectApproval(context.Background(), server.Queries, approvalUUID, session.Actor.UserID, "declined inline"); rejectErr == nil {
-						final = toolText(requestID, "Declined.", false)
-					} else {
-						final = approvalFailure(requestID, rejectErr)
-					}
+	final := response
+	if err == nil {
+		if approvalUUID, parseErr := uuid.Parse(approvalID); parseErr == nil {
+			switch answer.Action {
+			case "accept":
+				if _, decideErr := agents.ApproveAndResume(context.Background(), server.Queries, approvalUUID, session.Actor.UserID, "approved inline"); decideErr == nil {
+					final = toolText(requestID, "Approved. The action is running; poll approvals.status for the outcome.", false)
+				} else {
+					final = approvalFailure(requestID, decideErr)
+				}
+			case "decline":
+				if rejectErr := agents.RejectApproval(context.Background(), server.Queries, approvalUUID, session.Actor.UserID, "declined inline"); rejectErr == nil {
+					final = toolText(requestID, "Declined.", false)
+				} else {
+					final = approvalFailure(requestID, rejectErr)
 				}
 			}
 		}
+	}
 
-		_, _ = fmt.Fprintf(w, "event: message\ndata: %s\n\n", final)
-		_ = w.Flush()
-	})
+	_, _ = fmt.Fprintf(w, "event: message\ndata: %s\n\n", final)
+	_ = flusher.Flush()
 	return nil
 }

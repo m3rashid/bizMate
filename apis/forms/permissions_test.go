@@ -5,7 +5,6 @@ import (
 	"net/http"
 	"testing"
 
-	"bizMate/infra/test/harness"
 	"bizMate/repository"
 )
 
@@ -13,7 +12,7 @@ import (
 // the analysis and nothing else: both the page and the API check the same
 // permission (MD-76).
 func TestAnalyticsChecksItsOwnPermission(t *testing.T) {
-	env := harness.Require(t)
+	env := requireEnv(t)
 	formID := createFormForTest(t, env)
 
 	analyst := env.AddMember(t, "Analyst")

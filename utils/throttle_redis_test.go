@@ -35,19 +35,4 @@ func TestRedisClaimAndRateLimitStorage(t *testing.T) {
 		t.Fatalf("second claim must lose: ok=%v err=%v", ok, err)
 	}
 	_ = client.Del(context.Background(), key).Err()
-
-	storage := &redisStorage{client: client}
-	if err := storage.Set(key, []byte("1"), time.Minute); err != nil {
-		t.Fatal(err)
-	}
-	got, err := storage.Get(key)
-	if err != nil || string(got) != "1" {
-		t.Fatalf("storage roundtrip: got %q err=%v", got, err)
-	}
-	if err := storage.Delete(key); err != nil {
-		t.Fatal(err)
-	}
-	if got, _ := storage.Get(key); got != nil {
-		t.Fatalf("deleted key must be empty, got %q", got)
-	}
 }

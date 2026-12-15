@@ -1,32 +1,35 @@
 package activity
 
 import (
+	"net/http"
+
 	"bizMate/apis/permissions"
 	"bizMate/repository"
 	"bizMate/utils"
-
-	"github.com/gofiber/fiber/v2"
 )
 
-func Setup(initialRoute string, app *fiber.App) {
-	app.Get(
-		initialRoute+"/all",
-		utils.CheckAuthMiddlewareWithWorkspace,
-		permissions.CheckPermissionMiddleware(repository.ActivityObjectType, repository.PermissionLevelRead),
-		paginateWorkspaceActivity,
+func SetupHTTP(initialRoute string, mux *http.ServeMux) {
+	utils.Route(
+		mux,
+		"GET "+initialRoute+"/all",
+		utils.Handler(paginateWorkspaceActivity),
+		utils.CheckAuthWithWorkspace,
+		permissions.CheckPermission(repository.ActivityObjectType, repository.PermissionLevelRead),
 	)
 
-	app.Get(
-		initialRoute+"/export",
-		utils.CheckAuthMiddlewareWithWorkspace,
-		permissions.CheckPermissionMiddleware(repository.ActivityObjectType, repository.PermissionLevelExport),
-		exportWorkspaceActivity,
+	utils.Route(
+		mux,
+		"GET "+initialRoute+"/export",
+		utils.Handler(exportWorkspaceActivity),
+		utils.CheckAuthWithWorkspace,
+		permissions.CheckPermission(repository.ActivityObjectType, repository.PermissionLevelExport),
 	)
 
-	app.Get(
-		initialRoute+"/user/:email/all",
-		utils.CheckAuthMiddlewareWithWorkspace,
-		permissions.CheckPermissionMiddleware(repository.ActivityObjectType, repository.PermissionLevelRead),
-		paginateSingleUserActivity,
+	utils.Route(
+		mux,
+		"GET "+initialRoute+"/user/{email}/all",
+		utils.Handler(paginateSingleUserActivity),
+		utils.CheckAuthWithWorkspace,
+		permissions.CheckPermission(repository.ActivityObjectType, repository.PermissionLevelRead),
 	)
 }

@@ -4,19 +4,18 @@ import (
 	"encoding/csv"
 	"fmt"
 	"io"
+	"net/http"
 	"os"
 
 	"bizMate/contracts"
 	"bizMate/utils"
-
-	"github.com/gofiber/fiber/v2"
 )
 
-func gstCsvFileName(tableName string, ctx *fiber.Ctx) string {
-	return getFileName(tableName, ctx) + ".csv"
+func gstCsvFileName(tableName string, r *http.Request) string {
+	return getFileName(tableName, r) + ".csv"
 }
 
-func handleCsvExport(reqBody contracts.ExportTableReqBody, allData []map[string]interface{}, ctx *fiber.Ctx, releaseGlobal func()) error {
+func handleCsvExport(reqBody contracts.ExportTableReqBody, allData []map[string]interface{}, w http.ResponseWriter, r *http.Request, releaseGlobal func()) error {
 	return handleCsvExportRows(reqBody, func(writeRow func(map[string]interface{}) error) error {
 		for _, record := range allData {
 			if err := writeRow(record); err != nil {
@@ -24,18 +23,19 @@ func handleCsvExport(reqBody contracts.ExportTableReqBody, allData []map[string]
 			}
 		}
 		return nil
-	}, ctx, releaseGlobal)
+	}, w, r, releaseGlobal)
 }
 
 func handleCsvExportRows(
 	reqBody contracts.ExportTableReqBody,
 	visitRows func(func(map[string]interface{}) error) error,
-	ctx *fiber.Ctx,
+	w http.ResponseWriter,
+	r *http.Request,
 	releaseGlobal func(),
 ) error {
-	csvFileName := gstCsvFileName(reqBody.TableName, ctx)
+	csvFileName := gstCsvFileName(reqBody.TableName, r)
 	if csvFileName == "" {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	// spool to disk first: a mid-stream DB error would otherwise append the
@@ -44,7 +44,7 @@ func handleCsvExportRows(
 	// shortcut: a crashed process leaks the temp file to the OS cleaner
 	spool, err := os.CreateTemp("", "bizmate-export-*.csv")
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	defer os.Remove(spool.Name())
 	defer spool.Close()
@@ -93,18 +93,18 @@ func handleCsvExportRows(
 
 	size, err := spool.Seek(0, io.SeekEnd)
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	if _, err := spool.Seek(0, io.SeekStart); err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
-	ctx.Set("Content-Disposition", fmt.Sprintf("attachment; filename=%s", csvFileName))
-	ctx.Set("Content-Type", "text/csv")
-	ctx.Set("Content-Length", fmt.Sprintf("%d", size))
+	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%s", csvFileName))
+	w.Header().Set("Content-Type", "text/csv")
+	w.Header().Set("Content-Length", fmt.Sprintf("%d", size))
 	// the file is complete: give back the global generation slot before the
 	// copy, which a slow client can drag out for the whole write timeout
 	releaseGlobal()
-	_, err = io.Copy(ctx, spool)
+	_, err = io.Copy(w, spool)
 	return err
 }

@@ -1,14 +1,15 @@
 package permissions
 
 import (
+	"context"
+	"net/http"
+
 	"bizMate/contracts"
 	"bizMate/i18n"
 	"bizMate/repository"
 	permissionservice "bizMate/services/permissions"
 	"bizMate/utils"
-	"context"
 
-	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 )
 
@@ -18,85 +19,58 @@ func permissionMatches(permission repository.SingleRolePermission, objectType re
 		permission.Level&level != 0
 }
 
-func getUserBarePermissionsOnly(ctx *fiber.Ctx) error {
-	_, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+func getUserBarePermissionsOnly(w http.ResponseWriter, r *http.Request) error {
+	_, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
 	if workspaceId == uuid.Nil {
-		return fiber.NewError(fiber.StatusUnauthorized)
+		return utils.NewError(http.StatusUnauthorized)
 	}
 
-	userId := ctx.Params("userId")
+	userId := r.PathValue("userId")
 	if userId == "" {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "User ID is required"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User ID is required"))
 	}
 
 	userIdUuidV7, err := utils.StringToUuid(userId)
 	if err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid User ID"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid User ID"))
 	}
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	queries := repository.New(pgConn)
 	barePermissions, err := queries.GetUserBarePermissions(
-		ctx.Context(),
+		r.Context(),
 		repository.GetUserBarePermissionsParams{
 			UserID:      userIdUuidV7,
 			WorkspaceID: workspaceId,
 		},
 	)
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
-	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(contracts.BarePermissionsFromModels(barePermissions), i18n.ToLocalString(ctx, "Bare permissions fetched successfully")),
-	)
+	utils.SendJSON(w, http.StatusOK, utils.SendResponse(contracts.BarePermissionsFromModels(barePermissions), i18n.ToLocalStringCtx(r.Context(), "Bare permissions fetched successfully")))
+	return nil
 }
 
 func getUserPermissionsHelper(ctx context.Context, userId uuid.UUID, workspaceId uuid.UUID) (repository.RolePermissions, error) {
 	return permissionservice.GetUserPermissions(ctx, userId, workspaceId)
 }
 
-func getUserPermissions(ctx *fiber.Ctx) error {
-	userId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+func getUserPermissions(w http.ResponseWriter, r *http.Request) error {
+	userId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
 	if userId == uuid.Nil || workspaceId == uuid.Nil {
-		return fiber.NewError(fiber.StatusUnauthorized)
+		return utils.NewError(http.StatusUnauthorized)
 	}
 
-	permissions, err := getUserPermissionsHelper(ctx.Context(), userId, workspaceId)
+	permissions, err := getUserPermissionsHelper(r.Context(), userId, workspaceId)
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
-	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(contracts.RolePermissionsFromModels(permissions), i18n.ToLocalString(ctx, "Permissions fetched successfully")),
-	)
-}
-
-// HasPermission reports whether the caller holds the level on the object type
-// (workspace admins pass every check). For handlers that pick the object type
-// per request — like export, whose tables map to different object types.
-func HasPermission(ctx *fiber.Ctx, objectType repository.ObjectType, level repository.PermissionLevel) bool {
-	userId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
-	if userId == uuid.Nil || workspaceId == uuid.Nil {
-		return false
-	}
-
-	permissions, err := getUserPermissionsHelper(ctx.Context(), userId, workspaceId)
-	if err != nil {
-		return false
-	}
-
-	for _, permission := range permissions {
-		if permission.ObjectID == uuid.Nil && permission.ObjectType == repository.WorkspaceObjectType && permission.Level == repository.PermissionLevelAdmin {
-			return true
-		}
-		if permissionMatches(permission, objectType, level) {
-			return true
-		}
-	}
-	return false
+	utils.SendJSON(w, http.StatusOK, utils.SendResponse(contracts.RolePermissionsFromModels(permissions), i18n.ToLocalStringCtx(r.Context(), "Permissions fetched successfully")))
+	return nil
 }

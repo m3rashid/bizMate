@@ -1,77 +1,101 @@
 package permissions
 
 import (
+	"net/http"
+
 	"bizMate/repository"
 	"bizMate/utils"
-
-	"github.com/gofiber/fiber/v2"
 )
 
-func Setup(initialRoute string, app *fiber.App) {
-	app.Get(initialRoute+"/all", utils.CheckAuthMiddlewareWithWorkspace, getUserPermissions)
-
-	app.Get(initialRoute+"/user-roles/:userId/all", utils.CheckAuthMiddlewareWithWorkspace, getUserRoles)
-
-	app.Get(
-		initialRoute+"/user-bare-permissions/:userId/all",
-		utils.CheckAuthMiddlewareWithWorkspace,
-		getUserBarePermissionsOnly,
+func SetupHTTP(initialRoute string, mux *http.ServeMux) {
+	utils.Route(
+		mux,
+		"GET "+initialRoute+"/all",
+		utils.Handler(getUserPermissions),
+		utils.CheckAuthWithWorkspace,
 	)
 
-	app.Get(
-		initialRoute+"/roles/all",
-		utils.CheckAuthMiddlewareWithWorkspace,
-		getAllRolesByWorkspaceId,
+	utils.Route(
+		mux,
+		"GET "+initialRoute+"/user-roles/{userId}/all",
+		utils.Handler(getUserRoles),
+		utils.CheckAuthWithWorkspace,
 	)
 
-	app.Get(initialRoute+"/roles/one/:roleId", utils.CheckAuthMiddlewareWithWorkspace, getRoleById)
-
-	app.Post(
-		initialRoute+"/roles/create",
-		utils.CheckAuthMiddlewareWithWorkspace,
-		CheckPermissionMiddleware(repository.RoleObjectType, repository.PermissionLevelCreate),
-		createRole,
+	utils.Route(
+		mux,
+		"GET "+initialRoute+"/user-bare-permissions/{userId}/all",
+		utils.Handler(getUserBarePermissionsOnly),
+		utils.CheckAuthWithWorkspace,
 	)
 
-	app.Post(
-		initialRoute+"/roles/update",
-		utils.CheckAuthMiddlewareWithWorkspace,
-		CheckPermissionMiddleware(repository.RoleObjectType, repository.PermissionLevelUpdate),
-		updateRole,
+	utils.Route(
+		mux,
+		"GET "+initialRoute+"/roles/all",
+		utils.Handler(getAllRolesByWorkspaceId),
+		utils.CheckAuthWithWorkspace,
 	)
 
-	app.Post(
-		initialRoute+"/roles/delete",
-		utils.CheckAuthMiddlewareWithWorkspace,
-		CheckPermissionMiddleware(repository.RoleObjectType, repository.PermissionLevelDelete),
-		deleteRole,
+	utils.Route(
+		mux,
+		"GET "+initialRoute+"/roles/one/{roleId}",
+		utils.Handler(getRoleById),
+		utils.CheckAuthWithWorkspace,
 	)
 
-	app.Post(
-		initialRoute+"/roles/add-user",
-		utils.CheckAuthMiddlewareWithWorkspace,
-		CheckPermissionMiddleware(repository.PermissionObjectType, repository.PermissionLevelCreate),
-		addUserToRole,
+	utils.Route(
+		mux,
+		"POST "+initialRoute+"/roles/create",
+		utils.Handler(createRole),
+		utils.CheckAuthWithWorkspace,
+		CheckPermission(repository.RoleObjectType, repository.PermissionLevelCreate),
 	)
 
-	app.Post(
-		initialRoute+"/roles/remove-user",
-		utils.CheckAuthMiddlewareWithWorkspace,
-		CheckPermissionMiddleware(repository.RoleObjectType, repository.PermissionLevelDelete),
-		removeUserFromRole,
+	utils.Route(
+		mux,
+		"POST "+initialRoute+"/roles/update",
+		utils.Handler(updateRole),
+		utils.CheckAuthWithWorkspace,
+		CheckPermission(repository.RoleObjectType, repository.PermissionLevelUpdate),
 	)
 
-	app.Post(
-		initialRoute+"/add-bare-permission",
-		utils.CheckAuthMiddlewareWithWorkspace,
-		CheckPermissionMiddleware(repository.PermissionObjectType, repository.PermissionLevelCreate),
-		addBarePermissionToUser,
+	utils.Route(
+		mux,
+		"POST "+initialRoute+"/roles/delete",
+		utils.Handler(deleteRole),
+		utils.CheckAuthWithWorkspace,
+		CheckPermission(repository.RoleObjectType, repository.PermissionLevelDelete),
 	)
 
-	app.Post(
-		initialRoute+"/remove-bare-permission",
-		utils.CheckAuthMiddlewareWithWorkspace,
-		CheckPermissionMiddleware(repository.PermissionObjectType, repository.PermissionLevelDelete),
-		removeBarePermissionFromUser,
+	utils.Route(
+		mux,
+		"POST "+initialRoute+"/roles/add-user",
+		utils.Handler(addUserToRole),
+		utils.CheckAuthWithWorkspace,
+		CheckPermission(repository.PermissionObjectType, repository.PermissionLevelCreate),
+	)
+
+	utils.Route(
+		mux,
+		"POST "+initialRoute+"/roles/remove-user",
+		utils.Handler(removeUserFromRole),
+		utils.CheckAuthWithWorkspace,
+		CheckPermission(repository.RoleObjectType, repository.PermissionLevelDelete),
+	)
+
+	utils.Route(
+		mux,
+		"POST "+initialRoute+"/add-bare-permission",
+		utils.Handler(addBarePermissionToUser),
+		utils.CheckAuthWithWorkspace,
+		CheckPermission(repository.PermissionObjectType, repository.PermissionLevelCreate),
+	)
+
+	utils.Route(
+		mux,
+		"POST "+initialRoute+"/remove-bare-permission",
+		utils.Handler(removeBarePermissionFromUser),
+		utils.CheckAuthWithWorkspace,
+		CheckPermission(repository.PermissionObjectType, repository.PermissionLevelDelete),
 	)
 }

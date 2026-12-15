@@ -8,11 +8,11 @@ import (
 	"bizMate/utils"
 	"context"
 	"errors"
+	"net/http"
 	"strconv"
 	"strings"
 	"time"
 
-	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/teambition/rrule-go"
@@ -45,10 +45,10 @@ func parseRequestedCalendarRange(startRaw, endRaw string) (time.Time, time.Time,
 
 // requestedRangeOrFallback prefers the client's local-time window and keeps
 // the old year/month/day window for other API consumers.
-func requestedRangeOrFallback(ctx *fiber.Ctx, fallbackStart, fallbackEnd pgtype.Timestamptz) (pgtype.Timestamptz, pgtype.Timestamptz, error) {
-	start, end, ok, err := parseRequestedCalendarRange(ctx.Query("start"), ctx.Query("end"))
+func requestedRangeOrFallback(r *http.Request, fallbackStart, fallbackEnd pgtype.Timestamptz) (pgtype.Timestamptz, pgtype.Timestamptz, error) {
+	start, end, ok, err := parseRequestedCalendarRange(r.URL.Query().Get("start"), r.URL.Query().Get("end"))
 	if err != nil {
-		return fallbackStart, fallbackEnd, fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid date range"))
+		return fallbackStart, fallbackEnd, utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid date range"))
 	}
 	if !ok {
 		return fallbackStart, fallbackEnd, nil
@@ -276,15 +276,16 @@ func attachCalendarParticipants(ctx context.Context, queries *repository.Queries
 
 // sendExpandedCalendarEvents expands recurring masters for the window and adds
 // participants to every row.
-func sendExpandedCalendarEvents(ctx *fiber.Ctx, queries *repository.Queries, events []repository.CalendarEvent, startTime, endTime pgtype.Timestamptz) error {
-	expanded := expandCalendarEvents(events, skippedOccurrences(ctx.Context(), queries, events), startTime, endTime)
-	withParticipants, err := attachCalendarParticipants(ctx.Context(), queries, expanded)
+func sendExpandedCalendarEvents(w http.ResponseWriter, r *http.Request, queries *repository.Queries, events []repository.CalendarEvent, startTime, endTime pgtype.Timestamptz) error {
+	expanded := expandCalendarEvents(events, skippedOccurrences(r.Context(), queries, events), startTime, endTime)
+	withParticipants, err := attachCalendarParticipants(r.Context(), queries, expanded)
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
-	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(withParticipants, i18n.ToLocalString(ctx, "Calendar events fetched successfully")),
+	utils.SendJSON(w, http.StatusOK,
+		utils.SendResponse(withParticipants, i18n.ToLocalStringCtx(r.Context(), "Calendar events fetched successfully")),
 	)
+	return nil
 }
 
 // calendarParticipantIds is the creator plus every distinct attendee.
@@ -366,8 +367,8 @@ func saveCalendarInvites(ctx context.Context, queries *repository.Queries, event
 
 // canManageCalendarEvent lets the event creator edit or delete it; everyone
 // else needs workspace-wide admin rights.
-func canManageCalendarEvent(ctx *fiber.Ctx, creatorId, userId uuid.UUID) bool {
-	return creatorId == userId || permissions.HasPermission(ctx, repository.WorkspaceObjectType, repository.PermissionLevelAdmin)
+func canManageCalendarEvent(r *http.Request, creatorId, userId uuid.UUID) bool {
+	return creatorId == userId || permissions.HasPermissionRequest(r, repository.WorkspaceObjectType, repository.PermissionLevelAdmin)
 }
 
 // createCalendarEventRow inserts an event with its participants and invites.

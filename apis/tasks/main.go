@@ -1,209 +1,229 @@
 package tasks
 
 import (
-	taskservice "bizMate/services/tasks"
 	"errors"
+	"net/http"
 	"strings"
 	"time"
 
 	"bizMate/apis/permissions"
 	"bizMate/repository"
+	taskservice "bizMate/services/tasks"
 	"bizMate/utils"
 
-	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-func Setup(initialRoute string, app *fiber.App) {
-	app.Get(
-		initialRoute+"/all",
-		utils.CheckAuthMiddlewareWithWorkspace,
-		permissions.CheckPermissionMiddleware(repository.TaskObjectType, repository.PermissionLevelRead),
-		paginateTasks,
+func SetupHTTP(initialRoute string, mux *http.ServeMux) {
+	utils.Route(
+		mux,
+		"GET "+initialRoute+"/all",
+		utils.Handler(paginateTasks),
+		utils.CheckAuthWithWorkspace,
+		permissions.CheckPermission(repository.TaskObjectType, repository.PermissionLevelRead),
 	)
 
-	app.Get(
-		initialRoute+"/one/:taskId",
-		utils.CheckAuthMiddlewareWithWorkspace,
-		permissions.CheckPermissionMiddleware(repository.TaskObjectType, repository.PermissionLevelRead),
-		getTask,
+	utils.Route(
+		mux,
+		"GET "+initialRoute+"/one/{taskId}",
+		utils.Handler(getTask),
+		utils.CheckAuthWithWorkspace,
+		permissions.CheckPermission(repository.TaskObjectType, repository.PermissionLevelRead),
 	)
 
-	app.Get(
-		initialRoute+"/labels/all",
-		utils.CheckAuthMiddlewareWithWorkspace,
-		permissions.CheckPermissionMiddleware(repository.TaskObjectType, repository.PermissionLevelRead),
-		listTaskLabels,
+	utils.Route(
+		mux,
+		"GET "+initialRoute+"/labels/all",
+		utils.Handler(listTaskLabels),
+		utils.CheckAuthWithWorkspace,
+		permissions.CheckPermission(repository.TaskObjectType, repository.PermissionLevelRead),
 	)
 
-	app.Get(
-		initialRoute+"/meta/members",
-		utils.CheckAuthMiddlewareWithWorkspace,
-		permissions.CheckPermissionMiddleware(repository.TaskObjectType, repository.PermissionLevelRead),
-		listTaskMemberOptions,
+	utils.Route(
+		mux,
+		"GET "+initialRoute+"/meta/members",
+		utils.Handler(listTaskMemberOptions),
+		utils.CheckAuthWithWorkspace,
+		permissions.CheckPermission(repository.TaskObjectType, repository.PermissionLevelRead),
 	)
 
-	app.Get(
-		initialRoute+"/views/all",
-		utils.CheckAuthMiddlewareWithWorkspace,
-		permissions.CheckPermissionMiddleware(repository.TaskObjectType, repository.PermissionLevelRead),
-		listSavedViews,
+	utils.Route(
+		mux,
+		"GET "+initialRoute+"/views/all",
+		utils.Handler(listSavedViews),
+		utils.CheckAuthWithWorkspace,
+		permissions.CheckPermission(repository.TaskObjectType, repository.PermissionLevelRead),
 	)
 
-	app.Post(
-		initialRoute+"/views/create",
-		utils.CheckAuthMiddlewareWithWorkspace,
-		permissions.CheckPermissionMiddleware(repository.TaskObjectType, repository.PermissionLevelRead),
-		createSavedView,
+	utils.Route(
+		mux,
+		"POST "+initialRoute+"/views/create",
+		utils.Handler(createSavedView),
+		utils.CheckAuthWithWorkspace,
+		permissions.CheckPermission(repository.TaskObjectType, repository.PermissionLevelRead),
 	)
 
-	app.Post(
-		initialRoute+"/views/delete",
-		utils.CheckAuthMiddlewareWithWorkspace,
-		permissions.CheckPermissionMiddleware(repository.TaskObjectType, repository.PermissionLevelRead),
-		deleteSavedView,
+	utils.Route(
+		mux,
+		"POST "+initialRoute+"/views/delete",
+		utils.Handler(deleteSavedView),
+		utils.CheckAuthWithWorkspace,
+		permissions.CheckPermission(repository.TaskObjectType, repository.PermissionLevelRead),
 	)
 
-	app.Post(
-		initialRoute+"/bulk",
-		utils.CheckAuthMiddlewareWithWorkspace,
-		permissions.CheckPermissionMiddleware(repository.TaskObjectType, repository.PermissionLevelUpdate),
-		bulkUpdateTasks,
+	utils.Route(
+		mux,
+		"POST "+initialRoute+"/bulk",
+		utils.Handler(bulkUpdateTasks),
+		utils.CheckAuthWithWorkspace,
+		permissions.CheckPermission(repository.TaskObjectType, repository.PermissionLevelUpdate),
 	)
 
-	app.Post(
-		initialRoute+"/bulk-delete",
-		utils.CheckAuthMiddlewareWithWorkspace,
-		permissions.CheckPermissionMiddleware(repository.TaskObjectType, repository.PermissionLevelDelete),
-		bulkDeleteTasks,
+	utils.Route(
+		mux,
+		"POST "+initialRoute+"/bulk-delete",
+		utils.Handler(bulkDeleteTasks),
+		utils.CheckAuthWithWorkspace,
+		permissions.CheckPermission(repository.TaskObjectType, repository.PermissionLevelDelete),
 	)
 
-	app.Get(
-		initialRoute+"/export",
-		utils.CheckAuthMiddlewareWithWorkspace,
-		permissions.CheckPermissionMiddleware(repository.TaskObjectType, repository.PermissionLevelExport),
-		exportTasks,
+	utils.Route(
+		mux,
+		"GET "+initialRoute+"/export",
+		utils.Handler(exportTasks),
+		utils.CheckAuthWithWorkspace,
+		permissions.CheckPermission(repository.TaskObjectType, repository.PermissionLevelExport),
 	)
 
-	app.Post(
-		initialRoute+"/import",
-		utils.CheckAuthMiddlewareWithWorkspace,
-		permissions.CheckPermissionMiddleware(repository.TaskObjectType, repository.PermissionLevelCreate),
-		importTasks,
+	utils.Route(
+		mux,
+		"POST "+initialRoute+"/import",
+		utils.Handler(importTasks),
+		utils.CheckAuthWithWorkspace,
+		permissions.CheckPermission(repository.TaskObjectType, repository.PermissionLevelCreate),
 	)
 
-	app.Post(
-		initialRoute+"/create",
-		utils.CheckAuthMiddlewareWithWorkspace,
-		permissions.CheckPermissionMiddleware(repository.TaskObjectType, repository.PermissionLevelCreate),
-		createTask,
+	utils.Route(
+		mux,
+		"POST "+initialRoute+"/create",
+		utils.Handler(createTask),
+		utils.CheckAuthWithWorkspace,
+		permissions.CheckPermission(repository.TaskObjectType, repository.PermissionLevelCreate),
 	)
 
-	app.Post(
-		initialRoute+"/update",
-		utils.CheckAuthMiddlewareWithWorkspace,
-		permissions.CheckPermissionMiddleware(repository.TaskObjectType, repository.PermissionLevelUpdate),
-		updateTask,
+	utils.Route(
+		mux,
+		"POST "+initialRoute+"/update",
+		utils.Handler(updateTask),
+		utils.CheckAuthWithWorkspace,
+		permissions.CheckPermission(repository.TaskObjectType, repository.PermissionLevelUpdate),
 	)
 
-	app.Post(
-		initialRoute+"/delete/:taskId",
-		utils.CheckAuthMiddlewareWithWorkspace,
-		permissions.CheckPermissionMiddleware(repository.TaskObjectType, repository.PermissionLevelDelete),
-		deleteTask,
+	utils.Route(
+		mux,
+		"POST "+initialRoute+"/delete/{taskId}",
+		utils.Handler(deleteTask),
+		utils.CheckAuthWithWorkspace,
+		permissions.CheckPermission(repository.TaskObjectType, repository.PermissionLevelDelete),
 	)
 
-	app.Post(
-		initialRoute+"/labels/create",
-		utils.CheckAuthMiddlewareWithWorkspace,
-		permissions.CheckPermissionMiddleware(repository.TaskObjectType, repository.PermissionLevelUpdate),
-		createTaskLabel,
+	utils.Route(
+		mux,
+		"POST "+initialRoute+"/labels/create",
+		utils.Handler(createTaskLabel),
+		utils.CheckAuthWithWorkspace,
+		permissions.CheckPermission(repository.TaskObjectType, repository.PermissionLevelUpdate),
 	)
 
-	app.Post(
-		initialRoute+"/labels/delete",
-		utils.CheckAuthMiddlewareWithWorkspace,
-		permissions.CheckPermissionMiddleware(repository.TaskObjectType, repository.PermissionLevelUpdate),
-		deleteTaskLabel,
+	utils.Route(
+		mux,
+		"POST "+initialRoute+"/labels/delete",
+		utils.Handler(deleteTaskLabel),
+		utils.CheckAuthWithWorkspace,
+		permissions.CheckPermission(repository.TaskObjectType, repository.PermissionLevelUpdate),
 	)
 
-	app.Post(
-		initialRoute+"/:taskId/status",
-		utils.CheckAuthMiddlewareWithWorkspace,
-		permissions.CheckPermissionMiddleware(repository.TaskObjectType, repository.PermissionLevelUpdate),
-		updateTaskStatus,
+	// status, comments, checklist and attachments share one pattern: registering
+	// them separately would conflict with /delete/{taskId} in ServeMux
+	utils.Route(
+		mux,
+		"POST "+initialRoute+"/{taskId}/{action}",
+		utils.Handler(taskAction),
+		utils.CheckAuthWithWorkspace,
+		permissions.CheckPermission(repository.TaskObjectType, repository.PermissionLevelUpdate),
 	)
 
-	app.Post(
-		initialRoute+"/:taskId/comments",
-		utils.CheckAuthMiddlewareWithWorkspace,
-		permissions.CheckPermissionMiddleware(repository.TaskObjectType, repository.PermissionLevelUpdate),
-		addTaskComment,
+	utils.Route(
+		mux,
+		"GET "+initialRoute+"/{taskId}/attachments/{attachmentId}/download",
+		utils.Handler(downloadTaskAttachment),
+		utils.CheckAuthWithWorkspace,
+		permissions.CheckPermission(repository.TaskObjectType, repository.PermissionLevelRead),
 	)
 
-	app.Post(
-		initialRoute+"/:taskId/comments/:commentId/delete",
-		utils.CheckAuthMiddlewareWithWorkspace,
-		permissions.CheckPermissionMiddleware(repository.TaskObjectType, repository.PermissionLevelUpdate),
-		deleteTaskComment,
+	utils.Route(
+		mux,
+		"GET "+initialRoute+"/{taskId}/attachments/{attachmentId}/thumbnail",
+		utils.Handler(downloadTaskAttachmentThumbnail),
+		utils.CheckAuthWithWorkspace,
+		permissions.CheckPermission(repository.TaskObjectType, repository.PermissionLevelRead),
 	)
 
-	app.Post(
-		initialRoute+"/:taskId/checklist",
-		utils.CheckAuthMiddlewareWithWorkspace,
-		permissions.CheckPermissionMiddleware(repository.TaskObjectType, repository.PermissionLevelUpdate),
-		addChecklistItem,
+	utils.Route(
+		mux,
+		"POST "+initialRoute+"/{taskId}/comments/{commentId}/delete",
+		utils.Handler(deleteTaskComment),
+		utils.CheckAuthWithWorkspace,
+		permissions.CheckPermission(repository.TaskObjectType, repository.PermissionLevelUpdate),
 	)
 
-	app.Post(
-		initialRoute+"/:taskId/checklist/:itemId/update",
-		utils.CheckAuthMiddlewareWithWorkspace,
-		permissions.CheckPermissionMiddleware(repository.TaskObjectType, repository.PermissionLevelUpdate),
-		updateChecklistItem,
+	utils.Route(
+		mux,
+		"POST "+initialRoute+"/{taskId}/checklist/{itemId}/update",
+		utils.Handler(updateChecklistItem),
+		utils.CheckAuthWithWorkspace,
+		permissions.CheckPermission(repository.TaskObjectType, repository.PermissionLevelUpdate),
 	)
 
-	app.Post(
-		initialRoute+"/:taskId/checklist/:itemId/delete",
-		utils.CheckAuthMiddlewareWithWorkspace,
-		permissions.CheckPermissionMiddleware(repository.TaskObjectType, repository.PermissionLevelUpdate),
-		deleteChecklistItem,
+	utils.Route(
+		mux,
+		"POST "+initialRoute+"/{taskId}/checklist/{itemId}/delete",
+		utils.Handler(deleteChecklistItem),
+		utils.CheckAuthWithWorkspace,
+		permissions.CheckPermission(repository.TaskObjectType, repository.PermissionLevelUpdate),
 	)
 
-	app.Post(
-		initialRoute+"/:taskId/attachments/upload-url",
-		utils.CheckAuthMiddlewareWithWorkspace,
-		permissions.CheckPermissionMiddleware(repository.TaskObjectType, repository.PermissionLevelUpdate),
-		createTaskAttachmentUploadUrl,
+	utils.Route(
+		mux,
+		"POST "+initialRoute+"/{taskId}/attachments/upload-url",
+		utils.Handler(createTaskAttachmentUploadUrl),
+		utils.CheckAuthWithWorkspace,
+		permissions.CheckPermission(repository.TaskObjectType, repository.PermissionLevelUpdate),
 	)
 
-	app.Post(
-		initialRoute+"/:taskId/attachments",
-		utils.CheckAuthMiddlewareWithWorkspace,
-		permissions.CheckPermissionMiddleware(repository.TaskObjectType, repository.PermissionLevelUpdate),
-		uploadTaskAttachment,
+	utils.Route(
+		mux,
+		"POST "+initialRoute+"/{taskId}/attachments/{attachmentId}/delete",
+		utils.Handler(deleteTaskAttachmentHandler),
+		utils.CheckAuthWithWorkspace,
+		permissions.CheckPermission(repository.TaskObjectType, repository.PermissionLevelUpdate),
 	)
+}
 
-	app.Get(
-		initialRoute+"/:taskId/attachments/:attachmentId/download",
-		utils.CheckAuthMiddlewareWithWorkspace,
-		permissions.CheckPermissionMiddleware(repository.TaskObjectType, repository.PermissionLevelRead),
-		downloadTaskAttachment,
-	)
-
-	app.Get(
-		initialRoute+"/:taskId/attachments/:attachmentId/thumbnail",
-		utils.CheckAuthMiddlewareWithWorkspace,
-		permissions.CheckPermissionMiddleware(repository.TaskObjectType, repository.PermissionLevelRead),
-		downloadTaskAttachmentThumbnail,
-	)
-
-	app.Post(
-		initialRoute+"/:taskId/attachments/:attachmentId/delete",
-		utils.CheckAuthMiddlewareWithWorkspace,
-		permissions.CheckPermissionMiddleware(repository.TaskObjectType, repository.PermissionLevelUpdate),
-		deleteTaskAttachmentHandler,
-	)
+func taskAction(w http.ResponseWriter, r *http.Request) error {
+	switch r.PathValue("action") {
+	case "status":
+		return updateTaskStatus(w, r)
+	case "comments":
+		return addTaskComment(w, r)
+	case "checklist":
+		return addChecklistItem(w, r)
+	case "attachments":
+		return uploadTaskAttachment(w, r)
+	}
+	http.NotFound(w, r)
+	return nil
 }
 
 // taskFilters are the optional list filters shared by the list and count query.
@@ -217,33 +237,34 @@ type taskFilters struct {
 	DueTo      pgtype.Timestamptz
 }
 
-func taskFiltersFromQuery(ctx *fiber.Ctx, currentUserId uuid.UUID) taskFilters {
+func taskFiltersFromQuery(r *http.Request, currentUserId uuid.UUID) taskFilters {
 	filters := taskFilters{}
+	query := r.URL.Query()
 
-	if id, err := uuid.Parse(ctx.Query("project_id")); err == nil {
+	if id, err := uuid.Parse(query.Get("project_id")); err == nil {
 		filters.ProjectID = pgtype.UUID{Bytes: id, Valid: true}
 	}
-	if raw := ctx.Query("status"); raw != "" {
+	if raw := query.Get("status"); raw != "" {
 		if status, ok := taskservice.NormalizeTaskStatus(raw); ok {
 			filters.Status = &status
 		}
 	}
-	assignee := ctx.Query("assignee_id")
+	assignee := query.Get("assignee_id")
 	if assignee == "me" {
 		filters.AssigneeID = pgtype.UUID{Bytes: currentUserId, Valid: true}
 	} else if id, err := uuid.Parse(assignee); err == nil {
 		filters.AssigneeID = pgtype.UUID{Bytes: id, Valid: true}
 	}
-	if id, err := uuid.Parse(ctx.Query("label_id")); err == nil {
+	if id, err := uuid.Parse(query.Get("label_id")); err == nil {
 		filters.LabelID = pgtype.UUID{Bytes: id, Valid: true}
 	}
-	if search := strings.TrimSpace(ctx.Query("search")); search != "" {
+	if search := strings.TrimSpace(query.Get("search")); search != "" {
 		filters.Search = &search
 	}
-	if dueFrom, err := parseTaskDate(ctx.Query("due_from"), false); err == nil {
+	if dueFrom, err := parseTaskDate(query.Get("due_from"), false); err == nil {
 		filters.DueFrom = dueFrom
 	}
-	if dueTo, err := parseTaskDate(ctx.Query("due_to"), true); err == nil {
+	if dueTo, err := parseTaskDate(query.Get("due_to"), true); err == nil {
 		filters.DueTo = dueTo
 	}
 	return filters

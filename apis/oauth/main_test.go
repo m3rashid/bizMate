@@ -1,6 +1,8 @@
 package oauth
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"testing"
 
@@ -9,6 +11,18 @@ import (
 
 func TestMain(m *testing.M) {
 	os.Exit(harness.Main(m))
+}
+
+func TestSetupHTTPWellKnownRoutes(t *testing.T) {
+	mux := http.NewServeMux()
+	SetupHTTP(mux)
+	for _, path := range []string{"/.well-known/oauth-protected-resource", "/.well-known/oauth-authorization-server"} {
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("%s: status = %d, want 200", path, rec.Code)
+		}
+	}
 }
 
 func TestIntersectScopes(t *testing.T) {

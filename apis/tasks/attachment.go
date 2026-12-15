@@ -1,45 +1,46 @@
 package tasks
 
 import (
+	"context"
 	"errors"
+	"net/http"
 
 	"bizMate/contracts"
 	"bizMate/i18n"
 	"bizMate/repository"
 	"bizMate/utils"
 
-	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 )
 
 // createTaskAttachmentUploadUrl reserves an asset and returns a presigned S3
 // URL; the browser uploads the bytes directly and then attaches the asset id.
-func createTaskAttachmentUploadUrl(ctx *fiber.Ctx) error {
-	userId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+func createTaskAttachmentUploadUrl(w http.ResponseWriter, r *http.Request) error {
+	userId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
 	if userId == uuid.Nil || workspaceId == uuid.Nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "User or Workspace not present"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
 	}
 
-	taskId, err := utils.StringToUuid(ctx.Params("taskId"))
+	taskId, err := utils.StringToUuid(r.PathValue("taskId"))
 	if err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Unknown task"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown task"))
 	}
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
-	if _, err := queries.GetTaskById(ctx.Context(), repository.GetTaskByIdParams{ID: taskId, WorkspaceID: workspaceId}); err != nil {
-		return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Unknown task"))
+	if _, err := queries.GetTaskById(r.Context(), repository.GetTaskByIdParams{ID: taskId, WorkspaceID: workspaceId}); err != nil {
+		return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown task"))
 	}
 
 	reqBody := contracts.CreateTaskAttachmentUploadReqBody{}
-	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+	if err := utils.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
+		return utils.NewError(http.StatusBadRequest, err.Error())
 	}
 
-	upload, err := utils.CreateUpload(ctx.Context(), queries, utils.CreateParams{
+	upload, err := utils.CreateUpload(r.Context(), queries, utils.CreateParams{
 		WorkspaceID: workspaceId,
 		CreatedByID: userId,
 		Name:        reqBody.Name,
@@ -48,53 +49,54 @@ func createTaskAttachmentUploadUrl(ctx *fiber.Ctx) error {
 	})
 	if err != nil {
 		if errors.Is(err, utils.ErrTooLarge) {
-			return fiber.NewError(fiber.StatusRequestEntityTooLarge, i18n.ToLocalString(ctx, "File is too large"))
+			return utils.NewError(http.StatusRequestEntityTooLarge, i18n.ToLocalStringCtx(r.Context(), "File is too large"))
 		}
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
-	return ctx.Status(fiber.StatusCreated).JSON(utils.SendResponse(contracts.AssetUpload{
+	utils.SendJSON(w, http.StatusCreated, utils.SendResponse(contracts.AssetUpload{
 		AssetID:   upload.AssetID,
 		UploadURL: upload.UploadURL,
 		Headers:   upload.Headers,
-	}, i18n.ToLocalString(ctx, "Upload URL created successfully")))
+	}, i18n.ToLocalStringCtx(r.Context(), "Upload URL created successfully")))
+	return nil
 }
 
-func uploadTaskAttachment(ctx *fiber.Ctx) error {
-	userId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+func uploadTaskAttachment(w http.ResponseWriter, r *http.Request) error {
+	userId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
 	if userId == uuid.Nil || workspaceId == uuid.Nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "User or Workspace not present"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
 	}
 
-	taskId, err := utils.StringToUuid(ctx.Params("taskId"))
+	taskId, err := utils.StringToUuid(r.PathValue("taskId"))
 	if err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Unknown task"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown task"))
 	}
 
 	reqBody := contracts.CreateTaskAttachmentReqBody{}
-	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+	if err := utils.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
+		return utils.NewError(http.StatusBadRequest, err.Error())
 	}
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
-	if _, err := queries.GetTaskById(ctx.Context(), repository.GetTaskByIdParams{ID: taskId, WorkspaceID: workspaceId}); err != nil {
-		return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Unknown task"))
+	if _, err := queries.GetTaskById(r.Context(), repository.GetTaskByIdParams{ID: taskId, WorkspaceID: workspaceId}); err != nil {
+		return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown task"))
 	}
 
-	asset, err := utils.ValidateForAttach(ctx.Context(), queries, reqBody.AssetID, workspaceId)
+	asset, err := utils.ValidateForAttach(r.Context(), queries, reqBody.AssetID, workspaceId)
 	if err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Unknown file"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown file"))
 	}
 
 	id, err := utils.GenerateUuidV7()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
-	attachment, err := queries.CreateTaskAttachment(ctx.Context(), repository.CreateTaskAttachmentParams{
+	attachment, err := queries.CreateTaskAttachment(r.Context(), repository.CreateTaskAttachmentParams{
 		ID:          id,
 		TaskID:      taskId,
 		WorkspaceID: workspaceId,
@@ -105,140 +107,144 @@ func uploadTaskAttachment(ctx *fiber.Ctx) error {
 		CreatedByID: userId,
 	})
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
-	if err := utils.Attach(ctx.Context(), queries, asset); err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+	if err := utils.Attach(r.Context(), queries, asset); err != nil {
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
-	return ctx.Status(fiber.StatusCreated).JSON(utils.SendResponse(contracts.TaskAttachmentFromModel(attachment), i18n.ToLocalString(ctx, "File uploaded successfully")))
+	utils.SendJSON(w, http.StatusCreated, utils.SendResponse(contracts.TaskAttachmentFromModel(attachment), i18n.ToLocalStringCtx(r.Context(), "File uploaded successfully")))
+	return nil
 }
 
-func downloadTaskAttachment(ctx *fiber.Ctx) error {
-	_, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+func downloadTaskAttachment(w http.ResponseWriter, r *http.Request) error {
+	_, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
 	if workspaceId == uuid.Nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "User or Workspace not present"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
 	}
 
-	taskId, attachmentId, err := taskAndAttachmentIds(ctx)
+	taskId, attachmentId, err := taskAndAttachmentIds(r)
 	if err != nil {
 		return err
 	}
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
-	attachment, err := queries.GetTaskAttachment(ctx.Context(), repository.GetTaskAttachmentParams{ID: attachmentId, WorkspaceID: workspaceId})
+	attachment, err := queries.GetTaskAttachment(r.Context(), repository.GetTaskAttachmentParams{ID: attachmentId, WorkspaceID: workspaceId})
 	if err != nil || attachment.TaskID != taskId {
-		return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Unknown file"))
+		return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown file"))
 	}
 
-	asset, err := queries.GetAsset(ctx.Context(), repository.GetAssetParams{
+	asset, err := queries.GetAsset(r.Context(), repository.GetAssetParams{
 		ID: attachment.AssetID, WorkspaceID: workspaceId,
 	})
 	if err != nil {
-		return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Unknown file"))
+		return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown file"))
 	}
 	url, err := utils.SignedGetURL(asset)
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
-	return ctx.Redirect(url, fiber.StatusFound)
+	http.Redirect(w, r, url, http.StatusFound)
+	return nil
 }
 
 // downloadTaskAttachmentThumbnail serves the preview jpg: it redirects to a
 // short-lived signed S3 URL, exactly like the full download.
-func downloadTaskAttachmentThumbnail(ctx *fiber.Ctx) error {
-	_, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+func downloadTaskAttachmentThumbnail(w http.ResponseWriter, r *http.Request) error {
+	_, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
 	if workspaceId == uuid.Nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "User or Workspace not present"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
 	}
 
-	taskId, attachmentId, err := taskAndAttachmentIds(ctx)
+	taskId, attachmentId, err := taskAndAttachmentIds(r)
 	if err != nil {
 		return err
 	}
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
-	attachment, err := queries.GetTaskAttachment(ctx.Context(), repository.GetTaskAttachmentParams{ID: attachmentId, WorkspaceID: workspaceId})
+	attachment, err := queries.GetTaskAttachment(r.Context(), repository.GetTaskAttachmentParams{ID: attachmentId, WorkspaceID: workspaceId})
 	if err != nil || attachment.TaskID != taskId {
-		return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Unknown file"))
+		return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown file"))
 	}
 
-	asset, err := queries.GetAsset(ctx.Context(), repository.GetAssetParams{ID: attachment.AssetID, WorkspaceID: workspaceId})
+	asset, err := queries.GetAsset(r.Context(), repository.GetAssetParams{ID: attachment.AssetID, WorkspaceID: workspaceId})
 	if err != nil || asset.ThumbnailKey == nil || *asset.ThumbnailKey == "" {
-		return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Unknown file"))
+		return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown file"))
 	}
 	url, err := utils.PresignGetInlineObject(*asset.ThumbnailKey, "image/jpeg")
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
-	return ctx.Redirect(url, fiber.StatusFound)
+	http.Redirect(w, r, url, http.StatusFound)
+	return nil
 }
 
-func deleteTaskAttachmentHandler(ctx *fiber.Ctx) error {
-	_, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+func deleteTaskAttachmentHandler(w http.ResponseWriter, r *http.Request) error {
+	_, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
 	if workspaceId == uuid.Nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "User or Workspace not present"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
 	}
 
-	taskId, attachmentId, err := taskAndAttachmentIds(ctx)
+	taskId, attachmentId, err := taskAndAttachmentIds(r)
 	if err != nil {
 		return err
 	}
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
-	attachment, err := queries.GetTaskAttachment(ctx.Context(), repository.GetTaskAttachmentParams{ID: attachmentId, WorkspaceID: workspaceId})
+	attachment, err := queries.GetTaskAttachment(r.Context(), repository.GetTaskAttachmentParams{ID: attachmentId, WorkspaceID: workspaceId})
 	if err != nil || attachment.TaskID != taskId {
-		return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Unknown file"))
+		return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown file"))
 	}
 
-	if err := queries.DeleteTaskAttachment(ctx.Context(), repository.DeleteTaskAttachmentParams{
+	if err := queries.DeleteTaskAttachment(r.Context(), repository.DeleteTaskAttachmentParams{
 		ID: attachmentId, TaskID: taskId, WorkspaceID: workspaceId,
 	}); err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
-	if asset, err := queries.GetAsset(ctx.Context(), repository.GetAssetParams{
+	if asset, err := queries.GetAsset(r.Context(), repository.GetAssetParams{
 		ID: attachment.AssetID, WorkspaceID: workspaceId,
 	}); err == nil {
-		if err := utils.Delete(ctx.Context(), queries, asset); err != nil {
-			return fiber.NewError(fiber.StatusInternalServerError)
+		if err := utils.Delete(r.Context(), queries, asset); err != nil {
+			return utils.NewError(http.StatusInternalServerError)
 		}
 	}
 
-	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "File deleted successfully")))
+	utils.SendJSON(w, http.StatusOK, utils.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "File deleted successfully")))
+	return nil
 }
 
 // deleteTaskAttachmentFiles removes stored bytes when a task is deleted.
-func deleteTaskAttachmentFiles(ctx *fiber.Ctx, queries *repository.Queries, workspaceId uuid.UUID, attachments []repository.TaskAttachment) {
+func deleteTaskAttachmentFiles(ctx context.Context, queries *repository.Queries, workspaceId uuid.UUID, attachments []repository.TaskAttachment) {
 	for _, attachment := range attachments {
-		if asset, err := queries.GetAsset(ctx.Context(), repository.GetAssetParams{
+		if asset, err := queries.GetAsset(ctx, repository.GetAssetParams{
 			ID: attachment.AssetID, WorkspaceID: workspaceId,
 		}); err == nil {
-			_ = utils.Delete(ctx.Context(), queries, asset)
+			_ = utils.Delete(ctx, queries, asset)
 		}
 	}
 }
 
-func taskAndAttachmentIds(ctx *fiber.Ctx) (uuid.UUID, uuid.UUID, error) {
-	taskId, err := utils.StringToUuid(ctx.Params("taskId"))
+func taskAndAttachmentIds(r *http.Request) (uuid.UUID, uuid.UUID, error) {
+	taskId, err := utils.StringToUuid(r.PathValue("taskId"))
 	if err != nil {
-		return uuid.Nil, uuid.Nil, fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Unknown task"))
+		return uuid.Nil, uuid.Nil, utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown task"))
 	}
-	attachmentId, err := utils.StringToUuid(ctx.Params("attachmentId"))
+	attachmentId, err := utils.StringToUuid(r.PathValue("attachmentId"))
 	if err != nil {
-		return uuid.Nil, uuid.Nil, fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Unknown file"))
+		return uuid.Nil, uuid.Nil, utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown file"))
 	}
 	return taskId, attachmentId, nil
 }

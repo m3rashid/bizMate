@@ -22,20 +22,14 @@ import (
 	"bizMate/utils"
 	"bizMate/workflow"
 	"context"
+	"errors"
 	"log"
+	"net/http"
 	"os"
 	"os/signal"
 	"strings"
 	"syscall"
 	"time"
-
-	"github.com/gofiber/contrib/fiberi18n/v2"
-	"github.com/ansrivas/fiberprometheus/v2"
-	"github.com/gofiber/fiber/v2"
-	"github.com/gofiber/fiber/v2/middleware/cors"
-	"github.com/gofiber/fiber/v2/middleware/limiter"
-	"github.com/gofiber/fiber/v2/middleware/logger"
-	"github.com/gofiber/fiber/v2/middleware/recover"
 )
 
 func init() {
@@ -49,10 +43,7 @@ func init() {
 }
 
 func main() {
-	server, err := utils.NewServer()
-	if err != nil {
-		log.Fatal(err)
-	}
+	rateLimitMax := utils.RateLimitMax()
 	mongoDB, err := utils.GetMongoDB()
 	if err != nil {
 		log.Fatal(err)
@@ -63,30 +54,6 @@ func main() {
 	if err := repository.EnsureActivityTTL(context.Background(), mongoDB, utils.Env.RetentionEnabled); err != nil {
 		log.Fatal("configure activity retention: ", err)
 	}
-
-	app := fiber.New(server.AppConfig)
-	app.Use(utils.RequestID)
-
-	// registered before the limiter so orchestrator probes never hit the rate budget
-	app.Get("/health", func(ctx *fiber.Ctx) error {
-		return ctx.SendStatus(fiber.StatusOK)
-	})
-
-	// the scrape endpoint stays outside the rest of the chain: no rate limit,
-	// no CORS, no auth
-	metrics := fiberprometheus.New(utils.Env.AppName)
-	metrics.RegisterAt(app, "/metrics")
-
-	app.Use(recover.New())
-	app.Use(metrics.Middleware)
-	app.Use(cors.New(server.CorsConfig))
-	// before auth/CSRF/limiter so their errors can be localized too
-	app.Use(fiberi18n.New(&server.I18nConfig))
-	app.Use(utils.CheckCSRFForCookieAuth)
-	app.Use(limiter.New(server.RateLimitConfig))
-	app.Use(logger.New(logger.Config{
-		Format: "${time} ${status} ${latency} ${method} ${path} req=${respHeader:X-Request-Id}\n",
-	}))
 
 	utils.InitLogsLocalPubSub()
 	mailer.StartOutboxWorker()
@@ -134,29 +101,80 @@ func main() {
 		agentdomain.SetQueue(utils.NewSQSQueue(sqsClient, utils.Env.AgentJobsQueueUrl))
 	}
 
-	app.Get("/api", func(ctx *fiber.Ctx) error {
-		return ctx.SendString(i18n.ToLocalString(ctx, "Hello, World!"))
-	})
+	// ServeMux has no regex, so a workspace wildcard and a literal first
+	// segment like "auth" cannot share one mux without conflicting. One mux
+	// per literal first segment reproduces Fiber's static-beats-wildcard
+	// routing.
+	mux := http.NewServeMux()
+	workspaceMux := http.NewServeMux()
+	authMux := http.NewServeMux()
+	oauthMux := http.NewServeMux()
+	mcpMux := http.NewServeMux()
 
-	auth.Setup("/api/auth", app)
+	mux.HandleFunc("GET /api", func(w http.ResponseWriter, r *http.Request) {
+		utils.SendString(w, http.StatusOK, i18n.ToLocalStringCtx(r.Context(), "Hello, World!"))
+	})
+	mux.Handle("/api/auth/", authMux)
+	mux.Handle("/api/oauth/", oauthMux)
+	mux.Handle("/.well-known/", oauthMux)
+	mux.Handle("/mcp", mcpMux)
+	mux.Handle("/api/", workspaceMux)
+
+	dashboard.SetupHTTP("/api/{workspaceId}/dashboard", workspaceMux)
+	notifications.SetupHTTP("/api/{workspaceId}/notifications", workspaceMux)
+	projects.SetupHTTP("/api/{workspaceId}/projects", workspaceMux)
+	export.SetupHTTP("/api/{workspaceId}/export", workspaceMux)
+	activity.SetupHTTP("/api/{workspaceId}/activity", workspaceMux)
+	calendar.SetupHTTP("/api/{workspaceId}/calendar", workspaceMux)
+	agents.SetupHTTP("/api/{workspaceId}/agents", workspaceMux)
+	tasks.SetupHTTP("/api/{workspaceId}/tasks", workspaceMux)
+	workflows.SetupHTTP("/api/{workspaceId}/workflows", workspaceMux)
+	forms.SetupHTTP("/api/{workspaceId}/forms", workspaceMux)
+	permissions.SetupHTTP("/api/{workspaceId}/permissions", workspaceMux)
+	oauthapi.SetupHTTP(oauthMux)
+	mcpapi.SetupHTTP(mcpMux)
+	auth.SetupHTTP("/api/auth", authMux)
 	go auth.MigrateTwoFactorSecrets()
-	export.Setup("/api/:workspaceId/export", app)
-	forms.Setup("/api/:workspaceId/forms", app)
-	permissions.Setup("/api/:workspaceId/permissions", app)
-	oauthapi.Setup(app)
-	mcpapi.Setup(app)
-	activity.Setup("/api/:workspaceId/activity", app)
-	calendar.Setup("/api/:workspaceId/calendar", app)
-	dashboard.Setup("/api/:workspaceId/dashboard", app)
-	notifications.Setup("/api/:workspaceId/notifications", app)
-	tasks.Setup("/api/:workspaceId/tasks", app)
-	projects.Setup("/api/:workspaceId/projects", app)
-	workflows.Setup("/api/:workspaceId/workflows", app)
-	agents.Setup("/api/:workspaceId/agents", app)
+
+	var rateLimitStore utils.RateLimitStore = utils.NewMemoryRateLimitStore()
+	if client := utils.GetRedisClient(); client != nil {
+		rateLimitStore = utils.NewRedisRateLimitStore(client)
+	}
+
+	var handler http.Handler = mux
+	// the request deadline matches the server write timeout; per-route tuning
+	// belongs to MD-254
+	handler = utils.Timeout(5 * time.Minute)(handler)
+	handler = utils.RateLimit(rateLimitMax, time.Minute, utils.ClientIP, rateLimitStore)(handler)
+	handler = utils.CSRF(utils.Env.FrontendOrigin)(handler)
+	handler = i18n.Middleware(handler)
+	handler = utils.CORS([]string{utils.Env.FrontendOrigin}, true)(handler)
+	handler = utils.MetricsMiddleware(utils.Env.AppName)(handler)
+	handler = utils.Logger(os.Stdout)(handler)
+	handler = utils.RequestID(handler)
+	handler = utils.Recover(handler)
+
+	rootMux := http.NewServeMux()
+	rootMux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	})
+	// the scrape endpoint stays outside the rest of the chain: no rate limit,
+	// no CORS, no auth
+	rootMux.Handle("GET /metrics", utils.MetricsHandler())
+	rootMux.Handle("/", handler)
+
+	httpServer := &http.Server{
+		Addr:              ":" + utils.Env.Port,
+		Handler:           rootMux,
+		ReadHeaderTimeout: 30 * time.Second,
+		ReadTimeout:       30 * time.Second,
+		WriteTimeout:      5 * time.Minute,
+		IdleTimeout:       2 * time.Minute,
+	}
 
 	log.Println("Server is running in "+utils.Env.ServerMode+" mode on port:", utils.Env.Port)
 	go func() {
-		if err := app.Listen(":" + utils.Env.Port); err != nil {
+		if err := httpServer.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			log.Fatal(err)
 		}
 	}()
@@ -165,7 +183,9 @@ func main() {
 	quit := make(chan os.Signal, 1)
 	signal.Notify(quit, os.Interrupt, syscall.SIGTERM)
 	<-quit
-	if err := app.ShutdownWithTimeout(10 * time.Second); err != nil {
+	shutdownCtx, cancelShutdown := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancelShutdown()
+	if err := httpServer.Shutdown(shutdownCtx); err != nil {
 		log.Println("forced shutdown after timeout:", err)
 	}
 	utils.ClosePostgresDB()

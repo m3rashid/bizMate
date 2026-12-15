@@ -1,11 +1,11 @@
 package i18n
 
 import (
+	"context"
 	"embed"
+	"net/http"
 	"sync"
 
-	"github.com/gofiber/contrib/fiberi18n/v2"
-	"github.com/gofiber/fiber/v2"
 	goi18n "github.com/nicksnyder/go-i18n/v2/i18n"
 	"golang.org/x/text/language"
 	"gopkg.in/yaml.v2"
@@ -31,32 +31,42 @@ var (
 	bundle     *goi18n.Bundle
 )
 
-func ToLocalString(ctx *fiber.Ctx, key string) string {
-	localize, err := fiberi18n.Localize(ctx, key)
-	if err != nil {
-		return key
-	}
-	return localize
+type langContextKey struct{}
+
+// WithLang stores the resolved request language for handlers that no longer
+// have a Fiber context.
+func WithLang(ctx context.Context, lang string) context.Context {
+	return context.WithValue(ctx, langContextKey{}, lang)
 }
 
-// ToLocalStringWithParams localizes a message that interpolates template data.
-func ToLocalStringWithParams(ctx *fiber.Ctx, key string, data map[string]interface{}) string {
-	localize, err := fiberi18n.Localize(ctx, &goi18n.LocalizeConfig{
-		MessageID:    key,
-		TemplateData: data,
+// LangFromContext returns the request language, or English outside a request.
+func LangFromContext(ctx context.Context) string {
+	if lang, ok := ctx.Value(langContextKey{}).(string); ok && lang != "" {
+		return lang
+	}
+	return English
+}
+
+// ToLocalStringCtx localizes a message from a plain request context.
+func ToLocalStringCtx(ctx context.Context, key string) string {
+	return ToLocalStringInLang(LangFromContext(ctx), key, nil)
+}
+
+// ToLocalStringCtxWithParams localizes an interpolated message from a plain request context.
+func ToLocalStringCtxWithParams(ctx context.Context, key string, data map[string]interface{}) string {
+	return ToLocalStringInLang(LangFromContext(ctx), key, data)
+}
+
+// Middleware resolves the request language once and stores it in the context,
+// mirroring what the fiberi18n middleware does for the Fiber chain.
+func Middleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		lang := r.URL.Query().Get("lang")
+		if lang == "" {
+			lang = r.Header.Get("Accept-Language")
+		}
+		next.ServeHTTP(w, r.WithContext(WithLang(r.Context(), MatchLang(lang))))
 	})
-	if err != nil {
-		return key
-	}
-	return localize
-}
-
-// LangFromCtx resolves the request language the way the fiberi18n middleware does.
-func LangFromCtx(ctx *fiber.Ctx) string {
-	if lang := ctx.Query("lang"); lang != "" {
-		return MatchLang(lang)
-	}
-	return MatchLang(ctx.Get("Accept-Language"))
 }
 
 // MatchLang returns the supported language closest to raw (or English).

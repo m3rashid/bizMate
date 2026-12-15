@@ -1,7 +1,9 @@
 package agents
 
 import (
+	"encoding/json"
 	"errors"
+	"net/http"
 
 	"bizMate/contracts"
 	"bizMate/i18n"
@@ -9,229 +11,233 @@ import (
 	oauthdomain "bizMate/services/oauth"
 	"bizMate/utils"
 
-	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
 
-func getExternalClients(ctx *fiber.Ctx) error {
-	_, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+func getExternalClients(w http.ResponseWriter, r *http.Request) error {
+	_, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 
-	allowedRows, err := queries.ListAllowedClients(ctx.Context(), workspaceId)
+	allowedRows, err := queries.ListAllowedClients(r.Context(), workspaceId)
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
-	pendingRows, err := queries.ListPendingOAuthClients(ctx.Context(), workspaceId)
+	pendingRows, err := queries.ListPendingOAuthClients(r.Context(), workspaceId)
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
-	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(contracts.ExternalClientsFromRows(allowedRows, pendingRows), i18n.ToLocalString(ctx, "External clients fetched successfully")),
+	utils.SendJSON(w, http.StatusOK,
+		utils.SendResponse(contracts.ExternalClientsFromRows(allowedRows, pendingRows), i18n.ToLocalStringCtx(r.Context(), "External clients fetched successfully")),
 	)
+	return nil
 }
 
-func allowClient(ctx *fiber.Ctx) error {
-	_, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+func allowClient(w http.ResponseWriter, r *http.Request) error {
+	_, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
 
 	var req contracts.AllowClientRequest
-	if err := ctx.BodyParser(&req); err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid request body"))
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid request body"))
 	}
 	clientID, err := utils.StringToUuid(req.ClientID)
 	if err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid client ID"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid client ID"))
 	}
 	if err := oauthdomain.ValidateScopes(req.MaxScopes, oauthdomain.KnownScopes); err != nil || len(req.MaxScopes) == 0 {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid scopes"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid scopes"))
 	}
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 
-	client, err := queries.GetOAuthClient(ctx.Context(), clientID)
+	client, err := queries.GetOAuthClient(r.Context(), clientID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Client not found"))
+		return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Client not found"))
 	}
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
-	tx, err := pgConn.Begin(ctx.Context())
+	tx, err := pgConn.Begin(r.Context())
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
-	defer tx.Rollback(ctx.Context())
+	defer tx.Rollback(r.Context())
 	txQueries := queries.WithTx(tx)
 
 	if client.Status != "approved" {
-		if _, err := txQueries.UpdateOAuthClientStatus(ctx.Context(), repository.UpdateOAuthClientStatusParams{ID: clientID, Status: "approved"}); err != nil {
-			return fiber.NewError(fiber.StatusInternalServerError)
+		if _, err := txQueries.UpdateOAuthClientStatus(r.Context(), repository.UpdateOAuthClientStatusParams{ID: clientID, Status: "approved"}); err != nil {
+			return utils.NewError(http.StatusInternalServerError)
 		}
 	}
-	if _, err := txQueries.UpsertAllowedClient(ctx.Context(), repository.UpsertAllowedClientParams{
+	if _, err := txQueries.UpsertAllowedClient(r.Context(), repository.UpsertAllowedClientParams{
 		WorkspaceID:     workspaceId,
 		ClientID:        clientID,
 		MaxScopes:       marshalScopes(req.MaxScopes),
 		RequireApproval: req.RequireApproval,
 	}); err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
-	if err := tx.Commit(ctx.Context()); err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+	if err := tx.Commit(r.Context()); err != nil {
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
-	go utils.LogInfo(repository.AgentEventPolicyUpdated, utils.GetUserEmailFromCtx(ctx), workspaceId, repository.AgentObjectType, repository.LogData{
+	go utils.LogInfo(repository.AgentEventPolicyUpdated, utils.UserEmailFromContext(r.Context()), workspaceId, repository.AgentObjectType, repository.LogData{
 		"client_id": clientID.String(),
 	})
 
-	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(contracts.AllowedExternalClient{
+	utils.SendJSON(w, http.StatusOK, utils.SendResponse(contracts.AllowedExternalClient{
 		ClientID: clientID, ClientName: client.Name, MaxScopes: req.MaxScopes, RequireApproval: req.RequireApproval, Status: "approved",
-	}, i18n.ToLocalString(ctx, "External client allowed")))
+	}, i18n.ToLocalStringCtx(r.Context(), "External client allowed")))
+	return nil
 }
 
-func removeAllowedClient(ctx *fiber.Ctx) error {
-	_, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+func removeAllowedClient(w http.ResponseWriter, r *http.Request) error {
+	_, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
 
 	var req contracts.ClientOnlyRequest
-	if err := ctx.BodyParser(&req); err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid request body"))
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid request body"))
 	}
 	clientID, err := utils.StringToUuid(req.ClientID)
 	if err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid client ID"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid client ID"))
 	}
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
-	if err := queries.DeleteAllowedClient(ctx.Context(), repository.DeleteAllowedClientParams{WorkspaceID: workspaceId, ClientID: clientID}); err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+	if err := queries.DeleteAllowedClient(r.Context(), repository.DeleteAllowedClientParams{WorkspaceID: workspaceId, ClientID: clientID}); err != nil {
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	// removing the client forces re-consent: kill its live connections now
-	connections, err := queries.ListAgentConnectionsForWorkspace(ctx.Context(), workspaceId)
+	connections, err := queries.ListAgentConnectionsForWorkspace(r.Context(), workspaceId)
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	for _, connection := range connections {
 		if connection.ClientID != clientID || connection.Status != "active" {
 			continue
 		}
-		_, _ = queries.RevokeAgentConnection(ctx.Context(), connection.ID)
-		_ = queries.RevokeConnectionTokens(ctx.Context(), connection.ID)
-		_, _ = queries.UpdateAgentStatus(ctx.Context(), repository.UpdateAgentStatusParams{
+		_, _ = queries.RevokeAgentConnection(r.Context(), connection.ID)
+		_ = queries.RevokeConnectionTokens(r.Context(), connection.ID)
+		_, _ = queries.UpdateAgentStatus(r.Context(), repository.UpdateAgentStatusParams{
 			ID: connection.AgentID, WorkspaceID: workspaceId, Status: "archived",
 		})
 	}
 
-	go utils.LogInfo(repository.AgentEventPolicyUpdated, utils.GetUserEmailFromCtx(ctx), workspaceId, repository.AgentObjectType, repository.LogData{
+	go utils.LogInfo(repository.AgentEventPolicyUpdated, utils.UserEmailFromContext(r.Context()), workspaceId, repository.AgentObjectType, repository.LogData{
 		"client_id": clientID.String(),
 	})
 
-	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "External client removed")))
+	utils.SendJSON(w, http.StatusOK, utils.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "External client removed")))
+	return nil
 }
 
-func approvePendingClient(ctx *fiber.Ctx) error {
-	_, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+func approvePendingClient(w http.ResponseWriter, r *http.Request) error {
+	_, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
 
-	clientID, err := utils.StringToUuid(ctx.Params("clientId"))
+	clientID, err := utils.StringToUuid(r.PathValue("clientId"))
 	if err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid client ID"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid client ID"))
 	}
 	var req contracts.ApprovePendingClientRequest
-	if err := ctx.BodyParser(&req); err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid request body"))
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid request body"))
 	}
 	if len(req.MaxScopes) == 0 {
 		req.MaxScopes = []string{oauthdomain.ScopeRead}
 	}
 	if err := oauthdomain.ValidateScopes(req.MaxScopes, oauthdomain.KnownScopes); err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid scopes"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid scopes"))
 	}
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 
-	client, err := queries.GetOAuthClient(ctx.Context(), clientID)
+	client, err := queries.GetOAuthClient(r.Context(), clientID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Client not found"))
+		return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Client not found"))
 	}
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	if client.WorkspaceID.Valid && uuid.UUID(client.WorkspaceID.Bytes) != workspaceId {
-		return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Client not found"))
+		return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Client not found"))
 	}
 
-	tx, err := pgConn.Begin(ctx.Context())
+	tx, err := pgConn.Begin(r.Context())
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
-	defer tx.Rollback(ctx.Context())
+	defer tx.Rollback(r.Context())
 	txQueries := queries.WithTx(tx)
 
-	if _, err := txQueries.UpdateOAuthClientStatus(ctx.Context(), repository.UpdateOAuthClientStatusParams{ID: clientID, Status: "approved"}); err != nil {
+	if _, err := txQueries.UpdateOAuthClientStatus(r.Context(), repository.UpdateOAuthClientStatusParams{ID: clientID, Status: "approved"}); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Client not found"))
+			return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Client not found"))
 		}
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
-	if _, err := txQueries.UpsertAllowedClient(ctx.Context(), repository.UpsertAllowedClientParams{
+	if _, err := txQueries.UpsertAllowedClient(r.Context(), repository.UpsertAllowedClientParams{
 		WorkspaceID:     workspaceId,
 		ClientID:        clientID,
 		MaxScopes:       marshalScopes(req.MaxScopes),
 		RequireApproval: req.RequireApproval,
 	}); err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
-	if err := tx.Commit(ctx.Context()); err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+	if err := tx.Commit(r.Context()); err != nil {
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
-	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "External client approved")))
+	utils.SendJSON(w, http.StatusOK, utils.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "External client approved")))
+	return nil
 }
 
-func rejectPendingClient(ctx *fiber.Ctx) error {
-	_, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
-	clientID, err := utils.StringToUuid(ctx.Params("clientId"))
+func rejectPendingClient(w http.ResponseWriter, r *http.Request) error {
+	_, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
+	clientID, err := utils.StringToUuid(r.PathValue("clientId"))
 	if err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid client ID"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid client ID"))
 	}
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
-	client, err := queries.GetOAuthClient(ctx.Context(), clientID)
+	client, err := queries.GetOAuthClient(r.Context(), clientID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Client not found"))
+		return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Client not found"))
 	}
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	if client.WorkspaceID.Valid && uuid.UUID(client.WorkspaceID.Bytes) != workspaceId {
-		return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Client not found"))
+		return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Client not found"))
 	}
-	if _, err := queries.UpdateOAuthClientStatus(ctx.Context(), repository.UpdateOAuthClientStatusParams{ID: clientID, Status: "rejected"}); err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+	if _, err := queries.UpdateOAuthClientStatus(r.Context(), repository.UpdateOAuthClientStatusParams{ID: clientID, Status: "rejected"}); err != nil {
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
-	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "External client rejected")))
+	utils.SendJSON(w, http.StatusOK, utils.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "External client rejected")))
+	return nil
 }

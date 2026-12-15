@@ -1,15 +1,16 @@
 package dashboard
 
 import (
-	"bizMate/utils"
+	"net/http"
 
-	"github.com/gofiber/fiber/v2"
+	"bizMate/utils"
 )
 
-func Setup(initialRoute string, app *fiber.App) {
-	app.Get(
-		initialRoute+"/workspace-home",
-		utils.CheckAuthMiddlewareWithWorkspace,
-		getWorkspaceDashboard,
+func SetupHTTP(initialRoute string, mux *http.ServeMux) {
+	utils.Route(
+		mux,
+		"GET "+initialRoute+"/workspace-home",
+		utils.Handler(getWorkspaceDashboard),
+		utils.CheckAuthWithWorkspace,
 	)
 }

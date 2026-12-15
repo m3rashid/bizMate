@@ -1,8 +1,8 @@
 package tasks
 
 import (
-	taskservice "bizMate/services/tasks"
 	"encoding/csv"
+	"net/http"
 	"strconv"
 	"strings"
 	"time"
@@ -10,9 +10,9 @@ import (
 	"bizMate/contracts"
 	"bizMate/i18n"
 	"bizMate/repository"
+	taskservice "bizMate/services/tasks"
 	"bizMate/utils"
 
-	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 )
@@ -23,25 +23,25 @@ var taskCsvColumns = []string{"title", "description", "status", "priority", "due
 
 // exportTasks writes every task of the workspace as CSV. Emails and labels are
 // joined with ";" so the file round-trips through import.
-func exportTasks(ctx *fiber.Ctx) error {
-	_, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+func exportTasks(w http.ResponseWriter, r *http.Request) error {
+	_, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
 	if workspaceId == uuid.Nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "User or Workspace not present"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
 	}
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 
-	tasks, err := queries.ListTasks(ctx.Context(), repository.ListTasksParams{WorkspaceID: workspaceId, PageLimit: 10000, PageOffset: 0})
+	tasks, err := queries.ListTasks(r.Context(), repository.ListTasksParams{WorkspaceID: workspaceId, PageLimit: 10000, PageOffset: 0})
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	projectNames := map[uuid.UUID]string{}
-	projects, err := queries.ListProjects(ctx.Context(), repository.ListProjectsParams{WorkspaceID: workspaceId, PageLimit: 10000, PageOffset: 0})
+	projects, err := queries.ListProjects(r.Context(), repository.ListProjectsParams{WorkspaceID: workspaceId, PageLimit: 10000, PageOffset: 0})
 	if err == nil {
 		for _, project := range projects {
 			projectNames[project.ID] = project.Name
@@ -54,7 +54,7 @@ func exportTasks(ctx *fiber.Ctx) error {
 	}
 	assigneesByTask := map[uuid.UUID][]string{}
 	if len(taskIds) > 0 {
-		assignees, err := queries.ListTaskAssigneesForTasks(ctx.Context(), repository.ListTaskAssigneesForTasksParams{TaskIds: taskIds, WorkspaceID: workspaceId})
+		assignees, err := queries.ListTaskAssigneesForTasks(r.Context(), repository.ListTaskAssigneesForTasksParams{TaskIds: taskIds, WorkspaceID: workspaceId})
 		if err == nil {
 			for _, assignee := range assignees {
 				assigneesByTask[assignee.TaskID] = append(assigneesByTask[assignee.TaskID], assignee.Email)
@@ -62,19 +62,19 @@ func exportTasks(ctx *fiber.Ctx) error {
 		}
 	}
 	labelsByTask := map[uuid.UUID][]string{}
-	labels, err := queries.ListTaskLabelRelationsForWorkspace(ctx.Context(), workspaceId)
+	labels, err := queries.ListTaskLabelRelationsForWorkspace(r.Context(), workspaceId)
 	if err == nil {
 		for _, label := range labels {
 			labelsByTask[label.TaskID] = append(labelsByTask[label.TaskID], label.Name)
 		}
 	}
 
-	ctx.Set(fiber.HeaderContentType, "text/csv")
-	ctx.Set(fiber.HeaderContentDisposition, `attachment; filename="tasks.csv"`)
+	w.Header().Set("Content-Type", "text/csv")
+	w.Header().Set("Content-Disposition", `attachment; filename="tasks.csv"`)
 
-	writer := csv.NewWriter(ctx.Response().BodyWriter())
+	writer := csv.NewWriter(w)
 	if err := writer.Write(taskCsvColumns); err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	for _, task := range tasks {
 		dueDate := ""
@@ -100,12 +100,12 @@ func exportTasks(ctx *fiber.Ctx) error {
 			safeRow[i] = utils.SafeCsvCell(cell)
 		}
 		if err := writer.Write(safeRow); err != nil {
-			return fiber.NewError(fiber.StatusInternalServerError)
+			return utils.NewError(http.StatusInternalServerError)
 		}
 	}
 	writer.Flush()
 	if err := writer.Error(); err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	return nil
 }
@@ -117,26 +117,26 @@ type importTasksResult struct {
 
 // importTasks reads the CSV export format back in. Unknown project, assignee
 // or label values are dropped instead of failing the whole file.
-func importTasks(ctx *fiber.Ctx) error {
-	userId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+func importTasks(w http.ResponseWriter, r *http.Request) error {
+	userId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
 	if userId == uuid.Nil || workspaceId == uuid.Nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "User or Workspace not present"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
 	}
 
 	reqBody := contracts.ImportTasksReqBody{}
-	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+	if err := utils.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
+		return utils.NewError(http.StatusBadRequest, err.Error())
 	}
 
 	records, err := csv.NewReader(strings.NewReader(reqBody.CSV)).ReadAll()
 	if err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid CSV file"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid CSV file"))
 	}
 	if len(records) < 2 {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "The CSV file has no rows"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "The CSV file has no rows"))
 	}
 	if len(records)-1 > maxImportRows {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Too many rows to import"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Too many rows to import"))
 	}
 
 	header := map[string]int{}
@@ -144,24 +144,24 @@ func importTasks(ctx *fiber.Ctx) error {
 		header[strings.ToLower(strings.TrimSpace(column))] = i
 	}
 	if _, ok := header["title"]; !ok {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "The CSV needs a title column"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "The CSV needs a title column"))
 	}
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 
 	projectIds := map[string]uuid.UUID{}
-	projects, err := queries.ListProjects(ctx.Context(), repository.ListProjectsParams{WorkspaceID: workspaceId, PageLimit: 10000, PageOffset: 0})
+	projects, err := queries.ListProjects(r.Context(), repository.ListProjectsParams{WorkspaceID: workspaceId, PageLimit: 10000, PageOffset: 0})
 	if err == nil {
 		for _, project := range projects {
 			projectIds[strings.ToLower(project.Name)] = project.ID
 		}
 	}
 	labelIds := map[string]uuid.UUID{}
-	labels, err := queries.ListTaskLabels(ctx.Context(), workspaceId)
+	labels, err := queries.ListTaskLabels(r.Context(), workspaceId)
 	if err == nil {
 		for _, label := range labels {
 			labelIds[strings.ToLower(label.Name)] = label.ID
@@ -208,9 +208,9 @@ func importTasks(ctx *fiber.Ctx) error {
 
 		id, err := utils.GenerateUuidV7()
 		if err != nil {
-			return fiber.NewError(fiber.StatusInternalServerError)
+			return utils.NewError(http.StatusInternalServerError)
 		}
-		task, err := queries.CreateTask(ctx.Context(), repository.CreateTaskParams{
+		task, err := queries.CreateTask(r.Context(), repository.CreateTaskParams{
 			ID:          id,
 			WorkspaceID: workspaceId,
 			ProjectID:   projectId,
@@ -228,14 +228,14 @@ func importTasks(ctx *fiber.Ctx) error {
 		}
 
 		for _, email := range splitCsvList(cell("assignees")) {
-			member, err := queries.GetWorkspaceMemberByEmail(ctx.Context(), repository.GetWorkspaceMemberByEmailParams{
+			member, err := queries.GetWorkspaceMemberByEmail(r.Context(), repository.GetWorkspaceMemberByEmailParams{
 				Lower:       email,
 				WorkspaceID: workspaceId,
 			})
 			if err != nil {
 				continue
 			}
-			_ = queries.AddTaskAssignee(ctx.Context(), repository.AddTaskAssigneeParams{TaskID: task.ID, UserID: member, WorkspaceID: workspaceId})
+			_ = queries.AddTaskAssignee(r.Context(), repository.AddTaskAssigneeParams{TaskID: task.ID, UserID: member, WorkspaceID: workspaceId})
 		}
 		for _, name := range splitCsvList(cell("labels")) {
 			labelId, ok := labelIds[strings.ToLower(name)]
@@ -244,21 +244,22 @@ func importTasks(ctx *fiber.Ctx) error {
 				if err != nil {
 					continue
 				}
-				label, err := queries.CreateTaskLabel(ctx.Context(), repository.CreateTaskLabelParams{ID: newId, WorkspaceID: workspaceId, Name: name})
+				label, err := queries.CreateTaskLabel(r.Context(), repository.CreateTaskLabelParams{ID: newId, WorkspaceID: workspaceId, Name: name})
 				if err != nil {
 					continue
 				}
 				labelId = label.ID
 				labelIds[strings.ToLower(name)] = labelId
 			}
-			_ = queries.AddTaskLabel(ctx.Context(), repository.AddTaskLabelParams{TaskID: task.ID, LabelID: labelId, WorkspaceID: workspaceId})
+			_ = queries.AddTaskLabel(r.Context(), repository.AddTaskLabelParams{TaskID: task.ID, LabelID: labelId, WorkspaceID: workspaceId})
 		}
 		result.Imported++
 	}
 
-	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(result, i18n.ToLocalStringWithParams(ctx, "Imported {{.Imported}} tasks, skipped {{.Skipped}}", map[string]interface{}{"Imported": result.Imported, "Skipped": result.Skipped})),
+	utils.SendJSON(w, http.StatusOK,
+		utils.SendResponse(result, i18n.ToLocalStringCtxWithParams(r.Context(), "Imported {{.Imported}} tasks, skipped {{.Skipped}}", map[string]interface{}{"Imported": result.Imported, "Skipped": result.Skipped})),
 	)
+	return nil
 }
 
 func splitCsvList(raw string) []string {

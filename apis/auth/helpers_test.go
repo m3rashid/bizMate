@@ -4,12 +4,12 @@ import (
 	"bizMate/repository"
 	"bizMate/utils"
 	"encoding/json"
+	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 )
 
@@ -56,33 +56,28 @@ func TestRemoveCookieExpiresTheExactCookieSetTokenCookieCreated(t *testing.T) {
 		domain := "domain=localhost"
 		if production {
 			name = "production"
-			domain = "domain=.example.com"
+			// net/http drops the leading dot; browsers normalize it away too
+			domain = "domain=example.com"
 		}
 		t.Run(name, func(t *testing.T) {
 			isProduction := production
 			utils.Env = utils.Environment{IsProduction: &isProduction, CookieDomain: ".example.com"}
 
-			app := fiber.New()
-			app.Get("/set", func(ctx *fiber.Ctx) error {
-				setTokenCookie(ctx, "jwt")
-				return nil
+			mux := http.NewServeMux()
+			mux.HandleFunc("/set", func(w http.ResponseWriter, _ *http.Request) {
+				setTokenCookie(w, "jwt")
 			})
-			app.Get("/del", func(ctx *fiber.Ctx) error {
-				removeCookie(ctx)
-				return nil
+			mux.HandleFunc("/del", func(w http.ResponseWriter, _ *http.Request) {
+				removeCookie(w)
 			})
 
-			setResp, err := app.Test(httptest.NewRequest(fiber.MethodGet, "/set", nil))
-			if err != nil {
-				t.Fatal(err)
-			}
-			delResp, err := app.Test(httptest.NewRequest(fiber.MethodGet, "/del", nil))
-			if err != nil {
-				t.Fatal(err)
-			}
+			setRecorder := httptest.NewRecorder()
+			mux.ServeHTTP(setRecorder, httptest.NewRequest(http.MethodGet, "/set", nil))
+			delRecorder := httptest.NewRecorder()
+			mux.ServeHTTP(delRecorder, httptest.NewRequest(http.MethodGet, "/del", nil))
 
-			setCookie := setResp.Header.Get("Set-Cookie")
-			delCookie := delResp.Header.Get("Set-Cookie")
+			setCookie := setRecorder.Header().Get("Set-Cookie")
+			delCookie := delRecorder.Header().Get("Set-Cookie")
 			setCookieLower := strings.ToLower(setCookie)
 			delCookieLower := strings.ToLower(delCookie)
 
@@ -103,7 +98,8 @@ func TestRemoveCookieExpiresTheExactCookieSetTokenCookieCreated(t *testing.T) {
 
 			// clients honor either an expires in the past or max-age=0
 			if strings.Contains(delCookieLower, "expires=") {
-				expiresAt := strings.TrimSpace(strings.SplitN(strings.Split(delCookie, "expires=")[1], ";", 2)[0])
+				expiresIndex := strings.Index(delCookieLower, "expires=")
+				expiresAt := strings.TrimSpace(strings.SplitN(delCookie[expiresIndex+len("expires="):], ";", 2)[0])
 				parsed, err := time.Parse(time.RFC1123, expiresAt)
 				if err != nil {
 					t.Fatalf("deletion cookie %q has unparsable expires %q: %v", delCookie, expiresAt, err)

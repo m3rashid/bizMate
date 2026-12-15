@@ -1,13 +1,13 @@
 package export
 
 import (
-	"bizMate/utils"
 	"fmt"
+	"net/http"
 
-	"github.com/gofiber/fiber/v2"
+	"bizMate/utils"
 )
 
-func getFileName(tableName string, ctx *fiber.Ctx) string {
-	userId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+func getFileName(tableName string, r *http.Request) string {
+	userId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
 	return fmt.Sprintf("%s-%d_%d-records", tableName, userId, workspaceId)
 }

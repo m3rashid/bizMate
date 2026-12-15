@@ -7,18 +7,17 @@ import (
 	"net/http"
 	"testing"
 
-	"bizMate/infra/test/harness"
 	"bizMate/repository"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
 
-func submitPath(env *harness.Env, formID uuid.UUID) string {
+func submitPath(env *testEnv, formID uuid.UUID) string {
 	return fmt.Sprintf("/api/%s/forms/response/%s/submit", env.Workspace.ID, formID)
 }
 
-func responseCount(t *testing.T, env *harness.Env, formID uuid.UUID) int64 {
+func responseCount(t *testing.T, env *testEnv, formID uuid.UUID) int64 {
 	t.Helper()
 	count, err := repository.GetFormResponsesCount(context.Background(), env.Queries, repository.GetFormResponsesCountParams{
 		FormID: formID, WorkspaceID: env.Workspace.ID,
@@ -29,7 +28,7 @@ func responseCount(t *testing.T, env *harness.Env, formID uuid.UUID) int64 {
 	return count
 }
 
-func seedFormResponse(t *testing.T, env *harness.Env, formID uuid.UUID, answer string) uuid.UUID {
+func seedFormResponse(t *testing.T, env *testEnv, formID uuid.UUID, answer string) uuid.UUID {
 	t.Helper()
 	id, err := uuid.NewV7()
 	if err != nil {
@@ -56,7 +55,7 @@ func withRecheck(t *testing.T, check func() error) {
 // post-save re-check hits a database error: the user would retry into a
 // duplicate (MD-93).
 func TestSavedResponseSurvivesAFailedRecheck(t *testing.T) {
-	env := harness.Require(t)
+	env := requireEnv(t)
 	formID := createFormForTest(t, env)
 	withRecheck(t, func() error { return errors.New("injected postgres error") })
 
@@ -72,7 +71,7 @@ func TestSavedResponseSurvivesAFailedRecheck(t *testing.T) {
 // A submission that lands after its form was deleted is removed by the
 // idempotent purge and the caller is told the form is gone (MD-84).
 func TestRacedResponseIsRemovedWhenTheFormIsGone(t *testing.T) {
-	env := harness.Require(t)
+	env := requireEnv(t)
 	formID := createFormForTest(t, env)
 	seedFormResponse(t, env, formID, "late")
 	withRecheck(t, func() error { return pgx.ErrNoRows })
@@ -89,7 +88,7 @@ func TestRacedResponseIsRemovedWhenTheFormIsGone(t *testing.T) {
 // A failed response purge is reported as a failure, and retrying the same
 // delete finishes the cleanup (MD-77).
 func TestFailedResponsePurgeIsReportedAndRetryable(t *testing.T) {
-	env := harness.Require(t)
+	env := requireEnv(t)
 	formID := createFormForTest(t, env)
 	seedFormResponse(t, env, formID, "to purge")
 

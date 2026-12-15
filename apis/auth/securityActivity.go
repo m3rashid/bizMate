@@ -1,13 +1,12 @@
 package auth
 
 import (
+	"net/http"
 	"time"
 
 	"bizMate/i18n"
 	"bizMate/repository"
 	"bizMate/utils"
-
-	"github.com/gofiber/fiber/v2"
 )
 
 // securityEventCodes are the account-security events shown in the personal
@@ -26,7 +25,7 @@ type securityActivityQuery struct {
 	To   string `query:"to"`
 }
 
-func parseSecurityActivityTime(ctx *fiber.Ctx, raw string) (*time.Time, error) {
+func parseSecurityActivityTime(r *http.Request, raw string) (*time.Time, error) {
 	if raw == "" {
 		return nil, nil
 	}
@@ -35,27 +34,23 @@ func parseSecurityActivityTime(ctx *fiber.Ctx, raw string) (*time.Time, error) {
 			return &parsed, nil
 		}
 	}
-	return nil, fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid date, use RFC3339 or YYYY-MM-DD"))
+	return nil, utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid date, use RFC3339 or YYYY-MM-DD"))
 }
 
-func getSecurityActivity(ctx *fiber.Ctx) error {
-	userId, _ := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+func getSecurityActivity(w http.ResponseWriter, r *http.Request) error {
+	userId, _ := utils.UserAndWorkspaceIDsFromContext(r.Context())
 
 	paginationRes := utils.PaginationResponse[repository.Log]{}
-	if err := paginationRes.ParseQuery(ctx, 20); err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Incorrect Parameters"))
-	}
+	paginationRes.ParseQueryHTTP(r, 20)
 
-	query := securityActivityQuery{}
-	if err := ctx.QueryParser(&query); err != nil {
-		return fiber.NewError(fiber.StatusBadRequest)
-	}
+	values := r.URL.Query()
+	query := securityActivityQuery{Code: values.Get("code"), From: values.Get("from"), To: values.Get("to")}
 	filters := repository.ActivityFilters{Codes: securityEventCodes, Code: query.Code}
-	from, err := parseSecurityActivityTime(ctx, query.From)
+	from, err := parseSecurityActivityTime(r, query.From)
 	if err != nil {
 		return err
 	}
-	to, err := parseSecurityActivityTime(ctx, query.To)
+	to, err := parseSecurityActivityTime(r, query.To)
 	if err != nil {
 		return err
 	}
@@ -67,36 +62,35 @@ func getSecurityActivity(ctx *fiber.Ctx) error {
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
-	user, err := repository.New(pgConn).GetUserById(ctx.Context(), userId)
+	user, err := repository.New(pgConn).GetUserById(r.Context(), userId)
 	if err != nil {
-		return fiber.NewError(fiber.StatusNotFound)
+		return utils.NewError(http.StatusNotFound)
 	}
 
 	mongoConn, err := utils.GetMongoDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
-	logs, err := repository.PaginateUserActivity(ctx.Context(), mongoConn, repository.PaginateUserActivityParams{
+	logs, err := repository.PaginateUserActivity(r.Context(), mongoConn, repository.PaginateUserActivityParams{
 		Limit:     int64(paginationRes.Limit),
 		Offset:    int64(paginationRes.Page-1) * int64(paginationRes.Limit),
 		UserEmail: user.Email,
 		Filters:   filters,
 	})
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
-	count, err := repository.GetUserActivityCount(ctx.Context(), mongoConn, user.Email, filters)
+	count, err := repository.GetUserActivityCount(r.Context(), mongoConn, user.Email, filters)
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	paginationRes.Docs = logs
 	paginationRes.TotalDocs = count
 	paginationRes.BuildPaginationResponse()
 
-	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(paginationRes, i18n.ToLocalString(ctx, "Security activity fetched successfully")),
-	)
+	utils.SendJSON(w, http.StatusOK, utils.SendResponse(paginationRes, i18n.ToLocalStringCtx(r.Context(), "Security activity fetched successfully")))
+	return nil
 }

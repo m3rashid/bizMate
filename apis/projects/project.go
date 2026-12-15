@@ -1,7 +1,9 @@
 package projects
 
 import (
+	"context"
 	"errors"
+	"net/http"
 	"strings"
 	"time"
 
@@ -10,7 +12,6 @@ import (
 	"bizMate/repository"
 	"bizMate/utils"
 
-	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -64,55 +65,57 @@ func buildProjectProgress(stats []repository.ListProjectTaskStatsRow) map[uuid.U
 	return progress
 }
 
-func projectStatsFor(ctx *fiber.Ctx, queries *repository.Queries, workspaceId uuid.UUID, projectIds []uuid.UUID) (map[uuid.UUID]contracts.ProjectProgress, error) {
+// parsePaginationQuery mirrors utils.PaginationResponse.ParseQuery for requests
+// that no longer carry a Fiber context.
+func projectStatsFor(ctx context.Context, queries *repository.Queries, workspaceId uuid.UUID, projectIds []uuid.UUID) (map[uuid.UUID]contracts.ProjectProgress, error) {
 	if len(projectIds) == 0 {
 		return map[uuid.UUID]contracts.ProjectProgress{}, nil
 	}
-	stats, err := queries.ListProjectTaskStats(ctx.Context(), repository.ListProjectTaskStatsParams{WorkspaceID: workspaceId, ProjectIds: projectIds})
+	stats, err := queries.ListProjectTaskStats(ctx, repository.ListProjectTaskStatsParams{WorkspaceID: workspaceId, ProjectIds: projectIds})
 	if err != nil {
 		return nil, err
 	}
 	return buildProjectProgress(stats), nil
 }
 
-func createProject(ctx *fiber.Ctx) error {
-	userId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+func createProject(w http.ResponseWriter, r *http.Request) error {
+	userId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
 	if userId == uuid.Nil || workspaceId == uuid.Nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "User or Workspace not present"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
 	}
 
 	reqBody := contracts.CreateProjectReqBody{}
-	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+	if err := utils.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
+		return utils.NewError(http.StatusBadRequest, err.Error())
 	}
 	name, ok := normalizeProjectName(reqBody.Name)
 	if !ok {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid project name"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid project name"))
 	}
 	status, ok := normalizeProjectStatus(reqBody.Status)
 	if !ok {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid project status"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid project status"))
 	}
 
 	id, err := utils.GenerateUuidV7()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 
-	tx, err := pgConn.Begin(ctx.Context())
+	tx, err := pgConn.Begin(r.Context())
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
-	defer tx.Rollback(ctx.Context())
+	defer tx.Rollback(r.Context())
 	txQueries := queries.WithTx(tx)
 
-	project, err := txQueries.CreateProject(ctx.Context(), repository.CreateProjectParams{
+	project, err := txQueries.CreateProject(r.Context(), repository.CreateProjectParams{
 		ID:          id,
 		WorkspaceID: workspaceId,
 		Name:        name,
@@ -122,65 +125,66 @@ func createProject(ctx *fiber.Ctx) error {
 		CreatedByID: userId,
 	})
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
-	if err := replaceProjectMembers(ctx, txQueries, project.ID, workspaceId, reqBody.Members); err != nil {
+	if err := replaceProjectMembers(r.Context(), txQueries, project.ID, workspaceId, reqBody.Members); err != nil {
 		return err
 	}
 
-	if err := tx.Commit(ctx.Context()); err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+	if err := tx.Commit(r.Context()); err != nil {
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
-	detail, err := loadProjectDetail(ctx, queries, project)
+	detail, err := loadProjectDetail(r.Context(), queries, project)
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
-	return ctx.Status(fiber.StatusCreated).JSON(utils.SendResponse(detail, i18n.ToLocalString(ctx, "Project created successfully")))
+	utils.SendJSON(w, http.StatusCreated, utils.SendResponse(detail, i18n.ToLocalStringCtx(r.Context(), "Project created successfully")))
+	return nil
 }
 
-func updateProject(ctx *fiber.Ctx) error {
-	userId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+func updateProject(w http.ResponseWriter, r *http.Request) error {
+	userId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
 	if userId == uuid.Nil || workspaceId == uuid.Nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "User or Workspace not present"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
 	}
 
 	reqBody := contracts.UpdateProjectReqBody{}
-	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+	if err := utils.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
+		return utils.NewError(http.StatusBadRequest, err.Error())
 	}
 	name, ok := normalizeProjectName(reqBody.Name)
 	if !ok {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid project name"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid project name"))
 	}
 	status, ok := normalizeProjectStatus(reqBody.Status)
 	if !ok {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid project status"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid project status"))
 	}
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 
-	existing, err := queries.GetProjectById(ctx.Context(), repository.GetProjectByIdParams{ID: reqBody.ID, WorkspaceID: workspaceId})
+	existing, err := queries.GetProjectById(r.Context(), repository.GetProjectByIdParams{ID: reqBody.ID, WorkspaceID: workspaceId})
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Unknown project"))
+			return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown project"))
 		}
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
-	tx, err := pgConn.Begin(ctx.Context())
+	tx, err := pgConn.Begin(r.Context())
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
-	defer tx.Rollback(ctx.Context())
+	defer tx.Rollback(r.Context())
 	txQueries := queries.WithTx(tx)
 
-	if err := txQueries.UpdateProject(ctx.Context(), repository.UpdateProjectParams{
+	if err := txQueries.UpdateProject(r.Context(), repository.UpdateProjectParams{
 		ID:          existing.ID,
 		WorkspaceID: workspaceId,
 		Name:        name,
@@ -189,139 +193,140 @@ func updateProject(ctx *fiber.Ctx) error {
 		TargetDate:  toPgTimestamptz(reqBody.TargetDate),
 		UpdatedByID: pgtype.UUID{Bytes: userId, Valid: true},
 	}); err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	// members are optional: an absent field leaves the project's members untouched
 	if reqBody.Members != nil {
-		if err := replaceProjectMembers(ctx, txQueries, existing.ID, workspaceId, reqBody.Members); err != nil {
+		if err := replaceProjectMembers(r.Context(), txQueries, existing.ID, workspaceId, reqBody.Members); err != nil {
 			return err
 		}
 	}
 
-	if err := tx.Commit(ctx.Context()); err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+	if err := tx.Commit(r.Context()); err != nil {
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
-	updated, err := queries.GetProjectById(ctx.Context(), repository.GetProjectByIdParams{ID: existing.ID, WorkspaceID: workspaceId})
+	updated, err := queries.GetProjectById(r.Context(), repository.GetProjectByIdParams{ID: existing.ID, WorkspaceID: workspaceId})
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
-	detail, err := loadProjectDetail(ctx, queries, updated)
+	detail, err := loadProjectDetail(r.Context(), queries, updated)
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
-	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(detail, i18n.ToLocalString(ctx, "Project updated successfully")))
+	utils.SendJSON(w, http.StatusOK, utils.SendResponse(detail, i18n.ToLocalStringCtx(r.Context(), "Project updated successfully")))
+	return nil
 }
 
-func deleteProject(ctx *fiber.Ctx) error {
-	_, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+func deleteProject(w http.ResponseWriter, r *http.Request) error {
+	_, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
 	if workspaceId == uuid.Nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "User or Workspace not present"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
 	}
 
-	projectId, err := utils.StringToUuid(ctx.Params("projectId"))
+	projectId, err := utils.StringToUuid(r.PathValue("projectId"))
 	if err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Unknown project"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown project"))
 	}
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
-	if _, err := queries.GetProjectById(ctx.Context(), repository.GetProjectByIdParams{ID: projectId, WorkspaceID: workspaceId}); err != nil {
+	if _, err := queries.GetProjectById(r.Context(), repository.GetProjectByIdParams{ID: projectId, WorkspaceID: workspaceId}); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Unknown project"))
+			return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown project"))
 		}
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
-	tx, err := pgConn.Begin(ctx.Context())
+	tx, err := pgConn.Begin(r.Context())
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
-	defer tx.Rollback(ctx.Context())
+	defer tx.Rollback(r.Context())
 	txQueries := queries.WithTx(tx)
 
 	// tasks outlive the project: drop the reference so kept tasks don't point at a deleted row
-	if err := txQueries.UnassignProjectFromTasks(ctx.Context(), repository.UnassignProjectFromTasksParams{ProjectID: pgtype.UUID{Bytes: projectId, Valid: true}, WorkspaceID: workspaceId}); err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+	if err := txQueries.UnassignProjectFromTasks(r.Context(), repository.UnassignProjectFromTasksParams{ProjectID: pgtype.UUID{Bytes: projectId, Valid: true}, WorkspaceID: workspaceId}); err != nil {
+		return utils.NewError(http.StatusInternalServerError)
 	}
-	if err := txQueries.DeleteProject(ctx.Context(), repository.DeleteProjectParams{ID: projectId, WorkspaceID: workspaceId}); err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+	if err := txQueries.DeleteProject(r.Context(), repository.DeleteProjectParams{ID: projectId, WorkspaceID: workspaceId}); err != nil {
+		return utils.NewError(http.StatusInternalServerError)
 	}
-	if err := tx.Commit(ctx.Context()); err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+	if err := tx.Commit(r.Context()); err != nil {
+		return utils.NewError(http.StatusInternalServerError)
 	}
-	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Project deleted successfully")))
+	utils.SendJSON(w, http.StatusOK, utils.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "Project deleted successfully")))
+	return nil
 }
 
-func getProject(ctx *fiber.Ctx) error {
-	_, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+func getProject(w http.ResponseWriter, r *http.Request) error {
+	_, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
 	if workspaceId == uuid.Nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "User or Workspace not present"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
 	}
 
-	projectId, err := utils.StringToUuid(ctx.Params("projectId"))
+	projectId, err := utils.StringToUuid(r.PathValue("projectId"))
 	if err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Unknown project"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown project"))
 	}
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
-	project, err := queries.GetProjectById(ctx.Context(), repository.GetProjectByIdParams{ID: projectId, WorkspaceID: workspaceId})
+	project, err := queries.GetProjectById(r.Context(), repository.GetProjectByIdParams{ID: projectId, WorkspaceID: workspaceId})
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Unknown project"))
+			return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown project"))
 		}
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
-	detail, err := loadProjectDetail(ctx, queries, project)
+	detail, err := loadProjectDetail(r.Context(), queries, project)
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
-	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(detail, i18n.ToLocalString(ctx, "Project fetched successfully")))
+	utils.SendJSON(w, http.StatusOK, utils.SendResponse(detail, i18n.ToLocalStringCtx(r.Context(), "Project fetched successfully")))
+	return nil
 }
 
-func paginateProjects(ctx *fiber.Ctx) error {
-	_, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+func paginateProjects(w http.ResponseWriter, r *http.Request) error {
+	_, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
 	if workspaceId == uuid.Nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "User or Workspace not present"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
 	}
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 
 	var status *string
-	if raw := strings.TrimSpace(ctx.Query("status")); raw != "" {
+	if raw := strings.TrimSpace(r.URL.Query().Get("status")); raw != "" {
 		if normalized, ok := normalizeProjectStatus(raw); ok {
 			status = &normalized
 		}
 	}
 	var search *string
-	if raw := strings.TrimSpace(ctx.Query("search")); raw != "" {
+	if raw := strings.TrimSpace(r.URL.Query().Get("search")); raw != "" {
 		search = &raw
 	}
 
 	pgRes := utils.PaginationResponse[contracts.Project]{}
-	if err := pgRes.ParseQuery(ctx, 100); err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, err.Error())
-	}
+	pgRes.ParseQueryHTTP(r, 100)
 
-	total, err := queries.CountProjects(ctx.Context(), repository.CountProjectsParams{WorkspaceID: workspaceId, Status: status, Search: search})
+	total, err := queries.CountProjects(r.Context(), repository.CountProjectsParams{WorkspaceID: workspaceId, Status: status, Search: search})
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
-	projects, err := queries.ListProjects(ctx.Context(), repository.ListProjectsParams{
+	projects, err := queries.ListProjects(r.Context(), repository.ListProjectsParams{
 		WorkspaceID: workspaceId,
 		Status:      status,
 		Search:      search,
@@ -329,16 +334,16 @@ func paginateProjects(ctx *fiber.Ctx) error {
 		PageOffset:  (pgRes.Page - 1) * pgRes.Limit,
 	})
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	projectIds := make([]uuid.UUID, 0, len(projects))
 	for _, project := range projects {
 		projectIds = append(projectIds, project.ID)
 	}
-	progress, err := projectStatsFor(ctx, queries, workspaceId, projectIds)
+	progress, err := projectStatsFor(r.Context(), queries, workspaceId, projectIds)
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	items := make([]contracts.Project, 0, len(projects))
@@ -349,11 +354,12 @@ func paginateProjects(ctx *fiber.Ctx) error {
 	pgRes.Docs = items
 	pgRes.TotalDocs = total
 	pgRes.BuildPaginationResponse()
-	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(pgRes, i18n.ToLocalString(ctx, "Projects fetched successfully")))
+	utils.SendJSON(w, http.StatusOK, utils.SendResponse(pgRes, i18n.ToLocalStringCtx(r.Context(), "Projects fetched successfully")))
+	return nil
 }
 
-func loadProjectDetail(ctx *fiber.Ctx, queries *repository.Queries, project repository.Project) (contracts.ProjectDetail, error) {
-	members, err := queries.ListProjectMembers(ctx.Context(), repository.ListProjectMembersParams{ProjectID: project.ID, WorkspaceID: project.WorkspaceID})
+func loadProjectDetail(ctx context.Context, queries *repository.Queries, project repository.Project) (contracts.ProjectDetail, error) {
+	members, err := queries.ListProjectMembers(ctx, repository.ListProjectMembersParams{ProjectID: project.ID, WorkspaceID: project.WorkspaceID})
 	if err != nil {
 		return contracts.ProjectDetail{}, err
 	}
@@ -365,13 +371,13 @@ func loadProjectDetail(ctx *fiber.Ctx, queries *repository.Queries, project repo
 	return contracts.ProjectDetailFromModel(project, contracts.ProjectMembersFromRows(members), progress[project.ID]), nil
 }
 
-func replaceProjectMembers(ctx *fiber.Ctx, queries *repository.Queries, projectId uuid.UUID, workspaceId uuid.UUID, members []uuid.UUID) error {
-	if err := queries.RemoveAllProjectMembers(ctx.Context(), repository.RemoveAllProjectMembersParams{ProjectID: projectId, WorkspaceID: workspaceId}); err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+func replaceProjectMembers(ctx context.Context, queries *repository.Queries, projectId uuid.UUID, workspaceId uuid.UUID, members []uuid.UUID) error {
+	if err := queries.RemoveAllProjectMembers(ctx, repository.RemoveAllProjectMembersParams{ProjectID: projectId, WorkspaceID: workspaceId}); err != nil {
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	for _, member := range members {
-		if err := queries.AddProjectMember(ctx.Context(), repository.AddProjectMemberParams{ProjectID: projectId, UserID: member, WorkspaceID: workspaceId}); err != nil {
-			return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Unknown assignee"))
+		if err := queries.AddProjectMember(ctx, repository.AddProjectMemberParams{ProjectID: projectId, UserID: member, WorkspaceID: workspaceId}); err != nil {
+			return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(ctx, "Unknown assignee"))
 		}
 	}
 	return nil

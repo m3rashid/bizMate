@@ -1,9 +1,13 @@
 package tasks
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"strings"
 	"testing"
@@ -17,9 +21,7 @@ import (
 )
 
 func TestMain(m *testing.M) {
-	os.Exit(harness.Main(m, func(env *harness.Env) {
-		Setup("/api/:workspaceId/tasks", env.App)
-	}))
+	os.Exit(harness.Main(m))
 }
 
 // TestTaskAttachmentUsesAssets walks the signed-upload lifecycle for a task
@@ -28,17 +30,20 @@ func TestTaskAttachmentUsesAssets(t *testing.T) {
 	env := harness.Require(t)
 	harness.RequireS3(t)
 
+	mux := http.NewServeMux()
+	SetupHTTP("/api/{workspaceId}/tasks", mux)
+
 	workspaceID := env.Workspace.ID
 	route := "/api/" + workspaceID.String() + "/tasks"
 
-	created := env.Post(t, route+"/create", map[string]any{"title": "Attachment harness task"})
+	created := post(t, mux, env, route+"/create", map[string]any{"title": "Attachment harness task"})
 	if created.Status != http.StatusOK && created.Status != http.StatusCreated {
 		t.Fatalf("create task status = %d: %s", created.Status, created.Raw)
 	}
 	taskData, _ := created.Body["data"].(map[string]any)
 	taskID, _ := taskData["id"].(string)
 
-	presign := env.Post(t, route+"/"+taskID+"/attachments/upload-url", map[string]any{
+	presign := post(t, mux, env, route+"/"+taskID+"/attachments/upload-url", map[string]any{
 		"name": "note.txt", "content_type": "text/plain", "size": 5,
 	})
 	if presign.Status != http.StatusCreated {
@@ -70,7 +75,7 @@ func TestTaskAttachmentUsesAssets(t *testing.T) {
 		t.Fatalf("upload status = %d", res.StatusCode)
 	}
 
-	attached := env.Post(t, route+"/"+taskID+"/attachments", map[string]any{"asset_id": assetID})
+	attached := post(t, mux, env, route+"/"+taskID+"/attachments", map[string]any{"asset_id": assetID})
 	if attached.Status != http.StatusCreated {
 		t.Fatalf("attach status = %d: %s", attached.Status, attached.Raw)
 	}
@@ -86,7 +91,7 @@ func TestTaskAttachmentUsesAssets(t *testing.T) {
 		t.Fatalf("attached asset = %+v, %v; want no expiry", asset, err)
 	}
 
-	download := env.Get(t, route+"/"+taskID+"/attachments/"+attachmentID+"/download")
+	download := get(t, mux, env, route+"/"+taskID+"/attachments/"+attachmentID+"/download")
 	if download.Status != http.StatusFound {
 		t.Fatalf("download status = %d, want 302", download.Status)
 	}
@@ -94,7 +99,7 @@ func TestTaskAttachmentUsesAssets(t *testing.T) {
 		t.Fatalf("download location = %q, want the asset key", location)
 	}
 
-	if thumb := env.Get(t, route+"/"+taskID+"/attachments/"+attachmentID+"/thumbnail"); thumb.Status != http.StatusNotFound {
+	if thumb := get(t, mux, env, route+"/"+taskID+"/attachments/"+attachmentID+"/thumbnail"); thumb.Status != http.StatusNotFound {
 		t.Fatalf("thumbnail before generation = %d, want 404", thumb.Status)
 	}
 	thumbKey := "thumbnails/" + workspaceID.String() + "/" + assetID + ".jpg"
@@ -104,7 +109,7 @@ func TestTaskAttachmentUsesAssets(t *testing.T) {
 	if err := env.Queries.SetAssetThumbnail(context.Background(), repository.SetAssetThumbnailParams{ThumbnailKey: &thumbKey, ID: assetUUID}); err != nil {
 		t.Fatalf("set thumbnail: %v", err)
 	}
-	thumb := env.Get(t, route+"/"+taskID+"/attachments/"+attachmentID+"/thumbnail")
+	thumb := get(t, mux, env, route+"/"+taskID+"/attachments/"+attachmentID+"/thumbnail")
 	if thumb.Status != http.StatusFound {
 		t.Fatalf("thumbnail status = %d, want 302", thumb.Status)
 	}
@@ -112,10 +117,48 @@ func TestTaskAttachmentUsesAssets(t *testing.T) {
 		t.Fatalf("thumbnail location = %q, want the thumbnail key", location)
 	}
 
-	if deleted := env.Post(t, route+"/"+taskID+"/attachments/"+attachmentID+"/delete", nil); deleted.Status != http.StatusOK {
+	if deleted := post(t, mux, env, route+"/"+taskID+"/attachments/"+attachmentID+"/delete", nil); deleted.Status != http.StatusOK {
 		t.Fatalf("delete attachment status = %d: %s", deleted.Status, deleted.Raw)
 	}
 	if _, err := env.Queries.GetAsset(context.Background(), repository.GetAssetParams{ID: assetUUID, WorkspaceID: workspaceID}); !errors.Is(err, pgx.ErrNoRows) {
 		t.Fatalf("asset after delete: %v, want no rows", err)
 	}
+}
+
+func do(t *testing.T, mux *http.ServeMux, env *harness.Env, method, path string, body any) harness.Response {
+	t.Helper()
+	var reader io.Reader
+	if body != nil {
+		payload, err := json.Marshal(body)
+		if err != nil {
+			t.Fatalf("marshal body: %v", err)
+		}
+		reader = bytes.NewReader(payload)
+	}
+	req := httptest.NewRequest(method, path, reader)
+	req.Header.Set("Authorization", "Bearer "+env.Token)
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	recorder := httptest.NewRecorder()
+	mux.ServeHTTP(recorder, req)
+	res := recorder.Result()
+	defer res.Body.Close()
+	raw, err := io.ReadAll(res.Body)
+	if err != nil {
+		t.Fatalf("read response: %v", err)
+	}
+	var parsed map[string]any
+	_ = json.Unmarshal(raw, &parsed)
+	return harness.Response{Status: res.StatusCode, Headers: res.Header, Body: parsed, Raw: raw}
+}
+
+func get(t *testing.T, mux *http.ServeMux, env *harness.Env, path string) harness.Response {
+	t.Helper()
+	return do(t, mux, env, http.MethodGet, path, nil)
+}
+
+func post(t *testing.T, mux *http.ServeMux, env *harness.Env, path string, body any) harness.Response {
+	t.Helper()
+	return do(t, mux, env, http.MethodPost, path, body)
 }

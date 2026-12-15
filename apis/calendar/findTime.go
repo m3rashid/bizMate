@@ -1,6 +1,7 @@
 package calendar
 
 import (
+	"net/http"
 	"sort"
 	"time"
 
@@ -9,7 +10,6 @@ import (
 	"bizMate/repository"
 	"bizMate/utils"
 
-	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 )
@@ -53,29 +53,29 @@ func overlapsBusy(busy []timeRange, start, end time.Time) bool {
 
 // findCalendarTime suggests free slots across the attendees' calendars within
 // the requested windows (the browser sends one per day, in the user's timezone).
-func findCalendarTime(ctx *fiber.Ctx) error {
-	userId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+func findCalendarTime(w http.ResponseWriter, r *http.Request) error {
+	userId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
 	if userId == uuid.Nil || workspaceId == uuid.Nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "User or Workspace not present"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
 	}
 
 	reqBody := contracts.FindTimeReqBody{}
-	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+	if err := utils.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
+		return utils.NewError(http.StatusBadRequest, err.Error())
 	}
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 
-	attendeeIds, err := workspaceMemberIds(ctx.Context(), queries, workspaceId, reqBody.AttendeeIDs)
+	attendeeIds, err := workspaceMemberIds(r.Context(), queries, workspaceId, reqBody.AttendeeIDs)
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	if len(attendeeIds) == 0 {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "No attendees"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "No attendees"))
 	}
 
 	duration := time.Duration(reqBody.DurationMinutes) * time.Minute
@@ -83,11 +83,11 @@ func findCalendarTime(ctx *fiber.Ctx) error {
 	for _, window := range reqBody.Windows {
 		from, err := time.Parse(time.RFC3339, window.From)
 		if err != nil {
-			return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid date range"))
+			return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid date range"))
 		}
 		to, err := time.Parse(time.RFC3339, window.To)
 		if err != nil || !to.After(from) || to.Sub(from) > maxFindTimeWindow {
-			return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid date range"))
+			return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid date range"))
 		}
 		windows = append(windows, timeRange{Start: from, End: to})
 	}
@@ -99,7 +99,7 @@ func findCalendarTime(ctx *fiber.Ctx) error {
 		queryStart := pgtype.Timestamptz{Time: window.Start.Add(-24 * time.Hour), Valid: true}
 		queryEnd := pgtype.Timestamptz{Time: window.End.Add(24 * time.Hour), Valid: true}
 		for _, attendeeId := range attendeeIds {
-			events, err := queries.GetCalendarEventsInRangeByWorkspace(ctx.Context(), repository.GetCalendarEventsInRangeByWorkspaceParams{
+			events, err := queries.GetCalendarEventsInRangeByWorkspace(r.Context(), repository.GetCalendarEventsInRangeByWorkspaceParams{
 				IsPrivate:   attendeeId == userId,
 				WorkspaceID: workspaceId,
 				UserID:      attendeeId,
@@ -107,9 +107,9 @@ func findCalendarTime(ctx *fiber.Ctx) error {
 				EndTime:     queryEnd,
 			})
 			if err != nil {
-				return fiber.NewError(fiber.StatusInternalServerError)
+				return utils.NewError(http.StatusInternalServerError)
 			}
-			expanded := expandCalendarEvents(events, skippedOccurrences(ctx.Context(), queries, events), queryStart, queryEnd)
+			expanded := expandCalendarEvents(events, skippedOccurrences(r.Context(), queries, events), queryStart, queryEnd)
 			for _, event := range expanded {
 				busy = append(busy, timeRange{Start: event.StartTime.Time, End: event.EndTime.Time})
 			}
@@ -125,7 +125,8 @@ func findCalendarTime(ctx *fiber.Ctx) error {
 		}
 	}
 
-	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(slots, i18n.ToLocalString(ctx, "Free slots found")),
+	utils.SendJSON(w, http.StatusOK,
+		utils.SendResponse(slots, i18n.ToLocalStringCtx(r.Context(), "Free slots found")),
 	)
+	return nil
 }

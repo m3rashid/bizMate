@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"io"
+	"net/http"
 	"time"
 
 	"bizMate/contracts"
@@ -13,7 +15,6 @@ import (
 
 	"github.com/go-webauthn/webauthn/protocol"
 	"github.com/go-webauthn/webauthn/webauthn"
-	"github.com/gofiber/fiber/v2"
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
 )
@@ -103,7 +104,7 @@ func webauthnCeremonyKey() []byte {
 	return deriveTwoFactorKey("webauthn-ceremony")
 }
 
-func setCeremonyCookie(ctx *fiber.Ctx, purpose string, user *repository.User, session *webauthn.SessionData) error {
+func setCeremonyCookie(w http.ResponseWriter, purpose string, user *repository.User, session *webauthn.SessionData) error {
 	encoded, err := json.Marshal(session)
 	if err != nil {
 		return err
@@ -124,56 +125,56 @@ func setCeremonyCookie(ctx *fiber.Ctx, purpose string, user *repository.User, se
 	if err != nil {
 		return err
 	}
-	setAuthCookie(ctx, webauthnCeremonyCookieName, token, int(webauthnCeremonyDuration.Seconds()))
+	setAuthCookie(w, webauthnCeremonyCookieName, token, int(webauthnCeremonyDuration.Seconds()))
 	return nil
 }
 
-func readCeremonyCookie(ctx *fiber.Ctx, purpose string) (*webauthnCeremonyClaims, *webauthn.SessionData, error) {
-	token := ctx.Cookies(webauthnCeremonyCookieName)
+func readCeremonyCookie(r *http.Request, purpose string) (*webauthnCeremonyClaims, *webauthn.SessionData, error) {
+	token := cookieValue(r, webauthnCeremonyCookieName)
 	if token == "" {
-		return nil, nil, fiber.ErrUnauthorized
+		return nil, nil, utils.NewError(http.StatusUnauthorized)
 	}
 	claims := &webauthnCeremonyClaims{}
 	parsed, err := jwt.ParseWithClaims(token, claims, func(t *jwt.Token) (interface{}, error) {
 		if t.Method.Alg() != jwt.SigningMethodHS256.Alg() {
-			return nil, fiber.ErrUnauthorized
+			return nil, utils.NewError(http.StatusUnauthorized)
 		}
 		return webauthnCeremonyKey(), nil
 	})
 	if err != nil || !parsed.Valid || claims.Purpose != purpose {
-		return nil, nil, fiber.ErrUnauthorized
+		return nil, nil, utils.NewError(http.StatusUnauthorized)
 	}
 	raw, err := base64.StdEncoding.DecodeString(claims.Session)
 	if err != nil {
-		return nil, nil, fiber.ErrUnauthorized
+		return nil, nil, utils.NewError(http.StatusUnauthorized)
 	}
 	session := &webauthn.SessionData{}
 	if err := json.Unmarshal(raw, session); err != nil {
-		return nil, nil, fiber.ErrUnauthorized
+		return nil, nil, utils.NewError(http.StatusUnauthorized)
 	}
 	return claims, session, nil
 }
 
-func clearCeremonyCookie(ctx *fiber.Ctx) {
-	removeAuthCookie(ctx, webauthnCeremonyCookieName)
+func clearCeremonyCookie(w http.ResponseWriter) {
+	removeAuthCookie(w, webauthnCeremonyCookieName)
 }
 
-func passkeyDenied(ctx *fiber.Ctx) error {
-	return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Passkeys are not enabled"))
+func passkeyDenied(r *http.Request) error {
+	return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Passkeys are not enabled"))
 }
 
-func listPasskeys(ctx *fiber.Ctx) error {
+func listPasskeys(w http.ResponseWriter, r *http.Request) error {
 	if !passkeysEnabled() {
-		return passkeyDenied(ctx)
+		return passkeyDenied(r)
 	}
-	userId, _ := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+	userId, _ := utils.UserAndWorkspaceIDsFromContext(r.Context())
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
-	rows, err := repository.New(pgConn).ListUserPasskeys(ctx.Context(), userId)
+	rows, err := repository.New(pgConn).ListUserPasskeys(r.Context(), userId)
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	passkeys := make([]contracts.AccountPasskey, 0, len(rows))
 	for _, row := range rows {
@@ -184,115 +185,118 @@ func listPasskeys(ctx *fiber.Ctx) error {
 		}
 		passkeys = append(passkeys, passkey)
 	}
-	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(passkeys, i18n.ToLocalString(ctx, "Passkeys fetched successfully")),
-	)
+	utils.SendJSON(w, http.StatusOK, utils.SendResponse(passkeys, i18n.ToLocalStringCtx(r.Context(), "Passkeys fetched successfully")))
+	return nil
 }
 
-func beginPasskeyRegistration(ctx *fiber.Ctx) error {
+func beginPasskeyRegistration(w http.ResponseWriter, r *http.Request) error {
 	if !passkeysEnabled() {
-		return passkeyDenied(ctx)
+		return passkeyDenied(r)
 	}
-	userId, _ := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+	userId, _ := utils.UserAndWorkspaceIDsFromContext(r.Context())
 	reqBody := contracts.TwoFactorPasswordReq{}
-	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+	if err := utils.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
+		return utils.NewError(http.StatusBadRequest, err.Error())
 	}
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
-	user, err := queries.GetUserById(ctx.Context(), userId)
+	user, err := queries.GetUserById(r.Context(), userId)
 	if err != nil {
-		return fiber.NewError(fiber.StatusNotFound)
+		return utils.NewError(http.StatusNotFound)
 	}
-	if err := checkReauth(ctx, queries, user, reqBody.Password); err != nil {
+	if err := checkReauth(r, queries, user, reqBody.Password); err != nil {
 		return err
 	}
 	wa, err := webauthnInstance()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
-	adapter, err := webauthnUserFor(ctx.Context(), queries, user)
+	adapter, err := webauthnUserFor(r.Context(), queries, user)
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	creation, session, err := wa.BeginRegistration(adapter,
 		// resident keys make the passkey discoverable for passwordless login
 		webauthn.WithResidentKeyRequirement(protocol.ResidentKeyRequirementRequired),
 	)
 	if err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Could not start passkey registration"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Could not start passkey registration"))
 	}
-	if err := setCeremonyCookie(ctx, passkeyRegisterPurpose, &user, session); err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+	if err := setCeremonyCookie(w, passkeyRegisterPurpose, &user, session); err != nil {
+		return utils.NewError(http.StatusInternalServerError)
 	}
-	return ctx.JSON(creation)
+	utils.SendJSON(w, http.StatusOK, creation)
+	return nil
 }
 
-func finishPasskeyRegistration(ctx *fiber.Ctx) error {
+func finishPasskeyRegistration(w http.ResponseWriter, r *http.Request) error {
 	if !passkeysEnabled() {
-		return passkeyDenied(ctx)
+		return passkeyDenied(r)
 	}
-	claims, session, err := readCeremonyCookie(ctx, passkeyRegisterPurpose)
+	claims, session, err := readCeremonyCookie(r, passkeyRegisterPurpose)
 	if err != nil {
-		return fiber.NewError(fiber.StatusUnauthorized, i18n.ToLocalString(ctx, "Invalid or expired passkey ceremony"))
+		return utils.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Invalid or expired passkey ceremony"))
 	}
 	userID, err := uuid.Parse(claims.UserID)
 	if err != nil {
-		return fiber.NewError(fiber.StatusUnauthorized)
+		return utils.NewError(http.StatusUnauthorized)
 	}
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
-	user, err := queries.GetUserById(ctx.Context(), userID)
+	user, err := queries.GetUserById(r.Context(), userID)
 	if err != nil || user.TokenVersion != claims.TokenVersion {
-		return fiber.NewError(fiber.StatusUnauthorized, i18n.ToLocalString(ctx, "Invalid or expired passkey ceremony"))
+		return utils.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Invalid or expired passkey ceremony"))
 	}
 	wa, err := webauthnInstance()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
-	adapter, err := webauthnUserFor(ctx.Context(), queries, user)
+	adapter, err := webauthnUserFor(r.Context(), queries, user)
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
-	parsed, err := protocol.ParseCredentialCreationResponseBytes(ctx.Body())
+	body, err := io.ReadAll(r.Body)
 	if err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid passkey response"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid passkey response"))
+	}
+	parsed, err := protocol.ParseCredentialCreationResponseBytes(body)
+	if err != nil {
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid passkey response"))
 	}
 	credential, err := wa.CreateCredential(adapter, *session, parsed)
 	if err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Could not register passkey"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Could not register passkey"))
 	}
 
 	id, err := utils.GenerateUuidV7()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	credentialJSON, err := json.Marshal(credential)
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
-	name := passkeyName(ctx.Query("name"))
-	if err := queries.CreateUserPasskey(ctx.Context(), repository.CreateUserPasskeyParams{
+	name := passkeyName(r.URL.Query().Get("name"))
+	if err := queries.CreateUserPasskey(r.Context(), repository.CreateUserPasskeyParams{
 		ID:           id,
 		UserID:       user.ID,
 		CredentialID: credential.ID,
 		Credential:   string(credentialJSON),
 		Name:         name,
 	}); err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
-	clearCeremonyCookie(ctx)
+	clearCeremonyCookie(w)
 
 	go utils.LogInfo(add_passkey, user.Email, uuid.Nil, repository.UserObjectType, repository.LogData{"name": name})
-	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(contracts.AccountPasskey{ID: id, Name: name, CreatedAt: time.Now()}, i18n.ToLocalString(ctx, "Passkey registered")),
-	)
+	utils.SendJSON(w, http.StatusOK, utils.SendResponse(contracts.AccountPasskey{ID: id, Name: name, CreatedAt: time.Now()}, i18n.ToLocalStringCtx(r.Context(), "Passkey registered")))
+	return nil
 }
 
 func passkeyName(raw string) string {
@@ -306,144 +310,147 @@ func passkeyName(raw string) string {
 	return string(name)
 }
 
-func deletePasskey(ctx *fiber.Ctx) error {
+func deletePasskey(w http.ResponseWriter, r *http.Request) error {
 	if !passkeysEnabled() {
-		return passkeyDenied(ctx)
+		return passkeyDenied(r)
 	}
-	userId, _ := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+	userId, _ := utils.UserAndWorkspaceIDsFromContext(r.Context())
 	reqBody := contracts.DeletePasskeyReq{}
-	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+	if err := utils.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
+		return utils.NewError(http.StatusBadRequest, err.Error())
 	}
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
-	user, err := queries.GetUserById(ctx.Context(), userId)
+	user, err := queries.GetUserById(r.Context(), userId)
 	if err != nil {
-		return fiber.NewError(fiber.StatusNotFound)
+		return utils.NewError(http.StatusNotFound)
 	}
-	if err := checkReauth(ctx, queries, user, reqBody.Password); err != nil {
+	if err := checkReauth(r, queries, user, reqBody.Password); err != nil {
 		return err
 	}
-	rows, err := queries.DeleteUserPasskey(ctx.Context(), repository.DeleteUserPasskeyParams{ID: reqBody.ID, UserID: userId})
+	rows, err := queries.DeleteUserPasskey(r.Context(), repository.DeleteUserPasskeyParams{ID: reqBody.ID, UserID: userId})
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	if rows == 0 {
-		return fiber.NewError(fiber.StatusNotFound)
+		return utils.NewError(http.StatusNotFound)
 	}
 
 	go utils.LogInfo(remove_passkey, user.Email, uuid.Nil, repository.UserObjectType)
-	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Passkey removed")),
-	)
+	utils.SendJSON(w, http.StatusOK, utils.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "Passkey removed")))
+	return nil
 }
 
 // beginPasskeyLogin starts a passkey assertion for the 2FA challenge.
-func beginPasskeyLogin(ctx *fiber.Ctx) error {
+func beginPasskeyLogin(w http.ResponseWriter, r *http.Request) error {
 	if !passkeysEnabled() {
-		return passkeyDenied(ctx)
+		return passkeyDenied(r)
 	}
 	reqBody := contracts.TwoFactorChallengeReq{}
-	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+	if err := utils.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
+		return utils.NewError(http.StatusBadRequest, err.Error())
 	}
 	userID, email, tokenVersion, err := parseTwoFactorChallenge(reqBody.Challenge)
 	if err != nil {
-		return fiber.NewError(fiber.StatusUnauthorized, i18n.ToLocalString(ctx, "Invalid or expired login challenge"))
+		return utils.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Invalid or expired login challenge"))
 	}
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
-	user, err := queries.GetUserById(ctx.Context(), userID)
+	user, err := queries.GetUserById(r.Context(), userID)
 	if err != nil || !user.TwoFactorEnabled || !twoFactorChallengeMatches(user, email, tokenVersion) {
-		return fiber.NewError(fiber.StatusUnauthorized, i18n.ToLocalString(ctx, "Invalid or expired login challenge"))
+		return utils.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Invalid or expired login challenge"))
 	}
-	adapter, err := webauthnUserFor(ctx.Context(), queries, user)
+	adapter, err := webauthnUserFor(r.Context(), queries, user)
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	if len(adapter.credentials) == 0 {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "No passkeys registered for this account"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "No passkeys registered for this account"))
 	}
 	wa, err := webauthnInstance()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	assertion, session, err := wa.BeginLogin(adapter)
 	if err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Could not start passkey login"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Could not start passkey login"))
 	}
-	if err := setCeremonyCookie(ctx, passkeyLoginPurpose, &user, session); err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+	if err := setCeremonyCookie(w, passkeyLoginPurpose, &user, session); err != nil {
+		return utils.NewError(http.StatusInternalServerError)
 	}
-	return ctx.JSON(assertion)
+	utils.SendJSON(w, http.StatusOK, assertion)
+	return nil
 }
 
-func finishPasskeyLogin(ctx *fiber.Ctx) error {
+func finishPasskeyLogin(w http.ResponseWriter, r *http.Request) error {
 	if !passkeysEnabled() {
-		return passkeyDenied(ctx)
+		return passkeyDenied(r)
 	}
-	claims, session, err := readCeremonyCookie(ctx, passkeyLoginPurpose)
+	claims, session, err := readCeremonyCookie(r, passkeyLoginPurpose)
 	if err != nil {
-		return fiber.NewError(fiber.StatusUnauthorized, i18n.ToLocalString(ctx, "Invalid or expired passkey ceremony"))
+		return utils.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Invalid or expired passkey ceremony"))
 	}
 	userID, err := uuid.Parse(claims.UserID)
 	if err != nil {
-		return fiber.NewError(fiber.StatusUnauthorized)
+		return utils.NewError(http.StatusUnauthorized)
 	}
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
-	user, err := queries.GetUserById(ctx.Context(), userID)
+	user, err := queries.GetUserById(r.Context(), userID)
 	if err != nil || !user.TwoFactorEnabled || user.TokenVersion != claims.TokenVersion {
-		return fiber.NewError(fiber.StatusUnauthorized, i18n.ToLocalString(ctx, "Invalid or expired passkey ceremony"))
+		return utils.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Invalid or expired passkey ceremony"))
 	}
-	adapter, err := webauthnUserFor(ctx.Context(), queries, user)
+	adapter, err := webauthnUserFor(r.Context(), queries, user)
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
-	parsed, err := protocol.ParseCredentialRequestResponseBytes(ctx.Body())
+	body, err := io.ReadAll(r.Body)
 	if err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid passkey response"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid passkey response"))
+	}
+	parsed, err := protocol.ParseCredentialRequestResponseBytes(body)
+	if err != nil {
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid passkey response"))
 	}
 	wa, err := webauthnInstance()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	credential, err := wa.ValidateLogin(adapter, *session, parsed)
 	if err != nil {
 		utils.RecordLoginFailure(user.Email)
 		go utils.LogError(passkey_login, user.Email, uuid.Nil, repository.UserObjectType, repository.LogData{"error": err.Error()})
-		return fiber.NewError(fiber.StatusUnauthorized, i18n.ToLocalString(ctx, "Passkey verification failed"))
+		return utils.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Passkey verification failed"))
 	}
-	if err := updatePasskeyCredential(ctx, queries, credential); err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+	if err := updatePasskeyCredential(r, queries, credential); err != nil {
+		return utils.NewError(http.StatusInternalServerError)
 	}
-	clearCeremonyCookie(ctx)
+	clearCeremonyCookie(w)
 
-	if err := startSession(ctx, queries, user); err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+	if err := startSession(w, r, queries, user); err != nil {
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	utils.RecordLoginSuccess(user.Email)
 	go utils.LogInfo(passkey_login, user.Email, uuid.Nil, repository.UserObjectType)
-	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(toPartialUser(user), i18n.ToLocalString(ctx, "User logged in successfully")),
-	)
+	utils.SendJSON(w, http.StatusOK, utils.SendResponse(toPartialUser(user), i18n.ToLocalStringCtx(r.Context(), "User logged in successfully")))
+	return nil
 }
 
-func updatePasskeyCredential(ctx *fiber.Ctx, queries *repository.Queries, credential *webauthn.Credential) error {
+func updatePasskeyCredential(r *http.Request, queries *repository.Queries, credential *webauthn.Credential) error {
 	encoded, err := json.Marshal(credential)
 	if err != nil {
 		return err
 	}
-	return queries.UpdateUserPasskeyCredential(ctx.Context(), repository.UpdateUserPasskeyCredentialParams{
+	return queries.UpdateUserPasskeyCredential(r.Context(), repository.UpdateUserPasskeyCredentialParams{
 		CredentialID: credential.ID,
 		Credential:   string(encoded),
 	})
@@ -451,40 +458,45 @@ func updatePasskeyCredential(ctx *fiber.Ctx, queries *repository.Queries, creden
 
 // beginPasskeyPrimaryLogin starts a discoverable assertion: the user is not
 // known up front, the authenticator picks the passkey.
-func beginPasskeyPrimaryLogin(ctx *fiber.Ctx) error {
+func beginPasskeyPrimaryLogin(w http.ResponseWriter, r *http.Request) error {
 	if !passkeysEnabled() {
-		return passkeyDenied(ctx)
+		return passkeyDenied(r)
 	}
 	wa, err := webauthnInstance()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	assertion, session, err := wa.BeginDiscoverableLogin()
 	if err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Could not start passkey login"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Could not start passkey login"))
 	}
-	if err := setCeremonyCookie(ctx, passkeyPrimaryPurpose, nil, session); err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+	if err := setCeremonyCookie(w, passkeyPrimaryPurpose, nil, session); err != nil {
+		return utils.NewError(http.StatusInternalServerError)
 	}
-	return ctx.JSON(assertion)
+	utils.SendJSON(w, http.StatusOK, assertion)
+	return nil
 }
 
-func finishPasskeyPrimaryLogin(ctx *fiber.Ctx) error {
+func finishPasskeyPrimaryLogin(w http.ResponseWriter, r *http.Request) error {
 	if !passkeysEnabled() {
-		return passkeyDenied(ctx)
+		return passkeyDenied(r)
 	}
-	_, session, err := readCeremonyCookie(ctx, passkeyPrimaryPurpose)
+	_, session, err := readCeremonyCookie(r, passkeyPrimaryPurpose)
 	if err != nil {
-		return fiber.NewError(fiber.StatusUnauthorized, i18n.ToLocalString(ctx, "Invalid or expired passkey ceremony"))
+		return utils.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Invalid or expired passkey ceremony"))
 	}
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
-	parsed, err := protocol.ParseCredentialRequestResponseBytes(ctx.Body())
+	body, err := io.ReadAll(r.Body)
 	if err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid passkey response"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid passkey response"))
+	}
+	parsed, err := protocol.ParseCredentialRequestResponseBytes(body)
+	if err != nil {
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid passkey response"))
 	}
 
 	var loggedInUser repository.User
@@ -493,11 +505,11 @@ func finishPasskeyPrimaryLogin(ctx *fiber.Ctx) error {
 		if err != nil {
 			return nil, err
 		}
-		user, err := queries.GetUserById(ctx.Context(), userID)
+		user, err := queries.GetUserById(r.Context(), userID)
 		if err != nil {
 			return nil, err
 		}
-		adapter, err := webauthnUserFor(ctx.Context(), queries, user)
+		adapter, err := webauthnUserFor(r.Context(), queries, user)
 		if err != nil {
 			return nil, err
 		}
@@ -507,7 +519,7 @@ func finishPasskeyPrimaryLogin(ctx *fiber.Ctx) error {
 
 	wa, err := webauthnInstance()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	credential, err := wa.ValidateDiscoverableLogin(handler, *session, parsed)
 	if err != nil {
@@ -515,12 +527,12 @@ func finishPasskeyPrimaryLogin(ctx *fiber.Ctx) error {
 			utils.RecordLoginFailure(loggedInUser.Email)
 		}
 		go utils.LogError(passkey_login, loggedInUser.Email, uuid.Nil, repository.UserObjectType, repository.LogData{"error": err.Error()})
-		return fiber.NewError(fiber.StatusUnauthorized, i18n.ToLocalString(ctx, "Passkey verification failed"))
+		return utils.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Passkey verification failed"))
 	}
-	if err := updatePasskeyCredential(ctx, queries, credential); err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+	if err := updatePasskeyCredential(r, queries, credential); err != nil {
+		return utils.NewError(http.StatusInternalServerError)
 	}
-	clearCeremonyCookie(ctx)
+	clearCeremonyCookie(w)
 
 	// A user-verified passkey is already multi-factor; without user
 	// verification the passkey only proves possession, so 2FA still applies.
@@ -528,36 +540,33 @@ func finishPasskeyPrimaryLogin(ctx *fiber.Ctx) error {
 	if loggedInUser.TwoFactorEnabled && !userVerified {
 		challenge, err := generateTwoFactorChallenge(loggedInUser)
 		if err != nil {
-			return fiber.NewError(fiber.StatusInternalServerError)
+			return utils.NewError(http.StatusInternalServerError)
 		}
-		return ctx.Status(fiber.StatusOK).JSON(
-			utils.SendResponse(
-				contracts.TwoFactorChallenge{TwoFactorRequired: true, Challenge: challenge},
-				i18n.ToLocalString(ctx, "Two-factor authentication required"),
-			),
-		)
+		utils.SendJSON(w, http.StatusOK, utils.SendResponse(
+			contracts.TwoFactorChallenge{TwoFactorRequired: true, Challenge: challenge},
+			i18n.ToLocalStringCtx(r.Context(), "Two-factor authentication required"),
+		))
+		return nil
 	}
 
-	if err := startSession(ctx, queries, loggedInUser); err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+	if err := startSession(w, r, queries, loggedInUser); err != nil {
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	utils.RecordLoginSuccess(loggedInUser.Email)
-	updateUserLocale(ctx, queries, &loggedInUser)
+	updateUserLocale(r, queries, &loggedInUser)
 	go utils.LogInfo(user_login, loggedInUser.Email, uuid.Nil, repository.UserObjectType)
-	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(toPartialUser(loggedInUser), i18n.ToLocalString(ctx, "User logged in successfully")),
-	)
+	utils.SendJSON(w, http.StatusOK, utils.SendResponse(toPartialUser(loggedInUser), i18n.ToLocalStringCtx(r.Context(), "User logged in successfully")))
+	return nil
 }
 
 // publicConfig exposes non-sensitive deployment flags the web app renders.
-func publicConfig(ctx *fiber.Ctx) error {
-	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(
-			contracts.PublicConfig{
-				PasskeysEnabled:    passkeysEnabled(),
-				GoogleOauthEnabled: utils.Env.GoogleOauthClientId != "" && utils.Env.GoogleOauthClientSecret != "",
-			},
-			i18n.ToLocalString(ctx, "Public config fetched successfully"),
-		),
-	)
+func publicConfig(w http.ResponseWriter, r *http.Request) error {
+	utils.SendJSON(w, http.StatusOK, utils.SendResponse(
+		contracts.PublicConfig{
+			PasskeysEnabled:    passkeysEnabled(),
+			GoogleOauthEnabled: utils.Env.GoogleOauthClientId != "" && utils.Env.GoogleOauthClientSecret != "",
+		},
+		i18n.ToLocalStringCtx(r.Context(), "Public config fetched successfully"),
+	))
+	return nil
 }

@@ -1,6 +1,7 @@
 package dashboard
 
 import (
+	"net/http"
 	"time"
 
 	"bizMate/contracts"
@@ -8,58 +9,57 @@ import (
 	"bizMate/repository"
 	"bizMate/utils"
 
-	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-func getWorkspaceDashboard(ctx *fiber.Ctx) error {
-	userId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+func getWorkspaceDashboard(w http.ResponseWriter, r *http.Request) error {
+	userId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
 	if userId == uuid.Nil || workspaceId == uuid.Nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "User or Workspace not present"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
 	}
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	queries := repository.New(pgConn)
 	var dashboardResponse contracts.DashboardResponse
 
-	formCounts, err := queries.CountFormsInWorkspace(ctx.Context(), workspaceId)
+	formCounts, err := queries.CountFormsInWorkspace(r.Context(), workspaceId)
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	getFormCounts(&dashboardResponse, formCounts)
 
-	usersCount, err := queries.CountUsersInWorkspace(ctx.Context(), workspaceId)
+	usersCount, err := queries.CountUsersInWorkspace(r.Context(), workspaceId)
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	dashboardResponse.Users = usersCount
 
-	openTasks, err := queries.CountOpenTasksAssignedToUser(ctx.Context(), repository.CountOpenTasksAssignedToUserParams{WorkspaceID: workspaceId, UserID: userId})
+	openTasks, err := queries.CountOpenTasksAssignedToUser(r.Context(), repository.CountOpenTasksAssignedToUserParams{WorkspaceID: workspaceId, UserID: userId})
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	weekStart, weekEnd := currentWeekRange(time.Now())
-	thisWeek, err := queries.ListTasksAssignedToUserDueBetween(ctx.Context(), repository.ListTasksAssignedToUserDueBetweenParams{
+	thisWeek, err := queries.ListTasksAssignedToUserDueBetween(r.Context(), repository.ListTasksAssignedToUserDueBetweenParams{
 		WorkspaceID: workspaceId,
 		UserID:      userId,
 		DueDate:     pgtype.Timestamptz{Time: weekStart, Valid: true},
 		DueDate_2:   pgtype.Timestamptz{Time: weekEnd, Valid: true},
 	})
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
-	overdueTasks, err := queries.CountOverdueTasksAssignedToUser(ctx.Context(), repository.CountOverdueTasksAssignedToUserParams{
+	overdueTasks, err := queries.CountOverdueTasksAssignedToUser(r.Context(), repository.CountOverdueTasksAssignedToUserParams{
 		WorkspaceID: workspaceId,
 		UserID:      userId,
 		DueDate:     pgtype.Timestamptz{Time: time.Now(), Valid: true},
 	})
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	dashboardResponse.Tasks = contracts.DashboardTaskSummary{Open: openTasks, DueThisWeek: int64(len(thisWeek)), Overdue: overdueTasks, ThisWeek: []contracts.DashboardTaskPreview{}}
 	for i, task := range thisWeek {
@@ -74,9 +74,8 @@ func getWorkspaceDashboard(ctx *fiber.Ctx) error {
 		dashboardResponse.Tasks.ThisWeek = append(dashboardResponse.Tasks.ThisWeek, preview)
 	}
 
-	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(dashboardResponse, i18n.ToLocalString(ctx, "Dashboard data fetched successfully")),
-	)
+	utils.SendJSON(w, http.StatusOK, utils.SendResponse(dashboardResponse, i18n.ToLocalStringCtx(r.Context(), "Dashboard data fetched successfully")))
+	return nil
 }
 
 func getFormCounts(dashboardResponse *contracts.DashboardResponse, formCounts []repository.CountFormsInWorkspaceRow) {

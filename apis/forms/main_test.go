@@ -1,7 +1,12 @@
 package forms
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"testing"
 
@@ -11,14 +16,73 @@ import (
 	"github.com/google/uuid"
 )
 
+var testMux *http.ServeMux
+
 func TestMain(m *testing.M) {
 	os.Exit(harness.Main(m, func(env *harness.Env) {
-		Setup("/api/:workspaceId/forms", env.App)
+		testMux = http.NewServeMux()
+		SetupHTTP("/api/{workspaceId}/forms", testMux)
 	}))
 }
 
+// testEnv is the harness fixture served through the package's net/http mux.
+type testEnv struct {
+	*harness.Env
+}
+
+func requireEnv(t *testing.T) *testEnv {
+	t.Helper()
+	return &testEnv{Env: harness.Require(t)}
+}
+
+func (e *testEnv) do(t *testing.T, token, method, path string, body any) harness.Response {
+	t.Helper()
+	var reader io.Reader
+	if body != nil {
+		payload, err := json.Marshal(body)
+		if err != nil {
+			t.Fatalf("marshal body: %v", err)
+		}
+		reader = bytes.NewReader(payload)
+	}
+	req := httptest.NewRequest(method, path, reader)
+	req.Header.Set("Authorization", "Bearer "+token)
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	rec := httptest.NewRecorder()
+	testMux.ServeHTTP(rec, req)
+	res := rec.Result()
+	defer res.Body.Close()
+	raw, err := io.ReadAll(res.Body)
+	if err != nil {
+		t.Fatalf("read response: %v", err)
+	}
+	var parsed map[string]any
+	_ = json.Unmarshal(raw, &parsed)
+	return harness.Response{Status: res.StatusCode, Headers: res.Header, Body: parsed, Raw: raw}
+}
+
+func (e *testEnv) DoAs(t *testing.T, member harness.Member, method, path string, body any) harness.Response {
+	t.Helper()
+	return e.do(t, member.Token, method, path, body)
+}
+
+func (e *testEnv) Do(t *testing.T, method, path string, body any) harness.Response {
+	t.Helper()
+	return e.do(t, e.Token, method, path, body)
+}
+
+func (e *testEnv) Get(t *testing.T, path string) harness.Response {
+	return e.Do(t, http.MethodGet, path, nil)
+}
+
+func (e *testEnv) Post(t *testing.T, path string, body any) harness.Response {
+	return e.Do(t, http.MethodPost, path, body)
+}
+
 // createFormForTest seeds a form owned by the fixture workspace.
-func createFormForTest(t *testing.T, env *harness.Env) uuid.UUID {
+func createFormForTest(t *testing.T, env *testEnv) uuid.UUID {
 	t.Helper()
 	id, err := uuid.NewV7()
 	if err != nil {
