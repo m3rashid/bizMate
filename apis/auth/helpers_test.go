@@ -1,14 +1,54 @@
 package auth
 
 import (
+	"bizMate/repository"
 	"bizMate/utils"
+	"encoding/json"
 	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/gofiber/fiber/v2"
+	"github.com/google/uuid"
 )
+
+// The API must never serialize the user model: only the public fields may
+// reach a client, no matter what the model grows later.
+func TestPartialUserExposesOnlyPublicFields(t *testing.T) {
+	encoded, err := json.Marshal(toPartialUser(repository.User{
+		ID:               uuid.Must(uuid.NewV7()),
+		Name:             "Test",
+		Email:            "test@example.com",
+		Avatar:           "a",
+		Password:         "bcrypt-hash",
+		RefreshToken:     "refresh",
+		TwoFactorSecret:  ptr("totp-secret"),
+		TwoFactorEnabled: true,
+		TokenVersion:     3,
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var decoded map[string]any
+	if err := json.Unmarshal(encoded, &decoded); err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]bool{"id": true, "name": true, "email": true, "avatar": true, "createdAt": true}
+	if len(decoded) != len(want) {
+		t.Fatalf("partial user exposes %v, want exactly %v", decoded, want)
+	}
+	for key := range want {
+		if _, ok := decoded[key]; !ok {
+			t.Fatalf("partial user is missing %q: %v", key, decoded)
+		}
+	}
+}
+
+func ptr[T any](value T) *T {
+	return &value
+}
 
 func TestRemoveCookieExpiresTheExactCookieSetTokenCookieCreated(t *testing.T) {
 	for _, production := range []bool{false, true} {

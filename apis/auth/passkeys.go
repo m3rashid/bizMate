@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"time"
 
+	"bizMate/contracts"
 	"bizMate/i18n"
 	"bizMate/repository"
 	"bizMate/utils"
@@ -564,9 +565,9 @@ func finishPasskeyPrimaryLogin(ctx *fiber.Ctx) error {
 func publicConfig(ctx *fiber.Ctx) error {
 	return ctx.Status(fiber.StatusOK).JSON(
 		utils.SendResponse(
-			fiber.Map{
-				"passkeysEnabled":    passkeysEnabled(),
-				"googleOauthEnabled": utils.Env.GoogleOauthClientId != "" && utils.Env.GoogleOauthClientSecret != "",
+			contracts.PublicConfig{
+				PasskeysEnabled:    passkeysEnabled(),
+				GoogleOauthEnabled: utils.Env.GoogleOauthClientId != "" && utils.Env.GoogleOauthClientSecret != "",
 			},
 			i18n.ToLocalString(ctx, "Public config fetched successfully"),
 		),

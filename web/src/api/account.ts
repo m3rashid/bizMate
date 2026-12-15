@@ -3,6 +3,7 @@
 import { apiClient, getApiErrorMessage } from '@/api/config';
 import { getQueryClient } from '@/api/provider';
 import { queryKeys } from '@/api/queryKeys';
+import { PublicConfig } from '@/api/generated/contracts';
 import { Activity, ApiResponse, PaginationResponse } from '@/utils/types';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -230,7 +231,7 @@ export function useRequestEmailOtpMutation() {
 export function usePublicConfigQuery() {
 	return useQuery({
 		queryKey: [queryKeys.publicConfig],
-		queryFn: () => apiClient<ApiResponse<{ passkeysEnabled: boolean; googleOauthEnabled: boolean }>>('/auth/public-config'),
+		queryFn: () => apiClient<ApiResponse<PublicConfig>>('/auth/public-config'),
 	});
 }
 
