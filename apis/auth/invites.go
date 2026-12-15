@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"bizMate/contracts"
 	"bizMate/i18n"
 	"bizMate/mailer"
 	"bizMate/repository"
@@ -368,9 +369,13 @@ func getWorkspaceInvitesForWorkspace(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
+	records := make([]contracts.WorkspaceInviteRecord, 0, len(invites))
+	for _, invite := range invites {
+		records = append(records, contracts.WorkspaceInviteRecordFromModel(invite))
+	}
 	return ctx.Status(fiber.StatusOK).JSON(
 		utils.SendResponse(
-			utils.Ternary(len(invites) > 0, invites, make([]repository.WorkspaceInvite, 0)),
+			records,
 			i18n.ToLocalString(ctx, "Workspace invites fetched successfully"),
 		),
 	)
@@ -402,9 +407,13 @@ func getWorkspaceInvites(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
+	pending := make([]contracts.WorkspaceInvite, 0, len(invites))
+	for _, invite := range invites {
+		pending = append(pending, contracts.WorkspaceInviteFromRow(invite))
+	}
 	return ctx.Status(fiber.StatusOK).JSON(
 		utils.SendResponse(
-			utils.Ternary(len(invites) > 0, invites, make([]repository.GetWorkspaceInviteByEmailRow, 0)),
+			pending,
 			i18n.ToLocalString(ctx, "Workspace invites fetched successfully"),
 		),
 	)

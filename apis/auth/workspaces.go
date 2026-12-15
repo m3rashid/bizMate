@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"bizMate/contracts"
 	"bizMate/i18n"
 	"bizMate/mailer"
 	"bizMate/repository"
@@ -60,7 +61,7 @@ func getWorkspaces(ctx *fiber.Ctx) error {
 	}
 
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(workspaces, i18n.ToLocalString(ctx, "Users workspaces fetched successfully")),
+		utils.SendResponse(contracts.WorkspacesFromModels(workspaces), i18n.ToLocalString(ctx, "Users workspaces fetched successfully")),
 	)
 }
 
@@ -189,7 +190,7 @@ func createWorkspace(ctx *fiber.Ctx) error {
 		repository.LogData{"name": workspace.Name},
 	)
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(workspace, i18n.ToLocalString(ctx, "Workspace created successfully")),
+		utils.SendResponse(contracts.WorkspaceFromModel(workspace), i18n.ToLocalString(ctx, "Workspace created successfully")),
 	)
 }
 
@@ -302,7 +303,7 @@ func updateWorkspace(ctx *fiber.Ctx) error {
 
 	go utils.LogInfo(update_workspace, userEmail, workspaceId, repository.WorkspaceObjectType, repository.LogData{"name": workspace.Name})
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(workspace, i18n.ToLocalString(ctx, "Workspace updated successfully")),
+		utils.SendResponse(contracts.WorkspaceFromModel(workspace), i18n.ToLocalString(ctx, "Workspace updated successfully")),
 	)
 }
 

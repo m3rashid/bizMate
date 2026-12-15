@@ -5,6 +5,7 @@ import (
 	"errors"
 	"time"
 
+	"bizMate/contracts"
 	"bizMate/i18n"
 	"bizMate/mailer"
 	"bizMate/repository"
@@ -30,22 +31,8 @@ const (
 	two_factor_login          = "two_factor_login"
 )
 
-type accountUser struct {
-	ID               uuid.UUID `json:"id"`
-	Name             string    `json:"name"`
-	Email            string    `json:"email"`
-	Phone            string    `json:"phone"`
-	Avatar           string    `json:"avatar"`
-	Locale           string    `json:"locale"`
-	Provider         string    `json:"provider"`
-	TwoFactorEnabled bool      `json:"twoFactorEnabled"`
-	// remaining unused recovery codes; zero when 2FA is off
-	RecoveryCodesRemaining int64 `json:"recoveryCodesRemaining"`
-	PasskeysEnabled        bool  `json:"passkeysEnabled"`
-}
-
-func toAccountUser(user repository.User) accountUser {
-	return accountUser{
+func toAccountUser(user repository.User) contracts.AccountUser {
+	return contracts.AccountUser{
 		ID:               user.ID,
 		Name:             user.Name,
 		Email:            user.Email,
@@ -321,15 +308,6 @@ func deleteAccount(ctx *fiber.Ctx) error {
 	)
 }
 
-type accountSession struct {
-	ID         uuid.UUID `json:"id"`
-	UserAgent  string    `json:"userAgent"`
-	IP         string    `json:"ip"`
-	CreatedAt  time.Time `json:"createdAt"`
-	LastSeenAt time.Time `json:"lastSeenAt"`
-	Current    bool      `json:"current"`
-}
-
 func getAccountSessions(ctx *fiber.Ctx) error {
 	userId, _ := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 	pgConn, err := utils.GetPostgresDB()
@@ -343,9 +321,9 @@ func getAccountSessions(ctx *fiber.Ctx) error {
 	}
 
 	currentSessionId := utils.GetSessionIdFromCtx(ctx)
-	result := make([]accountSession, len(sessions))
+	result := make([]contracts.AccountSession, len(sessions))
 	for i, session := range sessions {
-		result[i] = accountSession{
+		result[i] = contracts.AccountSession{
 			ID:         session.ID,
 			UserAgent:  session.UserAgent,
 			IP:         session.Ip,

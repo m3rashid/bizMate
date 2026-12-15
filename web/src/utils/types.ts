@@ -61,12 +61,7 @@ export type User = BaseModel & {
 };
 export type CookieUser = { userId: string; email: string; avatar: string };
 
-export type Workspace = BaseModel &
-	CreatedBy & {
-		name: string;
-		color: string;
-		description: string;
-	};
+export type { Workspace, WorkspaceInvite, WorkspaceInviteRecord } from '@/api/generated/contracts';
 
 export type ExportableTable = (typeof exportableTables)[number];
 
@@ -118,24 +113,6 @@ export type FormResponse = BaseModel &
 		notes?: FormResponseNote[];
 		duplicate_of?: string;
 	};
-
-export type WorkspaceInvite = {
-	workspace_id: ID;
-	invite_id: ID;
-	workspace_name: string;
-	email: string;
-	status: number;
-	created_by_id: ID;
-};
-
-export type WorkspaceInviteRecord = {
-	id: ID;
-	workspace_id: ID;
-	email: string;
-	status: number;
-	created_by_id: ID;
-	created_at: string;
-};
 
 export type TaskStatus = 'todo' | 'in_progress' | 'done' | 'canceled';
 
@@ -267,16 +244,7 @@ export type Role = BaseModel &
 		permissions: RolePermission[];
 	};
 
-export type Activity = {
-	id: ID;
-	time: string;
-	userEmail?: string;
-	logLevel: number;
-	workspaceId: ID;
-	objectType: string;
-	code: string;
-	data: Record<string, any>;
-};
+export type { Activity } from '@/api/generated/contracts';
 
 export type CalendarEventParticipant = {
 	event_id: ID;

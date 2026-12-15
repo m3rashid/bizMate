@@ -162,13 +162,6 @@ func passkeyDenied(ctx *fiber.Ctx) error {
 	return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Passkeys are not enabled"))
 }
 
-type accountPasskey struct {
-	ID         uuid.UUID  `json:"id"`
-	Name       string     `json:"name"`
-	CreatedAt  time.Time  `json:"createdAt"`
-	LastUsedAt *time.Time `json:"lastUsedAt"`
-}
-
 func listPasskeys(ctx *fiber.Ctx) error {
 	if !passkeysEnabled() {
 		return passkeyDenied(ctx)
@@ -182,9 +175,9 @@ func listPasskeys(ctx *fiber.Ctx) error {
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
-	passkeys := make([]accountPasskey, 0, len(rows))
+	passkeys := make([]contracts.AccountPasskey, 0, len(rows))
 	for _, row := range rows {
-		passkey := accountPasskey{ID: row.ID, Name: row.Name, CreatedAt: row.CreatedAt.Time}
+		passkey := contracts.AccountPasskey{ID: row.ID, Name: row.Name, CreatedAt: row.CreatedAt.Time}
 		if row.LastUsedAt.Valid {
 			lastUsed := row.LastUsedAt.Time
 			passkey.LastUsedAt = &lastUsed
@@ -298,7 +291,7 @@ func finishPasskeyRegistration(ctx *fiber.Ctx) error {
 
 	go utils.LogInfo(add_passkey, user.Email, uuid.Nil, repository.UserObjectType, repository.LogData{"name": name})
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(accountPasskey{ID: id, Name: name, CreatedAt: time.Now()}, i18n.ToLocalString(ctx, "Passkey registered")),
+		utils.SendResponse(contracts.AccountPasskey{ID: id, Name: name, CreatedAt: time.Now()}, i18n.ToLocalString(ctx, "Passkey registered")),
 	)
 }
 

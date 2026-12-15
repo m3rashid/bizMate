@@ -2,6 +2,109 @@
 /* eslint-disable */
 
 //////////
+// source: activity.go
+
+/**
+ * Activity is one workspace activity-log entry.
+ */
+export interface Activity {
+  id: string;
+  time: any /* time.Time */;
+  userEmail: string;
+  logLevel: number /* int */;
+  workspaceId: string;
+  objectType: string;
+  code: string;
+  data: { [key: string]: any};
+}
+
+//////////
+// source: auth.go
+
+/**
+ * PartialUser is the public user payload returned by the auth endpoints.
+ */
+export interface PartialUser {
+  id: any /* uuid.UUID */;
+  name: string;
+  email: string;
+  avatar: string;
+  createdAt: any /* time.Time */;
+}
+/**
+ * AccountUser is the signed-in user's account settings payload.
+ */
+export interface AccountUser {
+  id: any /* uuid.UUID */;
+  name: string;
+  email: string;
+  phone: string;
+  avatar: string;
+  locale: string;
+  provider: string;
+  twoFactorEnabled: boolean;
+  /**
+   * remaining unused recovery codes; zero when 2FA is off
+   */
+  recoveryCodesRemaining: number /* int64 */;
+  passkeysEnabled: boolean;
+}
+/**
+ * AccountSession is one device entry of the account session list.
+ */
+export interface AccountSession {
+  id: any /* uuid.UUID */;
+  userAgent: string;
+  ip: string;
+  createdAt: any /* time.Time */;
+  lastSeenAt: any /* time.Time */;
+  current: boolean;
+}
+/**
+ * AccountPasskey is one registered passkey.
+ */
+export interface AccountPasskey {
+  id: any /* uuid.UUID */;
+  name: string;
+  createdAt: any /* time.Time */;
+  lastUsedAt?: any /* time.Time */;
+}
+/**
+ * Workspace mirrors the workspace row returned by the workspace endpoints.
+ */
+export interface Workspace {
+  id: any /* uuid.UUID */;
+  name: string;
+  description?: string;
+  deleted?: boolean;
+  color: string;
+  created_at: any /* time.Time */;
+  created_by_id: any /* uuid.UUID */;
+}
+/**
+ * WorkspaceInviteRecord is one invitation as the workspace admin sees it.
+ */
+export interface WorkspaceInviteRecord {
+  id: any /* uuid.UUID */;
+  workspace_id: any /* uuid.UUID */;
+  email: string;
+  status: number /* int32 */;
+  created_by_id: any /* uuid.UUID */;
+  created_at: any /* time.Time */;
+}
+/**
+ * WorkspaceInvite is one pending invitation as the invited user sees it.
+ */
+export interface WorkspaceInvite {
+  invite_id: any /* uuid.UUID */;
+  workspace_id: any /* uuid.UUID */;
+  workspace_name: string;
+  email: string;
+  status: number /* int32 */;
+  created_by_id: any /* uuid.UUID */;
+}
+
+//////////
 // source: contracts.go
 /*
 Package contracts holds the API shapes shared with the web client. Only

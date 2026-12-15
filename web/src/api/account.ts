@@ -3,40 +3,13 @@
 import { apiClient, getApiErrorMessage } from '@/api/config';
 import { getQueryClient } from '@/api/provider';
 import { queryKeys } from '@/api/queryKeys';
-import { PublicConfig } from '@/api/generated/contracts';
+import { AccountPasskey, AccountSession, AccountUser, PublicConfig } from '@/api/generated/contracts';
 import { Activity, ApiResponse, PaginationResponse } from '@/utils/types';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 
-export type AccountUser = {
-	id: string;
-	name: string;
-	email: string;
-	phone: string;
-	avatar: string;
-	locale: string;
-	provider: 'credentials' | 'google';
-	twoFactorEnabled: boolean;
-	recoveryCodesRemaining: number;
-	passkeysEnabled: boolean;
-};
-
-export type AccountPasskey = {
-	id: string;
-	name: string;
-	createdAt: string;
-	lastUsedAt: string | null;
-};
-
-export type AccountSession = {
-	id: string;
-	userAgent: string;
-	ip: string;
-	createdAt: string;
-	lastSeenAt: string;
-	current: boolean;
-};
+export type { AccountPasskey, AccountSession, AccountUser };
 
 export function useGetAccountQuery() {
 	return useQuery({

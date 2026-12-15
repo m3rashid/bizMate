@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"bizMate/contracts"
 	"bizMate/i18n"
 	"bizMate/repository"
 	"bizMate/utils"
@@ -11,7 +12,6 @@ import (
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgconn"
-	"github.com/jackc/pgx/v5/pgtype"
 	"golang.org/x/crypto/bcrypt"
 )
 
@@ -131,22 +131,8 @@ type removeUserFromWorkspaceReqBody struct {
 	UserID uuid.UUID `json:"userId" validate:"required"`
 }
 
-type partialUser struct {
-	ID        uuid.UUID          `json:"id"`
-	Name      string             `json:"name"`
-	Email     string             `json:"email"`
-	Avatar    string             `json:"avatar"`
-	CreatedAt pgtype.Timestamptz `json:"createdAt"`
-}
-
-func toPartialUser(user repository.User) partialUser {
-	return partialUser{
-		ID:        user.ID,
-		Name:      user.Name,
-		Email:     user.Email,
-		Avatar:    user.Avatar,
-		CreatedAt: user.CreatedAt,
-	}
+func toPartialUser(user repository.User) contracts.PartialUser {
+	return contracts.PartialUserFromModel(user)
 }
 
 func setAuthCookie(ctx *fiber.Ctx, name, value string, maxAge int) {
