@@ -139,7 +139,8 @@ function AddEditForm(props: AddEditFormProps) {
 			]);
 		}
 
-		return editFormBody(_formBody, t);
+		// creating a form only needs a title and description; everything else lives in the designer's settings
+		return editFormBody(props.form ? _formBody : _formBody.slice(0, 2), t);
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [props.form?.id, t]);
 
@@ -156,7 +157,9 @@ function AddEditForm(props: AddEditFormProps) {
 			return;
 		}
 		const form: Partial<Form> = {
-			...(props.form ? { ...props.form, id: props.form.id } : { form_body: getDefaultFormBody(t) }),
+			...(props.form
+				? { ...props.form, id: props.form.id }
+				: { form_body: getDefaultFormBody(t), submit_text: t('Submit'), cancel_text: t('Cancel') }),
 			...formData,
 			max_responses: Number(formData.max_responses || 0),
 			closes_at: formData.closes_at ? new Date(formData.closes_at).toISOString() : null,
@@ -164,7 +167,7 @@ function AddEditForm(props: AddEditFormProps) {
 			allow_response_update: handleStringBoolean(formData.allow_response_update),
 			allow_anonymous_responses: handleStringBoolean(formData.allow_anonymous_responses),
 			allow_multiple_responses: handleStringBoolean(formData.allow_multiple_responses),
-			active: handleStringBoolean(formData.active),
+			active: props.form ? handleStringBoolean(formData.active) : true,
 			...(props.form && rulesState.formId === props.form.id ? { notification_rules: notificationRules } : {}),
 		};
 		if (!props.form) createForm(form);
