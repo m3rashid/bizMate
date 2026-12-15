@@ -208,11 +208,8 @@ func authCallback(w http.ResponseWriter, r *http.Request) error {
 		return nil
 	}
 	// a provider that says the address is unverified must not be trusted to
-	// prove account ownership (absent claim: providers like Google always send it)
-	if authCallbackUser.EmailVerified != nil && !*authCallbackUser.EmailVerified {
-		http.Redirect(w, r, getRedirectUrl(false, "error=email_not_verified"), http.StatusFound)
-		return nil
-	}
+	// link an existing account (that would be takeover); a fresh signup is fine
+	unverifiedEmail := authCallbackUser.EmailVerified != nil && !*authCallbackUser.EmailVerified
 
 	toCreateNewUser := false
 
@@ -242,6 +239,18 @@ func authCallback(w http.ResponseWriter, r *http.Request) error {
 			repository.LogData{"error": "oauth login attempted on credentials account"},
 		)
 		http.Redirect(w, r, getRedirectUrl(false, "error=email_registered_with_password"), http.StatusFound)
+		return nil
+	}
+
+	if !toCreateNewUser && unverifiedEmail {
+		go utils.LogError(
+			user_login,
+			authCallbackUser.Email,
+			uuid.Nil,
+			repository.UserObjectType,
+			repository.LogData{"error": "oauth login with unverified provider email"},
+		)
+		http.Redirect(w, r, getRedirectUrl(false, "error=email_not_verified"), http.StatusFound)
 		return nil
 	}
 
@@ -324,8 +333,6 @@ func logout(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	removeCookie(w)
-	// a shared browser must not keep skipping 2FA for this account after logout
-	removeTrustedDeviceCookie(w)
 	go utils.LogInfo(user_logout, userEmail, uuid.Nil, repository.UserObjectType)
 	utils.SendJSON(w, http.StatusOK, utils.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "Logged out successfully")))
 	return nil

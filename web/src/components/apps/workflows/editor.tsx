@@ -746,7 +746,7 @@ export function WorkflowEditor(props: { workspaceId: string; workflowId?: string
 								</Button>
 							</>
 						) : null}
-						<Button type='submit' size='small' disabled={creating || updating}>
+						<Button type='submit' size='small' disabled={creating || updating || Object.keys(errors).length > 0}>
 							{workflowId ? t('Update') : t('Create')}
 						</Button>
 					</ModalFooter>

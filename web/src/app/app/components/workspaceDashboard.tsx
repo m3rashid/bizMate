@@ -86,7 +86,7 @@ export function WorkspaceDashboard(props: { workspaceId: string }) {
 
 function GettingStartedLink(props: { href: string; label: string }) {
 	return (
-		<Link href={props.href} className='bg-primaryLight text-primary hover:bg-primary rounded-lg px-4 py-3 text-sm font-medium hover:text-white'>
+		<Link href={props.href} className='bg-primaryLight text-primaryDark hover:bg-primary rounded-lg px-4 py-3 text-sm font-medium hover:text-white'>
 			{props.label}
 		</Link>
 	);

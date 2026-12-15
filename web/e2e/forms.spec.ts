@@ -618,10 +618,15 @@ test.describe('validation and abuse control', () => {
 			});
 			expect(bot.status()).toBe(400);
 
-			// a real submission through the UI, including the date widget's value
+			// a real submission through the UI, including the date widget's value:
+			// the picker starts empty, so the day is chosen explicitly
 			await page.goto(`/app/${fixtures.workspace.id}/forms/${formId}`);
 			await page.getByLabel('Email').fill(`limits-${suffix}@example.com`);
 			await page.getByLabel('Code').fill('ABC');
+			await page.getByRole('button', { name: 'Pick a date' }).click();
+			await page.getByRole('listbox').getByRole('button', { name: '15', exact: true }).first().click();
+			// selecting a day does not close the calendar popover
+			await page.keyboard.press('Escape');
 			await page.getByRole('button', { name: 'Send response' }).click();
 			await expect(page.getByText('Your response was recorded')).toBeVisible();
 
