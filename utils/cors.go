@@ -5,7 +5,6 @@ import (
 	"strings"
 )
 
-// CORS mirrors Fiber's cors middleware for the app's static-origin setup.
 // shortcut: explicit origins only (no "*" wildcard), add when a deployment needs one.
 func CORS(allowedOrigins []string, allowCredentials bool) func(http.Handler) http.Handler {
 	origins := make([]string, 0, len(allowedOrigins))

@@ -53,7 +53,6 @@ func TestCanGrantPermissions(t *testing.T) {
 		t.Fatal("permission-create holder must not be able to grant workspace admin")
 	}
 
-	// delegation within held powers is allowed
 	if !CanGrantPermissions(permissionCreatorOnly, repository.RolePermissions{{
 		ObjectType: repository.PermissionObjectType,
 		ObjectID:   uuid.Nil,
@@ -62,7 +61,6 @@ func TestCanGrantPermissions(t *testing.T) {
 		t.Fatal("granting exactly what the caller holds must be allowed")
 	}
 
-	// combined levels require holding every bit
 	formCreatorOnly := repository.RolePermissions{{
 		ObjectType: repository.FormObjectType,
 		ObjectID:   uuid.Nil,
@@ -76,7 +74,6 @@ func TestCanGrantPermissions(t *testing.T) {
 		t.Fatal("holding only create must not allow granting create|update")
 	}
 
-	// workspace admins cover everything
 	workspaceAdmin := append(formCreatorOnly, repository.SingleRolePermission{
 		ObjectType: repository.WorkspaceObjectType,
 		ObjectID:   uuid.Nil,
@@ -90,7 +87,6 @@ func TestCanGrantPermissions(t *testing.T) {
 		t.Fatal("workspace admin must be able to grant any level")
 	}
 
-	// object-scoped requests are refused outright
 	if CanGrantPermissions(workspaceAdmin, repository.RolePermissions{{ObjectID: uuid.New()}}) {
 		t.Fatal("object-scoped grants are not supported and must be refused")
 	}

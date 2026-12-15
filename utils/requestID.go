@@ -19,6 +19,6 @@ func RequestID(next http.Handler) http.Handler {
 		}
 		requestID := id.String()
 		w.Header().Set(RequestIDHeader, requestID)
-		next.ServeHTTP(w, r.WithContext(WithRequestID(r.Context(), requestID)))
+		next.ServeHTTP(w, r)
 	})
 }

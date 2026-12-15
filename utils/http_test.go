@@ -68,13 +68,3 @@ func TestHandlerRendersErrorEnvelope(t *testing.T) {
 		})
 	}
 }
-
-func TestRequestIDContextRoundTrip(t *testing.T) {
-	ctx := WithRequestID(t.Context(), "req-1")
-	if got := RequestIDFromContext(ctx); got != "req-1" {
-		t.Fatalf("request id = %q, want %q", got, "req-1")
-	}
-	if got := RequestIDFromContext(t.Context()); got != "" {
-		t.Fatalf("missing request id = %q, want empty", got)
-	}
-}

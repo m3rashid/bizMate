@@ -95,59 +95,6 @@ func TestDefaultMemberRolePermissionsCoverEveryObjectType(t *testing.T) {
 	}
 }
 
-func TestEnsureMemberRoleReusesExistingRole(t *testing.T) {
-	workspaceId, creatorId := uuid.New(), uuid.New()
-	existing := repository.Role{ID: uuid.New(), Name: "member", WorkspaceID: workspaceId}
-	queries := &fakeRoleQueries{roles: []repository.Role{existing}}
-
-	role, err := ensureMemberRole(context.Background(), queries, workspaceId, creatorId)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if role.ID != existing.ID {
-		t.Fatalf("got role %s, want the existing %s", role.ID, existing.ID)
-	}
-	if len(queries.created) != 0 {
-		t.Fatalf("reused role but created %d", len(queries.created))
-	}
-}
-
-func TestEnsureMemberRoleCreatesDefaultMemberRole(t *testing.T) {
-	workspaceId, creatorId := uuid.New(), uuid.New()
-	queries := &fakeRoleQueries{
-		// the inviter is a workspace admin, as the workspace creator is
-		barePermissions: []repository.BarePermission{{
-			ObjectType: repository.WorkspaceObjectType,
-			Level:      repository.PermissionLevelAdmin,
-		}},
-	}
-
-	role, err := ensureMemberRole(context.Background(), queries, workspaceId, creatorId)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(queries.created) != 1 {
-		t.Fatalf("created %d roles, want 1", len(queries.created))
-	}
-
-	created := queries.created[0]
-	if created.ID != role.ID || created.ID == uuid.Nil {
-		t.Errorf("returned role id %s does not match created id %s", role.ID, created.ID)
-	}
-	if created.Name != defaultMemberRoleName {
-		t.Errorf("role name = %q, want %q", created.Name, defaultMemberRoleName)
-	}
-	if created.Description == nil || *created.Description != defaultMemberRoleDescription {
-		t.Errorf("role description = %v, want %q", created.Description, defaultMemberRoleDescription)
-	}
-	if created.WorkspaceID != workspaceId || created.CreatedByID != creatorId {
-		t.Errorf("role workspace/creator = %s/%s, want %s/%s", created.WorkspaceID, created.CreatedByID, workspaceId, creatorId)
-	}
-	if len(created.Permissions) != len(DefaultMemberRolePermissions()) {
-		t.Errorf("role has %d permissions, want %d", len(created.Permissions), len(DefaultMemberRolePermissions()))
-	}
-}
-
 func TestAssignDefaultMemberRoleFailsWhenAssignmentAddsNoRow(t *testing.T) {
 	invite := repository.WorkspaceInvite{
 		ID:          uuid.New(),
@@ -213,46 +160,6 @@ func elevatedMemberRole() repository.Role {
 			ObjectType: repository.WorkspaceObjectType,
 			Level:      repository.PermissionLevelAdmin,
 		}},
-	}
-}
-
-func TestEnsureMemberRoleRefusesARoleTheInviterCannotGrant(t *testing.T) {
-	workspaceId, creatorId := uuid.New(), uuid.New()
-	queries := &fakeRoleQueries{roles: []repository.Role{elevatedMemberRole()}}
-
-	if _, err := ensureMemberRole(context.Background(), queries, workspaceId, creatorId); !errors.Is(err, errInviteRoleNotGrantable) {
-		t.Fatalf("err = %v, want %v", err, errInviteRoleNotGrantable)
-	}
-}
-
-func TestEnsureMemberRoleAllowsARoleTheInviterHolds(t *testing.T) {
-	workspaceId, creatorId := uuid.New(), uuid.New()
-	elevated := elevatedMemberRole()
-	queries := &fakeRoleQueries{
-		roles: []repository.Role{elevated},
-		barePermissions: []repository.BarePermission{{
-			ObjectType: repository.WorkspaceObjectType,
-			Level:      repository.PermissionLevelAdmin,
-		}},
-	}
-
-	role, err := ensureMemberRole(context.Background(), queries, workspaceId, creatorId)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if role.ID != elevated.ID {
-		t.Fatalf("got role %s, want %s", role.ID, elevated.ID)
-	}
-}
-
-func TestEnsureMemberRoleDoesNotCreateWhenInviterCannotGrantIt(t *testing.T) {
-	queries := &fakeRoleQueries{}
-
-	if _, err := ensureMemberRole(context.Background(), queries, uuid.New(), uuid.New()); !errors.Is(err, errInviteRoleNotGrantable) {
-		t.Fatalf("err = %v, want %v", err, errInviteRoleNotGrantable)
-	}
-	if len(queries.created) != 0 {
-		t.Fatalf("created %d roles for a refused invite, want 0", len(queries.created))
 	}
 }
 

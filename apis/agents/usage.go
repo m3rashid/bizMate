@@ -187,7 +187,6 @@ func getUsage(w http.ResponseWriter, r *http.Request) error {
 		usageAgents := contracts.AgentUsageAgentsFromRows(agents)
 		response.Agents = &usageAgents
 
-		// top consumers: the five agents that used the most credits
 		top := usageAgents
 		if len(top) > 5 {
 			top = top[:5]

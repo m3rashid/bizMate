@@ -33,10 +33,6 @@ func UserIDFromContext(ctx context.Context) uuid.UUID {
 	return AuthFromContext(ctx).UserID
 }
 
-func WorkspaceIDFromContext(ctx context.Context) uuid.UUID {
-	return AuthFromContext(ctx).WorkspaceID
-}
-
 func UserAndWorkspaceIDsFromContext(ctx context.Context) (uuid.UUID, uuid.UUID) {
 	state := AuthFromContext(ctx)
 	return state.UserID, state.WorkspaceID
@@ -97,7 +93,6 @@ func tokenFromRequest(r *http.Request) string {
 	return r.Header.Get("Authorization")
 }
 
-// ExpireTokenCookie is the net/http twin of ExpireTokenCookie.
 func ExpireTokenCookieHTTP(w http.ResponseWriter) {
 	http.SetCookie(w, &http.Cookie{
 		Name:     "token",
@@ -112,7 +107,6 @@ func ExpireTokenCookieHTTP(w http.ResponseWriter) {
 	})
 }
 
-// CheckAuthWithWorkspace is the net/http twin of CheckAuthMiddlewareWithWorkspace.
 func CheckAuthWithWorkspace(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		workspaceID, err := uuid.Parse(r.PathValue("workspaceId"))
@@ -136,8 +130,6 @@ func CheckAuthWithWorkspace(next http.Handler) http.Handler {
 	})
 }
 
-// CheckAuthButAllowUnauthorized is the net/http twin of
-// CheckAuthMiddlewareButAllowUnauthorized.
 func CheckAuthButAllowUnauthorized(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		state, ok := resolveSession(r.Context(), tokenFromRequest(r), uuid.Nil)
@@ -152,8 +144,6 @@ func CheckAuthButAllowUnauthorized(next http.Handler) http.Handler {
 	})
 }
 
-// CheckAuthWithoutWorkspace is the net/http twin of
-// CheckAuthMiddlewareWithoutWorkspace.
 func CheckAuthWithoutWorkspace(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		state, ok := resolveSession(r.Context(), tokenFromRequest(r), uuid.Nil)

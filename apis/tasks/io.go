@@ -115,8 +115,8 @@ type importTasksResult struct {
 	Skipped  int `json:"skipped"`
 }
 
-// importTasks reads the CSV export format back in. Unknown project, assignee
-// or label values are dropped instead of failing the whole file.
+// importTasks reads the CSV export format back in. Unknown project or assignee
+// values are dropped instead of failing the whole file.
 func importTasks(w http.ResponseWriter, r *http.Request) error {
 	userId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
 	if userId == uuid.Nil || workspaceId == uuid.Nil {

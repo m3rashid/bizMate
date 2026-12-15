@@ -9,8 +9,8 @@ import (
 	"bizMate/repository"
 )
 
-// Trigger types. Every core object emits one of these; schedule and manual
-// are started by the worker and the run endpoint instead of a request.
+// Every core object emits one of these; schedule and manual are started by the
+// worker and the run endpoint instead of a request.
 const (
 	TriggerFormResponse   = "form_response"
 	TriggerTask           = "task"
@@ -31,7 +31,6 @@ var TriggerTypes = []string{
 	TriggerManual,
 }
 
-// Action types.
 const (
 	ActionNotify           = "notify"
 	ActionCreateTask       = "create_task"
@@ -56,7 +55,6 @@ var ActionTypes = []string{
 	ActionStop,
 }
 
-// Run statuses.
 const (
 	RunStatusQueued   = "queued"
 	RunStatusRunning  = "running"
@@ -245,17 +243,6 @@ func configInt(config map[string]interface{}, key string, fallback int) int {
 		return int(v)
 	case int64:
 		return int(v)
-	}
-	return fallback
-}
-
-func configBool(config map[string]interface{}, key string, fallback bool) bool {
-	value, ok := config[key]
-	if !ok || value == nil {
-		return fallback
-	}
-	if b, ok := value.(bool); ok {
-		return b
 	}
 	return fallback
 }

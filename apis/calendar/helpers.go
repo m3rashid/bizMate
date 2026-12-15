@@ -382,7 +382,6 @@ func createCalendarEventRow(ctx context.Context, queries *repository.Queries, ev
 	return saveCalendarInvites(ctx, queries, event.ID, event.CreatedByID, attendeeIds)
 }
 
-// calendarEventParamsFromBody maps the shared request fields onto an insert.
 // createBodyFromUpdate flattens an update body into the create shape the
 // shared insert mapping takes; tygo cannot flatten embedded structs.
 func createBodyFromUpdate(body contracts.UpdateCalendarEventReqBody) contracts.CreateCalendarEventReqBody {

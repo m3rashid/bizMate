@@ -86,16 +86,6 @@ type CalendarEventException struct {
 	CreatedByID    uuid.UUID `json:"created_by_id"`
 }
 
-func CalendarEventExceptionFromModel(exception repository.CalendarEventException) CalendarEventException {
-	return CalendarEventException{
-		ID:             exception.ID,
-		EventID:        exception.EventID,
-		OccurrenceTime: exception.OccurrenceTime.Time,
-		Action:         exception.Action,
-		CreatedByID:    exception.CreatedByID,
-	}
-}
-
 // CalendarEventInvite is one attendee's invitation to an event.
 type CalendarEventInvite struct {
 	ID          uuid.UUID `json:"id"`
@@ -104,17 +94,6 @@ type CalendarEventInvite struct {
 	Status      int32     `json:"status"`
 	CreatedByID uuid.UUID `json:"created_by_id"`
 	CreatedAt   time.Time `json:"created_at"`
-}
-
-func CalendarEventInviteFromModel(invite repository.CalendarEventInvite) CalendarEventInvite {
-	return CalendarEventInvite{
-		ID:          invite.ID,
-		EventID:     invite.EventID,
-		UserID:      invite.UserID,
-		Status:      invite.Status,
-		CreatedByID: invite.CreatedByID,
-		CreatedAt:   invite.CreatedAt.Time,
-	}
 }
 
 // CalendarFeedToken is the signed token of the user's calendar feed URL.

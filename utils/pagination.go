@@ -22,7 +22,6 @@ func ParsePagination(r *http.Request, maxLimit int32) (page int32, limit int32) 
 	return page, limit
 }
 
-// ParseQueryHTTP is the net/http twin of ParseQuery.
 func (pgRes *PaginationResponse[T]) ParseQueryHTTP(r *http.Request, maxLimit int32) error {
 	pgRes.Page, pgRes.Limit = ParsePagination(r, maxLimit)
 	return nil

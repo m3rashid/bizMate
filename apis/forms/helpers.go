@@ -138,7 +138,6 @@ func parseResponseFilterTime(raw string, isUpperBound bool) (*time.Time, error) 
 	return &parsed, nil
 }
 
-// A new form must start with at least one element
 type FormAnalysisResponse struct {
 	Title       string              `json:"title"`
 	Description string              `json:"description"`

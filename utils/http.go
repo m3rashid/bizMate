@@ -1,7 +1,6 @@
 package utils
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -20,7 +19,7 @@ func (h Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// Error carries a status and a client-facing message; it replaces *fiber.Error.
+// Error carries a status and a client-facing message.
 type Error struct {
 	Status  int
 	Message string
@@ -90,16 +89,3 @@ func SendString(w http.ResponseWriter, status int, value string) {
 }
 
 type contextKey string
-
-const requestIDContextKey contextKey = "requestid"
-
-// WithRequestID stores the request id so downstream handlers and logs can
-// correlate without reading framework-specific locals.
-func WithRequestID(ctx context.Context, requestID string) context.Context {
-	return context.WithValue(ctx, requestIDContextKey, requestID)
-}
-
-func RequestIDFromContext(ctx context.Context) string {
-	requestID, _ := ctx.Value(requestIDContextKey).(string)
-	return requestID
-}

@@ -57,8 +57,6 @@ func updateUserLocale(r *http.Request, queries *repository.Queries, user *reposi
 	go addUserToCache(*user)
 }
 
-// parsePaginationQuery mirrors PaginationResponse.ParseQuery for net/http:
-// query params are optional, defaults are 1 and 10, and limit is capped.
 // normalizeEmail folds emails to their case-insensitive form (RFC 5321).
 // Mixed-case squatting (registering BOB@x against bob@x) used to defeat the
 // unique constraint and hijack workspace invites.

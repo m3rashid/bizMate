@@ -402,12 +402,6 @@ func DeleteFormResponsesByFormId(ctx context.Context, queries *Queries, params G
 	})
 }
 
-// DeleteFormResponsesByWorkspace purges every response of a workspace; forms
-// are soft-deleted, so the database cascade never fires for normal deletes.
-func DeleteFormResponsesByWorkspace(ctx context.Context, queries *Queries, workspaceID uuid.UUID) error {
-	return queries.PurgeFormResponsesByWorkspace(ctx, workspaceID)
-}
-
 func FindFormResponseByAnswersHash(ctx context.Context, queries *Queries, params GetAllFormResponsesParams, hash string) (FormResponseView, error) {
 	row, err := queries.FindFormResponseRowByAnswersHash(ctx, FindFormResponseRowByAnswersHashParams{
 		FormID: params.FormID, WorkspaceID: params.WorkspaceID, AnswersHash: &hash,

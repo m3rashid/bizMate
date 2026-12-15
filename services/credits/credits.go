@@ -28,9 +28,6 @@ func periodDate() pgtype.Date {
 	return pgtype.Date{Time: CurrentPeriod(), Valid: true}
 }
 
-// ensureAccounts creates the pool and allowance accounts for the period if
-// they do not exist and returns them. The allowance defaults to the pool limit
-// until an admin sets a per-user allowance.
 // Target says which sub-account a reservation draws from: a user's allowance
 // or the workspace background bucket (scheduled runs).
 type Target string
@@ -40,6 +37,9 @@ const (
 	TargetBackground Target = "background"
 )
 
+// ensureAccounts creates the pool and the target account for the period if
+// they do not exist and returns them. The allowance defaults to the pool limit
+// until an admin sets a per-user allowance.
 func ensureAccounts(ctx context.Context, q *repository.Queries, workspaceID, userID uuid.UUID, period pgtype.Date, target Target) (repository.CreditAccount, repository.CreditAccount, error) {
 	policy, err := q.GetWorkspaceAgentPolicy(ctx, workspaceID)
 	if err != nil {
@@ -130,13 +130,6 @@ func ensureAccounts(ctx context.Context, q *repository.Queries, workspaceID, use
 		return repository.CreditAccount{}, repository.CreditAccount{}, err
 	}
 	return pool, allowance, nil
-}
-
-// Reserve locks the pool and the user's allowance and reserves amount on both.
-// It returns the step id used to settle or refund the reservation. A zero
-// amount is a no-op.
-func Reserve(ctx context.Context, workspaceID, userID, runID, actionID uuid.UUID, amount float64) (uuid.UUID, error) {
-	return ReserveFor(ctx, workspaceID, userID, runID, actionID, amount, TargetUser)
 }
 
 // ReserveFor reserves against the pool plus either the user's allowance or the

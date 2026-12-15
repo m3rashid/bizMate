@@ -15,12 +15,6 @@ func newMail(lang, recipientEmail, emailSubject, emailBody string) Mail {
 	}
 }
 
-func EmailVerificationWithOtpToUser(lang, recipientEmail, recipientName, otp string) Mail {
-	emailSubject := tr(lang, "Your OTP for email verification on Bizmate", nil)
-	emailBody := emailVerificationWithOtpToUserPartial(lang, recipientName, otp)
-	return newMail(lang, recipientEmail, emailSubject, emailBody)
-}
-
 func EmailLoginCodeToUser(lang, recipientEmail, recipientName, code string) Mail {
 	emailSubject := tr(lang, "Your Bizmate login code", nil)
 	emailBody := loginCodeToUserPartial(lang, recipientName, code)

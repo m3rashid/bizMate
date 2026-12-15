@@ -39,17 +39,3 @@ func getMongoDbConnection() (*mongo.Database, error) {
 
 	return client.Database(Env.MongoDatabaseName), nil
 }
-
-func PingMongoDb() error {
-	db, err := GetMongoDB()
-	if err != nil {
-		return err
-	}
-
-	err = db.Client().Ping(context.Background(), nil)
-	if err != nil {
-		return err
-	}
-
-	return nil
-}

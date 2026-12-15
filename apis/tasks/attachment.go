@@ -226,7 +226,6 @@ func deleteTaskAttachmentHandler(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-// deleteTaskAttachmentFiles removes stored bytes when a task is deleted.
 func deleteTaskAttachmentFiles(ctx context.Context, queries *repository.Queries, workspaceId uuid.UUID, attachments []repository.TaskAttachment) {
 	for _, attachment := range attachments {
 		if asset, err := queries.GetAsset(ctx, repository.GetAssetParams{

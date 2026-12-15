@@ -202,7 +202,6 @@ func validateClient(r *http.Request, queries *repository.Queries, clientID uuid.
 	return client, nil
 }
 
-// intersectScopes keeps the requested scopes the client is allowed to use.
 func intersectScopes(requested, allowed []string) []string {
 	allowedSet := map[string]bool{}
 	for _, scope := range allowed {

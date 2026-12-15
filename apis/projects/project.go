@@ -65,8 +65,6 @@ func buildProjectProgress(stats []repository.ListProjectTaskStatsRow) map[uuid.U
 	return progress
 }
 
-// parsePaginationQuery mirrors utils.PaginationResponse.ParseQuery for requests
-// that no longer carry a Fiber context.
 func projectStatsFor(ctx context.Context, queries *repository.Queries, workspaceId uuid.UUID, projectIds []uuid.UUID) (map[uuid.UUID]contracts.ProjectProgress, error) {
 	if len(projectIds) == 0 {
 		return map[uuid.UUID]contracts.ProjectProgress{}, nil

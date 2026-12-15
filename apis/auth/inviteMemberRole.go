@@ -25,10 +25,6 @@ func DefaultMemberRolePermissions() repository.RolePermissions {
 	return roles.DefaultMemberRolePermissions()
 }
 
-func ensureMemberRole(ctx context.Context, queries roleQueries, workspaceId, createdById uuid.UUID) (repository.Role, error) {
-	return roles.EnsureMemberRole(ctx, queries, workspaceId, createdById)
-}
-
 func assignDefaultMemberRole(ctx context.Context, queries roleQueries, invite repository.WorkspaceInvite, userId uuid.UUID) error {
 	return roles.AssignDefaultMemberRole(ctx, queries, invite, userId)
 }

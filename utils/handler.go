@@ -12,7 +12,6 @@ import (
 	"github.com/go-playground/validator/v10"
 )
 
-// ParseBodyAndValidateHTTP is the net/http twin of ParseBodyAndValidate.
 // shortcut: JSON bodies only, add form/multipart binding when a client needs it.
 func ParseBodyAndValidateHTTP[T interface{}](r *http.Request, str *T) error {
 	if err := json.NewDecoder(r.Body).Decode(str); err != nil {
@@ -32,8 +31,6 @@ func ParseBodyAndValidateHTTP[T interface{}](r *http.Request, str *T) error {
 	return nil
 }
 
-// formatValidatorErrors is the framework-neutral body shared by both
-// formatValidatorError twins.
 func formatValidatorErrors(localize func(string) string, valErrors validator.ValidationErrors) string {
 	allErrors := []string{}
 	for _, validationErr := range valErrors {
@@ -75,7 +72,6 @@ func formatValidatorErrors(localize func(string) string, valErrors validator.Val
 	return strings.Join(allErrors, "\n")
 }
 
-// GetDeviceIPHTTP is the net/http twin of GetDeviceIP.
 func GetDeviceIPHTTP(r *http.Request) string {
 	return ClientIP(r)
 }

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"bizMate/repository"
+	"bizMate/services/invites"
 	"bizMate/utils"
 
 	"github.com/golang-jwt/jwt/v5"
@@ -106,7 +107,7 @@ func TestPasswordResetTokenRejectsExpiredTamperedAndForeignTokens(t *testing.T) 
 	}
 
 	wrongPurpose, err := jwt.NewWithClaims(jwt.SigningMethodHS256, passwordResetTokenClaims{
-		Purpose:     workspaceInviteTokenPurpose,
+		Purpose:     invites.TokenPurpose,
 		Fingerprint: passwordResetFingerprint(user.Email, user.Password),
 		RegisteredClaims: jwt.RegisteredClaims{
 			Issuer:    passwordResetTokenIssuer,
