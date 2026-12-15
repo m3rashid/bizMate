@@ -76,14 +76,6 @@ func FormFromModel(form repository.Form) Form {
 	}
 }
 
-func FormsFromModels(forms []repository.Form) []Form {
-	out := make([]Form, 0, len(forms))
-	for _, form := range forms {
-		out = append(out, FormFromModel(form))
-	}
-	return out
-}
-
 // FormSummary is one row of the forms list: the query leaves out the body and
 // routing rules, which only the single-form endpoint returns.
 type FormSummary struct {

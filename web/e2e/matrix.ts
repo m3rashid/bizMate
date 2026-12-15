@@ -211,22 +211,21 @@ export function buildMatrix(fixtures: FixturesData): MatrixRow[] {
 	}
 
 	// The invitee exists but is not a workspace member yet. The Next
-	// middleware only validates that the workspace ID exists, so the shell
-	// loads while every workspace-scoped API refuses the session.
+	// middleware rewrites workspace paths the session is not a member of to
+	// the not-found page, and every workspace-scoped API refuses the session.
 	rows.push({
 		name: 'cannot see workspace data',
 		role: 'invitee',
 		ui: {
 			path: `/app/${workspaceId}`,
-			expect: 'rendered',
-			control: { kind: 'heading', name: 'Members', visible: false },
+			expect: 'workspace-not-found',
 		},
 		api: { method: 'GET', path: `/api/${workspaceId}/dashboard/workspace-home`, expectStatus: 401 },
 	});
 	rows.push({
 		name: 'cannot open workspace settings',
 		role: 'invitee',
-		ui: { path: `/app/${workspaceId}/hr?tab=users`, expect: 'unauthorized' },
+		ui: { path: `/app/${workspaceId}/hr?tab=users`, expect: 'workspace-not-found' },
 		api: { method: 'GET', path: `/api/${workspaceId}/permissions/all`, expectStatus: 401 },
 	});
 

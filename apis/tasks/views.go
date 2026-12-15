@@ -1,68 +1,69 @@
 package tasks
 
 import (
-	taskservice "bizMate/services/tasks"
 	"encoding/json"
+	"net/http"
 	"strings"
 
 	"bizMate/contracts"
 	"bizMate/i18n"
 	"bizMate/repository"
+	taskservice "bizMate/services/tasks"
 	"bizMate/utils"
 
-	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const maxSavedViewFiltersLength = 4000
 
-func listSavedViews(ctx *fiber.Ctx) error {
-	userId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+func listSavedViews(w http.ResponseWriter, r *http.Request) error {
+	userId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
 	if userId == uuid.Nil || workspaceId == uuid.Nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "User or Workspace not present"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
 	}
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
-	views, err := repository.New(pgConn).ListTaskSavedViews(ctx.Context(), repository.ListTaskSavedViewsParams{UserID: userId, WorkspaceID: workspaceId})
+	views, err := repository.New(pgConn).ListTaskSavedViews(r.Context(), repository.ListTaskSavedViewsParams{UserID: userId, WorkspaceID: workspaceId})
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
-	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(views, i18n.ToLocalString(ctx, "Saved views fetched successfully")))
+	utils.SendJSON(w, http.StatusOK, utils.SendResponse(views, i18n.ToLocalStringCtx(r.Context(), "Saved views fetched successfully")))
+	return nil
 }
 
-func createSavedView(ctx *fiber.Ctx) error {
-	userId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+func createSavedView(w http.ResponseWriter, r *http.Request) error {
+	userId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
 	if userId == uuid.Nil || workspaceId == uuid.Nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "User or Workspace not present"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
 	}
 
 	reqBody := contracts.CreateSavedViewReqBody{}
-	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+	if err := utils.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
+		return utils.NewError(http.StatusBadRequest, err.Error())
 	}
 	name := strings.TrimSpace(reqBody.Name)
 	if name == "" || len([]rune(name)) > 100 {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid view name"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid view name"))
 	}
 	filters, ok := normalizeSavedViewFilters(reqBody.Filters)
 	if !ok {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid view filters"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid view filters"))
 	}
 
 	id, err := utils.GenerateUuidV7()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
-	view, err := repository.New(pgConn).CreateTaskSavedView(ctx.Context(), repository.CreateTaskSavedViewParams{
+	view, err := repository.New(pgConn).CreateTaskSavedView(r.Context(), repository.CreateTaskSavedViewParams{
 		ID:          id,
 		WorkspaceID: workspaceId,
 		UserID:      userId,
@@ -70,53 +71,55 @@ func createSavedView(ctx *fiber.Ctx) error {
 		Filters:     filters,
 	})
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
-	return ctx.Status(fiber.StatusCreated).JSON(utils.SendResponse(view, i18n.ToLocalString(ctx, "Saved view created successfully")))
+	utils.SendJSON(w, http.StatusCreated, utils.SendResponse(view, i18n.ToLocalStringCtx(r.Context(), "Saved view created successfully")))
+	return nil
 }
 
-func deleteSavedView(ctx *fiber.Ctx) error {
-	userId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+func deleteSavedView(w http.ResponseWriter, r *http.Request) error {
+	userId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
 	if userId == uuid.Nil || workspaceId == uuid.Nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "User or Workspace not present"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
 	}
 
 	reqBody := contracts.DeleteSavedViewReqBody{}
-	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+	if err := utils.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
+		return utils.NewError(http.StatusBadRequest, err.Error())
 	}
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
-	if err := repository.New(pgConn).DeleteTaskSavedView(ctx.Context(), repository.DeleteTaskSavedViewParams{
+	if err := repository.New(pgConn).DeleteTaskSavedView(r.Context(), repository.DeleteTaskSavedViewParams{
 		ID:          reqBody.ID,
 		UserID:      userId,
 		WorkspaceID: workspaceId,
 	}); err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
-	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Saved view deleted successfully")))
+	utils.SendJSON(w, http.StatusOK, utils.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "Saved view deleted successfully")))
+	return nil
 }
 
-func bulkUpdateTasks(ctx *fiber.Ctx) error {
-	userId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+func bulkUpdateTasks(w http.ResponseWriter, r *http.Request) error {
+	userId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
 	if userId == uuid.Nil || workspaceId == uuid.Nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "User or Workspace not present"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
 	}
 
 	reqBody := contracts.BulkTaskReqBody{}
-	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+	if err := utils.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
+		return utils.NewError(http.StatusBadRequest, err.Error())
 	}
 	if len(reqBody.IDs) == 0 || len(reqBody.IDs) > 100 {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Select between 1 and 100 tasks"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Select between 1 and 100 tasks"))
 	}
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 
@@ -125,9 +128,9 @@ func bulkUpdateTasks(ctx *fiber.Ctx) error {
 	case "status":
 		status, ok := taskservice.NormalizeTaskStatus(reqBody.Status)
 		if !ok {
-			return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid task status"))
+			return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid task status"))
 		}
-		affected, err = queries.BulkUpdateTaskStatus(ctx.Context(), repository.BulkUpdateTaskStatusParams{
+		affected, err = queries.BulkUpdateTaskStatus(r.Context(), repository.BulkUpdateTaskStatusParams{
 			Column1:     reqBody.IDs,
 			WorkspaceID: workspaceId,
 			Status:      status,
@@ -136,58 +139,60 @@ func bulkUpdateTasks(ctx *fiber.Ctx) error {
 	case "priority":
 		priority, ok := taskservice.NormalizeTaskPriority(reqBody.Priority)
 		if !ok {
-			return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid task priority"))
+			return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid task priority"))
 		}
-		affected, err = queries.BulkUpdateTaskPriority(ctx.Context(), repository.BulkUpdateTaskPriorityParams{
+		affected, err = queries.BulkUpdateTaskPriority(r.Context(), repository.BulkUpdateTaskPriorityParams{
 			Column1:     reqBody.IDs,
 			WorkspaceID: workspaceId,
 			Priority:    priority,
 			UpdatedByID: pgtype.UUID{Bytes: userId, Valid: true},
 		})
 	case "project":
-		affected, err = queries.BulkUpdateTaskProject(ctx.Context(), repository.BulkUpdateTaskProjectParams{
+		affected, err = queries.BulkUpdateTaskProject(r.Context(), repository.BulkUpdateTaskProjectParams{
 			Column1:     reqBody.IDs,
 			WorkspaceID: workspaceId,
 			ProjectID:   taskservice.ToPgUUID(reqBody.ProjectID),
 			UpdatedByID: pgtype.UUID{Bytes: userId, Valid: true},
 		})
 	default:
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Unknown bulk action"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown bulk action"))
 	}
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
-	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(affected, i18n.ToLocalString(ctx, "Tasks updated successfully")))
+	utils.SendJSON(w, http.StatusOK, utils.SendResponse(affected, i18n.ToLocalStringCtx(r.Context(), "Tasks updated successfully")))
+	return nil
 }
 
-func bulkDeleteTasks(ctx *fiber.Ctx) error {
-	_, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+func bulkDeleteTasks(w http.ResponseWriter, r *http.Request) error {
+	_, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
 	if workspaceId == uuid.Nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "User or Workspace not present"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
 	}
 
 	reqBody := contracts.BulkDeleteTasksReqBody{}
-	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+	if err := utils.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
+		return utils.NewError(http.StatusBadRequest, err.Error())
 	}
 	if len(reqBody.IDs) == 0 || len(reqBody.IDs) > 100 {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Select between 1 and 100 tasks"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Select between 1 and 100 tasks"))
 	}
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
-	affected, err := repository.New(pgConn).BulkDeleteTasks(ctx.Context(), repository.BulkDeleteTasksParams{
+	affected, err := repository.New(pgConn).BulkDeleteTasks(r.Context(), repository.BulkDeleteTasksParams{
 		Column1:     reqBody.IDs,
 		WorkspaceID: workspaceId,
 	})
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
-	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(affected, i18n.ToLocalString(ctx, "Tasks deleted successfully")))
+	utils.SendJSON(w, http.StatusOK, utils.SendResponse(affected, i18n.ToLocalStringCtx(r.Context(), "Tasks deleted successfully")))
+	return nil
 }
 
 // normalizeSavedViewFilters keeps a stored view a valid JSON object string.

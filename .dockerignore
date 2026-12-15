@@ -4,7 +4,6 @@
 data
 tmp
 bin
-screenshots
 web
 node_modules
 .env

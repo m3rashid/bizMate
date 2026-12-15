@@ -1,16 +1,16 @@
 package notifications
 
 import (
-	"bizMate/utils"
+	"net/http"
 
-	"github.com/gofiber/fiber/v2"
+	"bizMate/utils"
 )
 
-func Setup(initialRoute string, app *fiber.App) {
-	app.Get(initialRoute+"/all", utils.CheckAuthMiddlewareWithWorkspace, listNotifications)
-	app.Get(initialRoute+"/unread-count", utils.CheckAuthMiddlewareWithWorkspace, getUnreadNotificationCount)
-	app.Get(initialRoute+"/preferences", utils.CheckAuthMiddlewareWithWorkspace, getNotificationPreferences)
-	app.Post(initialRoute+"/preferences", utils.CheckAuthMiddlewareWithWorkspace, updateNotificationPreference)
-	app.Post(initialRoute+"/read-all", utils.CheckAuthMiddlewareWithWorkspace, markAllNotificationsRead)
-	app.Post(initialRoute+"/:notificationId/read", utils.CheckAuthMiddlewareWithWorkspace, markNotificationRead)
+func SetupHTTP(initialRoute string, mux *http.ServeMux) {
+	utils.Route(mux, "GET "+initialRoute+"/all", utils.Handler(listNotifications), utils.CheckAuthWithWorkspace)
+	utils.Route(mux, "GET "+initialRoute+"/unread-count", utils.Handler(getUnreadNotificationCount), utils.CheckAuthWithWorkspace)
+	utils.Route(mux, "GET "+initialRoute+"/preferences", utils.Handler(getNotificationPreferences), utils.CheckAuthWithWorkspace)
+	utils.Route(mux, "POST "+initialRoute+"/preferences", utils.Handler(updateNotificationPreference), utils.CheckAuthWithWorkspace)
+	utils.Route(mux, "POST "+initialRoute+"/read-all", utils.Handler(markAllNotificationsRead), utils.CheckAuthWithWorkspace)
+	utils.Route(mux, "POST "+initialRoute+"/{notificationId}/read", utils.Handler(markNotificationRead), utils.CheckAuthWithWorkspace)
 }

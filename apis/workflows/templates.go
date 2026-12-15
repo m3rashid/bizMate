@@ -1,6 +1,8 @@
 package workflows
 
 import (
+	"encoding/json"
+	"net/http"
 	"strings"
 
 	"bizMate/contracts"
@@ -8,12 +10,11 @@ import (
 	"bizMate/repository"
 	"bizMate/utils"
 	"bizMate/workflow"
-
-	"github.com/gofiber/fiber/v2"
 )
 
-func listTemplates(ctx *fiber.Ctx) error {
-	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(templateContracts(workflow.Templates), i18n.ToLocalString(ctx, "Workflow templates fetched successfully")))
+func listTemplates(w http.ResponseWriter, r *http.Request) error {
+	utils.SendJSON(w, http.StatusOK, utils.SendResponse(templateContracts(workflow.Templates), i18n.ToLocalStringCtx(r.Context(), "Workflow templates fetched successfully")))
+	return nil
 }
 
 func templateContracts(templates []workflow.Template) []contracts.WorkflowTemplate {
@@ -33,24 +34,24 @@ func templateContracts(templates []workflow.Template) []contracts.WorkflowTempla
 	return out
 }
 
-func createFromTemplate(ctx *fiber.Ctx) error {
-	userId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
-	userEmail := utils.GetUserEmailFromCtx(ctx)
+func createFromTemplate(w http.ResponseWriter, r *http.Request) error {
+	userId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
+	userEmail := utils.UserEmailFromContext(r.Context())
 
-	template, ok := workflow.GetTemplate(ctx.Params("templateId"))
+	template, ok := workflow.GetTemplate(r.PathValue("templateId"))
 	if !ok {
-		return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Workflow template not found"))
+		return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Workflow template not found"))
 	}
 
 	reqBody := contracts.CreateFromTemplateReqBody{}
-	_ = ctx.BodyParser(&reqBody)
+	_ = json.NewDecoder(r.Body).Decode(&reqBody)
 	name := strings.TrimSpace(reqBody.Name)
 	if name == "" {
 		name = template.Name
 	}
 
 	if err := workflow.ValidateWorkflow(template.TriggerType, template.TriggerConfig, template.Conditions, template.Actions); err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+		return utils.NewError(http.StatusBadRequest, err.Error())
 	}
 	conditions := template.Conditions
 	if conditions.Match == "" {
@@ -65,14 +66,14 @@ func createFromTemplate(ctx *fiber.Ctx) error {
 	}
 	id, err := utils.GenerateUuidV7()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
-	created, err := repository.New(pgConn).CreateWorkflow(ctx.Context(), repository.CreateWorkflowParams{
+	created, err := repository.New(pgConn).CreateWorkflow(r.Context(), repository.CreateWorkflowParams{
 		ID:            id,
 		WorkspaceID:   workspaceId,
 		Name:          name,
@@ -86,11 +87,12 @@ func createFromTemplate(ctx *fiber.Ctx) error {
 	})
 	if err != nil {
 		go utils.LogError(create_workflow, userEmail, workspaceId, repository.WorkflowObjectType, repository.LogData{"error": err.Error()})
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	go utils.LogInfo(create_workflow, userEmail, workspaceId, repository.WorkflowObjectType, repository.LogData{
 		"workflow_id": created.ID.String(), "template_id": template.ID,
 	})
-	return ctx.Status(fiber.StatusCreated).JSON(utils.SendResponse(contracts.WorkflowFromModel(created), i18n.ToLocalString(ctx, "Workflow created from template")))
+	utils.SendJSON(w, http.StatusCreated, utils.SendResponse(contracts.WorkflowFromModel(created), i18n.ToLocalStringCtx(r.Context(), "Workflow created from template")))
+	return nil
 }

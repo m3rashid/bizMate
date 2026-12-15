@@ -1,24 +1,25 @@
 package permissions
 
 import (
+	"context"
+	"net/http"
+
 	"bizMate/contracts"
 	"bizMate/i18n"
 	"bizMate/mailer"
 	"bizMate/repository"
 	permissionservice "bizMate/services/permissions"
 	"bizMate/utils"
-	"context"
 
-	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 )
 
-func createRole(ctx *fiber.Ctx) error {
-	userId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
-	userEmail := utils.GetUserEmailFromCtx(ctx)
+func createRole(w http.ResponseWriter, r *http.Request) error {
+	userId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
+	userEmail := utils.UserEmailFromContext(r.Context())
 
 	reqBody := contracts.CreateRoleReqBody{}
-	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
+	if err := utils.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
 		go utils.LogError(
 			create_role,
 			userEmail,
@@ -28,12 +29,12 @@ func createRole(ctx *fiber.Ctx) error {
 				"error": err.Error(),
 			},
 		)
-		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+		return utils.NewError(http.StatusBadRequest, err.Error())
 	}
 	if hasObjectScopedPermissions(reqBody.Permissions) {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Object-specific permissions are not supported"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Object-specific permissions are not supported"))
 	}
-	if err := requireCanGrant(ctx, userId, workspaceId, reqBody.Permissions); err != nil {
+	if err := requireCanGrant(r.Context(), userId, workspaceId, reqBody.Permissions); err != nil {
 		return err
 	}
 
@@ -48,16 +49,16 @@ func createRole(ctx *fiber.Ctx) error {
 				"error": err.Error(),
 			},
 		)
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	queries := repository.New(pgConn)
-	if err := queries.CreateRole(ctx.Context(), repository.CreateRoleParams{
+	if err := queries.CreateRole(r.Context(), repository.CreateRoleParams{
 		ID:          uuidv7,
 		Name:        reqBody.Name,
 		Description: &reqBody.Description,
@@ -74,7 +75,7 @@ func createRole(ctx *fiber.Ctx) error {
 				"error": err.Error(),
 			},
 		)
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	go utils.LogInfo(
@@ -86,83 +87,82 @@ func createRole(ctx *fiber.Ctx) error {
 			"role_name": reqBody.Name,
 		},
 	)
-	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Role created successfully")))
+	utils.SendJSON(w, http.StatusOK, utils.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "Role created successfully")))
+	return nil
 }
 
-func getRoleById(ctx *fiber.Ctx) error {
-	roleId := ctx.Params("roleId")
+func getRoleById(w http.ResponseWriter, r *http.Request) error {
+	roleId := r.PathValue("roleId")
 	if roleId == "" {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Role ID is required"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Role ID is required"))
 	}
 
 	roleIdUuidV7, err := utils.StringToUuid(roleId)
 	if err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid Role ID"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid Role ID"))
 	}
 
-	_, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+	_, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	queries := repository.New(pgConn)
-	role, err := queries.GetRoleById(ctx.Context(), repository.GetRoleByIdParams{
+	role, err := queries.GetRoleById(r.Context(), repository.GetRoleByIdParams{
 		WorkspaceID: workspaceId,
 		ID:          roleIdUuidV7,
 	})
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
-	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(localizeDefaultRole(ctx, role), i18n.ToLocalString(ctx, "Got role successfully")),
-	)
+	utils.SendJSON(w, http.StatusOK, utils.SendResponse(localizeDefaultRole(r.Context(), role), i18n.ToLocalStringCtx(r.Context(), "Got role successfully")))
+	return nil
 }
 
-func getAllRolesByWorkspaceId(ctx *fiber.Ctx) error {
-	_, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+func getAllRolesByWorkspaceId(w http.ResponseWriter, r *http.Request) error {
+	_, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
 
 	paginationRes := utils.PaginationResponse[contracts.Role]{}
-	if err := paginationRes.ParseQuery(ctx, 50); err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Incorrect Parameters"))
+	if err := paginationRes.ParseQueryHTTP(r, 50); err != nil {
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Incorrect Parameters"))
 	}
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	queries := repository.New(pgConn)
-	roles, err := queries.GetAllRolesByWorkspaceId(ctx.Context(), workspaceId)
+	roles, err := queries.GetAllRolesByWorkspaceId(r.Context(), workspaceId)
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	localizedRoles := make([]contracts.Role, len(roles))
 	for i := range roles {
-		localizedRoles[i] = localizeDefaultRole(ctx, roles[i])
+		localizedRoles[i] = localizeDefaultRole(r.Context(), roles[i])
 	}
 	paginationRes.Docs = localizedRoles
-	rolesCount, err := queries.GetRolesByWorkspaceIdCount(ctx.Context(), workspaceId)
+	rolesCount, err := queries.GetRolesByWorkspaceIdCount(r.Context(), workspaceId)
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	paginationRes.TotalDocs = rolesCount
 	paginationRes.BuildPaginationResponse()
 
-	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(paginationRes, i18n.ToLocalString(ctx, "Got roles successfully")),
-	)
+	utils.SendJSON(w, http.StatusOK, utils.SendResponse(paginationRes, i18n.ToLocalStringCtx(r.Context(), "Got roles successfully")))
+	return nil
 }
 
-func updateRole(ctx *fiber.Ctx) error {
-	userId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
-	userEmail := utils.GetUserEmailFromCtx(ctx)
+func updateRole(w http.ResponseWriter, r *http.Request) error {
+	userId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
+	userEmail := utils.UserEmailFromContext(r.Context())
 
 	reqBody := contracts.UpdateRoleReqBody{}
-	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
+	if err := utils.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
 		go utils.LogError(
 			update_role,
 			userEmail,
@@ -172,12 +172,12 @@ func updateRole(ctx *fiber.Ctx) error {
 				"error": err.Error(),
 			},
 		)
-		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+		return utils.NewError(http.StatusBadRequest, err.Error())
 	}
 	if hasObjectScopedPermissions(reqBody.Permissions) {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Object-specific permissions are not supported"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Object-specific permissions are not supported"))
 	}
-	if err := requireCanGrant(ctx, userId, workspaceId, reqBody.Permissions); err != nil {
+	if err := requireCanGrant(r.Context(), userId, workspaceId, reqBody.Permissions); err != nil {
 		return err
 	}
 
@@ -191,16 +191,16 @@ func updateRole(ctx *fiber.Ctx) error {
 				"error": "Invalid Role ID",
 			},
 		)
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid Role ID"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid Role ID"))
 	}
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	queries := repository.New(pgConn)
-	if err := queries.UpdateRole(ctx.Context(), repository.UpdateRoleParams{
+	if err := queries.UpdateRole(r.Context(), repository.UpdateRoleParams{
 		ID:          reqBody.RoleId,
 		Name:        reqBody.Name,
 		Description: &reqBody.Description,
@@ -216,7 +216,7 @@ func updateRole(ctx *fiber.Ctx) error {
 				"error": err.Error(),
 			},
 		)
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	go utils.LogInfo(
@@ -228,17 +228,16 @@ func updateRole(ctx *fiber.Ctx) error {
 			"role_id": reqBody.RoleId.String(),
 		},
 	)
-	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Role updated successfully")),
-	)
+	utils.SendJSON(w, http.StatusOK, utils.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "Role updated successfully")))
+	return nil
 }
 
-func deleteRole(ctx *fiber.Ctx) error {
-	_, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
-	userEmail := utils.GetUserEmailFromCtx(ctx)
+func deleteRole(w http.ResponseWriter, r *http.Request) error {
+	_, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
+	userEmail := utils.UserEmailFromContext(r.Context())
 
 	reqBody := contracts.DeleteRoleReqBody{}
-	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
+	if err := utils.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
 		go utils.LogError(
 			delete_role,
 			userEmail,
@@ -248,7 +247,7 @@ func deleteRole(ctx *fiber.Ctx) error {
 				"error": err.Error(),
 			},
 		)
-		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+		return utils.NewError(http.StatusBadRequest, err.Error())
 	}
 
 	if reqBody.RoleId == uuid.Nil {
@@ -261,16 +260,16 @@ func deleteRole(ctx *fiber.Ctx) error {
 				"error": "Invalid Role ID",
 			},
 		)
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid Role ID"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid Role ID"))
 	}
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	queries := repository.New(pgConn)
-	if err := queries.DeleteRole(ctx.Context(), repository.DeleteRoleParams{
+	if err := queries.DeleteRole(r.Context(), repository.DeleteRoleParams{
 		WorkspaceID: workspaceId,
 		ID:          reqBody.RoleId,
 	}); err != nil {
@@ -283,7 +282,7 @@ func deleteRole(ctx *fiber.Ctx) error {
 				"error": err.Error(),
 			},
 		)
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	go utils.LogInfo(
@@ -295,17 +294,16 @@ func deleteRole(ctx *fiber.Ctx) error {
 			"role_id": reqBody.RoleId.String(),
 		},
 	)
-	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Role deleted successfully")),
-	)
+	utils.SendJSON(w, http.StatusOK, utils.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "Role deleted successfully")))
+	return nil
 }
 
-func addUserToRole(ctx *fiber.Ctx) error {
-	callerId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
-	userEmail := utils.GetUserEmailFromCtx(ctx)
+func addUserToRole(w http.ResponseWriter, r *http.Request) error {
+	callerId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
+	userEmail := utils.UserEmailFromContext(r.Context())
 
 	reqBody := contracts.AddRemoveUserToRoleReqBody{}
-	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
+	if err := utils.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
 		go utils.LogError(
 			add_user_to_role,
 			userEmail,
@@ -315,7 +313,7 @@ func addUserToRole(ctx *fiber.Ctx) error {
 				"error": err.Error(),
 			},
 		)
-		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+		return utils.NewError(http.StatusBadRequest, err.Error())
 	}
 
 	if reqBody.RoleId == uuid.Nil || reqBody.UserId == uuid.Nil {
@@ -328,31 +326,31 @@ func addUserToRole(ctx *fiber.Ctx) error {
 				"error": "Invalid Role ID or User ID",
 			},
 		)
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid Role ID or User ID"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid Role ID or User ID"))
 	}
 	// joining a role is a grant of everything the role carries: another member
 	// must do it for you, and only within permissions they hold themselves
 	if reqBody.UserId == callerId {
-		return fiber.NewError(fiber.StatusForbidden, i18n.ToLocalString(ctx, "Another member must assign roles to you"))
+		return utils.NewError(http.StatusForbidden, i18n.ToLocalStringCtx(r.Context(), "Another member must assign roles to you"))
 	}
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	queries := repository.New(pgConn)
-	role, err := queries.GetRoleById(ctx.Context(), repository.GetRoleByIdParams{
+	role, err := queries.GetRoleById(r.Context(), repository.GetRoleByIdParams{
 		WorkspaceID: workspaceId,
 		ID:          reqBody.RoleId,
 	})
 	if err != nil {
-		return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Unknown role"))
+		return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown role"))
 	}
-	if err := requireCanGrant(ctx, callerId, workspaceId, role.Permissions); err != nil {
+	if err := requireCanGrant(r.Context(), callerId, workspaceId, role.Permissions); err != nil {
 		return err
 	}
-	rowsAffected, err := queries.AddUserToRole(ctx.Context(), repository.AddUserToRoleParams{
+	rowsAffected, err := queries.AddUserToRole(r.Context(), repository.AddUserToRoleParams{
 		UserID:      reqBody.UserId,
 		RoleID:      reqBody.RoleId,
 		WorkspaceID: workspaceId,
@@ -367,10 +365,10 @@ func addUserToRole(ctx *fiber.Ctx) error {
 				"error": err.Error(),
 			},
 		)
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	if rowsAffected == 0 {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "User and role must belong to this workspace"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User and role must belong to this workspace"))
 	}
 	permissionservice.InvalidateUserPermissions(reqBody.UserId, workspaceId)
 
@@ -385,17 +383,16 @@ func addUserToRole(ctx *fiber.Ctx) error {
 		},
 	)
 	go notifyRolesUpdate(queries, workspaceId, reqBody.UserId, add_user_to_role)
-	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "User added to role successfully")),
-	)
+	utils.SendJSON(w, http.StatusOK, utils.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "User added to role successfully")))
+	return nil
 }
 
-func removeUserFromRole(ctx *fiber.Ctx) error {
-	callerId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
-	userEmail := utils.GetUserEmailFromCtx(ctx)
+func removeUserFromRole(w http.ResponseWriter, r *http.Request) error {
+	callerId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
+	userEmail := utils.UserEmailFromContext(r.Context())
 
 	reqBody := contracts.AddRemoveUserToRoleReqBody{}
-	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
+	if err := utils.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
 		go utils.LogError(
 			remove_user_from_role,
 			userEmail,
@@ -405,7 +402,7 @@ func removeUserFromRole(ctx *fiber.Ctx) error {
 				"error": err.Error(),
 			},
 		)
-		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+		return utils.NewError(http.StatusBadRequest, err.Error())
 	}
 
 	if reqBody.RoleId == uuid.Nil || reqBody.UserId == uuid.Nil {
@@ -418,29 +415,29 @@ func removeUserFromRole(ctx *fiber.Ctx) error {
 				"error": "Invalid Role ID or User ID",
 			},
 		)
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid Role ID or User ID"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid Role ID or User ID"))
 	}
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	queries := repository.New(pgConn)
 	// removing a member strips their role powers: symmetric to granting, the
 	// caller must hold what the role carries (a member can always leave
 	// themselves — they already hold its permissions)
-	role, err := queries.GetRoleById(ctx.Context(), repository.GetRoleByIdParams{
+	role, err := queries.GetRoleById(r.Context(), repository.GetRoleByIdParams{
 		WorkspaceID: workspaceId,
 		ID:          reqBody.RoleId,
 	})
 	if err != nil {
-		return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Unknown role"))
+		return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown role"))
 	}
-	if err := requireCanGrant(ctx, callerId, workspaceId, role.Permissions); err != nil {
+	if err := requireCanGrant(r.Context(), callerId, workspaceId, role.Permissions); err != nil {
 		return err
 	}
-	if err := queries.RemoveUserFromRole(ctx.Context(), repository.RemoveUserFromRoleParams{
+	if err := queries.RemoveUserFromRole(r.Context(), repository.RemoveUserFromRoleParams{
 		UserID:      reqBody.UserId,
 		RoleID:      reqBody.RoleId,
 		WorkspaceID: workspaceId,
@@ -454,7 +451,7 @@ func removeUserFromRole(ctx *fiber.Ctx) error {
 				"error": err.Error(),
 			},
 		)
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	permissionservice.InvalidateUserPermissions(reqBody.UserId, workspaceId)
 
@@ -469,17 +466,16 @@ func removeUserFromRole(ctx *fiber.Ctx) error {
 		},
 	)
 	go notifyRolesUpdate(queries, workspaceId, reqBody.UserId, remove_user_from_role)
-	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "User removed from role successfully")),
-	)
+	utils.SendJSON(w, http.StatusOK, utils.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "User removed from role successfully")))
+	return nil
 }
 
-func addBarePermissionToUser(ctx *fiber.Ctx) error {
-	callerId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
-	userEmail := utils.GetUserEmailFromCtx(ctx)
+func addBarePermissionToUser(w http.ResponseWriter, r *http.Request) error {
+	callerId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
+	userEmail := utils.UserEmailFromContext(r.Context())
 
 	reqBody := contracts.AddBarePermissionReqBody{}
-	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
+	if err := utils.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
 		go utils.LogError(
 			add_bare_permission_to_user,
 			userEmail,
@@ -489,7 +485,7 @@ func addBarePermissionToUser(ctx *fiber.Ctx) error {
 				"error": err.Error(),
 			},
 		)
-		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+		return utils.NewError(http.StatusBadRequest, err.Error())
 	}
 
 	if reqBody.UserId == uuid.Nil {
@@ -502,21 +498,21 @@ func addBarePermissionToUser(ctx *fiber.Ctx) error {
 				"error": "Invalid User ID",
 			},
 		)
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid User ID"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid User ID"))
 	}
 
 	if reqBody.Level <= 0 || reqBody.Level&^repository.PermissionLevelAll != 0 {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid permission level"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid permission level"))
 	}
 	if reqBody.ObjectId != uuid.Nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Object-specific permissions are not supported"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Object-specific permissions are not supported"))
 	}
 	// a bare permission is a grant: you cannot raise yourself, and you may
 	// only grant what you already hold
 	if reqBody.UserId == callerId {
-		return fiber.NewError(fiber.StatusForbidden, i18n.ToLocalString(ctx, "Another member must grant this to you"))
+		return utils.NewError(http.StatusForbidden, i18n.ToLocalStringCtx(r.Context(), "Another member must grant this to you"))
 	}
-	if err := requireCanGrant(ctx, callerId, workspaceId, repository.RolePermissions{{
+	if err := requireCanGrant(r.Context(), callerId, workspaceId, repository.RolePermissions{{
 		ObjectType: reqBody.ObjectType,
 		ObjectID:   reqBody.ObjectId,
 		Level:      reqBody.Level,
@@ -526,22 +522,22 @@ func addBarePermissionToUser(ctx *fiber.Ctx) error {
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	queries := repository.New(pgConn)
 	// bare permissions are only meaningful for members: refuse non-members
 	// instead of silently creating permissions for users outside this workspace
-	if member, err := queries.IsUserWorkspaceMember(ctx.Context(), repository.IsUserWorkspaceMemberParams{
+	if member, err := queries.IsUserWorkspaceMember(r.Context(), repository.IsUserWorkspaceMemberParams{
 		UserID:      reqBody.UserId,
 		WorkspaceID: workspaceId,
 	}); err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	} else if !member {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "User is not a member of this workspace"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User is not a member of this workspace"))
 	}
 
-	if err := queries.AddBarePermissionToUser(ctx.Context(), repository.AddBarePermissionToUserParams{
+	if err := queries.AddBarePermissionToUser(r.Context(), repository.AddBarePermissionToUserParams{
 		UserID:      reqBody.UserId,
 		WorkspaceID: workspaceId,
 		ObjectType:  reqBody.ObjectType,
@@ -557,7 +553,7 @@ func addBarePermissionToUser(ctx *fiber.Ctx) error {
 				"error": err.Error(),
 			},
 		)
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	permissionservice.InvalidateUserPermissions(reqBody.UserId, workspaceId)
 
@@ -574,17 +570,16 @@ func addBarePermissionToUser(ctx *fiber.Ctx) error {
 		},
 	)
 	go notifyBarePermissionsUpdate(queries, workspaceId, reqBody.UserId, add_bare_permission_to_user)
-	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Permission added successfully")),
-	)
+	utils.SendJSON(w, http.StatusOK, utils.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "Permission added successfully")))
+	return nil
 }
 
-func removeBarePermissionFromUser(ctx *fiber.Ctx) error {
-	callerId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
-	userEmail := utils.GetUserEmailFromCtx(ctx)
+func removeBarePermissionFromUser(w http.ResponseWriter, r *http.Request) error {
+	callerId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
+	userEmail := utils.UserEmailFromContext(r.Context())
 
 	reqBody := contracts.AddBarePermissionReqBody{}
-	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
+	if err := utils.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
 		go utils.LogError(
 			remove_bare_permission_from_user,
 			userEmail,
@@ -594,7 +589,7 @@ func removeBarePermissionFromUser(ctx *fiber.Ctx) error {
 				"error": err.Error(),
 			},
 		)
-		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+		return utils.NewError(http.StatusBadRequest, err.Error())
 	}
 
 	if reqBody.UserId == uuid.Nil {
@@ -607,21 +602,21 @@ func removeBarePermissionFromUser(ctx *fiber.Ctx) error {
 				"error": "Invalid User ID",
 			},
 		)
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid User ID"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid User ID"))
 	}
 
 	if reqBody.Level <= 0 || reqBody.Level&^repository.PermissionLevelAll != 0 {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid permission level"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid permission level"))
 	}
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	// stripping someone else's permission needs the same power as granting it
 	// (a user can always remove their own — they hold it by definition)
-	if err := requireCanGrant(ctx, callerId, workspaceId, repository.RolePermissions{{
+	if err := requireCanGrant(r.Context(), callerId, workspaceId, repository.RolePermissions{{
 		ObjectType: reqBody.ObjectType,
 		ObjectID:   reqBody.ObjectId,
 		Level:      reqBody.Level,
@@ -632,16 +627,16 @@ func removeBarePermissionFromUser(ctx *fiber.Ctx) error {
 	queries := repository.New(pgConn)
 	// bare permissions are only meaningful for members: refuse non-members
 	// instead of silently creating permissions for users outside this workspace
-	if member, err := queries.IsUserWorkspaceMember(ctx.Context(), repository.IsUserWorkspaceMemberParams{
+	if member, err := queries.IsUserWorkspaceMember(r.Context(), repository.IsUserWorkspaceMemberParams{
 		UserID:      reqBody.UserId,
 		WorkspaceID: workspaceId,
 	}); err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	} else if !member {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "User is not a member of this workspace"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User is not a member of this workspace"))
 	}
 
-	if err := queries.RemoveBarePermissionFromUser(ctx.Context(), repository.RemoveBarePermissionFromUserParams{
+	if err := queries.RemoveBarePermissionFromUser(r.Context(), repository.RemoveBarePermissionFromUserParams{
 		UserID:      reqBody.UserId,
 		WorkspaceID: workspaceId,
 		Level:       reqBody.Level,
@@ -657,7 +652,7 @@ func removeBarePermissionFromUser(ctx *fiber.Ctx) error {
 				"error": err.Error(),
 			},
 		)
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	permissionservice.InvalidateUserPermissions(reqBody.UserId, workspaceId)
 
@@ -674,51 +669,49 @@ func removeBarePermissionFromUser(ctx *fiber.Ctx) error {
 		},
 	)
 	go notifyBarePermissionsUpdate(queries, workspaceId, reqBody.UserId, remove_bare_permission_from_user)
-	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Permission removed successfully")),
-	)
+	utils.SendJSON(w, http.StatusOK, utils.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "Permission removed successfully")))
+	return nil
 }
 
-func getUserRoles(ctx *fiber.Ctx) error {
-	_, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+func getUserRoles(w http.ResponseWriter, r *http.Request) error {
+	_, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
 	if workspaceId == uuid.Nil {
-		return fiber.NewError(fiber.StatusUnauthorized)
+		return utils.NewError(http.StatusUnauthorized)
 	}
 
-	userId := ctx.Params("userId")
+	userId := r.PathValue("userId")
 	if userId == "" {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "User ID is required"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User ID is required"))
 	}
 
 	userIdUuidV7, err := utils.StringToUuid(userId)
 	if err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid User ID"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid User ID"))
 	}
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	queries := repository.New(pgConn)
 	roles, err := queries.GetRolesByUserId(
-		ctx.Context(),
+		r.Context(),
 		repository.GetRolesByUserIdParams{
 			UserID:      userIdUuidV7,
 			WorkspaceID: workspaceId,
 		},
 	)
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	localizedRoles := make([]contracts.Role, len(roles))
 	for i := range roles {
-		localizedRoles[i] = localizeDefaultRole(ctx, roles[i])
+		localizedRoles[i] = localizeDefaultRole(r.Context(), roles[i])
 	}
-	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(localizedRoles, i18n.ToLocalString(ctx, "Roles found successfully")),
-	)
+	utils.SendJSON(w, http.StatusOK, utils.SendResponse(localizedRoles, i18n.ToLocalStringCtx(r.Context(), "Roles found successfully")))
+	return nil
 }
 
 // notifyRolesUpdate emails the user their current roles after a change;

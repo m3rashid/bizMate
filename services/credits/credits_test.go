@@ -50,7 +50,7 @@ func TestReserveNeverOvershoots(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			stepID, err := Reserve(ctx, env.Workspace.ID, env.User.ID, uuid.Nil, uuid.Nil, amount)
+			stepID, err := ReserveFor(ctx, env.Workspace.ID, env.User.ID, uuid.Nil, uuid.Nil, amount, TargetUser)
 			mu.Lock()
 			defer mu.Unlock()
 			switch {
@@ -141,7 +141,7 @@ func TestStaleReservationsAreReleased(t *testing.T) {
 	env := harness.Require(t)
 	ctx := context.Background()
 
-	stepID, err := Reserve(ctx, env.Workspace.ID, env.User.ID, uuid.Nil, uuid.Nil, 10)
+	stepID, err := ReserveFor(ctx, env.Workspace.ID, env.User.ID, uuid.Nil, uuid.Nil, 10, TargetUser)
 	if err != nil {
 		t.Fatalf("reserve: %v", err)
 	}

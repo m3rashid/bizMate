@@ -4,28 +4,19 @@ import (
 	"bytes"
 	"encoding/csv"
 	"encoding/json"
+	"net/http"
+	"strconv"
 	"time"
 
-	"bizMate/i18n"
 	"bizMate/contracts"
+	"bizMate/i18n"
 	"bizMate/repository"
 	"bizMate/utils"
 
-	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 )
 
-type activityFilterQuery struct {
-	UserEmail  string `query:"userEmail"`
-	ObjectType string `query:"objectType"`
-	LogLevel   *int   `query:"logLevel"`
-	Code       string `query:"code"`
-	AgentID    string `query:"agentId"`
-	From       string `query:"from"`
-	To         string `query:"to"`
-}
-
-func parseActivityTime(ctx *fiber.Ctx, raw string) (*time.Time, error) {
+func parseActivityTime(r *http.Request, raw string) (*time.Time, error) {
 	if raw == "" {
 		return nil, nil
 	}
@@ -34,33 +25,47 @@ func parseActivityTime(ctx *fiber.Ctx, raw string) (*time.Time, error) {
 			return &parsed, nil
 		}
 	}
-	return nil, fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid date, use RFC3339 or YYYY-MM-DD"))
+	return nil, utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid date, use RFC3339 or YYYY-MM-DD"))
 }
 
-func parseActivityFilters(ctx *fiber.Ctx) (repository.ActivityFilters, error) {
-	query := activityFilterQuery{}
-	if err := ctx.QueryParser(&query); err != nil {
-		return repository.ActivityFilters{}, fiber.NewError(fiber.StatusBadRequest)
+func parseActivityFilters(r *http.Request) (repository.ActivityFilters, error) {
+	query := r.URL.Query()
+	filters := repository.ActivityFilters{
+		UserEmail:  query.Get("userEmail"),
+		ObjectType: query.Get("objectType"),
+		Code:       query.Get("code"),
+		AgentID:    query.Get("agentId"),
 	}
 
-	filters := repository.ActivityFilters{UserEmail: query.UserEmail, ObjectType: query.ObjectType, Code: query.Code, AgentID: query.AgentID}
-	if query.LogLevel != nil {
-		level := repository.LogLevel(*query.LogLevel)
+	if values, ok := query["logLevel"]; ok {
+		level := repository.LogLevelInfo
+		raw := ""
+		if len(values) > 0 {
+			raw = values[len(values)-1]
+		}
+		// the old QueryParser bound an empty value to the zero level
+		if raw != "" {
+			parsed, err := strconv.Atoi(raw)
+			if err != nil {
+				return repository.ActivityFilters{}, utils.NewError(http.StatusBadRequest)
+			}
+			level = repository.LogLevel(parsed)
+		}
 		if level < repository.LogLevelInfo || level > repository.LogLevelError {
-			return repository.ActivityFilters{}, fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid log level"))
+			return repository.ActivityFilters{}, utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid log level"))
 		}
 		filters.LogLevel = &level
 	}
 
-	from, err := parseActivityTime(ctx, query.From)
+	from, err := parseActivityTime(r, query.Get("from"))
 	if err != nil {
 		return repository.ActivityFilters{}, err
 	}
-	to, err := parseActivityTime(ctx, query.To)
+	to, err := parseActivityTime(r, query.Get("to"))
 	if err != nil {
 		return repository.ActivityFilters{}, err
 	}
-	if to != nil && query.To == to.Format("2006-01-02") {
+	if to != nil && query.Get("to") == to.Format("2006-01-02") {
 		endOfDay := to.Add(24*time.Hour - time.Nanosecond)
 		to = &endOfDay
 	}
@@ -69,100 +74,98 @@ func parseActivityFilters(ctx *fiber.Ctx) (repository.ActivityFilters, error) {
 	return filters, nil
 }
 
-func paginateWorkspaceActivity(ctx *fiber.Ctx) error {
-	_, workspaceid := utils.GetUserAndWorkspaceIdsOrZero(ctx)
-	if workspaceid == uuid.Nil {
-		return fiber.NewError(fiber.StatusBadRequest)
+func paginateWorkspaceActivity(w http.ResponseWriter, r *http.Request) error {
+	_, workspaceID := utils.UserAndWorkspaceIDsFromContext(r.Context())
+	if workspaceID == uuid.Nil {
+		return utils.NewError(http.StatusBadRequest)
 	}
 
 	paginationRes := utils.PaginationResponse[contracts.Activity]{}
-	if err := paginationRes.ParseQuery(ctx, 50); err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Incorrect Parameters"))
+	if err := paginationRes.ParseQueryHTTP(r, 50); err != nil {
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Incorrect Parameters"))
 	}
 
-	filters, err := parseActivityFilters(ctx)
+	filters, err := parseActivityFilters(r)
 	if err != nil {
 		return err
 	}
 
 	mongoConn, err := utils.GetMongoDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	logs, err := repository.PaginateWorkspaceActivity(
-		ctx.Context(),
+		r.Context(),
 		mongoConn,
 		repository.PaginateWorkspaceActivityParams{
 			Limit:       int64(paginationRes.Limit),
 			Offset:      int64(paginationRes.Page-1) * int64(paginationRes.Limit),
-			WorkspaceID: workspaceid,
+			WorkspaceID: workspaceID,
 			Filters:     filters,
 		},
 	)
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	paginationRes.Docs = contracts.ActivitiesFromLogs(logs)
-	logsCount, err := repository.GetWorkspaceActivityCount(ctx.Context(), mongoConn, workspaceid, filters)
+	logsCount, err := repository.GetWorkspaceActivityCount(r.Context(), mongoConn, workspaceID, filters)
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	paginationRes.TotalDocs = logsCount
 	paginationRes.BuildPaginationResponse()
 
-	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(paginationRes, i18n.ToLocalString(ctx, "Workspace activity fetched successfully")),
-	)
+	utils.SendJSON(w, http.StatusOK, utils.SendResponse(paginationRes, i18n.ToLocalStringCtx(r.Context(), "Workspace activity fetched successfully")))
+	return nil
 }
 
-func paginateSingleUserActivity(ctx *fiber.Ctx) error {
-	_, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
-	if workspaceId == uuid.Nil {
-		return fiber.NewError(fiber.StatusBadRequest)
+func paginateSingleUserActivity(w http.ResponseWriter, r *http.Request) error {
+	_, workspaceID := utils.UserAndWorkspaceIDsFromContext(r.Context())
+	if workspaceID == uuid.Nil {
+		return utils.NewError(http.StatusBadRequest)
 	}
 
-	userEmail := ctx.Params("email")
+	userEmail := r.PathValue("email")
 	if userEmail == "" {
-		return fiber.NewError(fiber.StatusBadRequest)
+		return utils.NewError(http.StatusBadRequest)
 	}
 
 	paginationRes := utils.PaginationResponse[contracts.Activity]{}
-	if err := paginationRes.ParseQuery(ctx, 50); err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Incorrect Parameters"))
+	if err := paginationRes.ParseQueryHTTP(r, 50); err != nil {
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Incorrect Parameters"))
 	}
 
 	mongoConn, err := utils.GetMongoDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	logs, err := repository.PaginateSingleUserActivity(
-		ctx.Context(),
+		r.Context(),
 		mongoConn,
 		repository.PaginateSingleUserActivityParams{
 			Limit:       int64(paginationRes.Limit),
 			Offset:      int64(paginationRes.Page-1) * int64(paginationRes.Limit),
-			WorkspaceID: workspaceId,
+			WorkspaceID: workspaceID,
 			UserEmail:   userEmail,
 		},
 	)
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	paginationRes.Docs = contracts.ActivitiesFromLogs(logs)
-	logsCount, err := repository.GetSingleUserActivityCount(ctx.Context(), mongoConn, workspaceId, userEmail)
+	logsCount, err := repository.GetSingleUserActivityCount(r.Context(), mongoConn, workspaceID, userEmail)
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	paginationRes.TotalDocs = logsCount
 	paginationRes.BuildPaginationResponse()
 
-	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(paginationRes, i18n.ToLocalString(ctx, "User activity fetched successfully")),
-	)
+	utils.SendJSON(w, http.StatusOK, utils.SendResponse(paginationRes, i18n.ToLocalStringCtx(r.Context(), "User activity fetched successfully")))
+	return nil
 }
 
 func logLevelName(level repository.LogLevel) string {
@@ -190,24 +193,24 @@ func activityCsvRow(log repository.Log) []string {
 	}
 }
 
-func exportWorkspaceActivity(ctx *fiber.Ctx) error {
-	_, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
-	if workspaceId == uuid.Nil {
-		return fiber.NewError(fiber.StatusBadRequest)
+func exportWorkspaceActivity(w http.ResponseWriter, r *http.Request) error {
+	_, workspaceID := utils.UserAndWorkspaceIDsFromContext(r.Context())
+	if workspaceID == uuid.Nil {
+		return utils.NewError(http.StatusBadRequest)
 	}
 
-	filters, err := parseActivityFilters(ctx)
+	filters, err := parseActivityFilters(r)
 	if err != nil {
 		return err
 	}
 
 	mongoConn, err := utils.GetMongoDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
-	logs, err := repository.ExportWorkspaceActivity(ctx.Context(), mongoConn, workspaceId, filters, 10000)
+	logs, err := repository.ExportWorkspaceActivity(r.Context(), mongoConn, workspaceID, filters, 10000)
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	buffer := &bytes.Buffer{}
@@ -218,7 +221,9 @@ func exportWorkspaceActivity(ctx *fiber.Ctx) error {
 	}
 	writer.Flush()
 
-	ctx.Set(fiber.HeaderContentType, "text/csv; charset=utf-8")
-	ctx.Set(fiber.HeaderContentDisposition, `attachment; filename="activity.csv"`)
-	return ctx.Send(buffer.Bytes())
+	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
+	w.Header().Set("Content-Disposition", `attachment; filename="activity.csv"`)
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(buffer.Bytes())
+	return nil
 }

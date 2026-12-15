@@ -1,130 +1,140 @@
 package auth
 
 import (
+	"net/http"
+
 	"bizMate/apis/permissions"
 	"bizMate/repository"
 	"bizMate/utils"
-
-	"github.com/gofiber/fiber/v2"
 )
 
-func Setup(initialRoute string, app *fiber.App) {
+func SetupHTTP(initialRoute string, mux *http.ServeMux) {
 	initOAuthProviders()
 
-	app.Get(initialRoute+"/user", utils.CheckAuthMiddlewareWithoutWorkspace, getUser)
-	app.Get(initialRoute+"/check", utils.CheckAuthMiddlewareWithWorkspace, checkAuth)
+	utils.Route(mux, "GET "+initialRoute+"/user", utils.Handler(getUser), utils.CheckAuthWithoutWorkspace)
+	utils.Route(mux, "GET "+initialRoute+"/check", utils.Handler(checkAuth), utils.CheckAuthWithWorkspace)
 
-	app.Post(initialRoute+"/logout", logout)
-	app.Post(initialRoute+"/login", credentialsLogin)
-	app.Post(initialRoute+"/register", credentialsRegister)
-	app.Post(initialRoute+"/forgot-password", forgotPassword)
-	app.Post(initialRoute+"/reset-password", resetPassword)
-	app.Post(initialRoute+"/verify-email", verifyEmail)
-	app.Post(initialRoute+"/resend-verification", resendVerificationEmail)
+	utils.Route(mux, "POST "+initialRoute+"/logout", utils.Handler(logout))
+	utils.Route(mux, "POST "+initialRoute+"/login", utils.Handler(credentialsLogin))
+	utils.Route(mux, "POST "+initialRoute+"/register", utils.Handler(credentialsRegister))
+	utils.Route(mux, "POST "+initialRoute+"/forgot-password", utils.Handler(forgotPassword))
+	utils.Route(mux, "POST "+initialRoute+"/reset-password", utils.Handler(resetPassword))
+	utils.Route(mux, "POST "+initialRoute+"/verify-email", utils.Handler(verifyEmail))
+	utils.Route(mux, "POST "+initialRoute+"/resend-verification", utils.Handler(resendVerificationEmail))
 
-	app.Get(initialRoute+"/workspaces", utils.CheckAuthMiddlewareWithoutWorkspace, getWorkspaces)
-	app.Get(initialRoute+"/:workspaceId/check-workspace", checkWorkspace)
-	app.Post(initialRoute+"/workspaces/create", utils.CheckAuthMiddlewareWithoutWorkspace, createWorkspace)
+	utils.Route(mux, "GET "+initialRoute+"/workspaces", utils.Handler(getWorkspaces), utils.CheckAuthWithoutWorkspace)
+	utils.Route(mux, "GET "+initialRoute+"/{workspaceId}/check-workspace", utils.Handler(checkWorkspace))
+	utils.Route(mux, "POST "+initialRoute+"/workspaces/create", utils.Handler(createWorkspace), utils.CheckAuthWithoutWorkspace)
 
-	app.Post(initialRoute+"/login/2fa", twoFactorLogin)
-	app.Post(initialRoute+"/login/2fa/email", requestEmailOtp)
-	app.Post(initialRoute+"/login/2fa/passkey/begin", beginPasskeyLogin)
-	app.Post(initialRoute+"/login/2fa/passkey/finish", finishPasskeyLogin)
-	app.Post(initialRoute+"/login/passkey/begin", beginPasskeyPrimaryLogin)
-	app.Post(initialRoute+"/login/passkey/finish", finishPasskeyPrimaryLogin)
-	app.Get(initialRoute+"/public-config", publicConfig)
+	utils.Route(mux, "POST "+initialRoute+"/login/2fa", utils.Handler(twoFactorLogin))
+	utils.Route(mux, "POST "+initialRoute+"/login/2fa/email", utils.Handler(requestEmailOtp))
+	utils.Route(mux, "POST "+initialRoute+"/login/2fa/passkey/begin", utils.Handler(beginPasskeyLogin))
+	utils.Route(mux, "POST "+initialRoute+"/login/2fa/passkey/finish", utils.Handler(finishPasskeyLogin))
+	utils.Route(mux, "POST "+initialRoute+"/login/passkey/begin", utils.Handler(beginPasskeyPrimaryLogin))
+	utils.Route(mux, "POST "+initialRoute+"/login/passkey/finish", utils.Handler(finishPasskeyPrimaryLogin))
+	utils.Route(mux, "GET "+initialRoute+"/public-config", utils.Handler(publicConfig))
 
-	app.Get(initialRoute+"/account", utils.CheckAuthMiddlewareWithoutWorkspace, getAccount)
-	app.Post(initialRoute+"/account/profile", utils.CheckAuthMiddlewareWithoutWorkspace, updateAccountProfile)
-	app.Post(initialRoute+"/account/password", utils.CheckAuthMiddlewareWithoutWorkspace, changePassword)
-	app.Post(initialRoute+"/account/email", utils.CheckAuthMiddlewareWithoutWorkspace, changeEmail)
-	app.Post(initialRoute+"/account/delete", utils.CheckAuthMiddlewareWithoutWorkspace, deleteAccount)
-	app.Get(initialRoute+"/account/sessions", utils.CheckAuthMiddlewareWithoutWorkspace, getAccountSessions)
-	app.Get(initialRoute+"/account/security-activity", utils.CheckAuthMiddlewareWithoutWorkspace, getSecurityActivity)
-	app.Post(initialRoute+"/account/sessions/revoke", utils.CheckAuthMiddlewareWithoutWorkspace, revokeAccountSession)
-	app.Post(initialRoute+"/account/2fa/setup", utils.CheckAuthMiddlewareWithoutWorkspace, setupTwoFactor)
-	app.Post(initialRoute+"/account/2fa/enable", utils.CheckAuthMiddlewareWithoutWorkspace, enableTwoFactor)
-	app.Post(initialRoute+"/account/2fa/disable", utils.CheckAuthMiddlewareWithoutWorkspace, disableTwoFactor)
-	app.Post(initialRoute+"/account/2fa/recovery-codes", utils.CheckAuthMiddlewareWithoutWorkspace, regenerateRecoveryCodes)
-	app.Get(initialRoute+"/account/passkeys", utils.CheckAuthMiddlewareWithoutWorkspace, listPasskeys)
-	app.Post(initialRoute+"/account/passkeys/register/begin", utils.CheckAuthMiddlewareWithoutWorkspace, beginPasskeyRegistration)
-	app.Post(initialRoute+"/account/passkeys/register/finish", utils.CheckAuthMiddlewareWithoutWorkspace, finishPasskeyRegistration)
-	app.Post(initialRoute+"/account/passkeys/delete", utils.CheckAuthMiddlewareWithoutWorkspace, deletePasskey)
+	utils.Route(mux, "GET "+initialRoute+"/account", utils.Handler(getAccount), utils.CheckAuthWithoutWorkspace)
+	utils.Route(mux, "POST "+initialRoute+"/account/profile", utils.Handler(updateAccountProfile), utils.CheckAuthWithoutWorkspace)
+	utils.Route(mux, "POST "+initialRoute+"/account/password", utils.Handler(changePassword), utils.CheckAuthWithoutWorkspace)
+	utils.Route(mux, "POST "+initialRoute+"/account/email", utils.Handler(changeEmail), utils.CheckAuthWithoutWorkspace)
+	utils.Route(mux, "POST "+initialRoute+"/account/delete", utils.Handler(deleteAccount), utils.CheckAuthWithoutWorkspace)
+	utils.Route(mux, "GET "+initialRoute+"/account/sessions", utils.Handler(getAccountSessions), utils.CheckAuthWithoutWorkspace)
+	utils.Route(mux, "GET "+initialRoute+"/account/security-activity", utils.Handler(getSecurityActivity), utils.CheckAuthWithoutWorkspace)
+	utils.Route(mux, "POST "+initialRoute+"/account/sessions/revoke", utils.Handler(revokeAccountSession), utils.CheckAuthWithoutWorkspace)
+	utils.Route(mux, "POST "+initialRoute+"/account/2fa/setup", utils.Handler(setupTwoFactor), utils.CheckAuthWithoutWorkspace)
+	utils.Route(mux, "POST "+initialRoute+"/account/2fa/enable", utils.Handler(enableTwoFactor), utils.CheckAuthWithoutWorkspace)
+	utils.Route(mux, "POST "+initialRoute+"/account/2fa/disable", utils.Handler(disableTwoFactor), utils.CheckAuthWithoutWorkspace)
+	utils.Route(mux, "POST "+initialRoute+"/account/2fa/recovery-codes", utils.Handler(regenerateRecoveryCodes), utils.CheckAuthWithoutWorkspace)
+	utils.Route(mux, "GET "+initialRoute+"/account/passkeys", utils.Handler(listPasskeys), utils.CheckAuthWithoutWorkspace)
+	utils.Route(mux, "POST "+initialRoute+"/account/passkeys/register/begin", utils.Handler(beginPasskeyRegistration), utils.CheckAuthWithoutWorkspace)
+	utils.Route(mux, "POST "+initialRoute+"/account/passkeys/register/finish", utils.Handler(finishPasskeyRegistration), utils.CheckAuthWithoutWorkspace)
+	utils.Route(mux, "POST "+initialRoute+"/account/passkeys/delete", utils.Handler(deletePasskey), utils.CheckAuthWithoutWorkspace)
 
-	app.Get(initialRoute+"/:provider", beginAuth)
-	app.Get(initialRoute+"/:provider/callback", authCallback)
+	utils.Route(mux, "GET "+initialRoute+"/{provider}", utils.Handler(beginAuth))
+	utils.Route(mux, "GET "+initialRoute+"/{provider}/callback", utils.Handler(authCallback))
 
-	app.Post(initialRoute+"/invites/respond", utils.CheckAuthMiddlewareWithoutWorkspace, acceptOrRejectWorkspaceInvite)
+	utils.Route(mux, "POST "+initialRoute+"/invites/respond", utils.Handler(acceptOrRejectWorkspaceInvite), utils.CheckAuthWithoutWorkspace)
 
-	app.Post(
-		initialRoute+"/:workspaceId/workspace/update",
-		utils.CheckAuthMiddlewareWithWorkspace,
-		permissions.CheckPermissionMiddleware(repository.WorkspaceObjectType, repository.PermissionLevelUpdate),
-		updateWorkspace,
+	utils.Route(
+		mux,
+		"POST "+initialRoute+"/{workspaceId}/workspace/update",
+		utils.Handler(updateWorkspace),
+		utils.CheckAuthWithWorkspace,
+		permissions.CheckPermission(repository.WorkspaceObjectType, repository.PermissionLevelUpdate),
 	)
 
-	app.Post(
-		initialRoute+"/:workspaceId/workspace/delete",
-		utils.CheckAuthMiddlewareWithWorkspace,
-		permissions.CheckPermissionMiddleware(repository.WorkspaceObjectType, repository.PermissionLevelDelete),
-		deleteWorkspace,
+	utils.Route(
+		mux,
+		"POST "+initialRoute+"/{workspaceId}/workspace/delete",
+		utils.Handler(deleteWorkspace),
+		utils.CheckAuthWithWorkspace,
+		permissions.CheckPermission(repository.WorkspaceObjectType, repository.PermissionLevelDelete),
 	)
 
-	app.Post(
-		initialRoute+"/:workspaceId/workspace/transfer-ownership",
-		utils.CheckAuthMiddlewareWithWorkspace,
-		permissions.CheckPermissionMiddleware(repository.WorkspaceObjectType, repository.PermissionLevelAdmin),
-		transferWorkspaceOwnership,
+	utils.Route(
+		mux,
+		"POST "+initialRoute+"/{workspaceId}/workspace/transfer-ownership",
+		utils.Handler(transferWorkspaceOwnership),
+		utils.CheckAuthWithWorkspace,
+		permissions.CheckPermission(repository.WorkspaceObjectType, repository.PermissionLevelAdmin),
 	)
 
-	app.Post(
-		initialRoute+"/:workspaceId/workspace/leave",
-		utils.CheckAuthMiddlewareWithWorkspace,
-		leaveWorkspace,
+	utils.Route(
+		mux,
+		"POST "+initialRoute+"/{workspaceId}/workspace/leave",
+		utils.Handler(leaveWorkspace),
+		utils.CheckAuthWithWorkspace,
 	)
 
-	app.Post(
-		initialRoute+"/:workspaceId/remove-user",
-		utils.CheckAuthMiddlewareWithWorkspace,
-		permissions.CheckPermissionMiddleware(repository.UserObjectType, repository.PermissionLevelDelete),
-		removeUserFromWorkspace,
+	utils.Route(
+		mux,
+		"POST "+initialRoute+"/{workspaceId}/remove-user",
+		utils.Handler(removeUserFromWorkspace),
+		utils.CheckAuthWithWorkspace,
+		permissions.CheckPermission(repository.UserObjectType, repository.PermissionLevelDelete),
 	)
 
-	app.Post(
-		initialRoute+"/:workspaceId/invites/send",
-		utils.CheckAuthMiddlewareWithWorkspace,
-		permissions.CheckPermissionMiddleware(repository.WorkspaceInviteObjectType, repository.PermissionLevelCreate),
-		sendWorkspaceInvite,
+	utils.Route(
+		mux,
+		"POST "+initialRoute+"/{workspaceId}/invites/send",
+		utils.Handler(sendWorkspaceInvite),
+		utils.CheckAuthWithWorkspace,
+		permissions.CheckPermission(repository.WorkspaceInviteObjectType, repository.PermissionLevelCreate),
 	)
 
-	app.Post(
-		initialRoute+"/:workspaceId/invites/revoke",
-		utils.CheckAuthMiddlewareWithWorkspace,
-		permissions.CheckPermissionMiddleware(repository.WorkspaceInviteObjectType, repository.PermissionLevelDelete),
-		revokeWorkspaceInvite,
+	utils.Route(
+		mux,
+		"POST "+initialRoute+"/{workspaceId}/invites/revoke",
+		utils.Handler(revokeWorkspaceInvite),
+		utils.CheckAuthWithWorkspace,
+		permissions.CheckPermission(repository.WorkspaceInviteObjectType, repository.PermissionLevelDelete),
 	)
 
-	app.Get(
-		initialRoute+"/:workspaceId/invites",
-		utils.CheckAuthMiddlewareWithWorkspace,
-		permissions.CheckPermissionMiddleware(repository.WorkspaceInviteObjectType, repository.PermissionLevelRead),
-		getWorkspaceInvitesForWorkspace,
+	utils.Route(
+		mux,
+		"GET "+initialRoute+"/{workspaceId}/invites",
+		utils.Handler(getWorkspaceInvitesForWorkspace),
+		utils.CheckAuthWithWorkspace,
+		permissions.CheckPermission(repository.WorkspaceInviteObjectType, repository.PermissionLevelRead),
 	)
 
-	app.Get(initialRoute+"/invites/all", utils.CheckAuthMiddlewareWithoutWorkspace, getWorkspaceInvites)
+	utils.Route(mux, "GET "+initialRoute+"/invites/all", utils.Handler(getWorkspaceInvites), utils.CheckAuthWithoutWorkspace)
 
-	app.Get(
-		initialRoute+"/:workspaceId/users/all",
-		utils.CheckAuthMiddlewareWithWorkspace,
-		permissions.CheckPermissionMiddleware(repository.UserObjectType, repository.PermissionLevelRead),
-		paginateWorkspaceUsers,
+	utils.Route(
+		mux,
+		"GET "+initialRoute+"/{workspaceId}/users/all",
+		utils.Handler(paginateWorkspaceUsers),
+		utils.CheckAuthWithWorkspace,
+		permissions.CheckPermission(repository.UserObjectType, repository.PermissionLevelRead),
 	)
 
 	// lightweight member lookup for pickers (assignee, recipients): any member
 	// can see names, without the user-management permission the list requires
-	app.Get(
-		initialRoute+"/:workspaceId/members",
-		utils.CheckAuthMiddlewareWithWorkspace,
-		listWorkspaceMembers,
+	utils.Route(
+		mux,
+		"GET "+initialRoute+"/{workspaceId}/members",
+		utils.Handler(listWorkspaceMembers),
+		utils.CheckAuthWithWorkspace,
 	)
 }

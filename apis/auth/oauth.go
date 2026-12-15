@@ -17,7 +17,6 @@ import (
 	"bizMate/repository"
 	"bizMate/utils"
 
-	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 	"golang.org/x/oauth2"
 )
@@ -128,19 +127,20 @@ func oauthStateNonce(state string) string {
 	return nonce
 }
 
-func beginAuth(ctx *fiber.Ctx) error {
-	provider, ok := oauthProviderByName(ctx.Params("provider"))
+func beginAuth(w http.ResponseWriter, r *http.Request) error {
+	provider, ok := oauthProviderByName(r.PathValue("provider"))
 	if !ok {
-		return fiber.NewError(fiber.StatusNotFound)
+		return utils.NewError(http.StatusNotFound)
 	}
 
 	state, err := newOAuthState()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
-	setAuthCookie(ctx, oauthStateCookie, state, int(oauthStateTTL.Seconds()))
+	setAuthCookie(w, oauthStateCookie, state, int(oauthStateTTL.Seconds()))
 
-	return ctx.Redirect(provider.config.AuthCodeURL(oauthStateNonce(state), oauth2.AccessTypeOnline), fiber.StatusFound)
+	http.Redirect(w, r, provider.config.AuthCodeURL(oauthStateNonce(state), oauth2.AccessTypeOnline), http.StatusFound)
+	return nil
 }
 
 // fetchOAuthUser exchanges the code for a token and reads the userinfo claims.
@@ -162,7 +162,7 @@ func fetchOAuthUser(ctx context.Context, provider oauthProvider, code string) (o
 	}
 	defer res.Body.Close()
 	if res.StatusCode != http.StatusOK {
-		return oauthUser{}, fiber.NewError(fiber.StatusUnauthorized)
+		return oauthUser{}, utils.NewError(http.StatusUnauthorized)
 	}
 
 	user := oauthUser{}
@@ -181,38 +181,42 @@ func getRedirectUrl(success bool, other ...string) string {
 	return url
 }
 
-func authCallback(ctx *fiber.Ctx) error {
-	provider, ok := oauthProviderByName(ctx.Params("provider"))
+func authCallback(w http.ResponseWriter, r *http.Request) error {
+	provider, ok := oauthProviderByName(r.PathValue("provider"))
 	if !ok {
-		return fiber.NewError(fiber.StatusNotFound)
+		return utils.NewError(http.StatusNotFound)
 	}
 
-	state := ctx.Query("state")
-	expectedState := validOAuthState(ctx.Cookies(oauthStateCookie))
-	removeAuthCookie(ctx, oauthStateCookie)
+	state := r.URL.Query().Get("state")
+	expectedState := validOAuthState(cookieValue(r, oauthStateCookie))
+	removeAuthCookie(w, oauthStateCookie)
 	if state == "" || expectedState == "" || !hmac.Equal([]byte(state), []byte(expectedState)) {
-		return ctx.Redirect(getRedirectUrl(false, "error=request_forged"))
+		http.Redirect(w, r, getRedirectUrl(false, "error=request_forged"), http.StatusFound)
+		return nil
 	}
 
-	reqCtx := context.WithValue(ctx.Context(), oauth2.HTTPClient, oauthHTTPClient)
-	authCallbackUser, err := fetchOAuthUser(reqCtx, provider, ctx.Query("code"))
+	reqCtx := context.WithValue(r.Context(), oauth2.HTTPClient, oauthHTTPClient)
+	authCallbackUser, err := fetchOAuthUser(reqCtx, provider, r.URL.Query().Get("code"))
 	if err != nil {
-		return ctx.Redirect(getRedirectUrl(false, "error=auth_failed"))
+		http.Redirect(w, r, getRedirectUrl(false, "error=auth_failed"), http.StatusFound)
+		return nil
 	}
 	authCallbackUser.Email = normalizeEmail(authCallbackUser.Email)
 	if authCallbackUser.Email == "" {
-		return ctx.Redirect(getRedirectUrl(false, "error=auth_failed"))
+		http.Redirect(w, r, getRedirectUrl(false, "error=auth_failed"), http.StatusFound)
+		return nil
 	}
 
 	toCreateNewUser := false
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return ctx.Redirect(getRedirectUrl(false, "error=internal_server_error"))
+		http.Redirect(w, r, getRedirectUrl(false, "error=internal_server_error"), http.StatusFound)
+		return nil
 	}
 
 	queries := repository.New(pgConn)
-	dbUser, err := queries.GetUserByEmail(ctx.Context(), authCallbackUser.Email)
+	dbUser, err := queries.GetUserByEmail(r.Context(), authCallbackUser.Email)
 	if err != nil {
 		toCreateNewUser = true
 	}
@@ -230,13 +234,15 @@ func authCallback(ctx *fiber.Ctx) error {
 			repository.UserObjectType,
 			repository.LogData{"error": "oauth login attempted on credentials account"},
 		)
-		return ctx.Redirect(getRedirectUrl(false, "error=email_registered_with_password"))
+		http.Redirect(w, r, getRedirectUrl(false, "error=email_registered_with_password"), http.StatusFound)
+		return nil
 	}
 
 	if toCreateNewUser {
 		id, err := utils.GenerateUuidV7()
 		if err != nil {
-			return ctx.Redirect(getRedirectUrl(false, "error=internal_server_error"))
+			http.Redirect(w, r, getRedirectUrl(false, "error=internal_server_error"), http.StatusFound)
+			return nil
 		}
 
 		_newUser := repository.CreateUserParams{
@@ -248,11 +254,11 @@ func authCallback(ctx *fiber.Ctx) error {
 			RefreshToken:  authCallbackUser.RefreshToken,
 			Phone:         "",
 			Avatar:        authCallbackUser.Picture,
-			Locale:        i18n.LangFromCtx(ctx),
+			Locale:        i18n.LangFromContext(r.Context()),
 			EmailVerified: true, // the provider already proved the user owns this address
 		}
 
-		newUser, err := queries.CreateUser(ctx.Context(), _newUser)
+		newUser, err := queries.CreateUser(r.Context(), _newUser)
 		if err != nil {
 			go utils.LogError(
 				user_register,
@@ -261,7 +267,8 @@ func authCallback(ctx *fiber.Ctx) error {
 				repository.UserObjectType,
 				repository.LogData{"provider": "google", "error": err.Error()},
 			)
-			return ctx.Redirect(getRedirectUrl(false, "error=internal_server_error"))
+			http.Redirect(w, r, getRedirectUrl(false, "error=internal_server_error"), http.StatusFound)
+			return nil
 		}
 		go utils.LogInfo(
 			user_register,
@@ -274,40 +281,43 @@ func authCallback(ctx *fiber.Ctx) error {
 	}
 
 	go addUserToCache(dbUser)
-	updateUserLocale(ctx, queries, &dbUser)
+	updateUserLocale(r, queries, &dbUser)
 
 	// the OAuth provider proves who the user is, but an enabled second factor
 	// must still be asked for: hand the login page a challenge instead of a session
-	if dbUser.TwoFactorEnabled && !isTrustedDevice(ctx, dbUser) {
+	if dbUser.TwoFactorEnabled && !isTrustedDevice(r, dbUser) {
 		challenge, err := generateTwoFactorChallenge(dbUser)
 		if err != nil {
-			return ctx.Redirect(getRedirectUrl(false, "error=internal_server_error"))
+			http.Redirect(w, r, getRedirectUrl(false, "error=internal_server_error"), http.StatusFound)
+			return nil
 		}
-		return ctx.Redirect(getRedirectUrl(true, "twoFactorRequired=true", "challenge="+url.QueryEscape(challenge)))
+		http.Redirect(w, r, getRedirectUrl(true, "twoFactorRequired=true", "challenge="+url.QueryEscape(challenge)), http.StatusFound)
+		return nil
 	}
 
-	if err := startSession(ctx, queries, dbUser); err != nil {
-		return ctx.Redirect(getRedirectUrl(false, "error=no_token"))
+	if err := startSession(w, r, queries, dbUser); err != nil {
+		http.Redirect(w, r, getRedirectUrl(false, "error=no_token"), http.StatusFound)
+		return nil
 	}
 
 	// the session lives in the httpOnly cookie only — never in a redirect URL
-	return ctx.Redirect(getRedirectUrl(true))
+	http.Redirect(w, r, getRedirectUrl(true), http.StatusFound)
+	return nil
 }
 
-func logout(ctx *fiber.Ctx) error {
-	userEmail := utils.GetUserEmailFromCtx(ctx)
+func logout(w http.ResponseWriter, r *http.Request) error {
+	userEmail := utils.UserEmailFromContext(r.Context())
 
 	// the route is public so logout always clears the cookie, but a valid
 	// session should also stop being listed as an active device
-	if userID, sessionID := utils.ParseSessionFromToken(ctx.Cookies("token")); userID != uuid.Nil && sessionID != uuid.Nil {
+	if userID, sessionID := utils.ParseSessionFromToken(cookieValue(r, "token")); userID != uuid.Nil && sessionID != uuid.Nil {
 		if pgConn, err := utils.GetPostgresDB(); err == nil {
-			repository.New(pgConn).RevokeUserSession(ctx.Context(), repository.RevokeUserSessionParams{ID: sessionID, UserID: userID})
+			repository.New(pgConn).RevokeUserSession(r.Context(), repository.RevokeUserSessionParams{ID: sessionID, UserID: userID})
 		}
 	}
 
-	removeCookie(ctx)
+	removeCookie(w)
 	go utils.LogInfo(user_logout, userEmail, uuid.Nil, repository.UserObjectType)
-	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Logged out successfully")),
-	)
+	utils.SendJSON(w, http.StatusOK, utils.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "Logged out successfully")))
+	return nil
 }

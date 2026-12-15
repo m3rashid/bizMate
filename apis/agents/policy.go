@@ -3,6 +3,7 @@ package agents
 import (
 	"encoding/json"
 	"errors"
+	"net/http"
 	"time"
 
 	"bizMate/contracts"
@@ -10,7 +11,6 @@ import (
 	"bizMate/repository"
 	"bizMate/utils"
 
-	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -39,60 +39,62 @@ func firstOfMonth() time.Time {
 	return time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.UTC)
 }
 
-func getWorkspacePolicy(ctx *fiber.Ctx) error {
-	_, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+func getWorkspacePolicy(w http.ResponseWriter, r *http.Request) error {
+	_, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
 	if workspaceId == uuid.Nil {
-		return fiber.NewError(fiber.StatusUnauthorized)
+		return utils.NewError(http.StatusUnauthorized)
 	}
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 
-	row, err := queries.GetWorkspaceAgentPolicy(ctx.Context(), workspaceId)
+	row, err := queries.GetWorkspaceAgentPolicy(r.Context(), workspaceId)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return ctx.Status(fiber.StatusOK).JSON(
-			utils.SendResponse(defaultPolicyResponse(workspaceId), i18n.ToLocalString(ctx, "Agent policy fetched successfully")),
+		utils.SendJSON(w, http.StatusOK,
+			utils.SendResponse(defaultPolicyResponse(workspaceId), i18n.ToLocalStringCtx(r.Context(), "Agent policy fetched successfully")),
 		)
+		return nil
 	}
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
-	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(contracts.WorkspaceAgentPolicyFromModel(row), i18n.ToLocalString(ctx, "Agent policy fetched successfully")),
+	utils.SendJSON(w, http.StatusOK,
+		utils.SendResponse(contracts.WorkspaceAgentPolicyFromModel(row), i18n.ToLocalStringCtx(r.Context(), "Agent policy fetched successfully")),
 	)
+	return nil
 }
 
-func updateWorkspacePolicy(ctx *fiber.Ctx) error {
-	userId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+func updateWorkspacePolicy(w http.ResponseWriter, r *http.Request) error {
+	userId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
 	if userId == uuid.Nil || workspaceId == uuid.Nil {
-		return fiber.NewError(fiber.StatusUnauthorized)
+		return utils.NewError(http.StatusUnauthorized)
 	}
 
 	var req contracts.UpdateWorkspacePolicyRequest
-	if err := ctx.BodyParser(&req); err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid request body"))
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid request body"))
 	}
 	if req.ExternalPolicy == "" {
 		req.ExternalPolicy = "allowlist"
 	}
 	if !validExternalPolicies[req.ExternalPolicy] {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid external connections policy"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid external connections policy"))
 	}
 	if req.PoolLimit < 0 {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Credit pool cannot be negative"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Credit pool cannot be negative"))
 	}
 	for _, objectType := range req.ForbiddenObjectTypes {
 		if !knownObjectTypes[objectType] {
-			return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Unknown object type"))
+			return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown object type"))
 		}
 	}
 	for _, objectType := range req.ApprovalFloor {
 		if !knownObjectTypes[objectType] {
-			return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Unknown object type"))
+			return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown object type"))
 		}
 	}
 
@@ -101,25 +103,25 @@ func updateWorkspacePolicy(ctx *fiber.Ctx) error {
 
 	forbidden, err := json.Marshal(append([]string{}, req.ForbiddenObjectTypes...))
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	floor, err := json.Marshal(append([]string{}, req.ApprovalFloor...))
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 
 	backgroundLimit, err := numericFromFloat(req.BackgroundLimit)
 	if err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid request body"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid request body"))
 	}
 
-	row, err := queries.UpsertWorkspaceAgentPolicy(ctx.Context(), repository.UpsertWorkspaceAgentPolicyParams{
+	row, err := queries.UpsertWorkspaceAgentPolicy(r.Context(), repository.UpsertWorkspaceAgentPolicyParams{
 		WorkspaceID:          workspaceId,
 		Enabled:              req.Enabled,
 		ExternalPolicy:       req.ExternalPolicy,
@@ -131,7 +133,7 @@ func updateWorkspacePolicy(ctx *fiber.Ctx) error {
 		BackgroundLimit:      backgroundLimit,
 	})
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	// existing accounts for the period must see the new pool limit immediately
@@ -141,7 +143,7 @@ func updateWorkspacePolicy(ctx *fiber.Ctx) error {
 		if kind == "background" {
 			limit = req.BackgroundLimit
 		}
-		_ = queries.UpdateWorkspaceAccountLimit(ctx.Context(), repository.UpdateWorkspaceAccountLimitParams{
+		_ = queries.UpdateWorkspaceAccountLimit(r.Context(), repository.UpdateWorkspaceAccountLimitParams{
 			WorkspaceID: workspaceId,
 			Kind:        kind,
 			Limit:       limit,
@@ -149,11 +151,12 @@ func updateWorkspacePolicy(ctx *fiber.Ctx) error {
 		})
 	}
 
-	go utils.LogInfo(repository.AgentEventPolicyUpdated, utils.GetUserEmailFromCtx(ctx), workspaceId, repository.AgentObjectType, repository.LogData{
+	go utils.LogInfo(repository.AgentEventPolicyUpdated, utils.UserEmailFromContext(r.Context()), workspaceId, repository.AgentObjectType, repository.LogData{
 		"enabled": req.Enabled,
 	})
 
-	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(contracts.WorkspaceAgentPolicyFromModel(row), i18n.ToLocalString(ctx, "Agent policy updated successfully")),
+	utils.SendJSON(w, http.StatusOK,
+		utils.SendResponse(contracts.WorkspaceAgentPolicyFromModel(row), i18n.ToLocalStringCtx(r.Context(), "Agent policy updated successfully")),
 	)
+	return nil
 }

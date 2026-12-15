@@ -17,10 +17,11 @@ import (
 	"github.com/google/uuid"
 )
 
+var streamMux = http.NewServeMux()
+
 func TestMain(m *testing.M) {
-	os.Exit(harness.Main(m, func(env *harness.Env) {
-		Setup("/api/:workspaceId/agents", env.App)
-	}))
+	SetupHTTP("/api/{workspaceId}/agents", streamMux)
+	os.Exit(harness.Main(m))
 }
 
 // Reconnecting to the SSE stream with Last-Event-ID must replay only the
@@ -62,10 +63,9 @@ func TestStreamReplaysAfterLastEventID(t *testing.T) {
 	req.AddCookie(&http.Cookie{Name: "token", Value: "Bearer " + env.Token})
 	req.Header.Set("Last-Event-ID", strconv.Itoa(int(first.Seq)))
 
-	resp, err := env.App.Test(req, -1)
-	if err != nil {
-		t.Fatalf("stream request: %v", err)
-	}
+	rec := httptest.NewRecorder()
+	streamMux.ServeHTTP(rec, req)
+	resp := rec.Result()
 	defer resp.Body.Close()
 	body, err := io.ReadAll(resp.Body)
 	if err != nil {

@@ -4,11 +4,12 @@ import (
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/hex"
+	"net/http"
 	"time"
 
 	"bizMate/repository"
+	"bizMate/utils"
 
-	"github.com/gofiber/fiber/v2"
 	"github.com/golang-jwt/jwt/v5"
 )
 
@@ -41,7 +42,7 @@ func twoFactorBinding(secret string) string {
 
 func generateTrustedDeviceToken(user repository.User) (string, error) {
 	if user.TwoFactorSecret == nil {
-		return "", fiber.ErrBadRequest
+		return "", utils.NewError(http.StatusBadRequest)
 	}
 	secret, err := decryptTwoFactorSecret(*user.TwoFactorSecret)
 	if err != nil {
@@ -64,12 +65,12 @@ func parseTrustedDeviceToken(token string) (*trustedDeviceClaims, error) {
 	claims := &trustedDeviceClaims{}
 	parsed, err := jwt.ParseWithClaims(token, claims, func(t *jwt.Token) (interface{}, error) {
 		if t.Method.Alg() != jwt.SigningMethodHS256.Alg() {
-			return nil, fiber.ErrUnauthorized
+			return nil, utils.NewError(http.StatusUnauthorized)
 		}
 		return twoFactorTrustedDeviceKey(), nil
 	})
 	if err != nil || !parsed.Valid || claims.Purpose != trustedDevicePurpose {
-		return nil, fiber.ErrUnauthorized
+		return nil, utils.NewError(http.StatusUnauthorized)
 	}
 	return claims, nil
 }
@@ -90,8 +91,8 @@ func trustedDeviceMatches(claims *trustedDeviceClaims, user repository.User) boo
 
 // isTrustedDevice reports whether this browser holds a valid, unexpired
 // trust token for the account's current secret and token version.
-func isTrustedDevice(ctx *fiber.Ctx, user repository.User) bool {
-	token := ctx.Cookies(trustedDeviceCookieName)
+func isTrustedDevice(r *http.Request, user repository.User) bool {
+	token := cookieValue(r, trustedDeviceCookieName)
 	if token == "" {
 		return false
 	}
@@ -102,10 +103,10 @@ func isTrustedDevice(ctx *fiber.Ctx, user repository.User) bool {
 	return trustedDeviceMatches(claims, user)
 }
 
-func setTrustedDeviceCookie(ctx *fiber.Ctx, token string) {
-	setAuthCookie(ctx, trustedDeviceCookieName, token, int(trustedDeviceDuration.Seconds()))
+func setTrustedDeviceCookie(w http.ResponseWriter, token string) {
+	setAuthCookie(w, trustedDeviceCookieName, token, int(trustedDeviceDuration.Seconds()))
 }
 
-func removeTrustedDeviceCookie(ctx *fiber.Ctx) {
-	removeAuthCookie(ctx, trustedDeviceCookieName)
+func removeTrustedDeviceCookie(w http.ResponseWriter) {
+	removeAuthCookie(w, trustedDeviceCookieName)
 }

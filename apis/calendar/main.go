@@ -1,66 +1,72 @@
 package calendar
 
 import (
+	"net/http"
+
 	"bizMate/apis/permissions"
 	"bizMate/repository"
 	"bizMate/utils"
-
-	"github.com/gofiber/fiber/v2"
 )
 
-func Setup(initialRoute string, app *fiber.App) {
-	app.Get(initialRoute+"/month", utils.CheckAuthMiddlewareWithWorkspace, getCalendarEventsByMonth)
+func SetupHTTP(initialRoute string, mux *http.ServeMux) {
+	utils.Route(mux, "GET "+initialRoute+"/month", utils.Handler(getCalendarEventsByMonth), utils.CheckAuthWithWorkspace)
 
-	app.Get("/api/calendar/feed/:token", getCalendarFeed)
+	utils.Route(mux, "GET /api/calendar/feed/{token}", utils.Handler(getCalendarFeed))
 
-	app.Get(initialRoute+"/ics", utils.CheckAuthMiddlewareWithWorkspace, exportCalendarICS)
+	utils.Route(mux, "GET "+initialRoute+"/ics", utils.Handler(exportCalendarICS), utils.CheckAuthWithWorkspace)
 
-	app.Get(initialRoute+"/feed", utils.CheckAuthMiddlewareWithWorkspace, getCalendarFeedToken)
+	utils.Route(mux, "GET "+initialRoute+"/feed", utils.Handler(getCalendarFeedToken), utils.CheckAuthWithWorkspace)
 
-	app.Post(
-		initialRoute+"/import",
-		utils.CheckAuthMiddlewareWithWorkspace,
-		permissions.CheckPermissionMiddleware(repository.CalendarEventObjectType, repository.PermissionLevelCreate),
-		importCalendarICS,
+	utils.Route(
+		mux,
+		"POST "+initialRoute+"/import",
+		utils.Handler(importCalendarICS),
+		utils.CheckAuthWithWorkspace,
+		permissions.CheckPermission(repository.CalendarEventObjectType, repository.PermissionLevelCreate),
 	)
 
-	app.Get(initialRoute+"/week", utils.CheckAuthMiddlewareWithWorkspace, getCalendarEventsByWeek)
+	utils.Route(mux, "GET "+initialRoute+"/week", utils.Handler(getCalendarEventsByWeek), utils.CheckAuthWithWorkspace)
 
-	app.Get(initialRoute+"/day", utils.CheckAuthMiddlewareWithWorkspace, getCalendarEventsByDay)
+	utils.Route(mux, "GET "+initialRoute+"/day", utils.Handler(getCalendarEventsByDay), utils.CheckAuthWithWorkspace)
 
-	app.Post(
-		initialRoute+"/find-time",
-		utils.CheckAuthMiddlewareWithWorkspace,
-		permissions.CheckPermissionMiddleware(repository.CalendarEventObjectType, repository.PermissionLevelRead),
-		findCalendarTime,
+	utils.Route(
+		mux,
+		"POST "+initialRoute+"/find-time",
+		utils.Handler(findCalendarTime),
+		utils.CheckAuthWithWorkspace,
+		permissions.CheckPermission(repository.CalendarEventObjectType, repository.PermissionLevelRead),
 	)
 
-	app.Get(initialRoute+"/single/:eventId", utils.CheckAuthMiddlewareWithWorkspace, getSingleCalendarEventById)
+	utils.Route(mux, "GET "+initialRoute+"/single/{eventId}", utils.Handler(getSingleCalendarEventById), utils.CheckAuthWithWorkspace)
 
-	app.Post(
-		initialRoute+"/invite/respond",
-		utils.CheckAuthMiddlewareWithWorkspace,
-		respondToCalendarInvite,
+	utils.Route(
+		mux,
+		"POST "+initialRoute+"/invite/respond",
+		utils.Handler(respondToCalendarInvite),
+		utils.CheckAuthWithWorkspace,
 	)
 
-	app.Post(
-		initialRoute+"/create",
-		utils.CheckAuthMiddlewareWithWorkspace,
-		permissions.CheckPermissionMiddleware(repository.CalendarEventObjectType, repository.PermissionLevelCreate),
-		createCalendarEvent,
+	utils.Route(
+		mux,
+		"POST "+initialRoute+"/create",
+		utils.Handler(createCalendarEvent),
+		utils.CheckAuthWithWorkspace,
+		permissions.CheckPermission(repository.CalendarEventObjectType, repository.PermissionLevelCreate),
 	)
 
-	app.Post(
-		initialRoute+"/update",
-		utils.CheckAuthMiddlewareWithWorkspace,
-		permissions.CheckPermissionMiddleware(repository.CalendarEventObjectType, repository.PermissionLevelUpdate),
-		updateCalendarEvent,
+	utils.Route(
+		mux,
+		"POST "+initialRoute+"/update",
+		utils.Handler(updateCalendarEvent),
+		utils.CheckAuthWithWorkspace,
+		permissions.CheckPermission(repository.CalendarEventObjectType, repository.PermissionLevelUpdate),
 	)
 
-	app.Post(
-		initialRoute+"/delete/:eventId",
-		utils.CheckAuthMiddlewareWithWorkspace,
-		permissions.CheckPermissionMiddleware(repository.CalendarEventObjectType, repository.PermissionLevelDelete),
-		deleteCalendarEvent,
+	utils.Route(
+		mux,
+		"POST "+initialRoute+"/delete/{eventId}",
+		utils.Handler(deleteCalendarEvent),
+		utils.CheckAuthWithWorkspace,
+		permissions.CheckPermission(repository.CalendarEventObjectType, repository.PermissionLevelDelete),
 	)
 }

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 
 	agentdomain "bizMate/agents"
 	"bizMate/apis/permissions"
@@ -14,85 +15,85 @@ import (
 	permissionservice "bizMate/services/permissions"
 	"bizMate/utils"
 
-	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-func listApprovals(ctx *fiber.Ctx) error {
-	userId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+func listApprovals(w http.ResponseWriter, r *http.Request) error {
+	userId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
 	if userId == uuid.Nil || workspaceId == uuid.Nil {
-		return fiber.NewError(fiber.StatusUnauthorized)
+		return utils.NewError(http.StatusUnauthorized)
 	}
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 
 	// managers see the whole workspace's pending approvals; everyone else
 	// sees their own
 	ownerID := pgtype.UUID{Bytes: userId, Valid: true}
-	if permissions.HasPermission(ctx, repository.AgentObjectType, repository.PermissionLevelUpdate) {
+	if permissions.HasPermissionRequest(r, repository.AgentObjectType, repository.PermissionLevelUpdate) {
 		ownerID = pgtype.UUID{}
 	}
 
-	cards, err := queries.ListPendingApprovalCards(ctx.Context(), repository.ListPendingApprovalCardsParams{
+	cards, err := queries.ListPendingApprovalCards(r.Context(), repository.ListPendingApprovalCardsParams{
 		WorkspaceID: workspaceId,
 		OwnerID:     ownerID,
 	})
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
-	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(contracts.ApprovalCardsFromRows(cards), i18n.ToLocalString(ctx, "Approvals fetched successfully")),
+	utils.SendJSON(w, http.StatusOK,
+		utils.SendResponse(contracts.ApprovalCardsFromRows(cards), i18n.ToLocalStringCtx(r.Context(), "Approvals fetched successfully")),
 	)
+	return nil
 }
 
-func getApproval(ctx *fiber.Ctx) error {
-	userId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+func getApproval(w http.ResponseWriter, r *http.Request) error {
+	userId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
 	if userId == uuid.Nil || workspaceId == uuid.Nil {
-		return fiber.NewError(fiber.StatusUnauthorized)
+		return utils.NewError(http.StatusUnauthorized)
 	}
 
-	approvalId, err := utils.StringToUuid(ctx.Params("approvalId"))
+	approvalId, err := utils.StringToUuid(r.PathValue("approvalId"))
 	if err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid approval ID"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid approval ID"))
 	}
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 
-	approval, err := queries.GetApprovalRequest(ctx.Context(), approvalId)
+	approval, err := queries.GetApprovalRequest(r.Context(), approvalId)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Approval not found"))
+		return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Approval not found"))
 	}
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
-	action, err := queries.GetAgentAction(ctx.Context(), approval.ActionID)
+	action, err := queries.GetAgentAction(r.Context(), approval.ActionID)
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
-	run, err := queries.GetAgentRun(ctx.Context(), action.RunID)
+	run, err := queries.GetAgentRun(r.Context(), action.RunID)
 	if errors.Is(err, pgx.ErrNoRows) || (err == nil && run.WorkspaceID != workspaceId) {
-		return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Approval not found"))
+		return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Approval not found"))
 	}
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
-	if approval.OwnerID != userId && !permissions.HasPermission(ctx, repository.AgentObjectType, repository.PermissionLevelUpdate) {
-		return fiber.NewError(fiber.StatusForbidden, i18n.ToLocalString(ctx, "You cannot view this approval"))
+	if approval.OwnerID != userId && !permissions.HasPermissionRequest(r, repository.AgentObjectType, repository.PermissionLevelUpdate) {
+		return utils.NewError(http.StatusForbidden, i18n.ToLocalStringCtx(r.Context(), "You cannot view this approval"))
 	}
 
-	agent, err := queries.GetAgentById(ctx.Context(), run.AgentID)
+	agent, err := queries.GetAgentById(r.Context(), run.AgentID)
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	detail := contracts.ApprovalDetail{
@@ -115,9 +116,10 @@ func getApproval(ctx *fiber.Ctx) error {
 		detail.Action.UndoExpiresAt = &expires
 	}
 
-	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(detail, i18n.ToLocalString(ctx, "Approval fetched successfully")),
+	utils.SendJSON(w, http.StatusOK,
+		utils.SendResponse(detail, i18n.ToLocalStringCtx(r.Context(), "Approval fetched successfully")),
 	)
+	return nil
 }
 
 // rawJson keeps jsonb columns as JSON instead of base64-encoded bytes.
@@ -128,110 +130,111 @@ func rawJson(raw []byte) json.RawMessage {
 	return json.RawMessage(raw)
 }
 
-func decideApproval(ctx *fiber.Ctx) error {
-	userId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+func decideApproval(w http.ResponseWriter, r *http.Request) error {
+	userId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
 	if userId == uuid.Nil || workspaceId == uuid.Nil {
-		return fiber.NewError(fiber.StatusUnauthorized)
+		return utils.NewError(http.StatusUnauthorized)
 	}
 
-	approvalId, err := utils.StringToUuid(ctx.Params("approvalId"))
+	approvalId, err := utils.StringToUuid(r.PathValue("approvalId"))
 	if err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid approval ID"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid approval ID"))
 	}
 
 	var req contracts.DecideApprovalRequest
-	if err := ctx.BodyParser(&req); err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid request body"))
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid request body"))
 	}
 	if req.Decision != "approve" && req.Decision != "reject" {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Decision must be approve or reject"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Decision must be approve or reject"))
 	}
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 
-	approval, err := queries.GetApprovalRequest(ctx.Context(), approvalId)
+	approval, err := queries.GetApprovalRequest(r.Context(), approvalId)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Approval not found"))
+		return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Approval not found"))
 	}
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
-	if approval.OwnerID != userId && !permissions.HasPermission(ctx, repository.AgentObjectType, repository.PermissionLevelUpdate) {
-		return fiber.NewError(fiber.StatusForbidden, i18n.ToLocalString(ctx, "You cannot decide this approval"))
+	if approval.OwnerID != userId && !permissions.HasPermissionRequest(r, repository.AgentObjectType, repository.PermissionLevelUpdate) {
+		return utils.NewError(http.StatusForbidden, i18n.ToLocalStringCtx(r.Context(), "You cannot decide this approval"))
 	}
 
-	action, err := queries.GetAgentAction(ctx.Context(), approval.ActionID)
+	action, err := queries.GetAgentAction(r.Context(), approval.ActionID)
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
-	run, err := queries.GetAgentRun(ctx.Context(), action.RunID)
+	run, err := queries.GetAgentRun(r.Context(), action.RunID)
 	if errors.Is(err, pgx.ErrNoRows) || (err == nil && run.WorkspaceID != workspaceId) {
-		return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Approval not found"))
+		return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Approval not found"))
 	}
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	note := req.Note
 	approver := pgtype.UUID{Bytes: userId, Valid: true}
 
-	tx, err := pgConn.Begin(ctx.Context())
+	tx, err := pgConn.Begin(r.Context())
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
-	defer tx.Rollback(ctx.Context())
+	defer tx.Rollback(r.Context())
 	txQueries := queries.WithTx(tx)
 
-	lockedApproval, err := txQueries.GetApprovalRequestForUpdate(ctx.Context(), approvalId)
+	lockedApproval, err := txQueries.GetApprovalRequestForUpdate(r.Context(), approvalId)
 	if err != nil || lockedApproval.Status != "pending" {
-		return fiber.NewError(fiber.StatusConflict, i18n.ToLocalString(ctx, "This approval was already decided"))
+		return utils.NewError(http.StatusConflict, i18n.ToLocalStringCtx(r.Context(), "This approval was already decided"))
 	}
-	lockedAction, err := txQueries.GetAgentActionForUpdate(ctx.Context(), approval.ActionID)
+	lockedAction, err := txQueries.GetAgentActionForUpdate(r.Context(), approval.ActionID)
 	if err != nil || lockedAction.Status != "pending_approval" {
-		return fiber.NewError(fiber.StatusConflict, i18n.ToLocalString(ctx, "This action is no longer waiting for approval"))
+		return utils.NewError(http.StatusConflict, i18n.ToLocalStringCtx(r.Context(), "This action is no longer waiting for approval"))
 	}
 
 	if req.Decision == "reject" {
 		rejectedCode := "approval_rejected"
-		if _, err := txQueries.DecideApprovalRequest(ctx.Context(), repository.DecideApprovalRequestParams{
+		if _, err := txQueries.DecideApprovalRequest(r.Context(), repository.DecideApprovalRequestParams{
 			ID: approvalId, Status: "rejected", ApproverID: approver, DecisionNote: &note,
 		}); err != nil {
-			return fiber.NewError(fiber.StatusInternalServerError)
+			return utils.NewError(http.StatusInternalServerError)
 		}
-		if _, err := txQueries.SetAgentActionStatus(ctx.Context(), repository.SetAgentActionStatusParams{
+		if _, err := txQueries.SetAgentActionStatus(r.Context(), repository.SetAgentActionStatusParams{
 			ID: action.ID, Status: "rejected", Status_2: "pending_approval",
 		}); err != nil {
-			return fiber.NewError(fiber.StatusInternalServerError)
+			return utils.NewError(http.StatusInternalServerError)
 		}
-		if _, err := txQueries.UpdateAgentRunStatus(ctx.Context(), repository.UpdateAgentRunStatusParams{
+		if _, err := txQueries.UpdateAgentRunStatus(r.Context(), repository.UpdateAgentRunStatusParams{
 			ID: run.ID, Status: "canceled", ErrorCode: &rejectedCode, Status_2: "waiting_approval",
 		}); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
-				return fiber.NewError(fiber.StatusConflict, i18n.ToLocalString(ctx, "This run is no longer waiting for approval"))
+				return utils.NewError(http.StatusConflict, i18n.ToLocalStringCtx(r.Context(), "This run is no longer waiting for approval"))
 			}
-			return fiber.NewError(fiber.StatusInternalServerError)
+			return utils.NewError(http.StatusInternalServerError)
 		}
-		if err := tx.Commit(ctx.Context()); err != nil {
-			return fiber.NewError(fiber.StatusInternalServerError)
+		if err := tx.Commit(r.Context()); err != nil {
+			return utils.NewError(http.StatusInternalServerError)
 		}
 
-		_, _ = (agentdomain.RunStore{Queries: queries}).AppendEvent(ctx.Context(), run.ID, "approval.decided", map[string]interface{}{"approvalId": approvalId.String(), "decision": "rejected"})
-		go utils.LogInfo(repository.AgentEventActionRejected, utils.GetUserEmailFromCtx(ctx), workspaceId, repository.AgentObjectType, repository.LogData{
+		_, _ = (agentdomain.RunStore{Queries: queries}).AppendEvent(r.Context(), run.ID, "approval.decided", map[string]interface{}{"approvalId": approvalId.String(), "decision": "rejected"})
+		go utils.LogInfo(repository.AgentEventActionRejected, utils.UserEmailFromContext(r.Context()), workspaceId, repository.AgentObjectType, repository.LogData{
 			"agent_id": run.AgentID.String(), "owner_id": run.OwnerID.String(), "approval_id": approvalId.String(),
 		})
-		notifications.NotifyAgentUser(ctx.Context(), queries, workspaceId, approval.OwnerID, "Approval rejected",
+		notifications.NotifyAgentUser(r.Context(), queries, workspaceId, approval.OwnerID, "Approval rejected",
 			action.ToolName+" was not approved.", fmt.Sprintf("/app/%s/approvals", workspaceId), approvalId)
-		return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Approval rejected")))
+		utils.SendJSON(w, http.StatusOK, utils.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "Approval rejected")))
+		return nil
 	}
 
 	// an approver may correct the proposal before it runs; the diff stays in sync
 	if req.Decision == "approve" && len(req.Input) > 0 {
 		if !json.Valid(req.Input) {
-			return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid action input"))
+			return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid action input"))
 		}
 		diff := action.Diff
 		var parsed map[string]json.RawMessage
@@ -241,12 +244,12 @@ func decideApproval(ctx *fiber.Ctx) error {
 				diff = merged
 			}
 		}
-		if _, err := txQueries.UpdateAgentActionProposal(ctx.Context(), repository.UpdateAgentActionProposalParams{
+		if _, err := txQueries.UpdateAgentActionProposal(r.Context(), repository.UpdateAgentActionProposalParams{
 			ID:    action.ID,
 			Input: req.Input,
 			Diff:  diff,
 		}); err != nil {
-			return fiber.NewError(fiber.StatusInternalServerError)
+			return utils.NewError(http.StatusInternalServerError)
 		}
 		action.Input = req.Input
 	}
@@ -255,16 +258,16 @@ func decideApproval(ctx *fiber.Ctx) error {
 	// revoked while the approval was waiting
 	registry := agentdomain.DefaultRegistry()
 	env := agentdomain.ActorEnv(queries, run)
-	_, reason, checkErr := registry.Check(ctx.Context(), env, action.ToolName)
+	_, reason, checkErr := registry.Check(r.Context(), env, action.ToolName)
 	deniedCode := ""
 	deniedMessage := ""
 	if checkErr != nil || reason != permissionservice.ReasonAllowed {
 		deniedCode = "permission_denied"
 		deniedMessage = "The agent no longer has permission for this action"
 	} else {
-		exhausted, budgetErr := agentdomain.BudgetExhausted(ctx.Context(), txQueries, run)
+		exhausted, budgetErr := agentdomain.BudgetExhausted(r.Context(), txQueries, run)
 		if budgetErr != nil {
-			return fiber.NewError(fiber.StatusInternalServerError)
+			return utils.NewError(http.StatusInternalServerError)
 		}
 		if exhausted {
 			deniedCode = "budget_exhausted"
@@ -272,122 +275,125 @@ func decideApproval(ctx *fiber.Ctx) error {
 		}
 	}
 	if deniedCode != "" {
-		_, _ = txQueries.DecideApprovalRequest(ctx.Context(), repository.DecideApprovalRequestParams{
+		_, _ = txQueries.DecideApprovalRequest(r.Context(), repository.DecideApprovalRequestParams{
 			ID: approvalId, Status: "canceled", ApproverID: approver, DecisionNote: &note,
 		})
-		_, _ = txQueries.SetAgentActionStatus(ctx.Context(), repository.SetAgentActionStatusParams{
+		_, _ = txQueries.SetAgentActionStatus(r.Context(), repository.SetAgentActionStatusParams{
 			ID: action.ID, Status: "failed", Status_2: "pending_approval",
 		})
-		_, _ = txQueries.UpdateAgentRunStatus(ctx.Context(), repository.UpdateAgentRunStatusParams{
+		_, _ = txQueries.UpdateAgentRunStatus(r.Context(), repository.UpdateAgentRunStatusParams{
 			ID: run.ID, Status: "failed", ErrorCode: &deniedCode, Status_2: "waiting_approval",
 		})
-		if err := tx.Commit(ctx.Context()); err != nil {
-			return fiber.NewError(fiber.StatusInternalServerError)
+		if err := tx.Commit(r.Context()); err != nil {
+			return utils.NewError(http.StatusInternalServerError)
 		}
-		return fiber.NewError(fiber.StatusConflict, i18n.ToLocalString(ctx, deniedMessage))
+		return utils.NewError(http.StatusConflict, i18n.ToLocalStringCtx(r.Context(), deniedMessage))
 	}
 
-	if _, err := txQueries.DecideApprovalRequest(ctx.Context(), repository.DecideApprovalRequestParams{
+	if _, err := txQueries.DecideApprovalRequest(r.Context(), repository.DecideApprovalRequestParams{
 		ID: approvalId, Status: "approved", ApproverID: approver, DecisionNote: &note,
 	}); err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
-	if _, err := txQueries.SetAgentActionStatus(ctx.Context(), repository.SetAgentActionStatusParams{
+	if _, err := txQueries.SetAgentActionStatus(r.Context(), repository.SetAgentActionStatusParams{
 		ID: action.ID, Status: "approved", Status_2: "pending_approval",
 	}); err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
-	if _, err := txQueries.UpdateAgentRunStatus(ctx.Context(), repository.UpdateAgentRunStatusParams{
+	if _, err := txQueries.UpdateAgentRunStatus(r.Context(), repository.UpdateAgentRunStatusParams{
 		ID: run.ID, Status: "queued", Status_2: "waiting_approval",
 	}); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			// canceled or paused after the decision was read: nothing to resume
-			return fiber.NewError(fiber.StatusConflict, i18n.ToLocalString(ctx, "This run is no longer waiting for approval"))
+			return utils.NewError(http.StatusConflict, i18n.ToLocalStringCtx(r.Context(), "This run is no longer waiting for approval"))
 		}
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
-	if err := tx.Commit(ctx.Context()); err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+	if err := tx.Commit(r.Context()); err != nil {
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
-	_, _ = (agentdomain.RunStore{Queries: queries}).AppendEvent(ctx.Context(), run.ID, "approval.decided", map[string]interface{}{"approvalId": approvalId.String(), "decision": "approved"})
-	agentdomain.StartApprovalResume(ctx.Context(), queries, action.ID)
+	_, _ = (agentdomain.RunStore{Queries: queries}).AppendEvent(r.Context(), run.ID, "approval.decided", map[string]interface{}{"approvalId": approvalId.String(), "decision": "approved"})
+	agentdomain.StartApprovalResume(r.Context(), queries, action.ID)
 
-	go utils.LogInfo(repository.AgentEventActionApproved, utils.GetUserEmailFromCtx(ctx), workspaceId, repository.AgentObjectType, repository.LogData{
+	go utils.LogInfo(repository.AgentEventActionApproved, utils.UserEmailFromContext(r.Context()), workspaceId, repository.AgentObjectType, repository.LogData{
 		"agent_id": run.AgentID.String(), "owner_id": run.OwnerID.String(), "approval_id": approvalId.String(),
 	})
-	notifications.NotifyAgentUser(ctx.Context(), queries, workspaceId, approval.OwnerID, "Approval accepted",
+	notifications.NotifyAgentUser(r.Context(), queries, workspaceId, approval.OwnerID, "Approval accepted",
 		action.ToolName+" was approved.", fmt.Sprintf("/app/%s/approvals", workspaceId), approvalId)
 
-	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Approval accepted")))
+	utils.SendJSON(w, http.StatusOK, utils.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "Approval accepted")))
+	return nil
 }
 
-func undoAction(ctx *fiber.Ctx) error {
-	userId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+func undoAction(w http.ResponseWriter, r *http.Request) error {
+	userId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
 	if userId == uuid.Nil || workspaceId == uuid.Nil {
-		return fiber.NewError(fiber.StatusUnauthorized)
+		return utils.NewError(http.StatusUnauthorized)
 	}
 
-	actionId, err := utils.StringToUuid(ctx.Params("actionId"))
+	actionId, err := utils.StringToUuid(r.PathValue("actionId"))
 	if err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid action ID"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid action ID"))
 	}
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 
-	action, err := queries.GetAgentAction(ctx.Context(), actionId)
+	action, err := queries.GetAgentAction(r.Context(), actionId)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Action not found"))
+		return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Action not found"))
 	}
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
-	run, err := queries.GetAgentRun(ctx.Context(), action.RunID)
+	run, err := queries.GetAgentRun(r.Context(), action.RunID)
 	if errors.Is(err, pgx.ErrNoRows) || (err == nil && run.WorkspaceID != workspaceId) {
-		return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Action not found"))
+		return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Action not found"))
 	}
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
-	if run.OwnerID != userId && !permissions.HasPermission(ctx, repository.AgentObjectType, repository.PermissionLevelUpdate) {
-		return fiber.NewError(fiber.StatusForbidden, i18n.ToLocalString(ctx, "You cannot undo this action"))
+	if run.OwnerID != userId && !permissions.HasPermissionRequest(r, repository.AgentObjectType, repository.PermissionLevelUpdate) {
+		return utils.NewError(http.StatusForbidden, i18n.ToLocalStringCtx(r.Context(), "You cannot undo this action"))
 	}
 
-	agentdomain.StartUndo(ctx.Context(), queries, workspaceId, action.ID)
-	return ctx.Status(fiber.StatusAccepted).JSON(utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Undo requested")))
+	agentdomain.StartUndo(r.Context(), queries, workspaceId, action.ID)
+	utils.SendJSON(w, http.StatusAccepted, utils.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "Undo requested")))
+	return nil
 }
 
 // undoRun reverses every completed, still-undoable action of one run.
-func undoRun(ctx *fiber.Ctx) error {
-	_, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+func undoRun(w http.ResponseWriter, r *http.Request) error {
+	_, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
 	if workspaceId == uuid.Nil {
-		return fiber.NewError(fiber.StatusUnauthorized)
+		return utils.NewError(http.StatusUnauthorized)
 	}
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 
-	run, _, err := loadRunForActor(ctx, queries)
+	run, _, err := loadRunForActor(r, queries)
 	if err != nil {
 		return err
 	}
 
-	actions, err := queries.ListUndoableActionsForRun(ctx.Context(), run.ID)
+	actions, err := queries.ListUndoableActionsForRun(r.Context(), run.ID)
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	for _, action := range actions {
-		agentdomain.StartUndo(ctx.Context(), queries, workspaceId, action.ID)
+		agentdomain.StartUndo(r.Context(), queries, workspaceId, action.ID)
 	}
 
-	return ctx.Status(fiber.StatusAccepted).JSON(utils.SendResponse(contracts.AgentUndoRequested{Requested: len(actions)}, i18n.ToLocalString(ctx, "Undo requested")))
+	utils.SendJSON(w, http.StatusAccepted, utils.SendResponse(contracts.AgentUndoRequested{Requested: len(actions)}, i18n.ToLocalStringCtx(r.Context(), "Undo requested")))
+	return nil
 }

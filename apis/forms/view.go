@@ -7,10 +7,10 @@ import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
+	"net/http"
 	"net/url"
 	"strings"
 
-	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 )
 
@@ -51,61 +51,63 @@ func viewDevice(userAgent string) string {
 // recordFormView stores one public view of a form for the form analytics
 // page; the caller is anonymous, so the form is resolved by URL and a failed
 // insert never blocks the form page.
-func recordFormView(ctx *fiber.Ctx) error {
-	formId, err := utils.StringToUuid(ctx.Params("formId"))
+func recordFormView(w http.ResponseWriter, r *http.Request) error {
+	formId, err := utils.StringToUuid(r.PathValue("formId"))
 	if err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid form id"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid form id"))
 	}
-	workspaceId, err := uuid.Parse(ctx.Params("workspaceId"))
+	workspaceId, err := uuid.Parse(r.PathValue("workspaceId"))
 	if err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Unknown workspace"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown workspace"))
 	}
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
-	form, err := queries.GetFormById(ctx.Context(), repository.GetFormByIdParams{ID: formId, WorkspaceID: workspaceId})
+	form, err := queries.GetFormById(r.Context(), repository.GetFormByIdParams{ID: formId, WorkspaceID: workspaceId})
 	if err != nil {
-		return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Unknown form"))
+		return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown form"))
 	}
 
 	// mirror the page's display checks: a visitor who only sees "not accepting
 	// responses" or a login prompt must not count as a view
-	userId, _ := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+	userId, _ := utils.UserAndWorkspaceIDsFromContext(r.Context())
 	if form.Active == nil || !*form.Active {
 		// inactive forms are members-only, matching getOneForm
 		member := false
 		if userId != uuid.Nil {
-			member, err = queries.IsUserWorkspaceMember(ctx.Context(), repository.IsUserWorkspaceMemberParams{
+			member, err = queries.IsUserWorkspaceMember(r.Context(), repository.IsUserWorkspaceMemberParams{
 				UserID:      userId,
 				WorkspaceID: workspaceId,
 			})
 		}
 		if err != nil || !member {
-			return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Unknown form"))
+			return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown form"))
 		}
 	}
 	if (form.AllowAnonymousResponses == nil || !*form.AllowAnonymousResponses) && userId == uuid.Nil {
 		// login-only forms are open to any signed-in visitor, not just members
-		return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Unknown form"))
+		return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown form"))
 	}
 
 	mongoDb, err := utils.GetMongoDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
-	viewerKey := formViewerKey(utils.Env.SessionSecret, ctx.IP(), ctx.Get(fiber.HeaderUserAgent))
-	if err := repository.CreateFormView(ctx.Context(), mongoDb, repository.CreateFormViewParams{
+	userAgent := r.Header.Get("User-Agent")
+	viewerKey := formViewerKey(utils.Env.SessionSecret, utils.ClientIP(r), userAgent)
+	if err := repository.CreateFormView(r.Context(), mongoDb, repository.CreateFormViewParams{
 		FormID:      formId,
 		WorkspaceID: workspaceId,
 		ViewerKey:   viewerKey,
-		Source:      viewSource(ctx.Get(fiber.HeaderReferer)),
-		Device:      viewDevice(ctx.Get(fiber.HeaderUserAgent)),
+		Source:      viewSource(r.Header.Get("Referer")),
+		Device:      viewDevice(userAgent),
 	}); err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
-	return ctx.SendStatus(fiber.StatusNoContent)
+	utils.SendStatus(w, http.StatusNoContent)
+	return nil
 }

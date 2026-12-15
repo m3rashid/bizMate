@@ -15,7 +15,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-func createFileFormForTest(t *testing.T, env *harness.Env) uuid.UUID {
+func createFileFormForTest(t *testing.T, env *testEnv) uuid.UUID {
 	t.Helper()
 	id, err := uuid.NewV7()
 	if err != nil {
@@ -39,7 +39,7 @@ func createFileFormForTest(t *testing.T, env *harness.Env) uuid.UUID {
 // TestFormFileUploadsUseAssets walks the whole signed-upload lifecycle:
 // presign, PUT to S3, submit, signed download and delete.
 func TestFormFileUploadsUseAssets(t *testing.T) {
-	env := harness.Require(t)
+	env := requireEnv(t)
 	harness.RequireS3(t)
 
 	formID := createFileFormForTest(t, env)

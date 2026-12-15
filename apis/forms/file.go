@@ -6,38 +6,38 @@ import (
 	"bizMate/repository"
 	"bizMate/utils"
 	"errors"
+	"net/http"
 	"time"
 
-	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
 
 // activeFormFromUrl resolves the workspace from the URL and the form id from
 // the path, and refuses forms that no longer accept responses.
-func activeFormFromUrl(ctx *fiber.Ctx) (repository.Form, error) {
-	workspaceId, err := uuid.Parse(ctx.Params("workspaceId"))
+func activeFormFromUrl(r *http.Request) (repository.Form, error) {
+	workspaceId, err := uuid.Parse(r.PathValue("workspaceId"))
 	if err != nil {
-		return repository.Form{}, fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Unknown workspace"))
+		return repository.Form{}, utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown workspace"))
 	}
-	formId, err := utils.StringToUuid(ctx.Params("formId"))
+	formId, err := utils.StringToUuid(r.PathValue("formId"))
 	if err != nil {
-		return repository.Form{}, fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Unknown form"))
+		return repository.Form{}, utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown form"))
 	}
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return repository.Form{}, fiber.NewError(fiber.StatusInternalServerError)
+		return repository.Form{}, utils.NewError(http.StatusInternalServerError)
 	}
-	form, err := repository.New(pgConn).GetFormById(ctx.Context(), repository.GetFormByIdParams{ID: formId, WorkspaceID: workspaceId})
+	form, err := repository.New(pgConn).GetFormById(r.Context(), repository.GetFormByIdParams{ID: formId, WorkspaceID: workspaceId})
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return repository.Form{}, fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Unknown form"))
+			return repository.Form{}, utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown form"))
 		}
-		return repository.Form{}, fiber.NewError(fiber.StatusInternalServerError)
+		return repository.Form{}, utils.NewError(http.StatusInternalServerError)
 	}
 	if form.Active == nil || !*form.Active {
-		return repository.Form{}, fiber.NewError(fiber.StatusTooEarly, i18n.ToLocalString(ctx, "Form is not active"))
+		return repository.Form{}, utils.NewError(http.StatusTooEarly, i18n.ToLocalStringCtx(r.Context(), "Form is not active"))
 	}
 
 	return form, nil
@@ -46,51 +46,51 @@ func activeFormFromUrl(ctx *fiber.Ctx) (repository.Form, error) {
 // createFormFileUploadUrl reserves an asset for one answer and returns a
 // presigned S3 URL. The browser uploads directly; the answer then stores the
 // asset id.
-func createFormFileUploadUrl(ctx *fiber.Ctx) error {
-	form, err := activeFormFromUrl(ctx)
+func createFormFileUploadUrl(w http.ResponseWriter, r *http.Request) error {
+	form, err := activeFormFromUrl(r)
 	if err != nil {
 		return err
 	}
 
-	userId, _ := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+	userId, _ := utils.UserAndWorkspaceIDsFromContext(r.Context())
 	if form.AllowAnonymousResponses == nil || !*form.AllowAnonymousResponses {
 		if userId == uuid.Nil {
-			return fiber.NewError(fiber.StatusUnauthorized, i18n.ToLocalString(ctx, "Unauthorized"))
+			return utils.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Unauthorized"))
 		}
 	}
 	if form.ClosesAt.Valid && time.Now().After(form.ClosesAt.Time) {
-		return fiber.NewError(fiber.StatusGone, i18n.ToLocalString(ctx, "This form is closed"))
+		return utils.NewError(http.StatusGone, i18n.ToLocalStringCtx(r.Context(), "This form is closed"))
 	}
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	if form.MaxResponses > 0 {
-		existingResponses, err := repository.GetFormResponsesCount(ctx.Context(), repository.New(pgConn), repository.GetFormResponsesCountParams{
+		existingResponses, err := repository.GetFormResponsesCount(r.Context(), repository.New(pgConn), repository.GetFormResponsesCountParams{
 			FormID:      form.ID,
 			WorkspaceID: form.WorkspaceID,
 		})
 		if err != nil {
-			return fiber.NewError(fiber.StatusInternalServerError)
+			return utils.NewError(http.StatusInternalServerError)
 		}
 		if existingResponses >= int64(form.MaxResponses) {
-			return fiber.NewError(fiber.StatusGone, i18n.ToLocalString(ctx, "This form is no longer accepting responses"))
+			return utils.NewError(http.StatusGone, i18n.ToLocalStringCtx(r.Context(), "This form is no longer accepting responses"))
 		}
 	}
 
 	reqBody := contracts.FormFileUploadReqBody{}
-	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+	if err := utils.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
+		return utils.NewError(http.StatusBadRequest, err.Error())
 	}
 	if reqBody.Size > utils.MaxFileSize {
-		return fiber.NewError(fiber.StatusRequestEntityTooLarge, i18n.ToLocalString(ctx, "File is too large"))
+		return utils.NewError(http.StatusRequestEntityTooLarge, i18n.ToLocalStringCtx(r.Context(), "File is too large"))
 	}
 
 	pgConn, err = utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
-	upload, err := utils.CreateUpload(ctx.Context(), repository.New(pgConn), utils.CreateParams{
+	upload, err := utils.CreateUpload(r.Context(), repository.New(pgConn), utils.CreateParams{
 		WorkspaceID: form.WorkspaceID,
 		CreatedByID: userId,
 		Name:        reqBody.Name,
@@ -99,66 +99,69 @@ func createFormFileUploadUrl(ctx *fiber.Ctx) error {
 	})
 	if err != nil {
 		if errors.Is(err, utils.ErrTooLarge) {
-			return fiber.NewError(fiber.StatusRequestEntityTooLarge, i18n.ToLocalString(ctx, "File is too large"))
+			return utils.NewError(http.StatusRequestEntityTooLarge, i18n.ToLocalStringCtx(r.Context(), "File is too large"))
 		}
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
-	return ctx.Status(fiber.StatusCreated).JSON(utils.SendResponse(contracts.AssetUpload{
+	utils.SendJSON(w, http.StatusCreated, utils.SendResponse(contracts.AssetUpload{
 		AssetID:   upload.AssetID,
 		UploadURL: upload.UploadURL,
 		Headers:   upload.Headers,
-	}, i18n.ToLocalString(ctx, "Upload URL created successfully")))
+	}, i18n.ToLocalStringCtx(r.Context(), "Upload URL created successfully")))
+	return nil
 }
 
-func downloadFormFile(ctx *fiber.Ctx) error {
-	_, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+func downloadFormFile(w http.ResponseWriter, r *http.Request) error {
+	_, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
 	if workspaceId == uuid.Nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Unknown workspace"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown workspace"))
 	}
 
-	assetId, err := uuid.Parse(ctx.Params("assetId"))
+	assetId, err := uuid.Parse(r.PathValue("assetId"))
 	if err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid file id"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid file id"))
 	}
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
-	asset, err := repository.New(pgConn).GetAsset(ctx.Context(), repository.GetAssetParams{ID: assetId, WorkspaceID: workspaceId})
+	asset, err := repository.New(pgConn).GetAsset(r.Context(), repository.GetAssetParams{ID: assetId, WorkspaceID: workspaceId})
 	if err != nil {
-		return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Unknown file"))
+		return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown file"))
 	}
 	url, err := utils.SignedGetURL(asset)
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
-	return ctx.Redirect(url, fiber.StatusFound)
+	http.Redirect(w, r, url, http.StatusFound)
+	return nil
 }
 
 // downloadFormFileThumbnail serves the preview jpg for a file answer, scoped
 // to the workspace like the full download.
-func downloadFormFileThumbnail(ctx *fiber.Ctx) error {
-	_, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+func downloadFormFileThumbnail(w http.ResponseWriter, r *http.Request) error {
+	_, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
 	if workspaceId == uuid.Nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Unknown workspace"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown workspace"))
 	}
 
-	assetId, err := uuid.Parse(ctx.Params("assetId"))
+	assetId, err := uuid.Parse(r.PathValue("assetId"))
 	if err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid file id"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid file id"))
 	}
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
-	asset, err := repository.New(pgConn).GetAsset(ctx.Context(), repository.GetAssetParams{ID: assetId, WorkspaceID: workspaceId})
+	asset, err := repository.New(pgConn).GetAsset(r.Context(), repository.GetAssetParams{ID: assetId, WorkspaceID: workspaceId})
 	if err != nil || asset.ThumbnailKey == nil || *asset.ThumbnailKey == "" {
-		return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Unknown file"))
+		return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown file"))
 	}
 	url, err := utils.PresignGetInlineObject(*asset.ThumbnailKey, "image/jpeg")
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
-	return ctx.Redirect(url, fiber.StatusFound)
+	http.Redirect(w, r, url, http.StatusFound)
+	return nil
 }

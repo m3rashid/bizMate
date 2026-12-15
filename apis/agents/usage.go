@@ -1,8 +1,10 @@
 package agents
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"strings"
 
 	"bizMate/apis/permissions"
@@ -13,141 +15,142 @@ import (
 	"bizMate/services/notifications"
 	"bizMate/utils"
 
-	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-func updateAllowance(ctx *fiber.Ctx) error {
-	_, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+func updateAllowance(w http.ResponseWriter, r *http.Request) error {
+	_, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
 	if workspaceId == uuid.Nil {
-		return fiber.NewError(fiber.StatusUnauthorized)
+		return utils.NewError(http.StatusUnauthorized)
 	}
 
 	var req contracts.UpdateAllowanceRequest
-	if err := ctx.BodyParser(&req); err != nil || req.Limit < 0 {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid request body"))
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Limit < 0 {
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid request body"))
 	}
 	targetUserID, err := utils.StringToUuid(req.UserID)
 	if err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid user ID"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid user ID"))
 	}
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 	period := pgtype.Date{Time: credits.CurrentPeriod(), Valid: true}
 
-	member, err := queries.IsUserWorkspaceMember(ctx.Context(), repository.IsUserWorkspaceMemberParams{
+	member, err := queries.IsUserWorkspaceMember(r.Context(), repository.IsUserWorkspaceMemberParams{
 		UserID:      targetUserID,
 		WorkspaceID: workspaceId,
 	})
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	if !member {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid user ID"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid user ID"))
 	}
 
 	// the allowance row and the account limit must move together
-	tx, err := pgConn.Begin(ctx.Context())
+	tx, err := pgConn.Begin(r.Context())
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
-	defer tx.Rollback(ctx.Context())
+	defer tx.Rollback(r.Context())
 	txQueries := queries.WithTx(tx)
-	if _, err := txQueries.UpsertUserAllowance(ctx.Context(), repository.UpsertUserAllowanceParams{
+	if _, err := txQueries.UpsertUserAllowance(r.Context(), repository.UpsertUserAllowanceParams{
 		WorkspaceID: workspaceId,
 		UserID:      targetUserID,
 		PeriodStart: period,
 		Limit:       req.Limit,
 	}); err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
-	if err := txQueries.UpdateAllowanceAccountLimit(ctx.Context(), repository.UpdateAllowanceAccountLimitParams{
+	if err := txQueries.UpdateAllowanceAccountLimit(r.Context(), repository.UpdateAllowanceAccountLimitParams{
 		WorkspaceID: workspaceId,
 		UserID:      pgtype.UUID{Bytes: targetUserID, Valid: true},
 		Limit:       req.Limit,
 		PeriodStart: period,
 	}); err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
-	if err := tx.Commit(ctx.Context()); err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+	if err := tx.Commit(r.Context()); err != nil {
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
-	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(contracts.AgentAllowanceUpdate{UserID: targetUserID, Limit: req.Limit}, i18n.ToLocalString(ctx, "Allowance updated successfully")),
+	utils.SendJSON(w, http.StatusOK,
+		utils.SendResponse(contracts.AgentAllowanceUpdate{UserID: targetUserID, Limit: req.Limit}, i18n.ToLocalStringCtx(r.Context(), "Allowance updated successfully")),
 	)
+	return nil
 }
 
 // requestBudget tells the workspace owner that a member hit their allowance.
-func requestBudget(ctx *fiber.Ctx) error {
-	userId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+func requestBudget(w http.ResponseWriter, r *http.Request) error {
+	userId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
 	if userId == uuid.Nil || workspaceId == uuid.Nil {
-		return fiber.NewError(fiber.StatusUnauthorized)
+		return utils.NewError(http.StatusUnauthorized)
 	}
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
-	workspace, err := queries.GetWorkspaceById(ctx.Context(), workspaceId)
+	workspace, err := queries.GetWorkspaceById(r.Context(), workspaceId)
 	if err != nil {
-		return fiber.NewError(fiber.StatusNotFound)
+		return utils.NewError(http.StatusNotFound)
 	}
 	if workspace.CreatedByID == userId {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "You control the workspace budget"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "You control the workspace budget"))
 	}
 
-	notifications.NotifyAgentUser(ctx.Context(), queries, workspaceId, workspace.CreatedByID, "Agent budget requested",
-		utils.GetUserEmailFromCtx(ctx)+" asked for more agent budget.", "/app/"+workspaceId.String()+"/usage", userId)
-	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Request sent to your workspace admin")),
+	notifications.NotifyAgentUser(r.Context(), queries, workspaceId, workspace.CreatedByID, "Agent budget requested",
+		utils.UserEmailFromContext(r.Context())+" asked for more agent budget.", "/app/"+workspaceId.String()+"/usage", userId)
+	utils.SendJSON(w, http.StatusOK,
+		utils.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "Request sent to your workspace admin")),
 	)
+	return nil
 }
 
-func getUsage(ctx *fiber.Ctx) error {
-	userId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+func getUsage(w http.ResponseWriter, r *http.Request) error {
+	userId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
 	if userId == uuid.Nil || workspaceId == uuid.Nil {
-		return fiber.NewError(fiber.StatusUnauthorized)
+		return utils.NewError(http.StatusUnauthorized)
 	}
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 
 	period := pgtype.Date{Time: credits.CurrentPeriod(), Valid: true}
 
 	pool := repository.CreditAccount{}
-	if row, err := queries.GetPoolAccount(ctx.Context(), repository.GetPoolAccountParams{WorkspaceID: workspaceId, PeriodStart: period}); err == nil {
+	if row, err := queries.GetPoolAccount(r.Context(), repository.GetPoolAccountParams{WorkspaceID: workspaceId, PeriodStart: period}); err == nil {
 		pool = row
 	} else if !errors.Is(err, pgx.ErrNoRows) {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	allowance := repository.CreditAccount{}
-	if row, err := queries.GetAllowanceAccount(ctx.Context(), repository.GetAllowanceAccountParams{
+	if row, err := queries.GetAllowanceAccount(r.Context(), repository.GetAllowanceAccountParams{
 		WorkspaceID: workspaceId,
 		UserID:      pgtype.UUID{Bytes: userId, Valid: true},
 		PeriodStart: period,
 	}); err == nil {
 		allowance = row
 	} else if !errors.Is(err, pgx.ErrNoRows) {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	background := repository.CreditAccount{}
-	if row, err := queries.GetBackgroundAccount(ctx.Context(), repository.GetBackgroundAccountParams{WorkspaceID: workspaceId, PeriodStart: period}); err == nil {
+	if row, err := queries.GetBackgroundAccount(r.Context(), repository.GetBackgroundAccountParams{WorkspaceID: workspaceId, PeriodStart: period}); err == nil {
 		background = row
 	} else if !errors.Is(err, pgx.ErrNoRows) {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	var memberRows []repository.ListAllowanceAccountsForWorkspaceRow
@@ -161,30 +164,29 @@ func getUsage(ctx *fiber.Ctx) error {
 	}
 
 	// admins see every member's allowance and the per-agent breakdown
-	if permissions.HasPermission(ctx, repository.AgentObjectType, repository.PermissionLevelUpdate) {
-		users, err := queries.ListAllowanceAccountsForWorkspace(ctx.Context(), repository.ListAllowanceAccountsForWorkspaceParams{
+	if permissions.HasPermissionRequest(r, repository.AgentObjectType, repository.PermissionLevelUpdate) {
+		users, err := queries.ListAllowanceAccountsForWorkspace(r.Context(), repository.ListAllowanceAccountsForWorkspaceParams{
 			WorkspaceID: workspaceId,
 			PeriodStart: period,
 		})
 		if err != nil {
-			return fiber.NewError(fiber.StatusInternalServerError)
+			return utils.NewError(http.StatusInternalServerError)
 		}
 		memberRows = users
 		usageUsers := contracts.AgentUsageUsersFromRows(users)
 		response.Users = &usageUsers
 
-		agents, err := queries.ListAgentUsageForWorkspace(ctx.Context(), repository.ListAgentUsageForWorkspaceParams{
+		agents, err := queries.ListAgentUsageForWorkspace(r.Context(), repository.ListAgentUsageForWorkspaceParams{
 			WorkspaceID: workspaceId,
 			PeriodStart: period,
 		})
 		if err != nil {
-			return fiber.NewError(fiber.StatusInternalServerError)
+			return utils.NewError(http.StatusInternalServerError)
 		}
 		agentRows = agents
 		usageAgents := contracts.AgentUsageAgentsFromRows(agents)
 		response.Agents = &usageAgents
 
-		// top consumers: the five agents that used the most credits
 		top := usageAgents
 		if len(top) > 5 {
 			top = top[:5]
@@ -192,7 +194,7 @@ func getUsage(ctx *fiber.Ctx) error {
 		response.TopConsumers = &top
 	}
 
-	if ctx.Query("format") == "csv" {
+	if r.URL.Query().Get("format") == "csv" {
 		var b strings.Builder
 		b.WriteString("kind,id,name,limit,reserved,used\n")
 		fmt.Fprintf(&b, "pool,,,%f,%f,%f\n", pool.Limit, pool.Reserved, pool.Used)
@@ -204,12 +206,16 @@ func getUsage(ctx *fiber.Ctx) error {
 		for _, agent := range agentRows {
 			fmt.Fprintf(&b, "agent,%v,%s,,,%f\n", agent.AgentID, agent.AgentName, agent.Used)
 		}
-		ctx.Set(fiber.HeaderContentType, "text/csv")
-		ctx.Set("Content-Disposition", `attachment; filename="agent-usage.csv"`)
-		return ctx.SendString(b.String())
+		// written directly: utils.SendString would override the csv content type
+		w.Header().Set("Content-Type", "text/csv")
+		w.Header().Set("Content-Disposition", `attachment; filename="agent-usage.csv"`)
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte(b.String()))
+		return nil
 	}
 
-	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(response, i18n.ToLocalString(ctx, "Agent usage fetched successfully")),
+	utils.SendJSON(w, http.StatusOK,
+		utils.SendResponse(response, i18n.ToLocalStringCtx(r.Context(), "Agent usage fetched successfully")),
 	)
+	return nil
 }

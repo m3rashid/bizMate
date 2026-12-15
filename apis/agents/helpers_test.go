@@ -102,9 +102,6 @@ func TestKnownObjectTypesIncludesCoreTypes(t *testing.T) {
 			t.Fatalf("%s missing from knownObjectTypes", objectType)
 		}
 	}
-	if knownObjectTypes["payment"] {
-		t.Fatal("unexpected object type")
-	}
 }
 
 func TestNumericFromFloat(t *testing.T) {

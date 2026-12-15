@@ -1,16 +1,15 @@
 package permissions
 
 import (
-	"bizMate/contracts"
-	"bizMate/repository"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 
-	"github.com/gofiber/contrib/fiberi18n/v2"
-	"github.com/gofiber/fiber/v2"
+	"bizMate/contracts"
+	"bizMate/i18n"
+	"bizMate/repository"
+
 	"github.com/google/uuid"
-	"golang.org/x/text/language"
 )
 
 func TestPermissionMatchesRequiresWorkspaceWideGrant(t *testing.T) {
@@ -54,7 +53,6 @@ func TestCanGrantPermissions(t *testing.T) {
 		t.Fatal("permission-create holder must not be able to grant workspace admin")
 	}
 
-	// delegation within held powers is allowed
 	if !CanGrantPermissions(permissionCreatorOnly, repository.RolePermissions{{
 		ObjectType: repository.PermissionObjectType,
 		ObjectID:   uuid.Nil,
@@ -63,7 +61,6 @@ func TestCanGrantPermissions(t *testing.T) {
 		t.Fatal("granting exactly what the caller holds must be allowed")
 	}
 
-	// combined levels require holding every bit
 	formCreatorOnly := repository.RolePermissions{{
 		ObjectType: repository.FormObjectType,
 		ObjectID:   uuid.Nil,
@@ -77,7 +74,6 @@ func TestCanGrantPermissions(t *testing.T) {
 		t.Fatal("holding only create must not allow granting create|update")
 	}
 
-	// workspace admins cover everything
 	workspaceAdmin := append(formCreatorOnly, repository.SingleRolePermission{
 		ObjectType: repository.WorkspaceObjectType,
 		ObjectID:   uuid.Nil,
@@ -91,35 +87,23 @@ func TestCanGrantPermissions(t *testing.T) {
 		t.Fatal("workspace admin must be able to grant any level")
 	}
 
-	// object-scoped requests are refused outright
 	if CanGrantPermissions(workspaceAdmin, repository.RolePermissions{{ObjectID: uuid.New()}}) {
 		t.Fatal("object-scoped grants are not supported and must be refused")
 	}
 }
 
 func TestLocalizeDefaultRoleKeepsStoredName(t *testing.T) {
-	app := fiber.New()
-	app.Use(fiberi18n.New(&fiberi18n.Config{
-		FormatBundleFile: "json",
-		RootPath:         "../../i18n",
-		DefaultLanguage:  language.English,
-		AcceptLanguages:  []language.Tag{language.English, language.Hindi},
-	}))
-
 	description := "Default role for invited workspace members"
 	stored := repository.Role{ID: uuid.New(), Name: "Member", Description: &description}
 
 	var got contracts.Role
-	app.Get("/", func(ctx *fiber.Ctx) error {
-		got = localizeDefaultRole(ctx, stored)
-		return nil
-	})
+	handler := i18n.Middleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = localizeDefaultRole(r.Context(), stored)
+	}))
 
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
 	req.Header.Set("Accept-Language", "hi")
-	if _, err := app.Test(req); err != nil {
-		t.Fatal(err)
-	}
+	handler.ServeHTTP(httptest.NewRecorder(), req)
 
 	// the editor round-trips these fields, so a Hindi read must not rewrite them
 	if got.Name != "Member" {
@@ -133,5 +117,32 @@ func TestLocalizeDefaultRoleKeepsStoredName(t *testing.T) {
 	}
 	if got.DisplayDescription == nil || *got.DisplayDescription != "आमंत्रित वर्कस्पेस सदस्यों के लिए डिफ़ॉल्ट भूमिका" {
 		t.Fatalf("display description = %v, want the Hindi label", got.DisplayDescription)
+	}
+}
+
+func TestSetupHTTPRegistersAllRoutes(t *testing.T) {
+	mux := http.NewServeMux()
+	SetupHTTP("/api/{workspaceId}/permissions", mux)
+
+	routes := []struct{ method, path string }{
+		{http.MethodGet, "/api/ws/permissions/all"},
+		{http.MethodGet, "/api/ws/permissions/user-roles/u1/all"},
+		{http.MethodGet, "/api/ws/permissions/user-bare-permissions/u1/all"},
+		{http.MethodGet, "/api/ws/permissions/roles/all"},
+		{http.MethodGet, "/api/ws/permissions/roles/one/r1"},
+		{http.MethodPost, "/api/ws/permissions/roles/create"},
+		{http.MethodPost, "/api/ws/permissions/roles/update"},
+		{http.MethodPost, "/api/ws/permissions/roles/delete"},
+		{http.MethodPost, "/api/ws/permissions/roles/add-user"},
+		{http.MethodPost, "/api/ws/permissions/roles/remove-user"},
+		{http.MethodPost, "/api/ws/permissions/add-bare-permission"},
+		{http.MethodPost, "/api/ws/permissions/remove-bare-permission"},
+	}
+
+	for _, route := range routes {
+		req := httptest.NewRequest(route.method, route.path, nil)
+		if _, pattern := mux.Handler(req); pattern == "" {
+			t.Fatalf("%s %s is not registered", route.method, route.path)
+		}
 	}
 }

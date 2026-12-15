@@ -1,10 +1,9 @@
 package agents
 
 import (
-	"bufio"
-	"context"
 	"encoding/json"
 	"fmt"
+	"net/http"
 	"strconv"
 	"strings"
 	"time"
@@ -16,41 +15,40 @@ import (
 	"bizMate/repository"
 	"bizMate/utils"
 
-	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
 
-func createAgentRun(ctx *fiber.Ctx) error {
+func createAgentRun(w http.ResponseWriter, r *http.Request) error {
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 
-	agent, err := loadManageableAgent(ctx, queries)
+	agent, err := loadManageableAgent(r, queries)
 	if err != nil {
 		return err
 	}
 	if agent.Status != "active" {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "This agent is paused"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "This agent is paused"))
 	}
 
 	var req contracts.CreateAgentRunRequest
-	if err := ctx.BodyParser(&req); err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid request body"))
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid request body"))
 	}
 	prompt := strings.TrimSpace(req.Prompt)
 	if prompt == "" || len(prompt) > 4000 {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Prompt must be between 1 and 4000 characters"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Prompt must be between 1 and 4000 characters"))
 	}
 
 	runId, err := utils.GenerateUuidV7()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
-	run, err := queries.CreateAgentRun(ctx.Context(), repository.CreateAgentRunParams{
+	run, err := queries.CreateAgentRun(r.Context(), repository.CreateAgentRunParams{
 		ID:          runId,
 		AgentID:     agent.ID,
 		WorkspaceID: agent.WorkspaceID,
@@ -59,61 +57,63 @@ func createAgentRun(ctx *fiber.Ctx) error {
 		Prompt:      prompt,
 	})
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	go utils.LogInfo(repository.AgentEventRunProposed, "", agent.WorkspaceID, repository.AgentObjectType, repository.LogData{
 		"agent_id": agent.ID.String(), "owner_id": agent.OwnerID.String(), "run_id": run.ID.String(),
 	})
-	agentdomain.StartRun(ctx.Context(), queries, run.ID)
+	agentdomain.StartRun(r.Context(), queries, run.ID)
 
-	return ctx.Status(fiber.StatusCreated).JSON(
-		utils.SendResponse(contracts.AgentRunFromModel(run), i18n.ToLocalString(ctx, "Agent run started")),
+	utils.SendJSON(w, http.StatusCreated,
+		utils.SendResponse(contracts.AgentRunFromModel(run), i18n.ToLocalStringCtx(r.Context(), "Agent run started")),
 	)
+	return nil
 }
 
-func cancelAgentRun(ctx *fiber.Ctx) error {
+func cancelAgentRun(w http.ResponseWriter, r *http.Request) error {
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 
-	run, _, err := loadRunForActor(ctx, queries)
+	run, _, err := loadRunForActor(r, queries)
 	if err != nil {
 		return err
 	}
 
-	canceled, err := queries.CancelAgentRun(ctx.Context(), run.ID)
+	canceled, err := queries.CancelAgentRun(r.Context(), run.ID)
 	if err == pgx.ErrNoRows {
-		return fiber.NewError(fiber.StatusConflict, i18n.ToLocalString(ctx, "This run cannot be canceled"))
+		return utils.NewError(http.StatusConflict, i18n.ToLocalStringCtx(r.Context(), "This run cannot be canceled"))
 	}
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
-	if err := queries.CancelApprovalsForRun(ctx.Context(), run.ID); err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+	if err := queries.CancelApprovalsForRun(r.Context(), run.ID); err != nil {
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
-	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(contracts.AgentRunFromModel(canceled), i18n.ToLocalString(ctx, "Agent run canceled")),
+	utils.SendJSON(w, http.StatusOK,
+		utils.SendResponse(contracts.AgentRunFromModel(canceled), i18n.ToLocalStringCtx(r.Context(), "Agent run canceled")),
 	)
+	return nil
 }
 
-func listAgentRuns(ctx *fiber.Ctx) error {
+func listAgentRuns(w http.ResponseWriter, r *http.Request) error {
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 
-	agent, err := loadManageableAgent(ctx, queries)
+	agent, err := loadManageableAgent(r, queries)
 	if err != nil {
 		return err
 	}
 
-	page, _ := strconv.Atoi(ctx.Query("page", "1"))
-	limit, _ := strconv.Atoi(ctx.Query("limit", "20"))
+	page, _ := strconv.Atoi(r.URL.Query().Get("page"))
+	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
 	if page < 1 {
 		page = 1
 	}
@@ -121,54 +121,56 @@ func listAgentRuns(ctx *fiber.Ctx) error {
 		limit = 20
 	}
 
-	runs, err := queries.ListAgentRuns(ctx.Context(), repository.ListAgentRunsParams{
+	runs, err := queries.ListAgentRuns(r.Context(), repository.ListAgentRunsParams{
 		AgentID: agent.ID,
 		Limit:   int32(limit),
 		Offset:  int32((page - 1) * limit),
 	})
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
-	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(contracts.AgentRunsFromModels(runs), i18n.ToLocalString(ctx, "Agent runs fetched successfully")),
+	utils.SendJSON(w, http.StatusOK,
+		utils.SendResponse(contracts.AgentRunsFromModels(runs), i18n.ToLocalStringCtx(r.Context(), "Agent runs fetched successfully")),
 	)
+	return nil
 }
 
-func getAgentRun(ctx *fiber.Ctx) error {
+func getAgentRun(w http.ResponseWriter, r *http.Request) error {
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 
-	run, _, err := loadRunForActor(ctx, queries)
+	run, _, err := loadRunForActor(r, queries)
 	if err != nil {
 		return err
 	}
 
-	events, err := agentdomain.RunStore{Queries: queries}.EventsAfter(ctx.Context(), run.ID, 0)
+	events, err := agentdomain.RunStore{Queries: queries}.EventsAfter(r.Context(), run.ID, 0)
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
-	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(contracts.AgentRunDetailFromModels(run, events), i18n.ToLocalString(ctx, "Agent run fetched successfully")),
+	utils.SendJSON(w, http.StatusOK,
+		utils.SendResponse(contracts.AgentRunDetailFromModels(run, events), i18n.ToLocalStringCtx(r.Context(), "Agent run fetched successfully")),
 	)
+	return nil
 }
 
-func streamAgentRun(ctx *fiber.Ctx) error {
+func streamAgentRun(w http.ResponseWriter, r *http.Request) error {
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 
-	run, _, err := loadRunForActor(ctx, queries)
+	run, _, err := loadRunForActor(r, queries)
 	if err != nil {
 		return err
 	}
 
 	lastSeq := int32(0)
-	if raw := ctx.Get("Last-Event-ID"); raw != "" {
+	if raw := r.Header.Get("Last-Event-ID"); raw != "" {
 		if parsed, err := strconv.Atoi(raw); err == nil && parsed > 0 {
 			lastSeq = int32(parsed)
 		}
@@ -177,92 +179,91 @@ func streamAgentRun(ctx *fiber.Ctx) error {
 	wake, unsubscribe := agentdomain.RunHub.Subscribe(run.ID)
 	defer unsubscribe()
 
-	ctx.Set("Content-Type", "text/event-stream")
-	ctx.Set("Cache-Control", "no-cache")
-	ctx.Set("Connection", "keep-alive")
+	w.Header().Set("Content-Type", "text/event-stream")
+	w.Header().Set("Cache-Control", "no-cache")
 
 	store := agentdomain.RunStore{Queries: queries}
+	flusher := http.NewResponseController(w)
 	lastHeartbeat := time.Now()
-	ctx.Context().SetBodyStreamWriter(func(w *bufio.Writer) {
-		for {
-			events, err := store.EventsAfter(context.Background(), run.ID, lastSeq)
+	ctx := r.Context()
+	for {
+		events, err := store.EventsAfter(ctx, run.ID, lastSeq)
+		if err != nil {
+			return nil
+		}
+		for _, event := range events {
+			raw, err := json.Marshal(contracts.AgentStreamEvent{
+				Seq:       event.Seq,
+				Type:      event.Type,
+				Payload:   event.Payload,
+				CreatedAt: event.CreatedAt.Time,
+			})
 			if err != nil {
-				return
+				continue
 			}
-			for _, event := range events {
-				raw, err := json.Marshal(contracts.AgentStreamEvent{
-					Seq:       event.Seq,
-					Type:      event.Type,
-					Payload:   event.Payload,
-					CreatedAt: event.CreatedAt.Time,
-				})
-				if err != nil {
-					continue
-				}
-				fmt.Fprintf(w, "id: %d\ndata: %s\n\n", event.Seq, raw)
-				lastSeq = event.Seq
-			}
-			if len(events) > 0 {
-				if err := w.Flush(); err != nil {
-					return
-				}
-			}
-
-			current, err := queries.GetAgentRun(context.Background(), run.ID)
-			terminal := err == nil && (current.Status == "success" || current.Status == "failed" || current.Status == "canceled")
-			if terminal && len(events) == 0 {
-				return
-			}
-
-			// poll as a fallback for a NOTIFY that arrived before subscribing;
-			// the wake channel makes the common case immediate
-			select {
-			case <-wake:
-			case <-time.After(500 * time.Millisecond):
-			}
-			if time.Since(lastHeartbeat) >= 15*time.Second {
-				fmt.Fprint(w, ": heartbeat\n\n")
-				if err := w.Flush(); err != nil {
-					return
-				}
-				lastHeartbeat = time.Now()
+			fmt.Fprintf(w, "id: %d\ndata: %s\n\n", event.Seq, raw)
+			lastSeq = event.Seq
+		}
+		if len(events) > 0 {
+			if err := flusher.Flush(); err != nil {
+				return nil
 			}
 		}
-	})
 
-	return nil
+		current, err := queries.GetAgentRun(ctx, run.ID)
+		terminal := err == nil && (current.Status == "success" || current.Status == "failed" || current.Status == "canceled")
+		if terminal && len(events) == 0 {
+			return nil
+		}
+
+		// poll as a fallback for a NOTIFY that arrived before subscribing;
+		// the wake channel makes the common case immediate
+		select {
+		case <-wake:
+		case <-time.After(500 * time.Millisecond):
+		case <-ctx.Done():
+			return nil
+		}
+		if time.Since(lastHeartbeat) >= 15*time.Second {
+			fmt.Fprint(w, ": heartbeat\n\n")
+			if err := flusher.Flush(); err != nil {
+				return nil
+			}
+			lastHeartbeat = time.Now()
+		}
+	}
 }
 
 // loadRunForActor returns a run in this workspace if the caller owns its agent
 // or can manage agents.
-func loadRunForActor(ctx *fiber.Ctx, queries *repository.Queries) (repository.AgentRun, repository.Agent, error) {
-	userId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+func loadRunForActor(r *http.Request, queries *repository.Queries) (repository.AgentRun, repository.Agent, error) {
+	userId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
 	if userId == uuid.Nil || workspaceId == uuid.Nil {
-		return repository.AgentRun{}, repository.Agent{}, fiber.NewError(fiber.StatusUnauthorized)
+		return repository.AgentRun{}, repository.Agent{}, utils.NewError(http.StatusUnauthorized)
 	}
 
-	runId, err := utils.StringToUuid(ctx.Params("runId"))
+	runId, err := utils.StringToUuid(r.PathValue("runId"))
 	if err != nil {
-		return repository.AgentRun{}, repository.Agent{}, fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid run ID"))
+		return repository.AgentRun{}, repository.Agent{}, utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid run ID"))
 	}
 
-	run, err := queries.GetAgentRunForWorkspace(ctx.Context(), repository.GetAgentRunForWorkspaceParams{
+	run, err := queries.GetAgentRunForWorkspace(r.Context(), repository.GetAgentRunForWorkspaceParams{
 		ID:          runId,
 		WorkspaceID: workspaceId,
 	})
 	if err == pgx.ErrNoRows {
-		return repository.AgentRun{}, repository.Agent{}, fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Agent run not found"))
+		return repository.AgentRun{}, repository.Agent{}, utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Agent run not found"))
 	}
 	if err != nil {
-		return repository.AgentRun{}, repository.Agent{}, fiber.NewError(fiber.StatusInternalServerError)
+		return repository.AgentRun{}, repository.Agent{}, utils.NewError(http.StatusInternalServerError)
 	}
 
-	agent, err := queries.GetAgentById(ctx.Context(), run.AgentID)
+	agent, err := queries.GetAgentById(r.Context(), run.AgentID)
 	if err != nil {
-		return repository.AgentRun{}, repository.Agent{}, fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Agent not found"))
+		return repository.AgentRun{}, repository.Agent{}, utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Agent not found"))
 	}
-	if agent.OwnerID != userId && !permissions.HasPermission(ctx, repository.AgentObjectType, repository.PermissionLevelUpdate) {
-		return repository.AgentRun{}, repository.Agent{}, fiber.NewError(fiber.StatusForbidden, i18n.ToLocalString(ctx, "You cannot access this agent run"))
+	if agent.OwnerID != userId && !permissions.HasPermissionRequest(r, repository.AgentObjectType, repository.PermissionLevelUpdate) {
+		return repository.AgentRun{}, repository.Agent{}, utils.NewError(http.StatusForbidden, i18n.ToLocalStringCtx(r.Context(), "You cannot access this agent run"))
 	}
 
 	return run, agent, nil

@@ -7,44 +7,46 @@ import (
 	"bizMate/repository"
 	"bizMate/utils"
 	"bizMate/workflow"
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"io"
+	"net/http"
 	"time"
 
-	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-func getCalendarEventsByMonth(ctx *fiber.Ctx) error {
-	userId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+func getCalendarEventsByMonth(w http.ResponseWriter, r *http.Request) error {
+	userId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
 	if userId == uuid.Nil || workspaceId == uuid.Nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "User or Workspace not present"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
 	}
 
-	_monthNumber := ctx.Query("month", "")
-	_yearNumber := ctx.Query("year", "")
-	_requestedUserId := ctx.Query("user_id", "")
+	_monthNumber := r.URL.Query().Get("month")
+	_yearNumber := r.URL.Query().Get("year")
+	_requestedUserId := r.URL.Query().Get("user_id")
 
 	requestedUserId, err := requestedUserIdToUuid(_requestedUserId, userId)
 	if err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid user id"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid user id"))
 	}
 
 	monthNumber, err := monthOrYearStringToNumber(_monthNumber, int(time.Now().Month()))
 	if err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid month number"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid month number"))
 	}
 
 	yearNumber, err := monthOrYearStringToNumber(_yearNumber, time.Now().Year())
 	if err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid year number"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid year number"))
 	}
 
 	fallbackStart, fallbackEnd := getMonthStartAndEnd(yearNumber, monthNumber)
-	startTime, endTime, err := requestedRangeOrFallback(ctx, fallbackStart, fallbackEnd)
+	startTime, endTime, err := requestedRangeOrFallback(r, fallbackStart, fallbackEnd)
 	if err != nil {
 		return err
 	}
@@ -52,12 +54,12 @@ func getCalendarEventsByMonth(ctx *fiber.Ctx) error {
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	queries := repository.New(pgConn)
 
-	events, err := queries.GetCalendarEventsInRangeByWorkspace(ctx.Context(), repository.GetCalendarEventsInRangeByWorkspaceParams{
+	events, err := queries.GetCalendarEventsInRangeByWorkspace(r.Context(), repository.GetCalendarEventsInRangeByWorkspaceParams{
 		IsPrivate:   isPrivate,
 		WorkspaceID: workspaceId,
 		UserID:      requestedUserId,
@@ -65,40 +67,40 @@ func getCalendarEventsByMonth(ctx *fiber.Ctx) error {
 		EndTime:     endTime,
 	})
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
-	return sendExpandedCalendarEvents(ctx, queries, events, startTime, endTime)
+	return sendExpandedCalendarEvents(w, r, queries, events, startTime, endTime)
 }
 
-func getCalendarEventsByWeek(ctx *fiber.Ctx) error {
-	userId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+func getCalendarEventsByWeek(w http.ResponseWriter, r *http.Request) error {
+	userId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
 	if userId == uuid.Nil || workspaceId == uuid.Nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "User or Workspace not present"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
 	}
 
-	_yearNumber := ctx.Query("year", "")
-	_weekNumber := ctx.Query("week", "")
-	_requestedUserId := ctx.Query("user_id", "")
+	_yearNumber := r.URL.Query().Get("year")
+	_weekNumber := r.URL.Query().Get("week")
+	_requestedUserId := r.URL.Query().Get("user_id")
 
 	requestedUserId, err := requestedUserIdToUuid(_requestedUserId, userId)
 	if err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid user id"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid user id"))
 	}
 
 	yearNumber, err := monthOrYearStringToNumber(_yearNumber, time.Now().Year())
 	if err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid year number"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid year number"))
 	}
 
 	_, currentWeek := time.Now().ISOWeek()
 	weekNumber, err := monthOrYearStringToNumber(_weekNumber, currentWeek)
 	if err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid week number"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid week number"))
 	}
 
 	fallbackStart, fallbackEnd := getWeekStartAndEnd(yearNumber, weekNumber)
-	startTime, endTime, err := requestedRangeOrFallback(ctx, fallbackStart, fallbackEnd)
+	startTime, endTime, err := requestedRangeOrFallback(r, fallbackStart, fallbackEnd)
 	if err != nil {
 		return err
 	}
@@ -106,11 +108,11 @@ func getCalendarEventsByWeek(ctx *fiber.Ctx) error {
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	queries := repository.New(pgConn)
-	events, err := queries.GetCalendarEventsInRangeByWorkspace(ctx.Context(), repository.GetCalendarEventsInRangeByWorkspaceParams{
+	events, err := queries.GetCalendarEventsInRangeByWorkspace(r.Context(), repository.GetCalendarEventsInRangeByWorkspaceParams{
 		IsPrivate:   isPrivate,
 		WorkspaceID: workspaceId,
 		UserID:      requestedUserId,
@@ -118,45 +120,45 @@ func getCalendarEventsByWeek(ctx *fiber.Ctx) error {
 		EndTime:     endTime,
 	})
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
-	return sendExpandedCalendarEvents(ctx, queries, events, startTime, endTime)
+	return sendExpandedCalendarEvents(w, r, queries, events, startTime, endTime)
 }
 
-func getCalendarEventsByDay(ctx *fiber.Ctx) error {
-	userId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+func getCalendarEventsByDay(w http.ResponseWriter, r *http.Request) error {
+	userId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
 	if userId == uuid.Nil || workspaceId == uuid.Nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "User or Workspace not present"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
 	}
 
-	_yearNumber := ctx.Query("year", "")
-	_monthNumber := ctx.Query("month", "")
-	_dayNumber := ctx.Query("day", "")
-	_requestedUserId := ctx.Query("user_id", "")
+	_yearNumber := r.URL.Query().Get("year")
+	_monthNumber := r.URL.Query().Get("month")
+	_dayNumber := r.URL.Query().Get("day")
+	_requestedUserId := r.URL.Query().Get("user_id")
 
 	requestedUserId, err := requestedUserIdToUuid(_requestedUserId, userId)
 	if err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid user id"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid user id"))
 	}
 
 	yearNumber, err := monthOrYearStringToNumber(_yearNumber, time.Now().Year())
 	if err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid year number"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid year number"))
 	}
 
 	monthNumber, err := monthOrYearStringToNumber(_monthNumber, int(time.Now().Month()))
 	if err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid month number"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid month number"))
 	}
 
 	dayNumber, err := monthOrYearStringToNumber(_dayNumber, time.Now().Day())
 	if err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid day number"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid day number"))
 	}
 
 	fallbackStart, fallbackEnd := getDayStartAndEnd(yearNumber, monthNumber, dayNumber)
-	startTime, endTime, err := requestedRangeOrFallback(ctx, fallbackStart, fallbackEnd)
+	startTime, endTime, err := requestedRangeOrFallback(r, fallbackStart, fallbackEnd)
 	if err != nil {
 		return err
 	}
@@ -164,11 +166,11 @@ func getCalendarEventsByDay(ctx *fiber.Ctx) error {
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	queries := repository.New(pgConn)
-	events, err := queries.GetCalendarEventsInRangeByWorkspace(ctx.Context(), repository.GetCalendarEventsInRangeByWorkspaceParams{
+	events, err := queries.GetCalendarEventsInRangeByWorkspace(r.Context(), repository.GetCalendarEventsInRangeByWorkspaceParams{
 		IsPrivate:   isPrivate,
 		WorkspaceID: workspaceId,
 		UserID:      requestedUserId,
@@ -176,65 +178,66 @@ func getCalendarEventsByDay(ctx *fiber.Ctx) error {
 		EndTime:     endTime,
 	})
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
-	return sendExpandedCalendarEvents(ctx, queries, events, startTime, endTime)
+	return sendExpandedCalendarEvents(w, r, queries, events, startTime, endTime)
 }
 
-func getSingleCalendarEventById(ctx *fiber.Ctx) error {
-	userId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+func getSingleCalendarEventById(w http.ResponseWriter, r *http.Request) error {
+	userId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
 	if userId == uuid.Nil || workspaceId == uuid.Nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "User or Workspace not present"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
 	}
 
-	eventId := ctx.Params("eventId")
+	eventId := r.PathValue("eventId")
 	if eventId == "" {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid event id"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid event id"))
 	}
 
 	eventIdUuid, err := uuid.Parse(eventId)
 	if err != nil || eventIdUuid == uuid.Nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid event id"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid event id"))
 	}
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	queries := repository.New(pgConn)
-	event, err := queries.GetCalendarEventById(ctx.Context(), repository.GetCalendarEventByIdParams{
+	event, err := queries.GetCalendarEventById(r.Context(), repository.GetCalendarEventByIdParams{
 		ID:          eventIdUuid,
 		WorkspaceID: workspaceId,
 		UserID:      userId,
 	})
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Unknown event"))
+			return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown event"))
 		}
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
-	withParticipants, err := attachCalendarParticipants(ctx.Context(), queries, []repository.CalendarEvent{event})
+	withParticipants, err := attachCalendarParticipants(r.Context(), queries, []repository.CalendarEvent{event})
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
-	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(withParticipants[0], i18n.ToLocalString(ctx, "Calendar event fetched successfully")),
+	utils.SendJSON(w, http.StatusOK,
+		utils.SendResponse(withParticipants[0], i18n.ToLocalStringCtx(r.Context(), "Calendar event fetched successfully")),
 	)
+	return nil
 }
 
-func createCalendarEvent(ctx *fiber.Ctx) error {
-	userEmail := utils.GetUserEmailFromCtx(ctx)
-	userId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+func createCalendarEvent(w http.ResponseWriter, r *http.Request) error {
+	userEmail := utils.UserEmailFromContext(r.Context())
+	userId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
 	if userId == uuid.Nil || workspaceId == uuid.Nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "User or Workspace not present"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
 	}
 
 	reqBody := contracts.CreateCalendarEventReqBody{}
-	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
+	if err := utils.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
 		go utils.LogError(
 			create_event,
 			userEmail,
@@ -242,36 +245,36 @@ func createCalendarEvent(ctx *fiber.Ctx) error {
 			repository.CalendarEventObjectType,
 			repository.LogData{"error": err.Error()},
 		)
-		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+		return utils.NewError(http.StatusBadRequest, err.Error())
 	}
 
 	startTime, endTime, err := parseEventTimes(reqBody.StartTime, reqBody.EndTime)
 	if err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, err.Error()))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), err.Error()))
 	}
 
 	id, err := utils.GenerateUuidV7()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	queries := repository.New(pgConn)
-	attendeeIds, err := resolvedAttendeeIds(ctx.Context(), queries, workspaceId, reqBody.AttendeeIDs, reqBody.AttendeeRoleIDs)
+	attendeeIds, err := resolvedAttendeeIds(r.Context(), queries, workspaceId, reqBody.AttendeeIDs, reqBody.AttendeeRoleIDs)
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
-	tx, err := pgConn.Begin(ctx.Context())
+	tx, err := pgConn.Begin(r.Context())
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
-	defer tx.Rollback(ctx.Context())
+	defer tx.Rollback(r.Context())
 	txQueries := queries.WithTx(tx)
-	if err := createCalendarEventRow(ctx.Context(), txQueries, calendarEventParamsFromBody(
+	if err := createCalendarEventRow(r.Context(), txQueries, calendarEventParamsFromBody(
 		workspaceId, id, userId, reqBody, startTime, endTime,
 		utils.Ternary(reqBody.RecurrenceRule != "", &reqBody.RecurrenceRule, (*string)(nil)),
 	), attendeeIds); err != nil {
@@ -282,9 +285,9 @@ func createCalendarEvent(ctx *fiber.Ctx) error {
 			repository.CalendarEventObjectType,
 			repository.LogData{"error": err.Error()},
 		)
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
-	if err := tx.Commit(ctx.Context()); err != nil {
+	if err := tx.Commit(r.Context()); err != nil {
 		go utils.LogError(
 			create_event,
 			userEmail,
@@ -292,10 +295,10 @@ func createCalendarEvent(ctx *fiber.Ctx) error {
 			repository.CalendarEventObjectType,
 			repository.LogData{"error": err.Error()},
 		)
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
-	notifications.NotifyCalendarInvite(ctx.Context(), queries, repository.CalendarEvent{
+	notifications.NotifyCalendarInvite(r.Context(), queries, repository.CalendarEvent{
 		ID:          id,
 		Name:        reqBody.Name,
 		WorkspaceID: workspaceId,
@@ -318,20 +321,21 @@ func createCalendarEvent(ctx *fiber.Ctx) error {
 		repository.CalendarEventObjectType,
 		repository.LogData{"id": id.String(), "name": reqBody.Name},
 	)
-	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(id, i18n.ToLocalString(ctx, "Calendar event created successfully")),
+	utils.SendJSON(w, http.StatusOK,
+		utils.SendResponse(id, i18n.ToLocalStringCtx(r.Context(), "Calendar event created successfully")),
 	)
+	return nil
 }
 
-func updateCalendarEvent(ctx *fiber.Ctx) error {
-	userEmail := utils.GetUserEmailFromCtx(ctx)
-	userId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+func updateCalendarEvent(w http.ResponseWriter, r *http.Request) error {
+	userEmail := utils.UserEmailFromContext(r.Context())
+	userId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
 	if userId == uuid.Nil || workspaceId == uuid.Nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "User or Workspace not present"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
 	}
 
 	reqBody := contracts.UpdateCalendarEventReqBody{}
-	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
+	if err := utils.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
 		go utils.LogError(
 			update_event,
 			userEmail,
@@ -339,43 +343,43 @@ func updateCalendarEvent(ctx *fiber.Ctx) error {
 			repository.CalendarEventObjectType,
 			repository.LogData{"error": err.Error()},
 		)
-		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+		return utils.NewError(http.StatusBadRequest, err.Error())
 	}
 
 	startTime, endTime, err := parseEventTimes(reqBody.StartTime, reqBody.EndTime)
 	if err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, err.Error()))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), err.Error()))
 	}
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	queries := repository.New(pgConn)
-	attendeeIds, err := resolvedAttendeeIds(ctx.Context(), queries, workspaceId, reqBody.AttendeeIDs, reqBody.AttendeeRoleIDs)
+	attendeeIds, err := resolvedAttendeeIds(r.Context(), queries, workspaceId, reqBody.AttendeeIDs, reqBody.AttendeeRoleIDs)
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
-	tx, err := pgConn.Begin(ctx.Context())
+	tx, err := pgConn.Begin(r.Context())
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
-	defer tx.Rollback(ctx.Context())
+	defer tx.Rollback(r.Context())
 	txQueries := queries.WithTx(tx)
 
-	meta, err := txQueries.GetCalendarEventMeta(ctx.Context(), repository.GetCalendarEventMetaParams{
+	meta, err := txQueries.GetCalendarEventMeta(r.Context(), repository.GetCalendarEventMetaParams{
 		ID:          reqBody.EventId,
 		WorkspaceID: workspaceId,
 	})
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Unknown event"))
+			return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown event"))
 		}
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
-	if !canManageCalendarEvent(ctx, meta.CreatedByID, userId) {
-		return fiber.NewError(fiber.StatusForbidden, i18n.ToLocalString(ctx, "You cannot edit this event"))
+	if !canManageCalendarEvent(r, meta.CreatedByID, userId) {
+		return utils.NewError(http.StatusForbidden, i18n.ToLocalStringCtx(r.Context(), "You cannot edit this event"))
 	}
 
 	// a recurring event can be changed for one occurrence, from here on, or
@@ -387,51 +391,51 @@ func updateCalendarEvent(ctx *fiber.Ctx) error {
 	if scope == "this" || scope == "future" {
 		occurrence, err := time.Parse(time.RFC3339, reqBody.OccurrenceTime)
 		if err != nil {
-			return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid occurrence time"))
+			return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid occurrence time"))
 		}
 		occurrenceTime := pgtype.Timestamptz{Time: occurrence, Valid: true}
 
 		if scope == "this" {
 			exceptionId, err := utils.GenerateUuidV7()
 			if err != nil {
-				return fiber.NewError(fiber.StatusInternalServerError)
+				return utils.NewError(http.StatusInternalServerError)
 			}
-			if err := txQueries.CreateCalendarEventException(ctx.Context(), repository.CreateCalendarEventExceptionParams{
+			if err := txQueries.CreateCalendarEventException(r.Context(), repository.CreateCalendarEventExceptionParams{
 				ID:             exceptionId,
 				EventID:        reqBody.EventId,
 				OccurrenceTime: occurrenceTime,
 				Action:         0, // skip
 				CreatedByID:    userId,
 			}); err != nil {
-				return fiber.NewError(fiber.StatusInternalServerError)
+				return utils.NewError(http.StatusInternalServerError)
 			}
 		} else {
 			untilRule := withUntil(*meta.RecurrenceRule, occurrence.Add(-time.Second))
-			if err := txQueries.UpdateCalendarEventRecurrenceRule(ctx.Context(), repository.UpdateCalendarEventRecurrenceRuleParams{
+			if err := txQueries.UpdateCalendarEventRecurrenceRule(r.Context(), repository.UpdateCalendarEventRecurrenceRuleParams{
 				ID:             reqBody.EventId,
 				WorkspaceID:    workspaceId,
 				RecurrenceRule: &untilRule,
 			}); err != nil {
-				return fiber.NewError(fiber.StatusInternalServerError)
+				return utils.NewError(http.StatusInternalServerError)
 			}
 		}
 
 		// the occurrence (or the rest of the series) starts life as its own event
 		newEventId, err := utils.GenerateUuidV7()
 		if err != nil {
-			return fiber.NewError(fiber.StatusInternalServerError)
+			return utils.NewError(http.StatusInternalServerError)
 		}
 		newRule := utils.Ternary(scope == "future" && reqBody.RecurrenceRule != "", &reqBody.RecurrenceRule, (*string)(nil))
-		if err := createCalendarEventRow(ctx.Context(), txQueries, calendarEventParamsFromBody(
+		if err := createCalendarEventRow(r.Context(), txQueries, calendarEventParamsFromBody(
 			workspaceId, newEventId, userId, createBodyFromUpdate(reqBody), startTime, endTime, newRule,
 		), attendeeIds); err != nil {
-			return fiber.NewError(fiber.StatusInternalServerError)
+			return utils.NewError(http.StatusInternalServerError)
 		}
-		if err := tx.Commit(ctx.Context()); err != nil {
-			return fiber.NewError(fiber.StatusInternalServerError)
+		if err := tx.Commit(r.Context()); err != nil {
+			return utils.NewError(http.StatusInternalServerError)
 		}
 
-		notifications.NotifyCalendarInvite(ctx.Context(), queries, repository.CalendarEvent{
+		notifications.NotifyCalendarInvite(r.Context(), queries, repository.CalendarEvent{
 			ID:          newEventId,
 			Name:        reqBody.Name,
 			WorkspaceID: workspaceId,
@@ -446,14 +450,15 @@ func updateCalendarEvent(ctx *fiber.Ctx) error {
 			"attendee_ids": utils.UUIDsToStrings(attendeeIds),
 			"workspace_id": workspaceId.String(),
 		}, "calendar_event_created:"+newEventId.String())
-		return ctx.Status(fiber.StatusOK).JSON(
-			utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Calendar event updated successfully")),
+		utils.SendJSON(w, http.StatusOK,
+			utils.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "Calendar event updated successfully")),
 		)
+		return nil
 	}
 
-	previousParticipants, err := txQueries.GetCalendarEventParticipantsByEventIds(ctx.Context(), []uuid.UUID{reqBody.EventId})
+	previousParticipants, err := txQueries.GetCalendarEventParticipantsByEventIds(r.Context(), []uuid.UUID{reqBody.EventId})
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	previouslyOnEvent := map[uuid.UUID]bool{}
 	for _, participant := range previousParticipants {
@@ -466,7 +471,7 @@ func updateCalendarEvent(ctx *fiber.Ctx) error {
 		}
 	}
 
-	if err := txQueries.UpdateCalendarEvent(ctx.Context(), repository.UpdateCalendarEventParams{
+	if err := txQueries.UpdateCalendarEvent(r.Context(), repository.UpdateCalendarEventParams{
 		ID:          reqBody.EventId,
 		WorkspaceID: workspaceId,
 		Name:        reqBody.Name,
@@ -491,15 +496,15 @@ func updateCalendarEvent(ctx *fiber.Ctx) error {
 			repository.CalendarEventObjectType,
 			repository.LogData{"error": err.Error(), "event_id": reqBody.EventId.String()},
 		)
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	// replace the attendee set; the event creator stays a participant so a
 	// private event never loses access for the person who owns it
-	if err := txQueries.DeleteCalendarEventParticipants(ctx.Context(), reqBody.EventId); err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+	if err := txQueries.DeleteCalendarEventParticipants(r.Context(), reqBody.EventId); err != nil {
+		return utils.NewError(http.StatusInternalServerError)
 	}
-	if err := saveCalendarParticipants(ctx.Context(), txQueries, reqBody.EventId, userId, append(attendeeIds, meta.CreatedByID)); err != nil {
+	if err := saveCalendarParticipants(r.Context(), txQueries, reqBody.EventId, userId, append(attendeeIds, meta.CreatedByID)); err != nil {
 		go utils.LogError(
 			update_event,
 			userEmail,
@@ -507,19 +512,19 @@ func updateCalendarEvent(ctx *fiber.Ctx) error {
 			repository.CalendarEventObjectType,
 			repository.LogData{"error": err.Error(), "event_id": reqBody.EventId.String()},
 		)
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
-	if err := txQueries.DeleteCalendarEventInvitesExcept(ctx.Context(), repository.DeleteCalendarEventInvitesExceptParams{
+	if err := txQueries.DeleteCalendarEventInvitesExcept(r.Context(), repository.DeleteCalendarEventInvitesExceptParams{
 		EventID:     reqBody.EventId,
 		KeepUserIds: attendeeIds,
 	}); err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
-	if err := saveCalendarInvites(ctx.Context(), txQueries, reqBody.EventId, meta.CreatedByID, attendeeIds); err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+	if err := saveCalendarInvites(r.Context(), txQueries, reqBody.EventId, meta.CreatedByID, attendeeIds); err != nil {
+		return utils.NewError(http.StatusInternalServerError)
 	}
-	if err := tx.Commit(ctx.Context()); err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+	if err := tx.Commit(r.Context()); err != nil {
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	event := repository.CalendarEvent{
@@ -528,7 +533,7 @@ func updateCalendarEvent(ctx *fiber.Ctx) error {
 		WorkspaceID: meta.WorkspaceID,
 		CreatedByID: meta.CreatedByID,
 	}
-	currentParticipants, err := queries.GetCalendarEventParticipantsByEventIds(ctx.Context(), []uuid.UUID{reqBody.EventId})
+	currentParticipants, err := queries.GetCalendarEventParticipantsByEventIds(r.Context(), []uuid.UUID{reqBody.EventId})
 	if err != nil {
 		currentParticipants = nil
 	}
@@ -542,8 +547,8 @@ func updateCalendarEvent(ctx *fiber.Ctx) error {
 			updateRecipients = append(updateRecipients, participantId)
 		}
 	}
-	notifications.NotifyCalendarInvite(ctx.Context(), queries, event, userId, newlyAdded)
-	notifications.NotifyCalendarUpdated(ctx.Context(), queries, event, userId, updateRecipients)
+	notifications.NotifyCalendarInvite(r.Context(), queries, event, userId, newlyAdded)
+	notifications.NotifyCalendarUpdated(r.Context(), queries, event, userId, updateRecipients)
 	go workflow.Dispatch(context.Background(), workspaceId, workflow.TriggerCalendarEvent, repository.WorkflowTriggerConfig{
 		"event":        "updated",
 		"event_id":     reqBody.EventId.String(),
@@ -561,91 +566,98 @@ func updateCalendarEvent(ctx *fiber.Ctx) error {
 		repository.CalendarEventObjectType,
 		repository.LogData{"event_id": reqBody.EventId.String(), "name": reqBody.Name},
 	)
-	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Calendar event updated successfully")),
+	utils.SendJSON(w, http.StatusOK,
+		utils.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "Calendar event updated successfully")),
 	)
+	return nil
 }
 
-func deleteCalendarEvent(ctx *fiber.Ctx) error {
-	userEmail := utils.GetUserEmailFromCtx(ctx)
-	userId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+func deleteCalendarEvent(w http.ResponseWriter, r *http.Request) error {
+	userEmail := utils.UserEmailFromContext(r.Context())
+	userId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
 	if userId == uuid.Nil || workspaceId == uuid.Nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "User or Workspace not present"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
 	}
 
-	eventId := ctx.Params("eventId")
+	eventId := r.PathValue("eventId")
 	eventIdUuid, err := utils.StringToUuid(eventId)
 	if err != nil || eventIdUuid == uuid.Nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid event id"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid event id"))
 	}
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	queries := repository.New(pgConn)
-	meta, err := queries.GetCalendarEventMeta(ctx.Context(), repository.GetCalendarEventMetaParams{
+	meta, err := queries.GetCalendarEventMeta(r.Context(), repository.GetCalendarEventMetaParams{
 		ID:          eventIdUuid,
 		WorkspaceID: workspaceId,
 	})
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Unknown event"))
+			return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown event"))
 		}
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
-	if !canManageCalendarEvent(ctx, meta.CreatedByID, userId) {
-		return fiber.NewError(fiber.StatusForbidden, i18n.ToLocalString(ctx, "You cannot delete this event"))
+	if !canManageCalendarEvent(r, meta.CreatedByID, userId) {
+		return utils.NewError(http.StatusForbidden, i18n.ToLocalStringCtx(r.Context(), "You cannot delete this event"))
 	}
 
 	// deleting a recurring event can remove one occurrence, the rest of the
 	// series, or the whole thing
 	deleteBody := contracts.DeleteCalendarEventReqBody{}
-	if len(ctx.Body()) > 0 {
-		if err := utils.ParseBodyAndValidate(ctx, &deleteBody); err != nil {
-			return fiber.NewError(fiber.StatusBadRequest, err.Error())
+	body, err := io.ReadAll(r.Body)
+	if err != nil {
+		return utils.NewError(http.StatusBadRequest)
+	}
+	if len(body) > 0 {
+		r.Body = io.NopCloser(bytes.NewReader(body))
+		if err := utils.ParseBodyAndValidateHTTP(r, &deleteBody); err != nil {
+			return utils.NewError(http.StatusBadRequest, err.Error())
 		}
 	}
 	if (deleteBody.DeleteScope == "this" || deleteBody.DeleteScope == "future") && meta.RecurrenceRule != nil && *meta.RecurrenceRule != "" {
 		occurrence, err := time.Parse(time.RFC3339, deleteBody.OccurrenceTime)
 		if err != nil {
-			return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid occurrence time"))
+			return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid occurrence time"))
 		}
 		if deleteBody.DeleteScope == "this" {
 			exceptionId, err := utils.GenerateUuidV7()
 			if err != nil {
-				return fiber.NewError(fiber.StatusInternalServerError)
+				return utils.NewError(http.StatusInternalServerError)
 			}
-			if err := queries.CreateCalendarEventException(ctx.Context(), repository.CreateCalendarEventExceptionParams{
+			if err := queries.CreateCalendarEventException(r.Context(), repository.CreateCalendarEventExceptionParams{
 				ID:             exceptionId,
 				EventID:        eventIdUuid,
 				OccurrenceTime: pgtype.Timestamptz{Time: occurrence, Valid: true},
 				Action:         0, // skip
 				CreatedByID:    userId,
 			}); err != nil {
-				return fiber.NewError(fiber.StatusInternalServerError)
+				return utils.NewError(http.StatusInternalServerError)
 			}
 		} else {
 			untilRule := withUntil(*meta.RecurrenceRule, occurrence.Add(-time.Second))
-			if err := queries.UpdateCalendarEventRecurrenceRule(ctx.Context(), repository.UpdateCalendarEventRecurrenceRuleParams{
+			if err := queries.UpdateCalendarEventRecurrenceRule(r.Context(), repository.UpdateCalendarEventRecurrenceRuleParams{
 				ID:             eventIdUuid,
 				WorkspaceID:    workspaceId,
 				RecurrenceRule: &untilRule,
 			}); err != nil {
-				return fiber.NewError(fiber.StatusInternalServerError)
+				return utils.NewError(http.StatusInternalServerError)
 			}
 		}
-		return ctx.Status(fiber.StatusOK).JSON(
-			utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Calendar event deleted successfully")),
+		utils.SendJSON(w, http.StatusOK,
+			utils.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "Calendar event deleted successfully")),
 		)
+		return nil
 	}
 
-	participants, err := queries.GetCalendarEventParticipantsByEventIds(ctx.Context(), []uuid.UUID{eventIdUuid})
+	participants, err := queries.GetCalendarEventParticipantsByEventIds(r.Context(), []uuid.UUID{eventIdUuid})
 	if err != nil {
 		participants = nil
 	}
-	if err := queries.DeleteCalendarEvent(ctx.Context(), repository.DeleteCalendarEventParams{
+	if err := queries.DeleteCalendarEvent(r.Context(), repository.DeleteCalendarEventParams{
 		ID:          eventIdUuid,
 		WorkspaceID: workspaceId,
 	}); err != nil {
@@ -656,10 +668,10 @@ func deleteCalendarEvent(ctx *fiber.Ctx) error {
 			repository.CalendarEventObjectType,
 			repository.LogData{"error": err.Error(), "event_id": eventId},
 		)
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
-	notifications.NotifyCalendarCancelled(ctx.Context(), queries, repository.CalendarEvent{
+	notifications.NotifyCalendarCancelled(r.Context(), queries, repository.CalendarEvent{
 		ID:          meta.ID,
 		Name:        meta.Name,
 		WorkspaceID: meta.WorkspaceID,
@@ -673,57 +685,59 @@ func deleteCalendarEvent(ctx *fiber.Ctx) error {
 		repository.CalendarEventObjectType,
 		repository.LogData{"event_id": eventId},
 	)
-	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Calendar event deleted successfully")),
+	utils.SendJSON(w, http.StatusOK,
+		utils.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "Calendar event deleted successfully")),
 	)
+	return nil
 }
 
 // respondToCalendarInvite lets an invitee accept or decline, independent of the
 // event edit permission: the invite is theirs.
-func respondToCalendarInvite(ctx *fiber.Ctx) error {
-	userId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+func respondToCalendarInvite(w http.ResponseWriter, r *http.Request) error {
+	userId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
 	if userId == uuid.Nil || workspaceId == uuid.Nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "User or Workspace not present"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
 	}
 
 	reqBody := contracts.RespondCalendarInviteReqBody{}
-	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+	if err := utils.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
+		return utils.NewError(http.StatusBadRequest, err.Error())
 	}
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	queries := repository.New(pgConn)
-	if _, err := queries.GetCalendarEventMeta(ctx.Context(), repository.GetCalendarEventMetaParams{
+	if _, err := queries.GetCalendarEventMeta(r.Context(), repository.GetCalendarEventMetaParams{
 		ID:          reqBody.EventId,
 		WorkspaceID: workspaceId,
 	}); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Unknown event"))
+			return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown event"))
 		}
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	status := int32(-1) // 0=pending, 1=accepted, -1=rejected
 	if reqBody.Accepted {
 		status = 1
 	}
-	rows, err := queries.UpdateCalendarEventInviteStatus(ctx.Context(), repository.UpdateCalendarEventInviteStatusParams{
+	rows, err := queries.UpdateCalendarEventInviteStatus(r.Context(), repository.UpdateCalendarEventInviteStatusParams{
 		EventID: reqBody.EventId,
 		UserID:  userId,
 		Status:  status,
 	})
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	if rows == 0 {
-		return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Invite not found"))
+		return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Invite not found"))
 	}
 
-	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Invite response saved")),
+	utils.SendJSON(w, http.StatusOK,
+		utils.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "Invite response saved")),
 	)
+	return nil
 }

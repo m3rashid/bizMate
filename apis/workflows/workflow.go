@@ -1,7 +1,9 @@
 package workflows
 
 import (
+	"encoding/json"
 	"errors"
+	"net/http"
 	"strconv"
 	"strings"
 
@@ -11,7 +13,6 @@ import (
 	"bizMate/utils"
 	"bizMate/workflow"
 
-	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -56,20 +57,20 @@ func validateSaveWorkflow(req contracts.SaveWorkflowReqBody) error {
 	return workflow.ValidateWorkflow(req.TriggerType, req.TriggerConfig, req.Conditions, req.Actions)
 }
 
-func listWorkflows(ctx *fiber.Ctx) error {
-	_, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+func listWorkflows(w http.ResponseWriter, r *http.Request) error {
+	_, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
 	if workspaceId == uuid.Nil {
-		return fiber.NewError(fiber.StatusUnauthorized)
+		return utils.NewError(http.StatusUnauthorized)
 	}
 
+	page, limit := utils.ParsePagination(r, 50)
 	paginationRes := utils.PaginationResponse[contracts.Workflow]{}
-	if err := paginationRes.ParseQuery(ctx, 50); err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Incorrect Parameters"))
-	}
+	paginationRes.Page = page
+	paginationRes.Limit = limit
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 
@@ -78,92 +79,95 @@ func listWorkflows(ctx *fiber.Ctx) error {
 		PageOffset:  (paginationRes.Page - 1) * paginationRes.Limit,
 		PageLimit:   paginationRes.Limit,
 	}
-	if raw := strings.TrimSpace(ctx.Query("enabled")); raw != "" {
+	if raw := strings.TrimSpace(r.URL.Query().Get("enabled")); raw != "" {
 		enabled, err := strconv.ParseBool(raw)
 		if err != nil {
-			return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Incorrect Parameters"))
+			return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Incorrect Parameters"))
 		}
 		params.Enabled = &enabled
 	}
-	if raw := strings.TrimSpace(ctx.Query("trigger_type")); raw != "" {
+	if raw := strings.TrimSpace(r.URL.Query().Get("trigger_type")); raw != "" {
 		params.TriggerType = &raw
 	}
-	if raw := strings.TrimSpace(ctx.Query("search")); raw != "" {
+	if raw := strings.TrimSpace(r.URL.Query().Get("search")); raw != "" {
 		params.Search = &raw
 	}
 
-	workflows, err := queries.ListWorkflows(ctx.Context(), params)
+	workflows, err := queries.ListWorkflows(r.Context(), params)
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
-	total, err := queries.CountWorkflows(ctx.Context(), repository.CountWorkflowsParams{
+	total, err := queries.CountWorkflows(r.Context(), repository.CountWorkflowsParams{
 		WorkspaceID: params.WorkspaceID,
 		Enabled:     params.Enabled,
 		TriggerType: params.TriggerType,
 		Search:      params.Search,
 	})
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	paginationRes.Docs = contracts.WorkflowsFromModels(workflows)
 	paginationRes.TotalDocs = total
 	paginationRes.BuildPaginationResponse()
-	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(paginationRes, i18n.ToLocalString(ctx, "Workflows fetched successfully")))
+	utils.SendJSON(w, http.StatusOK, utils.SendResponse(paginationRes, i18n.ToLocalStringCtx(r.Context(), "Workflows fetched successfully")))
+	return nil
 }
 
-func getWorkflowMeta(ctx *fiber.Ctx) error {
-	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(contracts.WorkflowMeta{
+func getWorkflowMeta(w http.ResponseWriter, r *http.Request) error {
+	utils.SendJSON(w, http.StatusOK, utils.SendResponse(contracts.WorkflowMeta{
 		Triggers:  workflow.TriggerTypes,
 		Actions:   workflow.ActionTypes,
 		Operators: repository.ConditionOperators,
-	}, i18n.ToLocalString(ctx, "Workflow meta fetched successfully")))
+	}, i18n.ToLocalStringCtx(r.Context(), "Workflow meta fetched successfully")))
+	return nil
 }
 
-func getWorkflow(ctx *fiber.Ctx) error {
-	_, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
-	workflowId, err := utils.StringToUuid(ctx.Params("workflowId"))
+func getWorkflow(w http.ResponseWriter, r *http.Request) error {
+	_, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
+	workflowId, err := utils.StringToUuid(r.PathValue("workflowId"))
 	if err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid Workflow ID"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid Workflow ID"))
 	}
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
-	wf, err := repository.New(pgConn).GetWorkflowById(ctx.Context(), repository.GetWorkflowByIdParams{ID: workflowId, WorkspaceID: workspaceId})
+	wf, err := repository.New(pgConn).GetWorkflowById(r.Context(), repository.GetWorkflowByIdParams{ID: workflowId, WorkspaceID: workspaceId})
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Workflow not found"))
+			return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Workflow not found"))
 		}
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
-	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(contracts.WorkflowFromModel(wf), i18n.ToLocalString(ctx, "Workflow fetched successfully")))
+	utils.SendJSON(w, http.StatusOK, utils.SendResponse(contracts.WorkflowFromModel(wf), i18n.ToLocalStringCtx(r.Context(), "Workflow fetched successfully")))
+	return nil
 }
 
-func createWorkflow(ctx *fiber.Ctx) error {
-	userId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
-	userEmail := utils.GetUserEmailFromCtx(ctx)
+func createWorkflow(w http.ResponseWriter, r *http.Request) error {
+	userId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
+	userEmail := utils.UserEmailFromContext(r.Context())
 
 	reqBody := contracts.SaveWorkflowReqBody{}
-	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+	if err := utils.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
+		return utils.NewError(http.StatusBadRequest, err.Error())
 	}
 	normalizeSaveWorkflow(&reqBody)
 	if err := validateSaveWorkflow(reqBody); err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+		return utils.NewError(http.StatusBadRequest, err.Error())
 	}
 
 	id, err := utils.GenerateUuidV7()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
-	created, err := repository.New(pgConn).CreateWorkflow(ctx.Context(), repository.CreateWorkflowParams{
+	created, err := repository.New(pgConn).CreateWorkflow(r.Context(), repository.CreateWorkflowParams{
 		ID:            id,
 		WorkspaceID:   workspaceId,
 		Name:          reqBody.Name,
@@ -178,44 +182,45 @@ func createWorkflow(ctx *fiber.Ctx) error {
 	})
 	if err != nil {
 		go utils.LogError(create_workflow, userEmail, workspaceId, repository.WorkflowObjectType, repository.LogData{"error": err.Error()})
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	go utils.LogInfo(create_workflow, userEmail, workspaceId, repository.WorkflowObjectType, repository.LogData{
 		"workflow_id": created.ID.String(), "workflow_name": created.Name,
 	})
-	return ctx.Status(fiber.StatusCreated).JSON(utils.SendResponse(contracts.WorkflowFromModel(created), i18n.ToLocalString(ctx, "Workflow created successfully")))
+	utils.SendJSON(w, http.StatusCreated, utils.SendResponse(contracts.WorkflowFromModel(created), i18n.ToLocalStringCtx(r.Context(), "Workflow created successfully")))
+	return nil
 }
 
-func updateWorkflow(ctx *fiber.Ctx) error {
-	userId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
-	userEmail := utils.GetUserEmailFromCtx(ctx)
+func updateWorkflow(w http.ResponseWriter, r *http.Request) error {
+	userId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
+	userEmail := utils.UserEmailFromContext(r.Context())
 
 	reqBody := contracts.SaveWorkflowReqBody{}
-	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+	if err := utils.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
+		return utils.NewError(http.StatusBadRequest, err.Error())
 	}
 	if reqBody.ID == uuid.Nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid Workflow ID"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid Workflow ID"))
 	}
 	normalizeSaveWorkflow(&reqBody)
 	if err := validateSaveWorkflow(reqBody); err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+		return utils.NewError(http.StatusBadRequest, err.Error())
 	}
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
-	if _, err := queries.GetWorkflowById(ctx.Context(), repository.GetWorkflowByIdParams{ID: reqBody.ID, WorkspaceID: workspaceId}); err != nil {
+	if _, err := queries.GetWorkflowById(r.Context(), repository.GetWorkflowByIdParams{ID: reqBody.ID, WorkspaceID: workspaceId}); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Workflow not found"))
+			return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Workflow not found"))
 		}
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
-	if err := queries.UpdateWorkflow(ctx.Context(), repository.UpdateWorkflowParams{
+	if err := queries.UpdateWorkflow(r.Context(), repository.UpdateWorkflowParams{
 		ID:            reqBody.ID,
 		WorkspaceID:   workspaceId,
 		Name:          reqBody.Name,
@@ -229,73 +234,76 @@ func updateWorkflow(ctx *fiber.Ctx) error {
 		UpdatedByID:   pgtype.UUID{Bytes: userId, Valid: true},
 	}); err != nil {
 		go utils.LogError(update_workflow, userEmail, workspaceId, repository.WorkflowObjectType, repository.LogData{"error": err.Error()})
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	go utils.LogInfo(update_workflow, userEmail, workspaceId, repository.WorkflowObjectType, repository.LogData{
 		"workflow_id": reqBody.ID.String(), "workflow_name": reqBody.Name,
 	})
-	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Workflow updated successfully")))
+	utils.SendJSON(w, http.StatusOK, utils.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "Workflow updated successfully")))
+	return nil
 }
 
-func deleteWorkflow(ctx *fiber.Ctx) error {
-	_, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
-	userEmail := utils.GetUserEmailFromCtx(ctx)
-	workflowId, err := utils.StringToUuid(ctx.Params("workflowId"))
+func deleteWorkflow(w http.ResponseWriter, r *http.Request) error {
+	_, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
+	userEmail := utils.UserEmailFromContext(r.Context())
+	workflowId, err := utils.StringToUuid(r.PathValue("workflowId"))
 	if err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid Workflow ID"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid Workflow ID"))
 	}
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
-	if err := repository.New(pgConn).DeleteWorkflow(ctx.Context(), repository.DeleteWorkflowParams{ID: workflowId, WorkspaceID: workspaceId}); err != nil {
+	if err := repository.New(pgConn).DeleteWorkflow(r.Context(), repository.DeleteWorkflowParams{ID: workflowId, WorkspaceID: workspaceId}); err != nil {
 		go utils.LogError(delete_workflow, userEmail, workspaceId, repository.WorkflowObjectType, repository.LogData{"error": err.Error()})
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	go utils.LogInfo(delete_workflow, userEmail, workspaceId, repository.WorkflowObjectType, repository.LogData{"workflow_id": workflowId.String()})
-	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Workflow deleted successfully")))
+	utils.SendJSON(w, http.StatusOK, utils.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "Workflow deleted successfully")))
+	return nil
 }
 
-func runWorkflow(ctx *fiber.Ctx) error {
-	userId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
-	userEmail := utils.GetUserEmailFromCtx(ctx)
-	workflowId, err := utils.StringToUuid(ctx.Params("workflowId"))
+func runWorkflow(w http.ResponseWriter, r *http.Request) error {
+	userId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
+	userEmail := utils.UserEmailFromContext(r.Context())
+	workflowId, err := utils.StringToUuid(r.PathValue("workflowId"))
 	if err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid Workflow ID"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid Workflow ID"))
 	}
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
-	wf, err := queries.GetWorkflowById(ctx.Context(), repository.GetWorkflowByIdParams{ID: workflowId, WorkspaceID: workspaceId})
+	wf, err := queries.GetWorkflowById(r.Context(), repository.GetWorkflowByIdParams{ID: workflowId, WorkspaceID: workspaceId})
 	if err != nil {
-		return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Workflow not found"))
+		return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Workflow not found"))
 	}
 
-	run, err := workflow.RunNow(ctx.Context(), queries, wf, userId)
+	run, err := workflow.RunNow(r.Context(), queries, wf, userId)
 	if err != nil {
 		go utils.LogError(run_workflow, userEmail, workspaceId, repository.WorkflowObjectType, repository.LogData{"error": err.Error()})
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	if run == nil {
-		return fiber.NewError(fiber.StatusTooManyRequests, i18n.ToLocalString(ctx, "Too many runs, try again in a minute"))
+		return utils.NewError(http.StatusTooManyRequests, i18n.ToLocalStringCtx(r.Context(), "Too many runs, try again in a minute"))
 	}
 
 	go utils.LogInfo(run_workflow, userEmail, workspaceId, repository.WorkflowObjectType, repository.LogData{
 		"workflow_id": wf.ID.String(), "run_id": run.ID.String(),
 	})
-	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(contracts.WorkflowRunFromModel(*run), i18n.ToLocalString(ctx, "Workflow run started")))
+	utils.SendJSON(w, http.StatusOK, utils.SendResponse(contracts.WorkflowRunFromModel(*run), i18n.ToLocalStringCtx(r.Context(), "Workflow run started")))
+	return nil
 }
 
-func testWorkflow(ctx *fiber.Ctx) error {
+func testWorkflow(w http.ResponseWriter, r *http.Request) error {
 	reqBody := contracts.TestWorkflowReqBody{}
-	if err := ctx.BodyParser(&reqBody); err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "invalid data provided"))
+	if err := json.NewDecoder(r.Body).Decode(&reqBody); err != nil {
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "invalid data provided"))
 	}
 	if reqBody.Conditions.Match == "" {
 		reqBody.Conditions.Match = "all"
@@ -303,12 +311,12 @@ func testWorkflow(ctx *fiber.Ctx) error {
 
 	if err := workflow.ValidateWorkflow(reqBody.TriggerType, reqBody.TriggerConfig, reqBody.Conditions, reqBody.Actions); err != nil {
 		if reqBody.Graph.IsEmpty() {
-			return fiber.NewError(fiber.StatusBadRequest, err.Error())
+			return utils.NewError(http.StatusBadRequest, err.Error())
 		}
 	}
 	if !reqBody.Graph.IsEmpty() {
 		if err := workflow.ValidateGraphWorkflow(reqBody.TriggerType, reqBody.TriggerConfig, reqBody.Conditions, reqBody.Graph); err != nil {
-			return fiber.NewError(fiber.StatusBadRequest, err.Error())
+			return utils.NewError(http.StatusBadRequest, err.Error())
 		}
 	}
 
@@ -320,7 +328,8 @@ func testWorkflow(ctx *fiber.Ctx) error {
 		Graph:         reqBody.Graph,
 	}
 	result := workflow.TestWorkflow(wf, reqBody.TriggerPayload)
-	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(testResultContract(result), i18n.ToLocalString(ctx, "Test run finished")))
+	utils.SendJSON(w, http.StatusOK, utils.SendResponse(testResultContract(result), i18n.ToLocalStringCtx(r.Context(), "Test run finished")))
+	return nil
 }
 
 func testResultContract(result workflow.TestRunResult) contracts.WorkflowTestResult {

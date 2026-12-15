@@ -21,7 +21,7 @@ func TestRegisterRefusesWithoutAMailer(t *testing.T) {
 	env := harness.Require(t)
 	email := fmt.Sprintf("signup-%s@t.io", uuid.Must(uuid.NewV7()))
 
-	res := env.Post(t, "/api/auth/register", map[string]any{
+	res := doRequest(t, env.Token, http.MethodPost, "/api/auth/register", map[string]any{
 		"name": "Signup User", "email": email, "password": "correct-horse-battery",
 	})
 	if res.Status != http.StatusServiceUnavailable {
@@ -69,7 +69,7 @@ func TestOAuthTwoFactorDisableRequiresTheSecondFactor(t *testing.T) {
 	}
 	oauth := harness.Member{User: user, SessionID: sessionID, Token: token}
 
-	wrong := env.DoAs(t, oauth, http.MethodPost, "/api/auth/account/2fa/disable", map[string]any{"password": "000000"})
+	wrong := doAs(t, oauth, http.MethodPost, "/api/auth/account/2fa/disable", map[string]any{"password": "000000"})
 	if wrong.Status != http.StatusUnauthorized {
 		t.Fatalf("disable with a wrong factor = %d, want 401 (%s)", wrong.Status, wrong.Raw)
 	}
@@ -77,7 +77,7 @@ func TestOAuthTwoFactorDisableRequiresTheSecondFactor(t *testing.T) {
 		t.Fatalf("2fa must stay enabled after a failed proof, enabled = %v (%v)", reloaded.TwoFactorEnabled, err)
 	}
 
-	ok := env.DoAs(t, oauth, http.MethodPost, "/api/auth/account/2fa/disable", map[string]any{"password": testTOTP(t, secret)})
+	ok := doAs(t, oauth, http.MethodPost, "/api/auth/account/2fa/disable", map[string]any{"password": testTOTP(t, secret)})
 	if ok.Status != http.StatusOK {
 		t.Fatalf("disable with the current code = %d, want 200 (%s)", ok.Status, ok.Raw)
 	}
@@ -123,10 +123,10 @@ func TestTwoFactorLoginNeedsTheCurrentAccountAndCode(t *testing.T) {
 	}
 	code := testTOTP(t, secret)
 
-	if ok := env.Post(t, "/api/auth/login/2fa", map[string]any{"challenge": challenge, "code": code}); ok.Status != http.StatusOK {
+	if ok := doRequest(t, env.Token, http.MethodPost, "/api/auth/login/2fa", map[string]any{"challenge": challenge, "code": code}); ok.Status != http.StatusOK {
 		t.Fatalf("valid 2fa login = %d, want 200 (%s)", ok.Status, ok.Raw)
 	}
-	if wrong := env.Post(t, "/api/auth/login/2fa", map[string]any{"challenge": challenge, "code": "000000"}); wrong.Status != http.StatusUnauthorized {
+	if wrong := doRequest(t, env.Token, http.MethodPost, "/api/auth/login/2fa", map[string]any{"challenge": challenge, "code": "000000"}); wrong.Status != http.StatusUnauthorized {
 		t.Fatalf("wrong 2fa code = %d, want 401 (%s)", wrong.Status, wrong.Raw)
 	}
 
@@ -134,7 +134,7 @@ func TestTwoFactorLoginNeedsTheCurrentAccountAndCode(t *testing.T) {
 	if _, err := env.Pool.Exec(ctx, "update users set email = $1 where id = $2", fmt.Sprintf("moved-%s@t.io", userID), userID); err != nil {
 		t.Fatalf("change email: %v", err)
 	}
-	if stale := env.Post(t, "/api/auth/login/2fa", map[string]any{"challenge": challenge, "code": code}); stale.Status != http.StatusUnauthorized {
+	if stale := doRequest(t, env.Token, http.MethodPost, "/api/auth/login/2fa", map[string]any{"challenge": challenge, "code": code}); stale.Status != http.StatusUnauthorized {
 		t.Fatalf("challenge for the old email = %d, want 401 (%s)", stale.Status, stale.Raw)
 	}
 }
@@ -186,7 +186,7 @@ func TestRegeneratingRecoveryCodesInvalidatesTheOldOnes(t *testing.T) {
 	}
 	member := harness.Member{User: user, SessionID: sessionID, Token: token}
 
-	res := env.DoAs(t, member, http.MethodPost, "/api/auth/account/2fa/recovery-codes", map[string]any{"password": password})
+	res := doAs(t, member, http.MethodPost, "/api/auth/account/2fa/recovery-codes", map[string]any{"password": password})
 	if res.Status != http.StatusOK {
 		t.Fatalf("regenerate = %d, want 200 (%s)", res.Status, res.Raw)
 	}
@@ -208,7 +208,7 @@ func TestRegeneratingRecoveryCodesInvalidatesTheOldOnes(t *testing.T) {
 		t.Fatalf("a new recovery code must work, rows = %d (%v)", rows, err)
 	}
 
-	account := env.DoAs(t, member, http.MethodGet, "/api/auth/account", nil)
+	account := doAs(t, member, http.MethodGet, "/api/auth/account", nil)
 	if remaining := account.Data().(map[string]any)["recoveryCodesRemaining"]; remaining != float64(7) {
 		t.Fatalf("remaining recovery codes = %v, want 7", remaining)
 	}
@@ -243,7 +243,7 @@ func TestUnverifiedUserCannotAcceptAnInvite(t *testing.T) {
 	}
 	unverified := harness.Member{User: user, SessionID: sessionID, Token: token}
 
-	res := env.DoAs(t, unverified, http.MethodPost, "/api/auth/invites/respond", map[string]any{
+	res := doRequest(t, unverified.Token, http.MethodPost, "/api/auth/invites/respond", map[string]any{
 		"inviteId": inviteID, "accepted": true, "token": "not-a-real-token",
 	})
 	if res.Status != http.StatusForbidden {

@@ -17,10 +17,6 @@ type RunStore struct {
 	Queries *repository.Queries
 }
 
-func (s RunStore) Create(ctx context.Context, params repository.CreateAgentRunParams) (repository.AgentRun, error) {
-	return s.Queries.CreateAgentRun(ctx, params)
-}
-
 // Claim moves a queued run to running. ok is false when another worker won.
 func (s RunStore) Claim(ctx context.Context, runID uuid.UUID) (repository.AgentRun, bool, error) {
 	run, err := s.Queries.ClaimAgentRun(ctx, runID)

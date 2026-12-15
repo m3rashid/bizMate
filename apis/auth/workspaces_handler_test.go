@@ -75,7 +75,7 @@ func TestTransferOwnershipKeepsMembersAndInvites(t *testing.T) {
 	newOwner := env.AddMemberTo(t, workspace.ID, "New Owner")
 	inviteID := newInvite(t, env, workspace.ID)
 
-	res := env.Post(t, fmt.Sprintf("/api/auth/%s/workspace/transfer-ownership", workspace.ID), map[string]any{"userId": newOwner.User.ID})
+	res := doRequest(t, env.Token, http.MethodPost, fmt.Sprintf("/api/auth/%s/workspace/transfer-ownership", workspace.ID), map[string]any{"userId": newOwner.User.ID})
 	if res.Status != http.StatusOK {
 		t.Fatalf("transfer = %d, want 200 (%s)", res.Status, res.Raw)
 	}
@@ -110,7 +110,7 @@ func TestWorkspaceDeleteIsAtomic(t *testing.T) {
 		formID := newForm(t, env, workspace.ID)
 		inviteID := newInvite(t, env, workspace.ID)
 
-		res := env.Post(t, deletePath(workspace.ID), map[string]any{"password": harness.Password})
+		res := doRequest(t, env.Token, http.MethodPost, deletePath(workspace.ID), map[string]any{"password": harness.Password})
 		if res.Status != http.StatusOK {
 			t.Fatalf("delete = %d, want 200 (%s)", res.Status, res.Raw)
 		}
@@ -144,7 +144,7 @@ func TestWorkspaceDeleteIsAtomic(t *testing.T) {
 			}
 		}()
 
-		res := env.Post(t, deletePath(workspace.ID), map[string]any{"password": harness.Password})
+		res := doRequest(t, env.Token, http.MethodPost, deletePath(workspace.ID), map[string]any{"password": harness.Password})
 		if res.Status != http.StatusInternalServerError {
 			t.Fatalf("delete with a failing cleanup = %d, want 500 (%s)", res.Status, res.Raw)
 		}

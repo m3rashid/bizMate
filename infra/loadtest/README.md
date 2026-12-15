@@ -12,7 +12,7 @@ submits.
 docker compose -f docker-compose.test.yml up -d --wait
 docker run --rm -i --network bizmate-test --add-host bizmate.test:172.28.0.10 \
   -e BASE_URL=https://bizmate.test -e K6_INSECURE_SKIP_TLS_VERIFY=true \
-  grafana/k6 run - < loadtest/bizmate.js
+  grafana/k6 run - < infra/loadtest/bizmate.js
 ```
 
 `K6_INSECURE_SKIP_TLS_VERIFY` is needed because the e2e stack serves Caddy's
@@ -25,7 +25,7 @@ workspace, drives the load and deletes the form afterwards.
 `make up` then:
 
 ```bash
-k6 run -e BASE_URL=http://localhost:4000 loadtest/bizmate.js
+k6 run -e BASE_URL=http://localhost:4000 infra/loadtest/bizmate.js
 ```
 
 Raise `RATE_LIMIT_MAX` first: the public submit endpoint throttles 60 responses

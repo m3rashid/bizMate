@@ -2,6 +2,7 @@ package auth
 
 import (
 	"encoding/json"
+	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -10,7 +11,6 @@ import (
 	"bizMate/repository"
 	"bizMate/utils"
 
-	"github.com/gofiber/fiber/v2"
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
 )
@@ -156,20 +156,18 @@ func TestEmailVerificationLinkCarriesTheToken(t *testing.T) {
 
 func TestVerifyEmailRejectsInvalidTokensWithoutLeakingData(t *testing.T) {
 	setPasswordResetTestEnv()
-	app := fiber.New()
-	app.Post("/verify-email", verifyEmail)
+	mux := http.NewServeMux()
+	mux.Handle("POST /verify-email", utils.Handler(verifyEmail))
 
 	for _, token := range []string{"", "not-a-token"} {
 		body := `{"token":"` + token + `"}`
-		req := httptest.NewRequest(fiber.MethodPost, "/verify-email", strings.NewReader(body))
+		req := httptest.NewRequest(http.MethodPost, "/verify-email", strings.NewReader(body))
 		req.Header.Set("Content-Type", "application/json")
 
-		resp, err := app.Test(req)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if resp.StatusCode != fiber.StatusBadRequest {
-			t.Fatalf("invalid token %q: got %d, want 400", token, resp.StatusCode)
+		recorder := httptest.NewRecorder()
+		mux.ServeHTTP(recorder, req)
+		if recorder.Code != http.StatusBadRequest {
+			t.Fatalf("invalid token %q: got %d, want 400", token, recorder.Code)
 		}
 
 		payload := struct {
@@ -177,7 +175,7 @@ func TestVerifyEmailRejectsInvalidTokensWithoutLeakingData(t *testing.T) {
 			Message string      `json:"message"`
 			Data    interface{} `json:"data"`
 		}{}
-		if err := json.NewDecoder(resp.Body).Decode(&payload); err != nil {
+		if err := json.NewDecoder(recorder.Body).Decode(&payload); err != nil {
 			t.Fatal(err)
 		}
 		if payload.Success || payload.Message != "Invalid or expired verification link" || payload.Data != nil {

@@ -9,8 +9,8 @@ func TestFindFreeSlots(t *testing.T) {
 	day := time.Date(2026, 3, 2, 9, 0, 0, 0, time.UTC)
 	windowEnd := time.Date(2026, 3, 2, 18, 0, 0, 0, time.UTC)
 	busy := []timeRange{
-		{Start: day.Add(30 * time.Minute), End: day.Add(90 * time.Minute)}, // 9:30-10:30
-		{Start: day.Add(3 * time.Hour), End: day.Add(4 * time.Hour)},       // 12:00-13:00
+		{Start: day.Add(30 * time.Minute), End: day.Add(90 * time.Minute)},
+		{Start: day.Add(3 * time.Hour), End: day.Add(4 * time.Hour)},
 	}
 
 	slots := findFreeSlots(busy, day, windowEnd, time.Hour, 5)

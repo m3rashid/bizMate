@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"errors"
+	"net/http"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -15,7 +16,6 @@ import (
 	"bizMate/repository"
 	"bizMate/utils"
 
-	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 )
@@ -93,57 +93,62 @@ func calendarICS(ctx context.Context, queries *repository.Queries, userId, works
 	return buildICS(expanded), nil
 }
 
-func exportCalendarICS(ctx *fiber.Ctx) error {
-	userId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+func exportCalendarICS(w http.ResponseWriter, r *http.Request) error {
+	userId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
 	if userId == uuid.Nil || workspaceId == uuid.Nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "User or Workspace not present"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
 	}
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
-	ics, err := calendarICS(ctx.Context(), repository.New(pgConn), userId, workspaceId, time.Now())
+	ics, err := calendarICS(r.Context(), repository.New(pgConn), userId, workspaceId, time.Now())
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
-	ctx.Set(fiber.HeaderContentType, icsContentType)
-	ctx.Set(fiber.HeaderContentDisposition, `attachment; filename="bizmate-calendar.ics"`)
-	return ctx.SendString(ics)
+	w.Header().Set("Content-Type", icsContentType)
+	w.Header().Set("Content-Disposition", `attachment; filename="bizmate-calendar.ics"`)
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write([]byte(ics))
+	return nil
 }
 
-func getCalendarFeedToken(ctx *fiber.Ctx) error {
-	userId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+func getCalendarFeedToken(w http.ResponseWriter, r *http.Request) error {
+	userId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
 	if userId == uuid.Nil || workspaceId == uuid.Nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "User or Workspace not present"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
 	}
-	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(contracts.CalendarFeedToken{Token: calendarFeedToken(userId, workspaceId)}, i18n.ToLocalString(ctx, "Calendar feed ready")),
+	utils.SendJSON(w, http.StatusOK,
+		utils.SendResponse(contracts.CalendarFeedToken{Token: calendarFeedToken(userId, workspaceId)}, i18n.ToLocalStringCtx(r.Context(), "Calendar feed ready")),
 	)
+	return nil
 }
 
 // getCalendarFeed is public: Google Calendar and friends fetch it without a
 // session, so the signed token in the path is the credential.
-func getCalendarFeed(ctx *fiber.Ctx) error {
-	userId, workspaceId, err := parseCalendarFeedToken(ctx.Params("token"))
+func getCalendarFeed(w http.ResponseWriter, r *http.Request) error {
+	userId, workspaceId, err := parseCalendarFeedToken(r.PathValue("token"))
 	if err != nil {
-		return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Unknown calendar feed"))
+		return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown calendar feed"))
 	}
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
-	ics, err := calendarICS(ctx.Context(), repository.New(pgConn), userId, workspaceId, time.Now())
+	ics, err := calendarICS(r.Context(), repository.New(pgConn), userId, workspaceId, time.Now())
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
-	ctx.Set(fiber.HeaderContentType, icsContentType)
-	return ctx.SendString(ics)
+	w.Header().Set("Content-Type", icsContentType)
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write([]byte(ics))
+	return nil
 }
 
 // importedCalendarEvent is the subset of a VEVENT BizMate keeps.
@@ -157,45 +162,45 @@ type importedCalendarEvent struct {
 	RecurrenceRule *string
 }
 
-func importCalendarICS(ctx *fiber.Ctx) error {
-	userId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+func importCalendarICS(w http.ResponseWriter, r *http.Request) error {
+	userId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
 	if userId == uuid.Nil || workspaceId == uuid.Nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "User or Workspace not present"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
 	}
 
 	reqBody := contracts.ImportCalendarICSReqBody{}
-	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+	if err := utils.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
+		return utils.NewError(http.StatusBadRequest, err.Error())
 	}
 
 	events := parseICS(reqBody.ICS)
 	if len(events) == 0 {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "No events found in the file"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "No events found in the file"))
 	}
 	if len(events) > maxImportEvents {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Too many events in the file"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Too many events in the file"))
 	}
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
-	tx, err := pgConn.Begin(ctx.Context())
+	tx, err := pgConn.Begin(r.Context())
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
-	defer tx.Rollback(ctx.Context())
+	defer tx.Rollback(r.Context())
 	txQueries := queries.WithTx(tx)
 
 	imported := 0
 	for _, event := range events {
 		id, err := utils.GenerateUuidV7()
 		if err != nil {
-			return fiber.NewError(fiber.StatusInternalServerError)
+			return utils.NewError(http.StatusInternalServerError)
 		}
 		isPrivate := false
-		if err := createCalendarEventRow(ctx.Context(), txQueries, repository.CreateCalendarEventParams{
+		if err := createCalendarEventRow(r.Context(), txQueries, repository.CreateCalendarEventParams{
 			WorkspaceID:    workspaceId,
 			ID:             id,
 			Name:           event.Name,
@@ -208,17 +213,18 @@ func importCalendarICS(ctx *fiber.Ctx) error {
 			Location:       utils.Ternary(event.Location != "", &event.Location, (*string)(nil)),
 			IsAllDay:       event.AllDay,
 		}, nil); err != nil {
-			return fiber.NewError(fiber.StatusInternalServerError)
+			return utils.NewError(http.StatusInternalServerError)
 		}
 		imported++
 	}
-	if err := tx.Commit(ctx.Context()); err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+	if err := tx.Commit(r.Context()); err != nil {
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
-	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(imported, i18n.ToLocalString(ctx, "Calendar events imported successfully")),
+	utils.SendJSON(w, http.StatusOK,
+		utils.SendResponse(imported, i18n.ToLocalStringCtx(r.Context(), "Calendar events imported successfully")),
 	)
+	return nil
 }
 
 // parseICS reads the VEVENT blocks of an iCal file; anything it does not

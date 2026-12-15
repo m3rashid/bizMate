@@ -1,33 +1,29 @@
 package utils
 
 import (
-	"fmt"
+	"net/http"
+	"strconv"
 
 	"bizMate/contracts"
-
-	"github.com/gofiber/fiber/v2"
 )
-
-type PaginationRequestQuery struct {
-	Page  int32 `query:"page"`
-	Limit int32 `query:"limit"`
-}
 
 type PaginationResponse[T any] struct {
 	contracts.PaginationResponse[T]
 }
 
-func (pgRes *PaginationResponse[T]) ParseQuery(ctx *fiber.Ctx, maxLimit int32) error {
-	reqQuery := PaginationRequestQuery{}
-	if err := ctx.QueryParser(&reqQuery); err != nil {
-		fmt.Println(err)
-	}
+// ParsePagination reads the page/limit query with the shared defaults.
+func ParsePagination(r *http.Request, maxLimit int32) (page int32, limit int32) {
+	query := r.URL.Query()
+	rawPage, _ := strconv.ParseInt(query.Get("page"), 10, 32)
+	rawLimit, _ := strconv.ParseInt(query.Get("limit"), 10, 32)
 
-	pageNo := Ternary(reqQuery.Page == 0, 1, reqQuery.Page)
-	pageLimit := min(Ternary(reqQuery.Limit == 0, 10, reqQuery.Limit), maxLimit)
+	page = Ternary(rawPage == 0, int32(1), int32(rawPage))
+	limit = min(Ternary(rawLimit == 0, int32(10), int32(rawLimit)), maxLimit)
+	return page, limit
+}
 
-	pgRes.Limit = pageLimit
-	pgRes.Page = pageNo
+func (pgRes *PaginationResponse[T]) ParseQueryHTTP(r *http.Request, maxLimit int32) error {
+	pgRes.Page, pgRes.Limit = ParsePagination(r, maxLimit)
 	return nil
 }
 

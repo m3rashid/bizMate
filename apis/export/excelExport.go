@@ -3,15 +3,16 @@ package export
 import (
 	"bytes"
 	"fmt"
+	"net/http"
 
 	"bizMate/contracts"
+	"bizMate/utils"
 
-	"github.com/gofiber/fiber/v2"
 	"github.com/xuri/excelize/v2"
 )
 
-func getExcelFileName(tableName string, ctx *fiber.Ctx) string {
-	return getFileName(tableName, ctx) + ".xlsx"
+func getExcelFileName(tableName string, r *http.Request) string {
+	return getFileName(tableName, r) + ".xlsx"
 }
 
 var cells = []string{"A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z"}
@@ -25,10 +26,10 @@ func getCell(n int) string {
 	return getCell(n/26-1) + cells[folds]
 }
 
-func handleExcelExport(reqBody contracts.ExportTableReqBody, allData []map[string]interface{}, ctx *fiber.Ctx, releaseGlobal func()) error {
-	excelFileName := getExcelFileName(reqBody.TableName, ctx)
+func handleExcelExport(reqBody contracts.ExportTableReqBody, allData []map[string]interface{}, w http.ResponseWriter, r *http.Request, releaseGlobal func()) error {
+	excelFileName := getExcelFileName(reqBody.TableName, r)
 	if excelFileName == "" {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	f := excelize.NewFile()
@@ -64,17 +65,16 @@ func handleExcelExport(reqBody contracts.ExportTableReqBody, allData []map[strin
 		return err
 	}
 
+	w.Header().Set("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%s", excelFileName))
+	w.Header().Set("File-Name", excelFileName)
+	w.Header().Set("Content-Length", fmt.Sprintf("%d", buf.Len()))
 	// the workbook is complete: free the global generation slot before writing
 	// it to a possibly slow client
 	releaseGlobal()
-	if _, err := buf.WriteTo(ctx); err != nil {
+	if _, err := buf.WriteTo(w); err != nil {
 		return err
 	}
-
-	ctx.Set("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
-	ctx.Set("Content-Disposition", fmt.Sprintf("attachment; filename=%s", excelFileName))
-	ctx.Set("File-Name", excelFileName)
-	ctx.Set("Content-Length", fmt.Sprintf("%d", len(buf.Bytes())))
 
 	return nil
 }
@@ -82,12 +82,13 @@ func handleExcelExport(reqBody contracts.ExportTableReqBody, allData []map[strin
 func handleExcelExportRows(
 	reqBody contracts.ExportTableReqBody,
 	visitRows func(func(map[string]interface{}) error) error,
-	ctx *fiber.Ctx,
+	w http.ResponseWriter,
+	r *http.Request,
 	releaseGlobal func(),
 ) error {
-	excelFileName := getExcelFileName(reqBody.TableName, ctx)
+	excelFileName := getExcelFileName(reqBody.TableName, r)
 	if excelFileName == "" {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	f := excelize.NewFile()
@@ -138,11 +139,11 @@ func handleExcelExportRows(
 		return err
 	}
 
-	ctx.Set("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
-	ctx.Set("Content-Disposition", fmt.Sprintf("attachment; filename=%s", excelFileName))
-	ctx.Set("File-Name", excelFileName)
+	w.Header().Set("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%s", excelFileName))
+	w.Header().Set("File-Name", excelFileName)
 	// rows are generated: free the global generation slot before f.Write
 	// streams the workbook to a possibly slow client
 	releaseGlobal()
-	return f.Write(ctx)
+	return f.Write(w)
 }

@@ -2,6 +2,7 @@ package export
 
 import (
 	"errors"
+	"net/http"
 	"sync"
 
 	"bizMate/apis/permissions"
@@ -10,7 +11,6 @@ import (
 	"bizMate/repository"
 	"bizMate/utils"
 
-	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
@@ -23,30 +23,30 @@ const (
 // exportMetadataFields are the non-question columns a form-response export carries
 var exportMetadataFields = []string{"id", "form_id", "created_at", "device_ip"}
 
-func exportTable(ctx *fiber.Ctx) error {
-	userId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+func exportTable(w http.ResponseWriter, r *http.Request) error {
+	userId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
 	if userId == uuid.Nil || workspaceId == uuid.Nil {
-		return fiber.NewError(fiber.StatusUnauthorized)
+		return utils.NewError(http.StatusUnauthorized)
 	}
 
 	reqBody := contracts.ExportTableReqBody{}
-	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+	if err := utils.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
+		return utils.NewError(http.StatusBadRequest, err.Error())
 	}
 
 	table, ok := exportableTables[reqBody.TableName]
 	if !ok {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "table data not exportable"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "table data not exportable"))
 	}
 
 	// the object type depends on the requested table, so the permission check
 	// runs in the handler instead of a route middleware
-	if !permissions.HasPermission(ctx, table.objectType, repository.PermissionLevelExport) {
-		return fiber.NewError(fiber.StatusUnauthorized, i18n.ToLocalString(ctx, "Unauthorized"))
+	if !permissions.HasPermissionRequest(r, table.objectType, repository.PermissionLevelExport) {
+		return utils.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Unauthorized"))
 	}
 
 	if reqBody.Format != csvFormat && reqBody.Format != excelFormat {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "unsupported format"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "unsupported format"))
 	}
 
 	// every export holds a generated file in memory (xlsx buffers the whole
@@ -56,12 +56,12 @@ func exportTable(ctx *fiber.Ctx) error {
 	// the response is streamed, so a slow download cannot hold the instance pool.
 	slot := acquireExportSlot(userId, workspaceId)
 	if slot == nil {
-		return fiber.NewError(fiber.StatusTooManyRequests, i18n.ToLocalString(ctx, "Too many exports are already running — try again shortly"))
+		return utils.NewError(http.StatusTooManyRequests, i18n.ToLocalStringCtx(r.Context(), "Too many exports are already running — try again shortly"))
 	}
 	defer slot.release()
 
 	if table.stream != nil && reqBody.Format == excelFormat {
-		if err := refuseOversizedExcelExport(ctx, reqBody, workspaceId); err != nil {
+		if err := refuseOversizedExcelExport(r, reqBody, workspaceId); err != nil {
 			return err
 		}
 	}
@@ -69,56 +69,57 @@ func exportTable(ctx *fiber.Ctx) error {
 	if table.stream != nil {
 		if reqBody.Format == csvFormat {
 			return handleCsvExportRows(reqBody, func(writeRow func(map[string]interface{}) error) error {
-				return table.stream(ctx, reqBody, workspaceId, writeRow)
-			}, ctx, slot.releaseGlobal)
+				return table.stream(r, reqBody, workspaceId, writeRow)
+			}, w, r, slot.releaseGlobal)
 		}
 		return handleExcelExportRows(reqBody, func(writeRow func(map[string]interface{}) error) error {
-			return table.stream(ctx, reqBody, workspaceId, writeRow)
-		}, ctx, slot.releaseGlobal)
+			return table.stream(r, reqBody, workspaceId, writeRow)
+		}, w, r, slot.releaseGlobal)
 	}
 
-	rows, err := table.fetch(ctx, reqBody, workspaceId)
+	rows, err := table.fetch(r, reqBody, workspaceId)
 	if err != nil {
 		return err
 	}
 
 	// reqBody.Fields are whitelisted inside fetch — they decide the column order here
 	if reqBody.Format == csvFormat {
-		return handleCsvExport(reqBody, rows, ctx, slot.releaseGlobal)
+		return handleCsvExport(reqBody, rows, w, r, slot.releaseGlobal)
 	} else if reqBody.Format == excelFormat {
-		return handleExcelExport(reqBody, rows, ctx, slot.releaseGlobal)
+		return handleExcelExport(reqBody, rows, w, r, slot.releaseGlobal)
 	}
-	return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "unsupported format"))
+	return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "unsupported format"))
 }
 
-func getExportTableFields(ctx *fiber.Ctx) error {
-	userId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+func getExportTableFields(w http.ResponseWriter, r *http.Request) error {
+	userId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
 	if userId == uuid.Nil || workspaceId == uuid.Nil {
-		return fiber.NewError(fiber.StatusUnauthorized)
+		return utils.NewError(http.StatusUnauthorized)
 	}
 
 	reqBody := contracts.ExportTableFieldsReqBody{}
-	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+	if err := utils.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
+		return utils.NewError(http.StatusBadRequest, err.Error())
 	}
 
 	table, ok := exportableTables[reqBody.TableName]
 	if !ok {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "table data not exportable"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "table data not exportable"))
 	}
 
-	if !permissions.HasPermission(ctx, table.objectType, repository.PermissionLevelExport) {
-		return fiber.NewError(fiber.StatusUnauthorized, i18n.ToLocalString(ctx, "Unauthorized"))
+	if !permissions.HasPermissionRequest(r, table.objectType, repository.PermissionLevelExport) {
+		return utils.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Unauthorized"))
 	}
 
-	fields, err := table.fields(ctx, reqBody, workspaceId)
+	fields, err := table.fields(r, reqBody, workspaceId)
 	if err != nil {
 		return err
 	}
 
-	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(contracts.ExportTableFields{Fields: fields, FileNameWithoutExt: getFileName(reqBody.TableName, ctx)}, i18n.ToLocalString(ctx, "Export tables")),
+	utils.SendJSON(w, http.StatusOK,
+		utils.SendResponse(contracts.ExportTableFields{Fields: fields, FileNameWithoutExt: getFileName(reqBody.TableName, r)}, i18n.ToLocalStringCtx(r.Context(), "Export tables")),
 	)
+	return nil
 }
 
 // formInputElementNames flattens the form body into the response field names,
@@ -143,25 +144,25 @@ func formInputElementNames(formBody repository.FormBody) []string {
 // streamFormResponseRows exports one form's responses; the form is looked up
 // scoped to this workspace, so cross-workspace formIds resolve to nothing.
 func streamFormResponseRows(
-	ctx *fiber.Ctx,
+	r *http.Request,
 	reqBody contracts.ExportTableReqBody,
 	workspaceId uuid.UUID,
 	writeRow func(map[string]interface{}) error,
 ) error {
 	formUid, err := utils.StringToUuid(reqBody.FormId)
 	if err != nil || formUid == uuid.Nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "formId is required for this export"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "formId is required for this export"))
 	}
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 
-	form, err := queries.GetFormById(ctx.Context(), repository.GetFormByIdParams{ID: formUid, WorkspaceID: workspaceId})
+	form, err := queries.GetFormById(r.Context(), repository.GetFormByIdParams{ID: formUid, WorkspaceID: workspaceId})
 	if err != nil {
-		return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "form not found"))
+		return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "form not found"))
 	}
 
 	allowedFields := map[string]bool{}
@@ -171,7 +172,7 @@ func streamFormResponseRows(
 	for _, name := range formInputElementNames(form.FormBody) {
 		allowedFields[name] = true
 	}
-	if err := validateFields(ctx, reqBody.Fields, allowedFields); err != nil {
+	if err := validateFields(r, reqBody.Fields, allowedFields); err != nil {
 		return err
 	}
 
@@ -191,52 +192,52 @@ func streamFormResponseRows(
 	// a single-response export reuses the table pipeline: same permission,
 	// slot caps, column whitelist and CSV formula escaping
 	if reqBody.ResponseId != "" {
-		responseId, err := repository.ResolveFormResponseID(ctx.Context(), queries, form.ID, form.WorkspaceID, reqBody.ResponseId)
+		responseId, err := repository.ResolveFormResponseID(r.Context(), queries, form.ID, form.WorkspaceID, reqBody.ResponseId)
 		if err != nil {
-			return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid response id"))
+			return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid response id"))
 		}
-		response, err := repository.GetFormResponseById(ctx.Context(), queries, repository.FormResponseRefParams{
+		response, err := repository.GetFormResponseById(r.Context(), queries, repository.FormResponseRefParams{
 			ResponseID:  responseId,
 			FormID:      form.ID,
 			WorkspaceID: form.WorkspaceID,
 		})
 		if err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
-				return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Unknown response"))
+				return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown response"))
 			}
-			return fiber.NewError(fiber.StatusInternalServerError)
+			return utils.NewError(http.StatusInternalServerError)
 		}
 		return writeResponseRow(response)
 	}
 
-	return repository.ForEachFormResponse(ctx.Context(), queries, repository.GetAllFormResponsesParams{
+	return repository.ForEachFormResponse(r.Context(), queries, repository.GetAllFormResponsesParams{
 		FormID:      form.ID,
 		WorkspaceID: form.WorkspaceID,
 	}, writeResponseRow)
 }
 
-func fetchUserRows(ctx *fiber.Ctx, reqBody contracts.ExportTableReqBody, workspaceId uuid.UUID) ([]map[string]interface{}, error) {
+func fetchUserRows(r *http.Request, reqBody contracts.ExportTableReqBody, workspaceId uuid.UUID) ([]map[string]interface{}, error) {
 	allowed := map[string]bool{}
 	for key := range repository.UserJsonModel.Fields {
 		allowed[key] = true
 	}
-	if err := validateFields(ctx, reqBody.Fields, allowed); err != nil {
+	if err := validateFields(r, reqBody.Fields, allowed); err != nil {
 		return nil, err
 	}
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return nil, fiber.NewError(fiber.StatusInternalServerError)
+		return nil, utils.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 
 	// one page, big enough for any real workspace — shortcut: paginate if a
 	// workspace ever grows past this
-	users, err := queries.PaginateUsersInWorkspace(ctx.Context(), repository.PaginateUsersInWorkspaceParams{
+	users, err := queries.PaginateUsersInWorkspace(r.Context(), repository.PaginateUsersInWorkspaceParams{
 		WorkspaceID: workspaceId, Limit: 100000, Offset: 0,
 	})
 	if err != nil {
-		return nil, fiber.NewError(fiber.StatusInternalServerError)
+		return nil, utils.NewError(http.StatusInternalServerError)
 	}
 
 	rows := []map[string]interface{}{}
@@ -254,26 +255,26 @@ func fetchUserRows(ctx *fiber.Ctx, reqBody contracts.ExportTableReqBody, workspa
 	return rows, nil
 }
 
-func fetchFormRows(ctx *fiber.Ctx, reqBody contracts.ExportTableReqBody, workspaceId uuid.UUID) ([]map[string]interface{}, error) {
+func fetchFormRows(r *http.Request, reqBody contracts.ExportTableReqBody, workspaceId uuid.UUID) ([]map[string]interface{}, error) {
 	allowed := map[string]bool{}
 	for key := range repository.FormJsonModel.Fields {
 		allowed[key] = true
 	}
-	if err := validateFields(ctx, reqBody.Fields, allowed); err != nil {
+	if err := validateFields(r, reqBody.Fields, allowed); err != nil {
 		return nil, err
 	}
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return nil, fiber.NewError(fiber.StatusInternalServerError)
+		return nil, utils.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 
-	forms, err := queries.PaginateForms(ctx.Context(), repository.PaginateFormsParams{
+	forms, err := queries.PaginateForms(r.Context(), repository.PaginateFormsParams{
 		WorkspaceID: workspaceId, Limit: 100000, Offset: 0,
 	})
 	if err != nil {
-		return nil, fiber.NewError(fiber.StatusInternalServerError)
+		return nil, utils.NewError(http.StatusInternalServerError)
 	}
 
 	rows := []map[string]interface{}{}
@@ -297,12 +298,12 @@ func fetchFormRows(ctx *fiber.Ctx, reqBody contracts.ExportTableReqBody, workspa
 
 // validateFields refuses any requested column outside the table's schema —
 // otherwise a hand-crafted request could exfiltrate non-exportable columns
-func validateFields(ctx *fiber.Ctx, requested []string, allowed map[string]bool) error {
+func validateFields(r *http.Request, requested []string, allowed map[string]bool) error {
 	for _, field := range requested {
 		if !allowed[field] {
-			return fiber.NewError(
-				fiber.StatusBadRequest,
-				i18n.ToLocalStringWithParams(ctx, "field is not exportable: {{.Field}}", map[string]interface{}{"Field": field}),
+			return utils.NewError(
+				http.StatusBadRequest,
+				i18n.ToLocalStringCtxWithParams(r.Context(), "field is not exportable: {{.Field}}", map[string]interface{}{"Field": field}),
 			)
 		}
 	}
@@ -392,24 +393,24 @@ func acquireExportSlot(userId, workspaceId uuid.UUID) *exportSlot {
 // front instead of failing mid-stream — csv handles any size.
 const maxExcelExportRows = 1000000
 
-func refuseOversizedExcelExport(ctx *fiber.Ctx, reqBody contracts.ExportTableReqBody, workspaceId uuid.UUID) error {
+func refuseOversizedExcelExport(r *http.Request, reqBody contracts.ExportTableReqBody, workspaceId uuid.UUID) error {
 	formUid, err := utils.StringToUuid(reqBody.FormId)
 	if err != nil || formUid == uuid.Nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "formId is required for this export"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "formId is required for this export"))
 	}
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
-	count, err := repository.GetFormResponsesCount(ctx.Context(), repository.New(pgConn), repository.GetFormResponsesCountParams{
+	count, err := repository.GetFormResponsesCount(r.Context(), repository.New(pgConn), repository.GetFormResponsesCountParams{
 		FormID:      formUid,
 		WorkspaceID: workspaceId,
 	})
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	if count > maxExcelExportRows {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "too many rows for xlsx (Excel caps sheets at 1,048,576 rows) — export as csv instead"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "too many rows for xlsx (Excel caps sheets at 1,048,576 rows) — export as csv instead"))
 	}
 	return nil
 }

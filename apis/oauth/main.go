@@ -1,18 +1,18 @@
 package oauth
 
 import (
-	"bizMate/utils"
+	"net/http"
 
-	"github.com/gofiber/fiber/v2"
+	"bizMate/utils"
 )
 
-func Setup(app *fiber.App) {
-	app.Get("/.well-known/oauth-protected-resource", protectedResourceMetadata)
-	app.Get("/.well-known/oauth-authorization-server", authorizationServerMetadata)
+func SetupHTTP(mux *http.ServeMux) {
+	utils.Route(mux, "GET /.well-known/oauth-protected-resource", utils.Handler(protectedResourceMetadata))
+	utils.Route(mux, "GET /.well-known/oauth-authorization-server", utils.Handler(authorizationServerMetadata))
 
-	app.Get("/api/oauth/authorize", utils.CheckAuthMiddlewareWithoutWorkspace, getAuthorize)
-	app.Post("/api/oauth/authorize", utils.CheckAuthMiddlewareWithoutWorkspace, decideAuthorize)
-	app.Post("/api/oauth/token", token)
-	app.Post("/api/oauth/register", registerClient)
-	app.Post("/api/oauth/revoke", revokeToken)
+	utils.Route(mux, "GET /api/oauth/authorize", utils.Handler(getAuthorize), utils.CheckAuthWithoutWorkspace)
+	utils.Route(mux, "POST /api/oauth/authorize", utils.Handler(decideAuthorize), utils.CheckAuthWithoutWorkspace)
+	utils.Route(mux, "POST /api/oauth/token", utils.Handler(token))
+	utils.Route(mux, "POST /api/oauth/register", utils.Handler(registerClient))
+	utils.Route(mux, "POST /api/oauth/revoke", utils.Handler(revokeToken))
 }

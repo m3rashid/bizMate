@@ -1,6 +1,7 @@
 package workflows
 
 import (
+	"net/http"
 	"sort"
 
 	"bizMate/contracts"
@@ -8,20 +9,19 @@ import (
 	"bizMate/repository"
 	"bizMate/utils"
 
-	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-func getWorkflowAnalytics(ctx *fiber.Ctx) error {
-	_, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+func getWorkflowAnalytics(w http.ResponseWriter, r *http.Request) error {
+	_, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
 
 	params := repository.GetWorkflowRunAnalyticsParams{WorkspaceID: workspaceId}
 	reasonParams := repository.GetWorkflowFailureReasonsParams{WorkspaceID: workspaceId}
-	if raw := ctx.Query("workflow_id"); raw != "" {
+	if raw := r.URL.Query().Get("workflow_id"); raw != "" {
 		id, err := uuid.Parse(raw)
 		if err != nil {
-			return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid Workflow ID"))
+			return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid Workflow ID"))
 		}
 		params.WorkflowID = pgtype.UUID{Bytes: id, Valid: true}
 		reasonParams.WorkflowID = params.WorkflowID
@@ -29,16 +29,16 @@ func getWorkflowAnalytics(ctx *fiber.Ctx) error {
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
-	rows, err := queries.GetWorkflowRunAnalytics(ctx.Context(), params)
+	rows, err := queries.GetWorkflowRunAnalytics(r.Context(), params)
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
-	reasons, err := queries.GetWorkflowFailureReasons(ctx.Context(), reasonParams)
+	reasons, err := queries.GetWorkflowFailureReasons(r.Context(), reasonParams)
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	byWorkflow := map[uuid.UUID]*contracts.WorkflowAnalytics{}
@@ -67,5 +67,6 @@ func getWorkflowAnalytics(ctx *fiber.Ctx) error {
 	}
 	sort.Slice(analytics, func(i, j int) bool { return analytics[i].TotalRuns > analytics[j].TotalRuns })
 
-	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(analytics, i18n.ToLocalString(ctx, "Workflow analytics fetched successfully")))
+	utils.SendJSON(w, http.StatusOK, utils.SendResponse(analytics, i18n.ToLocalStringCtx(r.Context(), "Workflow analytics fetched successfully")))
+	return nil
 }

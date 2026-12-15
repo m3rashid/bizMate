@@ -18,7 +18,7 @@ const TaskDueCategory = "task_due"
 
 const notify_task = "notify_task"
 
-// taskNotification is one inbox row to create, localized for its recipient.
+// TaskNotification is one inbox row to create, localized for its recipient.
 type TaskNotification struct {
 	WorkspaceID uuid.UUID
 	UserID      uuid.UUID
@@ -31,7 +31,7 @@ type TaskNotification struct {
 	SubjectID   *string
 }
 
-// sendTaskNotification respects the recipient's per-category preferences and
+// SendTaskNotification respects the recipient's per-category preferences and
 // drops a removed member. Best-effort: failures never affect the task itself.
 func SendTaskNotification(ctx context.Context, queries *repository.Queries, notification TaskNotification) {
 	member, err := queries.IsUserWorkspaceMember(ctx, repository.IsUserWorkspaceMemberParams{

@@ -1,6 +1,7 @@
 package tasks
 
 import (
+	"net/http"
 	"strings"
 
 	"bizMate/contracts"
@@ -9,45 +10,44 @@ import (
 	"bizMate/services/notifications"
 	"bizMate/utils"
 
-	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 )
 
-func addTaskComment(ctx *fiber.Ctx) error {
-	userId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+func addTaskComment(w http.ResponseWriter, r *http.Request) error {
+	userId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
 	if userId == uuid.Nil || workspaceId == uuid.Nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "User or Workspace not present"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
 	}
 
-	taskId, err := utils.StringToUuid(ctx.Params("taskId"))
+	taskId, err := utils.StringToUuid(r.PathValue("taskId"))
 	if err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Unknown task"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown task"))
 	}
 
 	reqBody := contracts.AddTaskCommentReqBody{}
-	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+	if err := utils.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
+		return utils.NewError(http.StatusBadRequest, err.Error())
 	}
 	body := strings.TrimSpace(reqBody.Body)
 	if body == "" {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Comment cannot be empty"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Comment cannot be empty"))
 	}
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
-	task, err := queries.GetTaskById(ctx.Context(), repository.GetTaskByIdParams{ID: taskId, WorkspaceID: workspaceId})
+	task, err := queries.GetTaskById(r.Context(), repository.GetTaskByIdParams{ID: taskId, WorkspaceID: workspaceId})
 	if err != nil {
-		return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Unknown task"))
+		return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown task"))
 	}
 
 	id, err := utils.GenerateUuidV7()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
-	comment, err := queries.CreateTaskComment(ctx.Context(), repository.CreateTaskCommentParams{
+	comment, err := queries.CreateTaskComment(r.Context(), repository.CreateTaskCommentParams{
 		ID:          id,
 		TaskID:      taskId,
 		WorkspaceID: workspaceId,
@@ -55,47 +55,49 @@ func addTaskComment(ctx *fiber.Ctx) error {
 		CreatedByID: userId,
 	})
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
-	assignees, err := queries.ListTaskAssignees(ctx.Context(), repository.ListTaskAssigneesParams{TaskID: taskId, WorkspaceID: workspaceId})
+	assignees, err := queries.ListTaskAssignees(r.Context(), repository.ListTaskAssigneesParams{TaskID: taskId, WorkspaceID: workspaceId})
 	if err == nil {
 		assigneeIds := make([]uuid.UUID, 0, len(assignees))
 		for _, assignee := range assignees {
 			assigneeIds = append(assigneeIds, assignee.ID)
 		}
-		notifications.NotifyTaskComment(ctx.Context(), queries, task, userId, assigneeIds, comment.ID)
+		notifications.NotifyTaskComment(r.Context(), queries, task, userId, assigneeIds, comment.ID)
 	}
 
-	return ctx.Status(fiber.StatusCreated).JSON(utils.SendResponse(comment, i18n.ToLocalString(ctx, "Comment added successfully")))
+	utils.SendJSON(w, http.StatusCreated, utils.SendResponse(comment, i18n.ToLocalStringCtx(r.Context(), "Comment added successfully")))
+	return nil
 }
 
-func deleteTaskComment(ctx *fiber.Ctx) error {
-	_, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+func deleteTaskComment(w http.ResponseWriter, r *http.Request) error {
+	_, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
 	if workspaceId == uuid.Nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "User or Workspace not present"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
 	}
 
-	taskId, err := utils.StringToUuid(ctx.Params("taskId"))
+	taskId, err := utils.StringToUuid(r.PathValue("taskId"))
 	if err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Unknown task"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown task"))
 	}
-	commentId, err := utils.StringToUuid(ctx.Params("commentId"))
+	commentId, err := utils.StringToUuid(r.PathValue("commentId"))
 	if err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Unknown comment"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown comment"))
 	}
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
-	if err := repository.New(pgConn).DeleteTaskComment(ctx.Context(), repository.DeleteTaskCommentParams{
+	if err := repository.New(pgConn).DeleteTaskComment(r.Context(), repository.DeleteTaskCommentParams{
 		ID:          commentId,
 		TaskID:      taskId,
 		WorkspaceID: workspaceId,
 	}); err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
-	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Comment deleted successfully")))
+	utils.SendJSON(w, http.StatusOK, utils.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "Comment deleted successfully")))
+	return nil
 }

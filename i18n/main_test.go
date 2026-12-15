@@ -2,18 +2,14 @@ package i18n
 
 import (
 	"encoding/json"
-	"io"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
 	"testing"
-
-	"github.com/gofiber/contrib/fiberi18n/v2"
-	"github.com/gofiber/fiber/v2"
-	"golang.org/x/text/language"
 )
 
 func TestGoTranslationKeysExistInAllBundles(t *testing.T) {
@@ -31,8 +27,8 @@ func TestGoTranslationKeysExistInAllBundles(t *testing.T) {
 	}
 
 	keyPatterns := []*regexp.Regexp{
-		regexp.MustCompile(`ToLocalString\(ctx,\s*"((?:[^"\\]|\\.)+)"`),
-		regexp.MustCompile(`ToLocalStringWithParams\(ctx,\s*"((?:[^"\\]|\\.)+)"`),
+		regexp.MustCompile(`ToLocalStringCtx\([^,]+,\s*"((?:[^"\\]|\\.)+)"`),
+		regexp.MustCompile(`ToLocalStringCtxWithParams\([^,]+,\s*"((?:[^"\\]|\\.)+)"`),
 		regexp.MustCompile(`ToLocalStringInLang\([^,]+,\s*"((?:[^"\\]|\\.)+)"`),
 		regexp.MustCompile(`tr\([^,]+,\s*"((?:[^"\\]|\\.)+)"`),
 	}
@@ -77,16 +73,9 @@ func TestGoTranslationKeysExistInAllBundles(t *testing.T) {
 }
 
 func TestAcceptLanguageSelectsStaticResponseLocale(t *testing.T) {
-	app := fiber.New()
-	app.Use(fiberi18n.New(&fiberi18n.Config{
-		FormatBundleFile: "json",
-		RootPath:         "../i18n",
-		DefaultLanguage:  language.English,
-		AcceptLanguages:  []language.Tag{language.English, language.Hindi, language.Urdu},
+	handler := Middleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(ToLocalStringCtx(r.Context(), "Hello, World!")))
 	}))
-	app.Get("/", func(ctx *fiber.Ctx) error {
-		return ctx.SendString(ToLocalString(ctx, "Hello, World!"))
-	})
 
 	for _, test := range []struct {
 		language string
@@ -97,21 +86,11 @@ func TestAcceptLanguageSelectsStaticResponseLocale(t *testing.T) {
 		{language: "ur", want: "ہیلو، دنیا!"},
 	} {
 		t.Run(test.language, func(t *testing.T) {
-			req, err := http.NewRequest(http.MethodGet, "http://example.com/", nil)
-			if err != nil {
-				t.Fatal(err)
-			}
+			req := httptest.NewRequest(http.MethodGet, "/", nil)
 			req.Header.Set("Accept-Language", test.language)
-			res, err := app.Test(req)
-			if err != nil {
-				t.Fatal(err)
-			}
-			defer res.Body.Close()
-			body, err := io.ReadAll(res.Body)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if got := string(body); got != test.want {
+			recorder := httptest.NewRecorder()
+			handler.ServeHTTP(recorder, req)
+			if got := recorder.Body.String(); got != test.want {
 				t.Fatalf("response = %q, want %q", got, test.want)
 			}
 		})

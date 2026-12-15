@@ -1,10 +1,11 @@
 package permissions
 
 import (
+	"net/http"
+
 	"bizMate/repository"
 	"bizMate/utils"
 
-	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 )
 
@@ -13,54 +14,82 @@ type CheckPermissionMiddlewareConfig struct {
 	AllowWithoutUser      bool
 }
 
-func CheckPermissionMiddleware(
-	ObjectType repository.ObjectType,
-	PermissionLevel repository.PermissionLevel,
+// CheckPermission relies on the auth middleware having stored the identity in
+// the request context.
+func CheckPermission(
+	objectType repository.ObjectType,
+	permissionLevel repository.PermissionLevel,
 	_config ...CheckPermissionMiddlewareConfig,
-) func(ctx *fiber.Ctx) error {
+) func(http.Handler) http.Handler {
 	config := CheckPermissionMiddlewareConfig{}
 	if len(_config) > 0 {
 		config = _config[0]
 	}
 
-	return func(ctx *fiber.Ctx) error {
-		userId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
-		if userId == uuid.Nil {
-			if config.AllowWithoutUser {
-				return ctx.Next()
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			userID, workspaceID := utils.UserAndWorkspaceIDsFromContext(r.Context())
+			if userID == uuid.Nil {
+				if config.AllowWithoutUser {
+					next.ServeHTTP(w, r)
+					return
+				}
+				utils.WriteError(w, r, utils.NewError(http.StatusUnauthorized))
+				return
 			}
-			return fiber.NewError(fiber.StatusUnauthorized)
-		}
-
-		if workspaceId == uuid.Nil {
-			if config.AllowWithoutWorkspace {
-				return ctx.Next()
-			}
-			return fiber.NewError(fiber.StatusUnauthorized)
-		}
-
-		permissions, err := getUserPermissionsHelper(ctx.Context(), userId, workspaceId)
-		if err != nil {
-			return fiber.NewError(fiber.StatusInternalServerError)
-		}
-
-		permitted := false
-		for _, permission := range permissions {
-			if permission.ObjectID == uuid.Nil && permission.ObjectType == repository.WorkspaceObjectType && permission.Level == repository.PermissionLevelAdmin {
-				permitted = true
-				break
+			if workspaceID == uuid.Nil {
+				if config.AllowWithoutWorkspace {
+					next.ServeHTTP(w, r)
+					return
+				}
+				utils.WriteError(w, r, utils.NewError(http.StatusUnauthorized))
+				return
 			}
 
-			if permissionMatches(permission, ObjectType, PermissionLevel) {
-				permitted = true
-				break
+			permissions, err := getUserPermissionsHelper(r.Context(), userID, workspaceID)
+			if err != nil {
+				utils.WriteError(w, r, utils.NewError(http.StatusInternalServerError))
+				return
 			}
-		}
 
-		if permitted {
-			return ctx.Next()
-		} else {
-			return fiber.NewError(fiber.StatusForbidden)
+			permitted := false
+			for _, permission := range permissions {
+				if permission.ObjectID == uuid.Nil && permission.ObjectType == repository.WorkspaceObjectType && permission.Level == repository.PermissionLevelAdmin {
+					permitted = true
+					break
+				}
+				if permissionMatches(permission, objectType, permissionLevel) {
+					permitted = true
+					break
+				}
+			}
+			if permitted {
+				next.ServeHTTP(w, r)
+				return
+			}
+			utils.WriteError(w, r, utils.NewError(http.StatusForbidden))
+		})
+	}
+}
+
+// HasPermissionRequest is the net/http twin of HasPermission, for handlers that
+// check inside the body (e.g. export).
+func HasPermissionRequest(r *http.Request, objectType repository.ObjectType, level repository.PermissionLevel) bool {
+	userID, workspaceID := utils.UserAndWorkspaceIDsFromContext(r.Context())
+	if userID == uuid.Nil || workspaceID == uuid.Nil {
+		return false
+	}
+	permissions, err := getUserPermissionsHelper(r.Context(), userID, workspaceID)
+	if err != nil {
+		return false
+	}
+	for _, permission := range permissions {
+		if permission.ObjectID == uuid.Nil && permission.ObjectType == repository.WorkspaceObjectType && permission.Level == repository.PermissionLevelAdmin {
+			return true
+		}
+		if permissionMatches(permission, objectType, level) {
+			return true
 		}
 	}
+	return false
 }

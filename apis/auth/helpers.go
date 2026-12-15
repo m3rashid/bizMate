@@ -1,6 +1,8 @@
 package auth
 
 import (
+	"net/http"
+
 	"bizMate/contracts"
 	"bizMate/i18n"
 	"bizMate/repository"
@@ -9,7 +11,6 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgconn"
 	"golang.org/x/crypto/bcrypt"
@@ -34,12 +35,12 @@ const revoke_workspace_invite = "revoke_workspace_invite"
 
 // updateUserLocale keeps the stored language in sync with the UI so emails are
 // sent in the recipient's language.
-func updateUserLocale(ctx *fiber.Ctx, queries *repository.Queries, user *repository.User) {
-	lang := i18n.LangFromCtx(ctx)
+func updateUserLocale(r *http.Request, queries *repository.Queries, user *repository.User) {
+	lang := i18n.LangFromContext(r.Context())
 	if user.Locale == lang {
 		return
 	}
-	if err := queries.UpdateUserLocale(ctx.Context(), repository.UpdateUserLocaleParams{
+	if err := queries.UpdateUserLocale(r.Context(), repository.UpdateUserLocaleParams{
 		ID:     user.ID,
 		Locale: lang,
 	}); err != nil {
@@ -81,29 +82,36 @@ func toPartialUser(user repository.User) contracts.PartialUser {
 	return contracts.PartialUserFromModel(user)
 }
 
-func setAuthCookie(ctx *fiber.Ctx, name, value string, maxAge int) {
-	ctx.Cookie(&fiber.Cookie{
-		HTTPOnly: true,
+func cookieValue(r *http.Request, name string) string {
+	if cookie, err := r.Cookie(name); err == nil {
+		return cookie.Value
+	}
+	return ""
+}
+
+func setAuthCookie(w http.ResponseWriter, name, value string, maxAge int) {
+	http.SetCookie(w, &http.Cookie{
 		Name:     name,
 		Value:    value,
-		Secure:   *utils.Env.IsProduction,
-		Domain:   utils.Ternary(*utils.Env.IsProduction, utils.Env.CookieDomain, "localhost"),
 		Path:     "/",
-		SameSite: "Lax",
+		Domain:   utils.Ternary(*utils.Env.IsProduction, utils.Env.CookieDomain, "localhost"),
 		MaxAge:   maxAge,
+		Secure:   *utils.Env.IsProduction,
+		HttpOnly: true,
+		SameSite: http.SameSiteLaxMode,
 	})
 }
 
-func removeAuthCookie(ctx *fiber.Ctx, name string) {
-	setAuthCookie(ctx, name, "", -1)
+func removeAuthCookie(w http.ResponseWriter, name string) {
+	setAuthCookie(w, name, "", -1)
 }
 
-func setTokenCookie(ctx *fiber.Ctx, token string) {
-	setAuthCookie(ctx, "token", "Bearer "+token, 24*60*60)
+func setTokenCookie(w http.ResponseWriter, token string) {
+	setAuthCookie(w, "token", "Bearer "+token, 24*60*60)
 }
 
-func removeCookie(ctx *fiber.Ctx) {
-	utils.ExpireTokenCookie(ctx)
+func removeCookie(w http.ResponseWriter) {
+	utils.ExpireTokenCookieHTTP(w)
 }
 
 func comparePasswords(hashedPassword string, password string) bool {

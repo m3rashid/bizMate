@@ -1,6 +1,8 @@
 package agents
 
 import (
+	"encoding/json"
+	"net/http"
 	"strings"
 	"time"
 
@@ -10,29 +12,28 @@ import (
 	"bizMate/repository"
 	"bizMate/utils"
 
-	"github.com/gofiber/fiber/v2"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-func createAgentSchedule(ctx *fiber.Ctx) error {
+func createAgentSchedule(w http.ResponseWriter, r *http.Request) error {
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 
-	agent, err := loadManageableAgent(ctx, queries)
+	agent, err := loadManageableAgent(r, queries)
 	if err != nil {
 		return err
 	}
 
 	var req contracts.CreateScheduleRequest
-	if err := ctx.BodyParser(&req); err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid request body"))
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid request body"))
 	}
 	prompt := strings.TrimSpace(req.Prompt)
 	if prompt == "" || len(prompt) > 4000 {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Prompt must be between 1 and 4000 characters"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Prompt must be between 1 and 4000 characters"))
 	}
 	timezone := strings.TrimSpace(req.Timezone)
 	if timezone == "" {
@@ -40,19 +41,19 @@ func createAgentSchedule(ctx *fiber.Ctx) error {
 	}
 	location, err := time.LoadLocation(timezone)
 	if err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid timezone"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid timezone"))
 	}
 	next, err := agentdomain.ParseSchedule(req.Schedule, time.Now().In(location))
 	if err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid schedule. Use 'every 30m', 'every 2h' or 'daily 09:00'."))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid schedule. Use 'every 30m', 'every 2h' or 'daily 09:00'."))
 	}
 
 	scheduleId, err := utils.GenerateUuidV7()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
-	schedule, err := queries.CreateAgentSchedule(ctx.Context(), repository.CreateAgentScheduleParams{
+	schedule, err := queries.CreateAgentSchedule(r.Context(), repository.CreateAgentScheduleParams{
 		ID:          scheduleId,
 		WorkspaceID: agent.WorkspaceID,
 		AgentID:     agent.ID,
@@ -63,56 +64,59 @@ func createAgentSchedule(ctx *fiber.Ctx) error {
 		CreatedByID: agent.OwnerID,
 	})
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
-	return ctx.Status(fiber.StatusCreated).JSON(
-		utils.SendResponse(contracts.AgentScheduleFromModel(schedule), i18n.ToLocalString(ctx, "Schedule created successfully")),
+	utils.SendJSON(w, http.StatusCreated,
+		utils.SendResponse(contracts.AgentScheduleFromModel(schedule), i18n.ToLocalStringCtx(r.Context(), "Schedule created successfully")),
 	)
+	return nil
 }
 
-func listAgentSchedules(ctx *fiber.Ctx) error {
+func listAgentSchedules(w http.ResponseWriter, r *http.Request) error {
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 
-	agent, err := loadManageableAgent(ctx, queries)
+	agent, err := loadManageableAgent(r, queries)
 	if err != nil {
 		return err
 	}
 
-	schedules, err := queries.ListAgentSchedulesForAgent(ctx.Context(), agent.ID)
+	schedules, err := queries.ListAgentSchedulesForAgent(r.Context(), agent.ID)
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
-	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(contracts.AgentSchedulesFromModels(schedules), i18n.ToLocalString(ctx, "Schedules fetched successfully")),
+	utils.SendJSON(w, http.StatusOK,
+		utils.SendResponse(contracts.AgentSchedulesFromModels(schedules), i18n.ToLocalStringCtx(r.Context(), "Schedules fetched successfully")),
 	)
+	return nil
 }
 
-func deleteAgentSchedule(ctx *fiber.Ctx) error {
+func deleteAgentSchedule(w http.ResponseWriter, r *http.Request) error {
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 
-	agent, err := loadManageableAgent(ctx, queries)
+	agent, err := loadManageableAgent(r, queries)
 	if err != nil {
 		return err
 	}
-	scheduleId, err := utils.StringToUuid(ctx.Params("scheduleId"))
+	scheduleId, err := utils.StringToUuid(r.PathValue("scheduleId"))
 	if err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid schedule ID"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid schedule ID"))
 	}
 
-	if err := queries.DeleteAgentSchedule(ctx.Context(), repository.DeleteAgentScheduleParams{ID: scheduleId, AgentID: agent.ID}); err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+	if err := queries.DeleteAgentSchedule(r.Context(), repository.DeleteAgentScheduleParams{ID: scheduleId, AgentID: agent.ID}); err != nil {
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
-	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Schedule deleted successfully")),
+	utils.SendJSON(w, http.StatusOK,
+		utils.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "Schedule deleted successfully")),
 	)
+	return nil
 }

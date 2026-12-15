@@ -3,15 +3,16 @@ package auth
 import (
 	"encoding/base64"
 	"encoding/json"
+	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
 
 	"bizMate/repository"
+	"bizMate/services/invites"
 	"bizMate/utils"
 
-	"github.com/gofiber/fiber/v2"
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
 )
@@ -106,7 +107,7 @@ func TestPasswordResetTokenRejectsExpiredTamperedAndForeignTokens(t *testing.T) 
 	}
 
 	wrongPurpose, err := jwt.NewWithClaims(jwt.SigningMethodHS256, passwordResetTokenClaims{
-		Purpose:     workspaceInviteTokenPurpose,
+		Purpose:     invites.TokenPurpose,
 		Fingerprint: passwordResetFingerprint(user.Email, user.Password),
 		RegisteredClaims: jwt.RegisteredClaims{
 			Issuer:    passwordResetTokenIssuer,
@@ -186,19 +187,18 @@ func TestPasswordResetTokenIsNotAcceptedAsASession(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	app := fiber.New()
-	app.Get("/protected", utils.CheckAuthMiddlewareWithoutWorkspace, func(ctx *fiber.Ctx) error {
-		return ctx.SendStatus(fiber.StatusOK)
-	})
+	app := http.NewServeMux()
+	utils.Route(app, "GET /protected", utils.Handler(func(w http.ResponseWriter, r *http.Request) error {
+		utils.SendStatus(w, http.StatusOK)
+		return nil
+	}), utils.CheckAuthWithoutWorkspace)
 
-	req := httptest.NewRequest(fiber.MethodGet, "/protected", nil)
+	req := httptest.NewRequest(http.MethodGet, "/protected", nil)
 	req.Header.Set("Authorization", "Bearer "+token)
-	resp, err := app.Test(req)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if resp.StatusCode != fiber.StatusUnauthorized {
-		t.Fatalf("reset token as a session: got %d, want 401", resp.StatusCode)
+	recorder := httptest.NewRecorder()
+	app.ServeHTTP(recorder, req)
+	if recorder.Code != http.StatusUnauthorized {
+		t.Fatalf("reset token as a session: got %d, want 401", recorder.Code)
 	}
 }
 
@@ -218,20 +218,18 @@ func TestPasswordResetLinkCarriesTheToken(t *testing.T) {
 
 func TestResetPasswordRejectsInvalidTokensWithoutLeakingData(t *testing.T) {
 	setPasswordResetTestEnv()
-	app := fiber.New()
-	app.Post("/reset-password", resetPassword)
+	mux := http.NewServeMux()
+	mux.Handle("POST /reset-password", utils.Handler(resetPassword))
 
 	for _, token := range []string{"", "not-a-token"} {
 		body := `{"token":"` + token + `","password":"new-password"}`
-		req := httptest.NewRequest(fiber.MethodPost, "/reset-password", strings.NewReader(body))
+		req := httptest.NewRequest(http.MethodPost, "/reset-password", strings.NewReader(body))
 		req.Header.Set("Content-Type", "application/json")
 
-		resp, err := app.Test(req)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if resp.StatusCode != fiber.StatusBadRequest {
-			t.Fatalf("invalid token %q: got %d, want 400", token, resp.StatusCode)
+		recorder := httptest.NewRecorder()
+		mux.ServeHTTP(recorder, req)
+		if recorder.Code != http.StatusBadRequest {
+			t.Fatalf("invalid token %q: got %d, want 400", token, recorder.Code)
 		}
 
 		payload := struct {
@@ -239,7 +237,7 @@ func TestResetPasswordRejectsInvalidTokensWithoutLeakingData(t *testing.T) {
 			Message string      `json:"message"`
 			Data    interface{} `json:"data"`
 		}{}
-		if err := json.NewDecoder(resp.Body).Decode(&payload); err != nil {
+		if err := json.NewDecoder(recorder.Body).Decode(&payload); err != nil {
 			t.Fatal(err)
 		}
 		if payload.Success || payload.Message != "Invalid or expired reset link" || payload.Data != nil {

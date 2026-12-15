@@ -1,25 +1,17 @@
 package utils
 
 import (
-	"bizMate/contracts"
-	"bizMate/i18n"
 	"errors"
 	"fmt"
 	"log"
 	"net"
 	"net/url"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
 
-	"github.com/gofiber/contrib/fiberi18n/v2"
-	"github.com/gofiber/fiber/v2"
-	"github.com/gofiber/fiber/v2/middleware/cors"
-	"github.com/gofiber/fiber/v2/middleware/limiter"
 	"github.com/joho/godotenv"
-	"golang.org/x/text/language"
 )
 
 type Environment struct {
@@ -47,9 +39,6 @@ type Environment struct {
 	FrontendUrl        string
 	FrontendOrigin     string
 	MailerEmail        string
-
-	StripePublicKey  string
-	StripePrivateKey string
 
 	AwsRegion          string
 	AwsBucketName      string
@@ -85,8 +74,8 @@ type Environment struct {
 	AgentRateLimitBurst     int
 	// AgentRunTimeout bounds one run; the worker also stops at step
 	// boundaries, so this is the wall clock backstop.
-	AgentRunTimeout time.Duration
-	RetentionEnabled        bool
+	AgentRunTimeout  time.Duration
+	RetentionEnabled bool
 	// McpBaseUrl is the public MCP endpoint tokens are bound to; the issuer is
 	// the OAuth authorization server's public URL.
 	McpBaseUrl           string
@@ -205,9 +194,6 @@ func SetupEnv(paths ...string) {
 		FrontendOrigin:          frontendOrigin,
 		MailerEmail:             getEnv("MAILER_EMAIL"),
 
-		StripePublicKey:  getEnv("STRIPE_PUBLIC_KEY"),
-		StripePrivateKey: getEnv("STRIPE_PRIVATE_KEY"),
-
 		AwsRegion:           getEnv("AWS_REGION"),
 		AwsBucketName:       getEnv("AWS_BUCKET_NAME"),
 		AwsAccessKeyId:      getEnv("AWS_ACCESS_KEY_ID"),
@@ -304,101 +290,11 @@ func frontendOriginFromURL(rawURL string) (string, error) {
 	return strings.ToLower(parsed.Scheme) + "://" + strings.ToLower(parsed.Host), nil
 }
 
-type Server struct {
-	ExecDir         string
-	AppConfig       fiber.Config
-	CorsConfig      cors.Config
-	RateLimitConfig limiter.Config
-	I18nConfig      fiberi18n.Config
-}
-
-func NewServer() (Server, error) {
-	exePath, err := os.Executable()
-	if err != nil {
-		return Server{}, err
-	}
-	exeDir := filepath.Dir(exePath)
-
-	return Server{
-		ExecDir:         exeDir,
-		AppConfig:       getFiberConfig(),
-		CorsConfig:      getCorsConfig(),
-		RateLimitConfig: getRateLimitConfig(),
-		I18nConfig:      getI18nConfig(exeDir),
-	}, nil
-}
-
-func getFiberConfig() fiber.Config {
-	return fiber.Config{
-		CaseSensitive:     true,
-		PassLocalsToViews: true,
-		// WriteTimeout stays generous because exports stream large files to slow clients
-		AppName:                 Env.AppName,
-		RequestMethods:          []string{"GET", "POST", "HEAD", "OPTIONS"},
-		Concurrency:             8192,
-		ReadTimeout:             30 * time.Second,
-		WriteTimeout:            5 * time.Minute,
-		IdleTimeout:             2 * time.Minute,
-		ServerHeader:            Env.AppName,
-		DisableStartupMessage:   true,
-		EnableTrustedProxyCheck: true,
-		EnableIPValidation:      true,
-		ProxyHeader:             "X-Forwarded-For",
-		TrustedProxies:          Env.TrustedProxies,
-		ErrorHandler: func(ctx *fiber.Ctx, err error) error {
-			code := fiber.StatusInternalServerError
-			message := i18n.ToLocalString(ctx, "Something went wrong!")
-			if e, ok := err.(*fiber.Error); ok {
-				code = e.Code
-				message = e.Message
-			}
-			// default status texts are English and live in the bundles; explicit
-			// messages were localized at their call site and pass through as-is
-			if _, ok := err.(*fiber.Error); ok && message == fiber.NewError(code).Message {
-				message = i18n.ToLocalString(ctx, message)
-			}
-			return ctx.Status(code).JSON(contracts.ApiResponse[any]{
-				Data:    nil,
-				Success: false,
-				Message: message,
-			})
-		},
-	}
-}
-
-func getCorsConfig() cors.Config {
-	return cors.Config{
-		AllowCredentials: true,
-		AllowOrigins:     Env.FrontendOrigin,
-	}
-}
-
-func getRateLimitConfig() limiter.Config {
+// RateLimitMax is the per-minute request budget shared by API instances.
+func RateLimitMax() int {
 	max, err := strconv.Atoi(getEnv("RATE_LIMIT_MAX", "100"))
 	if err != nil || max <= 0 {
-		max = 100
+		return 100
 	}
-	config := limiter.Config{
-		Max:               max,
-		Expiration:        1 * time.Minute,
-		LimiterMiddleware: limiter.SlidingWindow{},
-	}
-	// one counter across instances when Redis is configured; per-process otherwise
-	if client := GetRedisClient(); client != nil {
-		config.Storage = &redisStorage{client: client}
-	}
-	return config
-}
-
-func getI18nConfig(exeDir string) fiberi18n.Config {
-	return fiberi18n.Config{
-		FormatBundleFile: "json",
-		RootPath:         Ternary(*Env.IsProduction, filepath.Join(exeDir, "i18n"), "./i18n"),
-		DefaultLanguage:  language.English,
-		AcceptLanguages:  []language.Tag{language.English, language.Hindi, language.Urdu},
-		// normalize regional tags (hi-IN) the same way stored user locales are
-		LangHandler: func(ctx *fiber.Ctx, _ string) string {
-			return i18n.LangFromCtx(ctx)
-		},
-	}
+	return max
 }

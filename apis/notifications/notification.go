@@ -1,47 +1,57 @@
 package notifications
 
 import (
+	"net/http"
+	"strconv"
+
 	"bizMate/contracts"
 	"bizMate/i18n"
 	"bizMate/repository"
 	"bizMate/utils"
 
-	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 )
 
-func notificationQueries(ctx *fiber.Ctx) (*repository.Queries, uuid.UUID, uuid.UUID, error) {
-	userId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+func notificationQueries(r *http.Request) (*repository.Queries, uuid.UUID, uuid.UUID, error) {
+	userId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
 	if userId == uuid.Nil || workspaceId == uuid.Nil {
-		return nil, uuid.Nil, uuid.Nil, fiber.NewError(fiber.StatusUnauthorized, i18n.ToLocalString(ctx, "Unauthorized"))
+		return nil, uuid.Nil, uuid.Nil, utils.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Unauthorized"))
 	}
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return nil, uuid.Nil, uuid.Nil, fiber.NewError(fiber.StatusInternalServerError)
+		return nil, uuid.Nil, uuid.Nil, utils.NewError(http.StatusInternalServerError)
 	}
 	return repository.New(pgConn), userId, workspaceId, nil
 }
 
-func listNotifications(ctx *fiber.Ctx) error {
-	queries, userId, workspaceId, err := notificationQueries(ctx)
+func listNotifications(w http.ResponseWriter, r *http.Request) error {
+	queries, userId, workspaceId, err := notificationQueries(r)
 	if err != nil {
 		return err
 	}
 
 	paginationRes := utils.PaginationResponse[contracts.Notification]{}
-	if err := paginationRes.ParseQuery(ctx, 100); err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Incorrect Parameters"))
+	query := r.URL.Query()
+	page, _ := strconv.ParseInt(query.Get("page"), 10, 32)
+	limit, _ := strconv.ParseInt(query.Get("limit"), 10, 32)
+	if page == 0 {
+		page = 1
 	}
+	if limit == 0 {
+		limit = 10
+	}
+	paginationRes.Page = int32(page)
+	paginationRes.Limit = int32(min(limit, int64(100)))
 
 	var category *string
-	if raw := ctx.Query("category"); raw != "" {
+	if raw := query.Get("category"); raw != "" {
 		if !isNotificationCategory(raw) {
-			return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Unknown notification category"))
+			return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown notification category"))
 		}
 		category = &raw
 	}
 
-	docs, err := queries.ListNotifications(ctx.Context(), repository.ListNotificationsParams{
+	docs, err := queries.ListNotifications(r.Context(), repository.ListNotificationsParams{
 		UserID:      userId,
 		WorkspaceID: workspaceId,
 		Limit:       paginationRes.Limit,
@@ -49,104 +59,108 @@ func listNotifications(ctx *fiber.Ctx) error {
 		Category:    category,
 	})
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
-	total, err := queries.CountNotifications(ctx.Context(), repository.CountNotificationsParams{
+	total, err := queries.CountNotifications(r.Context(), repository.CountNotificationsParams{
 		UserID:      userId,
 		WorkspaceID: workspaceId,
 		Category:    category,
 	})
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	paginationRes.Docs = contracts.NotificationsFromModels(docs)
 	paginationRes.TotalDocs = total
 	paginationRes.BuildPaginationResponse()
 
-	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(paginationRes, i18n.ToLocalString(ctx, "Notifications fetched successfully")),
+	utils.SendJSON(w, http.StatusOK,
+		utils.SendResponse(paginationRes, i18n.ToLocalStringCtx(r.Context(), "Notifications fetched successfully")),
 	)
+	return nil
 }
 
-func getUnreadNotificationCount(ctx *fiber.Ctx) error {
-	queries, userId, workspaceId, err := notificationQueries(ctx)
+func getUnreadNotificationCount(w http.ResponseWriter, r *http.Request) error {
+	queries, userId, workspaceId, err := notificationQueries(r)
 	if err != nil {
 		return err
 	}
 
-	count, err := queries.CountUnreadNotifications(ctx.Context(), repository.CountUnreadNotificationsParams{
+	count, err := queries.CountUnreadNotifications(r.Context(), repository.CountUnreadNotificationsParams{
 		UserID:      userId,
 		WorkspaceID: workspaceId,
 	})
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
-	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(count, i18n.ToLocalString(ctx, "Unread notifications fetched successfully")),
+	utils.SendJSON(w, http.StatusOK,
+		utils.SendResponse(count, i18n.ToLocalStringCtx(r.Context(), "Unread notifications fetched successfully")),
 	)
+	return nil
 }
 
-func markNotificationRead(ctx *fiber.Ctx) error {
-	queries, userId, workspaceId, err := notificationQueries(ctx)
+func markNotificationRead(w http.ResponseWriter, r *http.Request) error {
+	queries, userId, workspaceId, err := notificationQueries(r)
 	if err != nil {
 		return err
 	}
 
-	notificationId, err := utils.StringToUuid(ctx.Params("notificationId"))
+	notificationId, err := utils.StringToUuid(r.PathValue("notificationId"))
 	if err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid notification id"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid notification id"))
 	}
 
-	updated, err := queries.MarkNotificationRead(ctx.Context(), repository.MarkNotificationReadParams{
+	updated, err := queries.MarkNotificationRead(r.Context(), repository.MarkNotificationReadParams{
 		ID:          notificationId,
 		UserID:      userId,
 		WorkspaceID: workspaceId,
 	})
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	if updated == 0 {
-		return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Notification not found"))
+		return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Notification not found"))
 	}
 
-	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(notificationId, i18n.ToLocalString(ctx, "Notification marked as read")),
+	utils.SendJSON(w, http.StatusOK,
+		utils.SendResponse(notificationId, i18n.ToLocalStringCtx(r.Context(), "Notification marked as read")),
 	)
+	return nil
 }
 
-func markAllNotificationsRead(ctx *fiber.Ctx) error {
-	queries, userId, workspaceId, err := notificationQueries(ctx)
+func markAllNotificationsRead(w http.ResponseWriter, r *http.Request) error {
+	queries, userId, workspaceId, err := notificationQueries(r)
 	if err != nil {
 		return err
 	}
 
-	if err := queries.MarkAllNotificationsRead(ctx.Context(), repository.MarkAllNotificationsReadParams{
+	if err := queries.MarkAllNotificationsRead(r.Context(), repository.MarkAllNotificationsReadParams{
 		UserID:      userId,
 		WorkspaceID: workspaceId,
 	}); err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
-	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "All notifications marked as read")),
+	utils.SendJSON(w, http.StatusOK,
+		utils.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "All notifications marked as read")),
 	)
+	return nil
 }
 
-func getNotificationPreferences(ctx *fiber.Ctx) error {
-	queries, userId, workspaceId, err := notificationQueries(ctx)
+func getNotificationPreferences(w http.ResponseWriter, r *http.Request) error {
+	queries, userId, workspaceId, err := notificationQueries(r)
 	if err != nil {
 		return err
 	}
 
-	stored, err := queries.GetNotificationPreferences(ctx.Context(), repository.GetNotificationPreferencesParams{
+	stored, err := queries.GetNotificationPreferences(r.Context(), repository.GetNotificationPreferencesParams{
 		UserID:      userId,
 		WorkspaceID: workspaceId,
 	})
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	preferences := make([]contracts.NotificationPreference, 0, len(NotificationCategories))
@@ -155,37 +169,39 @@ func getNotificationPreferences(ctx *fiber.Ctx) error {
 		preferences = append(preferences, contracts.NotificationPreference{Category: category, InApp: inApp, Email: email})
 	}
 
-	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(preferences, i18n.ToLocalString(ctx, "Notification preferences fetched successfully")),
+	utils.SendJSON(w, http.StatusOK,
+		utils.SendResponse(preferences, i18n.ToLocalStringCtx(r.Context(), "Notification preferences fetched successfully")),
 	)
+	return nil
 }
 
-func updateNotificationPreference(ctx *fiber.Ctx) error {
-	queries, userId, workspaceId, err := notificationQueries(ctx)
+func updateNotificationPreference(w http.ResponseWriter, r *http.Request) error {
+	queries, userId, workspaceId, err := notificationQueries(r)
 	if err != nil {
 		return err
 	}
 
 	reqBody := contracts.UpdateNotificationPreferenceReqBody{}
-	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+	if err := utils.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
+		return utils.NewError(http.StatusBadRequest, err.Error())
 	}
 	if !isNotificationCategory(reqBody.Category) {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Unknown notification category"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown notification category"))
 	}
 
-	if err := queries.UpsertNotificationPreference(ctx.Context(), repository.UpsertNotificationPreferenceParams{
+	if err := queries.UpsertNotificationPreference(r.Context(), repository.UpsertNotificationPreferenceParams{
 		UserID:      userId,
 		WorkspaceID: workspaceId,
 		Category:    reqBody.Category,
 		InApp:       *reqBody.InApp,
 		Email:       *reqBody.Email,
 	}); err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
-	return ctx.Status(fiber.StatusOK).JSON(
+	utils.SendJSON(w, http.StatusOK,
 		utils.SendResponse(contracts.NotificationPreference{Category: reqBody.Category, InApp: *reqBody.InApp, Email: *reqBody.Email},
-			i18n.ToLocalString(ctx, "Notification preference updated successfully")),
+			i18n.ToLocalStringCtx(r.Context(), "Notification preference updated successfully")),
 	)
+	return nil
 }

@@ -8,14 +8,10 @@
 package harness
 
 import (
-	"bytes"
 	"context"
 	"database/sql"
-	"encoding/json"
 	"fmt"
-	"io"
 	"net/http"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -24,7 +20,6 @@ import (
 	"bizMate/repository"
 	"bizMate/utils"
 
-	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 	// registers the "pgx" database/sql driver goose runs on
@@ -42,7 +37,6 @@ type Env struct {
 	Pool      *pgxpool.Pool
 	Queries   *repository.Queries
 	Mongo     *mongo.Database
-	App       *fiber.App
 	User      repository.User
 	Workspace repository.Workspace
 	SessionID uuid.UUID
@@ -55,7 +49,7 @@ type Env struct {
 var current *Env
 
 // Main is the whole body of a package's TestMain. The optional setup runs once
-// the fixture exists, so it can register the package's handlers on env.App.
+// the fixture exists, so it can register the package's handlers.
 func Main(m *testing.M, setup ...func(*Env)) int {
 	baseURI := os.Getenv("TEST_POSTGRES_URI")
 	mongoURI := os.Getenv("TEST_MONGO_URI")
@@ -193,7 +187,7 @@ func newEnv(baseURI, mongoURI string) (*Env, func(), error) {
 	// handlers log through the local pubsub; without it a log send panics
 	utils.InitLogsLocalPubSub()
 
-	env := &Env{Pool: pool, Queries: repository.New(pool), Mongo: mongoDB, App: fiber.New(), postgresURI: scratchURI, mongoURI: mongoURI}
+	env := &Env{Pool: pool, Queries: repository.New(pool), Mongo: mongoDB, postgresURI: scratchURI, mongoURI: mongoURI}
 	if err := seed(ctx, env); err != nil {
 		return nil, cleanup, err
 	}
@@ -305,54 +299,6 @@ func (e *Env) Grant(t *testing.T, member Member, objectType repository.ObjectTyp
 	}); err != nil {
 		t.Fatalf("grant %s: %v", objectType, err)
 	}
-}
-
-// DoAs sends a JSON request authenticated as the given member.
-func (e *Env) DoAs(t *testing.T, member Member, method, path string, body any) Response {
-	t.Helper()
-	return e.do(t, member.Token, method, path, body)
-}
-
-// Do sends a JSON request authenticated as the fixture user.
-func (e *Env) Do(t *testing.T, method, path string, body any) Response {
-	t.Helper()
-	return e.do(t, e.Token, method, path, body)
-}
-
-func (e *Env) do(t *testing.T, token, method, path string, body any) Response {
-	t.Helper()
-	var reader io.Reader
-	if body != nil {
-		payload, err := json.Marshal(body)
-		if err != nil {
-			t.Fatalf("marshal body: %v", err)
-		}
-		reader = bytes.NewReader(payload)
-	}
-	req := httptest.NewRequest(method, path, reader)
-	req.Header.Set("Authorization", "Bearer "+token)
-	if body != nil {
-		req.Header.Set("Content-Type", "application/json")
-	}
-	res, err := e.App.Test(req, 30_000)
-	if err != nil {
-		t.Fatalf("%s %s: %v", method, path, err)
-	}
-	defer res.Body.Close()
-	raw, err := io.ReadAll(res.Body)
-	if err != nil {
-		t.Fatalf("read response: %v", err)
-	}
-	var parsed map[string]any
-	_ = json.Unmarshal(raw, &parsed)
-	return Response{Status: res.StatusCode, Headers: res.Header, Body: parsed, Raw: raw}
-}
-
-// Get and Post are the two verbs the handler tests use.
-func (e *Env) Get(t *testing.T, path string) Response { return e.Do(t, http.MethodGet, path, nil) }
-
-func (e *Env) Post(t *testing.T, path string, body any) Response {
-	return e.Do(t, http.MethodPost, path, body)
 }
 
 // Data returns the "data" member of a success envelope.

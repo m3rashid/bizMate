@@ -1,26 +1,14 @@
 package utils
 
 import (
-	"encoding/json"
-	"math/rand"
 	"path/filepath"
 	"strings"
 	"unicode"
 
 	"github.com/google/uuid"
-	"golang.org/x/exp/constraints"
 	"golang.org/x/text/cases"
 	"golang.org/x/text/language"
 )
-
-func Includes[SliceType constraints.Ordered](array []SliceType, element SliceType) bool {
-	for _, item := range array {
-		if item == element {
-			return true
-		}
-	}
-	return false
-}
 
 func Ternary[T any](condition bool, trueVal T, falseVal T) T {
 	if condition {
@@ -46,28 +34,6 @@ func CamelCaseToSentenceCase(str string) string {
 	}
 	splitWords = append(splitWords, CapitalizeFirstLetter(currentWord))
 	return strings.Join(splitWords, " ")
-}
-
-func SafeStringify(value interface{}) string {
-	jsonByte, err := json.Marshal(value)
-	if err != nil {
-		return ""
-	}
-	return string(jsonByte)
-}
-
-const letterBytes = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
-
-func RandomString32() string {
-	b := make([]byte, 32)
-	for i := range b {
-		b[i] = letterBytes[rand.Int63()%int64(len(letterBytes))]
-	}
-	return string(b)
-}
-
-func GenerateUuid() string {
-	return uuid.New().String()
 }
 
 func GenerateUuidV7() (uuid.UUID, error) {

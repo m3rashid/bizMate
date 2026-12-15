@@ -3,6 +3,7 @@ package auth
 import (
 	"context"
 	"errors"
+	"net/http"
 
 	"bizMate/contracts"
 	"bizMate/i18n"
@@ -10,42 +11,41 @@ import (
 	"bizMate/repository"
 	"bizMate/utils"
 
-	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
 
-func verifyEmail(ctx *fiber.Ctx) error {
+func verifyEmail(w http.ResponseWriter, r *http.Request) error {
 	reqBody := contracts.VerifyEmailReq{}
-	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+	if err := utils.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
+		return utils.NewError(http.StatusBadRequest, err.Error())
 	}
 
 	claims, err := parseEmailVerificationToken(reqBody.Token)
 	if err != nil {
-		return sendInvalidEmailVerificationLink(ctx)
+		return sendInvalidEmailVerificationLink(w, r)
 	}
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	queries := repository.New(pgConn)
-	user, err := queries.GetUserById(ctx.Context(), claims.userID())
+	user, err := queries.GetUserById(r.Context(), claims.userID())
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return sendInvalidEmailVerificationLink(ctx)
+			return sendInvalidEmailVerificationLink(w, r)
 		}
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	if user.Provider != repository.PROVIDER_CREDENTIALS || user.EmailVerified || !claims.matchesUser(user) {
-		return sendInvalidEmailVerificationLink(ctx)
+		return sendInvalidEmailVerificationLink(w, r)
 	}
 
 	// conditional update: two concurrent clicks can only verify once
-	rows, err := queries.MarkUserEmailVerified(ctx.Context(), user.ID)
+	rows, err := queries.MarkUserEmailVerified(r.Context(), user.ID)
 	if err != nil {
 		go utils.LogError(
 			verify_email,
@@ -54,42 +54,42 @@ func verifyEmail(ctx *fiber.Ctx) error {
 			repository.UserObjectType,
 			repository.LogData{"error": err.Error()},
 		)
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	if rows == 0 {
-		return sendInvalidEmailVerificationLink(ctx)
+		return sendInvalidEmailVerificationLink(w, r)
 	}
 
 	user.EmailVerified = true
 	go addUserToCache(user)
 	go utils.LogInfo(verify_email, user.Email, user.ID, repository.UserObjectType)
-	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Email verified successfully")),
-	)
+	utils.SendJSON(w, http.StatusOK, utils.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "Email verified successfully")))
+	return nil
 }
 
-func resendVerificationEmail(ctx *fiber.Ctx) error {
+func resendVerificationEmail(w http.ResponseWriter, r *http.Request) error {
 	reqBody := contracts.ResendVerificationReq{}
-	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+	if err := utils.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
+		return utils.NewError(http.StatusBadRequest, err.Error())
 	}
 
 	email := normalizeEmail(reqBody.Email)
-	genericMessage := i18n.ToLocalString(ctx, "If an account with that email exists, a verification link has been sent")
+	genericMessage := i18n.ToLocalStringCtx(r.Context(), "If an account with that email exists, a verification link has been sent")
 
 	// same generic response while cooling down, and checked before the lookup,
 	// so the throttle cannot be used to enumerate accounts
 	if !utils.AllowVerificationEmail(email) {
-		return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse[any](nil, genericMessage))
+		utils.SendJSON(w, http.StatusOK, utils.SendResponse[any](nil, genericMessage))
+		return nil
 	}
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	queries := repository.New(pgConn)
-	user, err := queries.GetUserByEmail(ctx.Context(), email)
+	user, err := queries.GetUserByEmail(r.Context(), email)
 	if err != nil {
 		if !errors.Is(err, pgx.ErrNoRows) {
 			go utils.LogError(
@@ -99,13 +99,15 @@ func resendVerificationEmail(ctx *fiber.Ctx) error {
 				repository.UserObjectType,
 				repository.LogData{"error": err.Error()},
 			)
-			return fiber.NewError(fiber.StatusInternalServerError)
+			return utils.NewError(http.StatusInternalServerError)
 		}
-		return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse[any](nil, genericMessage))
+		utils.SendJSON(w, http.StatusOK, utils.SendResponse[any](nil, genericMessage))
+		return nil
 	}
 
 	if user.Provider != repository.PROVIDER_CREDENTIALS || user.EmailVerified {
-		return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse[any](nil, genericMessage))
+		utils.SendJSON(w, http.StatusOK, utils.SendResponse[any](nil, genericMessage))
+		return nil
 	}
 
 	token, err := generateEmailVerificationToken(user.ID, user.Email, user.Password)
@@ -117,12 +119,14 @@ func resendVerificationEmail(ctx *fiber.Ctx) error {
 			repository.UserObjectType,
 			repository.LogData{"error": err.Error()},
 		)
-		return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse[any](nil, genericMessage))
+		utils.SendJSON(w, http.StatusOK, utils.SendResponse[any](nil, genericMessage))
+		return nil
 	}
 
 	sendEmailVerification(user, token, resend_verification_email)
 	go utils.LogInfo(resend_verification_email, user.Email, user.ID, repository.UserObjectType)
-	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse[any](nil, genericMessage))
+	utils.SendJSON(w, http.StatusOK, utils.SendResponse[any](nil, genericMessage))
+	return nil
 }
 
 // sendEmailVerification is best-effort: mail failures are logged and never
@@ -152,10 +156,11 @@ func sendEmailVerification(user repository.User, token string, event string) {
 
 // sendInvalidEmailVerificationLink answers every bad-token case identically, so
 // a caller cannot distinguish expiry, reuse, a deleted user, or a Google account.
-func sendInvalidEmailVerificationLink(ctx *fiber.Ctx) error {
-	return ctx.Status(fiber.StatusBadRequest).JSON(contracts.ApiResponse[any]{
+func sendInvalidEmailVerificationLink(w http.ResponseWriter, r *http.Request) error {
+	utils.SendJSON(w, http.StatusBadRequest, contracts.ApiResponse[any]{
 		Data:    nil,
 		Success: false,
-		Message: i18n.ToLocalString(ctx, "Invalid or expired verification link"),
+		Message: i18n.ToLocalStringCtx(r.Context(), "Invalid or expired verification link"),
 	})
+	return nil
 }

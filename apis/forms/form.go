@@ -6,23 +6,23 @@ import (
 	"bizMate/repository"
 	"bizMate/utils"
 	"encoding/json"
+	"net/http"
 	"strconv"
 	"strings"
 
-	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-func createNewForm(ctx *fiber.Ctx) error {
-	userEmail := utils.GetUserEmailFromCtx(ctx)
-	userId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+func createNewForm(w http.ResponseWriter, r *http.Request) error {
+	userEmail := utils.UserEmailFromContext(r.Context())
+	userId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
 	if userId == uuid.Nil || workspaceId == uuid.Nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "User or Workspace not present"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
 	}
 
 	reqBody := contracts.CreateFormWithBodyReqBody{}
-	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
+	if err := utils.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
 		go utils.LogError(
 			create_form,
 			userEmail,
@@ -30,12 +30,12 @@ func createNewForm(ctx *fiber.Ctx) error {
 			repository.FormObjectType,
 			repository.LogData{"error": err.Error()},
 		)
-		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+		return utils.NewError(http.StatusBadRequest, err.Error())
 	}
 
 	title, validTitle := normalizeFormTitle(reqBody.Title)
 	if !validTitle {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Title")+i18n.ToLocalString(ctx, "is required"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Title")+i18n.ToLocalStringCtx(r.Context(), "is required"))
 	}
 	reqBody.Title = title
 
@@ -44,26 +44,26 @@ func createNewForm(ctx *fiber.Ctx) error {
 		closesAt = pgtype.Timestamptz{Time: *reqBody.ClosesAt, Valid: true}
 	}
 
-	if validationErrors := repository.ValidateFormBodyMeta(i18n.LangFromCtx(ctx), reqBody.FormBody); len(validationErrors) > 0 {
+	if validationErrors := repository.ValidateFormBodyMeta(i18n.LangFromContext(r.Context()), reqBody.FormBody); len(validationErrors) > 0 {
 		jsonStr, err := json.Marshal(validationErrors)
 		if err != nil {
-			return fiber.NewError(fiber.StatusInternalServerError)
+			return utils.NewError(http.StatusInternalServerError)
 		}
-		return fiber.NewError(fiber.StatusBadRequest, string(jsonStr))
+		return utils.NewError(http.StatusBadRequest, string(jsonStr))
 	}
 
 	id, err := utils.GenerateUuidV7()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	queries := repository.New(pgConn)
-	if err = queries.CreateForm(ctx.Context(), repository.CreateFormParams{
+	if err = queries.CreateForm(r.Context(), repository.CreateFormParams{
 		ID:                      id,
 		WorkspaceID:             workspaceId,
 		CreatedByID:             userId,
@@ -92,7 +92,7 @@ func createNewForm(ctx *fiber.Ctx) error {
 			repository.FormObjectType,
 			repository.LogData{"error": err.Error()},
 		)
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	go utils.LogInfo(
@@ -102,45 +102,44 @@ func createNewForm(ctx *fiber.Ctx) error {
 		repository.FormObjectType,
 		repository.LogData{"id": id.String(), "title": reqBody.Title},
 	)
-	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(
-			id,
-			i18n.ToLocalString(ctx, "Form created successfully, you can now add fields to the form"),
-		),
-	)
+	utils.SendJSON(w, http.StatusOK, utils.SendResponse(
+		id,
+		i18n.ToLocalStringCtx(r.Context(), "Form created successfully, you can now add fields to the form"),
+	))
+	return nil
 }
 
-func paginateForms(ctx *fiber.Ctx) error {
-	_, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+func paginateForms(w http.ResponseWriter, r *http.Request) error {
+	_, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
 	if workspaceId == uuid.Nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Unknown workspace"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown workspace"))
 	}
 
 	paginationRes := utils.PaginationResponse[contracts.FormSummary]{}
-	if err := paginationRes.ParseQuery(ctx, 50); err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Incorrect Parameters"))
+	if err := paginationRes.ParseQueryHTTP(r, 50); err != nil {
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Incorrect Parameters"))
 	}
 
 	var search *string
-	if value := strings.TrimSpace(ctx.Query("search")); value != "" {
+	if value := strings.TrimSpace(r.URL.Query().Get("search")); value != "" {
 		search = &value
 	}
 	var active *bool
-	if value := ctx.Query("active"); value != "" {
+	if value := r.URL.Query().Get("active"); value != "" {
 		parsed, err := strconv.ParseBool(value)
 		if err != nil {
-			return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Incorrect Parameters"))
+			return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Incorrect Parameters"))
 		}
 		active = &parsed
 	}
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	queries := repository.New(pgConn)
-	forms, err := queries.PaginateForms(ctx.Context(), repository.PaginateFormsParams{
+	forms, err := queries.PaginateForms(r.Context(), repository.PaginateFormsParams{
 		WorkspaceID: workspaceId,
 		Limit:       paginationRes.Limit,
 		Offset:      (paginationRes.Page - 1) * paginationRes.Limit,
@@ -149,62 +148,61 @@ func paginateForms(ctx *fiber.Ctx) error {
 	})
 
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	paginationRes.Docs = contracts.FormSummariesFromRows(forms)
-	formsCount, err := queries.GetFormsCount(ctx.Context(), repository.GetFormsCountParams{
+	formsCount, err := queries.GetFormsCount(r.Context(), repository.GetFormsCountParams{
 		WorkspaceID: workspaceId,
 		Search:      search,
 		Active:      active,
 	})
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	paginationRes.TotalDocs = formsCount
 	paginationRes.BuildPaginationResponse()
-	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(paginationRes, i18n.ToLocalString(ctx, "Forms fetched successfully")),
-	)
+	utils.SendJSON(w, http.StatusOK, utils.SendResponse(paginationRes, i18n.ToLocalStringCtx(r.Context(), "Forms fetched successfully")))
+	return nil
 }
 
-func getOneForm(ctx *fiber.Ctx) error {
-	_formId := ctx.Params("formId")
+func getOneForm(w http.ResponseWriter, r *http.Request) error {
+	_formId := r.PathValue("formId")
 	if _formId == "" {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Unknown form"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown form"))
 	}
 
 	formId, err := utils.StringToUuid(_formId)
 	if err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Unknown form"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown form"))
 	}
 
 	// this route is reachable logged-out: the workspace comes from the URL, not the token
-	workspaceId, err := uuid.Parse(ctx.Params("workspaceId"))
+	workspaceId, err := uuid.Parse(r.PathValue("workspaceId"))
 	if err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Unknown workspace"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown workspace"))
 	}
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	queries := repository.New(pgConn)
-	form, err := queries.GetFormById(ctx.Context(), repository.GetFormByIdParams{
+	form, err := queries.GetFormById(r.Context(), repository.GetFormByIdParams{
 		ID:          formId,
 		WorkspaceID: workspaceId,
 	})
 	if err != nil {
-		return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Unknown form"))
+		return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown form"))
 	}
 
 	// inactive forms are members-only; anonymous or cross-workspace visitors get a 404
-	userId, _ := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+	userId, _ := utils.UserAndWorkspaceIDsFromContext(r.Context())
 	member := false
 	if userId != uuid.Nil {
-		member, err = queries.IsUserWorkspaceMember(ctx.Context(), repository.IsUserWorkspaceMemberParams{
+		member, err = queries.IsUserWorkspaceMember(r.Context(), repository.IsUserWorkspaceMemberParams{
 			UserID:      userId,
 			WorkspaceID: workspaceId,
 		})
@@ -214,7 +212,7 @@ func getOneForm(ctx *fiber.Ctx) error {
 	}
 	if form.Active == nil || !*form.Active {
 		if !member {
-			return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Unknown form"))
+			return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown form"))
 		}
 	}
 	// notification routing names workspace members: respondents must not see it
@@ -222,20 +220,19 @@ func getOneForm(ctx *fiber.Ctx) error {
 		form.NotificationRules = nil
 	}
 
-	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(contracts.FormFromModel(form), i18n.ToLocalString(ctx, "Form received successfully")),
-	)
+	utils.SendJSON(w, http.StatusOK, utils.SendResponse(contracts.FormFromModel(form), i18n.ToLocalStringCtx(r.Context(), "Form received successfully")))
+	return nil
 }
 
-func updateFormById(ctx *fiber.Ctx) error {
-	userId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
-	userEmail := utils.GetUserEmailFromCtx(ctx)
+func updateFormById(w http.ResponseWriter, r *http.Request) error {
+	userId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
+	userEmail := utils.UserEmailFromContext(r.Context())
 	if userId == uuid.Nil || workspaceId == uuid.Nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "User or Workspace not present"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
 	}
 
 	reqBody := contracts.UpdateFormReqBody{}
-	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
+	if err := utils.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
 		go utils.LogError(
 			update_form,
 			userEmail,
@@ -243,12 +240,12 @@ func updateFormById(ctx *fiber.Ctx) error {
 			repository.FormObjectType,
 			repository.LogData{"error": err.Error()},
 		)
-		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+		return utils.NewError(http.StatusBadRequest, err.Error())
 	}
 
 	title, validTitle := normalizeFormTitle(reqBody.Title)
 	if !validTitle {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Title")+i18n.ToLocalString(ctx, "is required"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Title")+i18n.ToLocalStringCtx(r.Context(), "is required"))
 	}
 	reqBody.Title = title
 
@@ -259,24 +256,24 @@ func updateFormById(ctx *fiber.Ctx) error {
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	queries := repository.New(pgConn)
-	form, err := queries.GetFormById(ctx.Context(), repository.GetFormByIdParams{ID: reqBody.ID, WorkspaceID: workspaceId})
+	form, err := queries.GetFormById(r.Context(), repository.GetFormByIdParams{ID: reqBody.ID, WorkspaceID: workspaceId})
 	if err != nil || form.ID == uuid.Nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Form not found"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Form not found"))
 	}
 	rules := reqBody.NotificationRules
 	if rules == nil {
 		// an older client may omit the rules: keep what the form already has
 		rules = form.NotificationRules
 	}
-	if validationErrors := repository.ValidateNotificationRules(i18n.LangFromCtx(ctx), rules, form.FormBody); len(validationErrors) > 0 {
+	if validationErrors := repository.ValidateNotificationRules(i18n.LangFromContext(r.Context()), rules, form.FormBody); len(validationErrors) > 0 {
 		jsonStr, _ := json.Marshal(validationErrors)
-		return fiber.NewError(fiber.StatusBadRequest, string(jsonStr))
+		return utils.NewError(http.StatusBadRequest, string(jsonStr))
 	}
-	if err = queries.UpdateForm(ctx.Context(), repository.UpdateFormParams{
+	if err = queries.UpdateForm(r.Context(), repository.UpdateFormParams{
 		ID:                      reqBody.ID,
 		WorkspaceID:             workspaceId,
 		Title:                   reqBody.Title,
@@ -304,7 +301,7 @@ func updateFormById(ctx *fiber.Ctx) error {
 			repository.FormObjectType,
 			repository.LogData{"error": err.Error()},
 		)
-		return fiber.NewError(fiber.StatusBadRequest)
+		return utils.NewError(http.StatusBadRequest)
 	}
 
 	go utils.LogInfo(
@@ -314,46 +311,45 @@ func updateFormById(ctx *fiber.Ctx) error {
 		repository.FormObjectType,
 		repository.LogData{"id": reqBody.ID.String()},
 	)
-	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(reqBody.ID, i18n.ToLocalString(ctx, "Form updated successfully")),
-	)
+	utils.SendJSON(w, http.StatusOK, utils.SendResponse(reqBody.ID, i18n.ToLocalStringCtx(r.Context(), "Form updated successfully")))
+	return nil
 }
 
 // purgeFormResponsesByFormId is a var so tests can simulate a failing purge.
 var purgeFormResponsesByFormId = repository.DeleteFormResponsesByFormId
 
-func deleteFormById(ctx *fiber.Ctx) error {
-	userId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
-	userEmail := utils.GetUserEmailFromCtx(ctx)
+func deleteFormById(w http.ResponseWriter, r *http.Request) error {
+	userId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
+	userEmail := utils.UserEmailFromContext(r.Context())
 	if userId == uuid.Nil || workspaceId == uuid.Nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "User or Workspace not present"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
 	}
 
-	_formId := ctx.Params("formId")
+	_formId := r.PathValue("formId")
 	if _formId == "" {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Unknown form"))
+		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown form"))
 	}
 
 	formId, err := utils.StringToUuid(_formId)
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	queries := repository.New(pgConn)
 	// Read the body before the soft delete: after it the form is gone, and the
 	// responses about to be purged are the only remaining link to their assets.
-	form, _ := queries.GetFormById(ctx.Context(), repository.GetFormByIdParams{
+	form, _ := queries.GetFormById(r.Context(), repository.GetFormByIdParams{
 		ID:          formId,
 		WorkspaceID: workspaceId,
 	})
 	// Mark the form deleted first: GetFormById filters deleted rows, so this
 	// stops new submissions before the responses are purged.
-	if err = queries.DeleteForm(ctx.Context(), repository.DeleteFormParams{
+	if err = queries.DeleteForm(r.Context(), repository.DeleteFormParams{
 		ID:          formId,
 		WorkspaceID: workspaceId,
 	}); err != nil {
@@ -364,7 +360,7 @@ func deleteFormById(ctx *fiber.Ctx) error {
 			repository.FormObjectType,
 			repository.LogData{"error": err.Error(), "formId": formId.String()},
 		)
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	// Purge the responses only after the soft delete. A submission that
@@ -376,7 +372,7 @@ func deleteFormById(ctx *fiber.Ctx) error {
 
 	// collect the assets the responses reference before the purge removes them
 	assetIds := map[uuid.UUID]bool{}
-	if err := repository.ForEachFormResponse(ctx.Context(), queries, repository.GetAllFormResponsesParams{
+	if err := repository.ForEachFormResponse(r.Context(), queries, repository.GetAllFormResponsesParams{
 		FormID:      formId,
 		WorkspaceID: workspaceId,
 	}, func(response repository.FormResponseView) error {
@@ -392,10 +388,10 @@ func deleteFormById(ctx *fiber.Ctx) error {
 			repository.FormObjectType,
 			repository.LogData{"error": "collecting assets of responses failed: " + err.Error(), "formId": formId.String()},
 		)
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
-	if err := purgeFormResponsesByFormId(ctx.Context(), queries, repository.GetAllFormResponsesParams{
+	if err := purgeFormResponsesByFormId(r.Context(), queries, repository.GetAllFormResponsesParams{
 		FormID:      formId,
 		WorkspaceID: workspaceId,
 	}); err != nil {
@@ -406,17 +402,17 @@ func deleteFormById(ctx *fiber.Ctx) error {
 			repository.FormObjectType,
 			repository.LogData{"error": "cascade delete of responses failed: " + err.Error(), "formId": formId.String()},
 		)
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	// assets are generic uploads: delete the ones the purged responses
 	// referenced, row and S3 object together
 	for id := range assetIds {
-		asset, err := queries.GetAsset(ctx.Context(), repository.GetAssetParams{ID: id, WorkspaceID: workspaceId})
+		asset, err := queries.GetAsset(r.Context(), repository.GetAssetParams{ID: id, WorkspaceID: workspaceId})
 		if err != nil {
 			continue
 		}
-		if err := utils.Delete(ctx.Context(), queries, asset); err != nil {
+		if err := utils.Delete(r.Context(), queries, asset); err != nil {
 			go utils.LogError(
 				delete_form,
 				userEmail,
@@ -429,9 +425,9 @@ func deleteFormById(ctx *fiber.Ctx) error {
 
 	mongoDb, err := utils.GetMongoDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
-	if err := repository.DeleteFormDraftsByFormId(ctx.Context(), mongoDb, repository.GetAllFormResponsesParams{
+	if err := repository.DeleteFormDraftsByFormId(r.Context(), mongoDb, repository.GetAllFormResponsesParams{
 		FormID:      formId,
 		WorkspaceID: workspaceId,
 	}); err != nil {
@@ -442,7 +438,7 @@ func deleteFormById(ctx *fiber.Ctx) error {
 			repository.FormObjectType,
 			repository.LogData{"error": "cascade delete of drafts failed: " + err.Error(), "formId": formId.String()},
 		)
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	go utils.LogInfo(delete_form,
@@ -451,7 +447,6 @@ func deleteFormById(ctx *fiber.Ctx) error {
 		repository.FormObjectType,
 		repository.LogData{"formId": formId.String()},
 	)
-	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(formId, i18n.ToLocalString(ctx, "Form deleted successfully")),
-	)
+	utils.SendJSON(w, http.StatusOK, utils.SendResponse(formId, i18n.ToLocalStringCtx(r.Context(), "Form deleted successfully")))
+	return nil
 }

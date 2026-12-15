@@ -4,7 +4,7 @@
 // Against the e2e stack (from the repo root):
 //   docker run --rm -i --network bizmate-test --add-host bizmate.test:172.28.0.10 \
 //     -e BASE_URL=https://bizmate.test \
-//     grafana/k6 run - < loadtest/bizmate.js
+//     grafana/k6 run - < infra/loadtest/bizmate.js
 //
 // Against a local dev stack, raise RATE_LIMIT_MAX first: the public submit
 // endpoint throttles 60 responses per minute per form and IP.

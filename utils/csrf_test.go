@@ -1,46 +1,45 @@
 package utils
 
 import (
+	"net/http"
 	"net/http/httptest"
 	"testing"
-
-	"github.com/gofiber/fiber/v2"
 )
 
-func TestCheckCSRFForCookieAuth(t *testing.T) {
+func TestCSRFMiddleware(t *testing.T) {
 	Env.FrontendOrigin = "https://app.example.com"
 
-	app := fiber.New()
-	app.Use(CheckCSRFForCookieAuth)
-	app.Post("/", func(ctx *fiber.Ctx) error { return ctx.SendStatus(fiber.StatusNoContent) })
+	next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	})
+	middleware := CSRF(Env.FrontendOrigin)(next)
 
 	tests := []struct {
 		name       string
+		method     string
 		cookie     string
 		origin     string
 		wantStatus int
 	}{
-		{"cookie from configured origin", "token=jwt", Env.FrontendOrigin, fiber.StatusNoContent},
-		{"cookie from foreign origin", "token=jwt", "https://evil.example", fiber.StatusForbidden},
-		{"cookie without origin", "token=jwt", "", fiber.StatusForbidden},
-		{"bearer client without cookie", "", "", fiber.StatusNoContent},
+		{"cookie from configured origin", http.MethodPost, "token=jwt", Env.FrontendOrigin, http.StatusNoContent},
+		{"cookie from foreign origin", http.MethodPost, "token=jwt", "https://evil.example", http.StatusForbidden},
+		{"cookie without origin", http.MethodPost, "token=jwt", "", http.StatusForbidden},
+		{"bearer client without cookie", http.MethodPost, "", "", http.StatusNoContent},
+		{"safe method is never blocked", http.MethodGet, "token=jwt", "", http.StatusNoContent},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			request := httptest.NewRequest(fiber.MethodPost, "/", nil)
+			request := httptest.NewRequest(test.method, "/", nil)
 			if test.cookie != "" {
 				request.Header.Set("Cookie", test.cookie)
 			}
 			if test.origin != "" {
 				request.Header.Set("Origin", test.origin)
 			}
-			response, err := app.Test(request)
-			if err != nil {
-				t.Fatal(err)
-			}
-			defer response.Body.Close()
-			if response.StatusCode != test.wantStatus {
-				t.Fatalf("got status %d, want %d", response.StatusCode, test.wantStatus)
+			response := httptest.NewRecorder()
+			middleware.ServeHTTP(response, request)
+			if response.Code != test.wantStatus {
+				t.Fatalf("status = %d, want %d", response.Code, test.wantStatus)
 			}
 		})
 	}

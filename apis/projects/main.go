@@ -1,46 +1,51 @@
 package projects
 
 import (
+	"net/http"
+
 	"bizMate/apis/permissions"
 	"bizMate/repository"
 	"bizMate/utils"
-
-	"github.com/gofiber/fiber/v2"
 )
 
-func Setup(initialRoute string, app *fiber.App) {
-	app.Get(
-		initialRoute+"/all",
-		utils.CheckAuthMiddlewareWithWorkspace,
-		permissions.CheckPermissionMiddleware(repository.ProjectObjectType, repository.PermissionLevelRead),
-		paginateProjects,
+func SetupHTTP(initialRoute string, mux *http.ServeMux) {
+	utils.Route(
+		mux,
+		"GET "+initialRoute+"/all",
+		utils.Handler(paginateProjects),
+		utils.CheckAuthWithWorkspace,
+		permissions.CheckPermission(repository.ProjectObjectType, repository.PermissionLevelRead),
 	)
 
-	app.Get(
-		initialRoute+"/one/:projectId",
-		utils.CheckAuthMiddlewareWithWorkspace,
-		permissions.CheckPermissionMiddleware(repository.ProjectObjectType, repository.PermissionLevelRead),
-		getProject,
+	utils.Route(
+		mux,
+		"GET "+initialRoute+"/one/{projectId}",
+		utils.Handler(getProject),
+		utils.CheckAuthWithWorkspace,
+		permissions.CheckPermission(repository.ProjectObjectType, repository.PermissionLevelRead),
 	)
 
-	app.Post(
-		initialRoute+"/create",
-		utils.CheckAuthMiddlewareWithWorkspace,
-		permissions.CheckPermissionMiddleware(repository.ProjectObjectType, repository.PermissionLevelCreate),
-		createProject,
+	utils.Route(
+		mux,
+		"POST "+initialRoute+"/create",
+		utils.Handler(createProject),
+		utils.CheckAuthWithWorkspace,
+		permissions.CheckPermission(repository.ProjectObjectType, repository.PermissionLevelCreate),
 	)
 
-	app.Post(
-		initialRoute+"/update",
-		utils.CheckAuthMiddlewareWithWorkspace,
-		permissions.CheckPermissionMiddleware(repository.ProjectObjectType, repository.PermissionLevelUpdate),
-		updateProject,
+	utils.Route(
+		mux,
+		"POST "+initialRoute+"/update",
+		utils.Handler(updateProject),
+		utils.CheckAuthWithWorkspace,
+		permissions.CheckPermission(repository.ProjectObjectType, repository.PermissionLevelUpdate),
 	)
 
-	app.Post(
-		initialRoute+"/delete/:projectId",
-		utils.CheckAuthMiddlewareWithWorkspace,
-		permissions.CheckPermissionMiddleware(repository.ProjectObjectType, repository.PermissionLevelDelete),
-		deleteProject,
+	utils.Route(
+		mux,
+		"POST "+initialRoute+"/delete/{projectId}",
+		utils.Handler(deleteProject),
+		utils.CheckAuthWithWorkspace,
+		permissions.CheckPermission(repository.ProjectObjectType, repository.PermissionLevelDelete),
 	)
 }

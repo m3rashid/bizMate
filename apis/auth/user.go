@@ -2,6 +2,7 @@ package auth
 
 import (
 	"errors"
+	"net/http"
 	"strings"
 
 	"bizMate/contracts"
@@ -9,13 +10,12 @@ import (
 	"bizMate/repository"
 	"bizMate/utils"
 
-	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
 
-func checkAuth(ctx *fiber.Ctx) error {
-	userId, _ := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+func checkAuth(w http.ResponseWriter, r *http.Request) error {
+	userId, _ := utils.UserAndWorkspaceIDsFromContext(r.Context())
 
 	var user repository.User
 	var queries *repository.Queries
@@ -23,79 +23,76 @@ func checkAuth(ctx *fiber.Ctx) error {
 	if !ok {
 		pgConn, err := utils.GetPostgresDB()
 		if err != nil {
-			return fiber.NewError(fiber.StatusInternalServerError)
+			return utils.NewError(http.StatusInternalServerError)
 		}
 
 		queries = repository.New(pgConn)
-		user, err = queries.GetUserById(ctx.Context(), userId)
+		user, err = queries.GetUserById(r.Context(), userId)
 		if err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
-				utils.ExpireTokenCookie(ctx)
-				return fiber.NewError(fiber.StatusUnauthorized)
+				utils.ExpireTokenCookieHTTP(w)
+				return utils.NewError(http.StatusUnauthorized)
 			}
 
-			return fiber.NewError(fiber.StatusInternalServerError)
+			return utils.NewError(http.StatusInternalServerError)
 		}
 		go addUserToCache(user)
 	}
 
-	if user.Locale != i18n.LangFromCtx(ctx) {
+	if user.Locale != i18n.LangFromContext(r.Context()) {
 		if queries == nil {
 			if pgConn, err := utils.GetPostgresDB(); err == nil {
 				queries = repository.New(pgConn)
 			}
 		}
 		if queries != nil {
-			updateUserLocale(ctx, queries, &user)
+			updateUserLocale(r, queries, &user)
 		}
 	}
 
-	sessionId := utils.GetSessionIdFromCtx(ctx)
-	token, err := utils.GenerateJWT(user.ID, user.Email, user.Avatar, utils.GetUserTokenVersionFromCtx(ctx), sessionId)
+	sessionId := utils.SessionIDFromContext(r.Context())
+	token, err := utils.GenerateJWT(user.ID, user.Email, user.Avatar, utils.TokenVersionFromContext(r.Context()), sessionId)
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
-	setTokenCookie(ctx, token)
-	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(contracts.AuthSession{
-			User:  toPartialUser(user),
-			Token: "Bearer " + token,
-		}, i18n.ToLocalString(ctx, "User authenticated successfully")),
-	)
+	setTokenCookie(w, token)
+	utils.SendJSON(w, http.StatusOK, utils.SendResponse(contracts.AuthSession{
+		User:  toPartialUser(user),
+		Token: "Bearer " + token,
+	}, i18n.ToLocalStringCtx(r.Context(), "User authenticated successfully")))
+	return nil
 }
 
-func getUser(ctx *fiber.Ctx) error {
-	userId, _ := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+func getUser(w http.ResponseWriter, r *http.Request) error {
+	userId, _ := utils.UserAndWorkspaceIDsFromContext(r.Context())
 	var user repository.User
 
 	user, ok := getUserFromCache(userId)
 	if ok {
-		return ctx.Status(fiber.StatusOK).JSON(
-			utils.SendResponse(toPartialUser(user), i18n.ToLocalString(ctx, "User found successfully")),
-		)
+		utils.SendJSON(w, http.StatusOK, utils.SendResponse(toPartialUser(user), i18n.ToLocalStringCtx(r.Context(), "User found successfully")))
+		return nil
 	}
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	queries := repository.New(pgConn)
-	user, err = queries.GetUserById(ctx.Context(), userId)
+	user, err = queries.GetUserById(r.Context(), userId)
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	go addUserToCache(user)
-	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(toPartialUser(user), i18n.ToLocalString(ctx, "User found successfully")),
-	)
+	utils.SendJSON(w, http.StatusOK, utils.SendResponse(toPartialUser(user), i18n.ToLocalStringCtx(r.Context(), "User found successfully")))
+	return nil
 }
 
-func credentialsLogin(ctx *fiber.Ctx) error {
+func credentialsLogin(w http.ResponseWriter, r *http.Request) error {
 	reqBody := contracts.LoginBodyReq{}
-	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
+	if err := utils.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
 		go utils.LogError(
 			user_login,
 			"",
@@ -103,22 +100,22 @@ func credentialsLogin(ctx *fiber.Ctx) error {
 			repository.UserObjectType,
 			repository.LogData{"error": err.Error()},
 		)
-		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+		return utils.NewError(http.StatusBadRequest, err.Error())
 	}
 
 	// throttles all emails equally so lockouts cannot be used to enumerate accounts
 	reqBody.Email = normalizeEmail(reqBody.Email)
 	if utils.IsLoginLocked(reqBody.Email) {
-		return fiber.NewError(fiber.StatusTooManyRequests, i18n.ToLocalString(ctx, "Too many attempts, try again in some time"))
+		return utils.NewError(http.StatusTooManyRequests, i18n.ToLocalStringCtx(r.Context(), "Too many attempts, try again in some time"))
 	}
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	queries := repository.New(pgConn)
-	user, err := queries.GetUserByEmail(ctx.Context(), reqBody.Email)
+	user, err := queries.GetUserByEmail(r.Context(), reqBody.Email)
 	if err != nil {
 		go utils.LogError(
 			user_login,
@@ -129,7 +126,7 @@ func credentialsLogin(ctx *fiber.Ctx) error {
 		)
 		// same response as a wrong password: no account enumeration
 		utils.RecordLoginFailure(reqBody.Email)
-		return fiber.NewError(fiber.StatusUnauthorized, i18n.ToLocalString(ctx, "Invalid credentials"))
+		return utils.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Invalid credentials"))
 	}
 
 	go addUserToCache(user)
@@ -137,13 +134,13 @@ func credentialsLogin(ctx *fiber.Ctx) error {
 	if user.Provider != repository.PROVIDER_CREDENTIALS {
 		go utils.LogError(user_login, user.Email, uuid.Nil, repository.UserObjectType)
 		utils.RecordLoginFailure(reqBody.Email)
-		return fiber.NewError(fiber.StatusUnauthorized, i18n.ToLocalString(ctx, "Invalid credentials"))
+		return utils.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Invalid credentials"))
 	}
 
 	if !comparePasswords(user.Password, reqBody.Password) {
 		go utils.LogError(user_login, user.Email, uuid.Nil, repository.UserObjectType)
 		utils.RecordLoginFailure(reqBody.Email)
-		return fiber.NewError(fiber.StatusUnauthorized, i18n.ToLocalString(ctx, "Invalid credentials"))
+		return utils.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Invalid credentials"))
 	}
 
 	// only revealed after a correct password, so it cannot be used to enumerate
@@ -155,26 +152,25 @@ func credentialsLogin(ctx *fiber.Ctx) error {
 			repository.UserObjectType,
 			repository.LogData{"error": "unverified email"},
 		)
-		return fiber.NewError(
-			fiber.StatusForbidden,
-			i18n.ToLocalString(ctx, "Please verify your email address before logging in. Check your inbox for the verification link."),
+		return utils.NewError(
+			http.StatusForbidden,
+			i18n.ToLocalStringCtx(r.Context(), "Please verify your email address before logging in. Check your inbox for the verification link."),
 		)
 	}
 
-	if user.TwoFactorEnabled && !isTrustedDevice(ctx, user) {
+	if user.TwoFactorEnabled && !isTrustedDevice(r, user) {
 		challenge, err := generateTwoFactorChallenge(user)
 		if err != nil {
-			return fiber.NewError(fiber.StatusInternalServerError)
+			return utils.NewError(http.StatusInternalServerError)
 		}
-		return ctx.Status(fiber.StatusOK).JSON(
-			utils.SendResponse(
-				contracts.TwoFactorChallenge{TwoFactorRequired: true, Challenge: challenge},
-				i18n.ToLocalString(ctx, "Two-factor authentication required"),
-			),
-		)
+		utils.SendJSON(w, http.StatusOK, utils.SendResponse(
+			contracts.TwoFactorChallenge{TwoFactorRequired: true, Challenge: challenge},
+			i18n.ToLocalStringCtx(r.Context(), "Two-factor authentication required"),
+		))
+		return nil
 	}
 
-	if err := startSession(ctx, queries, user); err != nil {
+	if err := startSession(w, r, queries, user); err != nil {
 		utils.LogError(
 			user_login,
 			user.Email,
@@ -182,19 +178,18 @@ func credentialsLogin(ctx *fiber.Ctx) error {
 			repository.UserObjectType,
 			repository.LogData{"error": err.Error()},
 		)
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 	utils.RecordLoginSuccess(reqBody.Email)
-	updateUserLocale(ctx, queries, &user)
+	updateUserLocale(r, queries, &user)
 	go utils.LogInfo(user_login, user.Email, uuid.Nil, repository.UserObjectType)
-	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(toPartialUser(user), i18n.ToLocalString(ctx, "User logged in successfully")),
-	)
+	utils.SendJSON(w, http.StatusOK, utils.SendResponse(toPartialUser(user), i18n.ToLocalStringCtx(r.Context(), "User logged in successfully")))
+	return nil
 }
 
-func credentialsRegister(ctx *fiber.Ctx) error {
+func credentialsRegister(w http.ResponseWriter, r *http.Request) error {
 	reqBody := contracts.RegisterBodyReq{}
-	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
+	if err := utils.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
 		go utils.LogError(
 			user_register,
 			"",
@@ -202,15 +197,15 @@ func credentialsRegister(ctx *fiber.Ctx) error {
 			repository.UserObjectType,
 			repository.LogData{"error": err.Error()},
 		)
-		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+		return utils.NewError(http.StatusBadRequest, err.Error())
 	}
 
 	reqBody.Email = normalizeEmail(reqBody.Email)
 
 	if passwordExceedsBcryptLimit(reqBody.Password) {
-		return fiber.NewError(
-			fiber.StatusBadRequest,
-			i18n.ToLocalString(ctx, "Password must be at most 72 characters"),
+		return utils.NewError(
+			http.StatusBadRequest,
+			i18n.ToLocalStringCtx(r.Context(), "Password must be at most 72 characters"),
 		)
 	}
 
@@ -224,9 +219,9 @@ func credentialsRegister(ctx *fiber.Ctx) error {
 			repository.UserObjectType,
 			repository.LogData{"error": "MAILER_EMAIL is not configured"},
 		)
-		return fiber.NewError(
-			fiber.StatusServiceUnavailable,
-			i18n.ToLocalString(ctx, "Registration is unavailable because email is not configured on this server"),
+		return utils.NewError(
+			http.StatusServiceUnavailable,
+			i18n.ToLocalStringCtx(r.Context(), "Registration is unavailable because email is not configured on this server"),
 		)
 	}
 
@@ -239,12 +234,12 @@ func credentialsRegister(ctx *fiber.Ctx) error {
 			repository.UserObjectType,
 			repository.LogData{"error": err.Error()},
 		)
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	id, err := utils.GenerateUuidV7()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	newUser := repository.CreateUserParams{
@@ -256,18 +251,18 @@ func credentialsRegister(ctx *fiber.Ctx) error {
 		ID:           id,
 		Avatar:       "",
 		RefreshToken: "",
-		Locale:       i18n.LangFromCtx(ctx),
+		Locale:       i18n.LangFromContext(r.Context()),
 		// the address is not proven yet: no session until it is verified
 		EmailVerified: false,
 	}
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	queries := repository.New(pgConn)
-	user, err := queries.CreateUser(ctx.Context(), newUser)
+	user, err := queries.CreateUser(r.Context(), newUser)
 	if err != nil {
 		go utils.LogError(
 			user_register,
@@ -277,11 +272,11 @@ func credentialsRegister(ctx *fiber.Ctx) error {
 			repository.LogData{"error": err.Error()},
 		)
 		if isUniqueViolation(err) {
-			return sendRegistrationEmailTaken(ctx)
+			return sendRegistrationEmailTaken(w, r)
 		}
-		return fiber.NewError(
-			fiber.StatusInternalServerError,
-			i18n.ToLocalString(ctx, "User account creation failed"),
+		return utils.NewError(
+			http.StatusInternalServerError,
+			i18n.ToLocalStringCtx(r.Context(), "User account creation failed"),
 		)
 	}
 
@@ -303,92 +298,86 @@ func credentialsRegister(ctx *fiber.Ctx) error {
 	}
 
 	go utils.LogInfo(user_register, user.Email, uuid.Nil, repository.UserObjectType)
-	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse[any](
-			nil,
-			i18n.ToLocalString(ctx, "Account created. Check your email to verify your address before logging in"),
-		),
-	)
+	utils.SendJSON(w, http.StatusOK, utils.SendResponse[any](
+		nil,
+		i18n.ToLocalStringCtx(r.Context(), "Account created. Check your email to verify your address before logging in"),
+	))
+	return nil
 }
 
 // sendRegistrationEmailTaken answers a duplicate signup without confirming that
 // the email already has an account: a distinct 409 lets anyone enumerate users
 // for phishing. The absent session cookie still gives it away; fully closing
 // that needs email verification.
-func sendRegistrationEmailTaken(ctx *fiber.Ctx) error {
-	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse[any](
-			nil,
-			i18n.ToLocalString(ctx, "If an account with that email exists, log in or reset your password"),
-		),
-	)
+func sendRegistrationEmailTaken(w http.ResponseWriter, r *http.Request) error {
+	utils.SendJSON(w, http.StatusOK, utils.SendResponse[any](
+		nil,
+		i18n.ToLocalStringCtx(r.Context(), "If an account with that email exists, log in or reset your password"),
+	))
+	return nil
 }
 
-func paginateWorkspaceUsers(ctx *fiber.Ctx) error {
-	_, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+func paginateWorkspaceUsers(w http.ResponseWriter, r *http.Request) error {
+	_, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
 
 	paginationRes := utils.PaginationResponse[contracts.WorkspaceUser]{}
-	if err := paginationRes.ParseQuery(ctx, 50); err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Incorrect Parameters"))
-	}
+	paginationRes.ParseQueryHTTP(r, 50)
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	var search *string
-	if value := strings.TrimSpace(ctx.Query("search")); value != "" {
+	if value := strings.TrimSpace(r.URL.Query().Get("search")); value != "" {
 		search = &value
 	}
 
 	queries := repository.New(pgConn)
-	users, err := queries.PaginateUsersInWorkspace(ctx.Context(), repository.PaginateUsersInWorkspaceParams{
+	users, err := queries.PaginateUsersInWorkspace(r.Context(), repository.PaginateUsersInWorkspaceParams{
 		WorkspaceID: workspaceId,
 		Limit:       paginationRes.Limit,
 		Offset:      (paginationRes.Page - 1) * paginationRes.Limit,
 		Search:      search,
 	})
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	paginationRes.Docs = contracts.WorkspaceUsersFromRows(users)
-	usersCount, err := queries.GetAllUsersInWorkspaceCount(ctx.Context(), repository.GetAllUsersInWorkspaceCountParams{
+	usersCount, err := queries.GetAllUsersInWorkspaceCount(r.Context(), repository.GetAllUsersInWorkspaceCountParams{
 		WorkspaceID: workspaceId,
 		Search:      search,
 	})
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	paginationRes.TotalDocs = usersCount
 	paginationRes.BuildPaginationResponse()
 
-	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(
-			paginationRes,
-			i18n.ToLocalString(ctx, "Users workspaces fetched successfully"),
-		),
-	)
+	utils.SendJSON(w, http.StatusOK, utils.SendResponse(
+		paginationRes,
+		i18n.ToLocalStringCtx(r.Context(), "Users workspaces fetched successfully"),
+	))
+	return nil
 }
 
 // listWorkspaceMembers returns the distinct members of the workspace for
 // pickers. It needs only membership (the middleware), not user read access.
-func listWorkspaceMembers(ctx *fiber.Ctx) error {
-	_, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
+func listWorkspaceMembers(w http.ResponseWriter, r *http.Request) error {
+	_, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
-	members, err := repository.New(pgConn).ListWorkspaceMembers(ctx.Context(), workspaceId)
+	members, err := repository.New(pgConn).ListWorkspaceMembers(r.Context(), workspaceId)
 	if err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError)
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
-	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(contracts.WorkspaceMembersFromRows(members), i18n.ToLocalString(ctx, "Workspace members fetched successfully")),
-	)
+	utils.SendJSON(w, http.StatusOK, utils.SendResponse(contracts.WorkspaceMembersFromRows(members), i18n.ToLocalStringCtx(r.Context(), "Workspace members fetched successfully")))
+	return nil
 }
