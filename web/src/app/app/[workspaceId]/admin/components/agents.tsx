@@ -37,9 +37,7 @@ function ClientPolicyFields(props: {
 					<input
 						type='checkbox'
 						checked={props.scopes.includes(scope)}
-						onChange={(event) =>
-							props.onScopes(event.target.checked ? [...props.scopes, scope] : props.scopes.filter((item) => item !== scope))
-						}
+						onChange={(event) => props.onScopes(event.target.checked ? [...props.scopes, scope] : props.scopes.filter((item) => item !== scope))}
 					/>
 					{scope}
 				</label>
@@ -52,7 +50,10 @@ function ClientPolicyFields(props: {
 	);
 }
 
-function AllowedClientRow(props: { workspaceId: string; client: { client_id: string; client_name: string; max_scopes: string[]; require_approval: boolean } }) {
+function AllowedClientRow(props: {
+	workspaceId: string;
+	client: { client_id: string; client_name: string; max_scopes: string[]; require_approval: boolean };
+}) {
 	const { t } = useTranslation();
 	const [scopes, setScopes] = useState(props.client.max_scopes);
 	const [requireApproval, setRequireApproval] = useState(props.client.require_approval);
@@ -69,18 +70,20 @@ function AllowedClientRow(props: { workspaceId: string; client: { client_id: str
 					onClick={() =>
 						allowClient.mutate(
 							{ client_id: props.client.client_id, max_scopes: scopes, require_approval: requireApproval },
-							{ onSuccess: () => toast.success(t('External client updated')) },
+							{ onSuccess: () => toast.success(t('External client updated')) }
 						)
 					}
 					disabled={allowClient.isPending || scopes.length === 0}
-					className={primaryButtonClass}>
+					className={primaryButtonClass}
+				>
 					{t('Save')}
 				</button>
 				<button
 					type='button'
 					onClick={() => removeClient.mutate(props.client.client_id, { onSuccess: () => toast.success(t('External client removed')) })}
 					disabled={removeClient.isPending}
-					className={buttonClass}>
+					className={buttonClass}
+				>
 					{t('Remove')}
 				</button>
 			</div>
@@ -106,18 +109,20 @@ function PendingClientRow(props: { workspaceId: string; client: { id: string; na
 					onClick={() =>
 						approveClient.mutate(
 							{ clientId: props.client.id, max_scopes: scopes, require_approval: requireApproval },
-							{ onSuccess: () => toast.success(t('External client approved')) },
+							{ onSuccess: () => toast.success(t('External client approved')) }
 						)
 					}
 					disabled={approveClient.isPending || scopes.length === 0}
-					className={primaryButtonClass}>
+					className={primaryButtonClass}
+				>
 					{t('Approve')}
 				</button>
 				<button
 					type='button'
 					onClick={() => rejectClient.mutate(props.client.id, { onSuccess: () => toast.success(t('External client rejected')) })}
 					disabled={rejectClient.isPending}
-					className={buttonClass}>
+					className={buttonClass}
+				>
 					{t('Reject')}
 				</button>
 			</div>

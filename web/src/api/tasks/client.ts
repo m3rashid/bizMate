@@ -221,10 +221,10 @@ export function useDeleteChecklistItemMutation(workspaceId: string, taskId: stri
 
 export async function uploadTaskAttachment(workspaceId: string, taskId: string, file: File) {
 	const contentType = file.type || 'application/octet-stream';
-	const presign = await apiClient<ApiResponse<AssetUpload>>(
-		`/${workspaceId}/tasks/${taskId}/attachments/upload-url`,
-		{ method: 'POST', data: { name: file.name, content_type: contentType, size: file.size } }
-	);
+	const presign = await apiClient<ApiResponse<AssetUpload>>(`/${workspaceId}/tasks/${taskId}/attachments/upload-url`, {
+		method: 'POST',
+		data: { name: file.name, content_type: contentType, size: file.size },
+	});
 	if (!presign?.success || !presign.data?.upload_url) throw new Error(presign?.message || 'File upload failed');
 
 	const upload = await fetch(presign.data.upload_url, {

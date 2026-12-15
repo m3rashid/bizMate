@@ -43,8 +43,7 @@ export function useGetAllRolesQuery(workspaceId: string) {
 export function useGetUserBarePermissions(workspaceId: string, userId: string) {
 	return useQuery({
 		queryKey: [queryKeys.barePermissions, workspaceId, userId],
-		queryFn: () =>
-			apiClient<ApiResponse<BarePermission[]>>(`/${workspaceId}/permissions/user-bare-permissions/${userId}/all`),
+		queryFn: () => apiClient<ApiResponse<BarePermission[]>>(`/${workspaceId}/permissions/user-bare-permissions/${userId}/all`),
 		staleTime: 0,
 		refetchOnMount: 'always',
 		refetchOnWindowFocus: true,

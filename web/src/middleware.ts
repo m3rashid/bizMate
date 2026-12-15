@@ -109,8 +109,7 @@ export async function middleware(request: NextRequest) {
 
 		if (loggedOutPaths.includes(path)) {
 			// recovery links must open with or without a session; only entry pages bounce to the app
-			if (!recoveryPaths.includes(path) && staleCookie === null)
-				return NextResponse.redirect(new URL(nextAppPath(request) ?? '/app', request.url));
+			if (!recoveryPaths.includes(path) && staleCookie === null) return NextResponse.redirect(new URL(nextAppPath(request) ?? '/app', request.url));
 			const res = NextResponse.next();
 			if (staleCookie) res.headers.set('set-cookie', staleCookie);
 			return res;

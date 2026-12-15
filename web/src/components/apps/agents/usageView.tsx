@@ -1,10 +1,6 @@
 'use client';
 
-import {
-	useGetAgentUsageQuery,
-	useRequestAgentBudgetMutation,
-	useUpdateAgentAllowanceMutation,
-} from '@/api/agents/client';
+import { useGetAgentUsageQuery, useRequestAgentBudgetMutation, useUpdateAgentAllowanceMutation } from '@/api/agents/client';
 import { baseUrl } from '@/api/config';
 import { AgentAccountUsage, AgentUsageUser } from '@/utils/types';
 import { cn } from '@/utils/helpers';
@@ -73,9 +69,10 @@ function AllowanceEditor(props: { workspaceId: string; user: AgentUsageUser }) {
 						{
 							onSuccess: () => toast.success(t('Allowance updated')),
 							onError: () => toast.error(t('Could not update the allowance')),
-						},
+						}
 					)
-				}>
+				}
+			>
 				{t('Save')}
 			</button>
 		</div>
@@ -125,7 +122,8 @@ export function UsageView(props: { workspaceId: string }) {
 								onSuccess: () => toast.success(t('Request sent to your workspace admin')),
 								onError: () => toast.error(t('Could not send the request')),
 							})
-						}>
+						}
+					>
 						{t('Request more')}
 					</button>
 				</div>
@@ -165,21 +163,23 @@ export function UsageView(props: { workspaceId: string }) {
 							</tr>
 						</thead>
 						<tbody>
-							{[...usage.users].sort((a, b) => b.used - a.used).map((user) => (
-								<tr key={user.id} className='border-t border-gray-100'>
-									<td className='p-2'>
-										{user.user_name}
-										<span className='block text-xs text-gray-400'>{user.user_email}</span>
-									</td>
-									<td className='p-2'>{Math.round(user.limit)}</td>
-									<td className='p-2'>{Math.round(user.reserved)}</td>
-									<td className='p-2'>{Math.round(user.used)}</td>
-									<td className='p-2'>{Math.round(user.limit - user.reserved - user.used)}</td>
-									<td className='p-2'>
-										<AllowanceEditor workspaceId={props.workspaceId} user={user} />
-									</td>
-								</tr>
-							))}
+							{[...usage.users]
+								.sort((a, b) => b.used - a.used)
+								.map((user) => (
+									<tr key={user.id} className='border-t border-gray-100'>
+										<td className='p-2'>
+											{user.user_name}
+											<span className='block text-xs text-gray-400'>{user.user_email}</span>
+										</td>
+										<td className='p-2'>{Math.round(user.limit)}</td>
+										<td className='p-2'>{Math.round(user.reserved)}</td>
+										<td className='p-2'>{Math.round(user.used)}</td>
+										<td className='p-2'>{Math.round(user.limit - user.reserved - user.used)}</td>
+										<td className='p-2'>
+											<AllowanceEditor workspaceId={props.workspaceId} user={user} />
+										</td>
+									</tr>
+								))}
 						</tbody>
 					</table>
 				</div>

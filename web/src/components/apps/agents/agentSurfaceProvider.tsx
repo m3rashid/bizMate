@@ -120,7 +120,13 @@ export function AgentSurfaceProvider(props: PropsWithChildren<{ workspaceId: str
 					case 'approval.required': {
 						setMessages((prev) => [
 							...prev,
-							{ id: newId(), role: 'tool', toolName: String(payload.tool ?? ''), text: 'Approval required', approvalId: String(payload.approvalId ?? '') },
+							{
+								id: newId(),
+								role: 'tool',
+								toolName: String(payload.tool ?? ''),
+								text: 'Approval required',
+								approvalId: String(payload.approvalId ?? ''),
+							},
 						]);
 						break;
 					}

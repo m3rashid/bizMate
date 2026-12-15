@@ -193,7 +193,10 @@ describe('workspace access', () => {
 	});
 
 	it('rewrites a workspace the user does not belong to', async () => {
-		vi.stubGlobal('fetch', vi.fn(async () => workspacesOk([mine])));
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async () => workspacesOk([mine]))
+		);
 
 		const res = await middleware(requestTo(`/app/${other}/tasks`));
 		expect(res.headers.get('x-middleware-rewrite')).toContain('/app/not-found');

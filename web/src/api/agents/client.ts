@@ -66,7 +66,8 @@ export function useDecideApprovalMutation(workspaceId: string) {
 	});
 }
 
-export function useUndoActionMutation(workspaceId: string) {	const queryClient = useQueryClient();
+export function useUndoActionMutation(workspaceId: string) {
+	const queryClient = useQueryClient();
 	return useMutation({
 		mutationFn: (actionId: string) => apiClient<ApiResponse<unknown>>(`/${workspaceId}/agents/actions/one/${actionId}/undo`, { method: 'POST' }),
 		onSuccess: () => {
@@ -87,8 +88,7 @@ export function useGetAgentRunsQuery(workspaceId: string, agentId?: string) {
 export function useUndoRunMutation(workspaceId: string) {
 	const queryClient = useQueryClient();
 	return useMutation({
-		mutationFn: (runId: string) =>
-			apiClient<ApiResponse<AgentUndoRequested>>(`/${workspaceId}/agents/runs/${runId}/undo`, { method: 'POST' }),
+		mutationFn: (runId: string) => apiClient<ApiResponse<AgentUndoRequested>>(`/${workspaceId}/agents/runs/${runId}/undo`, { method: 'POST' }),
 		onSuccess: () => {
 			queryClient.invalidateQueries({ queryKey: [queryKeys.agentRuns, workspaceId] });
 			queryClient.invalidateQueries({ queryKey: [queryKeys.agentApprovals, workspaceId] });

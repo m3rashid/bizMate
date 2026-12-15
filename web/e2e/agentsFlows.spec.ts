@@ -43,7 +43,15 @@ test.describe('agent surfaces', () => {
 		const workspaceId = fixtures.workspace.id;
 		const name = `E2E agent ${Date.now()}`;
 		const policy = await api.post(`/api/${workspaceId}/agents/settings/policy`, {
-			data: { enabled: true, external_policy: 'allowlist', pool_limit: 100, background_enabled: false, background_limit: 0, forbidden_object_types: [], approval_floor: [] },
+			data: {
+				enabled: true,
+				external_policy: 'allowlist',
+				pool_limit: 100,
+				background_enabled: false,
+				background_limit: 0,
+				forbidden_object_types: [],
+				approval_floor: [],
+			},
 		});
 		expect(policy.ok()).toBeTruthy();
 		const created = await api.post(`/api/${workspaceId}/agents/create`, {
@@ -113,7 +121,14 @@ test.describe('agent surfaces', () => {
 
 		// the code is a real grant: exchanging it yields a hashed-server token
 		const exchange = await api.post('/api/oauth/token', {
-			form: { grant_type: 'authorization_code', code: code!, redirect_uri: redirectUri, client_id: client.client_id, code_verifier: verifier, resource },
+			form: {
+				grant_type: 'authorization_code',
+				code: code!,
+				redirect_uri: redirectUri,
+				client_id: client.client_id,
+				code_verifier: verifier,
+				resource,
+			},
 		});
 		expect(exchange.ok()).toBeTruthy();
 		const tokens = await exchange.json();
