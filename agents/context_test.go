@@ -44,3 +44,16 @@ func TestTrimHistoryKeepsPromptAndToolPairs(t *testing.T) {
 		}
 	}
 }
+
+func TestClampHistoryEnforcesHardCap(t *testing.T) {
+	history := []agentruntime.Message{
+		{Role: agentruntime.RoleUser, Content: strings.Repeat("p", 4000)},
+		{Role: agentruntime.RoleAssistant, Content: "calling", ToolCalls: []agentruntime.ToolCall{{ID: "1", Name: "tasks.list"}}},
+		{Role: agentruntime.RoleTool, Content: strings.Repeat("x", 40000), ToolCallID: "1", ToolName: "tasks.list"},
+	}
+
+	clamped := clampHistory("system", history, 1000, 100)
+	if got := estimateTokens("system", clamped, 100); got > 1000 {
+		t.Fatalf("estimate %d still over the cap: %+v", got, clamped)
+	}
+}

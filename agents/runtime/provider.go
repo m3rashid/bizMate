@@ -65,10 +65,13 @@ const (
 	EventToolCall  EventKind = "tool_call"
 	EventUsage     EventKind = "usage"
 	EventDone      EventKind = "done"
+	// EventError reports a failed stream; Text holds the message. Consumers
+	// must treat the turn as failed, not as a complete answer.
+	EventError EventKind = "error"
 )
 
-// Event is one normalized stream item. Errors are returned by Stream itself or
-// surfaced by closing the channel; a partial stream keeps what it emitted.
+// Event is one normalized stream item. Errors before the stream starts are
+// returned by Stream; errors mid-stream arrive as EventError.
 type Event struct {
 	Kind     EventKind
 	Text     string

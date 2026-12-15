@@ -248,7 +248,11 @@ func ExecuteRun(ctx context.Context, queries *repository.Queries, runID uuid.UUI
 		"agent_id": run.AgentID.String(), "owner_id": run.OwnerID.String(), "run_id": runID.String(),
 	})
 
-	runCtx, cancel := context.WithTimeout(ctx, runTimeout)
+	timeout := utils.Env.AgentRunTimeout
+	if timeout <= 0 {
+		timeout = runTimeout
+	}
+	runCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
 	result, err := loop.Run(

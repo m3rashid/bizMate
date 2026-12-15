@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 
 	agentruntime "bizMate/agents/runtime"
 )
@@ -134,6 +135,34 @@ func trimHistory(system string, history []agentruntime.Message, maxTokens, maxOu
 	return history
 }
 
+// clampHistory enforces the context cap even when the prompt plus the last
+// exchange alone is too large: after dropping old turns it truncates the
+// largest remaining content until the estimate fits.
+func clampHistory(system string, history []agentruntime.Message, maxTokens, maxOutput int) []agentruntime.Message {
+	history = trimHistory(system, history, maxTokens, maxOutput)
+	if maxTokens <= 0 {
+		return history
+	}
+	for estimateTokens(system, history, maxOutput) > maxTokens {
+		largest := -1
+		for index := range history {
+			if largest == -1 || len(history[index].Content) > len(history[largest].Content) {
+				largest = index
+			}
+		}
+		if largest == -1 || len(history[largest].Content) == 0 {
+			return history
+		}
+		excess := (estimateTokens(system, history, maxOutput) - maxTokens) * 4
+		content := history[largest].Content
+		if excess > len(content) {
+			excess = len(content)
+		}
+		history[largest].Content = content[:len(content)-excess]
+	}
+	return history
+}
+
 func (l *Loop) Run(
 	ctx context.Context,
 	env ToolEnv,
@@ -178,7 +207,7 @@ func (l *Loop) Run(
 			reservation = reserved
 		}
 
-		history = trimHistory(system, history, l.Config.MaxContextTokens, l.Config.MaxTokens)
+		history = clampHistory(system, history, l.Config.MaxContextTokens, l.Config.MaxTokens)
 
 		stream, err := l.Provider.Stream(ctx, agentruntime.Request{
 			Model:     l.Config.Model,
@@ -197,9 +226,12 @@ func (l *Loop) Run(
 		assistant := agentruntime.Message{Role: agentruntime.RoleAssistant}
 		toolCalls := []agentruntime.ToolCall{}
 		stepUsage := agentruntime.Usage{}
+		streamError := ""
 
 		for event := range stream {
 			switch event.Kind {
+			case agentruntime.EventError:
+				streamError = event.Text
 			case agentruntime.EventTextDelta:
 				assistant.Content += event.Text
 				emit(LoopEvent{Kind: LoopEventTextDelta, Text: event.Text})
@@ -221,6 +253,12 @@ func (l *Loop) Run(
 			}
 		}
 
+		if streamError != "" {
+			if reservation != nil {
+				_ = reservation.Release()
+			}
+			return result, fmt.Errorf("model stream failed: %s", streamError)
+		}
 		if reservation != nil {
 			_ = reservation.Settle(stepUsage.InputTokens + stepUsage.OutputTokens)
 		}
@@ -262,9 +300,11 @@ func (l *Loop) Run(
 				Result:     &toolResult,
 				Denied:     denied,
 			})
+			// tool output is untrusted workspace content: label it so the
+			// model never mistakes it for instructions (TRD 6.4)
 			history = append(history, agentruntime.Message{
 				Role:       agentruntime.RoleTool,
-				Content:    toolResult.Content,
+				Content:    fmt.Sprintf("<tool_result tool=%q trust=\"untrusted\">\n%s\n</tool_result>", call.Name, toolResult.Content),
 				ToolCallID: call.ID,
 				ToolName:   call.Name,
 			})

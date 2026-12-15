@@ -200,7 +200,8 @@ func (p *Anthropic) consume(body io.Reader, events chan<- Event) {
 
 		var event anthropicStreamEvent
 		if err := json.Unmarshal([]byte(strings.TrimSpace(strings.TrimPrefix(line, "data:"))), &event); err != nil {
-			continue
+			events <- Event{Kind: EventError, Text: "malformed stream chunk: " + err.Error()}
+			return
 		}
 
 		switch event.Type {
@@ -249,5 +250,9 @@ func (p *Anthropic) consume(body io.Reader, events chan<- Event) {
 		}
 	}
 
+	if err := scanner.Err(); err != nil {
+		events <- Event{Kind: EventError, Text: "stream read failed: " + err.Error()}
+		return
+	}
 	events <- Event{Kind: EventDone}
 }

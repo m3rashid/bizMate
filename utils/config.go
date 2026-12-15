@@ -82,6 +82,9 @@ type Environment struct {
 	AgentMaxContextTokens   int
 	AgentRateLimitPerMinute int
 	AgentRateLimitBurst     int
+	// AgentRunTimeout bounds one run; the worker also stops at step
+	// boundaries, so this is the wall clock backstop.
+	AgentRunTimeout time.Duration
 	RetentionEnabled        bool
 	// McpBaseUrl is the public MCP endpoint tokens are bound to; the issuer is
 	// the OAuth authorization server's public URL.
@@ -123,6 +126,14 @@ func getEnv(key string, defaultValue ...string) string {
 func getEnvInt(key string, fallback int) int {
 	value, err := strconv.Atoi(os.Getenv(key))
 	if err != nil || value < 1 {
+		return fallback
+	}
+	return value
+}
+
+func getEnvDuration(key string, fallback time.Duration) time.Duration {
+	value, err := time.ParseDuration(os.Getenv(key))
+	if err != nil || value <= 0 {
 		return fallback
 	}
 	return value
@@ -227,6 +238,7 @@ func SetupEnv(paths ...string) {
 		AgentMaxContextTokens:   getEnvInt("AGENT_MAX_CONTEXT_TOKENS", 120000),
 		AgentRateLimitPerMinute: getEnvInt("AGENT_RATE_LIMIT_PER_MINUTE", 60),
 		AgentRateLimitBurst:     getEnvInt("AGENT_RATE_LIMIT_BURST", 120),
+		AgentRunTimeout:         getEnvDuration("AGENT_RUN_TIMEOUT", 10*time.Minute),
 		RetentionEnabled:        getEnv("RETENTION_ENABLED", "false") == "true",
 		McpBaseUrl:              getEnv("MCP_BASE_URL", "http://localhost:4000/mcp"),
 		OAuthServerIssuerUrl:    getEnv("OAUTH_SERVER_ISSUER_URL", "http://localhost:4000"),

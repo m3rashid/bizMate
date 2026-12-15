@@ -116,8 +116,11 @@ func TestLoopRunsToolThenAnswers(t *testing.T) {
 	if history[1].Role != agentruntime.RoleAssistant || len(history[1].ToolCalls) != 1 {
 		t.Fatalf("assistant tool call missing: %+v", history[1])
 	}
-	if history[2].Role != agentruntime.RoleTool || history[2].ToolCallID != "call_1" || history[2].Content != "Found 2 tasks." {
+	if history[2].Role != agentruntime.RoleTool || history[2].ToolCallID != "call_1" {
 		t.Fatalf("tool result message wrong: %+v", history[2])
+	}
+	if !strings.Contains(history[2].Content, `trust="untrusted"`) || !strings.Contains(history[2].Content, "Found 2 tasks.") {
+		t.Fatalf("tool result is not wrapped as untrusted: %q", history[2].Content)
 	}
 
 	last := events[len(events)-1]
@@ -299,5 +302,38 @@ func TestLoopHonorsCanceledContext(t *testing.T) {
 	}
 	if len(provider.requests) != 0 {
 		t.Fatal("canceled context must not start a model call")
+	}
+}
+
+func TestLoopTrimsHistoryToContextCap(t *testing.T) {
+	provider := &scriptedProvider{turns: [][]agentruntime.Event{{textEvent("done")}}}
+	loop := testLoop(provider, &fakeInvoker{}, LoopConfig{MaxSteps: 2, MaxContextTokens: 200, MaxTokens: 50})
+
+	history := []agentruntime.Message{{Role: agentruntime.RoleUser, Content: strings.Repeat("x", 8000)}}
+	if _, err := loop.Run(context.Background(), ToolEnv{}, "system", history, nil); err != nil {
+		t.Fatalf("Run() error = %v", err)
+	}
+	request := provider.requests[0]
+	if got := estimateTokens(request.System, request.Messages, request.MaxTokens); got > 200 {
+		t.Fatalf("request estimate %d is over the 200 cap", got)
+	}
+}
+
+func TestLoopFailsOnProviderStreamError(t *testing.T) {
+	provider := &scriptedProvider{turns: [][]agentruntime.Event{{{Kind: agentruntime.EventError, Text: "boom"}}}}
+	loop := testLoop(provider, &fakeInvoker{}, LoopConfig{MaxSteps: 2})
+
+	if _, err := loop.Run(context.Background(), ToolEnv{}, "system", nil, nil); err == nil || !strings.Contains(err.Error(), "boom") {
+		t.Fatalf("err = %v, want a stream error mentioning boom", err)
+	}
+}
+
+func TestLoopStopsWhenRunIsCanceled(t *testing.T) {
+	provider := &scriptedProvider{turns: [][]agentruntime.Event{{textEvent("done")}}}
+	loop := testLoop(provider, &fakeInvoker{}, LoopConfig{MaxSteps: 2})
+	loop.Stopped = func(context.Context) bool { return true }
+
+	if _, err := loop.Run(context.Background(), ToolEnv{}, "system", nil, nil); !errors.Is(err, context.Canceled) {
+		t.Fatalf("err = %v, want context.Canceled", err)
 	}
 }
