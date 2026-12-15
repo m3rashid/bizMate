@@ -83,7 +83,7 @@ func updateAllowance(ctx *fiber.Ctx) error {
 	}
 
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(fiber.Map{"user_id": targetUserID, "limit": req.Limit}, i18n.ToLocalString(ctx, "Allowance updated successfully")),
+		utils.SendResponse(contracts.AgentAllowanceUpdate{UserID: targetUserID, Limit: req.Limit}, i18n.ToLocalString(ctx, "Allowance updated successfully")),
 	)
 }
 

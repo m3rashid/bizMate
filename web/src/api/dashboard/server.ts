@@ -1,18 +1,10 @@
 import { serverApiClient } from '../serverConfig';
 import { queryKeys } from '../queryKeys';
+import { DashboardResponse } from '@/api/generated/contracts';
 import { ApiResponse } from '@/utils/types';
 import { QueryClient } from '@tanstack/react-query';
 
-export type GetWorkspaceDashboardDataResponse = ApiResponse<{
-	form: { active: number; inactive: number };
-	users: number;
-	tasks: {
-		open: number;
-		dueThisWeek: number;
-		overdue: number;
-		thisWeek: Array<{ id: string; title: string; status: string; due_date: string | null }>;
-	};
-}>;
+export type GetWorkspaceDashboardDataResponse = ApiResponse<DashboardResponse>;
 
 export function getWorkspaceDashboardData(workspaceId: string, sessionCookie: string) {
 	return () =>

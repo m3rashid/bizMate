@@ -4,6 +4,7 @@ import (
 	"errors"
 	"strings"
 
+	"bizMate/contracts"
 	"bizMate/i18n"
 	"bizMate/repository"
 	"bizMate/utils"
@@ -57,9 +58,9 @@ func checkAuth(ctx *fiber.Ctx) error {
 
 	setTokenCookie(ctx, token)
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(fiber.Map{
-			"user":  toPartialUser(user),
-			"token": "Bearer " + token,
+		utils.SendResponse(contracts.AuthSession{
+			User:  toPartialUser(user),
+			Token: "Bearer " + token,
 		}, i18n.ToLocalString(ctx, "User authenticated successfully")),
 	)
 }
@@ -167,7 +168,7 @@ func credentialsLogin(ctx *fiber.Ctx) error {
 		}
 		return ctx.Status(fiber.StatusOK).JSON(
 			utils.SendResponse(
-				fiber.Map{"twoFactorRequired": true, "challenge": challenge},
+				contracts.TwoFactorChallenge{TwoFactorRequired: true, Challenge: challenge},
 				i18n.ToLocalString(ctx, "Two-factor authentication required"),
 			),
 		)

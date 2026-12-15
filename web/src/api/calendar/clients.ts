@@ -3,6 +3,7 @@
 import { apiClient } from '@/api/config';
 import { getQueryClient } from '@/api/provider';
 import { queryKeys } from '@/api/queryKeys';
+import { CalendarFeedToken } from '@/api/generated/contracts';
 import { useCalendar } from '@/hooks/calendar';
 import { CalendarParams, getCalendarUrlQuery } from '@/hooks/calendarHelpers';
 import { ApiResponse, CalendarEvent } from '@/utils/types';
@@ -125,7 +126,7 @@ export function useFindCalendarTimeMutation(workspaceId: string) {
 export function useGetCalendarFeedTokenQuery(workspaceId: string, enabled: boolean) {
 	return useQuery({
 		queryKey: [queryKeys.calendarEvents, workspaceId, 'feed'],
-		queryFn: () => apiClient<ApiResponse<{ token: string }>>(`/${workspaceId}/calendar/feed`),
+		queryFn: () => apiClient<ApiResponse<CalendarFeedToken>>(`/${workspaceId}/calendar/feed`),
 		enabled,
 		staleTime: Infinity,
 	});

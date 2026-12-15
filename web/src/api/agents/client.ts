@@ -2,6 +2,7 @@
 
 import { apiClient } from '@/api/config';
 import { queryKeys } from '@/api/queryKeys';
+import { AgentUndoRequested } from '@/api/generated/contracts';
 import {
 	Agent,
 	AgentConnection,
@@ -87,7 +88,7 @@ export function useUndoRunMutation(workspaceId: string) {
 	const queryClient = useQueryClient();
 	return useMutation({
 		mutationFn: (runId: string) =>
-			apiClient<ApiResponse<{ requested: number }>>(`/${workspaceId}/agents/runs/${runId}/undo`, { method: 'POST' }),
+			apiClient<ApiResponse<AgentUndoRequested>>(`/${workspaceId}/agents/runs/${runId}/undo`, { method: 'POST' }),
 		onSuccess: () => {
 			queryClient.invalidateQueries({ queryKey: [queryKeys.agentRuns, workspaceId] });
 			queryClient.invalidateQueries({ queryKey: [queryKeys.agentApprovals, workspaceId] });

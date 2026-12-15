@@ -116,3 +116,8 @@ func CalendarEventInviteFromModel(invite repository.CalendarEventInvite) Calenda
 		CreatedAt:   invite.CreatedAt.Time,
 	}
 }
+
+// CalendarFeedToken is the signed token of the user's calendar feed URL.
+type CalendarFeedToken struct {
+	Token string `json:"token"`
+}

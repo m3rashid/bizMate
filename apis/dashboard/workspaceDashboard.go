@@ -3,6 +3,7 @@ package dashboard
 import (
 	"time"
 
+	"bizMate/contracts"
 	"bizMate/i18n"
 	"bizMate/repository"
 	"bizMate/utils"
@@ -24,7 +25,7 @@ func getWorkspaceDashboard(ctx *fiber.Ctx) error {
 	}
 
 	queries := repository.New(pgConn)
-	var dashboardResponse DashboardResponse
+	var dashboardResponse contracts.DashboardResponse
 
 	formCounts, err := queries.CountFormsInWorkspace(ctx.Context(), workspaceId)
 	if err != nil {
@@ -60,12 +61,12 @@ func getWorkspaceDashboard(ctx *fiber.Ctx) error {
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
-	dashboardResponse.Tasks = TaskSummaryResponse{Open: openTasks, DueThisWeek: int64(len(thisWeek)), Overdue: overdueTasks, ThisWeek: []TaskPreview{}}
+	dashboardResponse.Tasks = contracts.DashboardTaskSummary{Open: openTasks, DueThisWeek: int64(len(thisWeek)), Overdue: overdueTasks, ThisWeek: []contracts.DashboardTaskPreview{}}
 	for i, task := range thisWeek {
 		if i >= 5 {
 			break
 		}
-		preview := TaskPreview{ID: task.ID, Title: task.Title, Status: task.Status}
+		preview := contracts.DashboardTaskPreview{ID: task.ID, Title: task.Title, Status: task.Status}
 		if task.DueDate.Valid {
 			due := task.DueDate.Time
 			preview.DueDate = &due
@@ -78,7 +79,7 @@ func getWorkspaceDashboard(ctx *fiber.Ctx) error {
 	)
 }
 
-func getFormCounts(dashboardResponse *DashboardResponse, formCounts []repository.CountFormsInWorkspaceRow) {
+func getFormCounts(dashboardResponse *contracts.DashboardResponse, formCounts []repository.CountFormsInWorkspaceRow) {
 	var activeFormCount int64 = 0
 	var inactiveFormCount int64 = 0
 
@@ -90,5 +91,5 @@ func getFormCounts(dashboardResponse *DashboardResponse, formCounts []repository
 		}
 	}
 
-	dashboardResponse.Form = FormResponse{Active: activeFormCount, Inactive: inactiveFormCount}
+	dashboardResponse.Form = contracts.DashboardFormCounts{Active: activeFormCount, Inactive: inactiveFormCount}
 }

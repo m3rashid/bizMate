@@ -10,6 +10,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"bizMate/contracts"
 	"bizMate/i18n"
 	"bizMate/repository"
 	"bizMate/utils"
@@ -119,7 +120,7 @@ func getCalendarFeedToken(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "User or Workspace not present"))
 	}
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(fiber.Map{"token": calendarFeedToken(userId, workspaceId)}, i18n.ToLocalString(ctx, "Calendar feed ready")),
+		utils.SendResponse(contracts.CalendarFeedToken{Token: calendarFeedToken(userId, workspaceId)}, i18n.ToLocalString(ctx, "Calendar feed ready")),
 	)
 }
 

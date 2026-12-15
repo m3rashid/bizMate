@@ -5,6 +5,7 @@ import (
 	"sync"
 
 	"bizMate/apis/permissions"
+	"bizMate/contracts"
 	"bizMate/i18n"
 	"bizMate/repository"
 	"bizMate/utils"
@@ -123,7 +124,7 @@ func getExportTableFields(ctx *fiber.Ctx) error {
 	}
 
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(fiber.Map{"fields": fields, "fileNameWithoutExt": getFileName(reqBody.TableName, ctx)}, i18n.ToLocalString(ctx, "Export tables")),
+		utils.SendResponse(contracts.ExportTableFields{Fields: fields, FileNameWithoutExt: getFileName(reqBody.TableName, ctx)}, i18n.ToLocalString(ctx, "Export tables")),
 	)
 }
 

@@ -1,21 +1,17 @@
 'use client';
 
 import { apiClient, getApiErrorMessage } from '../config';
+import { ExportTableFields } from '@/api/generated/contracts';
 import { ApiResponse } from '@/utils/types';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
 
-type TableFieldsResponse = {
-	fileNameWithoutExt: string;
-	fields: Array<{ name: string; label: string }>;
-};
-
 export function useGetExportTableFieldsQuery(tableName: string, workspaceId: string, formId?: string) {
 	return useQuery({
 		queryKey: [tableName],
 		queryFn: () =>
-			apiClient<ApiResponse<TableFieldsResponse>>(`/${workspaceId}/export/table-fields`, {
+			apiClient<ApiResponse<ExportTableFields>>(`/${workspaceId}/export/table-fields`, {
 				method: 'POST',
 				data: { tableName, ...(formId ? { formId } : {}) },
 			}),
@@ -25,7 +21,7 @@ export function useGetExportTableFieldsQuery(tableName: string, workspaceId: str
 export function useExportTableMutation(
 	tableName: string,
 	workspaceId: string,
-	result: ApiResponse<TableFieldsResponse> | null | undefined,
+	result: ApiResponse<ExportTableFields> | null | undefined,
 	props: { onSuccess: () => void; onError: () => void }
 ) {
 	const { t } = useTranslation();

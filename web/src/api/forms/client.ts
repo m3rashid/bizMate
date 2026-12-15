@@ -3,6 +3,7 @@
 import { apiClient } from '../config';
 import { getQueryClient } from '../provider';
 import { queryKeys } from '@/api/queryKeys';
+import { AssetUpload } from '@/api/generated/contracts';
 import { Analysis } from '@/components/apps/forms/designer/analyticsCard';
 import { ApiResponse, Form, FormResponse } from '@/utils/types';
 import { useMutation, useQuery } from '@tanstack/react-query';
@@ -17,8 +18,6 @@ export function useGetSingleFormById(workspaceId: string, formId: string, enable
 		enabled,
 	});
 }
-
-export type AssetUpload = { asset_id: string; upload_url: string; headers: Record<string, string> };
 
 // asks for a presigned URL, uploads the bytes straight to S3 and resolves to
 // the asset id stored in the answer

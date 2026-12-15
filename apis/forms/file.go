@@ -1,6 +1,7 @@
 package forms
 
 import (
+	"bizMate/contracts"
 	"bizMate/i18n"
 	"bizMate/repository"
 	"bizMate/utils"
@@ -109,10 +110,10 @@ func createFormFileUploadUrl(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
-	return ctx.Status(fiber.StatusCreated).JSON(utils.SendResponse(fiber.Map{
-		"asset_id":   upload.AssetID,
-		"upload_url": upload.UploadURL,
-		"headers":    upload.Headers,
+	return ctx.Status(fiber.StatusCreated).JSON(utils.SendResponse(contracts.AssetUpload{
+		AssetID:   upload.AssetID,
+		UploadURL: upload.UploadURL,
+		Headers:   upload.Headers,
 	}, i18n.ToLocalString(ctx, "Upload URL created successfully")))
 }
 

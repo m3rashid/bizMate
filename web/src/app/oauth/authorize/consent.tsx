@@ -1,20 +1,12 @@
 'use client';
 
 import { apiClient, getApiErrorMessage } from '@/api/config';
+import { OAuthConsent, OAuthRedirect } from '@/api/generated/contracts';
 import { BrandLogo } from '@/components/lib/brandLogo';
 import { ApiResponse } from '@/utils/types';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-
-type AuthorizeDetails = {
-	client: { id: string; name: string; origin: string };
-	redirect_uri: string;
-	scopes: string[];
-	state: string;
-	resource: string;
-	workspaces: { id: string; name: string; scopes: string[] }[];
-};
 
 const scopeLabels: Record<string, string> = {
 	'mcp:read': 'Read workspace data',
@@ -28,7 +20,7 @@ export function AuthorizeConsent() {
 	const searchParams = useSearchParams();
 	const params = searchParams.toString();
 
-	const [details, setDetails] = useState<AuthorizeDetails | null>(null);
+	const [details, setDetails] = useState<OAuthConsent | null>(null);
 	const [error, setError] = useState('');
 	const [workspaceId, setWorkspaceId] = useState('');
 	const [granted, setGranted] = useState<string[]>([]);
@@ -36,7 +28,7 @@ export function AuthorizeConsent() {
 
 	useEffect(() => {
 		let canceled = false;
-		apiClient<ApiResponse<AuthorizeDetails>>(`/oauth/authorize?${params}`)
+		apiClient<ApiResponse<OAuthConsent>>(`/oauth/authorize?${params}`)
 			.then((response) => {
 				if (canceled) return;
 				setDetails(response.data);
@@ -55,7 +47,7 @@ export function AuthorizeConsent() {
 		if (!details) return;
 		setSubmitting(true);
 		try {
-			const response = await apiClient<ApiResponse<{ redirect_to: string }>>('/oauth/authorize', {
+			const response = await apiClient<ApiResponse<OAuthRedirect>>('/oauth/authorize', {
 				method: 'POST',
 				data: {
 					client_id: details.client.id,

@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"bizMate/contracts"
 	"bizMate/i18n"
 	"bizMate/repository"
 	oauthdomain "bizMate/services/oauth"
@@ -252,7 +253,7 @@ func getAuthorize(ctx *fiber.Ctx) error {
 	// only offer workspaces where this client is allowed and the user can
 	// actually exercise the requested scopes (PRD AC-8)
 	requested := oauthdomain.ParseScopes(ctx.Query("scope"))
-	workspaceViews := []fiber.Map{}
+	workspaceViews := []contracts.OAuthConsentWorkspace{}
 	for _, workspace := range workspaces {
 		externalPolicy := "allowlist"
 		if policy, err := queries.GetWorkspaceAgentPolicy(ctx.Context(), workspace.ID); err == nil {
@@ -284,7 +285,7 @@ func getAuthorize(ctx *fiber.Ctx) error {
 		if len(granted) == 0 {
 			continue
 		}
-		workspaceViews = append(workspaceViews, fiber.Map{"id": workspace.ID, "name": workspace.Name, "scopes": granted})
+		workspaceViews = append(workspaceViews, contracts.OAuthConsentWorkspace{ID: workspace.ID, Name: workspace.Name, Scopes: granted})
 	}
 	if len(workspaceViews) == 0 {
 		return oauthJSONError(ctx, fiber.StatusForbidden, "client_not_allowed", "This client is not allowed in any of your workspaces")
@@ -295,13 +296,13 @@ func getAuthorize(ctx *fiber.Ctx) error {
 		origin = parsed.Scheme + "://" + parsed.Host
 	}
 
-	return ctx.JSON(utils.SendResponse(fiber.Map{
-		"client":       fiber.Map{"id": client.ID, "name": client.Name, "origin": origin},
-		"redirect_uri": ctx.Query("redirect_uri"),
-		"scopes":       requested,
-		"state":        ctx.Query("state"),
-		"resource":     ctx.Query("resource"),
-		"workspaces":   workspaceViews,
+	return ctx.JSON(utils.SendResponse(contracts.OAuthConsent{
+		Client:      contracts.OAuthConsentClient{ID: client.ID, Name: client.Name, Origin: origin},
+		RedirectURI: ctx.Query("redirect_uri"),
+		Scopes:      requested,
+		State:       ctx.Query("state"),
+		Resource:    ctx.Query("resource"),
+		Workspaces:  workspaceViews,
 	}, "Authorization request"))
 }
 
@@ -434,8 +435,8 @@ func decideAuthorize(ctx *fiber.Ctx) error {
 	}
 
 	if decision != "approved" {
-		return ctx.JSON(utils.SendResponse(fiber.Map{
-			"redirect_to": redirectWith(body.RedirectURI, url.Values{"error": {"access_denied"}, "state": {body.State}}),
+		return ctx.JSON(utils.SendResponse(contracts.OAuthRedirect{
+			RedirectTo: redirectWith(body.RedirectURI, url.Values{"error": {"access_denied"}, "state": {body.State}}),
 		}, "Denied"))
 	}
 
@@ -446,8 +447,8 @@ func decideAuthorize(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
-	return ctx.JSON(utils.SendResponse(fiber.Map{
-		"redirect_to": redirectWith(body.RedirectURI, url.Values{"code": {code}, "state": {body.State}}),
+	return ctx.JSON(utils.SendResponse(contracts.OAuthRedirect{
+		RedirectTo: redirectWith(body.RedirectURI, url.Values{"code": {code}, "state": {body.State}}),
 	}, "Approved"))
 }
 

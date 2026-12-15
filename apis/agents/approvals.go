@@ -395,5 +395,5 @@ func undoRun(ctx *fiber.Ctx) error {
 		agentdomain.StartUndo(ctx.Context(), queries, workspaceId, action.ID)
 	}
 
-	return ctx.Status(fiber.StatusAccepted).JSON(utils.SendResponse(fiber.Map{"requested": len(actions)}, i18n.ToLocalString(ctx, "Undo requested")))
+	return ctx.Status(fiber.StatusAccepted).JSON(utils.SendResponse(contracts.AgentUndoRequested{Requested: len(actions)}, i18n.ToLocalString(ctx, "Undo requested")))
 }

@@ -1,6 +1,7 @@
 package export
 
 import (
+	"bizMate/contracts"
 	"bizMate/i18n"
 	"bizMate/repository"
 	"bizMate/utils"
@@ -9,18 +10,13 @@ import (
 	"github.com/google/uuid"
 )
 
-type exportField struct {
-	Name  string `json:"name"`
-	Label string `json:"label"`
-}
-
 type exportableTable struct {
 	name       string
 	objectType repository.ObjectType
 	schema     map[string]repository.JsonFieldType
 	fetch      func(ctx *fiber.Ctx, reqBody exportTableReqBodyType, workspaceId uuid.UUID) ([]map[string]interface{}, error)
 	stream     func(ctx *fiber.Ctx, reqBody exportTableReqBodyType, workspaceId uuid.UUID, writeRow func(map[string]interface{}) error) error
-	fields     func(ctx *fiber.Ctx, reqBody exportTableFieldsReqBody, workspaceId uuid.UUID) ([]exportField, error)
+	fields     func(ctx *fiber.Ctx, reqBody exportTableFieldsReqBody, workspaceId uuid.UUID) ([]contracts.ExportField, error)
 }
 
 var exportableTables = map[string]exportableTable{
@@ -47,18 +43,18 @@ var exportableTables = map[string]exportableTable{
 }
 
 // jsonModelFields lists a table's exportable columns from its json model schema.
-func jsonModelFields(schema map[string]repository.JsonFieldType) func(ctx *fiber.Ctx, reqBody exportTableFieldsReqBody, workspaceId uuid.UUID) ([]exportField, error) {
-	return func(ctx *fiber.Ctx, reqBody exportTableFieldsReqBody, workspaceId uuid.UUID) ([]exportField, error) {
-		fields := []exportField{}
+func jsonModelFields(schema map[string]repository.JsonFieldType) func(ctx *fiber.Ctx, reqBody exportTableFieldsReqBody, workspaceId uuid.UUID) ([]contracts.ExportField, error) {
+	return func(ctx *fiber.Ctx, reqBody exportTableFieldsReqBody, workspaceId uuid.UUID) ([]contracts.ExportField, error) {
+		fields := []contracts.ExportField{}
 		for key := range schema {
-			fields = append(fields, exportField{Name: key, Label: i18n.ToLocalString(ctx, utils.CamelCaseToSentenceCase(key))})
+			fields = append(fields, contracts.ExportField{Name: key, Label: i18n.ToLocalString(ctx, utils.CamelCaseToSentenceCase(key))})
 		}
 		return fields, nil
 	}
 }
 
 // formResponseFields lists the metadata columns plus one column per form question.
-func formResponseFields(ctx *fiber.Ctx, reqBody exportTableFieldsReqBody, workspaceId uuid.UUID) ([]exportField, error) {
+func formResponseFields(ctx *fiber.Ctx, reqBody exportTableFieldsReqBody, workspaceId uuid.UUID) ([]contracts.ExportField, error) {
 	formUid, err := utils.StringToUuid(reqBody.FormId)
 	if err != nil || formUid == uuid.Nil {
 		return nil, fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "formId is required for this export"))
@@ -75,9 +71,9 @@ func formResponseFields(ctx *fiber.Ctx, reqBody exportTableFieldsReqBody, worksp
 		return nil, fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "form not found"))
 	}
 
-	fields := []exportField{}
+	fields := []contracts.ExportField{}
 	for _, name := range exportMetadataFields {
-		fields = append(fields, exportField{Name: name, Label: i18n.ToLocalString(ctx, utils.CamelCaseToSentenceCase(name))})
+		fields = append(fields, contracts.ExportField{Name: name, Label: i18n.ToLocalString(ctx, utils.CamelCaseToSentenceCase(name))})
 	}
 
 	seen := map[string]bool{}
@@ -88,7 +84,7 @@ func formResponseFields(ctx *fiber.Ctx, reqBody exportTableFieldsReqBody, worksp
 			label, hasLabel := element.Props["label"].(string)
 			if hasName && hasLabel && name != "" && !seen[name] {
 				seen[name] = true
-				fields = append(fields, exportField{Name: name, Label: label})
+				fields = append(fields, contracts.ExportField{Name: name, Label: label})
 			}
 			if len(element.Children) > 0 {
 				walk(element.Children)

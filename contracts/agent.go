@@ -569,3 +569,14 @@ func ExternalClientsFromRows(allowed []repository.ListAllowedClientsRow, pending
 		Pending: PendingExternalClientsFromModels(pending),
 	}
 }
+
+// AgentAllowanceUpdate is the answer of an allowance change.
+type AgentAllowanceUpdate struct {
+	UserID uuid.UUID `json:"user_id"`
+	Limit  float64   `json:"limit"`
+}
+
+// AgentUndoRequested reports how many run actions were queued for undo.
+type AgentUndoRequested struct {
+	Requested int `json:"requested"`
+}

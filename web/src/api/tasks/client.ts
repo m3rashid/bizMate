@@ -3,6 +3,7 @@
 import { apiClient, baseUrl } from '../config';
 import { getQueryClient } from '../provider';
 import { queryKeys } from '@/api/queryKeys';
+import { AssetUpload } from '@/api/generated/contracts';
 import { ApiResponse, PaginationResponse, Task, TaskAssignee, TaskDetail, TaskLabel } from '@/utils/types';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -220,7 +221,7 @@ export function useDeleteChecklistItemMutation(workspaceId: string, taskId: stri
 
 export async function uploadTaskAttachment(workspaceId: string, taskId: string, file: File) {
 	const contentType = file.type || 'application/octet-stream';
-	const presign = await apiClient<ApiResponse<{ asset_id: string; upload_url: string; headers: Record<string, string> }>>(
+	const presign = await apiClient<ApiResponse<AssetUpload>>(
 		`/${workspaceId}/tasks/${taskId}/attachments/upload-url`,
 		{ method: 'POST', data: { name: file.name, content_type: contentType, size: file.size } }
 	);

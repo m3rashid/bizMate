@@ -537,7 +537,7 @@ func finishPasskeyPrimaryLogin(ctx *fiber.Ctx) error {
 		}
 		return ctx.Status(fiber.StatusOK).JSON(
 			utils.SendResponse(
-				fiber.Map{"twoFactorRequired": true, "challenge": challenge},
+				contracts.TwoFactorChallenge{TwoFactorRequired: true, Challenge: challenge},
 				i18n.ToLocalString(ctx, "Two-factor authentication required"),
 			),
 		)

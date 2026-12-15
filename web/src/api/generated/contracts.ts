@@ -291,6 +291,19 @@ export interface ExternalClients {
   allowed: AllowedExternalClient[];
   pending: PendingExternalClient[];
 }
+/**
+ * AgentAllowanceUpdate is the answer of an allowance change.
+ */
+export interface AgentAllowanceUpdate {
+  user_id: any /* uuid.UUID */;
+  limit: number /* float64 */;
+}
+/**
+ * AgentUndoRequested reports how many run actions were queued for undo.
+ */
+export interface AgentUndoRequested {
+  requested: number /* int */;
+}
 
 //////////
 // source: auth.go
@@ -377,6 +390,67 @@ export interface WorkspaceInvite {
   status: number /* int32 */;
   created_by_id: any /* uuid.UUID */;
 }
+/**
+ * AuthSession is the check-auth answer: the signed-in user and a bearer token.
+ */
+export interface AuthSession {
+  user: PartialUser;
+  token: string;
+}
+/**
+ * TwoFactorChallenge is the login answer when a second factor is required.
+ */
+export interface TwoFactorChallenge {
+  twoFactorRequired: boolean;
+  challenge: string;
+}
+/**
+ * TwoFactorSetup is the secret and otpauth URI shown while enrolling.
+ */
+export interface TwoFactorSetup {
+  secret: string;
+  otpauthUri: string;
+}
+/**
+ * RecoveryCodes are the one-time codes returned when 2FA is enabled or
+ * regenerated.
+ */
+export interface RecoveryCodes {
+  recoveryCodes: string[];
+}
+/**
+ * OAuthRedirect is the consent decision answer: where the browser goes next.
+ */
+export interface OAuthRedirect {
+  redirect_to: string;
+}
+/**
+ * OAuthConsentClient is the client asking for access on the consent page.
+ */
+export interface OAuthConsentClient {
+  id: any /* uuid.UUID */;
+  name: string;
+  origin: string;
+}
+/**
+ * OAuthConsentWorkspace is one workspace the user can grant the client in.
+ */
+export interface OAuthConsentWorkspace {
+  id: any /* uuid.UUID */;
+  name: string;
+  scopes: string[];
+}
+/**
+ * OAuthConsent is the authorization request the consent page renders.
+ */
+export interface OAuthConsent {
+  client: OAuthConsentClient;
+  redirect_uri: string;
+  scopes: string[];
+  state: string;
+  resource: string;
+  workspaces: OAuthConsentWorkspace[];
+}
 
 //////////
 // source: calendar.go
@@ -434,6 +508,12 @@ export interface CalendarEventInvite {
   created_by_id: any /* uuid.UUID */;
   created_at: any /* time.Time */;
 }
+/**
+ * CalendarFeedToken is the signed token of the user's calendar feed URL.
+ */
+export interface CalendarFeedToken {
+  token: string;
+}
 
 //////////
 // source: contracts.go
@@ -449,6 +529,72 @@ generated with tygo (`make types`) - never hand-edited.
 export interface PublicConfig {
   passkeysEnabled: boolean;
   googleOauthEnabled: boolean;
+}
+/**
+ * AssetUpload is one presigned direct upload: where to PUT the bytes, with
+ * which headers, and the asset id the caller stores afterwards.
+ */
+export interface AssetUpload {
+  asset_id: any /* uuid.UUID */;
+  upload_url: string;
+  headers: { [key: string]: string};
+}
+
+//////////
+// source: dashboard.go
+
+/**
+ * DashboardFormCounts is the active/inactive split of workspace forms.
+ */
+export interface DashboardFormCounts {
+  active: number /* int64 */;
+  inactive: number /* int64 */;
+}
+/**
+ * DashboardTaskPreview is one of this week's tasks shown on the dashboard.
+ */
+export interface DashboardTaskPreview {
+  id: any /* uuid.UUID */;
+  title: string;
+  status: string;
+  due_date?: any /* time.Time */;
+}
+/**
+ * DashboardTaskSummary is the signed-in user's own work: open tasks, what is
+ * due this week, what is already late, and the first few of this week's tasks.
+ */
+export interface DashboardTaskSummary {
+  open: number /* int64 */;
+  dueThisWeek: number /* int64 */;
+  overdue: number /* int64 */;
+  thisWeek: DashboardTaskPreview[];
+}
+/**
+ * DashboardResponse is the workspace home payload.
+ */
+export interface DashboardResponse {
+  form: DashboardFormCounts;
+  users: number /* int64 */;
+  tasks: DashboardTaskSummary;
+}
+
+//////////
+// source: export.go
+
+/**
+ * ExportField is one exportable column: the JSON key and its display label.
+ */
+export interface ExportField {
+  name: string;
+  label: string;
+}
+/**
+ * ExportTableFields is the column list the export dialog requests before
+ * exporting a table.
+ */
+export interface ExportTableFields {
+  fileNameWithoutExt: string;
+  fields: ExportField[];
 }
 
 //////////
@@ -549,6 +695,36 @@ export interface MyFormResponse {
   id: any /* uuid.UUID */;
   response: { [key: string]: any};
   created_at: any /* time.Time */;
+}
+
+//////////
+// source: notification.go
+
+/**
+ * Notification is one in-app notification row.
+ */
+export interface Notification {
+  id: any /* uuid.UUID */;
+  workspace_id: any /* uuid.UUID */;
+  user_id: any /* uuid.UUID */;
+  category: string;
+  title: string;
+  body: string;
+  link: string;
+  entity_id?: string;
+  subject_id?: string;
+  in_app: boolean;
+  read_at?: any /* time.Time */;
+  emailed_at?: any /* time.Time */;
+  created_at: any /* time.Time */;
+}
+/**
+ * NotificationPreference is one category's delivery choice.
+ */
+export interface NotificationPreference {
+  category: string;
+  in_app: boolean;
+  email: boolean;
 }
 
 //////////

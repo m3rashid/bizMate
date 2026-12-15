@@ -458,7 +458,7 @@ func setupTwoFactor(ctx *fiber.Ctx) error {
 
 	go utils.LogInfo(setup_2fa, user.Email, uuid.Nil, repository.UserObjectType)
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(fiber.Map{"secret": secret, "otpauthUri": uri}, i18n.ToLocalString(ctx, "Scan or enter the secret in your authenticator app")),
+		utils.SendResponse(contracts.TwoFactorSetup{Secret: secret, OtpauthUri: uri}, i18n.ToLocalString(ctx, "Scan or enter the secret in your authenticator app")),
 	)
 }
 
@@ -505,7 +505,7 @@ func enableTwoFactor(ctx *fiber.Ctx) error {
 	go sendTwoFactorStatusEmail(user, true)
 	go utils.LogInfo(enable_2fa, user.Email, uuid.Nil, repository.UserObjectType)
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(fiber.Map{"recoveryCodes": codes}, i18n.ToLocalString(ctx, "Two-factor authentication enabled")),
+		utils.SendResponse(contracts.RecoveryCodes{RecoveryCodes: codes}, i18n.ToLocalString(ctx, "Two-factor authentication enabled")),
 	)
 }
 
@@ -637,7 +637,7 @@ func regenerateRecoveryCodes(ctx *fiber.Ctx) error {
 
 	go utils.LogInfo(regenerate_recovery_codes, user.Email, uuid.Nil, repository.UserObjectType)
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(fiber.Map{"recoveryCodes": codes}, i18n.ToLocalString(ctx, "Recovery codes regenerated")),
+		utils.SendResponse(contracts.RecoveryCodes{RecoveryCodes: codes}, i18n.ToLocalString(ctx, "Recovery codes regenerated")),
 	)
 }
 

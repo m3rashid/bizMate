@@ -132,3 +132,56 @@ func WorkspaceInviteFromRow(row repository.GetWorkspaceInviteByEmailRow) Workspa
 		CreatedByID:   row.CreatedByID,
 	}
 }
+
+// AuthSession is the check-auth answer: the signed-in user and a bearer token.
+type AuthSession struct {
+	User  PartialUser `json:"user"`
+	Token string      `json:"token"`
+}
+
+// TwoFactorChallenge is the login answer when a second factor is required.
+type TwoFactorChallenge struct {
+	TwoFactorRequired bool   `json:"twoFactorRequired"`
+	Challenge         string `json:"challenge"`
+}
+
+// TwoFactorSetup is the secret and otpauth URI shown while enrolling.
+type TwoFactorSetup struct {
+	Secret     string `json:"secret"`
+	OtpauthUri string `json:"otpauthUri"`
+}
+
+// RecoveryCodes are the one-time codes returned when 2FA is enabled or
+// regenerated.
+type RecoveryCodes struct {
+	RecoveryCodes []string `json:"recoveryCodes"`
+}
+
+// OAuthRedirect is the consent decision answer: where the browser goes next.
+type OAuthRedirect struct {
+	RedirectTo string `json:"redirect_to"`
+}
+
+// OAuthConsentClient is the client asking for access on the consent page.
+type OAuthConsentClient struct {
+	ID     uuid.UUID `json:"id"`
+	Name   string    `json:"name"`
+	Origin string    `json:"origin"`
+}
+
+// OAuthConsentWorkspace is one workspace the user can grant the client in.
+type OAuthConsentWorkspace struct {
+	ID     uuid.UUID `json:"id"`
+	Name   string    `json:"name"`
+	Scopes []string  `json:"scopes"`
+}
+
+// OAuthConsent is the authorization request the consent page renders.
+type OAuthConsent struct {
+	Client      OAuthConsentClient      `json:"client"`
+	RedirectURI string                  `json:"redirect_uri"`
+	Scopes      []string                `json:"scopes"`
+	State       string                  `json:"state"`
+	Resource    string                  `json:"resource"`
+	Workspaces  []OAuthConsentWorkspace `json:"workspaces"`
+}

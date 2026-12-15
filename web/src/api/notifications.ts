@@ -3,28 +3,13 @@
 import { apiClient } from '@/api/config';
 import { getQueryClient } from '@/api/provider';
 import { queryKeys } from '@/api/queryKeys';
+import { Notification, NotificationPreference } from '@/api/generated/contracts';
 import { ApiResponse, PaginationResponse } from '@/utils/types';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 
-export type Notification = {
-	id: string;
-	workspace_id: string;
-	user_id: string;
-	category: string;
-	title: string;
-	body: string;
-	link: string;
-	entity_id?: string | null;
-	subject_id?: string | null;
-	in_app: boolean;
-	read_at?: string | null;
-	emailed_at?: string | null;
-	created_at: string;
-};
-
-export type NotificationPreference = { category: string; in_app: boolean; email: boolean };
+export type { Notification, NotificationPreference };
 
 export const notificationCategories = [
 	{ value: 'form_response', label: 'Form responses' },
