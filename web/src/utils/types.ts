@@ -1,3 +1,4 @@
+import type * as Domain from '@/api/generated/domain';
 import { FormElementType } from '@/components/apps/forms/renderer/types';
 import type {
 	Form as GeneratedForm,
@@ -55,17 +56,14 @@ export type ExportableTable = (typeof exportableTables)[number];
 
 // The API contract is generated from bizMate/contracts; the element tree and
 // routing rules keep the designer's own union types on top of it.
-export type Form = GeneratedForm & {
+export type Form = Omit<GeneratedForm, 'form_body' | 'notification_rules'> & {
 	form_body: FormElementType[];
 	notification_rules?: FormNotificationRule[];
 };
 
 // FormNotificationRule routes a response to the listed workspace members when
 // its condition matches the answers.
-export type FormNotificationRule = {
-	condition: WorkflowConditionSet;
-	user_ids: string[];
-};
+export type FormNotificationRule = Omit<Domain.FormNotificationRule, 'condition'> & { condition: WorkflowConditionSet };
 
 export type { FormResponse, FormResponseNote } from '@/api/generated/contracts';
 
@@ -134,59 +132,40 @@ export type WorkflowActionType =
 	| 'branch'
 	| 'stop';
 
-export type WorkflowCondition = {
-	field: string;
-	operator: string;
-	value?: unknown;
-};
+// The designer works with the generated domain JSON types refined by the
+// literal unions the Go contract cannot express (it types these as string).
+export type WorkflowCondition = Domain.WorkflowCondition;
 
-export type WorkflowConditionGroup = {
+export type WorkflowConditionGroup = Omit<Domain.WorkflowConditionGroup, 'match' | 'conditions'> & {
 	match: 'all' | 'any';
 	conditions: WorkflowCondition[];
 };
 
-export type WorkflowConditionSet = {
+export type WorkflowConditionSet = Omit<Domain.WorkflowConditionSet, 'match' | 'groups'> & {
 	match: 'all' | 'any';
 	groups: WorkflowConditionGroup[];
 };
 
-export type WorkflowAction = {
+export type WorkflowAction = Omit<Domain.WorkflowAction, 'type' | 'config'> & {
 	type: WorkflowActionType;
 	config: Record<string, unknown>;
 };
 
-export type WorkflowNode = {
-	id: string;
+export type WorkflowNode = Omit<Domain.WorkflowNode, 'type' | 'config' | 'join'> & {
 	type: WorkflowActionType;
 	config?: Record<string, unknown>;
 	join?: 'all' | 'any';
-	position?: { x: number; y: number };
 };
 
-export type WorkflowEdge = {
-	from: string;
-	to: string;
-	when?: WorkflowConditionSet;
-};
+export type WorkflowEdge = Omit<Domain.WorkflowEdge, 'when'> & { when?: WorkflowConditionSet };
 
-export type WorkflowGraph = {
+export type WorkflowGraph = Omit<Domain.WorkflowGraph, 'nodes' | 'edges'> & {
 	nodes: WorkflowNode[];
 	edges: WorkflowEdge[];
 };
 
 // tygo emits the trigger as string; the app's trigger helpers are keyed by this union.
 export type Workflow = GeneratedWorkflow & { trigger_type: WorkflowTriggerType };
-
-export type WorkflowActionLog = {
-	index: number;
-	type: WorkflowActionType;
-	status: 'success' | 'failed' | 'waiting';
-	input?: Record<string, unknown>;
-	output?: Record<string, unknown>;
-	error?: string;
-	started_at: string;
-	finished_at: string;
-};
 
 export type { WorkflowRunNode } from '@/api/generated/contracts';
 

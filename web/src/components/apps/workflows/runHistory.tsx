@@ -16,7 +16,7 @@ import { Pagination } from '@/components/lib/pagination';
 import { SingleSelectInput } from '@/components/lib/singleSelectInput';
 import { useFormatDateTime } from '@/hooks/dateLocale';
 import { cn } from '@/utils/helpers';
-import { WorkflowActionLog, WorkflowRun } from '@/utils/types';
+import { WorkflowRun } from '@/utils/types';
 import ArrowPathIcon from '@heroicons/react/24/outline/ArrowPathIcon';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -203,7 +203,7 @@ function RunRow(props: {
 						<div className='mb-1 font-medium'>{t('Actions')}</div>
 						{(run.action_log ?? []).length === 0 ? <p className='text-disabled text-xs'>{t('No actions ran.')}</p> : null}
 						<div className='flex flex-col gap-2'>
-							{(run.action_log ?? []).map((entry: WorkflowActionLog, index: number) => (
+							{(run.action_log ?? []).map((entry, index) => (
 								<div key={index} className='bg-secondary/10 rounded p-2'>
 									<div className='flex items-center justify-between gap-2'>
 										<span className='font-medium'>

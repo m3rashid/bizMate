@@ -60,7 +60,7 @@ export const FormFillup = (props: FormFillupProps) => {
 	const redirectUrl = form?.redirect_url && /^https?:\/\//i.test(form.redirect_url) ? form.redirect_url : undefined;
 	const earlierResponse = mineRes?.data;
 	const initialAnswers = useMemo<FormAnswers | undefined>(() => {
-		if (earlierResponse?.response) return earlierResponse.response as FormAnswers;
+		if (earlierResponse?.response) return earlierResponse.response;
 		return draftRes?.data ?? undefined;
 	}, [draftRes, earlierResponse]);
 

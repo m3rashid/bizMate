@@ -255,7 +255,11 @@ export function AddEditEvent(props: CreateEditEventProps & { readOnly?: boolean;
 							label={t('Event Name')}
 							placeholder={t('Market fit discussion')}
 						/>
-						<TextAreaInput name='description' defaultValue={editSource?.description} placeholder={t('Analysis for product-market fit')} />
+						<TextAreaInput
+							name='description'
+							defaultValue={editSource?.description ?? undefined}
+							placeholder={t('Analysis for product-market fit')}
+						/>
 
 						<div className='flex flex-col gap-4 sm:flex-row'>
 							<Input
@@ -345,7 +349,11 @@ export function AddEditEvent(props: CreateEditEventProps & { readOnly?: boolean;
 							</div>
 						) : null}
 
-						<TogglerInput name='is_private' defaultChecked={editSource?.is_private} label={t('Is this event private on your calendar?')} />
+						<TogglerInput
+							name='is_private'
+							defaultChecked={editSource?.is_private ?? undefined}
+							label={t('Is this event private on your calendar?')}
+						/>
 
 						<SingleSelectInput
 							name='repeat_frequency'

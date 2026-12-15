@@ -3,7 +3,7 @@
 import { apiClient } from '@/api/config';
 import { getQueryClient } from '@/api/provider';
 import { queryKeys } from '@/api/queryKeys';
-import { CalendarFeedToken } from '@/api/generated/contracts';
+import { CalendarFeedToken, FindTimeReqBody } from '@/api/generated/contracts';
 import { useCalendar } from '@/hooks/calendar';
 import { CalendarParams, getCalendarUrlQuery } from '@/hooks/calendarHelpers';
 import { ApiResponse, CalendarEvent } from '@/utils/types';
@@ -109,16 +109,10 @@ export function useUpdateCalendarEventMutation(workspaceId: string) {
 	});
 }
 
-export type FindTimePayload = {
-	attendee_ids: string[];
-	duration_minutes: number;
-	windows: Array<{ from: string; to: string }>;
-};
-
 export function useFindCalendarTimeMutation(workspaceId: string) {
 	const { t } = useTranslation();
 	return useMutation({
-		mutationFn: (data: FindTimePayload) => apiClient<ApiResponse<string[]>>(`/${workspaceId}/calendar/find-time`, { method: 'POST', data }),
+		mutationFn: (data: FindTimeReqBody) => apiClient<ApiResponse<string[]>>(`/${workspaceId}/calendar/find-time`, { method: 'POST', data }),
 		onError: () => toast.error(t('Could not find a time')),
 	});
 }

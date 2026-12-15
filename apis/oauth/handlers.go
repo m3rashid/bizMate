@@ -22,34 +22,34 @@ import (
 )
 
 func protectedResourceMetadata(ctx *fiber.Ctx) error {
-	return ctx.JSON(fiber.Map{
-		"resource":                 utils.Env.McpBaseUrl,
-		"authorization_servers":    []string{utils.Env.OAuthServerIssuerUrl},
-		"bearer_methods_supported": []string{"header"},
+	return ctx.JSON(contracts.OAuthProtectedResourceMetadata{
+		Resource:               utils.Env.McpBaseUrl,
+		AuthorizationServers:   []string{utils.Env.OAuthServerIssuerUrl},
+		BearerMethodsSupported: []string{"header"},
 	})
 }
 
 func authorizationServerMetadata(ctx *fiber.Ctx) error {
 	issuer := strings.TrimRight(utils.Env.OAuthServerIssuerUrl, "/")
-	return ctx.JSON(fiber.Map{
-		"issuer":                                issuer,
-		"authorization_endpoint":                issuer + "/api/oauth/authorize",
-		"token_endpoint":                        issuer + "/api/oauth/token",
-		"registration_endpoint":                 issuer + "/api/oauth/register",
-		"revocation_endpoint":                   issuer + "/api/oauth/revoke",
-		"response_types_supported":              []string{"code"},
-		"grant_types_supported":                 []string{"authorization_code", "refresh_token"},
-		"code_challenge_methods_supported":      []string{"S256"},
-		"token_endpoint_auth_methods_supported": []string{"none"},
-		"scopes_supported":                      oauthdomain.KnownScopes,
+	return ctx.JSON(contracts.OAuthAuthorizationServerMetadata{
+		Issuer:                            issuer,
+		AuthorizationEndpoint:             issuer + "/api/oauth/authorize",
+		TokenEndpoint:                     issuer + "/api/oauth/token",
+		RegistrationEndpoint:              issuer + "/api/oauth/register",
+		RevocationEndpoint:                issuer + "/api/oauth/revoke",
+		ResponseTypesSupported:            []string{"code"},
+		GrantTypesSupported:               []string{"authorization_code", "refresh_token"},
+		CodeChallengeMethodsSupported:     []string{"S256"},
+		TokenEndpointAuthMethodsSupported: []string{"none"},
+		ScopesSupported:                   oauthdomain.KnownScopes,
 	})
 }
 
 func oauthJSONError(ctx *fiber.Ctx, status int, code, description string) error {
 	ctx.Set("Cache-Control", "no-store")
-	body := fiber.Map{"error": code}
+	body := contracts.OAuthError{Error: code}
 	if description != "" {
-		body["error_description"] = description
+		body.ErrorDescription = &description
 	}
 	return ctx.Status(status).JSON(body)
 }
@@ -498,13 +498,13 @@ func registerClient(ctx *fiber.Ctx) error {
 	}
 
 	ctx.Set("Cache-Control", "no-store")
-	return ctx.Status(fiber.StatusCreated).JSON(fiber.Map{
-		"client_id":                  client.ID,
-		"client_name":                client.Name,
-		"redirect_uris":              oauthdomain.UnmarshalStrings(client.RedirectUris),
-		"grant_types":                []string{"authorization_code", "refresh_token"},
-		"response_types":             []string{"code"},
-		"token_endpoint_auth_method": "none",
+	return ctx.Status(fiber.StatusCreated).JSON(contracts.OAuthClientRegistration{
+		ClientID:                client.ID.String(),
+		ClientName:              client.Name,
+		RedirectURIs:            oauthdomain.UnmarshalStrings(client.RedirectUris),
+		GrantTypes:              []string{"authorization_code", "refresh_token"},
+		ResponseTypes:           []string{"code"},
+		TokenEndpointAuthMethod: "none",
 	})
 }
 

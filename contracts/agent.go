@@ -319,7 +319,7 @@ type AgentConnection struct {
 	Status        string     `json:"status"`
 	Scopes        []string   `json:"scopes"`
 	ToolCallCount int64      `json:"tool_call_count"`
-	CreatedAt     *time.Time `json:"created_at"`
+	CreatedAt     time.Time  `json:"created_at"`
 	LastUsedAt    *time.Time `json:"last_used_at"`
 	RevokedAt     *time.Time `json:"revoked_at"`
 }
@@ -334,7 +334,7 @@ func AgentConnectionFromModel(connection repository.AgentConnection, clientName 
 		Status:        connection.Status,
 		Scopes:        stringListFromRaw(connection.Scopes),
 		ToolCallCount: connection.ToolCallCount,
-		CreatedAt:     optionalTime(connection.CreatedAt),
+		CreatedAt:     connection.CreatedAt.Time,
 		LastUsedAt:    optionalTime(connection.LastUsedAt),
 		RevokedAt:     optionalTime(connection.RevokedAt),
 	}
@@ -398,7 +398,7 @@ func AgentAccountUsageFromModel(account repository.CreditAccount) AgentAccountUs
 // AgentUsageUser is one member's allowance in the usage report.
 type AgentUsageUser struct {
 	ID        uuid.UUID `json:"id"`
-	UserID    *string   `json:"user_id"`
+	UserID    string    `json:"user_id"`
 	Limit     float64   `json:"limit"`
 	Reserved  float64   `json:"reserved"`
 	Used      float64   `json:"used"`
@@ -409,7 +409,7 @@ type AgentUsageUser struct {
 func AgentUsageUserFromRow(row repository.ListAllowanceAccountsForWorkspaceRow) AgentUsageUser {
 	return AgentUsageUser{
 		ID:        row.ID,
-		UserID:    optionalUUID(row.UserID),
+		UserID:    requiredUUID(row.UserID),
 		Limit:     row.Limit,
 		Reserved:  row.Reserved,
 		Used:      row.Used,

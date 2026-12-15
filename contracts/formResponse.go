@@ -21,7 +21,7 @@ type FormResponseNote struct {
 type FormResponse struct {
 	ID          uuid.UUID              `json:"id"`
 	FormID      string                 `json:"form_id"`
-	Deleted     *bool                  `json:"deleted"`
+	Deleted     bool                   `json:"deleted"`
 	WorkspaceID string                 `json:"workspace_id"`
 	CreatedAt   time.Time              `json:"created_at"`
 	CreatedByID string                 `json:"created_by_id"`

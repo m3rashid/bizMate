@@ -13,11 +13,11 @@ import (
 // conditions, actions, graph) are opaque here: the web app refines them with
 // its own union types.
 type WorkflowDefinition struct {
-	TriggerType   string      `json:"trigger_type"`
-	TriggerConfig interface{} `json:"trigger_config"`
-	Conditions    interface{} `json:"conditions"`
-	Actions       interface{} `json:"actions"`
-	Graph         interface{} `json:"graph"`
+	TriggerType   string                           `json:"trigger_type"`
+	TriggerConfig repository.WorkflowTriggerConfig `json:"trigger_config"`
+	Conditions    repository.WorkflowConditionSet  `json:"conditions"`
+	Actions       repository.WorkflowActionList    `json:"actions"`
+	Graph         repository.WorkflowGraph         `json:"graph"`
 }
 
 func WorkflowDefinitionFromModel(definition repository.WorkflowDefinition) WorkflowDefinition {
@@ -32,27 +32,27 @@ func WorkflowDefinitionFromModel(definition repository.WorkflowDefinition) Workf
 
 // Workflow mirrors the workflow row returned by the workflow endpoints.
 type Workflow struct {
-	ID                  uuid.UUID          `json:"id"`
-	WorkspaceID         uuid.UUID          `json:"workspace_id"`
-	Name                string             `json:"name"`
-	Description         string             `json:"description"`
-	Enabled             bool               `json:"enabled"`
-	TriggerType         string             `json:"trigger_type"`
-	TriggerConfig       interface{}        `json:"trigger_config"`
-	Conditions          interface{}        `json:"conditions"`
-	Actions             interface{}        `json:"actions"`
-	CreatedByID         uuid.UUID          `json:"created_by_id"`
-	UpdatedByID         *string            `json:"updated_by_id"`
-	RunCount            int32              `json:"run_count"`
-	LastRunAt           *time.Time         `json:"last_run_at"`
-	Deleted             bool               `json:"deleted"`
-	CreatedAt           time.Time          `json:"created_at"`
-	UpdatedAt           time.Time          `json:"updated_at"`
-	LastRunStatus       *string            `json:"last_run_status"`
-	LastRunError        *string            `json:"last_run_error"`
-	Graph               interface{}        `json:"graph"`
-	ConsecutiveFailures int32              `json:"consecutive_failures"`
-	Draft               WorkflowDefinition `json:"draft"`
+	ID                  uuid.UUID                        `json:"id"`
+	WorkspaceID         uuid.UUID                        `json:"workspace_id"`
+	Name                string                           `json:"name"`
+	Description         string                           `json:"description"`
+	Enabled             bool                             `json:"enabled"`
+	TriggerType         string                           `json:"trigger_type"`
+	TriggerConfig       repository.WorkflowTriggerConfig `json:"trigger_config"`
+	Conditions          repository.WorkflowConditionSet  `json:"conditions"`
+	Actions             repository.WorkflowActionList    `json:"actions"`
+	CreatedByID         uuid.UUID                        `json:"created_by_id"`
+	UpdatedByID         *string                          `json:"updated_by_id"`
+	RunCount            int32                            `json:"run_count"`
+	LastRunAt           *time.Time                       `json:"last_run_at"`
+	Deleted             bool                             `json:"deleted"`
+	CreatedAt           time.Time                        `json:"created_at"`
+	UpdatedAt           time.Time                        `json:"updated_at"`
+	LastRunStatus       *string                          `json:"last_run_status"`
+	LastRunError        *string                          `json:"last_run_error"`
+	Graph               repository.WorkflowGraph         `json:"graph"`
+	ConsecutiveFailures int32                            `json:"consecutive_failures"`
+	Draft               WorkflowDefinition               `json:"draft"`
 }
 
 func WorkflowFromModel(wf repository.Workflow) Workflow {
@@ -91,32 +91,32 @@ func WorkflowsFromModels(workflows []repository.Workflow) []Workflow {
 
 // WorkflowRun is one execution of a workflow.
 type WorkflowRun struct {
-	ID                uuid.UUID   `json:"id"`
-	WorkflowID        uuid.UUID   `json:"workflow_id"`
-	WorkspaceID       uuid.UUID   `json:"workspace_id"`
-	Status            string      `json:"status"`
-	TriggerType       string      `json:"trigger_type"`
-	TriggerPayload    interface{} `json:"trigger_payload"`
-	IdempotencyKey    *string     `json:"idempotency_key"`
-	ActionsSnapshot   interface{} `json:"actions_snapshot"`
-	ActionLog         interface{} `json:"action_log"`
-	NextActionIndex   int32       `json:"next_action_index"`
-	ConditionsMatched *bool       `json:"conditions_matched"`
-	Depth             int32       `json:"depth"`
-	RetryOf           *string     `json:"retry_of"`
-	Error             *string     `json:"error"`
-	StartedAt         *time.Time  `json:"started_at"`
-	ResumeAt          *time.Time  `json:"resume_at"`
-	FinishedAt        *time.Time  `json:"finished_at"`
-	CreatedAt         *time.Time  `json:"created_at"`
-	ClaimedAt         *time.Time  `json:"claimed_at"`
-	SourceType        *string     `json:"source_type"`
-	SourceID          *string     `json:"source_id"`
-	CancelRequestedAt *time.Time  `json:"cancel_requested_at"`
-	GraphSnapshot     interface{} `json:"graph_snapshot"`
-	DeadlineAt        *time.Time  `json:"deadline_at"`
-	OutcomeRecorded   bool        `json:"outcome_recorded"`
-	RetryAttempt      int32       `json:"retry_attempt"`
+	ID                uuid.UUID                        `json:"id"`
+	WorkflowID        uuid.UUID                        `json:"workflow_id"`
+	WorkspaceID       uuid.UUID                        `json:"workspace_id"`
+	Status            string                           `json:"status"`
+	TriggerType       string                           `json:"trigger_type"`
+	TriggerPayload    repository.WorkflowTriggerConfig `json:"trigger_payload"`
+	IdempotencyKey    *string                          `json:"idempotency_key"`
+	ActionsSnapshot   repository.WorkflowActionList    `json:"actions_snapshot"`
+	ActionLog         repository.WorkflowActionLogList `json:"action_log"`
+	NextActionIndex   int32                            `json:"next_action_index"`
+	ConditionsMatched *bool                            `json:"conditions_matched"`
+	Depth             int32                            `json:"depth"`
+	RetryOf           *string                          `json:"retry_of"`
+	Error             *string                          `json:"error"`
+	StartedAt         *time.Time                       `json:"started_at"`
+	ResumeAt          *time.Time                       `json:"resume_at"`
+	FinishedAt        *time.Time                       `json:"finished_at"`
+	CreatedAt         time.Time                        `json:"created_at"`
+	ClaimedAt         *time.Time                       `json:"claimed_at"`
+	SourceType        *string                          `json:"source_type"`
+	SourceID          *string                          `json:"source_id"`
+	CancelRequestedAt *time.Time                       `json:"cancel_requested_at"`
+	GraphSnapshot     repository.WorkflowGraph         `json:"graph_snapshot"`
+	DeadlineAt        time.Time                        `json:"deadline_at"`
+	OutcomeRecorded   bool                             `json:"outcome_recorded"`
+	RetryAttempt      int32                            `json:"retry_attempt"`
 }
 
 func WorkflowRunFromModel(run repository.WorkflowRun) WorkflowRun {
@@ -138,13 +138,13 @@ func WorkflowRunFromModel(run repository.WorkflowRun) WorkflowRun {
 		StartedAt:         optionalTime(run.StartedAt),
 		ResumeAt:          optionalTime(run.ResumeAt),
 		FinishedAt:        optionalTime(run.FinishedAt),
-		CreatedAt:         optionalTime(run.CreatedAt),
+		CreatedAt:         run.CreatedAt.Time,
 		ClaimedAt:         optionalTime(run.ClaimedAt),
 		SourceType:        run.SourceType,
 		SourceID:          run.SourceID,
 		CancelRequestedAt: optionalTime(run.CancelRequestedAt),
 		GraphSnapshot:     run.GraphSnapshot,
-		DeadlineAt:        optionalTime(run.DeadlineAt),
+		DeadlineAt:        run.DeadlineAt.Time,
 		OutcomeRecorded:   run.OutcomeRecorded,
 		RetryAttempt:      run.RetryAttempt,
 	}
@@ -153,33 +153,33 @@ func WorkflowRunFromModel(run repository.WorkflowRun) WorkflowRun {
 // WorkflowRunListItem is one row of the run list: the run plus the workflow
 // name the list query joins in.
 type WorkflowRunListItem struct {
-	ID                uuid.UUID   `json:"id"`
-	WorkflowID        uuid.UUID   `json:"workflow_id"`
-	WorkspaceID       uuid.UUID   `json:"workspace_id"`
-	Status            string      `json:"status"`
-	TriggerType       string      `json:"trigger_type"`
-	TriggerPayload    interface{} `json:"trigger_payload"`
-	IdempotencyKey    *string     `json:"idempotency_key"`
-	ActionsSnapshot   interface{} `json:"actions_snapshot"`
-	ActionLog         interface{} `json:"action_log"`
-	NextActionIndex   int32       `json:"next_action_index"`
-	ConditionsMatched *bool       `json:"conditions_matched"`
-	Depth             int32       `json:"depth"`
-	RetryOf           *string     `json:"retry_of"`
-	Error             *string     `json:"error"`
-	StartedAt         *time.Time  `json:"started_at"`
-	ResumeAt          *time.Time  `json:"resume_at"`
-	FinishedAt        *time.Time  `json:"finished_at"`
-	CreatedAt         *time.Time  `json:"created_at"`
-	ClaimedAt         *time.Time  `json:"claimed_at"`
-	SourceType        *string     `json:"source_type"`
-	SourceID          *string     `json:"source_id"`
-	CancelRequestedAt *time.Time  `json:"cancel_requested_at"`
-	GraphSnapshot     interface{} `json:"graph_snapshot"`
-	DeadlineAt        *time.Time  `json:"deadline_at"`
-	OutcomeRecorded   bool        `json:"outcome_recorded"`
-	RetryAttempt      int32       `json:"retry_attempt"`
-	WorkflowName      string      `json:"workflow_name"`
+	ID                uuid.UUID                        `json:"id"`
+	WorkflowID        uuid.UUID                        `json:"workflow_id"`
+	WorkspaceID       uuid.UUID                        `json:"workspace_id"`
+	Status            string                           `json:"status"`
+	TriggerType       string                           `json:"trigger_type"`
+	TriggerPayload    repository.WorkflowTriggerConfig `json:"trigger_payload"`
+	IdempotencyKey    *string                          `json:"idempotency_key"`
+	ActionsSnapshot   repository.WorkflowActionList    `json:"actions_snapshot"`
+	ActionLog         repository.WorkflowActionLogList `json:"action_log"`
+	NextActionIndex   int32                            `json:"next_action_index"`
+	ConditionsMatched *bool                            `json:"conditions_matched"`
+	Depth             int32                            `json:"depth"`
+	RetryOf           *string                          `json:"retry_of"`
+	Error             *string                          `json:"error"`
+	StartedAt         *time.Time                       `json:"started_at"`
+	ResumeAt          *time.Time                       `json:"resume_at"`
+	FinishedAt        *time.Time                       `json:"finished_at"`
+	CreatedAt         time.Time                        `json:"created_at"`
+	ClaimedAt         *time.Time                       `json:"claimed_at"`
+	SourceType        *string                          `json:"source_type"`
+	SourceID          *string                          `json:"source_id"`
+	CancelRequestedAt *time.Time                       `json:"cancel_requested_at"`
+	GraphSnapshot     repository.WorkflowGraph         `json:"graph_snapshot"`
+	DeadlineAt        time.Time                        `json:"deadline_at"`
+	OutcomeRecorded   bool                             `json:"outcome_recorded"`
+	RetryAttempt      int32                            `json:"retry_attempt"`
+	WorkflowName      string                           `json:"workflow_name"`
 }
 
 func WorkflowRunListItemFromRow(row repository.ListWorkflowRunsRow) WorkflowRunListItem {
@@ -201,13 +201,13 @@ func WorkflowRunListItemFromRow(row repository.ListWorkflowRunsRow) WorkflowRunL
 		StartedAt:         optionalTime(row.StartedAt),
 		ResumeAt:          optionalTime(row.ResumeAt),
 		FinishedAt:        optionalTime(row.FinishedAt),
-		CreatedAt:         optionalTime(row.CreatedAt),
+		CreatedAt:         row.CreatedAt.Time,
 		ClaimedAt:         optionalTime(row.ClaimedAt),
 		SourceType:        row.SourceType,
 		SourceID:          row.SourceID,
 		CancelRequestedAt: optionalTime(row.CancelRequestedAt),
 		GraphSnapshot:     row.GraphSnapshot,
-		DeadlineAt:        optionalTime(row.DeadlineAt),
+		DeadlineAt:        row.DeadlineAt.Time,
 		OutcomeRecorded:   row.OutcomeRecorded,
 		RetryAttempt:      row.RetryAttempt,
 		WorkflowName:      row.WorkflowName,
@@ -224,15 +224,15 @@ func WorkflowRunListItemsFromRows(rows []repository.ListWorkflowRunsRow) []Workf
 
 // WorkflowRunNode is one node of a graph run.
 type WorkflowRunNode struct {
-	RunID      uuid.UUID   `json:"run_id"`
-	NodeID     string      `json:"node_id"`
-	Status     string      `json:"status"`
-	Attempt    int32       `json:"attempt"`
-	Output     interface{} `json:"output"`
-	Error      *string     `json:"error"`
-	StartedAt  *time.Time  `json:"started_at"`
-	FinishedAt *time.Time  `json:"finished_at"`
-	ResumeAt   *time.Time  `json:"resume_at"`
+	RunID      uuid.UUID                        `json:"run_id"`
+	NodeID     string                           `json:"node_id"`
+	Status     string                           `json:"status"`
+	Attempt    int32                            `json:"attempt"`
+	Output     repository.WorkflowTriggerConfig `json:"output"`
+	Error      *string                          `json:"error"`
+	StartedAt  *time.Time                       `json:"started_at"`
+	FinishedAt *time.Time                       `json:"finished_at"`
+	ResumeAt   *time.Time                       `json:"resume_at"`
 }
 
 func WorkflowRunNodeFromModel(node repository.WorkflowRunNode) WorkflowRunNode {
@@ -264,7 +264,7 @@ type WorkflowVersion struct {
 	WorkspaceID uuid.UUID          `json:"workspace_id"`
 	Definition  WorkflowDefinition `json:"definition"`
 	CreatedByID uuid.UUID          `json:"created_by_id"`
-	CreatedAt   *time.Time         `json:"created_at"`
+	CreatedAt   time.Time          `json:"created_at"`
 }
 
 func WorkflowVersionFromModel(version repository.WorkflowVersion) WorkflowVersion {
@@ -274,7 +274,7 @@ func WorkflowVersionFromModel(version repository.WorkflowVersion) WorkflowVersio
 		WorkspaceID: version.WorkspaceID,
 		Definition:  WorkflowDefinitionFromModel(version.Definition),
 		CreatedByID: version.CreatedByID,
-		CreatedAt:   optionalTime(version.CreatedAt),
+		CreatedAt:   version.CreatedAt.Time,
 	}
 }
 
@@ -288,14 +288,14 @@ func WorkflowVersionsFromModels(versions []repository.WorkflowVersion) []Workflo
 
 // WorkflowTemplate is a ready-made workflow recipe offered in the builder.
 type WorkflowTemplate struct {
-	ID            string      `json:"id"`
-	Name          string      `json:"name"`
-	Description   string      `json:"description"`
-	Category      string      `json:"category"`
-	TriggerType   string      `json:"trigger_type"`
-	TriggerConfig interface{} `json:"trigger_config"`
-	Conditions    interface{} `json:"conditions"`
-	Actions       interface{} `json:"actions"`
+	ID            string                           `json:"id"`
+	Name          string                           `json:"name"`
+	Description   string                           `json:"description"`
+	Category      string                           `json:"category"`
+	TriggerType   string                           `json:"trigger_type"`
+	TriggerConfig repository.WorkflowTriggerConfig `json:"trigger_config"`
+	Conditions    repository.WorkflowConditionSet  `json:"conditions"`
+	Actions       repository.WorkflowActionList    `json:"actions"`
 }
 
 // WorkflowMeta lists the trigger types, action types and condition operators

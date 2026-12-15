@@ -120,11 +120,11 @@ export function SingleWeekCalendar() {
 		updateEvent.mutate({
 			eventId: event.id,
 			name: event.name,
-			description: event.description,
+			description: event.description ?? undefined,
 			is_private: event.is_private ?? false,
 			start_time: moved.toISOString(),
 			end_time: new Date(moved.getTime() + duration).toISOString(),
-			recurrence_rule: event.recurrence_rule,
+			recurrence_rule: event.recurrence_rule ?? undefined,
 			location: event.location || '',
 			is_all_day: event.is_all_day,
 			color: event.color || '',

@@ -18,6 +18,12 @@ func optionalUUID(value pgtype.UUID) *string {
 	return &out
 }
 
+// requiredUUID renders a uuid column sqlc types as nullable but whose query
+// (NOT NULL column, inner join) guarantees a value.
+func requiredUUID(value pgtype.UUID) string {
+	return uuid.UUID(value.Bytes).String()
+}
+
 // Task is one task row.
 type Task struct {
 	ID          uuid.UUID  `json:"id"`
