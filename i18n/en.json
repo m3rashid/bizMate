@@ -518,6 +518,8 @@
 	"Action undone": "Action undone",
 	"Agent run canceled": "Agent run canceled",
 	"Allowance updated successfully": "Allowance updated successfully",
+	"Request sent to your workspace admin": "Request sent to your workspace admin",
+	"You control the workspace budget": "You control the workspace budget",
 	"Connection approved": "Connection approved",
 	"Invalid action input": "Invalid action input",
 	"Invalid user ID": "Invalid user ID",

@@ -156,22 +156,45 @@ func ExecuteRun(ctx context.Context, queries *repository.Queries, runID uuid.UUI
 			return
 		}
 		period := pgtype.Date{Time: credits.CurrentPeriod(), Valid: true}
-		allowance, err := queries.GetAllowanceAccount(ctx, repository.GetAllowanceAccountParams{
+
+		// the allowance, the workspace pool and the background bucket are all
+		// real limits; warn on whichever is closest to exhaustion
+		type candidate struct {
+			label   string
+			account repository.CreditAccount
+		}
+		candidates := []candidate{}
+		if a, err := queries.GetAllowanceAccount(ctx, repository.GetAllowanceAccountParams{
 			WorkspaceID: run.WorkspaceID,
 			UserID:      pgtype.UUID{Bytes: run.OwnerID, Valid: true},
 			PeriodStart: period,
-		})
-		if err != nil || allowance.Limit <= 0 {
-			return
+		}); err == nil {
+			candidates = append(candidates, candidate{"allowance", a})
+		}
+		if a, err := queries.GetPoolAccount(ctx, repository.GetPoolAccountParams{WorkspaceID: run.WorkspaceID, PeriodStart: period}); err == nil {
+			candidates = append(candidates, candidate{"workspace pool", a})
+		}
+		if a, err := queries.GetBackgroundAccount(ctx, repository.GetBackgroundAccountParams{WorkspaceID: run.WorkspaceID, PeriodStart: period}); err == nil {
+			candidates = append(candidates, candidate{"background budget", a})
 		}
 
-		used := allowance.Used + allowance.Reserved
 		threshold := 0
-		switch {
-		case used >= allowance.Limit:
-			threshold = 100
-		case used >= allowance.Limit*0.8:
-			threshold = 80
+		var hit candidate
+		for _, c := range candidates {
+			if c.account.Limit <= 0 {
+				continue
+			}
+			used := c.account.Used + c.account.Reserved
+			t := 0
+			switch {
+			case used >= c.account.Limit:
+				t = 100
+			case used >= c.account.Limit*0.8:
+				t = 80
+			}
+			if t > threshold {
+				threshold, hit = t, c
+			}
 		}
 		if threshold <= budgetWarned {
 			return
@@ -180,17 +203,17 @@ func ExecuteRun(ctx context.Context, queries *repository.Queries, runID uuid.UUI
 
 		event := "budget.warning"
 		title := "Agent budget running low"
-		body := "Your agent has used 80% of its allowance."
+		body := fmt.Sprintf("Your agent has used 80%% of the %s.", hit.label)
 		if threshold == 100 {
 			event = "budget.exhausted"
 			title = "Agent budget exhausted"
-			body = "Your agent has used its whole allowance."
+			body = fmt.Sprintf("Your agent has used the whole %s.", hit.label)
 		}
 		go utils.LogInfo(repository.AgentEventBudgetThreshold, "", run.WorkspaceID, repository.AgentObjectType, repository.LogData{
 			"agent_id": run.AgentID.String(), "owner_id": run.OwnerID.String(), "threshold": fmt.Sprint(threshold),
 		})
 		_, _ = store.AppendEvent(persistCtx, runID, event, map[string]interface{}{
-			"used": allowance.Used, "reserved": allowance.Reserved, "limit": allowance.Limit,
+			"used": hit.account.Used, "reserved": hit.account.Reserved, "limit": hit.account.Limit, "account": hit.label,
 		})
 		notifications.NotifyAgentUser(ctx, queries, run.WorkspaceID, run.OwnerID, title, body,
 			"/app/"+run.WorkspaceID.String()+"/usage", run.AgentID)

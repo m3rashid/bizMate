@@ -104,6 +104,24 @@ export function useGetAgentUsageQuery(workspaceId: string, enabled = true) {
 	});
 }
 
+export function useRequestAgentBudgetMutation(workspaceId: string) {
+	return useMutation({
+		mutationFn: () => apiClient<ApiResponse<null>>(`/${workspaceId}/agents/usage/request`, { method: 'POST' }),
+	});
+}
+
+export function useUpdateAgentAllowanceMutation(workspaceId: string) {
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: (input: { userId: string; limit: number }) =>
+			apiClient<ApiResponse<unknown>>(`/${workspaceId}/agents/usage/allowance`, {
+				method: 'POST',
+				data: { user_id: input.userId, limit: input.limit },
+			}),
+		onSuccess: () => queryClient.invalidateQueries({ queryKey: [queryKeys.agentUsage, workspaceId] }),
+	});
+}
+
 export function useGetConnectionsQuery(workspaceId: string) {
 	return useQuery({
 		queryKey: [queryKeys.agentConnections, workspaceId],
