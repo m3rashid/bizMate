@@ -18,6 +18,7 @@ import (
 	"bizMate/utils"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
@@ -95,6 +96,17 @@ func ExecuteRun(ctx context.Context, queries *repository.Queries, runID uuid.UUI
 	}
 	if agentRow.Status != "active" {
 		fail("agent_inactive")
+		return
+	}
+	// the workspace policy is the real gate: a queued run must not call the
+	// model after an admin disabled agents
+	policy, err := queries.GetWorkspaceAgentPolicy(ctx, run.WorkspaceID)
+	if errors.Is(err, pgx.ErrNoRows) || (err == nil && !policy.Enabled) {
+		fail("agents_disabled")
+		return
+	}
+	if err != nil {
+		fail("policy_unavailable")
 		return
 	}
 

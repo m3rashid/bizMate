@@ -2,6 +2,7 @@ package agents
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -32,6 +33,15 @@ func createAgentRun(w http.ResponseWriter, r *http.Request) error {
 	}
 	if agent.Status != "active" {
 		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "This agent is paused"))
+	}
+	// the workspace policy is the gate, not just the agent row: a paused
+	// workspace must not spend model calls or credits
+	policy, err := queries.GetWorkspaceAgentPolicy(r.Context(), agent.WorkspaceID)
+	if errors.Is(err, pgx.ErrNoRows) || (err == nil && !policy.Enabled) {
+		return utils.NewError(http.StatusForbidden, i18n.ToLocalStringCtx(r.Context(), "Agents are not enabled in this workspace"))
+	}
+	if err != nil {
+		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	var req contracts.CreateAgentRunRequest

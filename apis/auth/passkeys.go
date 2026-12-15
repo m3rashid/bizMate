@@ -244,6 +244,12 @@ func finishPasskeyRegistration(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return utils.NewError(http.StatusUnauthorized)
 	}
+	// the ceremony cookie alone is not authority: it must belong to the
+	// session that is registering the passkey (a shared browser can keep an
+	// old cookie for five minutes)
+	if userID != utils.UserIDFromContext(r.Context()) {
+		return utils.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Invalid or expired passkey ceremony"))
+	}
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
 		return utils.NewError(http.StatusInternalServerError)

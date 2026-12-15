@@ -115,6 +115,11 @@ func removeCookie(w http.ResponseWriter) {
 	utils.ExpireTokenCookieHTTP(w)
 }
 
+// dummyPasswordHash equalizes the timing of the "no such account" and wrong
+// provider paths with a real bcrypt comparison, so login cannot be used to
+// enumerate accounts.
+const dummyPasswordHash = "$2a$14$Ujd6QmqLoQVlkssjby1N..XWg6bMxtPXgOQjE8OI8R2ichQfYFuqy"
+
 func comparePasswords(hashedPassword string, password string) bool {
 	if err := bcrypt.CompareHashAndPassword([]byte(hashedPassword), []byte(password)); err != nil {
 		fmt.Println(err)

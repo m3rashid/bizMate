@@ -36,10 +36,11 @@ type oauthProvider struct {
 }
 
 type oauthUser struct {
-	Email        string `json:"email"`
-	Name         string `json:"name"`
-	Picture      string `json:"picture"`
-	RefreshToken string `json:"-"`
+	Email         string `json:"email"`
+	EmailVerified *bool  `json:"email_verified"`
+	Name          string `json:"name"`
+	Picture       string `json:"picture"`
+	RefreshToken  string `json:"-"`
 }
 
 var oauthProviders = map[string]oauthProvider{}
@@ -204,6 +205,12 @@ func authCallback(w http.ResponseWriter, r *http.Request) error {
 	authCallbackUser.Email = normalizeEmail(authCallbackUser.Email)
 	if authCallbackUser.Email == "" {
 		http.Redirect(w, r, getRedirectUrl(false, "error=auth_failed"), http.StatusFound)
+		return nil
+	}
+	// a provider that says the address is unverified must not be trusted to
+	// prove account ownership (absent claim: providers like Google always send it)
+	if authCallbackUser.EmailVerified != nil && !*authCallbackUser.EmailVerified {
+		http.Redirect(w, r, getRedirectUrl(false, "error=email_not_verified"), http.StatusFound)
 		return nil
 	}
 

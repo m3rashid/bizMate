@@ -3,6 +3,7 @@ package mcp
 import (
 	"context"
 	"errors"
+	"sync"
 	"testing"
 	"time"
 
@@ -10,15 +11,20 @@ import (
 )
 
 type fakeStore struct {
+	mu      sync.Mutex
 	answers map[string][]byte
 }
 
 func (f *fakeStore) SaveElicitationAnswer(_ context.Context, arg repository.SaveElicitationAnswerParams) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.answers[arg.ID] = arg.Answer
 	return nil
 }
 
 func (f *fakeStore) GetElicitationAnswer(_ context.Context, id string) ([]byte, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	raw, ok := f.answers[id]
 	if !ok {
 		return nil, errors.New("no answer")
