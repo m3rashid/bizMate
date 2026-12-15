@@ -110,7 +110,7 @@ func requestBudget(ctx *fiber.Ctx) error {
 	notifications.NotifyAgentUser(ctx.Context(), queries, workspaceId, workspace.CreatedByID, "Agent budget requested",
 		utils.GetUserEmailFromCtx(ctx)+" asked for more agent budget.", "/app/"+workspaceId.String()+"/usage", userId)
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(nil, i18n.ToLocalString(ctx, "Request sent to your workspace admin")),
+		utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Request sent to your workspace admin")),
 	)
 }
 

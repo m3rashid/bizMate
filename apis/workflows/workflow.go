@@ -96,7 +96,7 @@ func listWorkflows(ctx *fiber.Ctx) error {
 
 	params := repository.ListWorkflowsParams{
 		WorkspaceID: workspaceId,
-		PageOffset:  (paginationRes.CurrentPage - 1) * paginationRes.Limit,
+		PageOffset:  (paginationRes.Page - 1) * paginationRes.Limit,
 		PageLimit:   paginationRes.Limit,
 	}
 	if raw := strings.TrimSpace(ctx.Query("enabled")); raw != "" {
@@ -256,7 +256,7 @@ func updateWorkflow(ctx *fiber.Ctx) error {
 	go utils.LogInfo(update_workflow, userEmail, workspaceId, repository.WorkflowObjectType, repository.LogData{
 		"workflow_id": reqBody.ID.String(), "workflow_name": reqBody.Name,
 	})
-	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(nil, i18n.ToLocalString(ctx, "Workflow updated successfully")))
+	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Workflow updated successfully")))
 }
 
 func deleteWorkflow(ctx *fiber.Ctx) error {
@@ -277,7 +277,7 @@ func deleteWorkflow(ctx *fiber.Ctx) error {
 	}
 
 	go utils.LogInfo(delete_workflow, userEmail, workspaceId, repository.WorkflowObjectType, repository.LogData{"workflow_id": workflowId.String()})
-	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(nil, i18n.ToLocalString(ctx, "Workflow deleted successfully")))
+	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Workflow deleted successfully")))
 }
 
 func runWorkflow(ctx *fiber.Ctx) error {

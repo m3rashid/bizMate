@@ -527,7 +527,7 @@ func paginateFormResponses(ctx *fiber.Ctx) error {
 
 	formResponses, err := repository.PaginateFormResponses(ctx.Context(), queries, repository.PaginateFormResponsesParams{
 		Limit:  int64(paginationRes.Limit),
-		Offset: int64((paginationRes.CurrentPage - 1) * paginationRes.Limit),
+		Offset: int64((paginationRes.Page - 1) * paginationRes.Limit),
 		Filter: filter,
 	})
 	if err != nil {

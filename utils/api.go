@@ -1,6 +1,7 @@
 package utils
 
 import (
+	"bizMate/contracts"
 	"bizMate/i18n"
 	"errors"
 	"fmt"
@@ -79,10 +80,11 @@ func GetDeviceIP(ctx *fiber.Ctx) string {
 	return ctx.IP()
 }
 
-func SendResponse(data interface{}, msg string) fiber.Map {
-	return fiber.Map{
-		"success": true,
-		"message": msg,
-		"data":    data,
+// SendResponse wraps a payload in the standard success envelope.
+func SendResponse[T any](data T, msg string) contracts.ApiResponse[T] {
+	return contracts.ApiResponse[T]{
+		Success: true,
+		Message: msg,
+		Data:    data,
 	}
 }

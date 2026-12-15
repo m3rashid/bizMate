@@ -151,7 +151,7 @@ func removeAllowedClient(ctx *fiber.Ctx) error {
 		"client_id": clientID.String(),
 	})
 
-	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(nil, i18n.ToLocalString(ctx, "External client removed")))
+	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "External client removed")))
 }
 
 func approvePendingClient(ctx *fiber.Ctx) error {
@@ -217,7 +217,7 @@ func approvePendingClient(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
-	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(nil, i18n.ToLocalString(ctx, "External client approved")))
+	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "External client approved")))
 }
 
 func rejectPendingClient(ctx *fiber.Ctx) error {
@@ -246,5 +246,5 @@ func rejectPendingClient(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
-	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(nil, i18n.ToLocalString(ctx, "External client rejected")))
+	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "External client rejected")))
 }

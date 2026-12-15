@@ -107,7 +107,7 @@ func saveFormDraft(ctx *fiber.Ctx) error {
 		}
 	}
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(nil, i18n.ToLocalString(ctx, "Draft saved successfully")),
+		utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Draft saved successfully")),
 	)
 }
 
@@ -118,7 +118,7 @@ func getFormDraft(ctx *fiber.Ctx) error {
 	}
 	key := draftKey(ctx, ctx.Query("token"))
 	if key == "" {
-		return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(nil, i18n.ToLocalString(ctx, "Draft fetched successfully")))
+		return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Draft fetched successfully")))
 	}
 
 	mongoDb, err := utils.GetMongoDB()
@@ -130,7 +130,7 @@ func getFormDraft(ctx *fiber.Ctx) error {
 	})
 	if err != nil {
 		if errors.Is(err, mongo.ErrNoDocuments) {
-			return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(nil, i18n.ToLocalString(ctx, "Draft fetched successfully")))
+			return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Draft fetched successfully")))
 		}
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
@@ -145,7 +145,7 @@ func deleteFormDraft(ctx *fiber.Ctx) error {
 	}
 	key := draftKey(ctx, ctx.Query("token"))
 	if key == "" {
-		return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(nil, i18n.ToLocalString(ctx, "Draft deleted successfully")))
+		return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Draft deleted successfully")))
 	}
 
 	mongoDb, err := utils.GetMongoDB()
@@ -158,7 +158,7 @@ func deleteFormDraft(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
-	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(nil, i18n.ToLocalString(ctx, "Draft deleted successfully")))
+	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Draft deleted successfully")))
 }
 
 // getMyFormResponse returns the signed-in responder's earlier answer, so a form
@@ -170,11 +170,11 @@ func getMyFormResponse(ctx *fiber.Ctx) error {
 	}
 	userId, _ := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 	if userId == uuid.Nil {
-		return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(nil, i18n.ToLocalString(ctx, "Response fetched successfully")))
+		return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Response fetched successfully")))
 	}
 
 	empty := func() error {
-		return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(nil, i18n.ToLocalString(ctx, "Response fetched successfully")))
+		return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Response fetched successfully")))
 	}
 	if !form.AllowResponseUpdate {
 		return empty()

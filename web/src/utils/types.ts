@@ -40,18 +40,11 @@ export type NextjsPageProps<Params = {}, SearchParams = {}> = {
 	searchParams: Promise<SearchParams>;
 };
 
-export type ApiResponse<T> = { data: T; message: string; success: boolean };
+export type { ApiResponse, PaginationResponse } from '@/api/generated/contracts';
+import type { PaginationResponse as GeneratedPaginationResponse } from '@/api/generated/contracts';
 
-export type PaginationType = {
-	limit: number;
-	count: number;
-	totalDocs: number;
-	page: number;
-	hasNextPage: boolean;
-	hasPreviousPage: boolean;
-};
-
-export type PaginationResponse<T> = PaginationType & { docs: Array<T> };
+// page metadata without the documents, derived from the contract
+export type PaginationType = Omit<GeneratedPaginationResponse<unknown>, 'docs'>;
 
 export type BaseModel = {
 	id: ID;

@@ -119,6 +119,6 @@ func deleteAgentSchedule(ctx *fiber.Ctx) error {
 	}
 
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(nil, i18n.ToLocalString(ctx, "Schedule deleted successfully")),
+		utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Schedule deleted successfully")),
 	)
 }

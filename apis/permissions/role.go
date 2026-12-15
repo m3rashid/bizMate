@@ -86,7 +86,7 @@ func createRole(ctx *fiber.Ctx) error {
 			"role_name": reqBody.Name,
 		},
 	)
-	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(nil, i18n.ToLocalString(ctx, "Role created successfully")))
+	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Role created successfully")))
 }
 
 func getRoleById(ctx *fiber.Ctx) error {
@@ -229,7 +229,7 @@ func updateRole(ctx *fiber.Ctx) error {
 		},
 	)
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(nil, i18n.ToLocalString(ctx, "Role updated successfully")),
+		utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Role updated successfully")),
 	)
 }
 
@@ -296,7 +296,7 @@ func deleteRole(ctx *fiber.Ctx) error {
 		},
 	)
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(nil, i18n.ToLocalString(ctx, "Role deleted successfully")),
+		utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Role deleted successfully")),
 	)
 }
 
@@ -386,7 +386,7 @@ func addUserToRole(ctx *fiber.Ctx) error {
 	)
 	go notifyRolesUpdate(queries, workspaceId, reqBody.UserId, add_user_to_role)
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(nil, i18n.ToLocalString(ctx, "User added to role successfully")),
+		utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "User added to role successfully")),
 	)
 }
 
@@ -470,7 +470,7 @@ func removeUserFromRole(ctx *fiber.Ctx) error {
 	)
 	go notifyRolesUpdate(queries, workspaceId, reqBody.UserId, remove_user_from_role)
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(nil, i18n.ToLocalString(ctx, "User removed from role successfully")),
+		utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "User removed from role successfully")),
 	)
 }
 
@@ -575,7 +575,7 @@ func addBarePermissionToUser(ctx *fiber.Ctx) error {
 	)
 	go notifyBarePermissionsUpdate(queries, workspaceId, reqBody.UserId, add_bare_permission_to_user)
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(nil, i18n.ToLocalString(ctx, "Permission added successfully")),
+		utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Permission added successfully")),
 	)
 }
 
@@ -675,7 +675,7 @@ func removeBarePermissionFromUser(ctx *fiber.Ctx) error {
 	)
 	go notifyBarePermissionsUpdate(queries, workspaceId, reqBody.UserId, remove_bare_permission_from_user)
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(nil, i18n.ToLocalString(ctx, "Permission removed successfully")),
+		utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Permission removed successfully")),
 	)
 }
 

@@ -110,7 +110,7 @@ func updateChecklistItem(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
-	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(nil, i18n.ToLocalString(ctx, "Checklist item updated successfully")))
+	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Checklist item updated successfully")))
 }
 
 func deleteChecklistItem(ctx *fiber.Ctx) error {
@@ -140,7 +140,7 @@ func deleteChecklistItem(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
-	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(nil, i18n.ToLocalString(ctx, "Checklist item deleted successfully")))
+	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Checklist item deleted successfully")))
 }
 
 func normalizeChecklistText(text string) (string, bool) {

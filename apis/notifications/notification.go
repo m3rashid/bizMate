@@ -51,7 +51,7 @@ func listNotifications(ctx *fiber.Ctx) error {
 		UserID:      userId,
 		WorkspaceID: workspaceId,
 		Limit:       paginationRes.Limit,
-		Offset:      (paginationRes.CurrentPage - 1) * paginationRes.Limit,
+		Offset:      (paginationRes.Page - 1) * paginationRes.Limit,
 		Category:    category,
 	})
 	if err != nil {
@@ -137,7 +137,7 @@ func markAllNotificationsRead(ctx *fiber.Ctx) error {
 	}
 
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(nil, i18n.ToLocalString(ctx, "All notifications marked as read")),
+		utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "All notifications marked as read")),
 	)
 }
 

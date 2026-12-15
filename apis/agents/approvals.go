@@ -231,7 +231,7 @@ func decideApproval(ctx *fiber.Ctx) error {
 		})
 		notifications.NotifyAgentUser(ctx.Context(), queries, workspaceId, approval.OwnerID, "Approval rejected",
 			action.ToolName+" was not approved.", fmt.Sprintf("/app/%s/approvals", workspaceId), approvalId)
-		return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(nil, i18n.ToLocalString(ctx, "Approval rejected")))
+		return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Approval rejected")))
 	}
 
 	// an approver may correct the proposal before it runs; the diff stays in sync
@@ -325,7 +325,7 @@ func decideApproval(ctx *fiber.Ctx) error {
 	notifications.NotifyAgentUser(ctx.Context(), queries, workspaceId, approval.OwnerID, "Approval accepted",
 		action.ToolName+" was approved.", fmt.Sprintf("/app/%s/approvals", workspaceId), approvalId)
 
-	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(nil, i18n.ToLocalString(ctx, "Approval accepted")))
+	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Approval accepted")))
 }
 
 func undoAction(ctx *fiber.Ctx) error {
@@ -365,7 +365,7 @@ func undoAction(ctx *fiber.Ctx) error {
 	}
 
 	agentdomain.StartUndo(ctx.Context(), queries, workspaceId, action.ID)
-	return ctx.Status(fiber.StatusAccepted).JSON(utils.SendResponse(nil, i18n.ToLocalString(ctx, "Undo requested")))
+	return ctx.Status(fiber.StatusAccepted).JSON(utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Undo requested")))
 }
 
 // undoRun reverses every completed, still-undoable action of one run.

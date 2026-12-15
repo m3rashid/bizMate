@@ -183,7 +183,7 @@ func changePassword(ctx *fiber.Ctx) error {
 
 	go utils.LogInfo(change_password, userEmail, uuid.Nil, repository.UserObjectType)
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(nil, i18n.ToLocalString(ctx, "Password changed successfully")),
+		utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Password changed successfully")),
 	)
 }
 
@@ -254,7 +254,7 @@ func changeEmail(ctx *fiber.Ctx) error {
 
 	go utils.LogInfo(change_email, userEmail, uuid.Nil, repository.UserObjectType, repository.LogData{"new_email": newEmail})
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(nil, i18n.ToLocalString(ctx, "Check your new inbox to verify the address, then log in again")),
+		utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Check your new inbox to verify the address, then log in again")),
 	)
 }
 
@@ -304,7 +304,7 @@ func deleteAccount(ctx *fiber.Ctx) error {
 	removeCookie(ctx)
 	go utils.LogInfo(delete_account, userEmail, uuid.Nil, repository.UserObjectType)
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(nil, i18n.ToLocalString(ctx, "Account deleted")),
+		utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Account deleted")),
 	)
 }
 
@@ -372,7 +372,7 @@ func revokeAccountSession(ctx *fiber.Ctx) error {
 
 	go utils.LogInfo(revoke_session, utils.GetUserEmailFromCtx(ctx), uuid.Nil, repository.UserObjectType, repository.LogData{"session_id": reqBody.SessionId.String()})
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(nil, i18n.ToLocalString(ctx, "Session revoked")),
+		utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Session revoked")),
 	)
 }
 
@@ -550,7 +550,7 @@ func disableTwoFactor(ctx *fiber.Ctx) error {
 	go sendTwoFactorStatusEmail(user, false)
 	go utils.LogInfo(disable_2fa, user.Email, uuid.Nil, repository.UserObjectType)
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(nil, i18n.ToLocalString(ctx, "Two-factor authentication disabled")),
+		utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Two-factor authentication disabled")),
 	)
 }
 

@@ -108,7 +108,7 @@ func requestEmailOtp(ctx *fiber.Ctx) error {
 	}()
 
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(nil, i18n.ToLocalString(ctx, "If this account has email access, a login code is on its way")),
+		utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "If this account has email access, a login code is on its way")),
 	)
 }
 

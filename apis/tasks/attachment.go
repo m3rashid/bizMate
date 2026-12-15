@@ -227,7 +227,7 @@ func deleteTaskAttachmentHandler(ctx *fiber.Ctx) error {
 		}
 	}
 
-	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(nil, i18n.ToLocalString(ctx, "File deleted successfully")))
+	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "File deleted successfully")))
 }
 
 // deleteTaskAttachmentFiles removes stored bytes when a task is deleted.

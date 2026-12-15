@@ -342,7 +342,7 @@ func deletePasskey(ctx *fiber.Ctx) error {
 
 	go utils.LogInfo(remove_passkey, user.Email, uuid.Nil, repository.UserObjectType)
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(nil, i18n.ToLocalString(ctx, "Passkey removed")),
+		utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Passkey removed")),
 	)
 }
 

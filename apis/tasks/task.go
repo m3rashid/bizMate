@@ -233,7 +233,7 @@ func updateTaskStatus(ctx *fiber.Ctx) error {
 		"workspace_id": workspaceId.String(),
 	}, "task_status:"+taskId.String()+":"+status)
 
-	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(nil, i18n.ToLocalString(ctx, "Task updated successfully")))
+	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Task updated successfully")))
 }
 
 func deleteTask(ctx *fiber.Ctx) error {
@@ -273,7 +273,7 @@ func deleteTask(ctx *fiber.Ctx) error {
 		}
 	}
 
-	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(nil, i18n.ToLocalString(ctx, "Task deleted successfully")))
+	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Task deleted successfully")))
 }
 
 func getTask(ctx *fiber.Ctx) error {
@@ -344,7 +344,7 @@ func paginateTasks(ctx *fiber.Ctx) error {
 	tasks, err := queries.ListTasks(ctx.Context(), repository.ListTasksParams{
 		WorkspaceID: workspaceId,
 		PageLimit:   pgRes.Limit,
-		PageOffset:  (pgRes.CurrentPage - 1) * pgRes.Limit,
+		PageOffset:  (pgRes.Page - 1) * pgRes.Limit,
 		ProjectID:   params.ProjectID,
 		Status:      params.Status,
 		AssigneeID:  params.AssigneeID,

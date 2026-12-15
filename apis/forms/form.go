@@ -143,7 +143,7 @@ func paginateForms(ctx *fiber.Ctx) error {
 	forms, err := queries.PaginateForms(ctx.Context(), repository.PaginateFormsParams{
 		WorkspaceID: workspaceId,
 		Limit:       paginationRes.Limit,
-		Offset:      (paginationRes.CurrentPage - 1) * paginationRes.Limit,
+		Offset:      (paginationRes.Page - 1) * paginationRes.Limit,
 		Search:      search,
 		Active:      active,
 	})

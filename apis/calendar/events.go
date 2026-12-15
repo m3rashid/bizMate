@@ -446,7 +446,7 @@ func updateCalendarEvent(ctx *fiber.Ctx) error {
 			"workspace_id": workspaceId.String(),
 		}, "calendar_event_created:"+newEventId.String())
 		return ctx.Status(fiber.StatusOK).JSON(
-			utils.SendResponse(nil, i18n.ToLocalString(ctx, "Calendar event updated successfully")),
+			utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Calendar event updated successfully")),
 		)
 	}
 
@@ -561,7 +561,7 @@ func updateCalendarEvent(ctx *fiber.Ctx) error {
 		repository.LogData{"event_id": reqBody.EventId.String(), "name": reqBody.Name},
 	)
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(nil, i18n.ToLocalString(ctx, "Calendar event updated successfully")),
+		utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Calendar event updated successfully")),
 	)
 }
 
@@ -636,7 +636,7 @@ func deleteCalendarEvent(ctx *fiber.Ctx) error {
 			}
 		}
 		return ctx.Status(fiber.StatusOK).JSON(
-			utils.SendResponse(nil, i18n.ToLocalString(ctx, "Calendar event deleted successfully")),
+			utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Calendar event deleted successfully")),
 		)
 	}
 
@@ -673,7 +673,7 @@ func deleteCalendarEvent(ctx *fiber.Ctx) error {
 		repository.LogData{"event_id": eventId},
 	)
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(nil, i18n.ToLocalString(ctx, "Calendar event deleted successfully")),
+		utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Calendar event deleted successfully")),
 	)
 }
 
@@ -723,6 +723,6 @@ func respondToCalendarInvite(ctx *fiber.Ctx) error {
 	}
 
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(nil, i18n.ToLocalString(ctx, "Invite response saved")),
+		utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Invite response saved")),
 	)
 }

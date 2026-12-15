@@ -95,7 +95,7 @@ func deleteTaskLabel(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
-	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(nil, i18n.ToLocalString(ctx, "Label deleted successfully")))
+	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Label deleted successfully")))
 }
 
 func listTaskMemberOptions(ctx *fiber.Ctx) error {

@@ -113,7 +113,7 @@ func deleteSavedView(ctx *fiber.Ctx) error {
 	}); err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
-	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(nil, i18n.ToLocalString(ctx, "Saved view deleted successfully")))
+	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Saved view deleted successfully")))
 }
 
 func bulkUpdateTasks(ctx *fiber.Ctx) error {

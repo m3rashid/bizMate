@@ -28,7 +28,7 @@ func listRuns(ctx *fiber.Ctx) error {
 
 	params := repository.ListWorkflowRunsParams{
 		WorkspaceID: workspaceId,
-		PageOffset:  (paginationRes.CurrentPage - 1) * paginationRes.Limit,
+		PageOffset:  (paginationRes.Page - 1) * paginationRes.Limit,
 		PageLimit:   paginationRes.Limit,
 	}
 	if raw := ctx.Query("workflow_id"); raw != "" {
@@ -170,7 +170,7 @@ func cancelRun(ctx *fiber.Ctx) error {
 	if err := repository.New(pgConn).RequestCancelWorkflowRun(ctx.Context(), repository.RequestCancelWorkflowRunParams{ID: runId, WorkspaceID: workspaceId}); err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
-	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(nil, i18n.ToLocalString(ctx, "Workflow run canceled")))
+	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Workflow run canceled")))
 }
 
 func retryRun(ctx *fiber.Ctx) error {

@@ -94,7 +94,7 @@ func paginateWorkspaceActivity(ctx *fiber.Ctx) error {
 		mongoConn,
 		repository.PaginateWorkspaceActivityParams{
 			Limit:       int64(paginationRes.Limit),
-			Offset:      int64(paginationRes.CurrentPage-1) * int64(paginationRes.Limit),
+			Offset:      int64(paginationRes.Page-1) * int64(paginationRes.Limit),
 			WorkspaceID: workspaceid,
 			Filters:     filters,
 		},
@@ -142,7 +142,7 @@ func paginateSingleUserActivity(ctx *fiber.Ctx) error {
 		mongoConn,
 		repository.PaginateSingleUserActivityParams{
 			Limit:       int64(paginationRes.Limit),
-			Offset:      int64(paginationRes.CurrentPage-1) * int64(paginationRes.Limit),
+			Offset:      int64(paginationRes.Page-1) * int64(paginationRes.Limit),
 			WorkspaceID: workspaceId,
 			UserEmail:   userEmail,
 		},

@@ -102,6 +102,6 @@ func updateFormBody(ctx *fiber.Ctx) error {
 		repository.LogData{"form_id": form.ID.String()},
 	)
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(nil, i18n.ToLocalString(ctx, "Form Body created successfully")),
+		utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Form Body created successfully")),
 	)
 }

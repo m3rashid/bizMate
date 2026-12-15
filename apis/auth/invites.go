@@ -221,7 +221,7 @@ func acceptOrRejectWorkspaceInvite(ctx *fiber.Ctx) error {
 	}
 
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(
+		utils.SendResponse[any](
 			nil,
 			utils.Ternary(
 				*reqBody.Accepted,
@@ -294,7 +294,7 @@ func sendWorkspaceInvite(ctx *fiber.Ctx) error {
 		repository.LogData{"email": reqBody.Email},
 	)
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(nil, i18n.ToLocalString(ctx, "Invite sent successfully")),
+		utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Invite sent successfully")),
 	)
 }
 
@@ -349,7 +349,7 @@ func revokeWorkspaceInvite(ctx *fiber.Ctx) error {
 		repository.LogData{"invite_id": reqBody.InviteID.String()},
 	)
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(nil, i18n.ToLocalString(ctx, "Invite revoked successfully")),
+		utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Invite revoked successfully")),
 	)
 }
 

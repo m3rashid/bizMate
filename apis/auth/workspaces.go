@@ -271,7 +271,7 @@ func removeUserFromWorkspace(ctx *fiber.Ctx) error {
 		}
 	}()
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(nil, i18n.ToLocalString(ctx, "User removed from workspace successfully")),
+		utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "User removed from workspace successfully")),
 	)
 }
 
@@ -387,7 +387,7 @@ func deleteWorkspace(ctx *fiber.Ctx) error {
 
 	go utils.LogInfo(delete_workspace, userEmail, workspaceId, repository.WorkspaceObjectType)
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(nil, i18n.ToLocalString(ctx, "Workspace deleted successfully")),
+		utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Workspace deleted successfully")),
 	)
 }
 
@@ -449,7 +449,7 @@ func transferWorkspaceOwnership(ctx *fiber.Ctx) error {
 	// the workspace stays active and every member keeps access: only the owner changes
 	go utils.LogInfo(transfer_workspace_ownership, userEmail, workspaceId, repository.WorkspaceObjectType, repository.LogData{"new_owner_id": reqBody.UserID.String()})
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(nil, i18n.ToLocalString(ctx, "Workspace ownership transferred successfully")),
+		utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Workspace ownership transferred successfully")),
 	)
 }
 
@@ -511,7 +511,7 @@ func leaveWorkspace(ctx *fiber.Ctx) error {
 
 	go utils.LogInfo(leave_workspace, userEmail, workspaceId, repository.WorkspaceObjectType)
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(nil, i18n.ToLocalString(ctx, "You left the workspace")),
+		utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "You left the workspace")),
 	)
 }
 

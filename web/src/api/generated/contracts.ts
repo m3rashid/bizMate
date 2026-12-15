@@ -579,6 +579,30 @@ export interface DashboardResponse {
 }
 
 //////////
+// source: envelope.go
+
+/**
+ * ApiResponse is the envelope every JSON endpoint returns.
+ */
+export interface ApiResponse<T extends any> {
+  data: T;
+  message: string;
+  success: boolean;
+}
+/**
+ * PaginationResponse is a page of documents plus its metadata.
+ */
+export interface PaginationResponse<T extends any> {
+  docs: T[];
+  limit: number /* int32 */;
+  count: number /* int */;
+  totalDocs: number /* int64 */;
+  page: number /* int32 */;
+  hasNextPage: boolean;
+  hasPreviousPage: boolean;
+}
+
+//////////
 // source: export.go
 
 /**

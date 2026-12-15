@@ -1,6 +1,7 @@
 package utils
 
 import (
+	"bizMate/contracts"
 	"bizMate/i18n"
 	"errors"
 	"fmt"
@@ -356,10 +357,10 @@ func getFiberConfig() fiber.Config {
 			if _, ok := err.(*fiber.Error); ok && message == fiber.NewError(code).Message {
 				message = i18n.ToLocalString(ctx, message)
 			}
-			return ctx.Status(code).JSON(fiber.Map{
-				"data":    nil,
-				"success": false,
-				"message": message,
+			return ctx.Status(code).JSON(contracts.ApiResponse[any]{
+				Data:    nil,
+				Success: false,
+				Message: message,
 			})
 		},
 	}

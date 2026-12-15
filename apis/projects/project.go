@@ -271,7 +271,7 @@ func deleteProject(ctx *fiber.Ctx) error {
 	if err := tx.Commit(ctx.Context()); err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
-	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(nil, i18n.ToLocalString(ctx, "Project deleted successfully")))
+	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Project deleted successfully")))
 }
 
 func getProject(ctx *fiber.Ctx) error {
@@ -343,7 +343,7 @@ func paginateProjects(ctx *fiber.Ctx) error {
 		Status:      status,
 		Search:      search,
 		PageLimit:   pgRes.Limit,
-		PageOffset:  (pgRes.CurrentPage - 1) * pgRes.Limit,
+		PageOffset:  (pgRes.Page - 1) * pgRes.Limit,
 	})
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)

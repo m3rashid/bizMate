@@ -304,7 +304,7 @@ func credentialsRegister(ctx *fiber.Ctx) error {
 
 	go utils.LogInfo(user_register, user.Email, uuid.Nil, repository.UserObjectType)
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(
+		utils.SendResponse[any](
 			nil,
 			i18n.ToLocalString(ctx, "Account created. Check your email to verify your address before logging in"),
 		),
@@ -317,7 +317,7 @@ func credentialsRegister(ctx *fiber.Ctx) error {
 // that needs email verification.
 func sendRegistrationEmailTaken(ctx *fiber.Ctx) error {
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(
+		utils.SendResponse[any](
 			nil,
 			i18n.ToLocalString(ctx, "If an account with that email exists, log in or reset your password"),
 		),
@@ -346,7 +346,7 @@ func paginateWorkspaceUsers(ctx *fiber.Ctx) error {
 	users, err := queries.PaginateUsersInWorkspace(ctx.Context(), repository.PaginateUsersInWorkspaceParams{
 		WorkspaceID: workspaceId,
 		Limit:       paginationRes.Limit,
-		Offset:      (paginationRes.CurrentPage - 1) * paginationRes.Limit,
+		Offset:      (paginationRes.Page - 1) * paginationRes.Limit,
 		Search:      search,
 	})
 	if err != nil {
