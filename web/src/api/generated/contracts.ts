@@ -119,3 +119,64 @@ export interface PublicConfig {
   passkeysEnabled: boolean;
   googleOauthEnabled: boolean;
 }
+
+//////////
+// source: form.go
+
+/**
+ * Form mirrors the form row returned by the forms endpoints. Rich JSON fields
+ * (the element tree, routing rules) are opaque here: the web app refines them
+ * with its own union types.
+ */
+export interface Form {
+  id: any /* uuid.UUID */;
+  deleted?: boolean;
+  created_at: any /* time.Time */;
+  workspace_id: any /* uuid.UUID */;
+  created_by_id: any /* uuid.UUID */;
+  title: string;
+  description: string;
+  form_body: any;
+  active?: boolean;
+  submit_text?: string;
+  cancel_text?: string;
+  send_response_email?: boolean;
+  allow_anonymous_responses?: boolean;
+  allow_multiple_responses?: boolean;
+  first_viewed_at?: any /* time.Time */;
+  logo_url: string;
+  primary_color: string;
+  thank_you_message: string;
+  redirect_url: string;
+  max_responses: number /* int32 */;
+  closes_at?: any /* time.Time */;
+  one_response_per_email: boolean;
+  allow_response_update: boolean;
+  notification_rules: any;
+}
+/**
+ * FormSummary is one row of the forms list: the query leaves out the body and
+ * routing rules, which only the single-form endpoint returns.
+ */
+export interface FormSummary {
+  id: any /* uuid.UUID */;
+  created_at: any /* time.Time */;
+  workspace_id: any /* uuid.UUID */;
+  created_by_id: any /* uuid.UUID */;
+  title: string;
+  active?: boolean;
+  description: string;
+  send_response_email?: boolean;
+  allow_anonymous_responses?: boolean;
+  allow_multiple_responses?: boolean;
+  submit_text?: string;
+  cancel_text?: string;
+  logo_url: string;
+  primary_color: string;
+  thank_you_message: string;
+  redirect_url: string;
+  max_responses: number /* int32 */;
+  closes_at?: any /* time.Time */;
+  one_response_per_email: boolean;
+  allow_response_update: boolean;
+}

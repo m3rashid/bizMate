@@ -1,4 +1,5 @@
 import { FormElementType } from '@/components/apps/forms/renderer/types';
+import type { Form as GeneratedForm } from '@/api/generated/contracts';
 import { exportableTables, permissionLevelNumbers, permissionObjectTypes } from '@/utils/constants';
 import { ReactNode } from 'react';
 
@@ -65,28 +66,12 @@ export type { Workspace, WorkspaceInvite, WorkspaceInviteRecord } from '@/api/ge
 
 export type ExportableTable = (typeof exportableTables)[number];
 
-export type Form = BaseModel &
-	WorkspaceScope &
-	CreatedBy & {
-		title: string;
-		description: string;
-		form_body: FormElementType[];
-		active: boolean;
-		submit_text: string;
-		cancel_text: string;
-		send_response_email: boolean;
-		allow_anonymous_responses: boolean;
-		allow_multiple_responses: boolean;
-		logo_url: string;
-		primary_color: string;
-		thank_you_message: string;
-		redirect_url: string;
-		max_responses: number;
-		closes_at: string | null;
-		one_response_per_email: boolean;
-		allow_response_update: boolean;
-		notification_rules?: FormNotificationRule[];
-	};
+// The API contract is generated from bizMate/contracts; the element tree and
+// routing rules keep the designer's own union types on top of it.
+export type Form = GeneratedForm & {
+	form_body: FormElementType[];
+	notification_rules?: FormNotificationRule[];
+};
 
 // FormNotificationRule routes a response to the listed workspace members when
 // its condition matches the answers.

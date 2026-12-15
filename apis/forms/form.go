@@ -1,6 +1,7 @@
 package forms
 
 import (
+	"bizMate/contracts"
 	"bizMate/i18n"
 	"bizMate/repository"
 	"bizMate/utils"
@@ -115,7 +116,7 @@ func paginateForms(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Unknown workspace"))
 	}
 
-	paginationRes := utils.PaginationResponse[repository.PaginateFormsRow]{}
+	paginationRes := utils.PaginationResponse[contracts.FormSummary]{}
 	if err := paginationRes.ParseQuery(ctx, 50); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Incorrect Parameters"))
 	}
@@ -151,7 +152,7 @@ func paginateForms(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
-	paginationRes.Docs = forms
+	paginationRes.Docs = contracts.FormSummariesFromRows(forms)
 	formsCount, err := queries.GetFormsCount(ctx.Context(), repository.GetFormsCountParams{
 		WorkspaceID: workspaceId,
 		Search:      search,
@@ -222,7 +223,7 @@ func getOneForm(ctx *fiber.Ctx) error {
 	}
 
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(form, i18n.ToLocalString(ctx, "Form received successfully")),
+		utils.SendResponse(contracts.FormFromModel(form), i18n.ToLocalString(ctx, "Form received successfully")),
 	)
 }
 
