@@ -5,34 +5,34 @@ export type uuid = string;
 //////////
 // source: form.go
 
-export type Props = { [key: string]: any};
+export type Props = { [key: string]: any };
 export type FormElementName = string;
-export const Input: FormElementName = "input";
-export const TextareaInput: FormElementName = "textareaInput";
-export const PhoneNumberInput: FormElementName = "phoneNumberInput";
-export const RichTextInput: FormElementName = "richTextInput";
-export const Paragraph: FormElementName = "paragraph";
-export const Image: FormElementName = "image";
-export const Link: FormElementName = "link";
-export const Heading: FormElementName = "heading";
-export const Code: FormElementName = "code";
-export const TogglerInput: FormElementName = "togglerInput";
-export const SingleSelectInput: FormElementName = "singleSelectInput";
-export const RadioInput: FormElementName = "radioInput";
-export const MultiSelectInput: FormElementName = "multiSelectInput";
-export const NumberInput: FormElementName = "numberInput";
-export const RatingInput: FormElementName = "ratingInput";
-export const FileUploadInput: FormElementName = "fileUploadInput";
-export const HiddenInput: FormElementName = "hiddenInput";
-export const SectionHeading: FormElementName = "sectionHeading";
-export const Divider: FormElementName = "divider";
-export const PageBreak: FormElementName = "pageBreak";
-export const DateInput: FormElementName = "dateInput";
+export const Input: FormElementName = 'input';
+export const TextareaInput: FormElementName = 'textareaInput';
+export const PhoneNumberInput: FormElementName = 'phoneNumberInput';
+export const RichTextInput: FormElementName = 'richTextInput';
+export const Paragraph: FormElementName = 'paragraph';
+export const Image: FormElementName = 'image';
+export const Link: FormElementName = 'link';
+export const Heading: FormElementName = 'heading';
+export const Code: FormElementName = 'code';
+export const TogglerInput: FormElementName = 'togglerInput';
+export const SingleSelectInput: FormElementName = 'singleSelectInput';
+export const RadioInput: FormElementName = 'radioInput';
+export const MultiSelectInput: FormElementName = 'multiSelectInput';
+export const NumberInput: FormElementName = 'numberInput';
+export const RatingInput: FormElementName = 'ratingInput';
+export const FileUploadInput: FormElementName = 'fileUploadInput';
+export const HiddenInput: FormElementName = 'hiddenInput';
+export const SectionHeading: FormElementName = 'sectionHeading';
+export const Divider: FormElementName = 'divider';
+export const PageBreak: FormElementName = 'pageBreak';
+export const DateInput: FormElementName = 'dateInput';
 export interface FormElementType {
-  id: string;
-  name: FormElementName;
-  props: { [key: string]: any};
-  children: FormElementType[];
+	id: string;
+	name: FormElementName;
+	props: { [key: string]: any };
+	children: FormElementType[];
 }
 export type FormBody = FormElementType[];
 
@@ -44,26 +44,26 @@ export type FormBody = FormElementType[];
  * Show and Require apply to any element; Jumps apply to a page break.
  */
 export interface FormLogic {
-  show?: WorkflowConditionSet;
-  require?: WorkflowConditionSet;
-  jumps?: FormJump[];
+	show?: WorkflowConditionSet;
+	require?: WorkflowConditionSet;
+	jumps?: FormJump[];
 }
 /**
  * FormJump routes the flow when its condition matches: Target is a 1-based
  * page number, or "end" to finish the form.
  */
 export interface FormJump {
-  condition: WorkflowConditionSet;
-  target: any;
+	condition: WorkflowConditionSet;
+	target: any;
 }
-export const FormJumpEnd = "end";
+export const FormJumpEnd = 'end';
 /**
  * FormNotificationRule routes a response to workspace members when its
  * condition matches the submitted answers.
  */
 export interface FormNotificationRule {
-  condition: WorkflowConditionSet;
-  user_ids: string[];
+	condition: WorkflowConditionSet;
+	user_ids: string[];
 }
 export type FormNotificationRuleList = FormNotificationRule[];
 
@@ -74,47 +74,47 @@ export type FormNotificationRuleList = FormNotificationRule[];
  * WorkflowTriggerConfig is the free-form trigger setup (form id, task event,
  * schedule interval) stored with the workflow.
  */
-export type WorkflowTriggerConfig = { [key: string]: any};
+export type WorkflowTriggerConfig = { [key: string]: any };
 /**
  * WorkflowConditionSet is the stored condition tree: groups joined by Match
  * ("all"/"any"), each group's conditions joined by its own Match.
  */
 export interface WorkflowConditionSet {
-  match: string;
-  groups: WorkflowConditionGroup[];
+	match: string;
+	groups: WorkflowConditionGroup[];
 }
 export interface WorkflowConditionGroup {
-  match: string;
-  conditions: WorkflowCondition[];
+	match: string;
+	conditions: WorkflowCondition[];
 }
 /**
  * WorkflowCondition compares a dotted payload field with a value.
  */
 export interface WorkflowCondition {
-  field: string;
-  operator: string;
-  value: any;
+	field: string;
+	operator: string;
+	value: any;
 }
 /**
  * WorkflowAction is one ordered step of a workflow.
  */
 export interface WorkflowAction {
-  type: string;
-  config: { [key: string]: any};
+	type: string;
+	config: { [key: string]: any };
 }
 export type WorkflowActionList = WorkflowAction[];
 /**
  * WorkflowActionLog is the per-step evidence kept on a run.
  */
 export interface WorkflowActionLog {
-  index: number /* int */;
-  type: string;
-  status: string;
-  input?: { [key: string]: any};
-  output?: { [key: string]: any};
-  error?: string;
-  started_at: string;
-  finished_at: string;
+	index: number /* int */;
+	type: string;
+	status: string;
+	input?: { [key: string]: any };
+	output?: { [key: string]: any };
+	error?: string;
+	started_at: string;
+	finished_at: string;
 }
 export type WorkflowActionLogList = WorkflowActionLog[];
 
@@ -127,43 +127,43 @@ export type WorkflowActionLogList = WorkflowActionLog[];
  * reference it; validation is in the workflow package.
  */
 export interface WorkflowGraph {
-  nodes: WorkflowNode[];
-  edges: WorkflowEdge[];
+	nodes: WorkflowNode[];
+	edges: WorkflowEdge[];
 }
 export interface WorkflowNodePosition {
-  x: number /* float64 */;
-  y: number /* float64 */;
+	x: number /* float64 */;
+	y: number /* float64 */;
 }
 export interface WorkflowNode {
-  id: string;
-  type: string;
-  config?: { [key: string]: any};
-  /**
-   * Position is only for the builder canvas; the engine ignores it.
-   */
-  position?: WorkflowNodePosition;
-  /**
-   * Join decides when a node with several incoming edges runs: all (default)
-   * or any.
-   */
-  join?: string;
+	id: string;
+	type: string;
+	config?: { [key: string]: any };
+	/**
+	 * Position is only for the builder canvas; the engine ignores it.
+	 */
+	position?: WorkflowNodePosition;
+	/**
+	 * Join decides when a node with several incoming edges runs: all (default)
+	 * or any.
+	 */
+	join?: string;
 }
 export interface WorkflowEdge {
-  from: string;
-  to: string;
-  /**
-   * When gates the edge; nil means always.
-   */
-  when?: WorkflowConditionSet;
+	from: string;
+	to: string;
+	/**
+	 * When gates the edge; nil means always.
+	 */
+	when?: WorkflowConditionSet;
 }
 /**
  * WorkflowDefinition is the full editable definition: what a draft holds and
  * what a published version snapshots.
  */
 export interface WorkflowDefinition {
-  trigger_type: string;
-  trigger_config: WorkflowTriggerConfig;
-  conditions: WorkflowConditionSet;
-  actions: WorkflowActionList;
-  graph: WorkflowGraph;
+	trigger_type: string;
+	trigger_config: WorkflowTriggerConfig;
+	conditions: WorkflowConditionSet;
+	actions: WorkflowActionList;
+	graph: WorkflowGraph;
 }

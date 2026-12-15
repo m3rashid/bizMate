@@ -38,7 +38,7 @@ gen:
 
 # Regenerates the TypeScript mirror of bizMate/contracts (tygo.yaml).
 types:
-	@go run github.com/gzuidhof/tygo@v0.2.21 generate
+	@go run github.com/gzuidhof/tygo@v0.2.21 generate; cd web && pnpm lint && pnpm format:fix; cd ..
 
 new-migration:
 	@goose -dir db/migrations create $(name) sql
