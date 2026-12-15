@@ -38,7 +38,7 @@ func ResolveBearer(ctx context.Context, queries *repository.Queries, header stri
 	if row.Kind != "access" || row.RevokedAt.Valid || !row.ExpiresAt.Valid || time.Now().After(row.ExpiresAt.Time) {
 		return Session{}, ErrUnauthorized
 	}
-	if row.Resource != "" && row.Resource != utils.Env.McpBaseUrl {
+	if row.Resource != utils.Env.McpBaseUrl {
 		return Session{}, ErrUnauthorized
 	}
 
