@@ -11,6 +11,7 @@ import (
 
 	agentdomain "bizMate/agents"
 	"bizMate/apis/permissions"
+	"bizMate/contracts"
 	"bizMate/i18n"
 	"bizMate/repository"
 	"bizMate/utils"
@@ -71,7 +72,7 @@ func createAgentRun(ctx *fiber.Ctx) error {
 	agentdomain.StartRun(ctx.Context(), queries, run.ID)
 
 	return ctx.Status(fiber.StatusCreated).JSON(
-		utils.SendResponse(run, i18n.ToLocalString(ctx, "Agent run started")),
+		utils.SendResponse(contracts.AgentRunFromModel(run), i18n.ToLocalString(ctx, "Agent run started")),
 	)
 }
 
@@ -99,7 +100,7 @@ func cancelAgentRun(ctx *fiber.Ctx) error {
 	}
 
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(canceled, i18n.ToLocalString(ctx, "Agent run canceled")),
+		utils.SendResponse(contracts.AgentRunFromModel(canceled), i18n.ToLocalString(ctx, "Agent run canceled")),
 	)
 }
 
@@ -132,12 +133,8 @@ func listAgentRuns(ctx *fiber.Ctx) error {
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
-	if runs == nil {
-		runs = []repository.AgentRun{}
-	}
-
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(runs, i18n.ToLocalString(ctx, "Agent runs fetched successfully")),
+		utils.SendResponse(contracts.AgentRunsFromModels(runs), i18n.ToLocalString(ctx, "Agent runs fetched successfully")),
 	)
 }
 
@@ -157,20 +154,9 @@ func getAgentRun(ctx *fiber.Ctx) error {
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
-	if events == nil {
-		events = []repository.AgentRunEvent{}
-	}
-
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(map[string]interface{}{"run": run, "events": events}, i18n.ToLocalString(ctx, "Agent run fetched successfully")),
+		utils.SendResponse(contracts.AgentRunDetailFromModels(run, events), i18n.ToLocalString(ctx, "Agent run fetched successfully")),
 	)
-}
-
-type sseEvent struct {
-	Seq       int32           `json:"seq"`
-	Type      string          `json:"type"`
-	Payload   json.RawMessage `json:"payload"`
-	CreatedAt time.Time       `json:"createdAt"`
 }
 
 func streamAgentRun(ctx *fiber.Ctx) error {
@@ -208,7 +194,7 @@ func streamAgentRun(ctx *fiber.Ctx) error {
 				return
 			}
 			for _, event := range events {
-				raw, err := json.Marshal(sseEvent{
+				raw, err := json.Marshal(contracts.AgentStreamEvent{
 					Seq:       event.Seq,
 					Type:      event.Type,
 					Payload:   event.Payload,

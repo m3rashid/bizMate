@@ -3,6 +3,7 @@ package workflows
 import (
 	"errors"
 
+	"bizMate/contracts"
 	"bizMate/i18n"
 	"bizMate/repository"
 	"bizMate/utils"
@@ -20,7 +21,7 @@ func listRuns(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusUnauthorized)
 	}
 
-	paginationRes := utils.PaginationResponse[repository.ListWorkflowRunsRow]{}
+	paginationRes := utils.PaginationResponse[contracts.WorkflowRunListItem]{}
 	if err := paginationRes.ParseQuery(ctx, 50); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Incorrect Parameters"))
 	}
@@ -59,7 +60,7 @@ func listRuns(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
-	paginationRes.Docs = runs
+	paginationRes.Docs = contracts.WorkflowRunListItemsFromRows(runs)
 	paginationRes.TotalDocs = total
 	paginationRes.BuildPaginationResponse()
 	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(paginationRes, i18n.ToLocalString(ctx, "Workflow runs fetched successfully")))
@@ -83,7 +84,7 @@ func getRun(ctx *fiber.Ctx) error {
 		}
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
-	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(run, i18n.ToLocalString(ctx, "Workflow run fetched successfully")))
+	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(contracts.WorkflowRunFromModel(run), i18n.ToLocalString(ctx, "Workflow run fetched successfully")))
 }
 
 func listRunNodes(ctx *fiber.Ctx) error {
@@ -106,7 +107,7 @@ func listRunNodes(ctx *fiber.Ctx) error {
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
-	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(nodes, i18n.ToLocalString(ctx, "Workflow nodes fetched successfully")))
+	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(contracts.WorkflowRunNodesFromModels(nodes), i18n.ToLocalString(ctx, "Workflow nodes fetched successfully")))
 }
 
 func retryRunNode(ctx *fiber.Ctx) error {
@@ -152,7 +153,7 @@ func retryRunNode(ctx *fiber.Ctx) error {
 	if err := workflow.EnqueueNode(runId, workspaceId, nodeId); err != nil {
 		return fiber.NewError(fiber.StatusServiceUnavailable, i18n.ToLocalString(ctx, "Could not queue the node"))
 	}
-	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(node, i18n.ToLocalString(ctx, "Workflow node retried")))
+	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(contracts.WorkflowRunNodeFromModel(node), i18n.ToLocalString(ctx, "Workflow node retried")))
 }
 
 func cancelRun(ctx *fiber.Ctx) error {
@@ -206,5 +207,5 @@ func retryRun(ctx *fiber.Ctx) error {
 	go utils.LogInfo(retry_workflow_run, userEmail, workspaceId, repository.WorkflowObjectType, repository.LogData{
 		"workflow_id": wf.ID.String(), "run_id": retried.ID.String(), "retry_of": run.ID.String(),
 	})
-	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(retried, i18n.ToLocalString(ctx, "Workflow run retried")))
+	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(contracts.WorkflowRunFromModel(*retried), i18n.ToLocalString(ctx, "Workflow run retried")))
 }

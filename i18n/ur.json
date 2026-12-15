@@ -583,6 +583,7 @@
 	"The undo window has closed": "واپس کرنے کی مدت ختم ہو گئی",
 	"This action cannot be undone": "یہ کارروائی واپس نہیں کی جا سکتی",
 	"This action is no longer waiting for approval": "یہ کارروائی اب منظوری کے انتظار میں نہیں",
+	"This run is no longer waiting for approval": "یہ رن اب منظوری کے انتظار میں نہیں",
 	"This agent is paused": "یہ ایجنٹ روکا ہوا ہے",
 	"This approval was already decided": "یہ منظوری پہلے ہی طے ہو چکی ہے",
 	"Unknown object type": "نامعلوم آبجیکٹ قسم",

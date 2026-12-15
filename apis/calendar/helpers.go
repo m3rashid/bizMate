@@ -2,6 +2,7 @@ package calendar
 
 import (
 	"bizMate/apis/permissions"
+	"bizMate/contracts"
 	"bizMate/i18n"
 	"bizMate/repository"
 	"bizMate/utils"
@@ -185,14 +186,14 @@ func withUntil(rule string, until time.Time) string {
 }
 
 type createCalendarEventReqBody struct {
-	Name        string      `json:"name" validate:"required,min=2,max=100"`
-	Description string      `json:"description" validate:"max=2000"`
-	StartTime   string      `json:"start_time" validate:"required"`
-	EndTime     string      `json:"end_time" validate:"required"`
-	IsPrivate   *bool       `json:"is_private"`
-	Location    string      `json:"location" validate:"max=255"`
-	IsAllDay    bool        `json:"is_all_day"`
-	Color       string      `json:"color" validate:"max=20"`
+	Name            string      `json:"name" validate:"required,min=2,max=100"`
+	Description     string      `json:"description" validate:"max=2000"`
+	StartTime       string      `json:"start_time" validate:"required"`
+	EndTime         string      `json:"end_time" validate:"required"`
+	IsPrivate       *bool       `json:"is_private"`
+	Location        string      `json:"location" validate:"max=255"`
+	IsAllDay        bool        `json:"is_all_day"`
+	Color           string      `json:"color" validate:"max=20"`
 	AttendeeIDs     []uuid.UUID `json:"attendee_ids"`
 	AttendeeRoleIDs []uuid.UUID `json:"attendee_role_ids"`
 	// minutes before the event starts; 0 = no reminder
@@ -288,22 +289,12 @@ func requestedUserIdToUuid(requestUserId string, currentUserId uuid.UUID) (uuid.
 	return requestedUserId, nil
 }
 
-// calendarEventResponse is an event row plus the people on it, so the UI can
-// describe a meeting without one request per event.
-type calendarEventResponse struct {
-	repository.CalendarEvent
-	Participants []repository.GetCalendarEventParticipantsByEventIdsRow `json:"participants"`
-}
-
-func attachCalendarParticipants(ctx context.Context, queries *repository.Queries, events []repository.CalendarEvent) ([]calendarEventResponse, error) {
-	response := make([]calendarEventResponse, len(events))
+func attachCalendarParticipants(ctx context.Context, queries *repository.Queries, events []repository.CalendarEvent) ([]contracts.CalendarEvent, error) {
+	response := make([]contracts.CalendarEvent, len(events))
 	eventIds := make([]uuid.UUID, 0, len(events))
 	seen := make(map[uuid.UUID]struct{}, len(events))
 	for i, event := range events {
-		response[i] = calendarEventResponse{
-			CalendarEvent: event,
-			Participants:  []repository.GetCalendarEventParticipantsByEventIdsRow{},
-		}
+		response[i] = contracts.CalendarEventFromModel(event)
 		if _, ok := seen[event.ID]; ok {
 			continue
 		}
@@ -325,7 +316,7 @@ func attachCalendarParticipants(ctx context.Context, queries *repository.Queries
 	}
 	for i := range response {
 		if rows, ok := byEvent[response[i].ID]; ok {
-			response[i].Participants = rows
+			response[i].Participants = contracts.CalendarEventParticipantsFromRows(rows)
 		}
 	}
 	return response, nil

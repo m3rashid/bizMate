@@ -3,6 +3,7 @@ package workflows
 import (
 	"errors"
 
+	"bizMate/contracts"
 	"bizMate/i18n"
 	"bizMate/repository"
 	"bizMate/utils"
@@ -71,7 +72,7 @@ func saveWorkflowDraft(ctx *fiber.Ctx) error {
 	}); err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
-	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(definition, i18n.ToLocalString(ctx, "Workflow draft saved")))
+	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(contracts.WorkflowDefinitionFromModel(definition), i18n.ToLocalString(ctx, "Workflow draft saved")))
 }
 
 // publishWorkflow copies the draft (or the live definition when there is none)
@@ -104,7 +105,7 @@ func publishWorkflow(ctx *fiber.Ctx) error {
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
-	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(version, i18n.ToLocalString(ctx, "Workflow published")))
+	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(contracts.WorkflowVersionFromModel(version), i18n.ToLocalString(ctx, "Workflow published")))
 }
 
 // rollbackWorkflowVersion republishes an old version, appending a new version
@@ -138,7 +139,7 @@ func rollbackWorkflowVersion(ctx *fiber.Ctx) error {
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
-	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(published, i18n.ToLocalString(ctx, "Workflow version rolled back")))
+	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(contracts.WorkflowVersionFromModel(published), i18n.ToLocalString(ctx, "Workflow version rolled back")))
 }
 
 func listWorkflowVersions(ctx *fiber.Ctx) error {
@@ -155,7 +156,7 @@ func listWorkflowVersions(ctx *fiber.Ctx) error {
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
-	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(versions, i18n.ToLocalString(ctx, "Workflow versions fetched successfully")))
+	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(contracts.WorkflowVersionsFromModels(versions), i18n.ToLocalString(ctx, "Workflow versions fetched successfully")))
 }
 
 // applyDefinition writes the definition to the live workflow, snapshots it and

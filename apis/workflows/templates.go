@@ -3,6 +3,7 @@ package workflows
 import (
 	"strings"
 
+	"bizMate/contracts"
 	"bizMate/i18n"
 	"bizMate/repository"
 	"bizMate/utils"
@@ -16,7 +17,24 @@ type createFromTemplateReqBody struct {
 }
 
 func listTemplates(ctx *fiber.Ctx) error {
-	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(workflow.Templates, i18n.ToLocalString(ctx, "Workflow templates fetched successfully")))
+	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(templateContracts(workflow.Templates), i18n.ToLocalString(ctx, "Workflow templates fetched successfully")))
+}
+
+func templateContracts(templates []workflow.Template) []contracts.WorkflowTemplate {
+	out := make([]contracts.WorkflowTemplate, 0, len(templates))
+	for _, template := range templates {
+		out = append(out, contracts.WorkflowTemplate{
+			ID:            template.ID,
+			Name:          template.Name,
+			Description:   template.Description,
+			Category:      template.Category,
+			TriggerType:   template.TriggerType,
+			TriggerConfig: template.TriggerConfig,
+			Conditions:    template.Conditions,
+			Actions:       template.Actions,
+		})
+	}
+	return out
 }
 
 func createFromTemplate(ctx *fiber.Ctx) error {
@@ -78,5 +96,5 @@ func createFromTemplate(ctx *fiber.Ctx) error {
 	go utils.LogInfo(create_workflow, userEmail, workspaceId, repository.WorkflowObjectType, repository.LogData{
 		"workflow_id": created.ID.String(), "template_id": template.ID,
 	})
-	return ctx.Status(fiber.StatusCreated).JSON(utils.SendResponse(created, i18n.ToLocalString(ctx, "Workflow created from template")))
+	return ctx.Status(fiber.StatusCreated).JSON(utils.SendResponse(contracts.WorkflowFromModel(created), i18n.ToLocalString(ctx, "Workflow created from template")))
 }

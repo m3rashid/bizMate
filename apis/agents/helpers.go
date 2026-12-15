@@ -45,11 +45,6 @@ type agentScopeInput struct {
 	Level      int32  `json:"level"`
 }
 
-type agentDetail struct {
-	repository.Agent
-	Scopes []repository.AgentScope `json:"scopes"`
-}
-
 func normalizeApprovalPolicy(raw string) (string, error) {
 	policy := strings.TrimSpace(raw)
 	if policy == "" {

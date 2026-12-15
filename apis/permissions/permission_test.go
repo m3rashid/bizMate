@@ -1,6 +1,7 @@
 package permissions
 
 import (
+	"bizMate/contracts"
 	"bizMate/repository"
 	"net/http"
 	"net/http/httptest"
@@ -108,7 +109,7 @@ func TestLocalizeDefaultRoleKeepsStoredName(t *testing.T) {
 	description := "Default role for invited workspace members"
 	stored := repository.Role{ID: uuid.New(), Name: "Member", Description: &description}
 
-	var got localizedRole
+	var got contracts.Role
 	app.Get("/", func(ctx *fiber.Ctx) error {
 		got = localizeDefaultRole(ctx, stored)
 		return nil

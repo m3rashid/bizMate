@@ -63,7 +63,7 @@ export function SingleWeekCalendar() {
 		title: event.name,
 		start: new Date(event.start_time),
 		end: new Date(event.end_time),
-		color: event.color,
+		color: event.color ?? null,
 	}));
 
 	if (events.length === 0) return <CalendarEmptyState />;
@@ -121,7 +121,7 @@ export function SingleWeekCalendar() {
 			eventId: event.id,
 			name: event.name,
 			description: event.description,
-			is_private: event.is_private,
+			is_private: event.is_private ?? false,
 			start_time: moved.toISOString(),
 			end_time: new Date(moved.getTime() + duration).toISOString(),
 			recurrence_rule: event.recurrence_rule,

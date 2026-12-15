@@ -5,6 +5,7 @@ import (
 	"errors"
 	"time"
 
+	"bizMate/contracts"
 	"bizMate/i18n"
 	"bizMate/repository"
 	"bizMate/utils"
@@ -21,41 +22,8 @@ var validExternalPolicies = map[string]bool{
 	"open":      true,
 }
 
-type workspacePolicyResponse struct {
-	WorkspaceID          uuid.UUID       `json:"workspace_id"`
-	Enabled              bool            `json:"enabled"`
-	ExternalPolicy       string          `json:"external_policy"`
-	ForbiddenObjectTypes json.RawMessage `json:"forbidden_object_types"`
-	ApprovalFloor        json.RawMessage `json:"approval_floor"`
-	PoolLimit            float64         `json:"pool_limit"`
-	PeriodStart          string          `json:"period_start"`
-	BackgroundEnabled    bool            `json:"background_enabled"`
-	BackgroundLimit      float64         `json:"background_limit"`
-	UpdatedAt            *time.Time      `json:"updated_at,omitempty"`
-}
-
-func policyToResponse(row repository.WorkspaceAgentPolicy) workspacePolicyResponse {
-	backgroundLimit, _ := row.BackgroundLimit.Float64Value()
-	res := workspacePolicyResponse{
-		WorkspaceID:          row.WorkspaceID,
-		Enabled:              row.Enabled,
-		ExternalPolicy:       row.ExternalPolicy,
-		ForbiddenObjectTypes: rawJsonArray(row.ForbiddenObjectTypes),
-		ApprovalFloor:        rawJsonArray(row.ApprovalFloor),
-		PoolLimit:            row.PoolLimit,
-		PeriodStart:          dateString(row.PeriodStart),
-		BackgroundEnabled:    row.BackgroundEnabled,
-		BackgroundLimit:      backgroundLimit.Float64,
-	}
-	if row.UpdatedAt.Valid {
-		updated := row.UpdatedAt.Time
-		res.UpdatedAt = &updated
-	}
-	return res
-}
-
-func defaultPolicyResponse(workspaceId uuid.UUID) workspacePolicyResponse {
-	return workspacePolicyResponse{
+func defaultPolicyResponse(workspaceId uuid.UUID) contracts.WorkspaceAgentPolicy {
+	return contracts.WorkspaceAgentPolicy{
 		WorkspaceID:          workspaceId,
 		Enabled:              false,
 		ExternalPolicy:       "allowlist",
@@ -64,20 +32,6 @@ func defaultPolicyResponse(workspaceId uuid.UUID) workspacePolicyResponse {
 		PoolLimit:            0,
 		PeriodStart:          firstOfMonth().Format("2006-01-02"),
 	}
-}
-
-func rawJsonArray(raw []byte) json.RawMessage {
-	if len(raw) == 0 {
-		return json.RawMessage("[]")
-	}
-	return json.RawMessage(raw)
-}
-
-func dateString(date pgtype.Date) string {
-	if !date.Valid {
-		return ""
-	}
-	return date.Time.Format("2006-01-02")
 }
 
 func firstOfMonth() time.Time {
@@ -108,7 +62,7 @@ func getWorkspacePolicy(ctx *fiber.Ctx) error {
 	}
 
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(policyToResponse(row), i18n.ToLocalString(ctx, "Agent policy fetched successfully")),
+		utils.SendResponse(contracts.WorkspaceAgentPolicyFromModel(row), i18n.ToLocalString(ctx, "Agent policy fetched successfully")),
 	)
 }
 
@@ -208,6 +162,6 @@ func updateWorkspacePolicy(ctx *fiber.Ctx) error {
 	})
 
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(policyToResponse(row), i18n.ToLocalString(ctx, "Agent policy updated successfully")),
+		utils.SendResponse(contracts.WorkspaceAgentPolicyFromModel(row), i18n.ToLocalString(ctx, "Agent policy updated successfully")),
 	)
 }

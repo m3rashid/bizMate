@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 
+	"bizMate/contracts"
 	"bizMate/i18n"
 	"bizMate/repository"
 	"bizMate/utils"
@@ -82,7 +83,7 @@ func listWorkflows(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusUnauthorized)
 	}
 
-	paginationRes := utils.PaginationResponse[repository.Workflow]{}
+	paginationRes := utils.PaginationResponse[contracts.Workflow]{}
 	if err := paginationRes.ParseQuery(ctx, 50); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Incorrect Parameters"))
 	}
@@ -126,17 +127,17 @@ func listWorkflows(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
-	paginationRes.Docs = workflows
+	paginationRes.Docs = contracts.WorkflowsFromModels(workflows)
 	paginationRes.TotalDocs = total
 	paginationRes.BuildPaginationResponse()
 	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(paginationRes, i18n.ToLocalString(ctx, "Workflows fetched successfully")))
 }
 
 func getWorkflowMeta(ctx *fiber.Ctx) error {
-	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(fiber.Map{
-		"triggers":  workflow.TriggerTypes,
-		"actions":   workflow.ActionTypes,
-		"operators": repository.ConditionOperators,
+	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(contracts.WorkflowMeta{
+		Triggers:  workflow.TriggerTypes,
+		Actions:   workflow.ActionTypes,
+		Operators: repository.ConditionOperators,
 	}, i18n.ToLocalString(ctx, "Workflow meta fetched successfully")))
 }
 
@@ -158,7 +159,7 @@ func getWorkflow(ctx *fiber.Ctx) error {
 		}
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
-	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(wf, i18n.ToLocalString(ctx, "Workflow fetched successfully")))
+	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(contracts.WorkflowFromModel(wf), i18n.ToLocalString(ctx, "Workflow fetched successfully")))
 }
 
 func createWorkflow(ctx *fiber.Ctx) error {
@@ -204,7 +205,7 @@ func createWorkflow(ctx *fiber.Ctx) error {
 	go utils.LogInfo(create_workflow, userEmail, workspaceId, repository.WorkflowObjectType, repository.LogData{
 		"workflow_id": created.ID.String(), "workflow_name": created.Name,
 	})
-	return ctx.Status(fiber.StatusCreated).JSON(utils.SendResponse(created, i18n.ToLocalString(ctx, "Workflow created successfully")))
+	return ctx.Status(fiber.StatusCreated).JSON(utils.SendResponse(contracts.WorkflowFromModel(created), i18n.ToLocalString(ctx, "Workflow created successfully")))
 }
 
 func updateWorkflow(ctx *fiber.Ctx) error {
@@ -309,7 +310,7 @@ func runWorkflow(ctx *fiber.Ctx) error {
 	go utils.LogInfo(run_workflow, userEmail, workspaceId, repository.WorkflowObjectType, repository.LogData{
 		"workflow_id": wf.ID.String(), "run_id": run.ID.String(),
 	})
-	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(run, i18n.ToLocalString(ctx, "Workflow run started")))
+	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(contracts.WorkflowRunFromModel(*run), i18n.ToLocalString(ctx, "Workflow run started")))
 }
 
 func testWorkflow(ctx *fiber.Ctx) error {
@@ -340,5 +341,26 @@ func testWorkflow(ctx *fiber.Ctx) error {
 		Graph:         reqBody.Graph,
 	}
 	result := workflow.TestWorkflow(wf, reqBody.TriggerPayload)
-	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(result, i18n.ToLocalString(ctx, "Test run finished")))
+	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(testResultContract(result), i18n.ToLocalString(ctx, "Test run finished")))
+}
+
+func testResultContract(result workflow.TestRunResult) contracts.WorkflowTestResult {
+	out := contracts.WorkflowTestResult{ConditionsMatched: result.ConditionsMatched}
+	if result.FailedConditions != nil {
+		out.FailedConditions = make([]contracts.WorkflowTestConditionCheck, 0, len(result.FailedConditions))
+	}
+	for _, check := range result.FailedConditions {
+		out.FailedConditions = append(out.FailedConditions, contracts.WorkflowTestConditionCheck{
+			Field: check.Field, Operator: check.Operator, Expected: check.Expected, Actual: check.Actual, Exists: check.Exists,
+		})
+	}
+	if result.Actions != nil {
+		out.Actions = make([]contracts.WorkflowTestAction, 0, len(result.Actions))
+	}
+	for _, action := range result.Actions {
+		out.Actions = append(out.Actions, contracts.WorkflowTestAction{
+			Type: action.Type, Status: action.Status, Config: action.Config, Note: action.Note,
+		})
+	}
+	return out
 }

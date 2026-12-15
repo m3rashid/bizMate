@@ -6,15 +6,12 @@ import {
 	useUpdateAgentAllowanceMutation,
 } from '@/api/agents/client';
 import { baseUrl } from '@/api/config';
-import { AgentAccountUsage, AgentUsage, AgentUsageAgent, AgentUsageUser } from '@/utils/types';
+import { AgentAccountUsage, AgentUsageUser } from '@/utils/types';
 import { cn } from '@/utils/helpers';
 import { Link } from 'next-view-transitions';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
-
-// fields the API returns on top of the shared contract
-type UsageExtras = { reset_date?: string; top_consumers?: AgentUsageAgent[] };
 
 function percentOf(account: AgentAccountUsage) {
 	if (account.limit <= 0) return 0;
@@ -54,6 +51,8 @@ function AllowanceEditor(props: { workspaceId: string; user: AgentUsageUser }) {
 	const { t } = useTranslation();
 	const [limit, setLimit] = useState(String(Math.round(props.user.limit)));
 	const update = useUpdateAgentAllowanceMutation(props.workspaceId);
+	const userId = props.user.user_id;
+	if (!userId) return null;
 	return (
 		<div className='flex items-center gap-1'>
 			<input
@@ -70,7 +69,7 @@ function AllowanceEditor(props: { workspaceId: string; user: AgentUsageUser }) {
 				disabled={update.isPending}
 				onClick={() =>
 					update.mutate(
-						{ userId: props.user.user_id, limit: Number(limit) },
+						{ userId, limit: Number(limit) },
 						{
 							onSuccess: () => toast.success(t('Allowance updated')),
 							onError: () => toast.error(t('Could not update the allowance')),
@@ -89,7 +88,7 @@ export function UsageView(props: { workspaceId: string }) {
 	const requestBudget = useRequestAgentBudgetMutation(props.workspaceId);
 
 	if (isPending) return <p className='text-sm text-gray-500'>{t('Loading')}…</p>;
-	const usage = data?.data as (AgentUsage & UsageExtras) | undefined;
+	const usage = data?.data;
 	if (!usage) return null;
 
 	const exhausted = usage.my_allowance.limit > 0 && usage.my_allowance.remaining <= 0;

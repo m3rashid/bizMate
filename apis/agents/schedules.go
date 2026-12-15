@@ -5,6 +5,7 @@ import (
 	"time"
 
 	agentdomain "bizMate/agents"
+	"bizMate/contracts"
 	"bizMate/i18n"
 	"bizMate/repository"
 	"bizMate/utils"
@@ -72,7 +73,7 @@ func createAgentSchedule(ctx *fiber.Ctx) error {
 	}
 
 	return ctx.Status(fiber.StatusCreated).JSON(
-		utils.SendResponse(schedule, i18n.ToLocalString(ctx, "Schedule created successfully")),
+		utils.SendResponse(contracts.AgentScheduleFromModel(schedule), i18n.ToLocalString(ctx, "Schedule created successfully")),
 	)
 }
 
@@ -92,12 +93,8 @@ func listAgentSchedules(ctx *fiber.Ctx) error {
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
-	if schedules == nil {
-		schedules = []repository.AgentSchedule{}
-	}
-
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(schedules, i18n.ToLocalString(ctx, "Schedules fetched successfully")),
+		utils.SendResponse(contracts.AgentSchedulesFromModels(schedules), i18n.ToLocalString(ctx, "Schedules fetched successfully")),
 	)
 }
 

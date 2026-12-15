@@ -3,5 +3,7 @@
 packages:
   - path: 'bizMate/contracts'
     output_path: 'web/src/api/generated/contracts.ts'
+    # union keeps the web client's string/number literal unions for Go const groups
+    enum_style: 'union'
     frontmatter: |
       /* oxlint-disable */

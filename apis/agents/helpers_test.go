@@ -3,10 +3,20 @@ package agents
 import (
 	"testing"
 
+	"bizMate/contracts"
 	"bizMate/repository"
 
 	"github.com/google/uuid"
 )
+
+func TestAgentAccountUsageFromModelClampsRemaining(t *testing.T) {
+	if got := contracts.AgentAccountUsageFromModel(repository.CreditAccount{Limit: 10, Reserved: 3, Used: 4}); got.Remaining != 3 {
+		t.Fatalf("remaining = %v, want 3", got.Remaining)
+	}
+	if got := contracts.AgentAccountUsageFromModel(repository.CreditAccount{Limit: 10, Reserved: 8, Used: 5}); got.Remaining != 0 {
+		t.Fatalf("overdrawn remaining = %v, want 0", got.Remaining)
+	}
+}
 
 func TestNormalizeApprovalPolicy(t *testing.T) {
 	if got, err := normalizeApprovalPolicy(""); err != nil || got != "read_only" {

@@ -1,6 +1,7 @@
 package permissions
 
 import (
+	"bizMate/contracts"
 	"bizMate/i18n"
 	"bizMate/mailer"
 	"bizMate/repository"
@@ -122,7 +123,7 @@ func getRoleById(ctx *fiber.Ctx) error {
 func getAllRolesByWorkspaceId(ctx *fiber.Ctx) error {
 	_, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 
-	paginationRes := utils.PaginationResponse[localizedRole]{}
+	paginationRes := utils.PaginationResponse[contracts.Role]{}
 	if err := paginationRes.ParseQuery(ctx, 50); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Incorrect Parameters"))
 	}
@@ -138,7 +139,7 @@ func getAllRolesByWorkspaceId(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
-	localizedRoles := make([]localizedRole, len(roles))
+	localizedRoles := make([]contracts.Role, len(roles))
 	for i := range roles {
 		localizedRoles[i] = localizeDefaultRole(ctx, roles[i])
 	}
@@ -711,7 +712,7 @@ func getUserRoles(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
-	localizedRoles := make([]localizedRole, len(roles))
+	localizedRoles := make([]contracts.Role, len(roles))
 	for i := range roles {
 		localizedRoles[i] = localizeDefaultRole(ctx, roles[i])
 	}

@@ -3,7 +3,7 @@
 import { apiClient } from '@/api/config';
 import { getQueryClient } from '@/api/provider';
 import { queryKeys } from '@/api/queryKeys';
-import { ApiResponse, PaginationResponse, Role, RolePermission } from '@/utils/types';
+import { ApiResponse, BarePermission, PaginationResponse, Role, RolePermission } from '@/utils/types';
 import { PermissionObjectType, PermissionLevel } from '@/utils/types';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useParams } from 'next/navigation';
@@ -44,7 +44,7 @@ export function useGetUserBarePermissions(workspaceId: string, userId: string) {
 	return useQuery({
 		queryKey: [queryKeys.barePermissions, workspaceId, userId],
 		queryFn: () =>
-			apiClient<ApiResponse<Array<RolePermission & { workspace_id: string }>>>(`/${workspaceId}/permissions/user-bare-permissions/${userId}/all`),
+			apiClient<ApiResponse<BarePermission[]>>(`/${workspaceId}/permissions/user-bare-permissions/${userId}/all`),
 		staleTime: 0,
 		refetchOnMount: 'always',
 		refetchOnWindowFocus: true,

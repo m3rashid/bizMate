@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"bizMate/apis/permissions"
+	"bizMate/contracts"
 	"bizMate/i18n"
 	"bizMate/repository"
 	"bizMate/services/credits"
@@ -17,21 +18,6 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 )
-
-type accountUsageView struct {
-	Limit     float64 `json:"limit"`
-	Reserved  float64 `json:"reserved"`
-	Used      float64 `json:"used"`
-	Remaining float64 `json:"remaining"`
-}
-
-func toAccountUsage(account repository.CreditAccount) accountUsageView {
-	remaining := account.Limit - account.Reserved - account.Used
-	if remaining < 0 {
-		remaining = 0
-	}
-	return accountUsageView{Limit: account.Limit, Reserved: account.Reserved, Used: account.Used, Remaining: remaining}
-}
 
 func updateAllowance(ctx *fiber.Ctx) error {
 	_, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
@@ -169,12 +155,12 @@ func getUsage(ctx *fiber.Ctx) error {
 
 	var memberRows []repository.ListAllowanceAccountsForWorkspaceRow
 	var agentRows []repository.ListAgentUsageForWorkspaceRow
-	response := map[string]interface{}{
-		"period_start": period.Time.Format("2006-01-02"),
-		"reset_date":   period.Time.AddDate(0, 1, 0).Format("2006-01-02"),
-		"pool":         toAccountUsage(pool),
-		"my_allowance": toAccountUsage(allowance),
-		"background":   toAccountUsage(background),
+	response := contracts.AgentUsage{
+		PeriodStart: period.Time.Format("2006-01-02"),
+		ResetDate:   period.Time.AddDate(0, 1, 0).Format("2006-01-02"),
+		Pool:        contracts.AgentAccountUsageFromModel(pool),
+		MyAllowance: contracts.AgentAccountUsageFromModel(allowance),
+		Background:  contracts.AgentAccountUsageFromModel(background),
 	}
 
 	// admins see every member's allowance and the per-agent breakdown
@@ -186,11 +172,9 @@ func getUsage(ctx *fiber.Ctx) error {
 		if err != nil {
 			return fiber.NewError(fiber.StatusInternalServerError)
 		}
-		if users == nil {
-			users = []repository.ListAllowanceAccountsForWorkspaceRow{}
-		}
 		memberRows = users
-		response["users"] = users
+		usageUsers := contracts.AgentUsageUsersFromRows(users)
+		response.Users = &usageUsers
 
 		agents, err := queries.ListAgentUsageForWorkspace(ctx.Context(), repository.ListAgentUsageForWorkspaceParams{
 			WorkspaceID: workspaceId,
@@ -199,18 +183,16 @@ func getUsage(ctx *fiber.Ctx) error {
 		if err != nil {
 			return fiber.NewError(fiber.StatusInternalServerError)
 		}
-		if agents == nil {
-			agents = []repository.ListAgentUsageForWorkspaceRow{}
-		}
 		agentRows = agents
-		response["agents"] = agents
+		usageAgents := contracts.AgentUsageAgentsFromRows(agents)
+		response.Agents = &usageAgents
 
 		// top consumers: the five agents that used the most credits
-		top := agents
+		top := usageAgents
 		if len(top) > 5 {
 			top = top[:5]
 		}
-		response["top_consumers"] = top
+		response.TopConsumers = &top
 	}
 
 	if ctx.Query("format") == "csv" {

@@ -3,6 +3,7 @@ package workflows
 import (
 	"sort"
 
+	"bizMate/contracts"
 	"bizMate/i18n"
 	"bizMate/repository"
 	"bizMate/utils"
@@ -11,21 +12,6 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 )
-
-type workflowFailureReason struct {
-	Error    string `json:"error"`
-	Failures int64  `json:"failures"`
-}
-
-type workflowAnalytics struct {
-	WorkflowID uuid.UUID               `json:"workflow_id"`
-	TotalRuns  int64                   `json:"total_runs"`
-	Succeeded  int64                   `json:"succeeded"`
-	Failed     int64                   `json:"failed"`
-	Canceled   int64                   `json:"canceled"`
-	AvgSeconds float64                 `json:"avg_seconds"`
-	TopErrors  []workflowFailureReason `json:"top_errors"`
-}
 
 func getWorkflowAnalytics(ctx *fiber.Ctx) error {
 	_, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
@@ -55,16 +41,16 @@ func getWorkflowAnalytics(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
-	byWorkflow := map[uuid.UUID]*workflowAnalytics{}
+	byWorkflow := map[uuid.UUID]*contracts.WorkflowAnalytics{}
 	for _, row := range rows {
-		byWorkflow[row.WorkflowID] = &workflowAnalytics{
+		byWorkflow[row.WorkflowID] = &contracts.WorkflowAnalytics{
 			WorkflowID: row.WorkflowID,
 			TotalRuns:  row.TotalRuns,
 			Succeeded:  row.Succeeded,
 			Failed:     row.Failed,
 			Canceled:   row.Canceled,
 			AvgSeconds: row.AvgSeconds,
-			TopErrors:  []workflowFailureReason{},
+			TopErrors:  []contracts.WorkflowFailureReason{},
 		}
 	}
 	for _, reason := range reasons {
@@ -72,10 +58,10 @@ func getWorkflowAnalytics(ctx *fiber.Ctx) error {
 		if !ok || reason.Error == nil {
 			continue
 		}
-		entry.TopErrors = append(entry.TopErrors, workflowFailureReason{Error: *reason.Error, Failures: reason.Failures})
+		entry.TopErrors = append(entry.TopErrors, contracts.WorkflowFailureReason{Error: *reason.Error, Failures: reason.Failures})
 	}
 
-	analytics := make([]*workflowAnalytics, 0, len(byWorkflow))
+	analytics := make([]*contracts.WorkflowAnalytics, 0, len(byWorkflow))
 	for _, entry := range byWorkflow {
 		analytics = append(analytics, entry)
 	}

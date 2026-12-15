@@ -1,6 +1,7 @@
 package permissions
 
 import (
+	"bizMate/contracts"
 	"bizMate/i18n"
 	"bizMate/repository"
 	permissionservice "bizMate/services/permissions"
@@ -75,28 +76,20 @@ func requireCanGrant(ctx *fiber.Ctx, callerId uuid.UUID, workspaceId uuid.UUID, 
 	return nil
 }
 
-// localizedRole carries the stored role untouched plus display-only labels.
-// The stored name is what default-role matching and the role editor use, so a
-// locale must never replace it.
-type localizedRole struct {
-	repository.Role
-	DisplayName        string  `json:"display_name"`
-	DisplayDescription *string `json:"display_description,omitempty"`
-}
-
 // localizeDefaultRole adds translated display labels for the stored default
 // member role. User-created role names are workspace content and stay as authored.
-func localizeDefaultRole(ctx *fiber.Ctx, role repository.Role) localizedRole {
-	localized := localizedRole{Role: role, DisplayName: role.Name}
+func localizeDefaultRole(ctx *fiber.Ctx, role repository.Role) contracts.Role {
+	displayName := role.Name
 	for _, name := range []string{"Owner", "Admin", "Member", "Viewer"} {
 		if role.Name == name {
-			localized.DisplayName = i18n.ToLocalString(ctx, name)
+			displayName = i18n.ToLocalString(ctx, name)
 			break
 		}
 	}
+	var displayDescription *string
 	if role.Description != nil && *role.Description == "Default role for invited workspace members" {
 		description := i18n.ToLocalString(ctx, *role.Description)
-		localized.DisplayDescription = &description
+		displayDescription = &description
 	}
-	return localized
+	return contracts.RoleFromModel(role, displayName, displayDescription)
 }

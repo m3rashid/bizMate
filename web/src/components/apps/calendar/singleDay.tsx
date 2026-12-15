@@ -62,7 +62,7 @@ export function SingleDayCalendar() {
 			eventId: event.id,
 			name: event.name,
 			description: event.description,
-			is_private: event.is_private,
+			is_private: event.is_private ?? false,
 			start_time: moved.toISOString(),
 			end_time: new Date(moved.getTime() + duration).toISOString(),
 			recurrence_rule: event.recurrence_rule,

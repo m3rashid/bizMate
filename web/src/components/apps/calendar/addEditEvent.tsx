@@ -96,7 +96,7 @@ export function AddEditEvent(props: CreateEditEventProps & { readOnly?: boolean;
 	// creating needs create, editing needs update; the API enforces the same
 	const editable = props.readOnly ? false : calendar.editEvent ? canUpdate : canCreate;
 
-	function inviteStatusLabel(status: number | null) {
+	function inviteStatusLabel(status?: number | null) {
 		if (status === 1) return t('Accepted');
 		if (status === -1) return t('Declined');
 		return t('Pending');

@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"bizMate/apis/permissions"
+	"bizMate/contracts"
 	"bizMate/i18n"
 	"bizMate/repository"
 	"bizMate/services/notifications"
@@ -127,7 +128,7 @@ func createAgent(ctx *fiber.Ctx) error {
 	}
 
 	return ctx.Status(fiber.StatusCreated).JSON(
-		utils.SendResponse(agentDetail{Agent: created, Scopes: scopes}, i18n.ToLocalString(ctx, "Agent created successfully")),
+		utils.SendResponse(contracts.AgentDetailFromModel(created, scopes), i18n.ToLocalString(ctx, "Agent created successfully")),
 	)
 }
 
@@ -157,12 +158,8 @@ func listAgents(ctx *fiber.Ctx) error {
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
-	if agents == nil {
-		agents = []repository.Agent{}
-	}
-
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(agents, i18n.ToLocalString(ctx, "Agents fetched successfully")),
+		utils.SendResponse(contracts.AgentsFromModels(agents), i18n.ToLocalString(ctx, "Agents fetched successfully")),
 	)
 }
 
@@ -184,7 +181,7 @@ func getAgent(ctx *fiber.Ctx) error {
 	}
 
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(agentDetail{Agent: agent, Scopes: scopes}, i18n.ToLocalString(ctx, "Agent fetched successfully")),
+		utils.SendResponse(contracts.AgentDetailFromModel(agent, scopes), i18n.ToLocalString(ctx, "Agent fetched successfully")),
 	)
 }
 
@@ -239,7 +236,7 @@ func updateAgentStatus(ctx *fiber.Ctx) error {
 	}
 
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(updated, i18n.ToLocalString(ctx, "Agent updated successfully")),
+		utils.SendResponse(contracts.AgentFromModel(updated), i18n.ToLocalString(ctx, "Agent updated successfully")),
 	)
 }
 
@@ -313,7 +310,7 @@ func updateAgentScopes(ctx *fiber.Ctx) error {
 	}
 
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(agentDetail{Agent: agent, Scopes: scopes}, i18n.ToLocalString(ctx, "Agent scopes updated successfully")),
+		utils.SendResponse(contracts.AgentDetailFromModel(agent, scopes), i18n.ToLocalString(ctx, "Agent scopes updated successfully")),
 	)
 }
 

@@ -583,6 +583,7 @@
 	"The undo window has closed": "The undo window has closed",
 	"This action cannot be undone": "This action cannot be undone",
 	"This action is no longer waiting for approval": "This action is no longer waiting for approval",
+	"This run is no longer waiting for approval": "This run is no longer waiting for approval",
 	"This agent is paused": "This agent is paused",
 	"This approval was already decided": "This approval was already decided",
 	"Unknown object type": "Unknown object type",

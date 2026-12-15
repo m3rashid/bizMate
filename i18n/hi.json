@@ -583,6 +583,7 @@
 	"The undo window has closed": "पूर्ववत करने की अवधि समाप्त हो गई है",
 	"This action cannot be undone": "यह कार्रवाई पूर्ववत नहीं की जा सकती",
 	"This action is no longer waiting for approval": "यह कार्रवाई अब अनुमोदन की प्रतीक्षा में नहीं है",
+	"This run is no longer waiting for approval": "यह रन अब अनुमोदन की प्रतीक्षा में नहीं है",
 	"This agent is paused": "यह एजेंट रुका हुआ है",
 	"This approval was already decided": "यह अनुमोदन पहले ही तय हो चुका है",
 	"Unknown object type": "अज्ञात ऑब्जेक्ट प्रकार",

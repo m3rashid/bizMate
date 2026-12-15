@@ -19,6 +19,280 @@ export interface Activity {
 }
 
 //////////
+// source: agent.go
+
+/**
+ * Agent is one agent row.
+ */
+export interface Agent {
+  id: any /* uuid.UUID */;
+  workspace_id: any /* uuid.UUID */;
+  owner_id: any /* uuid.UUID */;
+  kind: string;
+  name: string;
+  avatar: string;
+  status: string;
+  approval_policy: string;
+  created_at: any /* time.Time */;
+  updated_at: any /* time.Time */;
+}
+/**
+ * AgentScope is one permission scope granted to an agent.
+ */
+export interface AgentScope {
+  agent_id: any /* uuid.UUID */;
+  object_type: string;
+  level: number /* int32 */;
+}
+/**
+ * AgentDetail is the agent document plus its scopes. The agent fields are flat
+ * because tygo does not flatten Go embedding.
+ */
+export interface AgentDetail {
+  id: any /* uuid.UUID */;
+  workspace_id: any /* uuid.UUID */;
+  owner_id: any /* uuid.UUID */;
+  kind: string;
+  name: string;
+  avatar: string;
+  status: string;
+  approval_policy: string;
+  created_at: any /* time.Time */;
+  updated_at: any /* time.Time */;
+  scopes: AgentScope[];
+}
+/**
+ * AgentRun is one run of an agent.
+ */
+export interface AgentRun {
+  id: any /* uuid.UUID */;
+  agent_id: any /* uuid.UUID */;
+  workspace_id: any /* uuid.UUID */;
+  owner_id: any /* uuid.UUID */;
+  trigger: string;
+  prompt: string;
+  status: string;
+  credits_reserved: number /* float64 */;
+  credits_settled: number /* float64 */;
+  error_code?: string;
+  created_at: any /* time.Time */;
+  updated_at: any /* time.Time */;
+}
+/**
+ * AgentRunEvent is one stored event of a run. Payload stays bytes so the JSON
+ * encoding (base64 in the run endpoint) is unchanged.
+ */
+export interface AgentRunEvent {
+  id: number /* int64 */;
+  run_id: any /* uuid.UUID */;
+  seq: number /* int32 */;
+  type: string;
+  payload: string /* []byte */;
+  created_at: any /* time.Time */;
+}
+/**
+ * AgentRunDetail is one run with its event log.
+ */
+export interface AgentRunDetail {
+  run: AgentRun;
+  events: AgentRunEvent[];
+}
+/**
+ * AgentStreamEvent is one event emitted by the SSE stream endpoint.
+ */
+export interface AgentStreamEvent {
+  seq: number /* int32 */;
+  type: string;
+  payload: any /* json.RawMessage */;
+  createdAt: any /* time.Time */;
+}
+/**
+ * ApprovalRequest is one approval row.
+ */
+export interface ApprovalRequest {
+  id: any /* uuid.UUID */;
+  action_id: any /* uuid.UUID */;
+  owner_id: any /* uuid.UUID */;
+  approver_id?: string;
+  status: string;
+  decision_note?: string;
+  decided_at?: any /* time.Time */;
+  created_at: any /* time.Time */;
+}
+/**
+ * ApprovalCard is one pending approval in the inbox list.
+ */
+export interface ApprovalCard {
+  approval_id: any /* uuid.UUID */;
+  owner_id: any /* uuid.UUID */;
+  created_at: any /* time.Time */;
+  action_id: any /* uuid.UUID */;
+  tool_name: string;
+  risk: string;
+  object_type: string;
+  object_id: any /* uuid.UUID */;
+  run_id: any /* uuid.UUID */;
+  prompt: string;
+  run_status: string;
+  agent_id: any /* uuid.UUID */;
+  agent_name: string;
+}
+/**
+ * ApprovalAction is the proposed action shown on the approval detail page.
+ */
+export interface ApprovalAction {
+  id: any /* uuid.UUID */;
+  tool_name: string;
+  risk: string;
+  object_type: string;
+  object_id: any /* uuid.UUID */;
+  status: string;
+  input: any /* json.RawMessage */;
+  diff: any /* json.RawMessage */;
+  undo_expires_at?: any /* time.Time */;
+}
+/**
+ * ApprovalRun is the run an approval belongs to.
+ */
+export interface ApprovalRun {
+  id: any /* uuid.UUID */;
+  prompt: string;
+  status: string;
+}
+/**
+ * ApprovalAgent is the agent that proposed the action.
+ */
+export interface ApprovalAgent {
+  id: any /* uuid.UUID */;
+  name: string;
+}
+/**
+ * ApprovalDetail is the full approval document.
+ */
+export interface ApprovalDetail {
+  approval: ApprovalRequest;
+  action: ApprovalAction;
+  run: ApprovalRun;
+  agent: ApprovalAgent;
+}
+/**
+ * AgentConnection is one external client connection.
+ */
+export interface AgentConnection {
+  id: any /* uuid.UUID */;
+  agent_id: any /* uuid.UUID */;
+  client_id: any /* uuid.UUID */;
+  client_name: string;
+  user_id: any /* uuid.UUID */;
+  status: string;
+  scopes: string[];
+  tool_call_count: number /* int64 */;
+  created_at?: any /* time.Time */;
+  last_used_at?: any /* time.Time */;
+  revoked_at?: any /* time.Time */;
+}
+/**
+ * AgentSchedule is one recurring run of an agent.
+ */
+export interface AgentSchedule {
+  id: any /* uuid.UUID */;
+  workspace_id: any /* uuid.UUID */;
+  agent_id: any /* uuid.UUID */;
+  prompt: string;
+  schedule: string;
+  timezone: string;
+  enabled: boolean;
+  last_run_at?: any /* time.Time */;
+  next_run_at?: any /* time.Time */;
+  created_by_id: any /* uuid.UUID */;
+  created_at: any /* time.Time */;
+}
+/**
+ * AgentAccountUsage is one credit account's balance.
+ */
+export interface AgentAccountUsage {
+  limit: number /* float64 */;
+  reserved: number /* float64 */;
+  used: number /* float64 */;
+  remaining: number /* float64 */;
+}
+/**
+ * AgentUsageUser is one member's allowance in the usage report.
+ */
+export interface AgentUsageUser {
+  id: any /* uuid.UUID */;
+  user_id?: string;
+  limit: number /* float64 */;
+  reserved: number /* float64 */;
+  used: number /* float64 */;
+  user_name: string;
+  user_email: string;
+}
+/**
+ * AgentUsageAgent is one agent's spend in the usage report.
+ */
+export interface AgentUsageAgent {
+  agent_id?: string;
+  agent_name: string;
+  used: number /* float64 */;
+}
+/**
+ * AgentUsage is the credit usage report. The admin-only lists are pointers so
+ * non-admins get no keys at all while admins still get [] when empty.
+ */
+export interface AgentUsage {
+  period_start: string;
+  reset_date: string;
+  pool: AgentAccountUsage;
+  my_allowance: AgentAccountUsage;
+  background: AgentAccountUsage;
+  users?: AgentUsageUser[];
+  agents?: AgentUsageAgent[];
+  top_consumers?: AgentUsageAgent[];
+}
+/**
+ * WorkspaceAgentPolicy is the workspace agent policy document.
+ */
+export interface WorkspaceAgentPolicy {
+  workspace_id: any /* uuid.UUID */;
+  enabled: boolean;
+  external_policy: string;
+  forbidden_object_types: any /* json.RawMessage */;
+  approval_floor: any /* json.RawMessage */;
+  pool_limit: number /* float64 */;
+  period_start: string;
+  background_enabled: boolean;
+  background_limit: number /* float64 */;
+  updated_at?: any /* time.Time */;
+}
+/**
+ * AllowedExternalClient is one external OAuth client allowed in the workspace.
+ */
+export interface AllowedExternalClient {
+  client_id: any /* uuid.UUID */;
+  client_name: string;
+  max_scopes: string[];
+  require_approval: boolean;
+  status: string;
+}
+/**
+ * PendingExternalClient is one external OAuth client waiting for approval.
+ */
+export interface PendingExternalClient {
+  id: any /* uuid.UUID */;
+  name: string;
+  redirect_uris: string[];
+  created_at: string;
+}
+/**
+ * ExternalClients is the external client settings page.
+ */
+export interface ExternalClients {
+  allowed: AllowedExternalClient[];
+  pending: PendingExternalClient[];
+}
+
+//////////
 // source: auth.go
 
 /**
@@ -102,6 +376,63 @@ export interface WorkspaceInvite {
   email: string;
   status: number /* int32 */;
   created_by_id: any /* uuid.UUID */;
+}
+
+//////////
+// source: calendar.go
+
+/**
+ * CalendarEventParticipant is one person on an event, with their invite state.
+ */
+export interface CalendarEventParticipant {
+  event_id: any /* uuid.UUID */;
+  user_id: any /* uuid.UUID */;
+  name: string;
+  email: string;
+  invite_status?: number /* int32 */;
+}
+/**
+ * CalendarEvent is one event row plus the people on it, so the UI can describe
+ * a meeting without one request per event.
+ */
+export interface CalendarEvent {
+  id: any /* uuid.UUID */;
+  deleted?: boolean;
+  created_at: any /* time.Time */;
+  name: string;
+  is_private?: boolean;
+  start_time: any /* time.Time */;
+  end_time: any /* time.Time */;
+  recurrence_rule?: string;
+  description?: string;
+  created_by_id: any /* uuid.UUID */;
+  workspace_id: any /* uuid.UUID */;
+  location?: string;
+  is_all_day: boolean;
+  color?: string;
+  reminder_minutes: number /* int32 */;
+  participants: CalendarEventParticipant[];
+}
+/**
+ * CalendarEventException is one overridden occurrence of a recurring event.
+ */
+export interface CalendarEventException {
+  id: any /* uuid.UUID */;
+  event_id: any /* uuid.UUID */;
+  occurrence_time: any /* time.Time */;
+  action: number /* int32 */;
+  created_by_id: any /* uuid.UUID */;
+}
+/**
+ * CalendarEventInvite is one attendee's invitation to an event.
+ */
+export interface CalendarEventInvite {
+  id: any /* uuid.UUID */;
+  event_id: any /* uuid.UUID */;
+  user_id: any /* uuid.UUID */;
+  status: number /* int32 */;
+  created_by_id: any /* uuid.UUID */;
+  created_at: any /* time.Time */;
 }
 
 //////////
@@ -218,6 +549,80 @@ export interface MyFormResponse {
   id: any /* uuid.UUID */;
   response: { [key: string]: any};
   created_at: any /* time.Time */;
+}
+
+//////////
+// source: permission.go
+
+/**
+ * PermissionObjectType is the object a permission applies to. It aliases the
+ * domain type, so handlers keep using repository.ObjectType; the constants
+ * below exist so tygo can emit the string-literal union for the web client.
+ */
+export const PermissionObjectTypeUser = "user";
+export const PermissionObjectTypeWorkspace = "workspace";
+export const PermissionObjectTypeWorkspaceInvite = "workspace_invite";
+export const PermissionObjectTypeForm = "form";
+export const PermissionObjectTypeFormResponses = "form_responses";
+export const PermissionObjectTypeFormAnalysis = "form_analysis";
+export const PermissionObjectTypePermission = "permission";
+export const PermissionObjectTypeRole = "role";
+export const PermissionObjectTypeActivity = "activity";
+export const PermissionObjectTypeCalendarEvent = "calendar_event";
+export const PermissionObjectTypeTask = "task";
+export const PermissionObjectTypeProject = "project";
+export const PermissionObjectTypeWorkflow = "workflow";
+export const PermissionObjectTypeAgent = "agent";
+export type PermissionObjectType = typeof PermissionObjectTypeUser | typeof PermissionObjectTypeWorkspace | typeof PermissionObjectTypeWorkspaceInvite | typeof PermissionObjectTypeForm | typeof PermissionObjectTypeFormResponses | typeof PermissionObjectTypeFormAnalysis | typeof PermissionObjectTypePermission | typeof PermissionObjectTypeRole | typeof PermissionObjectTypeActivity | typeof PermissionObjectTypeCalendarEvent | typeof PermissionObjectTypeTask | typeof PermissionObjectTypeProject | typeof PermissionObjectTypeWorkflow | typeof PermissionObjectTypeAgent;
+/**
+ * PermissionLevel is a permission bitmask: one entry can hold several single
+ * levels OR-ed together, so the constants are the single bits, not every
+ * combination. It aliases the domain type like PermissionObjectType.
+ */
+export const PermissionLevelNone = 1;
+export const PermissionLevelRead = 2;
+export const PermissionLevelCreate = 4;
+export const PermissionLevelUpdate = 8;
+export const PermissionLevelDelete = 16;
+export const PermissionLevelExport = 32;
+export const PermissionLevelAdmin = 64;
+export type PermissionLevel = typeof PermissionLevelNone | typeof PermissionLevelRead | typeof PermissionLevelCreate | typeof PermissionLevelUpdate | typeof PermissionLevelDelete | typeof PermissionLevelExport | typeof PermissionLevelAdmin;
+/**
+ * RolePermission is one permission entry: a level on an object type, scoped to
+ * an object (nil uuid means workspace-wide) and optionally granted to a user.
+ */
+export interface RolePermission {
+  object_type: PermissionObjectType;
+  object_id: any /* uuid.UUID */;
+  user_id: any /* uuid.UUID */;
+  level: PermissionLevel;
+}
+/**
+ * Role is one workspace role plus display-only translated labels. Name and
+ * Description are what default-role matching and the role editor use, so a
+ * locale must never replace them.
+ */
+export interface Role {
+  id: any /* uuid.UUID */;
+  name: string;
+  description?: string;
+  permissions: RolePermission[];
+  workspace_id: any /* uuid.UUID */;
+  created_at: any /* time.Time */;
+  created_by_id: any /* uuid.UUID */;
+  display_name: string;
+  display_description?: string;
+}
+/**
+ * BarePermission is one direct permission grant on a user, outside any role.
+ */
+export interface BarePermission {
+  id: any /* uuid.UUID */;
+  object_type: PermissionObjectType;
+  object_id: any /* uuid.UUID */;
+  user_id: any /* uuid.UUID */;
+  workspace_id: any /* uuid.UUID */;
+  level: PermissionLevel;
 }
 
 //////////
@@ -414,4 +819,206 @@ export interface TaskDetail {
   comments: TaskComment[];
   attachments: TaskAttachment[];
   subtasks: Task[];
+}
+
+//////////
+// source: workflow.go
+
+/**
+ * WorkflowDefinition is the editable setup of a workflow: the live definition,
+ * a draft, or a published version snapshot. Rich JSON fields (trigger config,
+ * conditions, actions, graph) are opaque here: the web app refines them with
+ * its own union types.
+ */
+export interface WorkflowDefinition {
+  trigger_type: string;
+  trigger_config: any;
+  conditions: any;
+  actions: any;
+  graph: any;
+}
+/**
+ * Workflow mirrors the workflow row returned by the workflow endpoints.
+ */
+export interface Workflow {
+  id: any /* uuid.UUID */;
+  workspace_id: any /* uuid.UUID */;
+  name: string;
+  description: string;
+  enabled: boolean;
+  trigger_type: string;
+  trigger_config: any;
+  conditions: any;
+  actions: any;
+  created_by_id: any /* uuid.UUID */;
+  updated_by_id?: string;
+  run_count: number /* int32 */;
+  last_run_at?: any /* time.Time */;
+  deleted: boolean;
+  created_at: any /* time.Time */;
+  updated_at: any /* time.Time */;
+  last_run_status?: string;
+  last_run_error?: string;
+  graph: any;
+  consecutive_failures: number /* int32 */;
+  draft: WorkflowDefinition;
+}
+/**
+ * WorkflowRun is one execution of a workflow.
+ */
+export interface WorkflowRun {
+  id: any /* uuid.UUID */;
+  workflow_id: any /* uuid.UUID */;
+  workspace_id: any /* uuid.UUID */;
+  status: string;
+  trigger_type: string;
+  trigger_payload: any;
+  idempotency_key?: string;
+  actions_snapshot: any;
+  action_log: any;
+  next_action_index: number /* int32 */;
+  conditions_matched?: boolean;
+  depth: number /* int32 */;
+  retry_of?: string;
+  error?: string;
+  started_at?: any /* time.Time */;
+  resume_at?: any /* time.Time */;
+  finished_at?: any /* time.Time */;
+  created_at?: any /* time.Time */;
+  claimed_at?: any /* time.Time */;
+  source_type?: string;
+  source_id?: string;
+  cancel_requested_at?: any /* time.Time */;
+  graph_snapshot: any;
+  deadline_at?: any /* time.Time */;
+  outcome_recorded: boolean;
+  retry_attempt: number /* int32 */;
+}
+/**
+ * WorkflowRunListItem is one row of the run list: the run plus the workflow
+ * name the list query joins in.
+ */
+export interface WorkflowRunListItem {
+  id: any /* uuid.UUID */;
+  workflow_id: any /* uuid.UUID */;
+  workspace_id: any /* uuid.UUID */;
+  status: string;
+  trigger_type: string;
+  trigger_payload: any;
+  idempotency_key?: string;
+  actions_snapshot: any;
+  action_log: any;
+  next_action_index: number /* int32 */;
+  conditions_matched?: boolean;
+  depth: number /* int32 */;
+  retry_of?: string;
+  error?: string;
+  started_at?: any /* time.Time */;
+  resume_at?: any /* time.Time */;
+  finished_at?: any /* time.Time */;
+  created_at?: any /* time.Time */;
+  claimed_at?: any /* time.Time */;
+  source_type?: string;
+  source_id?: string;
+  cancel_requested_at?: any /* time.Time */;
+  graph_snapshot: any;
+  deadline_at?: any /* time.Time */;
+  outcome_recorded: boolean;
+  retry_attempt: number /* int32 */;
+  workflow_name: string;
+}
+/**
+ * WorkflowRunNode is one node of a graph run.
+ */
+export interface WorkflowRunNode {
+  run_id: any /* uuid.UUID */;
+  node_id: string;
+  status: string;
+  attempt: number /* int32 */;
+  output: any;
+  error?: string;
+  started_at?: any /* time.Time */;
+  finished_at?: any /* time.Time */;
+  resume_at?: any /* time.Time */;
+}
+/**
+ * WorkflowVersion is one published snapshot of a workflow definition.
+ */
+export interface WorkflowVersion {
+  id: any /* uuid.UUID */;
+  workflow_id: any /* uuid.UUID */;
+  workspace_id: any /* uuid.UUID */;
+  definition: WorkflowDefinition;
+  created_by_id: any /* uuid.UUID */;
+  created_at?: any /* time.Time */;
+}
+/**
+ * WorkflowTemplate is a ready-made workflow recipe offered in the builder.
+ */
+export interface WorkflowTemplate {
+  id: string;
+  name: string;
+  description: string;
+  category: string;
+  trigger_type: string;
+  trigger_config: any;
+  conditions: any;
+  actions: any;
+}
+/**
+ * WorkflowMeta lists the trigger types, action types and condition operators
+ * the builder can offer.
+ */
+export interface WorkflowMeta {
+  triggers: string[];
+  actions: string[];
+  operators: string[];
+}
+/**
+ * WorkflowFailureReason is one grouped run error with its occurrence count.
+ */
+export interface WorkflowFailureReason {
+  error: string;
+  failures: number /* int64 */;
+}
+/**
+ * WorkflowAnalytics is the run summary of one workflow.
+ */
+export interface WorkflowAnalytics {
+  workflow_id: any /* uuid.UUID */;
+  total_runs: number /* int64 */;
+  succeeded: number /* int64 */;
+  failed: number /* int64 */;
+  canceled: number /* int64 */;
+  avg_seconds: number /* float64 */;
+  top_errors: WorkflowFailureReason[];
+}
+/**
+ * WorkflowTestAction is one action of a dry run: what would run and whether it
+ * would fire.
+ */
+export interface WorkflowTestAction {
+  type: string;
+  status: string;
+  config?: { [key: string]: any};
+  note?: string;
+}
+/**
+ * WorkflowTestConditionCheck explains one condition that did not match: what
+ * was compared and what the payload actually held.
+ */
+export interface WorkflowTestConditionCheck {
+  field: string;
+  operator: string;
+  expected: any;
+  actual: any;
+  exists: boolean;
+}
+/**
+ * WorkflowTestResult is what the builder shows for a dry run.
+ */
+export interface WorkflowTestResult {
+  conditions_matched: boolean;
+  failed_conditions: WorkflowTestConditionCheck[];
+  actions: WorkflowTestAction[];
 }
