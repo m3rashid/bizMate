@@ -7,8 +7,8 @@ import (
 	"time"
 
 	"bizMate/infra/test/harness"
-	oauthdomain "bizMate/oauth"
 	"bizMate/repository"
+	oauthdomain "bizMate/services/oauth"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"

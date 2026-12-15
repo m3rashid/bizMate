@@ -1,7 +1,9 @@
 package utils
 
 import (
+	"bizMate/contracts"
 	"bizMate/i18n"
+	"errors"
 	"fmt"
 	"log"
 	"net"
@@ -15,7 +17,6 @@ import (
 	"github.com/gofiber/contrib/fiberi18n/v2"
 	"github.com/gofiber/fiber/v2"
 	"github.com/gofiber/fiber/v2/middleware/cors"
-	"github.com/gofiber/fiber/v2/middleware/favicon"
 	"github.com/gofiber/fiber/v2/middleware/limiter"
 	"github.com/joho/godotenv"
 	"golang.org/x/text/language"
@@ -66,7 +67,6 @@ type Environment struct {
 
 	WorkflowQueueEnabled      bool
 	WorkflowJobsQueueUrl      string
-	WorkflowCommandsQueueUrl  string
 	WorkflowWorkerConcurrency int
 
 	AgentsEnabled           bool
@@ -83,6 +83,9 @@ type Environment struct {
 	AgentMaxContextTokens   int
 	AgentRateLimitPerMinute int
 	AgentRateLimitBurst     int
+	// AgentRunTimeout bounds one run; the worker also stops at step
+	// boundaries, so this is the wall clock backstop.
+	AgentRunTimeout time.Duration
 	RetentionEnabled        bool
 	// McpBaseUrl is the public MCP endpoint tokens are bound to; the issuer is
 	// the OAuth authorization server's public URL.
@@ -129,10 +132,24 @@ func getEnvInt(key string, fallback int) int {
 	return value
 }
 
-func SetupEnv() {
-	err := godotenv.Load(".env.local") // this will fail in production because we set environment variables in the server directly
-	if err != nil {
-		fmt.Println("Error loading .env file", err)
+func getEnvDuration(key string, fallback time.Duration) time.Duration {
+	value, err := time.ParseDuration(os.Getenv(key))
+	if err != nil || value <= 0 {
+		return fallback
+	}
+	return value
+}
+
+// SetupEnv loads the given env files and builds Env from the process
+// environment. Variables already exported in the environment win over file
+// values, and a missing file is expected when they come from the shell, so
+// only real load errors are reported. With no paths it reads the environment
+// as-is, which is how tests run.
+func SetupEnv(paths ...string) {
+	for _, path := range paths {
+		if err := godotenv.Load(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+			fmt.Println("Error loading env file", path, err)
+		}
 	}
 
 	serverMode := getEnv("SERVER_MODE", "development")
@@ -201,7 +218,6 @@ func SetupEnv() {
 
 		WorkflowQueueEnabled:      getEnv("WORKFLOW_QUEUE_ENABLED", "false") == "true",
 		WorkflowJobsQueueUrl:      getEnv("WORKFLOW_JOBS_QUEUE_URL"),
-		WorkflowCommandsQueueUrl:  getEnv("WORKFLOW_COMMANDS_QUEUE_URL"),
 		WorkflowWorkerConcurrency: getEnvInt("WORKFLOW_WORKER_CONCURRENCY", 5),
 
 		ThumbnailQueueEnabled: getEnv("THUMBNAIL_QUEUE_ENABLED", "false") == "true",
@@ -223,6 +239,7 @@ func SetupEnv() {
 		AgentMaxContextTokens:   getEnvInt("AGENT_MAX_CONTEXT_TOKENS", 120000),
 		AgentRateLimitPerMinute: getEnvInt("AGENT_RATE_LIMIT_PER_MINUTE", 60),
 		AgentRateLimitBurst:     getEnvInt("AGENT_RATE_LIMIT_BURST", 120),
+		AgentRunTimeout:         getEnvDuration("AGENT_RUN_TIMEOUT", 10*time.Minute),
 		RetentionEnabled:        getEnv("RETENTION_ENABLED", "false") == "true",
 		McpBaseUrl:              getEnv("MCP_BASE_URL", "http://localhost:4000/mcp"),
 		OAuthServerIssuerUrl:    getEnv("OAUTH_SERVER_ISSUER_URL", "http://localhost:4000"),
@@ -238,7 +255,12 @@ func SetupEnv() {
 		WebauthnOrigins:        webauthnOrigins,
 	}
 	Env = serverEnv
+}
 
+// ValidateAPIEnv checks the settings only the HTTP API needs: session and 2FA
+// secrets, passkeys, proxy trust and email. Workers never serve requests or
+// authenticate users, so they call SetupEnv alone and do not need these.
+func ValidateAPIEnv() {
 	// signing JWTs with a weak/empty secret lets anyone forge admin sessions
 	if len(Env.SessionSecret) < 32 {
 		log.Fatal("SESSION_SECRET must be set to at least 32 characters of entropy — generate one with: openssl rand -base64 32")
@@ -257,8 +279,8 @@ func SetupEnv() {
 
 	// an empty trusted-proxy list behind a reverse proxy means every client
 	// shares the proxy's IP — one rate-limit bucket for the whole user base
-	if len(trustedProxies) == 0 {
-		if isProduction {
+	if len(Env.TrustedProxies) == 0 {
+		if *Env.IsProduction {
 			log.Fatal("TRUSTED_PROXIES must be set in production to the reverse proxy's IP or CIDR (e.g. 127.0.0.1) — without it every client shares one rate-limit bucket")
 		}
 		log.Println("WARNING: TRUSTED_PROXIES is empty — if the server runs behind a reverse proxy, all clients share one rate-limit bucket. Set TRUSTED_PROXIES to the proxy's IP or CIDR.")
@@ -267,7 +289,7 @@ func SetupEnv() {
 	// signup verification and password recovery depend on email; without a
 	// sender those flows silently do nothing
 	if Env.MailerEmail == "" {
-		if isProduction {
+		if *Env.IsProduction {
 			log.Fatal("MAILER_EMAIL must be set in production: without it signup verification and password recovery emails are never sent")
 		}
 		log.Println("WARNING: MAILER_EMAIL is empty — verification and password recovery emails will not be sent, and registration is refused")
@@ -282,19 +304,12 @@ func frontendOriginFromURL(rawURL string) (string, error) {
 	return strings.ToLower(parsed.Scheme) + "://" + strings.ToLower(parsed.Host), nil
 }
 
-type PublicFolderConfig struct {
-	Path   string
-	Config fiber.Static
-}
-
 type Server struct {
-	ExecDir            string
-	AppConfig          fiber.Config
-	CorsConfig         cors.Config
-	FaviconConfig      favicon.Config
-	RateLimitConfig    limiter.Config
-	I18nConfig         fiberi18n.Config
-	PublicFolderConfig PublicFolderConfig
+	ExecDir         string
+	AppConfig       fiber.Config
+	CorsConfig      cors.Config
+	RateLimitConfig limiter.Config
+	I18nConfig      fiberi18n.Config
 }
 
 func NewServer() (Server, error) {
@@ -305,13 +320,11 @@ func NewServer() (Server, error) {
 	exeDir := filepath.Dir(exePath)
 
 	return Server{
-		ExecDir:            exeDir,
-		AppConfig:          getFiberConfig(),
-		CorsConfig:         getCorsConfig(),
-		FaviconConfig:      getFaviconConfig(exeDir),
-		RateLimitConfig:    getRateLimitConfig(),
-		I18nConfig:         getI18nConfig(exeDir),
-		PublicFolderConfig: getPublicConfig(exeDir),
+		ExecDir:         exeDir,
+		AppConfig:       getFiberConfig(),
+		CorsConfig:      getCorsConfig(),
+		RateLimitConfig: getRateLimitConfig(),
+		I18nConfig:      getI18nConfig(exeDir),
 	}, nil
 }
 
@@ -344,10 +357,10 @@ func getFiberConfig() fiber.Config {
 			if _, ok := err.(*fiber.Error); ok && message == fiber.NewError(code).Message {
 				message = i18n.ToLocalString(ctx, message)
 			}
-			return ctx.Status(code).JSON(fiber.Map{
-				"data":    nil,
-				"success": false,
-				"message": message,
+			return ctx.Status(code).JSON(contracts.ApiResponse[any]{
+				Data:    nil,
+				Success: false,
+				Message: message,
 			})
 		},
 	}
@@ -357,13 +370,6 @@ func getCorsConfig() cors.Config {
 	return cors.Config{
 		AllowCredentials: true,
 		AllowOrigins:     Env.FrontendOrigin,
-	}
-}
-
-func getFaviconConfig(exeDir string) favicon.Config {
-	return favicon.Config{
-		URL:  "/favicon.ico",
-		File: Ternary(*Env.IsProduction, filepath.Join(exeDir, "public/icons/favicon.ico"), "./public/icons/favicon.ico"),
 	}
 }
 
@@ -394,12 +400,5 @@ func getI18nConfig(exeDir string) fiberi18n.Config {
 		LangHandler: func(ctx *fiber.Ctx, _ string) string {
 			return i18n.LangFromCtx(ctx)
 		},
-	}
-}
-
-func getPublicConfig(exeDir string) PublicFolderConfig {
-	return PublicFolderConfig{
-		Path:   Ternary(*Env.IsProduction, filepath.Join(exeDir, "public"), "./public"),
-		Config: fiber.Static{MaxAge: 3600, CacheDuration: 10 * time.Second},
 	}
 }

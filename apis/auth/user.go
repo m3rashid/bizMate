@@ -4,6 +4,7 @@ import (
 	"errors"
 	"strings"
 
+	"bizMate/contracts"
 	"bizMate/i18n"
 	"bizMate/repository"
 	"bizMate/utils"
@@ -57,9 +58,9 @@ func checkAuth(ctx *fiber.Ctx) error {
 
 	setTokenCookie(ctx, token)
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(fiber.Map{
-			"user":  toPartialUser(user),
-			"token": "Bearer " + token,
+		utils.SendResponse(contracts.AuthSession{
+			User:  toPartialUser(user),
+			Token: "Bearer " + token,
 		}, i18n.ToLocalString(ctx, "User authenticated successfully")),
 	)
 }
@@ -93,7 +94,7 @@ func getUser(ctx *fiber.Ctx) error {
 }
 
 func credentialsLogin(ctx *fiber.Ctx) error {
-	reqBody := loginBodyReq{}
+	reqBody := contracts.LoginBodyReq{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		go utils.LogError(
 			user_login,
@@ -167,7 +168,7 @@ func credentialsLogin(ctx *fiber.Ctx) error {
 		}
 		return ctx.Status(fiber.StatusOK).JSON(
 			utils.SendResponse(
-				fiber.Map{"twoFactorRequired": true, "challenge": challenge},
+				contracts.TwoFactorChallenge{TwoFactorRequired: true, Challenge: challenge},
 				i18n.ToLocalString(ctx, "Two-factor authentication required"),
 			),
 		)
@@ -192,7 +193,7 @@ func credentialsLogin(ctx *fiber.Ctx) error {
 }
 
 func credentialsRegister(ctx *fiber.Ctx) error {
-	reqBody := redisterBodyReq{}
+	reqBody := contracts.RegisterBodyReq{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		go utils.LogError(
 			user_register,
@@ -303,7 +304,7 @@ func credentialsRegister(ctx *fiber.Ctx) error {
 
 	go utils.LogInfo(user_register, user.Email, uuid.Nil, repository.UserObjectType)
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(
+		utils.SendResponse[any](
 			nil,
 			i18n.ToLocalString(ctx, "Account created. Check your email to verify your address before logging in"),
 		),
@@ -316,7 +317,7 @@ func credentialsRegister(ctx *fiber.Ctx) error {
 // that needs email verification.
 func sendRegistrationEmailTaken(ctx *fiber.Ctx) error {
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(
+		utils.SendResponse[any](
 			nil,
 			i18n.ToLocalString(ctx, "If an account with that email exists, log in or reset your password"),
 		),
@@ -326,7 +327,7 @@ func sendRegistrationEmailTaken(ctx *fiber.Ctx) error {
 func paginateWorkspaceUsers(ctx *fiber.Ctx) error {
 	_, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 
-	paginationRes := utils.PaginationResponse[repository.PaginateUsersInWorkspaceRow]{}
+	paginationRes := utils.PaginationResponse[contracts.WorkspaceUser]{}
 	if err := paginationRes.ParseQuery(ctx, 50); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Incorrect Parameters"))
 	}
@@ -345,14 +346,14 @@ func paginateWorkspaceUsers(ctx *fiber.Ctx) error {
 	users, err := queries.PaginateUsersInWorkspace(ctx.Context(), repository.PaginateUsersInWorkspaceParams{
 		WorkspaceID: workspaceId,
 		Limit:       paginationRes.Limit,
-		Offset:      (paginationRes.CurrentPage - 1) * paginationRes.Limit,
+		Offset:      (paginationRes.Page - 1) * paginationRes.Limit,
 		Search:      search,
 	})
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
-	paginationRes.Docs = users
+	paginationRes.Docs = contracts.WorkspaceUsersFromRows(users)
 	usersCount, err := queries.GetAllUsersInWorkspaceCount(ctx.Context(), repository.GetAllUsersInWorkspaceCountParams{
 		WorkspaceID: workspaceId,
 		Search:      search,
@@ -388,6 +389,6 @@ func listWorkspaceMembers(ctx *fiber.Ctx) error {
 	}
 
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(members, i18n.ToLocalString(ctx, "Workspace members fetched successfully")),
+		utils.SendResponse(contracts.WorkspaceMembersFromRows(members), i18n.ToLocalString(ctx, "Workspace members fetched successfully")),
 	)
 }

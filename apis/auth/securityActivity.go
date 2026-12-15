@@ -80,7 +80,7 @@ func getSecurityActivity(ctx *fiber.Ctx) error {
 	}
 	logs, err := repository.PaginateUserActivity(ctx.Context(), mongoConn, repository.PaginateUserActivityParams{
 		Limit:     int64(paginationRes.Limit),
-		Offset:    int64(paginationRes.CurrentPage-1) * int64(paginationRes.Limit),
+		Offset:    int64(paginationRes.Page-1) * int64(paginationRes.Limit),
 		UserEmail: user.Email,
 		Filters:   filters,
 	})

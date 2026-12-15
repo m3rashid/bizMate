@@ -49,16 +49,21 @@ cd bizMate
 3. Configuration
 
 ```bash
-# Copy the sample env file and generate the two secrets
-cp .env.sample .env.local
-# then set SESSION_SECRET and TWO_FACTOR_ENCRYPTION_KEY in .env.local, each e.g.:
-#   openssl rand -base64 32
-# TWO_FACTOR_ENCRYPTION_KEY is required in every environment: it encrypts 2FA
-# secrets and signs 2FA challenges, trusted devices and passkey ceremonies.
-# Keep it separate from SESSION_SECRET so rotating the session key cannot lock
-# 2FA users out.
+# Every binary loads its own env file from its cmd directory. Copy the sample
+# for each one you run, e.g.:
+cp cmd/api/.env.sample cmd/api/.env.local
+cp cmd/workflow-worker/.env.sample cmd/workflow-worker/.env.local
+cp cmd/thumbnail-worker/.env.sample cmd/thumbnail-worker/.env.local
+cp cmd/agent-worker/.env.sample cmd/agent-worker/.env.local
+# then set SESSION_SECRET and TWO_FACTOR_ENCRYPTION_KEY in cmd/api/.env.local,
+# each e.g.: openssl rand -base64 32
+# TWO_FACTOR_ENCRYPTION_KEY encrypts 2FA secrets and signs 2FA challenges,
+# trusted devices and passkey ceremonies. Keep it separate from SESSION_SECRET
+# so rotating the session key cannot lock 2FA users out.
 # and set MAILER_EMAIL to a verified SES sender: signup verification and
 # password recovery emails need it, and registration is refused without it
+# In deployment you can export the variables in the shell instead; exported
+# values win over the files.
 ```
 
 4. Setup tools
@@ -109,7 +114,7 @@ The production image (`prod.Dockerfile`) builds a static backend binary, runs it
 # 1. Build the image
 docker build -f prod.Dockerfile -t bizmate-api .
 
-# 2. Point the env at your production databases and secrets (see .env.sample for every variable;
+# 2. Point the env at your production databases and secrets (see cmd/api/.env.sample for every variable;
 #    SERVER_MODE=production tightens errors and cookie security; FRONTEND_URL sets the allowed origin
 docker run -d --name bizmate-api \
   -p 4000:4000 \
@@ -138,8 +143,6 @@ docker compose exec -T mongodb mongodump -u genos -p genos --authenticationDatab
 
 Restore with `psql -U genos <databasename> < backup.sql` / `mongorestore --archive < backup.mongo.archive`.
 
-Upgrading from a version that stored form responses in MongoDB: after applying the migrations, run `go run ./cmd/migrate-form-responses` once. It is idempotent, keeps the old ids resolvable, and leaves the legacy collection in place until you drop it.
-
 #### Two-factor authentication recovery
 
 When a user loses their authenticator app, they can still get in, in this order:
@@ -156,7 +159,7 @@ Rotating `SESSION_SECRET` is safe: 2FA secrets and pending challenges use `TWO_F
 
 BizMate has a built-in workspace agent and exposes an MCP server, so external agent clients (Claude, Cursor, scripts) can connect through OAuth.
 
-Configuration (see `.env.sample` for the full list):
+Configuration (see `cmd/api/.env.sample` and `cmd/agent-worker/.env.sample` for the full list):
 
 - `AGENTS_ENABLED` - global kill switch (default `true`; each workspace must still enable agents).
 - `AGENT_MODEL_PROVIDER` (`openai_compatible` or `anthropic`), `AGENT_MODEL`, `AGENT_API_KEY`, and for gateways `AGENT_BASE_URL`.

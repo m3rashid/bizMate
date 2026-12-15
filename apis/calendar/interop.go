@@ -10,6 +10,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"bizMate/contracts"
 	"bizMate/i18n"
 	"bizMate/repository"
 	"bizMate/utils"
@@ -119,7 +120,7 @@ func getCalendarFeedToken(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "User or Workspace not present"))
 	}
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(fiber.Map{"token": calendarFeedToken(userId, workspaceId)}, i18n.ToLocalString(ctx, "Calendar feed ready")),
+		utils.SendResponse(contracts.CalendarFeedToken{Token: calendarFeedToken(userId, workspaceId)}, i18n.ToLocalString(ctx, "Calendar feed ready")),
 	)
 }
 
@@ -145,10 +146,6 @@ func getCalendarFeed(ctx *fiber.Ctx) error {
 	return ctx.SendString(ics)
 }
 
-type importCalendarICSReqBody struct {
-	ICS string `json:"ics" validate:"required,max=1000000"`
-}
-
 // importedCalendarEvent is the subset of a VEVENT BizMate keeps.
 type importedCalendarEvent struct {
 	Name           string
@@ -166,7 +163,7 @@ func importCalendarICS(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "User or Workspace not present"))
 	}
 
-	reqBody := importCalendarICSReqBody{}
+	reqBody := contracts.ImportCalendarICSReqBody{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}

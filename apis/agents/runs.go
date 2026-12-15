@@ -11,6 +11,7 @@ import (
 
 	agentdomain "bizMate/agents"
 	"bizMate/apis/permissions"
+	"bizMate/contracts"
 	"bizMate/i18n"
 	"bizMate/repository"
 	"bizMate/utils"
@@ -19,10 +20,6 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
-
-type createAgentRunRequest struct {
-	Prompt string `json:"prompt"`
-}
 
 func createAgentRun(ctx *fiber.Ctx) error {
 	pgConn, err := utils.GetPostgresDB()
@@ -39,7 +36,7 @@ func createAgentRun(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "This agent is paused"))
 	}
 
-	var req createAgentRunRequest
+	var req contracts.CreateAgentRunRequest
 	if err := ctx.BodyParser(&req); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid request body"))
 	}
@@ -65,10 +62,13 @@ func createAgentRun(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
+	go utils.LogInfo(repository.AgentEventRunProposed, "", agent.WorkspaceID, repository.AgentObjectType, repository.LogData{
+		"agent_id": agent.ID.String(), "owner_id": agent.OwnerID.String(), "run_id": run.ID.String(),
+	})
 	agentdomain.StartRun(ctx.Context(), queries, run.ID)
 
 	return ctx.Status(fiber.StatusCreated).JSON(
-		utils.SendResponse(run, i18n.ToLocalString(ctx, "Agent run started")),
+		utils.SendResponse(contracts.AgentRunFromModel(run), i18n.ToLocalString(ctx, "Agent run started")),
 	)
 }
 
@@ -96,7 +96,7 @@ func cancelAgentRun(ctx *fiber.Ctx) error {
 	}
 
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(canceled, i18n.ToLocalString(ctx, "Agent run canceled")),
+		utils.SendResponse(contracts.AgentRunFromModel(canceled), i18n.ToLocalString(ctx, "Agent run canceled")),
 	)
 }
 
@@ -129,12 +129,8 @@ func listAgentRuns(ctx *fiber.Ctx) error {
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
-	if runs == nil {
-		runs = []repository.AgentRun{}
-	}
-
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(runs, i18n.ToLocalString(ctx, "Agent runs fetched successfully")),
+		utils.SendResponse(contracts.AgentRunsFromModels(runs), i18n.ToLocalString(ctx, "Agent runs fetched successfully")),
 	)
 }
 
@@ -154,20 +150,9 @@ func getAgentRun(ctx *fiber.Ctx) error {
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
-	if events == nil {
-		events = []repository.AgentRunEvent{}
-	}
-
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(map[string]interface{}{"run": run, "events": events}, i18n.ToLocalString(ctx, "Agent run fetched successfully")),
+		utils.SendResponse(contracts.AgentRunDetailFromModels(run, events), i18n.ToLocalString(ctx, "Agent run fetched successfully")),
 	)
-}
-
-type sseEvent struct {
-	Seq       int32           `json:"seq"`
-	Type      string          `json:"type"`
-	Payload   json.RawMessage `json:"payload"`
-	CreatedAt time.Time       `json:"createdAt"`
 }
 
 func streamAgentRun(ctx *fiber.Ctx) error {
@@ -205,7 +190,7 @@ func streamAgentRun(ctx *fiber.Ctx) error {
 				return
 			}
 			for _, event := range events {
-				raw, err := json.Marshal(sseEvent{
+				raw, err := json.Marshal(contracts.AgentStreamEvent{
 					Seq:       event.Seq,
 					Type:      event.Type,
 					Payload:   event.Payload,

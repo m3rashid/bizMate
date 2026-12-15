@@ -3,10 +3,20 @@ package agents
 import (
 	"testing"
 
+	"bizMate/contracts"
 	"bizMate/repository"
 
 	"github.com/google/uuid"
 )
+
+func TestAgentAccountUsageFromModelClampsRemaining(t *testing.T) {
+	if got := contracts.AgentAccountUsageFromModel(repository.CreditAccount{Limit: 10, Reserved: 3, Used: 4}); got.Remaining != 3 {
+		t.Fatalf("remaining = %v, want 3", got.Remaining)
+	}
+	if got := contracts.AgentAccountUsageFromModel(repository.CreditAccount{Limit: 10, Reserved: 8, Used: 5}); got.Remaining != 0 {
+		t.Fatalf("overdrawn remaining = %v, want 0", got.Remaining)
+	}
+}
 
 func TestNormalizeApprovalPolicy(t *testing.T) {
 	if got, err := normalizeApprovalPolicy(""); err != nil || got != "read_only" {
@@ -22,7 +32,7 @@ func TestNormalizeApprovalPolicy(t *testing.T) {
 
 func TestRequestedPermissions(t *testing.T) {
 	userId := uuid.New()
-	scopes := []agentScopeInput{
+	scopes := []contracts.AgentScopeInput{
 		{ObjectType: string(repository.FormObjectType), Level: int32(repository.PermissionLevelCreate | repository.PermissionLevelUpdate)},
 		{ObjectType: string(repository.TaskObjectType), Level: int32(repository.PermissionLevelRead)},
 	}
@@ -38,16 +48,16 @@ func TestRequestedPermissions(t *testing.T) {
 		t.Fatal("scope must be a workspace-wide grant owned by the user")
 	}
 
-	if _, err := requestedPermissions([]agentScopeInput{{ObjectType: "form", Level: 1}, {ObjectType: "form", Level: 2}}, userId); err == nil {
+	if _, err := requestedPermissions([]contracts.AgentScopeInput{{ObjectType: "form", Level: 1}, {ObjectType: "form", Level: 2}}, userId); err == nil {
 		t.Fatal("duplicate object type must be rejected")
 	}
-	if _, err := requestedPermissions([]agentScopeInput{{ObjectType: "form", Level: 0}}, userId); err == nil {
+	if _, err := requestedPermissions([]contracts.AgentScopeInput{{ObjectType: "form", Level: 0}}, userId); err == nil {
 		t.Fatal("zero level must be rejected")
 	}
-	if _, err := requestedPermissions([]agentScopeInput{{ObjectType: "form", Level: 128}}, userId); err == nil {
+	if _, err := requestedPermissions([]contracts.AgentScopeInput{{ObjectType: "form", Level: 128}}, userId); err == nil {
 		t.Fatal("level outside the mask must be rejected")
 	}
-	if _, err := requestedPermissions([]agentScopeInput{{ObjectType: " ", Level: 2}}, userId); err == nil {
+	if _, err := requestedPermissions([]contracts.AgentScopeInput{{ObjectType: " ", Level: 2}}, userId); err == nil {
 		t.Fatal("blank object type must be rejected")
 	}
 }
@@ -94,5 +104,18 @@ func TestKnownObjectTypesIncludesCoreTypes(t *testing.T) {
 	}
 	if knownObjectTypes["payment"] {
 		t.Fatal("unexpected object type")
+	}
+}
+
+func TestNumericFromFloat(t *testing.T) {
+	for _, value := range []float64{0, 12.5, 1000} {
+		numeric, err := numericFromFloat(value)
+		if err != nil || !numeric.Valid {
+			t.Fatalf("numericFromFloat(%v) = %+v, err = %v", value, numeric, err)
+		}
+		got, err := numeric.Float64Value()
+		if err != nil || got.Float64 != value {
+			t.Fatalf("round trip = %+v, err = %v, want %v", got, err, value)
+		}
 	}
 }

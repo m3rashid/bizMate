@@ -16,7 +16,7 @@ import (
 )
 
 func main() {
-	utils.SetupEnv()
+	utils.SetupEnv("cmd/thumbnail-worker/.env.local")
 
 	if !utils.Env.ThumbnailQueueEnabled || utils.Env.ThumbnailJobsQueueUrl == "" {
 		log.Fatal("the thumbnail worker needs THUMBNAIL_QUEUE_ENABLED=true and THUMBNAIL_JOBS_QUEUE_URL")

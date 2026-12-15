@@ -1,9 +1,11 @@
 package permissions
 
 import (
+	"bizMate/contracts"
 	"bizMate/i18n"
 	"bizMate/mailer"
 	"bizMate/repository"
+	permissionservice "bizMate/services/permissions"
 	"bizMate/utils"
 	"context"
 
@@ -15,7 +17,7 @@ func createRole(ctx *fiber.Ctx) error {
 	userId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 	userEmail := utils.GetUserEmailFromCtx(ctx)
 
-	reqBody := createRoleReqBody{}
+	reqBody := contracts.CreateRoleReqBody{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		go utils.LogError(
 			create_role,
@@ -84,7 +86,7 @@ func createRole(ctx *fiber.Ctx) error {
 			"role_name": reqBody.Name,
 		},
 	)
-	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(nil, i18n.ToLocalString(ctx, "Role created successfully")))
+	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Role created successfully")))
 }
 
 func getRoleById(ctx *fiber.Ctx) error {
@@ -121,7 +123,7 @@ func getRoleById(ctx *fiber.Ctx) error {
 func getAllRolesByWorkspaceId(ctx *fiber.Ctx) error {
 	_, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 
-	paginationRes := utils.PaginationResponse[localizedRole]{}
+	paginationRes := utils.PaginationResponse[contracts.Role]{}
 	if err := paginationRes.ParseQuery(ctx, 50); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Incorrect Parameters"))
 	}
@@ -137,7 +139,7 @@ func getAllRolesByWorkspaceId(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
-	localizedRoles := make([]localizedRole, len(roles))
+	localizedRoles := make([]contracts.Role, len(roles))
 	for i := range roles {
 		localizedRoles[i] = localizeDefaultRole(ctx, roles[i])
 	}
@@ -159,7 +161,7 @@ func updateRole(ctx *fiber.Ctx) error {
 	userId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 	userEmail := utils.GetUserEmailFromCtx(ctx)
 
-	reqBody := updateRoleReqBody{}
+	reqBody := contracts.UpdateRoleReqBody{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		go utils.LogError(
 			update_role,
@@ -227,7 +229,7 @@ func updateRole(ctx *fiber.Ctx) error {
 		},
 	)
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(nil, i18n.ToLocalString(ctx, "Role updated successfully")),
+		utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Role updated successfully")),
 	)
 }
 
@@ -235,7 +237,7 @@ func deleteRole(ctx *fiber.Ctx) error {
 	_, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 	userEmail := utils.GetUserEmailFromCtx(ctx)
 
-	reqBody := deleteRoleReqBody{}
+	reqBody := contracts.DeleteRoleReqBody{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		go utils.LogError(
 			delete_role,
@@ -294,7 +296,7 @@ func deleteRole(ctx *fiber.Ctx) error {
 		},
 	)
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(nil, i18n.ToLocalString(ctx, "Role deleted successfully")),
+		utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Role deleted successfully")),
 	)
 }
 
@@ -302,7 +304,7 @@ func addUserToRole(ctx *fiber.Ctx) error {
 	callerId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 	userEmail := utils.GetUserEmailFromCtx(ctx)
 
-	reqBody := addRemoveUserToRoleReqBody{}
+	reqBody := contracts.AddRemoveUserToRoleReqBody{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		go utils.LogError(
 			add_user_to_role,
@@ -370,6 +372,7 @@ func addUserToRole(ctx *fiber.Ctx) error {
 	if rowsAffected == 0 {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "User and role must belong to this workspace"))
 	}
+	permissionservice.InvalidateUserPermissions(reqBody.UserId, workspaceId)
 
 	go utils.LogInfo(
 		add_user_to_role,
@@ -383,7 +386,7 @@ func addUserToRole(ctx *fiber.Ctx) error {
 	)
 	go notifyRolesUpdate(queries, workspaceId, reqBody.UserId, add_user_to_role)
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(nil, i18n.ToLocalString(ctx, "User added to role successfully")),
+		utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "User added to role successfully")),
 	)
 }
 
@@ -391,7 +394,7 @@ func removeUserFromRole(ctx *fiber.Ctx) error {
 	callerId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 	userEmail := utils.GetUserEmailFromCtx(ctx)
 
-	reqBody := addRemoveUserToRoleReqBody{}
+	reqBody := contracts.AddRemoveUserToRoleReqBody{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		go utils.LogError(
 			remove_user_from_role,
@@ -453,6 +456,7 @@ func removeUserFromRole(ctx *fiber.Ctx) error {
 		)
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
+	permissionservice.InvalidateUserPermissions(reqBody.UserId, workspaceId)
 
 	go utils.LogInfo(
 		remove_user_from_role,
@@ -466,7 +470,7 @@ func removeUserFromRole(ctx *fiber.Ctx) error {
 	)
 	go notifyRolesUpdate(queries, workspaceId, reqBody.UserId, remove_user_from_role)
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(nil, i18n.ToLocalString(ctx, "User removed from role successfully")),
+		utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "User removed from role successfully")),
 	)
 }
 
@@ -474,7 +478,7 @@ func addBarePermissionToUser(ctx *fiber.Ctx) error {
 	callerId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 	userEmail := utils.GetUserEmailFromCtx(ctx)
 
-	reqBody := addBarePermissionReqBody{}
+	reqBody := contracts.AddBarePermissionReqBody{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		go utils.LogError(
 			add_bare_permission_to_user,
@@ -555,6 +559,7 @@ func addBarePermissionToUser(ctx *fiber.Ctx) error {
 		)
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
+	permissionservice.InvalidateUserPermissions(reqBody.UserId, workspaceId)
 
 	go utils.LogInfo(
 		add_bare_permission_to_user,
@@ -570,7 +575,7 @@ func addBarePermissionToUser(ctx *fiber.Ctx) error {
 	)
 	go notifyBarePermissionsUpdate(queries, workspaceId, reqBody.UserId, add_bare_permission_to_user)
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(nil, i18n.ToLocalString(ctx, "Permission added successfully")),
+		utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Permission added successfully")),
 	)
 }
 
@@ -578,7 +583,7 @@ func removeBarePermissionFromUser(ctx *fiber.Ctx) error {
 	callerId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 	userEmail := utils.GetUserEmailFromCtx(ctx)
 
-	reqBody := addBarePermissionReqBody{}
+	reqBody := contracts.AddBarePermissionReqBody{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		go utils.LogError(
 			remove_bare_permission_from_user,
@@ -654,6 +659,7 @@ func removeBarePermissionFromUser(ctx *fiber.Ctx) error {
 		)
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
+	permissionservice.InvalidateUserPermissions(reqBody.UserId, workspaceId)
 
 	go utils.LogInfo(
 		remove_bare_permission_from_user,
@@ -669,7 +675,7 @@ func removeBarePermissionFromUser(ctx *fiber.Ctx) error {
 	)
 	go notifyBarePermissionsUpdate(queries, workspaceId, reqBody.UserId, remove_bare_permission_from_user)
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(nil, i18n.ToLocalString(ctx, "Permission removed successfully")),
+		utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Permission removed successfully")),
 	)
 }
 
@@ -706,7 +712,7 @@ func getUserRoles(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
-	localizedRoles := make([]localizedRole, len(roles))
+	localizedRoles := make([]contracts.Role, len(roles))
 	for i := range roles {
 		localizedRoles[i] = localizeDefaultRole(ctx, roles[i])
 	}

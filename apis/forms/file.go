@@ -1,7 +1,7 @@
 package forms
 
 import (
-	"bizMate/assets"
+	"bizMate/contracts"
 	"bizMate/i18n"
 	"bizMate/repository"
 	"bizMate/utils"
@@ -43,12 +43,6 @@ func activeFormFromUrl(ctx *fiber.Ctx) (repository.Form, error) {
 	return form, nil
 }
 
-type formFileUploadReqBody struct {
-	Name        string `json:"name" validate:"required,max=255"`
-	ContentType string `json:"content_type" validate:"max=150"`
-	Size        int64  `json:"size" validate:"required,gt=0"`
-}
-
 // createFormFileUploadUrl reserves an asset for one answer and returns a
 // presigned S3 URL. The browser uploads directly; the answer then stores the
 // asset id.
@@ -84,11 +78,11 @@ func createFormFileUploadUrl(ctx *fiber.Ctx) error {
 		}
 	}
 
-	reqBody := formFileUploadReqBody{}
+	reqBody := contracts.FormFileUploadReqBody{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
-	if reqBody.Size > assets.MaxFileSize {
+	if reqBody.Size > utils.MaxFileSize {
 		return fiber.NewError(fiber.StatusRequestEntityTooLarge, i18n.ToLocalString(ctx, "File is too large"))
 	}
 
@@ -96,7 +90,7 @@ func createFormFileUploadUrl(ctx *fiber.Ctx) error {
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
-	upload, err := assets.CreateUpload(ctx.Context(), repository.New(pgConn), assets.CreateParams{
+	upload, err := utils.CreateUpload(ctx.Context(), repository.New(pgConn), utils.CreateParams{
 		WorkspaceID: form.WorkspaceID,
 		CreatedByID: userId,
 		Name:        reqBody.Name,
@@ -104,16 +98,16 @@ func createFormFileUploadUrl(ctx *fiber.Ctx) error {
 		Size:        reqBody.Size,
 	})
 	if err != nil {
-		if errors.Is(err, assets.ErrTooLarge) {
+		if errors.Is(err, utils.ErrTooLarge) {
 			return fiber.NewError(fiber.StatusRequestEntityTooLarge, i18n.ToLocalString(ctx, "File is too large"))
 		}
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
-	return ctx.Status(fiber.StatusCreated).JSON(utils.SendResponse(fiber.Map{
-		"asset_id":   upload.AssetID,
-		"upload_url": upload.UploadURL,
-		"headers":    upload.Headers,
+	return ctx.Status(fiber.StatusCreated).JSON(utils.SendResponse(contracts.AssetUpload{
+		AssetID:   upload.AssetID,
+		UploadURL: upload.UploadURL,
+		Headers:   upload.Headers,
 	}, i18n.ToLocalString(ctx, "Upload URL created successfully")))
 }
 
@@ -135,7 +129,7 @@ func downloadFormFile(ctx *fiber.Ctx) error {
 	if err != nil {
 		return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Unknown file"))
 	}
-	url, err := assets.SignedGetURL(asset)
+	url, err := utils.SignedGetURL(asset)
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}

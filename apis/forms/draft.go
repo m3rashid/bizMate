@@ -1,13 +1,12 @@
 package forms
 
 import (
-	"bizMate/assets"
+	"bizMate/contracts"
 	"bizMate/i18n"
 	"bizMate/repository"
 	"bizMate/utils"
 	"encoding/json"
 	"errors"
-	"time"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
@@ -57,18 +56,13 @@ func formFromUrl(ctx *fiber.Ctx) (repository.Form, error) {
 	return form, nil
 }
 
-type saveDraftReqBody struct {
-	Token    string                 `json:"token"`
-	Response map[string]interface{} `json:"response"`
-}
-
 func saveFormDraft(ctx *fiber.Ctx) error {
 	form, err := formFromUrl(ctx)
 	if err != nil {
 		return err
 	}
 
-	reqBody := saveDraftReqBody{}
+	reqBody := contracts.SaveDraftReqBody{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
@@ -103,12 +97,12 @@ func saveFormDraft(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 	if assetIds := responseAssetIds(form.FormBody, reqBody.Response); len(assetIds) > 0 {
-		if err := assets.ExtendForDraft(ctx.Context(), repository.New(pgConn), assetIds, form.WorkspaceID); err != nil {
+		if err := utils.ExtendForDraft(ctx.Context(), repository.New(pgConn), assetIds, form.WorkspaceID); err != nil {
 			return fiber.NewError(fiber.StatusInternalServerError)
 		}
 	}
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(nil, i18n.ToLocalString(ctx, "Draft saved successfully")),
+		utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Draft saved successfully")),
 	)
 }
 
@@ -119,7 +113,7 @@ func getFormDraft(ctx *fiber.Ctx) error {
 	}
 	key := draftKey(ctx, ctx.Query("token"))
 	if key == "" {
-		return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(nil, i18n.ToLocalString(ctx, "Draft fetched successfully")))
+		return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Draft fetched successfully")))
 	}
 
 	mongoDb, err := utils.GetMongoDB()
@@ -131,7 +125,7 @@ func getFormDraft(ctx *fiber.Ctx) error {
 	})
 	if err != nil {
 		if errors.Is(err, mongo.ErrNoDocuments) {
-			return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(nil, i18n.ToLocalString(ctx, "Draft fetched successfully")))
+			return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Draft fetched successfully")))
 		}
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
@@ -146,7 +140,7 @@ func deleteFormDraft(ctx *fiber.Ctx) error {
 	}
 	key := draftKey(ctx, ctx.Query("token"))
 	if key == "" {
-		return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(nil, i18n.ToLocalString(ctx, "Draft deleted successfully")))
+		return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Draft deleted successfully")))
 	}
 
 	mongoDb, err := utils.GetMongoDB()
@@ -159,7 +153,7 @@ func deleteFormDraft(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
-	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(nil, i18n.ToLocalString(ctx, "Draft deleted successfully")))
+	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Draft deleted successfully")))
 }
 
 // getMyFormResponse returns the signed-in responder's earlier answer, so a form
@@ -171,11 +165,11 @@ func getMyFormResponse(ctx *fiber.Ctx) error {
 	}
 	userId, _ := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 	if userId == uuid.Nil {
-		return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(nil, i18n.ToLocalString(ctx, "Response fetched successfully")))
+		return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Response fetched successfully")))
 	}
 
 	empty := func() error {
-		return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(nil, i18n.ToLocalString(ctx, "Response fetched successfully")))
+		return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Response fetched successfully")))
 	}
 	if !form.AllowResponseUpdate {
 		return empty()
@@ -196,17 +190,11 @@ func getMyFormResponse(ctx *fiber.Ctx) error {
 	}
 
 	// only the answers: notes, status and assignee are member-only review data
-	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(myFormResponse{
+	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(contracts.MyFormResponse{
 		ID:        response.ID,
 		Response:  response.Response,
 		CreatedAt: response.CreatedAt,
 	}, i18n.ToLocalString(ctx, "Response fetched successfully")))
-}
-
-type myFormResponse struct {
-	ID        uuid.UUID              `json:"id"`
-	Response  map[string]interface{} `json:"response"`
-	CreatedAt time.Time              `json:"created_at"`
 }
 
 // clearDraft removes a draft once its answers were submitted; failures are

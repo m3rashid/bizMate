@@ -5,6 +5,7 @@ import (
 	"time"
 
 	agentdomain "bizMate/agents"
+	"bizMate/contracts"
 	"bizMate/i18n"
 	"bizMate/repository"
 	"bizMate/utils"
@@ -12,12 +13,6 @@ import (
 	"github.com/gofiber/fiber/v2"
 	"github.com/jackc/pgx/v5/pgtype"
 )
-
-type createScheduleRequest struct {
-	Prompt   string `json:"prompt"`
-	Schedule string `json:"schedule"`
-	Timezone string `json:"timezone"`
-}
 
 func createAgentSchedule(ctx *fiber.Ctx) error {
 	pgConn, err := utils.GetPostgresDB()
@@ -31,7 +26,7 @@ func createAgentSchedule(ctx *fiber.Ctx) error {
 		return err
 	}
 
-	var req createScheduleRequest
+	var req contracts.CreateScheduleRequest
 	if err := ctx.BodyParser(&req); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid request body"))
 	}
@@ -39,13 +34,17 @@ func createAgentSchedule(ctx *fiber.Ctx) error {
 	if prompt == "" || len(prompt) > 4000 {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Prompt must be between 1 and 4000 characters"))
 	}
-	next, err := agentdomain.ParseSchedule(req.Schedule, time.Now().UTC())
-	if err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid schedule. Use 'every 30m', 'every 2h' or 'daily 09:00'."))
-	}
 	timezone := strings.TrimSpace(req.Timezone)
 	if timezone == "" {
 		timezone = "UTC"
+	}
+	location, err := time.LoadLocation(timezone)
+	if err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid timezone"))
+	}
+	next, err := agentdomain.ParseSchedule(req.Schedule, time.Now().In(location))
+	if err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid schedule. Use 'every 30m', 'every 2h' or 'daily 09:00'."))
 	}
 
 	scheduleId, err := utils.GenerateUuidV7()
@@ -68,7 +67,7 @@ func createAgentSchedule(ctx *fiber.Ctx) error {
 	}
 
 	return ctx.Status(fiber.StatusCreated).JSON(
-		utils.SendResponse(schedule, i18n.ToLocalString(ctx, "Schedule created successfully")),
+		utils.SendResponse(contracts.AgentScheduleFromModel(schedule), i18n.ToLocalString(ctx, "Schedule created successfully")),
 	)
 }
 
@@ -88,12 +87,8 @@ func listAgentSchedules(ctx *fiber.Ctx) error {
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
-	if schedules == nil {
-		schedules = []repository.AgentSchedule{}
-	}
-
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(schedules, i18n.ToLocalString(ctx, "Schedules fetched successfully")),
+		utils.SendResponse(contracts.AgentSchedulesFromModels(schedules), i18n.ToLocalString(ctx, "Schedules fetched successfully")),
 	)
 }
 
@@ -118,6 +113,6 @@ func deleteAgentSchedule(ctx *fiber.Ctx) error {
 	}
 
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(nil, i18n.ToLocalString(ctx, "Schedule deleted successfully")),
+		utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Schedule deleted successfully")),
 	)
 }

@@ -1,6 +1,7 @@
 package permissions
 
 import (
+	"bizMate/contracts"
 	"bizMate/i18n"
 	"bizMate/repository"
 	permissionservice "bizMate/services/permissions"
@@ -51,7 +52,7 @@ func getUserBarePermissionsOnly(ctx *fiber.Ctx) error {
 	}
 
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(barePermissions, i18n.ToLocalString(ctx, "Bare permissions fetched successfully")),
+		utils.SendResponse(contracts.BarePermissionsFromModels(barePermissions), i18n.ToLocalString(ctx, "Bare permissions fetched successfully")),
 	)
 }
 
@@ -71,7 +72,7 @@ func getUserPermissions(ctx *fiber.Ctx) error {
 	}
 
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(permissions, i18n.ToLocalString(ctx, "Permissions fetched successfully")),
+		utils.SendResponse(contracts.RolePermissionsFromModels(permissions), i18n.ToLocalString(ctx, "Permissions fetched successfully")),
 	)
 }
 

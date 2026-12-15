@@ -12,13 +12,16 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const deleteStaleRateLimitBuckets = `-- name: DeleteStaleRateLimitBuckets :exec
+const deleteStaleRateLimitBuckets = `-- name: DeleteStaleRateLimitBuckets :execrows
 delete from agent_rate_buckets where updated_at < $1
 `
 
-func (q *Queries) DeleteStaleRateLimitBuckets(ctx context.Context, updatedAt pgtype.Timestamptz) error {
-	_, err := q.db.Exec(ctx, deleteStaleRateLimitBuckets, updatedAt)
-	return err
+func (q *Queries) DeleteStaleRateLimitBuckets(ctx context.Context, updatedAt pgtype.Timestamptz) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteStaleRateLimitBuckets, updatedAt)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const takeRateLimitToken = `-- name: TakeRateLimitToken :one

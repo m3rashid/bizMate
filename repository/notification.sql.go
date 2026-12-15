@@ -203,19 +203,22 @@ func (q *Queries) GetNotificationPreferences(ctx context.Context, arg GetNotific
 	return items, nil
 }
 
-const getPendingEmailNotificationsForUser = `-- name: GetPendingEmailNotificationsForUser :many
+const getPendingEmailNotificationsForUserForUpdate = `-- name: GetPendingEmailNotificationsForUserForUpdate :many
 select id, workspace_id, user_id, category, title, body, link, entity_id, subject_id, in_app, read_at, emailed_at, created_at from notifications
 where user_id = $1 and workspace_id = $2 and emailed_at is null
 order by created_at asc
+limit 100
+for update skip locked
 `
 
-type GetPendingEmailNotificationsForUserParams struct {
+type GetPendingEmailNotificationsForUserForUpdateParams struct {
 	UserID      uuid.UUID `json:"user_id"`
 	WorkspaceID uuid.UUID `json:"workspace_id"`
 }
 
-func (q *Queries) GetPendingEmailNotificationsForUser(ctx context.Context, arg GetPendingEmailNotificationsForUserParams) ([]Notification, error) {
-	rows, err := q.db.Query(ctx, getPendingEmailNotificationsForUser, arg.UserID, arg.WorkspaceID)
+// claims the rows for one digest: a second instance skips what is locked
+func (q *Queries) GetPendingEmailNotificationsForUserForUpdate(ctx context.Context, arg GetPendingEmailNotificationsForUserForUpdateParams) ([]Notification, error) {
+	rows, err := q.db.Query(ctx, getPendingEmailNotificationsForUserForUpdate, arg.UserID, arg.WorkspaceID)
 	if err != nil {
 		return nil, err
 	}

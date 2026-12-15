@@ -2,6 +2,7 @@ package calendar
 
 import (
 	"bizMate/apis/notifications"
+	"bizMate/contracts"
 	"bizMate/i18n"
 	"bizMate/repository"
 	"bizMate/utils"
@@ -232,7 +233,7 @@ func createCalendarEvent(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "User or Workspace not present"))
 	}
 
-	reqBody := createCalendarEventReqBody{}
+	reqBody := contracts.CreateCalendarEventReqBody{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		go utils.LogError(
 			create_event,
@@ -329,7 +330,7 @@ func updateCalendarEvent(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "User or Workspace not present"))
 	}
 
-	reqBody := updateCalendarEventReqBody{}
+	reqBody := contracts.UpdateCalendarEventReqBody{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		go utils.LogError(
 			update_event,
@@ -422,7 +423,7 @@ func updateCalendarEvent(ctx *fiber.Ctx) error {
 		}
 		newRule := utils.Ternary(scope == "future" && reqBody.RecurrenceRule != "", &reqBody.RecurrenceRule, (*string)(nil))
 		if err := createCalendarEventRow(ctx.Context(), txQueries, calendarEventParamsFromBody(
-			workspaceId, newEventId, userId, reqBody.createCalendarEventReqBody, startTime, endTime, newRule,
+			workspaceId, newEventId, userId, createBodyFromUpdate(reqBody), startTime, endTime, newRule,
 		), attendeeIds); err != nil {
 			return fiber.NewError(fiber.StatusInternalServerError)
 		}
@@ -446,7 +447,7 @@ func updateCalendarEvent(ctx *fiber.Ctx) error {
 			"workspace_id": workspaceId.String(),
 		}, "calendar_event_created:"+newEventId.String())
 		return ctx.Status(fiber.StatusOK).JSON(
-			utils.SendResponse(nil, i18n.ToLocalString(ctx, "Calendar event updated successfully")),
+			utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Calendar event updated successfully")),
 		)
 	}
 
@@ -561,7 +562,7 @@ func updateCalendarEvent(ctx *fiber.Ctx) error {
 		repository.LogData{"event_id": reqBody.EventId.String(), "name": reqBody.Name},
 	)
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(nil, i18n.ToLocalString(ctx, "Calendar event updated successfully")),
+		utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Calendar event updated successfully")),
 	)
 }
 
@@ -600,7 +601,7 @@ func deleteCalendarEvent(ctx *fiber.Ctx) error {
 
 	// deleting a recurring event can remove one occurrence, the rest of the
 	// series, or the whole thing
-	deleteBody := deleteCalendarEventReqBody{}
+	deleteBody := contracts.DeleteCalendarEventReqBody{}
 	if len(ctx.Body()) > 0 {
 		if err := utils.ParseBodyAndValidate(ctx, &deleteBody); err != nil {
 			return fiber.NewError(fiber.StatusBadRequest, err.Error())
@@ -636,7 +637,7 @@ func deleteCalendarEvent(ctx *fiber.Ctx) error {
 			}
 		}
 		return ctx.Status(fiber.StatusOK).JSON(
-			utils.SendResponse(nil, i18n.ToLocalString(ctx, "Calendar event deleted successfully")),
+			utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Calendar event deleted successfully")),
 		)
 	}
 
@@ -673,7 +674,7 @@ func deleteCalendarEvent(ctx *fiber.Ctx) error {
 		repository.LogData{"event_id": eventId},
 	)
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(nil, i18n.ToLocalString(ctx, "Calendar event deleted successfully")),
+		utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Calendar event deleted successfully")),
 	)
 }
 
@@ -685,7 +686,7 @@ func respondToCalendarInvite(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "User or Workspace not present"))
 	}
 
-	reqBody := respondCalendarInviteReqBody{}
+	reqBody := contracts.RespondCalendarInviteReqBody{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
@@ -723,6 +724,6 @@ func respondToCalendarInvite(ctx *fiber.Ctx) error {
 	}
 
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(nil, i18n.ToLocalString(ctx, "Invite response saved")),
+		utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Invite response saved")),
 	)
 }

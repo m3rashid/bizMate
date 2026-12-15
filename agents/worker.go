@@ -8,8 +8,8 @@ import (
 	"sync"
 	"time"
 
-	"bizMate/queue"
 	"bizMate/repository"
+	"bizMate/services/notifications"
 	"bizMate/utils"
 
 	"github.com/google/uuid"
@@ -32,9 +32,9 @@ type Job struct {
 
 // agentQueue is set once at startup. When it is nil the API executes runs
 // inline, which keeps single-process dev working.
-var agentQueue queue.Queue
+var agentQueue utils.Queue
 
-func SetQueue(q queue.Queue) {
+func SetQueue(q utils.Queue) {
 	agentQueue = q
 }
 
@@ -94,7 +94,7 @@ type WorkerOptions struct {
 }
 
 // RunWorker consumes agent jobs until the context is canceled.
-func RunWorker(ctx context.Context, q queue.Queue, opts WorkerOptions) {
+func RunWorker(ctx context.Context, q utils.Queue, opts WorkerOptions) {
 	concurrency := opts.Concurrency
 	if concurrency < 1 {
 		concurrency = 1
@@ -117,7 +117,7 @@ func RunWorker(ctx context.Context, q queue.Queue, opts WorkerOptions) {
 		for _, message := range messages {
 			sem <- struct{}{}
 			wg.Add(1)
-			go func(m queue.QueueMessage) {
+			go func(m utils.QueueMessage) {
 				defer wg.Done()
 				defer func() { <-sem }()
 				handleQueueMessage(ctx, q, m)
@@ -128,7 +128,7 @@ func RunWorker(ctx context.Context, q queue.Queue, opts WorkerOptions) {
 	wg.Wait()
 }
 
-func handleQueueMessage(ctx context.Context, q queue.Queue, message queue.QueueMessage) {
+func handleQueueMessage(ctx context.Context, q utils.Queue, message utils.QueueMessage) {
 	var job Job
 	if err := json.Unmarshal(message.Body, &job); err != nil {
 		_ = q.Delete(ctx, message.ReceiptHandle)
@@ -149,6 +149,31 @@ func handleQueueMessage(ctx context.Context, q queue.Queue, message queue.QueueM
 	_ = q.Delete(ctx, message.ReceiptHandle)
 }
 
+// notifyUndoOutcome tells the owner why an undo did not apply: the endpoint
+// only acknowledges the request, so the worker's result is otherwise invisible.
+func notifyUndoOutcome(ctx context.Context, queries *repository.Queries, actionID uuid.UUID, undoErr error) {
+	if undoErr != nil && !errors.Is(undoErr, ErrUndoConflict) {
+		return
+	}
+	action, err := queries.GetAgentAction(ctx, actionID)
+	if err != nil {
+		return
+	}
+	run, err := queries.GetAgentRun(ctx, action.RunID)
+	if err != nil {
+		return
+	}
+	agentName := "Your agent"
+	if agentRow, err := queries.GetAgentById(ctx, run.AgentID); err == nil {
+		agentName = agentRow.Name
+	}
+	title, body := "Action undone", agentName+"'s change was reverted."
+	if undoErr != nil {
+		title, body = "Undo failed", agentName+"'s change could not be undone because the object changed."
+	}
+	notifications.NotifyAgentUser(ctx, queries, run.WorkspaceID, run.OwnerID, title, body, "/app/"+run.WorkspaceID.String()+"/approvals", actionID)
+}
+
 func processJob(ctx context.Context, job Job) error {
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
@@ -163,6 +188,7 @@ func processJob(ctx context.Context, job Job) error {
 		ExecuteApprovedAction(ctx, queries, job.ActionID)
 	case JobKindUndo:
 		_, err := ExecuteUndo(ctx, queries, job.WorkspaceID, job.ActionID)
+		notifyUndoOutcome(ctx, queries, job.ActionID, err)
 		return err
 	default:
 		return errors.New("unknown agent job kind")

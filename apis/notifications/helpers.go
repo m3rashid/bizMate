@@ -11,13 +11,7 @@ const WorkflowCategory = notificationservice.WorkflowCategory
 const notify_form_response = "notify_form_response"
 
 // NotificationCategories is every category a user can configure.
-var NotificationCategories = []string{FormResponseCategory, notificationservice.TaskAssignedCategory, notificationservice.TaskCommentCategory, notificationservice.TaskDueCategory, CalendarEventCategory, WorkflowCategory}
-
-type NotificationPreference struct {
-	Category string `json:"category"`
-	InApp    bool   `json:"in_app"`
-	Email    bool   `json:"email"`
-}
+var NotificationCategories = []string{FormResponseCategory, notificationservice.TaskAssignedCategory, notificationservice.TaskCommentCategory, notificationservice.TaskDueCategory, CalendarEventCategory, WorkflowCategory, notificationservice.AgentCategory}
 
 // resolveNotificationDelivery returns the media a user wants for a category.
 // A missing row falls back to both in-app and email.

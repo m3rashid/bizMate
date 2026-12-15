@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"bizMate/contracts"
 	"errors"
 	"strings"
 	"testing"
@@ -43,7 +44,7 @@ func TestPasswordExceedsBcryptLimit(t *testing.T) {
 
 func TestRegisterPasswordValidationBounds(t *testing.T) {
 	validate := validator.New()
-	body := redisterBodyReq{Name: "Bob", Email: "bob@example.com", Password: strings.Repeat("a", 72)}
+	body := contracts.RegisterBodyReq{Name: "Bob", Email: "bob@example.com", Password: strings.Repeat("a", 72)}
 	if err := validate.Struct(body); err != nil {
 		t.Fatalf("72-character password must pass validation: %v", err)
 	}

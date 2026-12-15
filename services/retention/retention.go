@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"bizMate/repository"
+	"bizMate/utils"
 
 	"github.com/jackc/pgx/v5/pgtype"
 )
@@ -18,9 +19,13 @@ type Config struct {
 	EventsAfter      time.Duration
 	ApprovalsAfter   time.Duration
 	TokensAfter      time.Duration
+	CodesAfter       time.Duration
 	RunsAfter        time.Duration
 	ConnectionsAfter time.Duration
 	AccountsAfter    time.Duration
+	// DryRun runs every rule in a rolled-back transaction and reports what
+	// would be deleted.
+	DryRun bool
 }
 
 func DefaultConfig() Config {
@@ -30,6 +35,7 @@ func DefaultConfig() Config {
 		EventsAfter:      30 * 24 * time.Hour,
 		ApprovalsAfter:   365 * 24 * time.Hour,
 		TokensAfter:      30 * 24 * time.Hour,
+		CodesAfter:       24 * time.Hour,
 		RunsAfter:        365 * 24 * time.Hour,
 		ConnectionsAfter: 365 * 24 * time.Hour,
 		AccountsAfter:    2 * 365 * 24 * time.Hour,
@@ -37,25 +43,44 @@ func DefaultConfig() Config {
 }
 
 type Stats struct {
-	PromptsCleared     int64
-	EventsDeleted      int64
-	PayloadsCleared    int64
-	ApprovalsDeleted   int64
-	TokensDeleted      int64
-	CodesDeleted       int64
-	ConsentDeleted     int64
-	RunsDeleted        int64
-	ConnectionsDeleted int64
-	AccountsDeleted    int64
+	PromptsCleared      int64
+	EventsDeleted       int64
+	PayloadsCleared     int64
+	ApprovalsDeleted    int64
+	TokensDeleted       int64
+	CodesDeleted        int64
+	ConsentDeleted      int64
+	RunsDeleted         int64
+	ConnectionsDeleted  int64
+	AccountsDeleted     int64
+	RateBucketsDeleted  int64
+	ElicitationsDeleted int64
 }
 
 func cutoff(now time.Time, after time.Duration) pgtype.Timestamptz {
 	return pgtype.Timestamptz{Time: now.Add(-after), Valid: true}
 }
 
-// Run applies every retention rule once and returns what it removed.
+// Run applies every retention rule once and returns what it removed. A
+// dry-run applies them inside a rolled-back transaction.
 func Run(ctx context.Context, queries *repository.Queries, config Config) (Stats, error) {
-	now := time.Now()
+	if !config.DryRun {
+		return apply(ctx, queries, config, time.Now())
+	}
+
+	pgConn, err := utils.GetPostgresDB()
+	if err != nil {
+		return Stats{}, err
+	}
+	tx, err := pgConn.Begin(ctx)
+	if err != nil {
+		return Stats{}, err
+	}
+	defer tx.Rollback(ctx)
+	return apply(ctx, queries.WithTx(tx), config, time.Now())
+}
+
+func apply(ctx context.Context, queries *repository.Queries, config Config, now time.Time) (Stats, error) {
 	stats := Stats{}
 	var err error
 
@@ -74,9 +99,13 @@ func Run(ctx context.Context, queries *repository.Queries, config Config) (Stats
 	if stats.TokensDeleted, err = queries.DeleteOldOAuthTokens(ctx, cutoff(now, config.TokensAfter)); err != nil {
 		return stats, err
 	}
-	if stats.CodesDeleted, err = queries.DeleteOldAuthorizationCodes(ctx, pgtype.Timestamptz{Time: now, Valid: true}); err != nil {
+	// a code is kept for a day after it expires, not deleted at expiry
+	if stats.CodesDeleted, err = queries.DeleteOldAuthorizationCodes(ctx, cutoff(now, config.CodesAfter)); err != nil {
 		return stats, err
 	}
+	// consent grants are immutable decision records: a new consent supersedes
+	// them and connection revocation is tracked on the connection, so they are
+	// pruned a year after they were made
 	if stats.ConsentDeleted, err = queries.DeleteOldConsentGrants(ctx, cutoff(now, config.ApprovalsAfter)); err != nil {
 		return stats, err
 	}
@@ -90,8 +119,8 @@ func Run(ctx context.Context, queries *repository.Queries, config Config) (Stats
 		return stats, err
 	}
 
-	_ = queries.DeleteStaleRateLimitBuckets(ctx, pgtype.Timestamptz{Time: now.Add(-24 * time.Hour), Valid: true})
-	_ = queries.DeleteOldElicitationAnswers(ctx, pgtype.Timestamptz{Time: now.Add(-24 * time.Hour), Valid: true})
+	stats.RateBucketsDeleted, _ = queries.DeleteStaleRateLimitBuckets(ctx, cutoff(now, 24*time.Hour))
+	stats.ElicitationsDeleted, _ = queries.DeleteOldElicitationAnswers(ctx, cutoff(now, 24*time.Hour))
 
 	return stats, nil
 }
@@ -105,9 +134,10 @@ func StartWorker(ctx context.Context, queries *repository.Queries, config Config
 				log.Println("retention: failed:", err)
 				return
 			}
-			log.Printf("retention: prompts=%d events=%d payloads=%d approvals=%d tokens=%d codes=%d consent=%d runs=%d",
+			log.Printf("retention: prompts=%d events=%d payloads=%d approvals=%d tokens=%d codes=%d consent=%d runs=%d connections=%d accounts=%d rateBuckets=%d elicitations=%d",
 				stats.PromptsCleared, stats.EventsDeleted, stats.PayloadsCleared, stats.ApprovalsDeleted,
-				stats.TokensDeleted, stats.CodesDeleted, stats.ConsentDeleted, stats.RunsDeleted)
+				stats.TokensDeleted, stats.CodesDeleted, stats.ConsentDeleted, stats.RunsDeleted,
+				stats.ConnectionsDeleted, stats.AccountsDeleted, stats.RateBucketsDeleted, stats.ElicitationsDeleted)
 		}
 
 		run()

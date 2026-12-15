@@ -1,6 +1,7 @@
 package export
 
 import (
+	"bizMate/contracts"
 	"net/http/httptest"
 	"testing"
 
@@ -11,7 +12,7 @@ import (
 func TestExcelExportStreamsRows(t *testing.T) {
 	app := fiber.New()
 	app.Get("/", func(ctx *fiber.Ctx) error {
-		return handleExcelExportRows(exportTableReqBodyType{
+		return handleExcelExportRows(contracts.ExportTableReqBody{
 			TableName: "form_response_table",
 			Fields:    []string{"answer"},
 		}, func(writeRow func(map[string]interface{}) error) error {

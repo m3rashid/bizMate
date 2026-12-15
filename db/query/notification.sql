@@ -48,10 +48,13 @@ insert into notification_preferences (user_id, workspace_id, category, in_app, e
 values ($1, $2, $3, $4, $5)
 on conflict (user_id, workspace_id, category) do update set in_app = excluded.in_app, email = excluded.email;
 
--- name: GetPendingEmailNotificationsForUser :many
+-- name: GetPendingEmailNotificationsForUserForUpdate :many
+-- claims the rows for one digest: a second instance skips what is locked
 select * from notifications
 where user_id = $1 and workspace_id = $2 and emailed_at is null
-order by created_at asc;
+order by created_at asc
+limit 100
+for update skip locked;
 
 -- name: ListUsersWithPendingEmailNotifications :many
 select distinct user_id, workspace_id from notifications where emailed_at is null;

@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"bizMate/contracts"
 	"bizMate/i18n"
 	"bizMate/mailer"
 	"bizMate/repository"
@@ -46,13 +47,9 @@ func generateEmailOtp() (string, error) {
 	return fmt.Sprintf("%06d", n.Int64()), nil
 }
 
-type twoFactorChallengeReq struct {
-	Challenge string `json:"challenge" validate:"required"`
-}
-
 // requestEmailOtp emails a short-lived fallback code for a pending 2FA login.
 func requestEmailOtp(ctx *fiber.Ctx) error {
-	reqBody := twoFactorChallengeReq{}
+	reqBody := contracts.TwoFactorChallengeReq{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
@@ -108,7 +105,7 @@ func requestEmailOtp(ctx *fiber.Ctx) error {
 	}()
 
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(nil, i18n.ToLocalString(ctx, "If this account has email access, a login code is on its way")),
+		utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "If this account has email access, a login code is on its way")),
 	)
 }
 

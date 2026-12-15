@@ -185,7 +185,7 @@ export function FormView(props: FormViewProps) {
 				) : (
 					<Button
 						variant='simple'
-						label={props.form.cancel_text}
+						label={props.form.cancel_text ?? undefined}
 						{...(props.type === 'fill' ? { onClick: props.onCancelClick } : { disabled: true })}
 					/>
 				)}
@@ -202,7 +202,7 @@ export function FormView(props: FormViewProps) {
 					<Button
 						type='submit'
 						variant='primary'
-						label={props.editingResponse ? t('Update response') : props.form.submit_text}
+						label={props.editingResponse ? t('Update response') : (props.form.submit_text ?? undefined)}
 						style={props.primaryColor ? { backgroundColor: props.primaryColor } : undefined}
 						{...(props.type === 'preview' ? { disabled: true } : {})}
 					/>

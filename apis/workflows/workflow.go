@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 
+	"bizMate/contracts"
 	"bizMate/i18n"
 	"bizMate/repository"
 	"bizMate/utils"
@@ -24,28 +25,7 @@ const (
 	retry_workflow_run = "retry_workflow_run"
 )
 
-type saveWorkflowReqBody struct {
-	ID            uuid.UUID                        `json:"id"`
-	Name          string                           `json:"name" validate:"required"`
-	Description   string                           `json:"description"`
-	Enabled       bool                             `json:"enabled"`
-	TriggerType   string                           `json:"trigger_type" validate:"required"`
-	TriggerConfig repository.WorkflowTriggerConfig `json:"trigger_config"`
-	Conditions    repository.WorkflowConditionSet  `json:"conditions"`
-	Actions       repository.WorkflowActionList    `json:"actions"`
-	Graph         repository.WorkflowGraph         `json:"graph"`
-}
-
-type testWorkflowReqBody struct {
-	TriggerType    string                           `json:"trigger_type"`
-	TriggerConfig  repository.WorkflowTriggerConfig `json:"trigger_config"`
-	Conditions     repository.WorkflowConditionSet  `json:"conditions"`
-	Actions        repository.WorkflowActionList    `json:"actions"`
-	Graph          repository.WorkflowGraph         `json:"graph"`
-	TriggerPayload repository.WorkflowTriggerConfig `json:"trigger_payload"`
-}
-
-func (req *saveWorkflowReqBody) normalize() {
+func normalizeSaveWorkflow(req *contracts.SaveWorkflowReqBody) {
 	req.Name = strings.TrimSpace(req.Name)
 	if req.Conditions.Match == "" {
 		req.Conditions.Match = "all"
@@ -63,7 +43,7 @@ func (req *saveWorkflowReqBody) normalize() {
 	}
 }
 
-func (req saveWorkflowReqBody) validate() error {
+func validateSaveWorkflow(req contracts.SaveWorkflowReqBody) error {
 	if req.Name == "" {
 		return errors.New("name is required")
 	}
@@ -82,7 +62,7 @@ func listWorkflows(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusUnauthorized)
 	}
 
-	paginationRes := utils.PaginationResponse[repository.Workflow]{}
+	paginationRes := utils.PaginationResponse[contracts.Workflow]{}
 	if err := paginationRes.ParseQuery(ctx, 50); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Incorrect Parameters"))
 	}
@@ -95,7 +75,7 @@ func listWorkflows(ctx *fiber.Ctx) error {
 
 	params := repository.ListWorkflowsParams{
 		WorkspaceID: workspaceId,
-		PageOffset:  (paginationRes.CurrentPage - 1) * paginationRes.Limit,
+		PageOffset:  (paginationRes.Page - 1) * paginationRes.Limit,
 		PageLimit:   paginationRes.Limit,
 	}
 	if raw := strings.TrimSpace(ctx.Query("enabled")); raw != "" {
@@ -126,17 +106,17 @@ func listWorkflows(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
-	paginationRes.Docs = workflows
+	paginationRes.Docs = contracts.WorkflowsFromModels(workflows)
 	paginationRes.TotalDocs = total
 	paginationRes.BuildPaginationResponse()
 	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(paginationRes, i18n.ToLocalString(ctx, "Workflows fetched successfully")))
 }
 
 func getWorkflowMeta(ctx *fiber.Ctx) error {
-	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(fiber.Map{
-		"triggers":  workflow.TriggerTypes,
-		"actions":   workflow.ActionTypes,
-		"operators": repository.ConditionOperators,
+	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(contracts.WorkflowMeta{
+		Triggers:  workflow.TriggerTypes,
+		Actions:   workflow.ActionTypes,
+		Operators: repository.ConditionOperators,
 	}, i18n.ToLocalString(ctx, "Workflow meta fetched successfully")))
 }
 
@@ -158,19 +138,19 @@ func getWorkflow(ctx *fiber.Ctx) error {
 		}
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
-	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(wf, i18n.ToLocalString(ctx, "Workflow fetched successfully")))
+	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(contracts.WorkflowFromModel(wf), i18n.ToLocalString(ctx, "Workflow fetched successfully")))
 }
 
 func createWorkflow(ctx *fiber.Ctx) error {
 	userId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 	userEmail := utils.GetUserEmailFromCtx(ctx)
 
-	reqBody := saveWorkflowReqBody{}
+	reqBody := contracts.SaveWorkflowReqBody{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
-	reqBody.normalize()
-	if err := reqBody.validate(); err != nil {
+	normalizeSaveWorkflow(&reqBody)
+	if err := validateSaveWorkflow(reqBody); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
 
@@ -204,22 +184,22 @@ func createWorkflow(ctx *fiber.Ctx) error {
 	go utils.LogInfo(create_workflow, userEmail, workspaceId, repository.WorkflowObjectType, repository.LogData{
 		"workflow_id": created.ID.String(), "workflow_name": created.Name,
 	})
-	return ctx.Status(fiber.StatusCreated).JSON(utils.SendResponse(created, i18n.ToLocalString(ctx, "Workflow created successfully")))
+	return ctx.Status(fiber.StatusCreated).JSON(utils.SendResponse(contracts.WorkflowFromModel(created), i18n.ToLocalString(ctx, "Workflow created successfully")))
 }
 
 func updateWorkflow(ctx *fiber.Ctx) error {
 	userId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 	userEmail := utils.GetUserEmailFromCtx(ctx)
 
-	reqBody := saveWorkflowReqBody{}
+	reqBody := contracts.SaveWorkflowReqBody{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
 	if reqBody.ID == uuid.Nil {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid Workflow ID"))
 	}
-	reqBody.normalize()
-	if err := reqBody.validate(); err != nil {
+	normalizeSaveWorkflow(&reqBody)
+	if err := validateSaveWorkflow(reqBody); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
 
@@ -255,7 +235,7 @@ func updateWorkflow(ctx *fiber.Ctx) error {
 	go utils.LogInfo(update_workflow, userEmail, workspaceId, repository.WorkflowObjectType, repository.LogData{
 		"workflow_id": reqBody.ID.String(), "workflow_name": reqBody.Name,
 	})
-	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(nil, i18n.ToLocalString(ctx, "Workflow updated successfully")))
+	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Workflow updated successfully")))
 }
 
 func deleteWorkflow(ctx *fiber.Ctx) error {
@@ -276,7 +256,7 @@ func deleteWorkflow(ctx *fiber.Ctx) error {
 	}
 
 	go utils.LogInfo(delete_workflow, userEmail, workspaceId, repository.WorkflowObjectType, repository.LogData{"workflow_id": workflowId.String()})
-	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(nil, i18n.ToLocalString(ctx, "Workflow deleted successfully")))
+	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Workflow deleted successfully")))
 }
 
 func runWorkflow(ctx *fiber.Ctx) error {
@@ -309,11 +289,11 @@ func runWorkflow(ctx *fiber.Ctx) error {
 	go utils.LogInfo(run_workflow, userEmail, workspaceId, repository.WorkflowObjectType, repository.LogData{
 		"workflow_id": wf.ID.String(), "run_id": run.ID.String(),
 	})
-	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(run, i18n.ToLocalString(ctx, "Workflow run started")))
+	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(contracts.WorkflowRunFromModel(*run), i18n.ToLocalString(ctx, "Workflow run started")))
 }
 
 func testWorkflow(ctx *fiber.Ctx) error {
-	reqBody := testWorkflowReqBody{}
+	reqBody := contracts.TestWorkflowReqBody{}
 	if err := ctx.BodyParser(&reqBody); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "invalid data provided"))
 	}
@@ -340,5 +320,26 @@ func testWorkflow(ctx *fiber.Ctx) error {
 		Graph:         reqBody.Graph,
 	}
 	result := workflow.TestWorkflow(wf, reqBody.TriggerPayload)
-	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(result, i18n.ToLocalString(ctx, "Test run finished")))
+	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(testResultContract(result), i18n.ToLocalString(ctx, "Test run finished")))
+}
+
+func testResultContract(result workflow.TestRunResult) contracts.WorkflowTestResult {
+	out := contracts.WorkflowTestResult{ConditionsMatched: result.ConditionsMatched}
+	if result.FailedConditions != nil {
+		out.FailedConditions = make([]contracts.WorkflowTestConditionCheck, 0, len(result.FailedConditions))
+	}
+	for _, check := range result.FailedConditions {
+		out.FailedConditions = append(out.FailedConditions, contracts.WorkflowTestConditionCheck{
+			Field: check.Field, Operator: check.Operator, Expected: check.Expected, Actual: check.Actual, Exists: check.Exists,
+		})
+	}
+	if result.Actions != nil {
+		out.Actions = make([]contracts.WorkflowTestAction, 0, len(result.Actions))
+	}
+	for _, action := range result.Actions {
+		out.Actions = append(out.Actions, contracts.WorkflowTestAction{
+			Type: action.Type, Status: action.Status, Config: action.Config, Note: action.Note,
+		})
+	}
+	return out
 }

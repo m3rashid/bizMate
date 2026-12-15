@@ -1,4 +1,4 @@
--include $(PWD)/.env.local
+-include $(PWD)/cmd/api/.env.local
 
 # E2E stack (docker-compose.test.yml); artifacts and fixtures as in CONTRIBUTING.md
 E2E_COMPOSE := docker compose -f docker-compose.test.yml
@@ -35,6 +35,10 @@ status:
 
 gen:
 	@sqlc generate
+
+# Regenerates the TypeScript mirror of bizMate/contracts (tygo.yaml).
+types:
+	@go run github.com/gzuidhof/tygo@v0.2.21 generate
 
 new-migration:
 	@goose -dir db/migrations create $(name) sql

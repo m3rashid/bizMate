@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"bizMate/contracts"
 	"bizMate/i18n"
 	"bizMate/mailer"
 	"bizMate/repository"
@@ -26,25 +27,16 @@ func checkWorkspace(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
-	if _, ok := getWorkSpaceFromCache(workspaceUuid); ok {
-		// unauthenticated existence check: expose validity only, not workspace data
-		return ctx.Status(fiber.StatusOK).JSON(
-			utils.SendResponse(true, i18n.ToLocalString(ctx, "Valid Workspace")),
-		)
-	}
-
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
 	queries := repository.New(pgConn)
-	workspace, err := queries.GetWorkspaceById(ctx.Context(), workspaceUuid)
-	if err != nil {
+	if _, err := queries.GetWorkspaceById(ctx.Context(), workspaceUuid); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest)
 	}
 
-	go addWorkSpaceToCache(workspace)
 	// unauthenticated existence check: expose validity only, not workspace data
 	return ctx.Status(fiber.StatusOK).JSON(
 		utils.SendResponse(true, i18n.ToLocalString(ctx, "Valid Workspace")),
@@ -64,16 +56,12 @@ func getWorkspaces(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
-	for _, workspace := range workspaces {
-		go addWorkSpaceToCache(workspace)
-	}
-
 	if len(workspaces) == 0 {
 		workspaces = []repository.Workspace{}
 	}
 
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(workspaces, i18n.ToLocalString(ctx, "Users workspaces fetched successfully")),
+		utils.SendResponse(contracts.WorkspacesFromModels(workspaces), i18n.ToLocalString(ctx, "Users workspaces fetched successfully")),
 	)
 }
 
@@ -83,7 +71,7 @@ func createWorkspace(ctx *fiber.Ctx) error {
 	if userId == uuid.Nil {
 		return fiber.NewError(fiber.StatusUnauthorized, i18n.ToLocalString(ctx, "Unauthorized"))
 	}
-	reqBody := createWorkspaceReq{}
+	reqBody := contracts.CreateWorkspaceReq{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		go utils.LogError(
 			create_workspace,
@@ -194,7 +182,6 @@ func createWorkspace(ctx *fiber.Ctx) error {
 		)
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
-	go addWorkSpaceToCache(workspace)
 	go utils.LogInfo(
 		create_workspace,
 		userEmail,
@@ -203,7 +190,7 @@ func createWorkspace(ctx *fiber.Ctx) error {
 		repository.LogData{"name": workspace.Name},
 	)
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(workspace, i18n.ToLocalString(ctx, "Workspace created successfully")),
+		utils.SendResponse(contracts.WorkspaceFromModel(workspace), i18n.ToLocalString(ctx, "Workspace created successfully")),
 	)
 }
 
@@ -213,7 +200,7 @@ func removeUserFromWorkspace(ctx *fiber.Ctx) error {
 	if userId == uuid.Nil {
 		return fiber.NewError(fiber.StatusUnauthorized, i18n.ToLocalString(ctx, "Unauthorized"))
 	}
-	reqBody := removeUserFromWorkspaceReqBody{}
+	reqBody := contracts.RemoveUserFromWorkspaceReqBody{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		go utils.LogError(
 			remove_user_from_workspace,
@@ -284,7 +271,7 @@ func removeUserFromWorkspace(ctx *fiber.Ctx) error {
 		}
 	}()
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(nil, i18n.ToLocalString(ctx, "User removed from workspace successfully")),
+		utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "User removed from workspace successfully")),
 	)
 }
 
@@ -292,7 +279,7 @@ func updateWorkspace(ctx *fiber.Ctx) error {
 	_, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 	userEmail := utils.GetUserEmailFromCtx(ctx)
 
-	reqBody := updateWorkspaceReq{}
+	reqBody := contracts.UpdateWorkspaceReq{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
@@ -314,10 +301,9 @@ func updateWorkspace(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
-	go addWorkSpaceToCache(workspace)
 	go utils.LogInfo(update_workspace, userEmail, workspaceId, repository.WorkspaceObjectType, repository.LogData{"name": workspace.Name})
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(workspace, i18n.ToLocalString(ctx, "Workspace updated successfully")),
+		utils.SendResponse(contracts.WorkspaceFromModel(workspace), i18n.ToLocalString(ctx, "Workspace updated successfully")),
 	)
 }
 
@@ -325,7 +311,7 @@ func deleteWorkspace(ctx *fiber.Ctx) error {
 	userId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 	userEmail := utils.GetUserEmailFromCtx(ctx)
 
-	reqBody := deleteWorkspaceReq{}
+	reqBody := contracts.DeleteWorkspaceReq{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
@@ -399,10 +385,9 @@ func deleteWorkspace(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
-	go removeWorkSpaceFromCache(workspaceId)
 	go utils.LogInfo(delete_workspace, userEmail, workspaceId, repository.WorkspaceObjectType)
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(nil, i18n.ToLocalString(ctx, "Workspace deleted successfully")),
+		utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Workspace deleted successfully")),
 	)
 }
 
@@ -410,7 +395,7 @@ func transferWorkspaceOwnership(ctx *fiber.Ctx) error {
 	callerId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 	userEmail := utils.GetUserEmailFromCtx(ctx)
 
-	reqBody := transferWorkspaceOwnershipReq{}
+	reqBody := contracts.TransferWorkspaceOwnershipReq{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
@@ -462,10 +447,9 @@ func transferWorkspaceOwnership(ctx *fiber.Ctx) error {
 	}
 
 	// the workspace stays active and every member keeps access: only the owner changes
-	go removeWorkSpaceFromCache(workspaceId)
 	go utils.LogInfo(transfer_workspace_ownership, userEmail, workspaceId, repository.WorkspaceObjectType, repository.LogData{"new_owner_id": reqBody.UserID.String()})
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(nil, i18n.ToLocalString(ctx, "Workspace ownership transferred successfully")),
+		utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Workspace ownership transferred successfully")),
 	)
 }
 
@@ -527,7 +511,7 @@ func leaveWorkspace(ctx *fiber.Ctx) error {
 
 	go utils.LogInfo(leave_workspace, userEmail, workspaceId, repository.WorkspaceObjectType)
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(nil, i18n.ToLocalString(ctx, "You left the workspace")),
+		utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "You left the workspace")),
 	)
 }
 
@@ -541,6 +525,7 @@ func pauseAgentsForDepartingMember(ctx context.Context, queries *repository.Quer
 		for _, agent := range agents {
 			_, _ = queries.UpdateAgentStatus(ctx, repository.UpdateAgentStatusParams{ID: agent.ID, WorkspaceID: workspaceId, Status: "paused"})
 			_ = queries.CancelPendingApprovalsForAgent(ctx, agent.ID)
+			_ = queries.CancelWaitingRunsForAgent(ctx, agent.ID)
 		}
 	}
 

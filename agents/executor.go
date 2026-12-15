@@ -105,14 +105,7 @@ func ExecuteRun(ctx context.Context, queries *repository.Queries, runID uuid.UUI
 	}
 
 	registry := DefaultRegistry()
-	approvalFloor := map[string]bool{}
-	if policyRow, err := queries.GetWorkspaceAgentPolicy(ctx, run.WorkspaceID); err == nil {
-		var floor []string
-		_ = json.Unmarshal(policyRow.ApprovalFloor, &floor)
-		for _, objectType := range floor {
-			approvalFloor[objectType] = true
-		}
-	}
+	approvalFloor := LoadApprovalFloor(ctx, queries, run.WorkspaceID)
 	invoker := approvalInvoker{registry: registry, queries: queries, run: run, agent: agentRow, approvalFloor: approvalFloor}
 	loop := NewLoop(provider, invoker, registry, LoopConfig{
 		Model:            model,
@@ -156,22 +149,49 @@ func ExecuteRun(ctx context.Context, queries *repository.Queries, runID uuid.UUI
 			return
 		}
 		period := pgtype.Date{Time: credits.CurrentPeriod(), Valid: true}
-		allowance, err := queries.GetAllowanceAccount(ctx, repository.GetAllowanceAccountParams{
-			WorkspaceID: run.WorkspaceID,
-			UserID:      pgtype.UUID{Bytes: run.OwnerID, Valid: true},
-			PeriodStart: period,
-		})
-		if err != nil || allowance.Limit <= 0 {
-			return
+
+		// the allowance, the workspace pool and the background bucket are all
+		// real limits; warn on whichever is closest to exhaustion
+		type candidate struct {
+			label   string
+			account repository.CreditAccount
+		}
+		candidates := []candidate{}
+		// a scheduled run never touches the owner's allowance, so it is not
+		// their limit to warn about
+		if run.Trigger != "schedule" {
+			if a, err := queries.GetAllowanceAccount(ctx, repository.GetAllowanceAccountParams{
+				WorkspaceID: run.WorkspaceID,
+				UserID:      pgtype.UUID{Bytes: run.OwnerID, Valid: true},
+				PeriodStart: period,
+			}); err == nil {
+				candidates = append(candidates, candidate{"allowance", a})
+			}
+		}
+		if a, err := queries.GetPoolAccount(ctx, repository.GetPoolAccountParams{WorkspaceID: run.WorkspaceID, PeriodStart: period}); err == nil {
+			candidates = append(candidates, candidate{"workspace pool", a})
+		}
+		if a, err := queries.GetBackgroundAccount(ctx, repository.GetBackgroundAccountParams{WorkspaceID: run.WorkspaceID, PeriodStart: period}); err == nil {
+			candidates = append(candidates, candidate{"background budget", a})
 		}
 
-		used := allowance.Used + allowance.Reserved
 		threshold := 0
-		switch {
-		case used >= allowance.Limit:
-			threshold = 100
-		case used >= allowance.Limit*0.8:
-			threshold = 80
+		var hit candidate
+		for _, c := range candidates {
+			if c.account.Limit <= 0 {
+				continue
+			}
+			used := c.account.Used + c.account.Reserved
+			t := 0
+			switch {
+			case used >= c.account.Limit:
+				t = 100
+			case used >= c.account.Limit*0.8:
+				t = 80
+			}
+			if t > threshold {
+				threshold, hit = t, c
+			}
 		}
 		if threshold <= budgetWarned {
 			return
@@ -180,17 +200,17 @@ func ExecuteRun(ctx context.Context, queries *repository.Queries, runID uuid.UUI
 
 		event := "budget.warning"
 		title := "Agent budget running low"
-		body := "Your agent has used 80% of its allowance."
+		body := fmt.Sprintf("Your agent has used 80%% of the %s.", hit.label)
 		if threshold == 100 {
 			event = "budget.exhausted"
 			title = "Agent budget exhausted"
-			body = "Your agent has used its whole allowance."
+			body = fmt.Sprintf("Your agent has used the whole %s.", hit.label)
 		}
 		go utils.LogInfo(repository.AgentEventBudgetThreshold, "", run.WorkspaceID, repository.AgentObjectType, repository.LogData{
 			"agent_id": run.AgentID.String(), "owner_id": run.OwnerID.String(), "threshold": fmt.Sprint(threshold),
 		})
 		_, _ = store.AppendEvent(persistCtx, runID, event, map[string]interface{}{
-			"used": allowance.Used, "reserved": allowance.Reserved, "limit": allowance.Limit,
+			"used": hit.account.Used, "reserved": hit.account.Reserved, "limit": hit.account.Limit, "account": hit.label,
 		})
 		notifications.NotifyAgentUser(ctx, queries, run.WorkspaceID, run.OwnerID, title, body,
 			"/app/"+run.WorkspaceID.String()+"/usage", run.AgentID)
@@ -225,7 +245,11 @@ func ExecuteRun(ctx context.Context, queries *repository.Queries, runID uuid.UUI
 		"agent_id": run.AgentID.String(), "owner_id": run.OwnerID.String(), "run_id": runID.String(),
 	})
 
-	runCtx, cancel := context.WithTimeout(ctx, runTimeout)
+	timeout := utils.Env.AgentRunTimeout
+	if timeout <= 0 {
+		timeout = runTimeout
+	}
+	runCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
 	result, err := loop.Run(
@@ -319,14 +343,27 @@ func ExecuteApprovedAction(ctx context.Context, queries *repository.Queries, act
 		fail("run_not_found")
 		return
 	}
-	if _, err := queries.ClaimAgentRun(ctx, run.ID); err != nil {
-		// the run was canceled while the approval was pending: put the action
-		// back so it can be rejected cleanly
+	claimedRun, err := queries.ClaimAgentRun(ctx, run.ID)
+	if err != nil {
+		// the run was canceled while the approval was pending: fail the action
+		// so nothing is left approved against a dead run
 		_, _ = queries.SetAgentActionStatus(persistCtx, repository.SetAgentActionStatusParams{
-			ID:       action.ID,
-			Status:   "approved",
-			Status_2: "executing",
+			ID:         action.ID,
+			Status:     "failed",
+			ExecutedAt: pgtype.Timestamptz{Time: time.Now(), Valid: true},
+			Status_2:   "executing",
 		})
+		return
+	}
+	run = claimedRun
+
+	// the budget can exhaust between the decision and the execution
+	if exhausted, budgetErr := BudgetExhausted(ctx, queries, run); budgetErr != nil || exhausted {
+		code := "budget_exhausted"
+		if budgetErr != nil {
+			code = "budget_check_failed"
+		}
+		fail(code)
 		return
 	}
 
@@ -364,13 +401,14 @@ func ExecuteApprovedAction(ctx context.Context, queries *repository.Queries, act
 }
 
 // stampUndoVersion records the object's version after execution so undo can
-// refuse to delete an object that changed since.
+// refuse to reverse an object that changed since, and restarts the 24h window
+// from execution (an approval can wait days before it runs).
 func stampUndoVersion(ctx context.Context, queries *repository.Queries, run repository.AgentRun, action repository.AgentAction) {
 	if action.UndoPayload == nil {
 		return
 	}
 	var payload undoPayload
-	if json.Unmarshal(action.UndoPayload, &payload) != nil || payload.Op != "delete" || payload.ObjectType != string(repository.TaskObjectType) {
+	if json.Unmarshal(action.UndoPayload, &payload) != nil || payload.ObjectType != string(repository.TaskObjectType) {
 		return
 	}
 	task, err := queries.GetTaskById(ctx, repository.GetTaskByIdParams{ID: payload.ObjectID, WorkspaceID: run.WorkspaceID})
@@ -383,10 +421,32 @@ func stampUndoVersion(ctx context.Context, queries *repository.Queries, run repo
 	if err != nil {
 		return
 	}
-	_ = queries.SetAgentActionUndoPayload(ctx, repository.SetAgentActionUndoPayloadParams{ID: action.ID, UndoPayload: raw})
+	_ = queries.SetAgentActionUndoPayload(ctx, repository.SetAgentActionUndoPayloadParams{
+		ID:            action.ID,
+		UndoPayload:   raw,
+		UndoExpiresAt: pgtype.Timestamptz{Time: time.Now().Add(undoWindow), Valid: true},
+	})
 }
 
 const undoWindow = 24 * time.Hour
+
+// LoadApprovalFloor reads the workspace approval floor into a lookup set.
+func LoadApprovalFloor(ctx context.Context, queries *repository.Queries, workspaceID uuid.UUID) map[string]bool {
+	floor := map[string]bool{}
+	if policyRow, err := queries.GetWorkspaceAgentPolicy(ctx, workspaceID); err == nil {
+		var objectTypes []string
+		_ = json.Unmarshal(policyRow.ApprovalFloor, &objectTypes)
+		for _, objectType := range objectTypes {
+			floor[objectType] = true
+		}
+	}
+	return floor
+}
+
+// NeedsHumanApproval is the shared write policy for the internal runtime and MCP.
+func NeedsHumanApproval(tool Tool, approvalPolicy string, approvalFloor map[string]bool) bool {
+	return needsHumanApproval(tool, approvalPolicy, approvalFloor)
+}
 
 // needsHumanApproval decides whether a write must be confirmed by a person.
 // act-within-scope never covers high-risk writes or an approval-floor object.
@@ -457,6 +517,7 @@ func ProposeAction(ctx context.Context, queries *repository.Queries, run reposit
 	}
 
 	var snapshot json.RawMessage
+	var assignees []uuid.UUID
 	if tool.Undo == UndoRestore {
 		task, err := queries.GetTaskById(ctx, repository.GetTaskByIdParams{ID: objectID, WorkspaceID: run.WorkspaceID})
 		if err != nil {
@@ -465,11 +526,23 @@ func ProposeAction(ctx context.Context, queries *repository.Queries, run reposit
 		if snapshot, err = json.Marshal(task); err != nil {
 			return uuid.Nil, err
 		}
+		if rows, err := queries.ListTaskAssignees(ctx, repository.ListTaskAssigneesParams{TaskID: objectID, WorkspaceID: run.WorkspaceID}); err == nil {
+			for _, row := range rows {
+				assignees = append(assignees, row.ID)
+			}
+		}
 	}
 
 	diff, undo, err := buildProposal(tool, objectID, input, snapshot)
 	if err != nil {
 		return uuid.Nil, err
+	}
+	if len(assignees) > 0 && undo != nil {
+		var payload undoPayload
+		if json.Unmarshal(undo, &payload) == nil {
+			payload.Assignees = assignees
+			undo, _ = json.Marshal(payload)
+		}
 	}
 
 	pgConn, err := utils.GetPostgresDB()
@@ -604,6 +677,13 @@ func ProposeExternalAction(ctx context.Context, queries *repository.Queries, act
 	if err != nil {
 		return uuid.Nil, uuid.Nil, err
 	}
+	proposalData := repository.LogData{
+		"agent_id": run.AgentID.String(), "owner_id": run.OwnerID.String(), "run_id": run.ID.String(),
+	}
+	if actor.ClientID != nil {
+		proposalData["client_id"] = actor.ClientID.String()
+	}
+	go utils.LogInfo(repository.AgentEventRunProposed, "", run.WorkspaceID, repository.AgentObjectType, proposalData)
 	claimed, err := queries.ClaimAgentRun(ctx, run.ID)
 	if err != nil {
 		return uuid.Nil, uuid.Nil, err

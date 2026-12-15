@@ -12,15 +12,12 @@ import (
 	mcpapi "bizMate/apis/mcp"
 	"bizMate/apis/notifications"
 	oauthapi "bizMate/apis/oauth"
-	"bizMate/apis/payments"
 	"bizMate/apis/permissions"
 	"bizMate/apis/projects"
 	"bizMate/apis/tasks"
 	"bizMate/apis/workflows"
-	"bizMate/assets"
 	"bizMate/i18n"
 	"bizMate/mailer"
-	"bizMate/queue"
 	"bizMate/repository"
 	"bizMate/utils"
 	"bizMate/workflow"
@@ -33,9 +30,9 @@ import (
 	"time"
 
 	"github.com/gofiber/contrib/fiberi18n/v2"
+	"github.com/ansrivas/fiberprometheus/v2"
 	"github.com/gofiber/fiber/v2"
 	"github.com/gofiber/fiber/v2/middleware/cors"
-	"github.com/gofiber/fiber/v2/middleware/favicon"
 	"github.com/gofiber/fiber/v2/middleware/limiter"
 	"github.com/gofiber/fiber/v2/middleware/logger"
 	"github.com/gofiber/fiber/v2/middleware/recover"
@@ -47,7 +44,8 @@ func init() {
 		return
 	}
 
-	utils.SetupEnv()
+	utils.SetupEnv("cmd/api/.env.local")
+	utils.ValidateAPIEnv()
 }
 
 func main() {
@@ -62,30 +60,40 @@ func main() {
 	if err := repository.CreateMongoCollectionIndices(context.Background(), mongoDB); err != nil {
 		log.Fatal("create MongoDB indexes: ", err)
 	}
+	if err := repository.EnsureActivityTTL(context.Background(), mongoDB, utils.Env.RetentionEnabled); err != nil {
+		log.Fatal("configure activity retention: ", err)
+	}
 
 	app := fiber.New(server.AppConfig)
+	app.Use(utils.RequestID)
 
 	// registered before the limiter so orchestrator probes never hit the rate budget
 	app.Get("/health", func(ctx *fiber.Ctx) error {
 		return ctx.SendStatus(fiber.StatusOK)
 	})
 
+	// the scrape endpoint stays outside the rest of the chain: no rate limit,
+	// no CORS, no auth
+	metrics := fiberprometheus.New(utils.Env.AppName)
+	metrics.RegisterAt(app, "/metrics")
+
 	app.Use(recover.New())
+	app.Use(metrics.Middleware)
 	app.Use(cors.New(server.CorsConfig))
 	// before auth/CSRF/limiter so their errors can be localized too
 	app.Use(fiberi18n.New(&server.I18nConfig))
 	app.Use(utils.CheckCSRFForCookieAuth)
-	app.Static("/public", server.PublicFolderConfig.Path, server.PublicFolderConfig.Config)
-	app.Use(favicon.New(server.FaviconConfig))
 	app.Use(limiter.New(server.RateLimitConfig))
-	app.Use(logger.New())
+	app.Use(logger.New(logger.Config{
+		Format: "${time} ${status} ${latency} ${method} ${path} req=${respHeader:X-Request-Id}\n",
+	}))
 
 	utils.InitLogsLocalPubSub()
 	mailer.StartOutboxWorker()
 	notifications.StartEmailDigestWorker()
 	notifications.StartTaskReminderWorker()
 	calendar.StartCalendarReminderWorker()
-	assets.StartCleanupWorker()
+	utils.StartCleanupWorker()
 	workflowCtx, stopWorkflow := context.WithCancel(context.Background())
 	defer stopWorkflow()
 
@@ -105,13 +113,7 @@ func main() {
 		}
 		// the worker process owns execution and the scheduler; this process
 		// only enqueues, so one API instance never executes a run twice
-		workflow.SetQueue(queue.NewSQSQueue(sqsClient, utils.Env.WorkflowJobsQueueUrl))
-		if utils.Env.WorkflowCommandsQueueUrl != "" {
-			// the worker requests domain writes; this process applies them
-			commandsQueue := queue.NewSQSQueue(sqsClient, utils.Env.WorkflowCommandsQueueUrl)
-			workflow.SetCommandQueue(commandsQueue)
-			go workflow.ConsumeCommands(workflowCtx, commandsQueue)
-		}
+		workflow.SetQueue(utils.NewSQSQueue(sqsClient, utils.Env.WorkflowJobsQueueUrl))
 	} else {
 		workflow.StartWorker()
 	}
@@ -129,7 +131,7 @@ func main() {
 		if err != nil {
 			log.Fatal(err)
 		}
-		agentdomain.SetQueue(queue.NewSQSQueue(sqsClient, utils.Env.AgentJobsQueueUrl))
+		agentdomain.SetQueue(utils.NewSQSQueue(sqsClient, utils.Env.AgentJobsQueueUrl))
 	}
 
 	app.Get("/api", func(ctx *fiber.Ctx) error {
@@ -140,7 +142,6 @@ func main() {
 	go auth.MigrateTwoFactorSecrets()
 	export.Setup("/api/:workspaceId/export", app)
 	forms.Setup("/api/:workspaceId/forms", app)
-	payments.Setup("/api/:workspaceId/payments", app)
 	permissions.Setup("/api/:workspaceId/permissions", app)
 	oauthapi.Setup(app)
 	mcpapi.Setup(app)
@@ -166,5 +167,9 @@ func main() {
 	<-quit
 	if err := app.ShutdownWithTimeout(10 * time.Second); err != nil {
 		log.Println("forced shutdown after timeout:", err)
+	}
+	utils.ClosePostgresDB()
+	if mongoDB != nil {
+		_ = mongoDB.Client().Disconnect(context.Background())
 	}
 }

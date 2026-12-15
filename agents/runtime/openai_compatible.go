@@ -236,7 +236,8 @@ func (p *OpenAICompatible) consume(body io.Reader, events chan<- Event) {
 
 		var chunk openAIChunk
 		if err := json.Unmarshal([]byte(data), &chunk); err != nil {
-			continue
+			events <- Event{Kind: EventError, Text: "malformed stream chunk: " + err.Error()}
+			return
 		}
 
 		for _, choice := range chunk.Choices {
@@ -272,6 +273,10 @@ func (p *OpenAICompatible) consume(body io.Reader, events chan<- Event) {
 		}
 	}
 
+	if err := scanner.Err(); err != nil {
+		events <- Event{Kind: EventError, Text: "stream read failed: " + err.Error()}
+		return
+	}
 	flushTools()
 	events <- Event{Kind: EventDone}
 }

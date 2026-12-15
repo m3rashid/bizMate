@@ -65,6 +65,26 @@ func (q *Queries) GetBackgroundAccount(ctx context.Context, arg GetBackgroundAcc
 	return i, err
 }
 
+const getCreditAccountForUpdate = `-- name: GetCreditAccountForUpdate :one
+select id, workspace_id, user_id, kind, period_start, "limit", reserved, used from credit_accounts where id = $1 for update
+`
+
+func (q *Queries) GetCreditAccountForUpdate(ctx context.Context, id uuid.UUID) (CreditAccount, error) {
+	row := q.db.QueryRow(ctx, getCreditAccountForUpdate, id)
+	var i CreditAccount
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.UserID,
+		&i.Kind,
+		&i.PeriodStart,
+		&i.Limit,
+		&i.Reserved,
+		&i.Used,
+	)
+	return i, err
+}
+
 const getPoolAccount = `-- name: GetPoolAccount :one
 select id, workspace_id, user_id, kind, period_start, "limit", reserved, used from credit_accounts
 where workspace_id = $1 and kind = 'pool' and period_start = $2 and user_id is null
@@ -395,6 +415,53 @@ func (q *Queries) ListCreditLedgerTotals(ctx context.Context) ([]ListCreditLedge
 	return items, nil
 }
 
+const listOpenReservations = `-- name: ListOpenReservations :many
+select cl.id, cl.step_id, cl.account_id, cl.run_id, cl.action_id, cl.kind, cl.reserved_delta, cl.used_delta, cl.created_at from credit_ledger cl
+where cl.kind = 'reserve'
+  and cl.created_at < $1
+  and not exists (
+    select 1 from credit_ledger f
+    where f.step_id = cl.step_id and f.account_id = cl.account_id and f.kind in ('settle', 'refund')
+  )
+order by cl.created_at
+limit $2
+`
+
+type ListOpenReservationsParams struct {
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+	Limit     int32              `json:"limit"`
+}
+
+func (q *Queries) ListOpenReservations(ctx context.Context, arg ListOpenReservationsParams) ([]CreditLedger, error) {
+	rows, err := q.db.Query(ctx, listOpenReservations, arg.CreatedAt, arg.Limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CreditLedger
+	for rows.Next() {
+		var i CreditLedger
+		if err := rows.Scan(
+			&i.ID,
+			&i.StepID,
+			&i.AccountID,
+			&i.RunID,
+			&i.ActionID,
+			&i.Kind,
+			&i.ReservedDelta,
+			&i.UsedDelta,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listReserveLedgerEntries = `-- name: ListReserveLedgerEntries :many
 select id, step_id, account_id, run_id, action_id, kind, reserved_delta, used_delta, created_at from credit_ledger where step_id = $1 and kind = 'reserve' order by account_id
 `
@@ -451,6 +518,40 @@ func (q *Queries) LockCreditAccounts(ctx context.Context, ids []uuid.UUID) ([]Cr
 			&i.Limit,
 			&i.Reserved,
 			&i.Used,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockCreditLedgerEntriesForStep = `-- name: LockCreditLedgerEntriesForStep :many
+select id, step_id, account_id, run_id, action_id, kind, reserved_delta, used_delta, created_at from credit_ledger where step_id = $1 for update
+`
+
+func (q *Queries) LockCreditLedgerEntriesForStep(ctx context.Context, stepID uuid.UUID) ([]CreditLedger, error) {
+	rows, err := q.db.Query(ctx, lockCreditLedgerEntriesForStep, stepID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CreditLedger
+	for rows.Next() {
+		var i CreditLedger
+		if err := rows.Scan(
+			&i.ID,
+			&i.StepID,
+			&i.AccountID,
+			&i.RunID,
+			&i.ActionID,
+			&i.Kind,
+			&i.ReservedDelta,
+			&i.UsedDelta,
+			&i.CreatedAt,
 		); err != nil {
 			return nil, err
 		}

@@ -31,24 +31,19 @@ func setAuthTestEnv() {
 	}
 }
 
-// stubTokenVersion replaces the database lookup so the middleware can be tested
-// without Postgres; tests bump *version to simulate a password change.
-func stubTokenVersion(t *testing.T, version *int64) {
-	t.Helper()
-	original := fetchUserTokenVersion
-	fetchUserTokenVersion = func(context.Context, uuid.UUID) (int64, error) { return *version, nil }
-	t.Cleanup(func() { fetchUserTokenVersion = original })
-}
-
 // stubSession replaces the database lookup so the middleware can be tested
-// without Postgres; tests set *revoked to simulate "revoke this device".
-func stubSession(t *testing.T, userID uuid.UUID, revoked *bool) {
+// without Postgres; tests mutate *version to simulate a password change and
+// *revoked to simulate "revoke this device".
+func stubSession(t *testing.T, userID uuid.UUID, revoked *bool, version *int64) {
 	t.Helper()
-	original := fetchUserSession
-	fetchUserSession = func(_ context.Context, sessionID uuid.UUID) (repository.UserSession, error) {
-		return repository.UserSession{ID: sessionID, UserID: userID, Revoked: *revoked}, nil
+	original := fetchSession
+	fetchSession = func(_ context.Context, sessionID uuid.UUID, _ uuid.UUID) (sessionSnapshot, error) {
+		return sessionSnapshot{
+			session:      repository.UserSession{ID: sessionID, UserID: userID, Revoked: *revoked},
+			tokenVersion: *version,
+		}, nil
 	}
-	t.Cleanup(func() { fetchUserSession = original })
+	t.Cleanup(func() { fetchSession = original })
 }
 
 func TestShouldTouchSession(t *testing.T) {
@@ -67,7 +62,9 @@ func TestShouldTouchSession(t *testing.T) {
 func TestInvalidSessionExpiresTokenCookie(t *testing.T) {
 	setAuthTestEnv()
 	currentVersion := int64(0)
-	stubTokenVersion(t, &currentVersion)
+	userID := uuid.New()
+	revoked := false
+	stubSession(t, userID, &revoked, &currentVersion)
 	app := authTestApp()
 
 	resp, err := app.Test(httptest.NewRequest(fiber.MethodGet, "/user", nil))
@@ -93,18 +90,20 @@ func TestInvalidSessionExpiresTokenCookie(t *testing.T) {
 			t.Fatalf("401 for a rejected session must expire the cookie: %q missing %q", delCookie, attr)
 		}
 	}
-	expiresAt := strings.TrimSpace(strings.SplitN(strings.Split(delCookie, "expires=")[1], ";", 2)[0])
-	parsed, err := time.Parse(time.RFC1123, expiresAt)
-	if err != nil {
-		t.Fatalf("deletion cookie %q has unparsable expires %q: %v", delCookie, expiresAt, err)
-	}
-	if !parsed.Before(time.Now()) {
-		t.Fatalf("deletion expires %q is not in the past", expiresAt)
+	// clients honor either an expires in the past or max-age=0
+	if strings.Contains(delCookie, "expires=") {
+		expiresAt := strings.TrimSpace(strings.SplitN(strings.Split(delCookie, "expires=")[1], ";", 2)[0])
+		parsed, err := time.Parse(time.RFC1123, expiresAt)
+		if err != nil {
+			t.Fatalf("deletion cookie %q has unparsable expires %q: %v", delCookie, expiresAt, err)
+		}
+		if !parsed.Before(time.Now()) {
+			t.Fatalf("deletion expires %q is not in the past", expiresAt)
+		}
+	} else if !strings.Contains(delCookie, "max-age=0") {
+		t.Fatalf("deletion cookie must expire immediately: %q", delCookie)
 	}
 
-	userID := uuid.New()
-	revoked := false
-	stubSession(t, userID, &revoked)
 	token, err := GenerateJWT(userID, "x@example.com", "", currentVersion, uuid.New())
 	if err != nil {
 		t.Fatal(err)
@@ -126,11 +125,10 @@ func TestInvalidSessionExpiresTokenCookie(t *testing.T) {
 func TestSessionTokenDiesWhenTokenVersionIsBumped(t *testing.T) {
 	setAuthTestEnv()
 	currentVersion := int64(0)
-	stubTokenVersion(t, &currentVersion)
 	app := authTestApp()
 	userID := uuid.New()
 	revoked := false
-	stubSession(t, userID, &revoked)
+	stubSession(t, userID, &revoked, &currentVersion)
 
 	status := func(token string) int {
 		t.Helper()

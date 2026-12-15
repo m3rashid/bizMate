@@ -30,7 +30,6 @@ create_queue() {
 }
 
 create_queue workflow-jobs
-create_queue workflow-commands
 create_queue thumbnail-jobs
 
 # The thumbnail worker reacts to object uploads, so S3 forwards created

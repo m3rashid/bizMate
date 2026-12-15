@@ -5,6 +5,7 @@ import (
 	"sync"
 
 	"bizMate/apis/permissions"
+	"bizMate/contracts"
 	"bizMate/i18n"
 	"bizMate/repository"
 	"bizMate/utils"
@@ -14,11 +15,9 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-type ExportFormat string
-
 const (
-	excelFormat ExportFormat = "xlsx"
-	csvFormat   ExportFormat = "csv"
+	excelFormat = contracts.ExportFormatExcel
+	csvFormat   = contracts.ExportFormatCsv
 )
 
 // exportMetadataFields are the non-question columns a form-response export carries
@@ -30,7 +29,7 @@ func exportTable(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusUnauthorized)
 	}
 
-	reqBody := exportTableReqBodyType{}
+	reqBody := contracts.ExportTableReqBody{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
@@ -92,18 +91,13 @@ func exportTable(ctx *fiber.Ctx) error {
 	return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "unsupported format"))
 }
 
-type exportTableFieldsReqBody = struct {
-	TableName string `json:"tableName" validate:"required"`
-	FormId    string `json:"formId"`
-}
-
 func getExportTableFields(ctx *fiber.Ctx) error {
 	userId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 	if userId == uuid.Nil || workspaceId == uuid.Nil {
 		return fiber.NewError(fiber.StatusUnauthorized)
 	}
 
-	reqBody := exportTableFieldsReqBody{}
+	reqBody := contracts.ExportTableFieldsReqBody{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
@@ -123,7 +117,7 @@ func getExportTableFields(ctx *fiber.Ctx) error {
 	}
 
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(fiber.Map{"fields": fields, "fileNameWithoutExt": getFileName(reqBody.TableName, ctx)}, i18n.ToLocalString(ctx, "Export tables")),
+		utils.SendResponse(contracts.ExportTableFields{Fields: fields, FileNameWithoutExt: getFileName(reqBody.TableName, ctx)}, i18n.ToLocalString(ctx, "Export tables")),
 	)
 }
 
@@ -150,7 +144,7 @@ func formInputElementNames(formBody repository.FormBody) []string {
 // scoped to this workspace, so cross-workspace formIds resolve to nothing.
 func streamFormResponseRows(
 	ctx *fiber.Ctx,
-	reqBody exportTableReqBodyType,
+	reqBody contracts.ExportTableReqBody,
 	workspaceId uuid.UUID,
 	writeRow func(map[string]interface{}) error,
 ) error {
@@ -221,7 +215,7 @@ func streamFormResponseRows(
 	}, writeResponseRow)
 }
 
-func fetchUserRows(ctx *fiber.Ctx, reqBody exportTableReqBodyType, workspaceId uuid.UUID) ([]map[string]interface{}, error) {
+func fetchUserRows(ctx *fiber.Ctx, reqBody contracts.ExportTableReqBody, workspaceId uuid.UUID) ([]map[string]interface{}, error) {
 	allowed := map[string]bool{}
 	for key := range repository.UserJsonModel.Fields {
 		allowed[key] = true
@@ -260,7 +254,7 @@ func fetchUserRows(ctx *fiber.Ctx, reqBody exportTableReqBodyType, workspaceId u
 	return rows, nil
 }
 
-func fetchFormRows(ctx *fiber.Ctx, reqBody exportTableReqBodyType, workspaceId uuid.UUID) ([]map[string]interface{}, error) {
+func fetchFormRows(ctx *fiber.Ctx, reqBody contracts.ExportTableReqBody, workspaceId uuid.UUID) ([]map[string]interface{}, error) {
 	allowed := map[string]bool{}
 	for key := range repository.FormJsonModel.Fields {
 		allowed[key] = true
@@ -398,7 +392,7 @@ func acquireExportSlot(userId, workspaceId uuid.UUID) *exportSlot {
 // front instead of failing mid-stream — csv handles any size.
 const maxExcelExportRows = 1000000
 
-func refuseOversizedExcelExport(ctx *fiber.Ctx, reqBody exportTableReqBodyType, workspaceId uuid.UUID) error {
+func refuseOversizedExcelExport(ctx *fiber.Ctx, reqBody contracts.ExportTableReqBody, workspaceId uuid.UUID) error {
 	formUid, err := utils.StringToUuid(reqBody.FormId)
 	if err != nil || formUid == uuid.Nil {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "formId is required for this export"))

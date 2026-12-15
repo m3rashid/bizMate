@@ -15,6 +15,9 @@ insert into tasks (
 ) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
 returning *;
 
+-- name: GetTaskByIdForUpdate :one
+select * from tasks where id = $1 and workspace_id = $2 and deleted = false for update;
+
 -- name: GetTaskById :one
 select * from tasks where id = $1 and workspace_id = $2 and deleted = false;
 

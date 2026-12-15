@@ -24,6 +24,9 @@ type undoPayload struct {
 	ObjectID   uuid.UUID       `json:"object_id"`
 	Version    *time.Time      `json:"version,omitempty"`
 	Snapshot   json.RawMessage `json:"snapshot,omitempty"`
+	// Assignees is the task's assignee set before an update; restore puts it
+	// back because UpdateTask does not touch the join table.
+	Assignees []uuid.UUID `json:"assignees,omitempty"`
 }
 
 func buildProposal(tool Tool, objectID uuid.UUID, input json.RawMessage, snapshots ...json.RawMessage) (diff json.RawMessage, undo json.RawMessage, err error) {

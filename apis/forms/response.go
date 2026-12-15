@@ -2,7 +2,7 @@ package forms
 
 import (
 	"bizMate/apis/notifications"
-	"bizMate/assets"
+	"bizMate/contracts"
 	"bizMate/i18n"
 	"bizMate/repository"
 	"bizMate/utils"
@@ -41,7 +41,7 @@ func submitFormResponse(ctx *fiber.Ctx) error {
 	userId, _ := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 	userEmail := utils.GetUserEmailFromCtx(ctx)
 
-	reqBody := formResponseReqBody{}
+	reqBody := contracts.FormResponseReqBody{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil || formId == "" {
 		go utils.LogError(
 			create_form_response,
@@ -119,7 +119,7 @@ func submitFormResponse(ctx *fiber.Ctx) error {
 		if err != nil {
 			return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Unknown file"))
 		}
-		if _, err := assets.ValidateForAttach(ctx.Context(), queries, assetId, form.WorkspaceID); err != nil {
+		if _, err := utils.ValidateForAttach(ctx.Context(), queries, assetId, form.WorkspaceID); err != nil {
 			return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Unknown file"))
 		}
 	}
@@ -153,7 +153,7 @@ func submitFormResponse(ctx *fiber.Ctx) error {
 				return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Unknown response"))
 			}
 			if assetIds := responseAssetIds(form.FormBody, reqBody.Responses); len(assetIds) > 0 {
-				if err := assets.AttachMany(ctx.Context(), queries, assetIds, form.WorkspaceID); err != nil {
+				if err := utils.AttachMany(ctx.Context(), queries, assetIds, form.WorkspaceID); err != nil {
 					go utils.LogError(create_form_response, userEmail, form.WorkspaceID, repository.FormResponsesObjectType,
 						repository.LogData{"error": "could not attach files to the edited response: " + err.Error()})
 				}
@@ -266,7 +266,7 @@ func submitFormResponse(ctx *fiber.Ctx) error {
 	// pin the uploaded assets to the stored response: they now live and die
 	// with it
 	if assetIds := responseAssetIds(form.FormBody, reqBody.Responses); len(assetIds) > 0 {
-		if err := assets.AttachMany(ctx.Context(), queries, assetIds, form.WorkspaceID); err != nil {
+		if err := utils.AttachMany(ctx.Context(), queries, assetIds, form.WorkspaceID); err != nil {
 			go utils.LogError(create_form_response, userEmail, form.WorkspaceID, repository.FormResponsesObjectType,
 				repository.LogData{"error": "could not attach files to the response: " + err.Error(), "form_id": form.ID.String()})
 		}
@@ -478,7 +478,7 @@ func paginateFormResponses(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Unknown workspace"))
 	}
 
-	paginationRes := utils.PaginationResponse[repository.FormResponseView]{}
+	paginationRes := utils.PaginationResponse[contracts.FormResponse]{}
 	if err := paginationRes.ParseQuery(ctx, 50); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Incorrect Parameters"))
 	}
@@ -527,13 +527,13 @@ func paginateFormResponses(ctx *fiber.Ctx) error {
 
 	formResponses, err := repository.PaginateFormResponses(ctx.Context(), queries, repository.PaginateFormResponsesParams{
 		Limit:  int64(paginationRes.Limit),
-		Offset: int64((paginationRes.CurrentPage - 1) * paginationRes.Limit),
+		Offset: int64((paginationRes.Page - 1) * paginationRes.Limit),
 		Filter: filter,
 	})
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
-	paginationRes.Docs = formResponses
+	paginationRes.Docs = contracts.FormResponsesFromViews(formResponses)
 
 	formResponsesCount, err := repository.CountFormResponses(ctx.Context(), queries, filter)
 	if err != nil {
@@ -599,7 +599,7 @@ func getFormResponse(ctx *fiber.Ctx) error {
 	}
 
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(response, i18n.ToLocalString(ctx, "Form response fetched successfully")),
+		utils.SendResponse(contracts.FormResponseFromView(response), i18n.ToLocalString(ctx, "Form response fetched successfully")),
 	)
 }
 
@@ -658,7 +658,7 @@ func deleteFormResponse(ctx *fiber.Ctx) error {
 				removableAssets = append(removableAssets, asset)
 			}
 		}
-		assets.DeleteMany(ctx.Context(), queries, removableAssets)
+		utils.DeleteMany(ctx.Context(), queries, removableAssets)
 	}
 
 	// the analytics cache would otherwise serve the deleted answer for up to an hour
@@ -669,10 +669,6 @@ func deleteFormResponse(ctx *fiber.Ctx) error {
 	)
 }
 
-type addFormResponseNoteReqBody struct {
-	Note string `json:"note" validate:"required,min=1,max=2000"`
-}
-
 func addFormResponseNote(ctx *fiber.Ctx) error {
 	ref, err := formResponseRef(ctx)
 	if err != nil {
@@ -680,7 +676,7 @@ func addFormResponseNote(ctx *fiber.Ctx) error {
 	}
 
 	userId, _ := utils.GetUserAndWorkspaceIdsOrZero(ctx)
-	reqBody := addFormResponseNoteReqBody{}
+	reqBody := contracts.AddFormResponseNoteReqBody{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
@@ -736,18 +732,13 @@ func deleteFormResponseNote(ctx *fiber.Ctx) error {
 	)
 }
 
-type updateFormResponseReqBody struct {
-	Status     *string `json:"status" validate:"omitempty,oneof=new reviewed archived"`
-	AssigneeID *string `json:"assignee_id"`
-}
-
 func updateFormResponse(ctx *fiber.Ctx) error {
 	ref, err := formResponseRef(ctx)
 	if err != nil {
 		return err
 	}
 
-	reqBody := updateFormResponseReqBody{}
+	reqBody := contracts.UpdateFormResponseReqBody{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}

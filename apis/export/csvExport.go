@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 
+	"bizMate/contracts"
 	"bizMate/utils"
 
 	"github.com/gofiber/fiber/v2"
@@ -15,7 +16,7 @@ func gstCsvFileName(tableName string, ctx *fiber.Ctx) string {
 	return getFileName(tableName, ctx) + ".csv"
 }
 
-func handleCsvExport(reqBody exportTableReqBodyType, allData []map[string]interface{}, ctx *fiber.Ctx, releaseGlobal func()) error {
+func handleCsvExport(reqBody contracts.ExportTableReqBody, allData []map[string]interface{}, ctx *fiber.Ctx, releaseGlobal func()) error {
 	return handleCsvExportRows(reqBody, func(writeRow func(map[string]interface{}) error) error {
 		for _, record := range allData {
 			if err := writeRow(record); err != nil {
@@ -27,7 +28,7 @@ func handleCsvExport(reqBody exportTableReqBodyType, allData []map[string]interf
 }
 
 func handleCsvExportRows(
-	reqBody exportTableReqBodyType,
+	reqBody contracts.ExportTableReqBody,
 	visitRows func(func(map[string]interface{}) error) error,
 	ctx *fiber.Ctx,
 	releaseGlobal func(),

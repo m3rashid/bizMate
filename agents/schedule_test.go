@@ -42,3 +42,21 @@ func TestParseSchedule(t *testing.T) {
 		})
 	}
 }
+
+// Across a DST change the wall clock must stay at HH:MM, not drift by an hour.
+func TestParseScheduleKeepsWallClockAcrossDST(t *testing.T) {
+	location, err := time.LoadLocation("America/New_York")
+	if err != nil {
+		t.Skip("timezone database unavailable")
+	}
+	now := time.Date(2026, 3, 7, 10, 0, 0, 0, location) // day before spring forward
+
+	got, err := ParseSchedule("daily 09:00", now)
+	if err != nil {
+		t.Fatalf("ParseSchedule() error = %v", err)
+	}
+	want := time.Date(2026, 3, 8, 9, 0, 0, 0, location)
+	if !got.Equal(want) {
+		t.Fatalf("ParseSchedule() = %v, want %v", got, want)
+	}
+}

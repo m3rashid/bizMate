@@ -135,7 +135,13 @@ func (s Server) Handle(ctx context.Context, session Session, body []byte) []byte
 
 func (s Server) listTools(ctx context.Context, session Session, id json.RawMessage) []byte {
 	tools := []map[string]interface{}{}
-	for _, tool := range s.Registry.ForMCP(session.Tier) {
+	maxTier := session.Tier
+	if maxTier == agents.MCPTierDraft {
+		// a draft scope may propose act-tier writes (they never execute), so
+		// they are listed; there are no draft-only tools in v1
+		maxTier = agents.MCPTierAct
+	}
+	for _, tool := range s.Registry.ForMCP(maxTier) {
 		if !s.allowed(ctx, session, tool) {
 			continue
 		}
@@ -161,34 +167,56 @@ func (s Server) callTool(ctx context.Context, session Session, id json.RawMessag
 	if !ok || tool.MCPTier == agents.MCPTierNone {
 		return errorResponse(id, InvalidParams, "unknown tool")
 	}
-	if tierRank(tool.MCPTier) > tierRank(session.Tier) {
+	draftCall := session.Tier == agents.MCPTierDraft
+	if tierRank(tool.MCPTier) > tierRank(session.Tier) && !(draftCall && tool.MCPTier == agents.MCPTierAct) {
 		return errorResponse(id, InvalidParams, "the granted scopes do not allow this tool")
 	}
 
-	// writes are always proposed for approval: external clients never act
-	// autonomously in v1, regardless of the agent's own policy
+	env := agents.ToolEnv{Actor: session.Actor, Queries: s.Queries}
 	if tool.Risk != agents.RiskRead {
-		approvalID, runID, err := agents.ProposeExternalAction(ctx, s.Queries, session.Actor, tool, input.Arguments)
-		if err != nil {
-			var denied *agents.DeniedError
-			if errors.As(err, &denied) {
-				return domainError(id, string(denied.Reason))
+		// a draft scope may only propose; an act scope executes low-risk
+		// in-scope writes when the agent's policy allows and the object is
+		// not on the workspace approval floor
+		propose := draftCall
+		if !propose {
+			agentRow, err := s.Queries.GetAgentById(ctx, *session.Actor.AgentID)
+			if err != nil {
+				propose = true
+			} else {
+				propose = agents.NeedsHumanApproval(tool, agentRow.ApprovalPolicy, agents.LoadApprovalFloor(ctx, s.Queries, session.Actor.WorkspaceID))
 			}
-			return errorResponse(id, InternalError, "could not propose the action")
 		}
-		return okResponse(id, map[string]interface{}{
-			"content": []map[string]string{{"type": "text", "text": "Approval required. The workspace owner must approve this action."}},
-			"structuredContent": map[string]interface{}{
-				"status":     "approval_required",
-				"approvalId": approvalID.String(),
-				"runId":      runID.String(),
-				"pollTool":   "approvals.status",
-			},
-			"isError": false,
-		})
+		if propose {
+			approvalID, runID, err := agents.ProposeExternalAction(ctx, s.Queries, session.Actor, tool, input.Arguments)
+			if err != nil {
+				var denied *agents.DeniedError
+				if errors.As(err, &denied) {
+					return domainError(id, string(denied.Reason))
+				}
+				return errorResponse(id, InternalError, "could not propose the action")
+			}
+			return okResponse(id, map[string]interface{}{
+				"content": []map[string]string{{"type": "text", "text": "Approval required. The workspace owner must approve this action."}},
+				"structuredContent": map[string]interface{}{
+					"status":     "approval_required",
+					"approvalId": approvalID.String(),
+					"runId":      runID.String(),
+					"pollTool":   "approvals.status",
+				},
+				"isError": false,
+			})
+		}
+		// creates need the id before execution so undo can find the object
+		if tool.Undo == agents.UndoDelete {
+			objectID, err := uuid.NewV7()
+			if err != nil {
+				return errorResponse(id, InternalError, "could not run the tool")
+			}
+			env.ObjectID = objectID
+		}
 	}
 
-	result, err := s.Registry.Invoke(ctx, agents.ToolEnv{Actor: session.Actor, Queries: s.Queries}, input.Name, input.Arguments)
+	result, err := s.Registry.Invoke(ctx, env, input.Name, input.Arguments)
 	if err != nil {
 		var denied *agents.DeniedError
 		if errors.As(err, &denied) {

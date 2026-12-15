@@ -2,6 +2,7 @@
 
 import { apiClient } from '@/api/config';
 import { queryKeys } from '@/api/queryKeys';
+import { AgentUndoRequested } from '@/api/generated/contracts';
 import {
 	Agent,
 	AgentConnection,
@@ -65,7 +66,8 @@ export function useDecideApprovalMutation(workspaceId: string) {
 	});
 }
 
-export function useUndoActionMutation(workspaceId: string) {	const queryClient = useQueryClient();
+export function useUndoActionMutation(workspaceId: string) {
+	const queryClient = useQueryClient();
 	return useMutation({
 		mutationFn: (actionId: string) => apiClient<ApiResponse<unknown>>(`/${workspaceId}/agents/actions/one/${actionId}/undo`, { method: 'POST' }),
 		onSuccess: () => {
@@ -86,8 +88,7 @@ export function useGetAgentRunsQuery(workspaceId: string, agentId?: string) {
 export function useUndoRunMutation(workspaceId: string) {
 	const queryClient = useQueryClient();
 	return useMutation({
-		mutationFn: (runId: string) =>
-			apiClient<ApiResponse<{ requested: number }>>(`/${workspaceId}/agents/runs/${runId}/undo`, { method: 'POST' }),
+		mutationFn: (runId: string) => apiClient<ApiResponse<AgentUndoRequested>>(`/${workspaceId}/agents/runs/${runId}/undo`, { method: 'POST' }),
 		onSuccess: () => {
 			queryClient.invalidateQueries({ queryKey: [queryKeys.agentRuns, workspaceId] });
 			queryClient.invalidateQueries({ queryKey: [queryKeys.agentApprovals, workspaceId] });
@@ -101,6 +102,24 @@ export function useGetAgentUsageQuery(workspaceId: string, enabled = true) {
 		queryFn: () => apiClient<ApiResponse<AgentUsage>>(`/${workspaceId}/agents/usage`),
 		enabled,
 		refetchInterval: 30000,
+	});
+}
+
+export function useRequestAgentBudgetMutation(workspaceId: string) {
+	return useMutation({
+		mutationFn: () => apiClient<ApiResponse<null>>(`/${workspaceId}/agents/usage/request`, { method: 'POST' }),
+	});
+}
+
+export function useUpdateAgentAllowanceMutation(workspaceId: string) {
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: (input: { userId: string; limit: number }) =>
+			apiClient<ApiResponse<unknown>>(`/${workspaceId}/agents/usage/allowance`, {
+				method: 'POST',
+				data: { user_id: input.userId, limit: input.limit },
+			}),
+		onSuccess: () => queryClient.invalidateQueries({ queryKey: [queryKeys.agentUsage, workspaceId] }),
 	});
 }
 

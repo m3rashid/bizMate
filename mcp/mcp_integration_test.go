@@ -2,14 +2,16 @@ package mcp
 
 import (
 	"context"
+	"errors"
 	"math/big"
 	"testing"
 	"time"
 
 	"bizMate/agents"
 	"bizMate/infra/test/harness"
-	"bizMate/oauth"
 	"bizMate/repository"
+	"bizMate/services/oauth"
+	"bizMate/utils"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -20,6 +22,7 @@ import (
 func TestMCPReadToolEndToEnd(t *testing.T) {
 	env := harness.Require(t)
 	ctx := context.Background()
+	utils.Env.McpBaseUrl = "https://mcp.example.test/mcp"
 
 	if _, err := env.Queries.UpsertWorkspaceAgentPolicy(ctx, repository.UpsertWorkspaceAgentPolicyParams{
 		WorkspaceID: env.Workspace.ID, Enabled: true, ExternalPolicy: "allowlist",
@@ -74,8 +77,26 @@ func TestMCPReadToolEndToEnd(t *testing.T) {
 		UserID: env.User.ID, WorkspaceID: env.Workspace.ID, Kind: "access",
 		TokenHash: oauth.HashSecret(secret), FamilyID: uuid.Must(uuid.NewV7()),
 		Scopes: []byte(`["mcp:read"]`), ExpiresAt: pgtype.Timestamptz{Time: time.Now().Add(time.Hour), Valid: true},
+		Resource: utils.Env.McpBaseUrl,
 	}); err != nil {
 		t.Fatalf("create token: %v", err)
+	}
+
+	// a token minted for another resource (or with no audience) is rejected
+	for name, resource := range map[string]string{"wrong audience": "https://other.example/mcp", "no audience": ""} {
+		otherSecret := "mcp-e2e-" + name
+		if _, err := env.Queries.CreateOAuthToken(ctx, repository.CreateOAuthTokenParams{
+			ID: uuid.Must(uuid.NewV7()), ClientID: client.ID, ConnectionID: connection.ID,
+			UserID: env.User.ID, WorkspaceID: env.Workspace.ID, Kind: "access",
+			TokenHash: oauth.HashSecret(otherSecret), FamilyID: uuid.Must(uuid.NewV7()),
+			Scopes: []byte(`["mcp:read"]`), ExpiresAt: pgtype.Timestamptz{Time: time.Now().Add(time.Hour), Valid: true},
+			Resource: resource,
+		}); err != nil {
+			t.Fatalf("create %s token: %v", name, err)
+		}
+		if _, err := ResolveBearer(ctx, env.Queries, "Bearer "+otherSecret); !errors.Is(err, ErrUnauthorized) {
+			t.Fatalf("%s: err = %v, want ErrUnauthorized", name, err)
+		}
 	}
 
 	session, err := ResolveBearer(ctx, env.Queries, "Bearer "+secret)
@@ -106,5 +127,67 @@ func TestMCPReadToolEndToEnd(t *testing.T) {
 	}
 	if _, ok := result["structuredContent"]; !ok {
 		t.Fatalf("no structured content in %+v", result)
+	}
+
+	// a write through MCP is proposed for approval, never executed directly
+	if err := env.Queries.AddBarePermissionToUser(ctx, repository.AddBarePermissionToUserParams{
+		ID: uuid.Must(uuid.NewV7()), UserID: env.User.ID, WorkspaceID: env.Workspace.ID,
+		ObjectType: repository.TaskObjectType, ObjectID: uuid.Nil, Level: repository.PermissionLevelCreate,
+	}); err != nil {
+		t.Fatalf("owner create: %v", err)
+	}
+	if err := env.Queries.AddAgentScope(ctx, repository.AddAgentScopeParams{
+		AgentID: agent.ID, ObjectType: string(repository.TaskObjectType), Level: int32(repository.PermissionLevelCreate),
+	}); err != nil {
+		t.Fatalf("agent create scope: %v", err)
+	}
+	if _, err := env.Queries.UpdateConnectionScopes(ctx, repository.UpdateConnectionScopesParams{
+		ID: connection.ID, Scopes: []byte(`["mcp:read","mcp:act"]`),
+	}); err != nil {
+		t.Fatalf("grant act scope: %v", err)
+	}
+	session.Tier = agents.MCPTierAct
+
+	response = decodeResponse(t, server.Handle(ctx, session, []byte(`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"tasks.create","arguments":{"title":"Follow up"}}}`)))
+	if response.Error != nil {
+		t.Fatalf("write call error: %+v", response.Error)
+	}
+	result, _ = response.Result.(map[string]interface{})
+	proposal, _ := result["structuredContent"].(map[string]interface{})
+	if proposal["status"] != "approval_required" {
+		t.Fatalf("write was not parked for approval: %+v", result)
+	}
+	approvalID, err := uuid.Parse(proposal["approvalId"].(string))
+	if err != nil {
+		t.Fatalf("approval id: %v", err)
+	}
+	approval, err := env.Queries.GetApprovalRequest(ctx, approvalID)
+	if err != nil || approval.Status != "pending" {
+		t.Fatalf("approval = %+v, err = %v", approval, err)
+	}
+
+	// act-within-scope executes a low-risk in-scope write directly
+	if _, err := env.Pool.Exec(ctx, `update agents set approval_policy = 'act_within_scope' where id = $1`, agent.ID); err != nil {
+		t.Fatalf("policy: %v", err)
+	}
+	session.Tier = agents.MCPTierAct
+	response = decodeResponse(t, server.Handle(ctx, session, []byte(`{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"tasks.create","arguments":{"title":"Direct write"}}}`)))
+	if response.Error != nil {
+		t.Fatalf("direct write error: %+v", response.Error)
+	}
+	result, _ = response.Result.(map[string]interface{})
+	if proposal, _ := result["structuredContent"].(map[string]interface{}); proposal["status"] == "approval_required" {
+		t.Fatalf("act-within-scope still parked the write: %+v", result)
+	}
+
+	// a draft scope never executes: the same tool is proposed instead
+	session.Tier = agents.MCPTierDraft
+	response = decodeResponse(t, server.Handle(ctx, session, []byte(`{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"tasks.create","arguments":{"title":"Draft write"}}}`)))
+	if response.Error != nil {
+		t.Fatalf("draft write error: %+v", response.Error)
+	}
+	result, _ = response.Result.(map[string]interface{})
+	if proposal, _ := result["structuredContent"].(map[string]interface{}); proposal["status"] != "approval_required" {
+		t.Fatalf("draft scope executed the write: %+v", result)
 	}
 }

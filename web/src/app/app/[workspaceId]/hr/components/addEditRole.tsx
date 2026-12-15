@@ -155,7 +155,7 @@ export function AddEditRole(props: AddEditRoleProps) {
 				<div className='flex min-h-0 grow flex-col gap-8 overflow-y-auto md:flex-row'>
 					<div className='max-w-md grow'>
 						<Input name='name' required label={t('Name')} defaultValue={props.role?.name} />
-						<TextAreaInput name='description' label={t('Description')} defaultValue={props.role?.description} />
+						<TextAreaInput name='description' label={t('Description')} defaultValue={props.role?.description ?? undefined} />
 					</div>
 
 					<div className='grow'>

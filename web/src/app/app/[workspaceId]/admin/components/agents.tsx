@@ -1,6 +1,7 @@
 'use client';
 
 import {
+	useAllowClientMutation,
 	useApprovePendingClientMutation,
 	useGetAgentPolicyQuery,
 	useGetExternalClientsQuery,
@@ -21,6 +22,114 @@ const buttonClass =
 const primaryButtonClass =
 	'inline-flex cursor-pointer items-center justify-center rounded-md bg-gray-900 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-gray-700 disabled:cursor-not-allowed disabled:opacity-50';
 
+const MCP_SCOPES = ['mcp:read', 'mcp:draft', 'mcp:act'];
+
+function ClientPolicyFields(props: {
+	scopes: string[];
+	onScopes: (scopes: string[]) => void;
+	requireApproval: boolean;
+	onRequireApproval: (value: boolean) => void;
+}) {
+	return (
+		<div className='mt-2 flex flex-wrap items-center gap-3'>
+			{MCP_SCOPES.map((scope) => (
+				<label key={scope} className='flex items-center gap-1 text-xs text-gray-600'>
+					<input
+						type='checkbox'
+						checked={props.scopes.includes(scope)}
+						onChange={(event) => props.onScopes(event.target.checked ? [...props.scopes, scope] : props.scopes.filter((item) => item !== scope))}
+					/>
+					{scope}
+				</label>
+			))}
+			<label className='flex items-center gap-1 text-xs text-gray-600'>
+				<input type='checkbox' checked={props.requireApproval} onChange={(event) => props.onRequireApproval(event.target.checked)} />
+				Require admin approval per connection
+			</label>
+		</div>
+	);
+}
+
+function AllowedClientRow(props: {
+	workspaceId: string;
+	client: { client_id: string; client_name: string; max_scopes: string[]; require_approval: boolean };
+}) {
+	const { t } = useTranslation();
+	const [scopes, setScopes] = useState(props.client.max_scopes);
+	const [requireApproval, setRequireApproval] = useState(props.client.require_approval);
+	const allowClient = useAllowClientMutation(props.workspaceId);
+	const removeClient = useRemoveAllowedClientMutation(props.workspaceId);
+
+	return (
+		<li className='rounded-lg border border-gray-200 p-3'>
+			<p className='text-sm font-medium text-gray-900'>{props.client.client_name}</p>
+			<ClientPolicyFields scopes={scopes} onScopes={setScopes} requireApproval={requireApproval} onRequireApproval={setRequireApproval} />
+			<div className='mt-2 flex gap-2'>
+				<button
+					type='button'
+					onClick={() =>
+						allowClient.mutate(
+							{ client_id: props.client.client_id, max_scopes: scopes, require_approval: requireApproval },
+							{ onSuccess: () => toast.success(t('External client updated')) }
+						)
+					}
+					disabled={allowClient.isPending || scopes.length === 0}
+					className={primaryButtonClass}
+				>
+					{t('Save')}
+				</button>
+				<button
+					type='button'
+					onClick={() => removeClient.mutate(props.client.client_id, { onSuccess: () => toast.success(t('External client removed')) })}
+					disabled={removeClient.isPending}
+					className={buttonClass}
+				>
+					{t('Remove')}
+				</button>
+			</div>
+		</li>
+	);
+}
+
+function PendingClientRow(props: { workspaceId: string; client: { id: string; name: string; redirect_uris: string[] } }) {
+	const { t } = useTranslation();
+	const [scopes, setScopes] = useState<string[]>(['mcp:read']);
+	const [requireApproval, setRequireApproval] = useState(true);
+	const approveClient = useApprovePendingClientMutation(props.workspaceId);
+	const rejectClient = useRejectPendingClientMutation(props.workspaceId);
+
+	return (
+		<li className='rounded-lg border border-gray-200 p-3'>
+			<p className='text-sm font-medium text-gray-900'>{props.client.name}</p>
+			<p className='truncate text-xs text-gray-500'>{props.client.redirect_uris.join(', ')}</p>
+			<ClientPolicyFields scopes={scopes} onScopes={setScopes} requireApproval={requireApproval} onRequireApproval={setRequireApproval} />
+			<div className='mt-2 flex gap-2'>
+				<button
+					type='button'
+					onClick={() =>
+						approveClient.mutate(
+							{ clientId: props.client.id, max_scopes: scopes, require_approval: requireApproval },
+							{ onSuccess: () => toast.success(t('External client approved')) }
+						)
+					}
+					disabled={approveClient.isPending || scopes.length === 0}
+					className={primaryButtonClass}
+				>
+					{t('Approve')}
+				</button>
+				<button
+					type='button'
+					onClick={() => rejectClient.mutate(props.client.id, { onSuccess: () => toast.success(t('External client rejected')) })}
+					disabled={rejectClient.isPending}
+					className={buttonClass}
+				>
+					{t('Reject')}
+				</button>
+			</div>
+		</li>
+	);
+}
+
 export function AgentsSettingsTab(props: { workspaceId: string }) {
 	const { t } = useTranslation();
 	const { hasPermission } = usePermission();
@@ -28,9 +137,6 @@ export function AgentsSettingsTab(props: { workspaceId: string }) {
 	const { data: policyResponse, isPending: policyPending } = useGetAgentPolicyQuery(props.workspaceId);
 	const { data: clientsResponse } = useGetExternalClientsQuery(props.workspaceId);
 	const updatePolicy = useUpdateAgentPolicyMutation(props.workspaceId);
-	const removeClient = useRemoveAllowedClientMutation(props.workspaceId);
-	const approveClient = useApprovePendingClientMutation(props.workspaceId);
-	const rejectClient = useRejectPendingClientMutation(props.workspaceId);
 
 	const policy = policyResponse?.data;
 	const clients = clientsResponse?.data;
@@ -144,20 +250,7 @@ export function AgentsSettingsTab(props: { workspaceId: string }) {
 
 				<ul className='mt-3 flex flex-col gap-2'>
 					{(clients?.allowed ?? []).map((client) => (
-						<li key={client.client_id} className='flex flex-wrap items-center justify-between gap-2 rounded-lg border border-gray-200 p-3'>
-							<div>
-								<p className='text-sm font-medium text-gray-900'>{client.client_name}</p>
-								<p className='text-xs text-gray-500'>{client.max_scopes.join(', ')}</p>
-							</div>
-							<button
-								type='button'
-								onClick={() => removeClient.mutate(client.client_id, { onSuccess: () => toast.success(t('External client removed')) })}
-								disabled={removeClient.isPending}
-								className={buttonClass}
-							>
-								{t('Remove')}
-							</button>
-						</li>
+						<AllowedClientRow key={client.client_id} workspaceId={props.workspaceId} client={client} />
 					))}
 				</ul>
 			</section>
@@ -170,35 +263,7 @@ export function AgentsSettingsTab(props: { workspaceId: string }) {
 
 				<ul className='mt-3 flex flex-col gap-2'>
 					{(clients?.pending ?? []).map((client) => (
-						<li key={client.id} className='flex flex-wrap items-center justify-between gap-2 rounded-lg border border-gray-200 p-3'>
-							<div className='min-w-0'>
-								<p className='text-sm font-medium text-gray-900'>{client.name}</p>
-								<p className='truncate text-xs text-gray-500'>{client.redirect_uris.join(', ')}</p>
-							</div>
-							<div className='flex gap-2'>
-								<button
-									type='button'
-									onClick={() =>
-										approveClient.mutate(
-											{ clientId: client.id, max_scopes: ['mcp:read'], require_approval: true },
-											{ onSuccess: () => toast.success(t('External client approved')) }
-										)
-									}
-									disabled={approveClient.isPending}
-									className={primaryButtonClass}
-								>
-									{t('Approve')}
-								</button>
-								<button
-									type='button'
-									onClick={() => rejectClient.mutate(client.id, { onSuccess: () => toast.success(t('External client rejected')) })}
-									disabled={rejectClient.isPending}
-									className={buttonClass}
-								>
-									{t('Reject')}
-								</button>
-							</div>
-						</li>
+						<PendingClientRow key={client.id} workspaceId={props.workspaceId} client={client} />
 					))}
 				</ul>
 			</section>

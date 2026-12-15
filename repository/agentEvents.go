@@ -18,6 +18,7 @@ const (
 	AgentEventActionExecuted    = "agent_action_executed"
 	AgentEventActionUndone      = "agent_action_undone"
 	AgentEventBudgetThreshold   = "agent_budget_threshold"
+	AgentEventRunProposed       = "agent_run_proposed"
 	AgentEventRunStarted        = "agent_run_started"
 	AgentEventRunCompleted      = "agent_run_completed"
 	AgentEventRunFailed         = "agent_run_failed"
@@ -39,6 +40,7 @@ var AgentEventCodes = []string{
 	AgentEventActionExecuted,
 	AgentEventActionUndone,
 	AgentEventBudgetThreshold,
+	AgentEventRunProposed,
 	AgentEventRunStarted,
 	AgentEventRunCompleted,
 	AgentEventRunFailed,

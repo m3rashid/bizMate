@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"time"
 
@@ -19,6 +20,10 @@ import (
 )
 
 var elicitations = agentmcp.NewElicitationBroker()
+
+// newElicitationID is a test seam: the SSE test must know the id before the
+// stream starts, since Fiber buffers the response until the handler returns.
+var newElicitationID = uuid.NewString
 
 func Setup(app *fiber.App) {
 	app.Post("/mcp", handle)
@@ -54,6 +59,43 @@ func toolName(body []byte) string {
 		return call.Params.Name
 	}
 	return call.Method
+}
+
+func toolText(id json.RawMessage, text string, isError bool) []byte {
+	raw, _ := json.Marshal(map[string]interface{}{
+		"jsonrpc": "2.0",
+		"id":      id,
+		"result": map[string]interface{}{
+			"content": []map[string]string{{"type": "text", "text": text}},
+			"isError": isError,
+		},
+	})
+	return raw
+}
+
+// approvalFailure maps a decision error to the stable code the client sees.
+func approvalFailure(id json.RawMessage, err error) []byte {
+	code := "approval_failed"
+	switch {
+	case errors.Is(err, agents.ErrApprovalStale):
+		code = "approval_stale"
+	case errors.Is(err, agents.ErrApprovalBudget):
+		code = "budget_exhausted"
+	case errors.Is(err, agents.ErrApprovalDecided):
+		code = "approval_decided"
+	case errors.Is(err, agents.ErrApprovalNotFound):
+		code = "approval_not_found"
+	}
+	raw, _ := json.Marshal(map[string]interface{}{
+		"jsonrpc": "2.0",
+		"id":      id,
+		"result": map[string]interface{}{
+			"content":           []map[string]string{{"type": "text", "text": "The approval could not be applied: " + code}},
+			"structuredContent": map[string]interface{}{"status": "approval_failed", "code": code},
+			"isError":           true,
+		},
+	})
+	return raw
 }
 
 func isToolCall(body []byte) bool {
@@ -188,7 +230,7 @@ func streamToolCall(ctx *fiber.Ctx, server agentmcp.Server, session agentmcp.Ses
 	ctx.Set("Cache-Control", "no-cache")
 	ctx.Context().SetBodyStreamWriter(func(w *bufio.Writer) {
 		request := agentmcp.ElicitationRequest{
-			ID:      uuid.NewString(),
+			ID:      newElicitationID(),
 			Message: "Approve this agent action?",
 			Schema:  json.RawMessage(`{"type":"object","properties":{}}`),
 		}
@@ -209,31 +251,21 @@ func streamToolCall(ctx *fiber.Ctx, server agentmcp.Server, session agentmcp.Ses
 		}, request, 2*time.Minute)
 
 		final := response
-		if err == nil && answer.Action == "accept" {
-			approvalUUID, parseErr := uuid.Parse(approvalID)
-			if parseErr == nil {
-				if _, decideErr := agents.ApproveAndResume(context.Background(), server.Queries, approvalUUID, session.Actor.UserID, "approved inline"); decideErr == nil {
-					final, _ = json.Marshal(map[string]interface{}{
-						"jsonrpc": "2.0",
-						"id":      requestID,
-						"result": map[string]interface{}{
-							"content": []map[string]string{{"type": "text", "text": "Approved. The action is running; poll approvals.status for the outcome."}},
-							"isError": false,
-						},
-					})
-				}
-			}
-		} else if err == nil && answer.Action == "decline" {
+		if err == nil {
 			if approvalUUID, parseErr := uuid.Parse(approvalID); parseErr == nil {
-				if rejectErr := agents.RejectApproval(context.Background(), server.Queries, approvalUUID, session.Actor.UserID, "declined inline"); rejectErr == nil {
-					final, _ = json.Marshal(map[string]interface{}{
-						"jsonrpc": "2.0",
-						"id":      requestID,
-						"result": map[string]interface{}{
-							"content": []map[string]string{{"type": "text", "text": "Declined."}},
-							"isError": false,
-						},
-					})
+				switch answer.Action {
+				case "accept":
+					if _, decideErr := agents.ApproveAndResume(context.Background(), server.Queries, approvalUUID, session.Actor.UserID, "approved inline"); decideErr == nil {
+						final = toolText(requestID, "Approved. The action is running; poll approvals.status for the outcome.", false)
+					} else {
+						final = approvalFailure(requestID, decideErr)
+					}
+				case "decline":
+					if rejectErr := agents.RejectApproval(context.Background(), server.Queries, approvalUUID, session.Actor.UserID, "declined inline"); rejectErr == nil {
+						final = toolText(requestID, "Declined.", false)
+					} else {
+						final = approvalFailure(requestID, rejectErr)
+					}
 				}
 			}
 		}

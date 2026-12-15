@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"bizMate/contracts"
 	"bizMate/i18n"
 	"bizMate/mailer"
 	"bizMate/repository"
@@ -15,7 +16,7 @@ import (
 )
 
 func verifyEmail(ctx *fiber.Ctx) error {
-	reqBody := verifyEmailReq{}
+	reqBody := contracts.VerifyEmailReq{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
@@ -63,12 +64,12 @@ func verifyEmail(ctx *fiber.Ctx) error {
 	go addUserToCache(user)
 	go utils.LogInfo(verify_email, user.Email, user.ID, repository.UserObjectType)
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(nil, i18n.ToLocalString(ctx, "Email verified successfully")),
+		utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Email verified successfully")),
 	)
 }
 
 func resendVerificationEmail(ctx *fiber.Ctx) error {
-	reqBody := resendVerificationReq{}
+	reqBody := contracts.ResendVerificationReq{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
@@ -79,7 +80,7 @@ func resendVerificationEmail(ctx *fiber.Ctx) error {
 	// same generic response while cooling down, and checked before the lookup,
 	// so the throttle cannot be used to enumerate accounts
 	if !utils.AllowVerificationEmail(email) {
-		return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(nil, genericMessage))
+		return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse[any](nil, genericMessage))
 	}
 
 	pgConn, err := utils.GetPostgresDB()
@@ -100,11 +101,11 @@ func resendVerificationEmail(ctx *fiber.Ctx) error {
 			)
 			return fiber.NewError(fiber.StatusInternalServerError)
 		}
-		return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(nil, genericMessage))
+		return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse[any](nil, genericMessage))
 	}
 
 	if user.Provider != repository.PROVIDER_CREDENTIALS || user.EmailVerified {
-		return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(nil, genericMessage))
+		return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse[any](nil, genericMessage))
 	}
 
 	token, err := generateEmailVerificationToken(user.ID, user.Email, user.Password)
@@ -116,12 +117,12 @@ func resendVerificationEmail(ctx *fiber.Ctx) error {
 			repository.UserObjectType,
 			repository.LogData{"error": err.Error()},
 		)
-		return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(nil, genericMessage))
+		return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse[any](nil, genericMessage))
 	}
 
 	sendEmailVerification(user, token, resend_verification_email)
 	go utils.LogInfo(resend_verification_email, user.Email, user.ID, repository.UserObjectType)
-	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(nil, genericMessage))
+	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse[any](nil, genericMessage))
 }
 
 // sendEmailVerification is best-effort: mail failures are logged and never
@@ -152,9 +153,9 @@ func sendEmailVerification(user repository.User, token string, event string) {
 // sendInvalidEmailVerificationLink answers every bad-token case identically, so
 // a caller cannot distinguish expiry, reuse, a deleted user, or a Google account.
 func sendInvalidEmailVerificationLink(ctx *fiber.Ctx) error {
-	return ctx.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-		"data":    nil,
-		"success": false,
-		"message": i18n.ToLocalString(ctx, "Invalid or expired verification link"),
+	return ctx.Status(fiber.StatusBadRequest).JSON(contracts.ApiResponse[any]{
+		Data:    nil,
+		Success: false,
+		Message: i18n.ToLocalString(ctx, "Invalid or expired verification link"),
 	})
 }

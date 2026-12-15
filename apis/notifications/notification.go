@@ -1,6 +1,7 @@
 package notifications
 
 import (
+	"bizMate/contracts"
 	"bizMate/i18n"
 	"bizMate/repository"
 	"bizMate/utils"
@@ -8,12 +9,6 @@ import (
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 )
-
-type updateNotificationPreferenceReqBody struct {
-	Category string `json:"category" validate:"required"`
-	InApp    *bool  `json:"in_app" validate:"required"`
-	Email    *bool  `json:"email" validate:"required"`
-}
 
 func notificationQueries(ctx *fiber.Ctx) (*repository.Queries, uuid.UUID, uuid.UUID, error) {
 	userId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
@@ -33,7 +28,7 @@ func listNotifications(ctx *fiber.Ctx) error {
 		return err
 	}
 
-	paginationRes := utils.PaginationResponse[repository.Notification]{}
+	paginationRes := utils.PaginationResponse[contracts.Notification]{}
 	if err := paginationRes.ParseQuery(ctx, 100); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Incorrect Parameters"))
 	}
@@ -50,7 +45,7 @@ func listNotifications(ctx *fiber.Ctx) error {
 		UserID:      userId,
 		WorkspaceID: workspaceId,
 		Limit:       paginationRes.Limit,
-		Offset:      (paginationRes.CurrentPage - 1) * paginationRes.Limit,
+		Offset:      (paginationRes.Page - 1) * paginationRes.Limit,
 		Category:    category,
 	})
 	if err != nil {
@@ -66,7 +61,7 @@ func listNotifications(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
-	paginationRes.Docs = docs
+	paginationRes.Docs = contracts.NotificationsFromModels(docs)
 	paginationRes.TotalDocs = total
 	paginationRes.BuildPaginationResponse()
 
@@ -136,7 +131,7 @@ func markAllNotificationsRead(ctx *fiber.Ctx) error {
 	}
 
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(nil, i18n.ToLocalString(ctx, "All notifications marked as read")),
+		utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "All notifications marked as read")),
 	)
 }
 
@@ -154,10 +149,10 @@ func getNotificationPreferences(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
-	preferences := make([]NotificationPreference, 0, len(NotificationCategories))
+	preferences := make([]contracts.NotificationPreference, 0, len(NotificationCategories))
 	for _, category := range NotificationCategories {
 		inApp, email := resolveNotificationDelivery(stored, category)
-		preferences = append(preferences, NotificationPreference{Category: category, InApp: inApp, Email: email})
+		preferences = append(preferences, contracts.NotificationPreference{Category: category, InApp: inApp, Email: email})
 	}
 
 	return ctx.Status(fiber.StatusOK).JSON(
@@ -171,7 +166,7 @@ func updateNotificationPreference(ctx *fiber.Ctx) error {
 		return err
 	}
 
-	reqBody := updateNotificationPreferenceReqBody{}
+	reqBody := contracts.UpdateNotificationPreferenceReqBody{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
@@ -190,7 +185,7 @@ func updateNotificationPreference(ctx *fiber.Ctx) error {
 	}
 
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(NotificationPreference{Category: reqBody.Category, InApp: *reqBody.InApp, Email: *reqBody.Email},
+		utils.SendResponse(contracts.NotificationPreference{Category: reqBody.Category, InApp: *reqBody.InApp, Email: *reqBody.Email},
 			i18n.ToLocalString(ctx, "Notification preference updated successfully")),
 	)
 }

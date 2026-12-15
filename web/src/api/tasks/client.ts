@@ -3,7 +3,8 @@
 import { apiClient, baseUrl } from '../config';
 import { getQueryClient } from '../provider';
 import { queryKeys } from '@/api/queryKeys';
-import { ApiResponse, PaginationResponse, Task, TaskAssignee, TaskDetail, TaskLabel } from '@/utils/types';
+import { AssetUpload, WorkspaceMember } from '@/api/generated/contracts';
+import { ApiResponse, PaginationResponse, Task, TaskDetail, TaskLabel } from '@/utils/types';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
@@ -74,7 +75,7 @@ export function useGetTaskLabels(workspaceId: string) {
 export function useGetTaskMembers(workspaceId: string) {
 	return useQuery({
 		queryKey: [queryKeys.taskMembers, workspaceId],
-		queryFn: () => apiClient<ApiResponse<Pick<TaskAssignee, 'id' | 'name'>[]>>(`/${workspaceId}/tasks/meta/members`),
+		queryFn: () => apiClient<ApiResponse<WorkspaceMember[]>>(`/${workspaceId}/tasks/meta/members`),
 	});
 }
 
@@ -220,10 +221,10 @@ export function useDeleteChecklistItemMutation(workspaceId: string, taskId: stri
 
 export async function uploadTaskAttachment(workspaceId: string, taskId: string, file: File) {
 	const contentType = file.type || 'application/octet-stream';
-	const presign = await apiClient<ApiResponse<{ asset_id: string; upload_url: string; headers: Record<string, string> }>>(
-		`/${workspaceId}/tasks/${taskId}/attachments/upload-url`,
-		{ method: 'POST', data: { name: file.name, content_type: contentType, size: file.size } }
-	);
+	const presign = await apiClient<ApiResponse<AssetUpload>>(`/${workspaceId}/tasks/${taskId}/attachments/upload-url`, {
+		method: 'POST',
+		data: { name: file.name, content_type: contentType, size: file.size },
+	});
 	if (!presign?.success || !presign.data?.upload_url) throw new Error(presign?.message || 'File upload failed');
 
 	const upload = await fetch(presign.data.upload_url, {

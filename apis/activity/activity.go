@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"bizMate/i18n"
+	"bizMate/contracts"
 	"bizMate/repository"
 	"bizMate/utils"
 
@@ -74,7 +75,7 @@ func paginateWorkspaceActivity(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest)
 	}
 
-	paginationRes := utils.PaginationResponse[repository.Log]{}
+	paginationRes := utils.PaginationResponse[contracts.Activity]{}
 	if err := paginationRes.ParseQuery(ctx, 50); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Incorrect Parameters"))
 	}
@@ -93,7 +94,7 @@ func paginateWorkspaceActivity(ctx *fiber.Ctx) error {
 		mongoConn,
 		repository.PaginateWorkspaceActivityParams{
 			Limit:       int64(paginationRes.Limit),
-			Offset:      int64(paginationRes.CurrentPage-1) * int64(paginationRes.Limit),
+			Offset:      int64(paginationRes.Page-1) * int64(paginationRes.Limit),
 			WorkspaceID: workspaceid,
 			Filters:     filters,
 		},
@@ -102,7 +103,7 @@ func paginateWorkspaceActivity(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
-	paginationRes.Docs = logs
+	paginationRes.Docs = contracts.ActivitiesFromLogs(logs)
 	logsCount, err := repository.GetWorkspaceActivityCount(ctx.Context(), mongoConn, workspaceid, filters)
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
@@ -127,7 +128,7 @@ func paginateSingleUserActivity(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest)
 	}
 
-	paginationRes := utils.PaginationResponse[repository.Log]{}
+	paginationRes := utils.PaginationResponse[contracts.Activity]{}
 	if err := paginationRes.ParseQuery(ctx, 50); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Incorrect Parameters"))
 	}
@@ -141,7 +142,7 @@ func paginateSingleUserActivity(ctx *fiber.Ctx) error {
 		mongoConn,
 		repository.PaginateSingleUserActivityParams{
 			Limit:       int64(paginationRes.Limit),
-			Offset:      int64(paginationRes.CurrentPage-1) * int64(paginationRes.Limit),
+			Offset:      int64(paginationRes.Page-1) * int64(paginationRes.Limit),
 			WorkspaceID: workspaceId,
 			UserEmail:   userEmail,
 		},
@@ -150,7 +151,7 @@ func paginateSingleUserActivity(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
-	paginationRes.Docs = logs
+	paginationRes.Docs = contracts.ActivitiesFromLogs(logs)
 	logsCount, err := repository.GetSingleUserActivityCount(ctx.Context(), mongoConn, workspaceId, userEmail)
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)

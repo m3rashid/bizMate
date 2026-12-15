@@ -1,6 +1,7 @@
 package export
 
 import (
+	"bizMate/contracts"
 	"encoding/csv"
 	"net/http/httptest"
 	"strings"
@@ -12,7 +13,7 @@ import (
 func TestCsvExportEscapesHeadersAndStreamsRows(t *testing.T) {
 	app := fiber.New()
 	app.Get("/", func(ctx *fiber.Ctx) error {
-		return handleCsvExportRows(exportTableReqBodyType{
+		return handleCsvExportRows(contracts.ExportTableReqBody{
 			TableName: "form_response_table",
 			Fields:    []string{"=header", "answer"},
 		}, func(writeRow func(map[string]interface{}) error) error {

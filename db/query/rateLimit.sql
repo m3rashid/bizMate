@@ -10,5 +10,5 @@ set tokens = least(
     updated_at = now()
 returning tokens;
 
--- name: DeleteStaleRateLimitBuckets :exec
+-- name: DeleteStaleRateLimitBuckets :execrows
 delete from agent_rate_buckets where updated_at < $1;

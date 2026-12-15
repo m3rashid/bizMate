@@ -3,6 +3,7 @@ package tasks
 import (
 	"strings"
 
+	"bizMate/contracts"
 	"bizMate/i18n"
 	"bizMate/repository"
 	"bizMate/utils"
@@ -10,17 +11,6 @@ import (
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 )
-
-type addChecklistItemReqBody struct {
-	Text     string `json:"text" validate:"required"`
-	Position int32  `json:"position"`
-}
-
-type updateChecklistItemReqBody struct {
-	Text     string `json:"text" validate:"required"`
-	Done     bool   `json:"done"`
-	Position int32  `json:"position"`
-}
 
 func addChecklistItem(ctx *fiber.Ctx) error {
 	_, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
@@ -33,7 +23,7 @@ func addChecklistItem(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Unknown task"))
 	}
 
-	reqBody := addChecklistItemReqBody{}
+	reqBody := contracts.AddChecklistItemReqBody{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
@@ -67,7 +57,7 @@ func addChecklistItem(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
-	return ctx.Status(fiber.StatusCreated).JSON(utils.SendResponse(item, i18n.ToLocalString(ctx, "Checklist item added successfully")))
+	return ctx.Status(fiber.StatusCreated).JSON(utils.SendResponse(contracts.TaskChecklistItemFromModel(item), i18n.ToLocalString(ctx, "Checklist item added successfully")))
 }
 
 func updateChecklistItem(ctx *fiber.Ctx) error {
@@ -85,7 +75,7 @@ func updateChecklistItem(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Unknown checklist item"))
 	}
 
-	reqBody := updateChecklistItemReqBody{}
+	reqBody := contracts.UpdateChecklistItemReqBody{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
@@ -109,7 +99,7 @@ func updateChecklistItem(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
-	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(nil, i18n.ToLocalString(ctx, "Checklist item updated successfully")))
+	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Checklist item updated successfully")))
 }
 
 func deleteChecklistItem(ctx *fiber.Ctx) error {
@@ -139,7 +129,7 @@ func deleteChecklistItem(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
-	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(nil, i18n.ToLocalString(ctx, "Checklist item deleted successfully")))
+	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Checklist item deleted successfully")))
 }
 
 func normalizeChecklistText(text string) (string, bool) {

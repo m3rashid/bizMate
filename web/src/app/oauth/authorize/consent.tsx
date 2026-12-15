@@ -1,20 +1,12 @@
 'use client';
 
 import { apiClient, getApiErrorMessage } from '@/api/config';
+import { OAuthConsent, OAuthRedirect } from '@/api/generated/contracts';
 import { BrandLogo } from '@/components/lib/brandLogo';
 import { ApiResponse } from '@/utils/types';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-
-type AuthorizeDetails = {
-	client: { id: string; name: string };
-	redirect_uri: string;
-	scopes: string[];
-	state: string;
-	resource: string;
-	workspaces: { id: string; name: string }[];
-};
 
 const scopeLabels: Record<string, string> = {
 	'mcp:read': 'Read workspace data',
@@ -28,7 +20,7 @@ export function AuthorizeConsent() {
 	const searchParams = useSearchParams();
 	const params = searchParams.toString();
 
-	const [details, setDetails] = useState<AuthorizeDetails | null>(null);
+	const [details, setDetails] = useState<OAuthConsent | null>(null);
 	const [error, setError] = useState('');
 	const [workspaceId, setWorkspaceId] = useState('');
 	const [granted, setGranted] = useState<string[]>([]);
@@ -36,12 +28,12 @@ export function AuthorizeConsent() {
 
 	useEffect(() => {
 		let canceled = false;
-		apiClient<ApiResponse<AuthorizeDetails>>(`/oauth/authorize?${params}`)
+		apiClient<ApiResponse<OAuthConsent>>(`/oauth/authorize?${params}`)
 			.then((response) => {
 				if (canceled) return;
 				setDetails(response.data);
-				setGranted(response.data.scopes);
 				setWorkspaceId(response.data.workspaces[0]?.id ?? '');
+				setGranted(response.data.workspaces[0]?.scopes ?? []);
 			})
 			.catch((err) => {
 				if (!canceled) setError(getApiErrorMessage(err));
@@ -55,7 +47,7 @@ export function AuthorizeConsent() {
 		if (!details) return;
 		setSubmitting(true);
 		try {
-			const response = await apiClient<ApiResponse<{ redirect_to: string }>>('/oauth/authorize', {
+			const response = await apiClient<ApiResponse<OAuthRedirect>>('/oauth/authorize', {
 				method: 'POST',
 				data: {
 					client_id: details.client.id,
@@ -95,6 +87,7 @@ export function AuthorizeConsent() {
 						{t('Connect')} {details.client.name}
 					</h1>
 					<p className='mt-1 text-sm text-gray-600'>{t('wants to connect to your workspace')}</p>
+					{details.client.origin ? <p className='mt-1 text-xs text-gray-500'>{details.client.origin}</p> : null}
 
 					<label className='mt-4 block text-xs font-medium text-gray-700' htmlFor='consent-workspace'>
 						{t('Choose a workspace')}
@@ -102,7 +95,11 @@ export function AuthorizeConsent() {
 					<select
 						id='consent-workspace'
 						value={workspaceId}
-						onChange={(event) => setWorkspaceId(event.target.value)}
+						onChange={(event) => {
+							const next = details.workspaces.find((workspace) => workspace.id === event.target.value);
+							setWorkspaceId(event.target.value);
+							setGranted(next?.scopes ?? []);
+						}}
 						className='mt-1 w-full rounded-md border border-gray-300 px-2 py-1.5 text-sm'
 					>
 						{details.workspaces.map((workspace) => (
@@ -115,7 +112,7 @@ export function AuthorizeConsent() {
 					<fieldset className='mt-4'>
 						<legend className='text-xs font-medium text-gray-700'>{t('This agent will be able to')}</legend>
 						<div className='mt-2 flex flex-col gap-2'>
-							{details.scopes.map((scope) => (
+							{(details.workspaces.find((workspace) => workspace.id === workspaceId)?.scopes ?? []).map((scope) => (
 								<label key={scope} className='flex items-start gap-2 text-sm text-gray-700'>
 									<input
 										type='checkbox'

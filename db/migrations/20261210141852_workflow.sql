@@ -88,27 +88,6 @@ CREATE INDEX IF NOT EXISTS idx_workflow_runs_source ON workflow_runs (workspace_
 -- A domain write requested by the worker and applied by the API. The primary
 -- key is the idempotency guard: a redelivered message cannot apply twice, and
 -- the row is completed in the same transaction as the domain write.
-CREATE TABLE IF NOT EXISTS workflow_commands (
-  command_id text PRIMARY KEY,
-  run_id uuid NOT NULL,
-  workspace_id uuid NOT NULL,
-  action_index integer NOT NULL,
-  type varchar(50) NOT NULL,
-  status varchar(20) NOT NULL DEFAULT 'pending',
-  output jsonb,
-  error text,
-  created_at timestamp with time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  applied_at timestamp with time zone,
-  -- graph nodes have no action index; the node id identifies the command instead
-  node_id text
-);
-
-ALTER TABLE ONLY workflow_commands ADD CONSTRAINT fk_workflow_commands_run FOREIGN KEY (run_id) REFERENCES workflow_runs(id) ON UPDATE CASCADE ON DELETE CASCADE;
-ALTER TABLE ONLY workflow_commands ADD CONSTRAINT fk_workflow_commands_workspace FOREIGN KEY (workspace_id) REFERENCES workspaces(id) ON UPDATE CASCADE ON DELETE CASCADE;
-ALTER TABLE ONLY workflow_commands ADD CONSTRAINT chk_workflow_commands_status CHECK (status IN ('pending', 'success', 'failed', 'canceled'));
-
-CREATE INDEX IF NOT EXISTS idx_workflow_commands_run ON workflow_commands (run_id);
-
 -- DAG workflows: one row per node execution (the run's per-node ledger).
 CREATE TABLE IF NOT EXISTS workflow_run_nodes (
   run_id uuid NOT NULL,
@@ -167,7 +146,6 @@ where lower(name) in ('admin', 'member', 'viewer')
 -- +goose StatementBegin
 DROP TABLE IF EXISTS workflow_versions;
 DROP TABLE IF EXISTS workflow_run_nodes;
-DROP TABLE IF EXISTS workflow_commands;
 DROP TABLE IF EXISTS workflow_runs;
 DROP TABLE IF EXISTS workflows;
 -- Data backfill only: workflow access can be revoked from the roles UI.

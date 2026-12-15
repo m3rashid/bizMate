@@ -3,6 +3,7 @@ package tasks
 import (
 	"strings"
 
+	"bizMate/contracts"
 	"bizMate/i18n"
 	"bizMate/repository"
 	"bizMate/utils"
@@ -10,15 +11,6 @@ import (
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 )
-
-type createTaskLabelReqBody struct {
-	Name  string `json:"name" validate:"required"`
-	Color string `json:"color"`
-}
-
-type deleteTaskLabelReqBody struct {
-	ID uuid.UUID `json:"id" validate:"required"`
-}
 
 func listTaskLabels(ctx *fiber.Ctx) error {
 	_, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
@@ -35,7 +27,7 @@ func listTaskLabels(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
-	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(labels, i18n.ToLocalString(ctx, "Labels fetched successfully")))
+	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(contracts.TaskLabelsFromModels(labels), i18n.ToLocalString(ctx, "Labels fetched successfully")))
 }
 
 func createTaskLabel(ctx *fiber.Ctx) error {
@@ -44,7 +36,7 @@ func createTaskLabel(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "User or Workspace not present"))
 	}
 
-	reqBody := createTaskLabelReqBody{}
+	reqBody := contracts.CreateTaskLabelReqBody{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
@@ -72,7 +64,7 @@ func createTaskLabel(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
-	return ctx.Status(fiber.StatusCreated).JSON(utils.SendResponse(label, i18n.ToLocalString(ctx, "Label created successfully")))
+	return ctx.Status(fiber.StatusCreated).JSON(utils.SendResponse(contracts.TaskLabelFromModel(label), i18n.ToLocalString(ctx, "Label created successfully")))
 }
 
 func deleteTaskLabel(ctx *fiber.Ctx) error {
@@ -81,7 +73,7 @@ func deleteTaskLabel(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "User or Workspace not present"))
 	}
 
-	reqBody := deleteTaskLabelReqBody{}
+	reqBody := contracts.DeleteTaskLabelReqBody{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
@@ -94,7 +86,7 @@ func deleteTaskLabel(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
-	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(nil, i18n.ToLocalString(ctx, "Label deleted successfully")))
+	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Label deleted successfully")))
 }
 
 func listTaskMemberOptions(ctx *fiber.Ctx) error {
@@ -112,5 +104,5 @@ func listTaskMemberOptions(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
-	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(members, i18n.ToLocalString(ctx, "Members fetched successfully")))
+	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(contracts.WorkspaceMembersFromRows(members), i18n.ToLocalString(ctx, "Members fetched successfully")))
 }

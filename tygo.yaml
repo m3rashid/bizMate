@@ -1,0 +1,47 @@
+# Generates the TypeScript mirror of bizMate/contracts.
+# Run: make types (CI fails when the output is stale).
+packages:
+  - path: 'bizMate/contracts'
+    output_path: 'web/src/api/generated/contracts.ts'
+    # union keeps the web client's string/number literal unions for Go const groups
+    enum_style: 'union'
+    # Go pointers marshal as JSON null, not an absent key: mirror that in the web types.
+    optional_type: 'null'
+    # Contract fields that carry repository domain JSON types point at domain.ts.
+    type_mappings:
+      uuid.UUID: 'uuid'
+      time.Time: 'string'
+      '*uuid.UUID': 'uuid | null'
+      '*time.Time': 'string | null'
+      repository.FormBody: 'Domain.FormBody'
+      repository.FormElementType: 'Domain.FormElementType'
+      repository.FormNotificationRuleList: 'Domain.FormNotificationRuleList'
+      repository.WorkflowTriggerConfig: 'Domain.WorkflowTriggerConfig'
+      repository.WorkflowConditionSet: 'Domain.WorkflowConditionSet'
+      repository.WorkflowActionList: 'Domain.WorkflowActionList'
+      repository.WorkflowActionLogList: 'Domain.WorkflowActionLogList'
+      repository.WorkflowGraph: 'Domain.WorkflowGraph'
+      repository.WorkflowDefinition: 'Domain.WorkflowDefinition'
+    frontmatter: |
+      /* oxlint-disable */
+      export type uuid = string;
+      import type * as Domain from './domain';
+  # The hand-written domain JSON types (form elements, workflow graph, logic).
+  # bson-only types (formDraft.go, formView.go) and the sqlc models stay out.
+  - path: 'bizMate/repository'
+    output_path: 'web/src/api/generated/domain.ts'
+    include_files:
+      - 'form.go'
+      - 'formLogic.go'
+      - 'workflowTypes.go'
+      - 'workflow_graph.go'
+    fallback_type: 'any'
+    enum_style: 'union'
+    type_mappings:
+      uuid.UUID: 'uuid'
+      time.Time: 'string'
+      '*uuid.UUID': 'uuid | null'
+      '*time.Time': 'string | null'
+    frontmatter: |
+      /* oxlint-disable */
+      export type uuid = string;

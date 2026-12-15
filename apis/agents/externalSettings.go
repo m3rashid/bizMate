@@ -3,30 +3,16 @@ package agents
 import (
 	"errors"
 
+	"bizMate/contracts"
 	"bizMate/i18n"
-	oauthdomain "bizMate/oauth"
 	"bizMate/repository"
+	oauthdomain "bizMate/services/oauth"
 	"bizMate/utils"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
-
-type allowedClientView struct {
-	ClientID        uuid.UUID `json:"client_id"`
-	ClientName      string    `json:"client_name"`
-	MaxScopes       []string  `json:"max_scopes"`
-	RequireApproval bool      `json:"require_approval"`
-	Status          string    `json:"status"`
-}
-
-type pendingClientView struct {
-	ID           uuid.UUID `json:"id"`
-	Name         string    `json:"name"`
-	RedirectURIs []string  `json:"redirect_uris"`
-	CreatedAt    string    `json:"created_at"`
-}
 
 func getExternalClients(ctx *fiber.Ctx) error {
 	_, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
@@ -41,50 +27,21 @@ func getExternalClients(ctx *fiber.Ctx) error {
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
-	allowed := []allowedClientView{}
-	for _, row := range allowedRows {
-		allowed = append(allowed, allowedClientView{
-			ClientID:        row.ClientID,
-			ClientName:      row.ClientName,
-			MaxScopes:       unmarshalScopes(row.MaxScopes),
-			RequireApproval: row.RequireApproval,
-			Status:          row.ClientStatus,
-		})
-	}
 
 	pendingRows, err := queries.ListPendingOAuthClients(ctx.Context(), workspaceId)
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
-	pending := []pendingClientView{}
-	for _, row := range pendingRows {
-		createdAt := ""
-		if row.CreatedAt.Valid {
-			createdAt = row.CreatedAt.Time.Format("2006-01-02T15:04:05Z07:00")
-		}
-		pending = append(pending, pendingClientView{
-			ID:           row.ID,
-			Name:         row.Name,
-			RedirectURIs: unmarshalScopes(row.RedirectUris),
-			CreatedAt:    createdAt,
-		})
-	}
 
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(fiber.Map{"allowed": allowed, "pending": pending}, i18n.ToLocalString(ctx, "External clients fetched successfully")),
+		utils.SendResponse(contracts.ExternalClientsFromRows(allowedRows, pendingRows), i18n.ToLocalString(ctx, "External clients fetched successfully")),
 	)
-}
-
-type allowClientRequest struct {
-	ClientID        string   `json:"client_id"`
-	MaxScopes       []string `json:"max_scopes"`
-	RequireApproval bool     `json:"require_approval"`
 }
 
 func allowClient(ctx *fiber.Ctx) error {
 	_, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 
-	var req allowClientRequest
+	var req contracts.AllowClientRequest
 	if err := ctx.BodyParser(&req); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid request body"))
 	}
@@ -138,19 +95,15 @@ func allowClient(ctx *fiber.Ctx) error {
 		"client_id": clientID.String(),
 	})
 
-	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(allowedClientView{
+	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(contracts.AllowedExternalClient{
 		ClientID: clientID, ClientName: client.Name, MaxScopes: req.MaxScopes, RequireApproval: req.RequireApproval, Status: "approved",
 	}, i18n.ToLocalString(ctx, "External client allowed")))
-}
-
-type clientOnlyRequest struct {
-	ClientID string `json:"client_id"`
 }
 
 func removeAllowedClient(ctx *fiber.Ctx) error {
 	_, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 
-	var req clientOnlyRequest
+	var req contracts.ClientOnlyRequest
 	if err := ctx.BodyParser(&req); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid request body"))
 	}
@@ -188,7 +141,7 @@ func removeAllowedClient(ctx *fiber.Ctx) error {
 		"client_id": clientID.String(),
 	})
 
-	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(nil, i18n.ToLocalString(ctx, "External client removed")))
+	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "External client removed")))
 }
 
 func approvePendingClient(ctx *fiber.Ctx) error {
@@ -198,10 +151,7 @@ func approvePendingClient(ctx *fiber.Ctx) error {
 	if err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid client ID"))
 	}
-	var req struct {
-		MaxScopes       []string `json:"max_scopes"`
-		RequireApproval bool     `json:"require_approval"`
-	}
+	var req contracts.ApprovePendingClientRequest
 	if err := ctx.BodyParser(&req); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid request body"))
 	}
@@ -254,7 +204,7 @@ func approvePendingClient(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
-	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(nil, i18n.ToLocalString(ctx, "External client approved")))
+	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "External client approved")))
 }
 
 func rejectPendingClient(ctx *fiber.Ctx) error {
@@ -283,5 +233,5 @@ func rejectPendingClient(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
-	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(nil, i18n.ToLocalString(ctx, "External client rejected")))
+	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "External client rejected")))
 }

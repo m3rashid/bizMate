@@ -24,7 +24,7 @@ import (
 
 func main() {
 	started := time.Now()
-	utils.SetupEnv()
+	utils.SetupEnv("cmd/api/.env.local")
 
 	scale := envInt("E2E_SEED_SCALE", defaultScale)
 	if scale < 1 {

@@ -64,7 +64,7 @@ export function FormDesignerComponentInner(form: Form) {
 	const { handleDragEnd, __setInitialFormBody } = useFormDesigner();
 
 	useEffect(() => {
-		__setInitialFormBody(form.form_body, form.cancel_text, form.submit_text);
+		__setInitialFormBody(form.form_body, form.cancel_text ?? '', form.submit_text ?? '');
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, []);
 

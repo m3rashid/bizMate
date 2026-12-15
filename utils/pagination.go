@@ -3,6 +3,8 @@ package utils
 import (
 	"fmt"
 
+	"bizMate/contracts"
+
 	"github.com/gofiber/fiber/v2"
 )
 
@@ -12,13 +14,7 @@ type PaginationRequestQuery struct {
 }
 
 type PaginationResponse[T any] struct {
-	Docs            []T   `json:"docs"`
-	Limit           int32 `json:"limit"`
-	Count           int   `json:"count"`
-	TotalDocs       int64 `json:"totalDocs"`
-	CurrentPage     int32 `json:"page"`
-	HasNextPage     bool  `json:"hasNextPage"`
-	HasPreviousPage bool  `json:"hasPreviousPage"`
+	contracts.PaginationResponse[T]
 }
 
 func (pgRes *PaginationResponse[T]) ParseQuery(ctx *fiber.Ctx, maxLimit int32) error {
@@ -31,14 +27,14 @@ func (pgRes *PaginationResponse[T]) ParseQuery(ctx *fiber.Ctx, maxLimit int32) e
 	pageLimit := min(Ternary(reqQuery.Limit == 0, 10, reqQuery.Limit), maxLimit)
 
 	pgRes.Limit = pageLimit
-	pgRes.CurrentPage = pageNo
+	pgRes.Page = pageNo
 	return nil
 }
 
 func (pgRes *PaginationResponse[T]) BuildPaginationResponse() {
 	pgRes.Count = len(pgRes.Docs)
-	pgRes.HasNextPage = pgRes.TotalDocs > int64(pgRes.Limit*pgRes.CurrentPage)
-	pgRes.HasPreviousPage = pgRes.CurrentPage > 1
+	pgRes.HasNextPage = pgRes.TotalDocs > int64(pgRes.Limit*pgRes.Page)
+	pgRes.HasPreviousPage = pgRes.Page > 1
 	if pgRes.Docs == nil {
 		pgRes.Docs = []T{}
 	}

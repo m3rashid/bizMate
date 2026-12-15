@@ -46,6 +46,9 @@ jobs:
           go-version-file: go.mod
       - run: go build ./...
       - run: go vet ./...
+      # web/src/api/generated mirrors bizMate/contracts; a stale mirror fails CI
+      - run: make types
+      - run: git diff --exit-code -- web/src/api/generated
       - run: go test ./...
 
   frontend:

@@ -3,6 +3,8 @@ package mailer
 import (
 	"fmt"
 	"time"
+
+	"bizMate/utils"
 )
 
 func generateTransactionalMailBody(lang, receiverEmail, content string) string {
@@ -38,7 +40,7 @@ func generateTransactionalMailBody(lang, receiverEmail, content string) string {
 						<table border="0" cellpadding="0" cellspacing="0" role="presentation" style="vertical-align:top;" width="100%%"><tbody>
 							<tr><td align="center" style="font-size:0px;padding:10px 25px;word-break:break-word;">
 								<table border="0" cellpadding="0" cellspacing="0" role="presentation" style="border-collapse:collapse;border-spacing:0px;">
-									<tbody><tr><td style="width:50px;"><img alt="%s" src="https://bizmateapi.m3rashid.in/favicon.ico" style="border:0;display:block;outline:none;text-decoration:none;height:auto;width:100%%;font-size:13px;" width="50" height="auto" /></td></tr>
+									<tbody><tr><td style="width:50px;"><img alt="%s" src="%s/logo.png" style="border:0;display:block;outline:none;text-decoration:none;height:auto;width:100%%;font-size:13px;" width="50" height="auto" /></td></tr>
 								</tbody></table>
 							</td></tr></tbody>
 						</table>
@@ -103,6 +105,7 @@ func generateTransactionalMailBody(lang, receiverEmail, content string) string {
 </html>`,
 		tr(lang, "Notification from Bizmate", nil),
 		tr(lang, "Company Logo", nil),
+		utils.Env.FrontendOrigin,
 		content,
 		tr(lang, "If you have any questions or didn't expect this email, please contact the support team.", nil),
 		tr(lang, "Best regards,", nil),

@@ -119,6 +119,13 @@ func TestReserveNeverOvershoots(t *testing.T) {
 	if allowance.Reserved != 800 {
 		t.Fatalf("allowance reserved = %v, want 800 (background must not touch it)", allowance.Reserved)
 	}
+	pool, err = env.Queries.GetPoolAccount(ctx, repository.GetPoolAccountParams{WorkspaceID: env.Workspace.ID, PeriodStart: period})
+	if err != nil {
+		t.Fatalf("pool: %v", err)
+	}
+	if pool.Reserved != 800 {
+		t.Fatalf("pool reserved = %v, want 800 (background must not touch it)", pool.Reserved)
+	}
 
 	drift, err := Reconcile(ctx)
 	if err != nil {
@@ -126,5 +133,42 @@ func TestReserveNeverOvershoots(t *testing.T) {
 	}
 	if len(drift) != 0 {
 		t.Fatalf("ledger drift: %+v", drift)
+	}
+}
+
+// A worker crash between reserve and settle must not consume budget forever.
+func TestStaleReservationsAreReleased(t *testing.T) {
+	env := harness.Require(t)
+	ctx := context.Background()
+
+	stepID, err := Reserve(ctx, env.Workspace.ID, env.User.ID, uuid.Nil, uuid.Nil, 10)
+	if err != nil {
+		t.Fatalf("reserve: %v", err)
+	}
+	period := periodDate()
+	before, err := env.Queries.GetPoolAccount(ctx, repository.GetPoolAccountParams{WorkspaceID: env.Workspace.ID, PeriodStart: period})
+	if err != nil {
+		t.Fatalf("pool: %v", err)
+	}
+
+	if _, err := env.Pool.Exec(ctx, `update credit_ledger set created_at = now() - interval '2 hours' where step_id = $1`, stepID); err != nil {
+		t.Fatalf("age reservation: %v", err)
+	}
+
+	released, err := ReleaseStaleReservations(ctx)
+	if err != nil || released < 1 {
+		t.Fatalf("released = %d, err = %v", released, err)
+	}
+	after, err := env.Queries.GetPoolAccount(ctx, repository.GetPoolAccountParams{WorkspaceID: env.Workspace.ID, PeriodStart: period})
+	if err != nil {
+		t.Fatalf("pool: %v", err)
+	}
+	if after.Reserved != before.Reserved-10 {
+		t.Fatalf("pool reserved = %v, want %v (10 released)", after.Reserved, before.Reserved-10)
+	}
+
+	// the refund is final: a second pass releases nothing more for this step
+	if again, err := ReleaseStaleReservations(ctx); err != nil || again != 0 {
+		t.Fatalf("second pass released = %d, err = %v", again, err)
 	}
 }

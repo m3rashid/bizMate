@@ -1,12 +1,12 @@
 package workflow
 
 import (
-	jobqueue "bizMate/queue"
 	"context"
 	"fmt"
 	"time"
 
 	"bizMate/repository"
+	"bizMate/utils"
 
 	permissionservice "bizMate/services/permissions"
 
@@ -22,7 +22,7 @@ import (
 // tests. The queue is in-memory; the node handlers are the same ones the worker
 // uses.
 func executeGraphInline(ctx context.Context, queries *repository.Queries, wf repository.Workflow, run repository.WorkflowRun) {
-	queue := jobqueue.NewMemoryQueue()
+	queue := utils.NewMemoryQueue()
 	startGraphRun(ctx, queries, queue, run)
 
 	// a resumed run may already have queued or due nodes without messages
@@ -58,7 +58,7 @@ func executeGraphInline(ctx context.Context, queries *repository.Queries, wf rep
 
 // startGraphRun prepares the node rows and queues the roots. Called once when
 // the run-level message is claimed.
-func startGraphRun(ctx context.Context, queries *repository.Queries, queue jobqueue.Queue, run repository.WorkflowRun) {
+func startGraphRun(ctx context.Context, queries *repository.Queries, queue utils.Queue, run repository.WorkflowRun) {
 	graph := run.GraphSnapshot
 	for _, node := range graph.Nodes {
 		_ = queries.CreateWorkflowRunNode(ctx, repository.CreateWorkflowRunNodeParams{RunID: run.ID, NodeID: node.ID})
@@ -69,7 +69,7 @@ func startGraphRun(ctx context.Context, queries *repository.Queries, queue jobqu
 	refreshRunStatus(ctx, queries, run.ID, run.WorkspaceID)
 }
 
-func queueNode(ctx context.Context, queries *repository.Queries, queue jobqueue.Queue, run repository.WorkflowRun, nodeID string) {
+func queueNode(ctx context.Context, queries *repository.Queries, queue utils.Queue, run repository.WorkflowRun, nodeID string) {
 	queued, err := queries.QueueWorkflowRunNode(ctx, repository.QueueWorkflowRunNodeParams{RunID: run.ID, NodeID: nodeID})
 	if err != nil {
 		return // already queued or finished
@@ -82,7 +82,7 @@ func queueNode(ctx context.Context, queries *repository.Queries, queue jobqueue.
 }
 
 // handleNodeMessage claims and executes one graph node.
-func handleNodeMessage(ctx context.Context, queries *repository.Queries, queue jobqueue.Queue, message jobqueue.QueueMessage, job Job, opts WorkerOptions) {
+func handleNodeMessage(ctx context.Context, queries *repository.Queries, queue utils.Queue, message utils.QueueMessage, job Job, opts WorkerOptions) {
 	runID, err := uuid.Parse(job.RunID)
 	workspaceID, wsErr := uuid.Parse(job.WorkspaceID)
 	if err != nil || wsErr != nil || job.NodeID == "" {
@@ -169,12 +169,7 @@ func handleNodeMessage(ctx context.Context, queries *repository.Queries, queue j
 	}
 
 	action := repository.WorkflowAction{Type: definition.Type, Config: definition.Config}
-	var output map[string]interface{}
-	if isCommandAction(action.Type) {
-		output, err = runner.runCommand(action)
-	} else {
-		output, err = runner.perform(action)
-	}
+	output, err := runner.perform(action)
 	if err != nil {
 		// transient failures park the node with a backoff; the scheduler resumes it
 		if isRetryableAction(action.Type, err) && node.Attempt < maxActionAttempts {
@@ -199,6 +194,7 @@ func handleNodeMessage(ctx context.Context, queries *repository.Queries, queue j
 		Output: repository.WorkflowTriggerConfig(output),
 	})
 	runner.payload = withNamedStepResult(runner.payload, node.NodeID, output)
+	emitChainedTrigger(ctx, runner.workflow, run, action, output)
 	scheduleSuccessors(ctx, queries, queue, run, node.NodeID, runner.payload)
 	refreshRunStatus(ctx, queries, run.ID, run.WorkspaceID)
 	_ = queue.Delete(ctx, message.ReceiptHandle)
@@ -231,7 +227,7 @@ func withNamedStepResult(payload map[string]interface{}, nodeID string, output m
 	return payload
 }
 
-func scheduleSuccessors(ctx context.Context, queries *repository.Queries, queue jobqueue.Queue, run repository.WorkflowRun, nodeID string, payload map[string]interface{}) {
+func scheduleSuccessors(ctx context.Context, queries *repository.Queries, queue utils.Queue, run repository.WorkflowRun, nodeID string, payload map[string]interface{}) {
 	graph := run.GraphSnapshot
 	for _, edge := range graph.Outgoing(nodeID) {
 		if edge.When != nil && !EvaluateConditions(*edge.When, payload) {
@@ -263,7 +259,7 @@ func nodeReady(ctx context.Context, queries *repository.Queries, graph WorkflowG
 	return true
 }
 
-func finishNodeFailed(ctx context.Context, queries *repository.Queries, queue jobqueue.Queue, run repository.WorkflowRun, nodeID string, msg string) {
+func finishNodeFailed(ctx context.Context, queries *repository.Queries, queue utils.Queue, run repository.WorkflowRun, nodeID string, msg string) {
 	_ = queries.FinishWorkflowRunNode(ctx, repository.FinishWorkflowRunNodeParams{
 		RunID: run.ID, NodeID: nodeID, Status: "failed", Error: &msg,
 	})

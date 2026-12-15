@@ -1,7 +1,7 @@
 package forms
 
 import (
-	"bizMate/assets"
+	"bizMate/contracts"
 	"bizMate/i18n"
 	"bizMate/repository"
 	"bizMate/utils"
@@ -21,7 +21,7 @@ func createNewForm(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "User or Workspace not present"))
 	}
 
-	reqBody := CreateFormWithBodyReqBody{}
+	reqBody := contracts.CreateFormWithBodyReqBody{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		go utils.LogError(
 			create_form,
@@ -116,7 +116,7 @@ func paginateForms(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Unknown workspace"))
 	}
 
-	paginationRes := utils.PaginationResponse[repository.PaginateFormsRow]{}
+	paginationRes := utils.PaginationResponse[contracts.FormSummary]{}
 	if err := paginationRes.ParseQuery(ctx, 50); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Incorrect Parameters"))
 	}
@@ -143,7 +143,7 @@ func paginateForms(ctx *fiber.Ctx) error {
 	forms, err := queries.PaginateForms(ctx.Context(), repository.PaginateFormsParams{
 		WorkspaceID: workspaceId,
 		Limit:       paginationRes.Limit,
-		Offset:      (paginationRes.CurrentPage - 1) * paginationRes.Limit,
+		Offset:      (paginationRes.Page - 1) * paginationRes.Limit,
 		Search:      search,
 		Active:      active,
 	})
@@ -152,7 +152,7 @@ func paginateForms(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
-	paginationRes.Docs = forms
+	paginationRes.Docs = contracts.FormSummariesFromRows(forms)
 	formsCount, err := queries.GetFormsCount(ctx.Context(), repository.GetFormsCountParams{
 		WorkspaceID: workspaceId,
 		Search:      search,
@@ -223,7 +223,7 @@ func getOneForm(ctx *fiber.Ctx) error {
 	}
 
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(form, i18n.ToLocalString(ctx, "Form received successfully")),
+		utils.SendResponse(contracts.FormFromModel(form), i18n.ToLocalString(ctx, "Form received successfully")),
 	)
 }
 
@@ -234,7 +234,7 @@ func updateFormById(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "User or Workspace not present"))
 	}
 
-	reqBody := UpdateFormReqBody{}
+	reqBody := contracts.UpdateFormReqBody{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		go utils.LogError(
 			update_form,
@@ -416,7 +416,7 @@ func deleteFormById(ctx *fiber.Ctx) error {
 		if err != nil {
 			continue
 		}
-		if err := assets.Delete(ctx.Context(), queries, asset); err != nil {
+		if err := utils.Delete(ctx.Context(), queries, asset); err != nil {
 			go utils.LogError(
 				delete_form,
 				userEmail,

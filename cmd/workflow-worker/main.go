@@ -3,7 +3,6 @@
 package main
 
 import (
-	"bizMate/queue"
 	"context"
 	"log"
 	"os"
@@ -16,7 +15,7 @@ import (
 )
 
 func main() {
-	utils.SetupEnv()
+	utils.SetupEnv("cmd/workflow-worker/.env.local")
 	utils.InitLogsLocalPubSub()
 
 	if !utils.Env.WorkflowQueueEnabled || utils.Env.WorkflowJobsQueueUrl == "" {
@@ -32,13 +31,8 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	jobQueue := queue.NewSQSQueue(sqsClient, utils.Env.WorkflowJobsQueueUrl)
+	jobQueue := utils.NewSQSQueue(sqsClient, utils.Env.WorkflowJobsQueueUrl)
 	workflow.SetQueue(jobQueue)
-	if utils.Env.WorkflowCommandsQueueUrl != "" {
-		// domain writes are requested from the API; without it the worker
-		// executes them itself
-		workflow.SetCommandQueue(queue.NewSQSQueue(sqsClient, utils.Env.WorkflowCommandsQueueUrl))
-	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()

@@ -4,10 +4,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"time"
 
 	agentdomain "bizMate/agents"
 	"bizMate/apis/permissions"
+	"bizMate/contracts"
 	"bizMate/i18n"
 	"bizMate/repository"
 	"bizMate/services/notifications"
@@ -46,43 +46,9 @@ func listApprovals(ctx *fiber.Ctx) error {
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
-	if cards == nil {
-		cards = []repository.ListPendingApprovalCardsRow{}
-	}
-
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(cards, i18n.ToLocalString(ctx, "Approvals fetched successfully")),
+		utils.SendResponse(contracts.ApprovalCardsFromRows(cards), i18n.ToLocalString(ctx, "Approvals fetched successfully")),
 	)
-}
-
-type approvalDetailAction struct {
-	ID            uuid.UUID       `json:"id"`
-	ToolName      string          `json:"tool_name"`
-	Risk          string          `json:"risk"`
-	ObjectType    string          `json:"object_type"`
-	ObjectID      uuid.UUID       `json:"object_id"`
-	Status        string          `json:"status"`
-	Input         json.RawMessage `json:"input"`
-	Diff          json.RawMessage `json:"diff"`
-	UndoExpiresAt *time.Time      `json:"undo_expires_at,omitempty"`
-}
-
-type approvalDetailRun struct {
-	ID     uuid.UUID `json:"id"`
-	Prompt string    `json:"prompt"`
-	Status string    `json:"status"`
-}
-
-type approvalDetailAgent struct {
-	ID   uuid.UUID `json:"id"`
-	Name string    `json:"name"`
-}
-
-type approvalDetail struct {
-	Approval repository.ApprovalRequest `json:"approval"`
-	Action   approvalDetailAction       `json:"action"`
-	Run      approvalDetailRun          `json:"run"`
-	Agent    approvalDetailAgent        `json:"agent"`
 }
 
 func getApproval(ctx *fiber.Ctx) error {
@@ -129,9 +95,9 @@ func getApproval(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
-	detail := approvalDetail{
-		Approval: approval,
-		Action: approvalDetailAction{
+	detail := contracts.ApprovalDetail{
+		Approval: contracts.ApprovalRequestFromModel(approval),
+		Action: contracts.ApprovalAction{
 			ID:         action.ID,
 			ToolName:   action.ToolName,
 			Risk:       action.Risk,
@@ -141,8 +107,8 @@ func getApproval(ctx *fiber.Ctx) error {
 			Input:      rawJson(action.Input),
 			Diff:       rawJson(action.Diff),
 		},
-		Run:   approvalDetailRun{ID: run.ID, Prompt: run.Prompt, Status: run.Status},
-		Agent: approvalDetailAgent{ID: agent.ID, Name: agent.Name},
+		Run:   contracts.ApprovalRun{ID: run.ID, Prompt: run.Prompt, Status: run.Status},
+		Agent: contracts.ApprovalAgent{ID: agent.ID, Name: agent.Name},
 	}
 	if action.UndoExpiresAt.Valid {
 		expires := action.UndoExpiresAt.Time
@@ -162,12 +128,6 @@ func rawJson(raw []byte) json.RawMessage {
 	return json.RawMessage(raw)
 }
 
-type decideApprovalRequest struct {
-	Decision string          `json:"decision"`
-	Note     string          `json:"note"`
-	Input    json.RawMessage `json:"input"`
-}
-
 func decideApproval(ctx *fiber.Ctx) error {
 	userId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 	if userId == uuid.Nil || workspaceId == uuid.Nil {
@@ -179,7 +139,7 @@ func decideApproval(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid approval ID"))
 	}
 
-	var req decideApprovalRequest
+	var req contracts.DecideApprovalRequest
 	if err := ctx.BodyParser(&req); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid request body"))
 	}
@@ -250,6 +210,9 @@ func decideApproval(ctx *fiber.Ctx) error {
 		if _, err := txQueries.UpdateAgentRunStatus(ctx.Context(), repository.UpdateAgentRunStatusParams{
 			ID: run.ID, Status: "canceled", ErrorCode: &rejectedCode, Status_2: "waiting_approval",
 		}); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return fiber.NewError(fiber.StatusConflict, i18n.ToLocalString(ctx, "This run is no longer waiting for approval"))
+			}
 			return fiber.NewError(fiber.StatusInternalServerError)
 		}
 		if err := tx.Commit(ctx.Context()); err != nil {
@@ -262,7 +225,7 @@ func decideApproval(ctx *fiber.Ctx) error {
 		})
 		notifications.NotifyAgentUser(ctx.Context(), queries, workspaceId, approval.OwnerID, "Approval rejected",
 			action.ToolName+" was not approved.", fmt.Sprintf("/app/%s/approvals", workspaceId), approvalId)
-		return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(nil, i18n.ToLocalString(ctx, "Approval rejected")))
+		return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Approval rejected")))
 	}
 
 	// an approver may correct the proposal before it runs; the diff stays in sync
@@ -337,6 +300,10 @@ func decideApproval(ctx *fiber.Ctx) error {
 	if _, err := txQueries.UpdateAgentRunStatus(ctx.Context(), repository.UpdateAgentRunStatusParams{
 		ID: run.ID, Status: "queued", Status_2: "waiting_approval",
 	}); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			// canceled or paused after the decision was read: nothing to resume
+			return fiber.NewError(fiber.StatusConflict, i18n.ToLocalString(ctx, "This run is no longer waiting for approval"))
+		}
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 	if err := tx.Commit(ctx.Context()); err != nil {
@@ -352,7 +319,7 @@ func decideApproval(ctx *fiber.Ctx) error {
 	notifications.NotifyAgentUser(ctx.Context(), queries, workspaceId, approval.OwnerID, "Approval accepted",
 		action.ToolName+" was approved.", fmt.Sprintf("/app/%s/approvals", workspaceId), approvalId)
 
-	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(nil, i18n.ToLocalString(ctx, "Approval accepted")))
+	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Approval accepted")))
 }
 
 func undoAction(ctx *fiber.Ctx) error {
@@ -392,7 +359,7 @@ func undoAction(ctx *fiber.Ctx) error {
 	}
 
 	agentdomain.StartUndo(ctx.Context(), queries, workspaceId, action.ID)
-	return ctx.Status(fiber.StatusAccepted).JSON(utils.SendResponse(nil, i18n.ToLocalString(ctx, "Undo requested")))
+	return ctx.Status(fiber.StatusAccepted).JSON(utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Undo requested")))
 }
 
 // undoRun reverses every completed, still-undoable action of one run.
@@ -422,5 +389,5 @@ func undoRun(ctx *fiber.Ctx) error {
 		agentdomain.StartUndo(ctx.Context(), queries, workspaceId, action.ID)
 	}
 
-	return ctx.Status(fiber.StatusAccepted).JSON(utils.SendResponse(fiber.Map{"requested": len(actions)}, i18n.ToLocalString(ctx, "Undo requested")))
+	return ctx.Status(fiber.StatusAccepted).JSON(utils.SendResponse(contracts.AgentUndoRequested{Requested: len(actions)}, i18n.ToLocalString(ctx, "Undo requested")))
 }

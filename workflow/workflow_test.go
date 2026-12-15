@@ -481,8 +481,8 @@ func TestRetryPolicy(t *testing.T) {
 	if isRetryableAction(ActionCreateTask, errors.New("task title is required")) {
 		t.Fatal("validation errors should not be retryable")
 	}
-	if !isRetryableAction(ActionCreateTask, errCommandTimeout) {
-		t.Fatal("a command timeout should be retryable")
+	if !isRetryableAction(ActionCreateTask, context.DeadlineExceeded) {
+		t.Fatal("a deadline exceeded error should be retryable")
 	}
 	if retryBackoff(1) != time.Minute || retryBackoff(3) != 4*time.Minute {
 		t.Fatalf("unexpected backoff: %v %v", retryBackoff(1), retryBackoff(3))

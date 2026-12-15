@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"bizMate/apis/permissions"
+	"bizMate/contracts"
 	"bizMate/i18n"
 	"bizMate/repository"
 	"bizMate/services/notifications"
@@ -18,20 +19,13 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
-type createAgentRequest struct {
-	Name           string            `json:"name"`
-	Avatar         string            `json:"avatar"`
-	ApprovalPolicy string            `json:"approval_policy"`
-	Scopes         []agentScopeInput `json:"scopes"`
-}
-
 func createAgent(ctx *fiber.Ctx) error {
 	userId, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 	if userId == uuid.Nil || workspaceId == uuid.Nil {
 		return fiber.NewError(fiber.StatusUnauthorized)
 	}
 
-	var req createAgentRequest
+	var req contracts.CreateAgentRequest
 	if err := ctx.BodyParser(&req); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid request body"))
 	}
@@ -127,7 +121,7 @@ func createAgent(ctx *fiber.Ctx) error {
 	}
 
 	return ctx.Status(fiber.StatusCreated).JSON(
-		utils.SendResponse(agentDetail{Agent: created, Scopes: scopes}, i18n.ToLocalString(ctx, "Agent created successfully")),
+		utils.SendResponse(contracts.AgentDetailFromModel(created, scopes), i18n.ToLocalString(ctx, "Agent created successfully")),
 	)
 }
 
@@ -157,12 +151,8 @@ func listAgents(ctx *fiber.Ctx) error {
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
-	if agents == nil {
-		agents = []repository.Agent{}
-	}
-
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(agents, i18n.ToLocalString(ctx, "Agents fetched successfully")),
+		utils.SendResponse(contracts.AgentsFromModels(agents), i18n.ToLocalString(ctx, "Agents fetched successfully")),
 	)
 }
 
@@ -184,12 +174,8 @@ func getAgent(ctx *fiber.Ctx) error {
 	}
 
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(agentDetail{Agent: agent, Scopes: scopes}, i18n.ToLocalString(ctx, "Agent fetched successfully")),
+		utils.SendResponse(contracts.AgentDetailFromModel(agent, scopes), i18n.ToLocalString(ctx, "Agent fetched successfully")),
 	)
-}
-
-type updateAgentStatusRequest struct {
-	Status string `json:"status"`
 }
 
 func updateAgentStatus(ctx *fiber.Ctx) error {
@@ -204,7 +190,7 @@ func updateAgentStatus(ctx *fiber.Ctx) error {
 		return err
 	}
 
-	var req updateAgentStatusRequest
+	var req contracts.UpdateAgentStatusRequest
 	if err := ctx.BodyParser(&req); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid request body"))
 	}
@@ -226,6 +212,7 @@ func updateAgentStatus(ctx *fiber.Ctx) error {
 		if err := queries.CancelPendingApprovalsForAgent(ctx.Context(), agent.ID); err != nil {
 			return fiber.NewError(fiber.StatusInternalServerError)
 		}
+		_ = queries.CancelWaitingRunsForAgent(ctx.Context(), agent.ID)
 	}
 
 	go utils.LogInfo(agentStatusEventCode(req.Status), utils.GetUserEmailFromCtx(ctx), agent.WorkspaceID, repository.AgentObjectType, repository.LogData{
@@ -238,12 +225,8 @@ func updateAgentStatus(ctx *fiber.Ctx) error {
 	}
 
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(updated, i18n.ToLocalString(ctx, "Agent updated successfully")),
+		utils.SendResponse(contracts.AgentFromModel(updated), i18n.ToLocalString(ctx, "Agent updated successfully")),
 	)
-}
-
-type updateAgentScopesRequest struct {
-	Scopes []agentScopeInput `json:"scopes"`
 }
 
 func updateAgentScopes(ctx *fiber.Ctx) error {
@@ -258,7 +241,7 @@ func updateAgentScopes(ctx *fiber.Ctx) error {
 		return err
 	}
 
-	var req updateAgentScopesRequest
+	var req contracts.UpdateAgentScopesRequest
 	if err := ctx.BodyParser(&req); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid request body"))
 	}
@@ -312,7 +295,7 @@ func updateAgentScopes(ctx *fiber.Ctx) error {
 	}
 
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(agentDetail{Agent: agent, Scopes: scopes}, i18n.ToLocalString(ctx, "Agent scopes updated successfully")),
+		utils.SendResponse(contracts.AgentDetailFromModel(agent, scopes), i18n.ToLocalString(ctx, "Agent scopes updated successfully")),
 	)
 }
 

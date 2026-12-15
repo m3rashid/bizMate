@@ -48,11 +48,7 @@ function ApprovalDetailPanel(props: { workspaceId: string; approvalId: string; o
 					rows={8}
 					className='mt-1 w-full rounded border border-gray-300 bg-white p-2 font-mono text-[11px] text-gray-700'
 				/>
-				<button
-					type='button'
-					onClick={approveEdited}
-					className={cn(buttonClass, 'mt-2 bg-gray-900 text-white hover:bg-gray-700')}
-				>
+				<button type='button' onClick={approveEdited} className={cn(buttonClass, 'mt-2 bg-gray-900 text-white hover:bg-gray-700')}>
 					{t('Approve with edits')}
 				</button>
 			</details>
@@ -118,6 +114,9 @@ export function ApprovalInbox(props: { workspaceId: string }) {
 									{card.agent_name} · {card.tool_name}
 								</p>
 								<p className='mt-1 line-clamp-2 text-xs text-gray-500'>{card.prompt}</p>
+								<p className='mt-1 text-[11px] text-gray-400'>
+									{t('Owner')}: {String(card.owner_id).slice(0, 8)} · {t('Press a to approve, r to reject')}
+								</p>
 							</div>
 							<span
 								className={cn(
@@ -129,7 +128,20 @@ export function ApprovalInbox(props: { workspaceId: string }) {
 							</span>
 						</div>
 
-						<div className='mt-3 flex flex-wrap items-center gap-2'>
+						<div
+							className='mt-3 flex flex-wrap items-center gap-2'
+							aria-keyshortcuts='a r'
+							onKeyDown={(event) => {
+								if (event.key === 'a') {
+									event.preventDefault();
+									decideApproval(card, 'approve');
+								}
+								if (event.key === 'r') {
+									event.preventDefault();
+									decideApproval(card, 'reject');
+								}
+							}}
+						>
 							<button
 								type='button'
 								onClick={() => decideApproval(card, 'approve')}

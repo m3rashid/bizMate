@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"bizMate/contracts"
 	"bizMate/i18n"
 	"bizMate/mailer"
 	"bizMate/repository"
@@ -24,7 +25,7 @@ func acceptOrRejectWorkspaceInvite(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusUnauthorized)
 	}
 
-	reqBody := acceptOrRejectWorkspaceInviteReq{}
+	reqBody := contracts.AcceptOrRejectWorkspaceInviteReq{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		go utils.LogError(
 			user_login,
@@ -220,7 +221,7 @@ func acceptOrRejectWorkspaceInvite(ctx *fiber.Ctx) error {
 	}
 
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(
+		utils.SendResponse[any](
 			nil,
 			utils.Ternary(
 				*reqBody.Accepted,
@@ -259,7 +260,7 @@ func sendWorkspaceInvite(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusUnauthorized)
 	}
 
-	reqBody := sendWorkspaceInviteReq{}
+	reqBody := contracts.SendWorkspaceInviteReq{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		go utils.LogError(
 			send_workspace_invite,
@@ -293,14 +294,14 @@ func sendWorkspaceInvite(ctx *fiber.Ctx) error {
 		repository.LogData{"email": reqBody.Email},
 	)
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(nil, i18n.ToLocalString(ctx, "Invite sent successfully")),
+		utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Invite sent successfully")),
 	)
 }
 
 func revokeWorkspaceInvite(ctx *fiber.Ctx) error {
 	_, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 	userEmail := utils.GetUserEmailFromCtx(ctx)
-	reqBody := revokeWorkspaceInviteReq{}
+	reqBody := contracts.RevokeWorkspaceInviteReq{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		go utils.LogError(
 			revoke_workspace_invite,
@@ -348,7 +349,7 @@ func revokeWorkspaceInvite(ctx *fiber.Ctx) error {
 		repository.LogData{"invite_id": reqBody.InviteID.String()},
 	)
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(nil, i18n.ToLocalString(ctx, "Invite revoked successfully")),
+		utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Invite revoked successfully")),
 	)
 }
 
@@ -368,9 +369,13 @@ func getWorkspaceInvitesForWorkspace(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
+	records := make([]contracts.WorkspaceInviteRecord, 0, len(invites))
+	for _, invite := range invites {
+		records = append(records, contracts.WorkspaceInviteRecordFromModel(invite))
+	}
 	return ctx.Status(fiber.StatusOK).JSON(
 		utils.SendResponse(
-			utils.Ternary(len(invites) > 0, invites, make([]repository.WorkspaceInvite, 0)),
+			records,
 			i18n.ToLocalString(ctx, "Workspace invites fetched successfully"),
 		),
 	)
@@ -402,9 +407,13 @@ func getWorkspaceInvites(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
+	pending := make([]contracts.WorkspaceInvite, 0, len(invites))
+	for _, invite := range invites {
+		pending = append(pending, contracts.WorkspaceInviteFromRow(invite))
+	}
 	return ctx.Status(fiber.StatusOK).JSON(
 		utils.SendResponse(
-			utils.Ternary(len(invites) > 0, invites, make([]repository.GetWorkspaceInviteByEmailRow, 0)),
+			pending,
 			i18n.ToLocalString(ctx, "Workspace invites fetched successfully"),
 		),
 	)

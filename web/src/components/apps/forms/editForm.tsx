@@ -1,14 +1,14 @@
 import { useCreateFormMutation, useGetSingleFormById, useUpdateFormMutation } from '@/api/forms/client';
 import { useGetWorkspaceMembersQuery, workspaceMemberOptions } from '@/api/workspaces/client';
 import { getDefaultFormBody } from '@/components/apps/forms/defaultFormBody';
-import { LogicConditionSet } from '@/components/apps/forms/designer/logic';
+import { toLogicConditionSet, toWorkflowConditionSet } from '@/components/apps/forms/designer/logic';
 import { ConditionSetEditor, emptyConditionSet, LogicSelect, logicFields } from '@/components/apps/forms/designer/logicEditor';
 import { FormElementType as FormElementInstance, SupportedWidgetName } from '@/components/apps/forms/renderer/types';
 import { Button } from '@/components/lib/button';
 import { Modal } from '@/components/lib/modal';
 import { ModalFooter } from '@/components/lib/modalFooter';
 import { snakeCaseToSentenceCase } from '@/utils/helpers';
-import { Form, FormNotificationRule, StringBoolean, WorkflowConditionSet } from '@/utils/types';
+import { Form, FormNotificationRule, StringBoolean } from '@/utils/types';
 import TrashIcon from '@heroicons/react/24/outline/TrashIcon';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
@@ -188,10 +188,7 @@ function AddEditForm(props: AddEditFormProps) {
 									size='small'
 									variant='simple'
 									onClick={() =>
-										setNotificationRules((previous) => [
-											...previous,
-											{ condition: emptyConditionSet() as unknown as WorkflowConditionSet, user_ids: [] },
-										])
+										setNotificationRules((previous) => [...previous, { condition: toWorkflowConditionSet(emptyConditionSet()), user_ids: [] }])
 									}
 								>
 									{t('Add rule')}
@@ -211,10 +208,10 @@ function AddEditForm(props: AddEditFormProps) {
 										/>
 									</div>
 									<ConditionSetEditor
-										value={rule.condition as unknown as LogicConditionSet}
+										value={toLogicConditionSet(rule.condition)}
 										onChange={(condition) =>
 											setNotificationRules((previous) =>
-												previous.map((item, i) => (i === index ? { ...item, condition: condition as unknown as WorkflowConditionSet } : item))
+												previous.map((item, i) => (i === index ? { ...item, condition: toWorkflowConditionSet(condition) } : item))
 											)
 										}
 										fields={conditionFields}

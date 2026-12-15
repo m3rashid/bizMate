@@ -5,10 +5,11 @@ import (
 	"errors"
 	"time"
 
+	"bizMate/contracts"
 	"bizMate/i18n"
 	"bizMate/mailer"
-	oauthdomain "bizMate/oauth"
 	"bizMate/repository"
+	oauthdomain "bizMate/services/oauth"
 	"bizMate/utils"
 
 	"github.com/gofiber/fiber/v2"
@@ -30,22 +31,8 @@ const (
 	two_factor_login          = "two_factor_login"
 )
 
-type accountUser struct {
-	ID               uuid.UUID `json:"id"`
-	Name             string    `json:"name"`
-	Email            string    `json:"email"`
-	Phone            string    `json:"phone"`
-	Avatar           string    `json:"avatar"`
-	Locale           string    `json:"locale"`
-	Provider         string    `json:"provider"`
-	TwoFactorEnabled bool      `json:"twoFactorEnabled"`
-	// remaining unused recovery codes; zero when 2FA is off
-	RecoveryCodesRemaining int64 `json:"recoveryCodesRemaining"`
-	PasskeysEnabled        bool  `json:"passkeysEnabled"`
-}
-
-func toAccountUser(user repository.User) accountUser {
-	return accountUser{
+func toAccountUser(user repository.User) contracts.AccountUser {
+	return contracts.AccountUser{
 		ID:               user.ID,
 		Name:             user.Name,
 		Email:            user.Email,
@@ -83,18 +70,11 @@ func getAccount(ctx *fiber.Ctx) error {
 	)
 }
 
-type updateAccountProfileReq struct {
-	Name   string `json:"name" validate:"required,min=1,max=50"`
-	Phone  string `json:"phone" validate:"max=15"`
-	Avatar string `json:"avatar" validate:"max=500"`
-	Locale string `json:"locale" validate:"required,oneof=en hi ur"`
-}
-
 func updateAccountProfile(ctx *fiber.Ctx) error {
 	userId, _ := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 	userEmail := utils.GetUserEmailFromCtx(ctx)
 
-	reqBody := updateAccountProfileReq{}
+	reqBody := contracts.UpdateAccountProfileReq{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
@@ -123,16 +103,11 @@ func updateAccountProfile(ctx *fiber.Ctx) error {
 	)
 }
 
-type changePasswordReq struct {
-	CurrentPassword string `json:"currentPassword" validate:"required,min=8,max=72"`
-	NewPassword     string `json:"newPassword" validate:"required,min=8,max=72"`
-}
-
 func changePassword(ctx *fiber.Ctx) error {
 	userId, _ := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 	userEmail := utils.GetUserEmailFromCtx(ctx)
 
-	reqBody := changePasswordReq{}
+	reqBody := contracts.ChangePasswordReq{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
@@ -196,20 +171,15 @@ func changePassword(ctx *fiber.Ctx) error {
 
 	go utils.LogInfo(change_password, userEmail, uuid.Nil, repository.UserObjectType)
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(nil, i18n.ToLocalString(ctx, "Password changed successfully")),
+		utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Password changed successfully")),
 	)
-}
-
-type changeEmailReq struct {
-	Email    string `json:"email" validate:"required,email,min=5,max=254"`
-	Password string `json:"password" validate:"required"`
 }
 
 func changeEmail(ctx *fiber.Ctx) error {
 	userId, _ := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 	userEmail := utils.GetUserEmailFromCtx(ctx)
 
-	reqBody := changeEmailReq{}
+	reqBody := contracts.ChangeEmailReq{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
@@ -267,19 +237,15 @@ func changeEmail(ctx *fiber.Ctx) error {
 
 	go utils.LogInfo(change_email, userEmail, uuid.Nil, repository.UserObjectType, repository.LogData{"new_email": newEmail})
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(nil, i18n.ToLocalString(ctx, "Check your new inbox to verify the address, then log in again")),
+		utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Check your new inbox to verify the address, then log in again")),
 	)
-}
-
-type deleteAccountReq struct {
-	Password string `json:"password"`
 }
 
 func deleteAccount(ctx *fiber.Ctx) error {
 	userId, _ := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 	userEmail := utils.GetUserEmailFromCtx(ctx)
 
-	reqBody := deleteAccountReq{}
+	reqBody := contracts.DeleteAccountReq{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
@@ -317,17 +283,8 @@ func deleteAccount(ctx *fiber.Ctx) error {
 	removeCookie(ctx)
 	go utils.LogInfo(delete_account, userEmail, uuid.Nil, repository.UserObjectType)
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(nil, i18n.ToLocalString(ctx, "Account deleted")),
+		utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Account deleted")),
 	)
-}
-
-type accountSession struct {
-	ID         uuid.UUID `json:"id"`
-	UserAgent  string    `json:"userAgent"`
-	IP         string    `json:"ip"`
-	CreatedAt  time.Time `json:"createdAt"`
-	LastSeenAt time.Time `json:"lastSeenAt"`
-	Current    bool      `json:"current"`
 }
 
 func getAccountSessions(ctx *fiber.Ctx) error {
@@ -343,9 +300,9 @@ func getAccountSessions(ctx *fiber.Ctx) error {
 	}
 
 	currentSessionId := utils.GetSessionIdFromCtx(ctx)
-	result := make([]accountSession, len(sessions))
+	result := make([]contracts.AccountSession, len(sessions))
 	for i, session := range sessions {
-		result[i] = accountSession{
+		result[i] = contracts.AccountSession{
 			ID:         session.ID,
 			UserAgent:  session.UserAgent,
 			IP:         session.Ip,
@@ -360,14 +317,10 @@ func getAccountSessions(ctx *fiber.Ctx) error {
 	)
 }
 
-type revokeSessionReq struct {
-	SessionId uuid.UUID `json:"sessionId" validate:"required"`
-}
-
 func revokeAccountSession(ctx *fiber.Ctx) error {
 	userId, _ := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 
-	reqBody := revokeSessionReq{}
+	reqBody := contracts.RevokeSessionReq{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
@@ -394,16 +347,8 @@ func revokeAccountSession(ctx *fiber.Ctx) error {
 
 	go utils.LogInfo(revoke_session, utils.GetUserEmailFromCtx(ctx), uuid.Nil, repository.UserObjectType, repository.LogData{"session_id": reqBody.SessionId.String()})
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(nil, i18n.ToLocalString(ctx, "Session revoked")),
+		utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Session revoked")),
 	)
-}
-
-type twoFactorPasswordReq struct {
-	Password string `json:"password"`
-}
-
-type twoFactorCodeReq struct {
-	Code string `json:"code" validate:"required"`
 }
 
 func checkAccountPassword(ctx *fiber.Ctx, user repository.User, password string) error {
@@ -442,7 +387,7 @@ func checkReauth(ctx *fiber.Ctx, queries *repository.Queries, user repository.Us
 func setupTwoFactor(ctx *fiber.Ctx) error {
 	userId, _ := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 
-	reqBody := twoFactorPasswordReq{}
+	reqBody := contracts.TwoFactorPasswordReq{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
@@ -480,14 +425,14 @@ func setupTwoFactor(ctx *fiber.Ctx) error {
 
 	go utils.LogInfo(setup_2fa, user.Email, uuid.Nil, repository.UserObjectType)
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(fiber.Map{"secret": secret, "otpauthUri": uri}, i18n.ToLocalString(ctx, "Scan or enter the secret in your authenticator app")),
+		utils.SendResponse(contracts.TwoFactorSetup{Secret: secret, OtpauthUri: uri}, i18n.ToLocalString(ctx, "Scan or enter the secret in your authenticator app")),
 	)
 }
 
 func enableTwoFactor(ctx *fiber.Ctx) error {
 	userId, _ := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 
-	reqBody := twoFactorCodeReq{}
+	reqBody := contracts.TwoFactorCodeReq{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
@@ -527,14 +472,14 @@ func enableTwoFactor(ctx *fiber.Ctx) error {
 	go sendTwoFactorStatusEmail(user, true)
 	go utils.LogInfo(enable_2fa, user.Email, uuid.Nil, repository.UserObjectType)
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(fiber.Map{"recoveryCodes": codes}, i18n.ToLocalString(ctx, "Two-factor authentication enabled")),
+		utils.SendResponse(contracts.RecoveryCodes{RecoveryCodes: codes}, i18n.ToLocalString(ctx, "Two-factor authentication enabled")),
 	)
 }
 
 func disableTwoFactor(ctx *fiber.Ctx) error {
 	userId, _ := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 
-	reqBody := twoFactorPasswordReq{}
+	reqBody := contracts.TwoFactorPasswordReq{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
@@ -572,7 +517,7 @@ func disableTwoFactor(ctx *fiber.Ctx) error {
 	go sendTwoFactorStatusEmail(user, false)
 	go utils.LogInfo(disable_2fa, user.Email, uuid.Nil, repository.UserObjectType)
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(nil, i18n.ToLocalString(ctx, "Two-factor authentication disabled")),
+		utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Two-factor authentication disabled")),
 	)
 }
 
@@ -631,7 +576,7 @@ func rotateRecoveryCodes(ctx context.Context, pool *pgxpool.Pool, queries *repos
 func regenerateRecoveryCodes(ctx *fiber.Ctx) error {
 	userId, _ := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 
-	reqBody := twoFactorPasswordReq{}
+	reqBody := contracts.TwoFactorPasswordReq{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
@@ -659,19 +604,12 @@ func regenerateRecoveryCodes(ctx *fiber.Ctx) error {
 
 	go utils.LogInfo(regenerate_recovery_codes, user.Email, uuid.Nil, repository.UserObjectType)
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(fiber.Map{"recoveryCodes": codes}, i18n.ToLocalString(ctx, "Recovery codes regenerated")),
+		utils.SendResponse(contracts.RecoveryCodes{RecoveryCodes: codes}, i18n.ToLocalString(ctx, "Recovery codes regenerated")),
 	)
 }
 
-type twoFactorLoginReq struct {
-	Challenge string `json:"challenge" validate:"required"`
-	Code      string `json:"code" validate:"required"`
-	// skip the code on this browser for 30 days
-	RememberDevice bool `json:"rememberDevice"`
-}
-
 func twoFactorLogin(ctx *fiber.Ctx) error {
-	reqBody := twoFactorLoginReq{}
+	reqBody := contracts.TwoFactorLoginReq{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}

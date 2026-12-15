@@ -6,6 +6,7 @@ import (
 
 	"bizMate/repository"
 	"bizMate/services/credits"
+	"bizMate/services/notifications"
 	permissionservice "bizMate/services/permissions"
 	"bizMate/utils"
 
@@ -109,6 +110,12 @@ func ApproveAndResume(ctx context.Context, queries *repository.Queries, approval
 		return uuid.Nil, err
 	}
 	if reason != permissionservice.ReasonAllowed {
+		if err := cancelStaleDecision(ctx, q, approvalID, action, run, "permission_denied"); err != nil {
+			return uuid.Nil, err
+		}
+		if err := tx.Commit(ctx); err != nil {
+			return uuid.Nil, err
+		}
 		return uuid.Nil, ErrApprovalStale
 	}
 
@@ -117,6 +124,12 @@ func ApproveAndResume(ctx context.Context, queries *repository.Queries, approval
 		return uuid.Nil, err
 	}
 	if exhausted {
+		if err := cancelStaleDecision(ctx, q, approvalID, action, run, "budget_exhausted"); err != nil {
+			return uuid.Nil, err
+		}
+		if err := tx.Commit(ctx); err != nil {
+			return uuid.Nil, err
+		}
 		return uuid.Nil, ErrApprovalBudget
 	}
 
@@ -144,8 +157,37 @@ func ApproveAndResume(ctx context.Context, queries *repository.Queries, approval
 	_, _ = (RunStore{Queries: queries}).AppendEvent(ctx, run.ID, "approval.decided", map[string]interface{}{
 		"approvalId": approvalID.String(), "decision": "approved",
 	})
+	go utils.LogInfo(repository.AgentEventActionApproved, "", run.WorkspaceID, repository.AgentObjectType, repository.LogData{
+		"agent_id": run.AgentID.String(), "owner_id": run.OwnerID.String(), "action_id": action.ID.String(), "approval_id": approvalID.String(),
+	})
+	agentName := "Your agent"
+	if agentRow, err := queries.GetAgentById(ctx, run.AgentID); err == nil {
+		agentName = agentRow.Name
+	}
+	notifications.NotifyAgentUser(ctx, queries, run.WorkspaceID, run.OwnerID, "Approval accepted",
+		agentName+"'s action was approved and is running.", "/app/"+run.WorkspaceID.String()+"/approvals", approvalID)
 	StartApprovalResume(ctx, queries, action.ID)
 	return action.ID, nil
+}
+
+// cancelStaleDecision resolves a decision that is no longer valid: the
+// approval is canceled, the action failed and the run failed with a code, so
+// nothing is left waiting forever.
+func cancelStaleDecision(ctx context.Context, q *repository.Queries, approvalID uuid.UUID, action repository.AgentAction, run repository.AgentRun, code string) error {
+	if _, err := q.DecideApprovalRequest(ctx, repository.DecideApprovalRequestParams{
+		ID: approvalID, Status: "canceled", DecisionNote: &code,
+	}); err != nil {
+		return err
+	}
+	if _, err := q.SetAgentActionStatus(ctx, repository.SetAgentActionStatusParams{
+		ID: action.ID, Status: "failed", Status_2: "pending_approval",
+	}); err != nil {
+		return err
+	}
+	_, _ = q.UpdateAgentRunStatus(ctx, repository.UpdateAgentRunStatusParams{
+		ID: run.ID, Status: "failed", ErrorCode: &code, Status_2: "waiting_approval",
+	})
+	return nil
 }
 
 // RejectApproval declines a pending action on behalf of its owner.
@@ -208,5 +250,16 @@ func RejectApproval(ctx context.Context, queries *repository.Queries, approvalID
 	_, _ = (RunStore{Queries: queries}).AppendEvent(ctx, action.RunID, "approval.decided", map[string]interface{}{
 		"approvalId": approvalID.String(), "decision": "rejected",
 	})
+	if run, err := queries.GetAgentRun(ctx, action.RunID); err == nil {
+		go utils.LogInfo(repository.AgentEventActionRejected, "", run.WorkspaceID, repository.AgentObjectType, repository.LogData{
+			"agent_id": run.AgentID.String(), "owner_id": run.OwnerID.String(), "action_id": action.ID.String(), "approval_id": approvalID.String(),
+		})
+		agentName := "Your agent"
+		if agentRow, err := queries.GetAgentById(ctx, run.AgentID); err == nil {
+			agentName = agentRow.Name
+		}
+		notifications.NotifyAgentUser(ctx, queries, run.WorkspaceID, run.OwnerID, "Approval rejected",
+			agentName+"'s action was rejected.", "/app/"+run.WorkspaceID.String()+"/approvals", approvalID)
+	}
 	return nil
 }

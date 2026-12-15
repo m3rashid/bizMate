@@ -138,31 +138,7 @@ func parseResponseFilterTime(raw string, isUpperBound bool) (*time.Time, error) 
 	return &parsed, nil
 }
 
-type CreateFormReqBody struct {
-	Title                   string     `json:"title" validate:"required,min=5,max=50"`
-	Description             string     `json:"description" validate:"max=50"`
-	Active                  *bool      `json:"active"`
-	SendResponseEmail       *bool      `json:"send_response_email"`
-	AllowAnonymousResponses *bool      `json:"allow_anonymous_responses"`
-	SubmitText              string     `json:"submit_text" validate:"min=5,max=50"`
-	CancelText              string     `json:"cancel_text" validate:"min=5,max=50"`
-	AllowMultipleResponses  *bool      `json:"allow_multiple_responses"`
-	LogoUrl                 string     `json:"logo_url" validate:"omitempty,url,max=500"`
-	PrimaryColor            string     `json:"primary_color" validate:"max=20"`
-	ThankYouMessage         string     `json:"thank_you_message" validate:"max=500"`
-	RedirectUrl             string     `json:"redirect_url" validate:"omitempty,url,max=500"`
-	MaxResponses            int32      `json:"max_responses" validate:"gte=0,lte=1000000"`
-	ClosesAt                *time.Time `json:"closes_at"`
-	OneResponsePerEmail     bool       `json:"one_response_per_email"`
-	AllowResponseUpdate     bool       `json:"allow_response_update"`
-}
-
 // A new form must start with at least one element
-type CreateFormWithBodyReqBody struct {
-	CreateFormReqBody
-	FormBody repository.FormBody `json:"form_body" validate:"required,min=1"`
-}
-
 type FormAnalysisResponse struct {
 	Title       string              `json:"title"`
 	Description string              `json:"description"`
@@ -190,24 +166,6 @@ type FormAnalysisSummary struct {
 	Sources           map[string]int `json:"sources"`
 	Devices           map[string]int `json:"devices"`
 	DropOff           []FieldDropOff `json:"drop_off"`
-}
-
-type UpdateFormReqBody struct {
-	CreateFormReqBody
-	ID                uuid.UUID                           `json:"id" validate:"required"`
-	NotificationRules repository.FormNotificationRuleList `json:"notification_rules"`
-}
-
-type formResponseReqBody struct {
-	Responses  map[string]interface{} `json:"response" validate:"required"`
-	Honeypot   string                 `json:"_hp"`
-	DraftToken string                 `json:"draft_token"`
-}
-
-type FormBodyReqBody struct {
-	FormBody   repository.FormBody `json:"form_body" validate:"required"`
-	SubmitText *string             `json:"submit_text" validate:"omitempty,max=50"`
-	CancelText *string             `json:"cancel_text" validate:"omitempty,max=50"`
 }
 
 type AnalysisFieldType = string

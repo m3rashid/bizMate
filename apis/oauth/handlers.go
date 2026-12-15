@@ -8,9 +8,10 @@ import (
 	"sync"
 	"time"
 
+	"bizMate/contracts"
 	"bizMate/i18n"
-	oauthdomain "bizMate/oauth"
 	"bizMate/repository"
+	oauthdomain "bizMate/services/oauth"
 	permissionservice "bizMate/services/permissions"
 	"bizMate/utils"
 
@@ -21,34 +22,34 @@ import (
 )
 
 func protectedResourceMetadata(ctx *fiber.Ctx) error {
-	return ctx.JSON(fiber.Map{
-		"resource":                 utils.Env.McpBaseUrl,
-		"authorization_servers":    []string{utils.Env.OAuthServerIssuerUrl},
-		"bearer_methods_supported": []string{"header"},
+	return ctx.JSON(contracts.OAuthProtectedResourceMetadata{
+		Resource:               utils.Env.McpBaseUrl,
+		AuthorizationServers:   []string{utils.Env.OAuthServerIssuerUrl},
+		BearerMethodsSupported: []string{"header"},
 	})
 }
 
 func authorizationServerMetadata(ctx *fiber.Ctx) error {
 	issuer := strings.TrimRight(utils.Env.OAuthServerIssuerUrl, "/")
-	return ctx.JSON(fiber.Map{
-		"issuer":                                issuer,
-		"authorization_endpoint":                issuer + "/api/oauth/authorize",
-		"token_endpoint":                        issuer + "/api/oauth/token",
-		"registration_endpoint":                 issuer + "/api/oauth/register",
-		"revocation_endpoint":                   issuer + "/api/oauth/revoke",
-		"response_types_supported":              []string{"code"},
-		"grant_types_supported":                 []string{"authorization_code", "refresh_token"},
-		"code_challenge_methods_supported":      []string{"S256"},
-		"token_endpoint_auth_methods_supported": []string{"none"},
-		"scopes_supported":                      oauthdomain.KnownScopes,
+	return ctx.JSON(contracts.OAuthAuthorizationServerMetadata{
+		Issuer:                            issuer,
+		AuthorizationEndpoint:             issuer + "/api/oauth/authorize",
+		TokenEndpoint:                     issuer + "/api/oauth/token",
+		RegistrationEndpoint:              issuer + "/api/oauth/register",
+		RevocationEndpoint:                issuer + "/api/oauth/revoke",
+		ResponseTypesSupported:            []string{"code"},
+		GrantTypesSupported:               []string{"authorization_code", "refresh_token"},
+		CodeChallengeMethodsSupported:     []string{"S256"},
+		TokenEndpointAuthMethodsSupported: []string{"none"},
+		ScopesSupported:                   oauthdomain.KnownScopes,
 	})
 }
 
 func oauthJSONError(ctx *fiber.Ctx, status int, code, description string) error {
 	ctx.Set("Cache-Control", "no-store")
-	body := fiber.Map{"error": code}
+	body := contracts.OAuthError{Error: code}
 	if description != "" {
-		body["error_description"] = description
+		body.ErrorDescription = &description
 	}
 	return ctx.Status(status).JSON(body)
 }
@@ -198,7 +199,25 @@ func validateClient(ctx *fiber.Ctx, queries *repository.Queries, clientID uuid.U
 	return client, nil
 }
 
+// intersectScopes keeps the requested scopes the client is allowed to use.
+func intersectScopes(requested, allowed []string) []string {
+	allowedSet := map[string]bool{}
+	for _, scope := range allowed {
+		allowedSet[scope] = true
+	}
+	out := []string{}
+	for _, scope := range requested {
+		if allowedSet[scope] {
+			out = append(out, scope)
+		}
+	}
+	return out
+}
+
 func getAuthorize(ctx *fiber.Ctx) error {
+	if limited(ctx, float64(utils.Env.AgentRateLimitPerMinute), float64(utils.Env.AgentRateLimitBurst)) {
+		return oauthJSONError(ctx, fiber.StatusTooManyRequests, "slow_down", "too many requests")
+	}
 	userId, _ := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 	if userId == uuid.Nil {
 		return fiber.NewError(fiber.StatusUnauthorized)
@@ -222,43 +241,81 @@ func getAuthorize(ctx *fiber.Ctx) error {
 	if err != nil {
 		return oauthJSONError(ctx, fiber.StatusBadRequest, err.Error(), "invalid authorization request")
 	}
+	if client.Status != "approved" {
+		return oauthJSONError(ctx, fiber.StatusForbidden, "client_not_allowed", "This client is waiting for an admin to approve it")
+	}
 
 	workspaces, err := queries.GetCurrentUserWorkspaces(ctx.Context(), userId)
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
-	return ctx.JSON(utils.SendResponse(fiber.Map{
-		"client":       fiber.Map{"id": client.ID, "name": client.Name},
-		"redirect_uri": ctx.Query("redirect_uri"),
-		"scopes":       oauthdomain.ParseScopes(ctx.Query("scope")),
-		"state":        ctx.Query("state"),
-		"resource":     ctx.Query("resource"),
-		"workspaces":   workspaces,
+	// only offer workspaces where this client is allowed and the user can
+	// actually exercise the requested scopes (PRD AC-8)
+	requested := oauthdomain.ParseScopes(ctx.Query("scope"))
+	workspaceViews := []contracts.OAuthConsentWorkspace{}
+	for _, workspace := range workspaces {
+		externalPolicy := "allowlist"
+		if policy, err := queries.GetWorkspaceAgentPolicy(ctx.Context(), workspace.ID); err == nil {
+			externalPolicy = policy.ExternalPolicy
+		} else if !errors.Is(err, pgx.ErrNoRows) {
+			return fiber.NewError(fiber.StatusInternalServerError)
+		}
+		if externalPolicy == "closed" {
+			continue
+		}
+
+		maxScopes := oauthdomain.KnownScopes
+		allowed, err := queries.GetAllowedClient(ctx.Context(), repository.GetAllowedClientParams{WorkspaceID: workspace.ID, ClientID: client.ID})
+		if errors.Is(err, pgx.ErrNoRows) {
+			if externalPolicy != "open" {
+				continue
+			}
+		} else if err != nil {
+			return fiber.NewError(fiber.StatusInternalServerError)
+		} else {
+			maxScopes = oauthdomain.UnmarshalStrings(allowed.MaxScopes)
+		}
+
+		userPermissions, err := permissionservice.GetUserPermissions(ctx.Context(), userId, workspace.ID)
+		if err != nil || !canUseAgents(userPermissions) {
+			continue
+		}
+		granted := capScopesToUser(intersectScopes(requested, maxScopes), userPermissions)
+		if len(granted) == 0 {
+			continue
+		}
+		workspaceViews = append(workspaceViews, contracts.OAuthConsentWorkspace{ID: workspace.ID, Name: workspace.Name, Scopes: granted})
+	}
+	if len(workspaceViews) == 0 {
+		return oauthJSONError(ctx, fiber.StatusForbidden, "client_not_allowed", "This client is not allowed in any of your workspaces")
+	}
+
+	origin := ""
+	if parsed, err := url.Parse(ctx.Query("redirect_uri")); err == nil {
+		origin = parsed.Scheme + "://" + parsed.Host
+	}
+
+	return ctx.JSON(utils.SendResponse(contracts.OAuthConsent{
+		Client:      contracts.OAuthConsentClient{ID: client.ID, Name: client.Name, Origin: origin},
+		RedirectURI: ctx.Query("redirect_uri"),
+		Scopes:      requested,
+		State:       ctx.Query("state"),
+		Resource:    ctx.Query("resource"),
+		Workspaces:  workspaceViews,
 	}, "Authorization request"))
 }
 
-type authorizeDecision struct {
-	ClientID            string   `json:"client_id"`
-	RedirectURI         string   `json:"redirect_uri"`
-	ResponseType        string   `json:"response_type"`
-	Scope               string   `json:"scope"`
-	State               string   `json:"state"`
-	CodeChallenge       string   `json:"code_challenge"`
-	CodeChallengeMethod string   `json:"code_challenge_method"`
-	Resource            string   `json:"resource"`
-	WorkspaceID         string   `json:"workspace_id"`
-	Decision            string   `json:"decision"`
-	GrantedScopes       []string `json:"granted_scopes"`
-}
-
 func decideAuthorize(ctx *fiber.Ctx) error {
+	if limited(ctx, float64(utils.Env.AgentRateLimitPerMinute), float64(utils.Env.AgentRateLimitBurst)) {
+		return oauthJSONError(ctx, fiber.StatusTooManyRequests, "slow_down", "too many requests")
+	}
 	userId, _ := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 	if userId == uuid.Nil {
 		return fiber.NewError(fiber.StatusUnauthorized)
 	}
 
-	var body authorizeDecision
+	var body contracts.AuthorizeDecision
 	if err := ctx.BodyParser(&body); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest)
 	}
@@ -283,7 +340,8 @@ func decideAuthorize(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusForbidden)
 	}
 
-	if _, err := validateClient(ctx, queries, clientID, body.RedirectURI, body.ResponseType, body.CodeChallenge, body.CodeChallengeMethod, body.Resource); err != nil {
+	client, err := validateClient(ctx, queries, clientID, body.RedirectURI, body.ResponseType, body.CodeChallenge, body.CodeChallengeMethod, body.Resource)
+	if err != nil {
 		return oauthJSONError(ctx, fiber.StatusBadRequest, err.Error(), "invalid authorization request")
 	}
 	if _, err := queries.ClaimOAuthClientWorkspace(ctx.Context(), repository.ClaimOAuthClientWorkspaceParams{
@@ -291,6 +349,11 @@ func decideAuthorize(ctx *fiber.Ctx) error {
 		WorkspaceID: pgtype.UUID{Bytes: workspaceID, Valid: true},
 	}); err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	// a dynamically registered client cannot obtain a code until an admin
+	// approves it (the claim above makes it visible in that workspace)
+	if client.Status != "approved" {
+		return oauthJSONError(ctx, fiber.StatusForbidden, "client_not_allowed", "This client is waiting for an admin to approve it")
 	}
 
 	policy, err := queries.GetWorkspaceAgentPolicy(ctx.Context(), workspaceID)
@@ -358,8 +421,8 @@ func decideAuthorize(ctx *fiber.Ctx) error {
 	}
 
 	if decision != "approved" {
-		return ctx.JSON(utils.SendResponse(fiber.Map{
-			"redirect_to": redirectWith(body.RedirectURI, url.Values{"error": {"access_denied"}, "state": {body.State}}),
+		return ctx.JSON(utils.SendResponse(contracts.OAuthRedirect{
+			RedirectTo: redirectWith(body.RedirectURI, url.Values{"error": {"access_denied"}, "state": {body.State}}),
 		}, "Denied"))
 	}
 
@@ -370,8 +433,8 @@ func decideAuthorize(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
-	return ctx.JSON(utils.SendResponse(fiber.Map{
-		"redirect_to": redirectWith(body.RedirectURI, url.Values{"code": {code}, "state": {body.State}}),
+	return ctx.JSON(utils.SendResponse(contracts.OAuthRedirect{
+		RedirectTo: redirectWith(body.RedirectURI, url.Values{"code": {code}, "state": {body.State}}),
 	}, "Approved"))
 }
 
@@ -420,10 +483,7 @@ func registerClient(ctx *fiber.Ctx) error {
 	if limited(ctx, 10, 20) {
 		return oauthJSONError(ctx, fiber.StatusTooManyRequests, "slow_down", "too many requests")
 	}
-	var body struct {
-		ClientName   string   `json:"client_name"`
-		RedirectURIs []string `json:"redirect_uris"`
-	}
+	var body contracts.RegisterClientReqBody
 	if err := ctx.BodyParser(&body); err != nil {
 		return oauthJSONError(ctx, fiber.StatusBadRequest, "invalid_client_metadata", "invalid JSON")
 	}
@@ -438,17 +498,20 @@ func registerClient(ctx *fiber.Ctx) error {
 	}
 
 	ctx.Set("Cache-Control", "no-store")
-	return ctx.Status(fiber.StatusCreated).JSON(fiber.Map{
-		"client_id":                  client.ID,
-		"client_name":                client.Name,
-		"redirect_uris":              oauthdomain.UnmarshalStrings(client.RedirectUris),
-		"grant_types":                []string{"authorization_code", "refresh_token"},
-		"response_types":             []string{"code"},
-		"token_endpoint_auth_method": "none",
+	return ctx.Status(fiber.StatusCreated).JSON(contracts.OAuthClientRegistration{
+		ClientID:                client.ID.String(),
+		ClientName:              client.Name,
+		RedirectURIs:            oauthdomain.UnmarshalStrings(client.RedirectUris),
+		GrantTypes:              []string{"authorization_code", "refresh_token"},
+		ResponseTypes:           []string{"code"},
+		TokenEndpointAuthMethod: "none",
 	})
 }
 
 func revokeToken(ctx *fiber.Ctx) error {
+	if limited(ctx, float64(utils.Env.AgentRateLimitPerMinute), float64(utils.Env.AgentRateLimitBurst)) {
+		return oauthJSONError(ctx, fiber.StatusTooManyRequests, "slow_down", "too many requests")
+	}
 	clientID, err := uuid.Parse(ctx.FormValue("client_id"))
 	tokenValue := ctx.FormValue("token")
 	if err == nil && tokenValue != "" {

@@ -2,6 +2,7 @@ package calendar
 
 import (
 	"bizMate/apis/permissions"
+	"bizMate/contracts"
 	"bizMate/i18n"
 	"bizMate/repository"
 	"bizMate/utils"
@@ -184,54 +185,6 @@ func withUntil(rule string, until time.Time) string {
 	return strings.Join(kept, ";")
 }
 
-type createCalendarEventReqBody struct {
-	Name        string      `json:"name" validate:"required,min=2,max=100"`
-	Description string      `json:"description" validate:"max=2000"`
-	StartTime   string      `json:"start_time" validate:"required"`
-	EndTime     string      `json:"end_time" validate:"required"`
-	IsPrivate   *bool       `json:"is_private"`
-	Location    string      `json:"location" validate:"max=255"`
-	IsAllDay    bool        `json:"is_all_day"`
-	Color       string      `json:"color" validate:"max=20"`
-	AttendeeIDs     []uuid.UUID `json:"attendee_ids"`
-	AttendeeRoleIDs []uuid.UUID `json:"attendee_role_ids"`
-	// minutes before the event starts; 0 = no reminder
-	ReminderMinutes int32 `json:"reminder_minutes" validate:"omitempty,min=0,max=10080"`
-	// iCal-style rule, e.g. "FREQ=WEEKLY"; empty/absent = one-off event.
-	// shortcut: occurrence-level exceptions (skip/modify one date) are not
-	// implemented — editing or deleting acts on the whole series
-	RecurrenceRule string `json:"recurrence_rule" validate:"max=500"`
-}
-
-type updateCalendarEventReqBody struct {
-	createCalendarEventReqBody
-	EventId uuid.UUID `json:"event_id" validate:"required"`
-	// which occurrences an edit applies to; empty or "all" edits the whole series
-	EditScope      string `json:"edit_scope" validate:"omitempty,oneof=this future all"`
-	OccurrenceTime string `json:"occurrence_time"`
-}
-
-type deleteCalendarEventReqBody struct {
-	DeleteScope    string `json:"delete_scope" validate:"omitempty,oneof=this future all"`
-	OccurrenceTime string `json:"occurrence_time"`
-}
-
-type findTimeWindow struct {
-	From string `json:"from" validate:"required"`
-	To   string `json:"to" validate:"required"`
-}
-
-type findTimeReqBody struct {
-	AttendeeIDs     []uuid.UUID      `json:"attendee_ids" validate:"required,min=1,max=50"`
-	DurationMinutes int              `json:"duration_minutes" validate:"required,min=15,max=480"`
-	Windows         []findTimeWindow `json:"windows" validate:"required,min=1,max=31"`
-}
-
-type respondCalendarInviteReqBody struct {
-	EventId  uuid.UUID `json:"event_id" validate:"required"`
-	Accepted bool      `json:"accepted"`
-}
-
 func getDayStartAndEnd(year int, month int, day int) (pgtype.Timestamptz, pgtype.Timestamptz) {
 	start := time.Date(year, time.Month(month), day, 0, 0, 0, 0, time.UTC)
 	end := start.AddDate(0, 0, 1).Add(-time.Nanosecond)
@@ -288,22 +241,12 @@ func requestedUserIdToUuid(requestUserId string, currentUserId uuid.UUID) (uuid.
 	return requestedUserId, nil
 }
 
-// calendarEventResponse is an event row plus the people on it, so the UI can
-// describe a meeting without one request per event.
-type calendarEventResponse struct {
-	repository.CalendarEvent
-	Participants []repository.GetCalendarEventParticipantsByEventIdsRow `json:"participants"`
-}
-
-func attachCalendarParticipants(ctx context.Context, queries *repository.Queries, events []repository.CalendarEvent) ([]calendarEventResponse, error) {
-	response := make([]calendarEventResponse, len(events))
+func attachCalendarParticipants(ctx context.Context, queries *repository.Queries, events []repository.CalendarEvent) ([]contracts.CalendarEvent, error) {
+	response := make([]contracts.CalendarEvent, len(events))
 	eventIds := make([]uuid.UUID, 0, len(events))
 	seen := make(map[uuid.UUID]struct{}, len(events))
 	for i, event := range events {
-		response[i] = calendarEventResponse{
-			CalendarEvent: event,
-			Participants:  []repository.GetCalendarEventParticipantsByEventIdsRow{},
-		}
+		response[i] = contracts.CalendarEventFromModel(event)
 		if _, ok := seen[event.ID]; ok {
 			continue
 		}
@@ -325,7 +268,7 @@ func attachCalendarParticipants(ctx context.Context, queries *repository.Queries
 	}
 	for i := range response {
 		if rows, ok := byEvent[response[i].ID]; ok {
-			response[i].Participants = rows
+			response[i].Participants = contracts.CalendarEventParticipantsFromRows(rows)
 		}
 	}
 	return response, nil
@@ -439,7 +382,26 @@ func createCalendarEventRow(ctx context.Context, queries *repository.Queries, ev
 }
 
 // calendarEventParamsFromBody maps the shared request fields onto an insert.
-func calendarEventParamsFromBody(workspaceId, eventId, userId uuid.UUID, body createCalendarEventReqBody, startTime, endTime pgtype.Timestamptz, recurrenceRule *string) repository.CreateCalendarEventParams {
+// createBodyFromUpdate flattens an update body into the create shape the
+// shared insert mapping takes; tygo cannot flatten embedded structs.
+func createBodyFromUpdate(body contracts.UpdateCalendarEventReqBody) contracts.CreateCalendarEventReqBody {
+	return contracts.CreateCalendarEventReqBody{
+		Name:            body.Name,
+		Description:     body.Description,
+		StartTime:       body.StartTime,
+		EndTime:         body.EndTime,
+		IsPrivate:       body.IsPrivate,
+		Location:        body.Location,
+		IsAllDay:        body.IsAllDay,
+		Color:           body.Color,
+		AttendeeIDs:     body.AttendeeIDs,
+		AttendeeRoleIDs: body.AttendeeRoleIDs,
+		ReminderMinutes: body.ReminderMinutes,
+		RecurrenceRule:  body.RecurrenceRule,
+	}
+}
+
+func calendarEventParamsFromBody(workspaceId, eventId, userId uuid.UUID, body contracts.CreateCalendarEventReqBody, startTime, endTime pgtype.Timestamptz, recurrenceRule *string) repository.CreateCalendarEventParams {
 	return repository.CreateCalendarEventParams{
 		WorkspaceID:     workspaceId,
 		ID:              eventId,

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"time"
 
+	"bizMate/contracts"
 	"bizMate/i18n"
 	"bizMate/repository"
 	"bizMate/utils"
@@ -161,13 +162,6 @@ func passkeyDenied(ctx *fiber.Ctx) error {
 	return fiber.NewError(fiber.StatusNotFound, i18n.ToLocalString(ctx, "Passkeys are not enabled"))
 }
 
-type accountPasskey struct {
-	ID         uuid.UUID  `json:"id"`
-	Name       string     `json:"name"`
-	CreatedAt  time.Time  `json:"createdAt"`
-	LastUsedAt *time.Time `json:"lastUsedAt"`
-}
-
 func listPasskeys(ctx *fiber.Ctx) error {
 	if !passkeysEnabled() {
 		return passkeyDenied(ctx)
@@ -181,9 +175,9 @@ func listPasskeys(ctx *fiber.Ctx) error {
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
-	passkeys := make([]accountPasskey, 0, len(rows))
+	passkeys := make([]contracts.AccountPasskey, 0, len(rows))
 	for _, row := range rows {
-		passkey := accountPasskey{ID: row.ID, Name: row.Name, CreatedAt: row.CreatedAt.Time}
+		passkey := contracts.AccountPasskey{ID: row.ID, Name: row.Name, CreatedAt: row.CreatedAt.Time}
 		if row.LastUsedAt.Valid {
 			lastUsed := row.LastUsedAt.Time
 			passkey.LastUsedAt = &lastUsed
@@ -200,7 +194,7 @@ func beginPasskeyRegistration(ctx *fiber.Ctx) error {
 		return passkeyDenied(ctx)
 	}
 	userId, _ := utils.GetUserAndWorkspaceIdsOrZero(ctx)
-	reqBody := twoFactorPasswordReq{}
+	reqBody := contracts.TwoFactorPasswordReq{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
@@ -297,7 +291,7 @@ func finishPasskeyRegistration(ctx *fiber.Ctx) error {
 
 	go utils.LogInfo(add_passkey, user.Email, uuid.Nil, repository.UserObjectType, repository.LogData{"name": name})
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(accountPasskey{ID: id, Name: name, CreatedAt: time.Now()}, i18n.ToLocalString(ctx, "Passkey registered")),
+		utils.SendResponse(contracts.AccountPasskey{ID: id, Name: name, CreatedAt: time.Now()}, i18n.ToLocalString(ctx, "Passkey registered")),
 	)
 }
 
@@ -312,17 +306,12 @@ func passkeyName(raw string) string {
 	return string(name)
 }
 
-type deletePasskeyReq struct {
-	ID       uuid.UUID `json:"id" validate:"required"`
-	Password string    `json:"password"`
-}
-
 func deletePasskey(ctx *fiber.Ctx) error {
 	if !passkeysEnabled() {
 		return passkeyDenied(ctx)
 	}
 	userId, _ := utils.GetUserAndWorkspaceIdsOrZero(ctx)
-	reqBody := deletePasskeyReq{}
+	reqBody := contracts.DeletePasskeyReq{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
@@ -348,7 +337,7 @@ func deletePasskey(ctx *fiber.Ctx) error {
 
 	go utils.LogInfo(remove_passkey, user.Email, uuid.Nil, repository.UserObjectType)
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(nil, i18n.ToLocalString(ctx, "Passkey removed")),
+		utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Passkey removed")),
 	)
 }
 
@@ -357,7 +346,7 @@ func beginPasskeyLogin(ctx *fiber.Ctx) error {
 	if !passkeysEnabled() {
 		return passkeyDenied(ctx)
 	}
-	reqBody := twoFactorChallengeReq{}
+	reqBody := contracts.TwoFactorChallengeReq{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
@@ -543,7 +532,7 @@ func finishPasskeyPrimaryLogin(ctx *fiber.Ctx) error {
 		}
 		return ctx.Status(fiber.StatusOK).JSON(
 			utils.SendResponse(
-				fiber.Map{"twoFactorRequired": true, "challenge": challenge},
+				contracts.TwoFactorChallenge{TwoFactorRequired: true, Challenge: challenge},
 				i18n.ToLocalString(ctx, "Two-factor authentication required"),
 			),
 		)
@@ -564,9 +553,9 @@ func finishPasskeyPrimaryLogin(ctx *fiber.Ctx) error {
 func publicConfig(ctx *fiber.Ctx) error {
 	return ctx.Status(fiber.StatusOK).JSON(
 		utils.SendResponse(
-			fiber.Map{
-				"passkeysEnabled":    passkeysEnabled(),
-				"googleOauthEnabled": utils.Env.GoogleOauthClientId != "" && utils.Env.GoogleOauthClientSecret != "",
+			contracts.PublicConfig{
+				PasskeysEnabled:    passkeysEnabled(),
+				GoogleOauthEnabled: utils.Env.GoogleOauthClientId != "" && utils.Env.GoogleOauthClientSecret != "",
 			},
 			i18n.ToLocalString(ctx, "Public config fetched successfully"),
 		),

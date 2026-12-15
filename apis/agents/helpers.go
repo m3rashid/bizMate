@@ -1,12 +1,24 @@
 package agents
 
 import (
+	"strconv"
 	"strings"
 
+	"bizMate/contracts"
 	"bizMate/repository"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
+
+// numericFromFloat builds a pgtype.Numeric for a JSON number:
+// pgtype.Numeric.Scan only accepts a string, and a failed scan silently
+// yields an invalid (NULL) value.
+func numericFromFloat(value float64) (pgtype.Numeric, error) {
+	out := pgtype.Numeric{}
+	err := out.Scan(strconv.FormatFloat(value, 'f', -1, 64))
+	return out, err
+}
 
 var validApprovalPolicies = map[string]bool{
 	"read_only":        true,
@@ -40,16 +52,6 @@ var knownObjectTypes = map[string]bool{
 	string(repository.AgentObjectType):           true,
 }
 
-type agentScopeInput struct {
-	ObjectType string `json:"object_type"`
-	Level      int32  `json:"level"`
-}
-
-type agentDetail struct {
-	repository.Agent
-	Scopes []repository.AgentScope `json:"scopes"`
-}
-
 func normalizeApprovalPolicy(raw string) (string, error) {
 	policy := strings.TrimSpace(raw)
 	if policy == "" {
@@ -64,7 +66,7 @@ func normalizeApprovalPolicy(raw string) (string, error) {
 // requestedPermissions validates scope inputs and converts them into the role
 // permission vocabulary, so the existing CanGrantPermissions rule can decide
 // whether the owner is allowed to delegate them.
-func requestedPermissions(scopes []agentScopeInput, userId uuid.UUID) (repository.RolePermissions, error) {
+func requestedPermissions(scopes []contracts.AgentScopeInput, userId uuid.UUID) (repository.RolePermissions, error) {
 	out := repository.RolePermissions{}
 	seen := map[string]bool{}
 

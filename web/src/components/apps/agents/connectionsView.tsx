@@ -40,7 +40,8 @@ export function ConnectionsView(props: { workspaceId: string }) {
 							<p className='text-sm font-medium text-gray-900'>{connection.client_name || connection.client_id}</p>
 							<p className='mt-1 text-xs text-gray-500'>
 								{connection.scopes.join(', ') || '-'} ·{' '}
-								{connection.last_used_at ? new Date(connection.last_used_at).toLocaleString() : t('Never used')}
+								{connection.last_used_at ? new Date(connection.last_used_at).toLocaleString() : t('Never used')} · {connection.tool_call_count}{' '}
+								{t('tool calls')}
 							</p>
 						</div>
 						<div className='flex items-center gap-2'>

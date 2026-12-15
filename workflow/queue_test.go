@@ -1,13 +1,14 @@
 package workflow
 
 import (
-	jobqueue "bizMate/queue"
 	"context"
 	"testing"
+
+	"bizMate/utils"
 )
 
 func TestMemoryQueueRoundTrip(t *testing.T) {
-	queue := jobqueue.NewMemoryQueue()
+	queue := utils.NewMemoryQueue()
 	ctx := context.Background()
 
 	if _, err := queue.Receive(ctx, 5); err != nil {

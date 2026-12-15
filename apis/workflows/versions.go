@@ -3,6 +3,7 @@ package workflows
 import (
 	"errors"
 
+	"bizMate/contracts"
 	"bizMate/i18n"
 	"bizMate/repository"
 	"bizMate/utils"
@@ -14,15 +15,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-type workflowDefinitionReqBody struct {
-	TriggerType   string                           `json:"trigger_type"`
-	TriggerConfig repository.WorkflowTriggerConfig `json:"trigger_config"`
-	Conditions    repository.WorkflowConditionSet  `json:"conditions"`
-	Actions       repository.WorkflowActionList    `json:"actions"`
-	Graph         repository.WorkflowGraph         `json:"graph"`
-}
-
-func (req workflowDefinitionReqBody) definition() repository.WorkflowDefinition {
+func definitionFromReq(req contracts.WorkflowDefinitionReqBody) repository.WorkflowDefinition {
 	return repository.WorkflowDefinition{
 		TriggerType:   req.TriggerType,
 		TriggerConfig: req.TriggerConfig,
@@ -49,11 +42,11 @@ func saveWorkflowDraft(ctx *fiber.Ctx) error {
 	if err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid Workflow ID"))
 	}
-	reqBody := workflowDefinitionReqBody{}
+	reqBody := contracts.WorkflowDefinitionReqBody{}
 	if err := ctx.BodyParser(&reqBody); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "invalid data provided"))
 	}
-	definition := reqBody.definition()
+	definition := definitionFromReq(reqBody)
 	if err := validateDefinition(definition); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
@@ -71,7 +64,7 @@ func saveWorkflowDraft(ctx *fiber.Ctx) error {
 	}); err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
-	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(definition, i18n.ToLocalString(ctx, "Workflow draft saved")))
+	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(contracts.WorkflowDefinitionFromModel(definition), i18n.ToLocalString(ctx, "Workflow draft saved")))
 }
 
 // publishWorkflow copies the draft (or the live definition when there is none)
@@ -104,7 +97,7 @@ func publishWorkflow(ctx *fiber.Ctx) error {
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
-	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(version, i18n.ToLocalString(ctx, "Workflow published")))
+	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(contracts.WorkflowVersionFromModel(version), i18n.ToLocalString(ctx, "Workflow published")))
 }
 
 // rollbackWorkflowVersion republishes an old version, appending a new version
@@ -138,7 +131,7 @@ func rollbackWorkflowVersion(ctx *fiber.Ctx) error {
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
-	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(published, i18n.ToLocalString(ctx, "Workflow version rolled back")))
+	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(contracts.WorkflowVersionFromModel(published), i18n.ToLocalString(ctx, "Workflow version rolled back")))
 }
 
 func listWorkflowVersions(ctx *fiber.Ctx) error {
@@ -155,7 +148,7 @@ func listWorkflowVersions(ctx *fiber.Ctx) error {
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
-	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(versions, i18n.ToLocalString(ctx, "Workflow versions fetched successfully")))
+	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(contracts.WorkflowVersionsFromModels(versions), i18n.ToLocalString(ctx, "Workflow versions fetched successfully")))
 }
 
 // applyDefinition writes the definition to the live workflow, snapshots it and

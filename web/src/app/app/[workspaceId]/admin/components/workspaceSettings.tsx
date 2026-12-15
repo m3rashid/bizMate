@@ -66,7 +66,7 @@ export function WorkspaceSettingsTab(props: { workspaceId: string; currentUserId
 					<form className='flex flex-col gap-4' onSubmit={handleUpdate}>
 						<Input name='name' label={t('Name')} defaultValue={workspace.name} required minLength={3} maxLength={50} />
 						<ColorInput name='color' label={t('Color')} defaultValue={workspace.color || '#f48a8a'} required />
-						<TextAreaInput name='description' label={t('Description')} defaultValue={workspace.description} maxLength={500} />
+						<TextAreaInput name='description' label={t('Description')} defaultValue={workspace.description ?? undefined} maxLength={500} />
 						<Button size='small' type='submit' className='self-start' label={t('Save changes')} />
 					</form>
 				) : (

@@ -121,10 +121,7 @@ export function GraphEditor(props: {
 	const { t } = useTranslation();
 	// API-created workflows can carry null node or edge arrays: normalize once
 	// so layout and rendering always see lists
-	const graph = useMemo<WorkflowGraph>(
-		() => ({ nodes: props.value?.nodes ?? [], edges: props.value?.edges ?? [] }),
-		[props.value]
-	);
+	const graph = useMemo<WorkflowGraph>(() => ({ nodes: props.value?.nodes ?? [], edges: props.value?.edges ?? [] }), [props.value]);
 	const [nodes, setNodes] = useState<CanvasNode[]>([]);
 	const [edges, setEdges] = useState<CanvasEdge[]>([]);
 	const [selected, setSelected] = useState<{

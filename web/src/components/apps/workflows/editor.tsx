@@ -13,9 +13,13 @@ import {
 	samplePayload,
 	triggerConfigFields,
 	triggerEventOptions,
+	toWorkflowActions,
+	toWorkflowConditionSet,
+	toWorkflowGraph,
 	triggerOptions,
 	weekdayOptions,
 } from './meta';
+import type { WorkflowDefinitionReqBody } from '@/api/generated/contracts';
 import { apiClient } from '@/api/config';
 import { queryKeys } from '@/api/queryKeys';
 import {
@@ -29,7 +33,6 @@ import {
 	useSaveWorkflowDraftMutation,
 	useTestWorkflowMutation,
 	useUpdateWorkflowMutation,
-	WorkflowDefinitionBody,
 } from '@/api/workflows/client';
 import { Button } from '@/components/lib/button';
 import { Input } from '@/components/lib/input';
@@ -199,12 +202,9 @@ export function WorkflowEditor(props: { workspaceId: string; workflowId?: string
 					enabled: wf.enabled,
 					triggerType: (draft?.trigger_type ?? wf.trigger_type) as WorkflowTriggerType,
 					triggerConfig: draft?.trigger_config ?? wf.trigger_config ?? {},
-					conditions: {
-						match: draft?.conditions?.match || wf.conditions?.match || 'all',
-						groups: draft?.conditions?.groups ?? wf.conditions?.groups ?? [],
-					},
-					actions: draft?.actions ?? wf.actions ?? [],
-					graph: draft?.graph ?? wf.graph ?? { nodes: [], edges: [] },
+					conditions: toWorkflowConditionSet(draft?.conditions ?? wf.conditions),
+					actions: toWorkflowActions(draft?.actions ?? wf.actions),
+					graph: toWorkflowGraph(draft?.graph ?? wf.graph),
 				}
 			: template
 				? {
@@ -214,11 +214,8 @@ export function WorkflowEditor(props: { workspaceId: string; workflowId?: string
 						enabled: false,
 						triggerType: template.trigger_type,
 						triggerConfig: template.trigger_config || {},
-						conditions: {
-							match: template.conditions?.match || 'all',
-							groups: template.conditions?.groups ?? [],
-						},
-						actions: template.actions ?? [],
+						conditions: toWorkflowConditionSet(template.conditions),
+						actions: toWorkflowActions(template.actions),
 						graph: { nodes: [], edges: [] },
 					}
 				: emptyState;
@@ -277,7 +274,7 @@ export function WorkflowEditor(props: { workspaceId: string; workflowId?: string
 		onSuccess: setTestResult,
 	});
 
-	function currentDefinition(): WorkflowDefinitionBody {
+	function currentDefinition(): WorkflowDefinitionReqBody {
 		return {
 			trigger_type: form.triggerType,
 			trigger_config: form.triggerConfig,

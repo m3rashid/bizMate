@@ -1,6 +1,28 @@
+import type * as Domain from '@/api/generated/domain';
 import { FormElementType } from '@/components/apps/forms/renderer/types';
-import { exportableTables, permissionLevelNumbers, permissionObjectTypes } from '@/utils/constants';
+import type {
+	Form as GeneratedForm,
+	PermissionLevel,
+	PermissionObjectType,
+	Project as GeneratedProject,
+	ProjectDetail as GeneratedProjectDetail,
+	Role as GeneratedRole,
+	RolePermission as GeneratedRolePermission,
+	Task as GeneratedTask,
+	TaskDetail as GeneratedTaskDetail,
+	TaskListItem as GeneratedTaskListItem,
+	TaskStatus,
+	ProjectStatus,
+	Workflow as GeneratedWorkflow,
+	WorkflowRun as GeneratedWorkflowRun,
+	WorkflowRunListItem as GeneratedWorkflowRunListItem,
+	WorkflowTemplate as GeneratedWorkflowTemplate,
+	WorkspaceAgentPolicy as GeneratedWorkspaceAgentPolicy,
+} from '@/api/generated/contracts';
+import { exportableTables } from '@/utils/constants';
 import { ReactNode } from 'react';
+
+export type { TaskStatus, ProjectStatus } from '@/api/generated/contracts';
 
 export type UnionOfObject<T> = T[keyof T];
 
@@ -19,303 +41,83 @@ export type NextjsPageProps<Params = {}, SearchParams = {}> = {
 	searchParams: Promise<SearchParams>;
 };
 
-export type ApiResponse<T> = { data: T; message: string; success: boolean };
+export type { ApiResponse, PaginationResponse } from '@/api/generated/contracts';
+import type { PaginationResponse as GeneratedPaginationResponse } from '@/api/generated/contracts';
 
-export type PaginationType = {
-	limit: number;
-	count: number;
-	totalDocs: number;
-	page: number;
-	hasNextPage: boolean;
-	hasPreviousPage: boolean;
-};
+// page metadata without the documents, derived from the contract
+export type PaginationType = Omit<GeneratedPaginationResponse<unknown>, 'docs'>;
 
-export type PaginationResponse<T> = PaginationType & { docs: Array<T> };
-
-export type BaseModel = {
-	id: ID;
-	deleted?: boolean;
-	created_at: string;
-};
-
-export type CreatedBy = {
-	created_by_id?: ID;
-};
-
-export type WorkspaceScope = {
-	workspace_id: string;
-};
-
-export type UpdatedBy = {
-	updated_by_id?: ID;
-};
-
-export type User = BaseModel & {
-	name: string;
-	email: string;
-	phone?: string;
-	deactivated?: boolean;
-	avatar?: string;
-	role_id?: string | null;
-	role_name?: string | null;
-};
+export type { WorkspaceUser as User } from '@/api/generated/contracts';
 export type CookieUser = { userId: string; email: string; avatar: string };
 
-export type Workspace = BaseModel &
-	CreatedBy & {
-		name: string;
-		color: string;
-		description: string;
-	};
+export type { Workspace, WorkspaceInvite, WorkspaceInviteRecord } from '@/api/generated/contracts';
 
 export type ExportableTable = (typeof exportableTables)[number];
 
-export type Form = BaseModel &
-	WorkspaceScope &
-	CreatedBy & {
-		title: string;
-		description: string;
-		form_body: FormElementType[];
-		active: boolean;
-		submit_text: string;
-		cancel_text: string;
-		send_response_email: boolean;
-		allow_anonymous_responses: boolean;
-		allow_multiple_responses: boolean;
-		logo_url: string;
-		primary_color: string;
-		thank_you_message: string;
-		redirect_url: string;
-		max_responses: number;
-		closes_at: string | null;
-		one_response_per_email: boolean;
-		allow_response_update: boolean;
-		notification_rules?: FormNotificationRule[];
-	};
+// The API contract is generated from bizMate/contracts; the element tree and
+// routing rules keep the designer's own union types on top of it.
+export type Form = Omit<GeneratedForm, 'form_body' | 'notification_rules'> & {
+	form_body: FormElementType[];
+	notification_rules?: FormNotificationRule[];
+};
 
 // FormNotificationRule routes a response to the listed workspace members when
 // its condition matches the answers.
-export type FormNotificationRule = {
-	condition: WorkflowConditionSet;
-	user_ids: string[];
-};
+export type FormNotificationRule = Omit<Domain.FormNotificationRule, 'condition'> & { condition: WorkflowConditionSet };
 
-export type FormResponseNote = {
-	id: ID;
-	body: string;
-	created_by_id: ID;
-	created_at: string;
-};
+export type { FormResponse, FormResponseNote } from '@/api/generated/contracts';
 
-export type FormResponse = BaseModel &
-	CreatedBy &
-	UpdatedBy & {
-		formId: ID;
-		response: string | Record<string, string>;
-		device_ip?: string;
-		status?: string;
-		assignee_id?: string | null;
-		notes?: FormResponseNote[];
-		duplicate_of?: string;
-	};
+export type { TaskAssignee, TaskLabel, TaskChecklistItem, TaskComment, TaskAttachment } from '@/api/generated/contracts';
 
-export type WorkspaceInvite = {
-	workspace_id: ID;
-	invite_id: ID;
-	workspace_name: string;
-	email: string;
-	status: number;
-	created_by_id: ID;
-};
+// tygo cannot emit a string-literal union; the Go contract types status as
+// string and the tasks service enforces this set.
 
-export type WorkspaceInviteRecord = {
-	id: ID;
-	workspace_id: ID;
-	email: string;
-	status: number;
-	created_by_id: ID;
-	created_at: string;
-};
-
-export type TaskStatus = 'todo' | 'in_progress' | 'done' | 'canceled';
-
-export type TaskAssignee = {
-	id: ID;
-	name: string;
-	email: string;
-	avatar: string;
-};
-
-export type TaskLabel = {
-	id: ID;
-	workspace_id: ID;
-	name: string;
-	color: string;
-	created_at?: string;
-};
-
-export type TaskChecklistItem = {
-	id: ID;
-	task_id: ID;
-	workspace_id: ID;
-	text: string;
-	done: boolean;
-	position: number;
-	created_at?: string;
-};
-
-export type TaskComment = {
-	id: ID;
-	task_id: ID;
-	workspace_id: ID;
-	body: string;
-	created_by_id: ID;
-	created_at: string;
-	updated_at?: string;
-	user_name?: string;
-	user_avatar?: string;
-};
-
-export type TaskAttachment = {
-	id: ID;
-	task_id: ID;
-	workspace_id: ID;
-	name: string;
-	content_type: string;
-	size: number;
-	asset_id: string;
-	created_by_id: ID;
-	created_at: string;
-};
-
-export type Task = BaseModel &
-	WorkspaceScope & {
-		project_id: string | null;
-		parent_id: string | null;
-		title: string;
-		description: string;
+// The API contract types the task row and the task list row separately; the web
+// app treats both as a Task, with the list extras optional.
+export type Task = GeneratedTask &
+	Partial<Pick<GeneratedTaskListItem, 'assignees' | 'labels' | 'subtask_count'>> & {
 		status: TaskStatus;
-		priority: number;
-		due_date: string | null;
-		source_type: string;
-		source_id: string | null;
-		created_by_id: ID;
-		updated_by_id: ID | null;
-		updated_at: string;
-		assignees?: TaskAssignee[];
-		labels?: TaskLabel[];
-		subtask_count?: number;
 	};
 
-export type TaskDetail = Task & {
-	assignees: TaskAssignee[];
-	labels: TaskLabel[];
-	checklist: TaskChecklistItem[];
-	comments: TaskComment[];
-	attachments: TaskAttachment[];
+// Subtasks are plain task rows, so they get the same status refinement.
+export type TaskDetail = Omit<GeneratedTaskDetail, 'subtasks'> & {
+	status: TaskStatus;
 	subtasks: Task[];
 };
 
-export type ProjectProgress = {
-	total: number;
-	done: number;
-	percent: number;
+export type { ProjectProgress, ProjectMember } from '@/api/generated/contracts';
+
+// tygo cannot emit a string-literal union; the Go contract types status as
+// string and the projects service enforces this set.
+
+export type Project = GeneratedProject & {
+	status: ProjectStatus;
 };
 
-export type ProjectMember = {
-	id: ID;
-	name: string;
-	email: string;
-	avatar: string;
+export type ProjectDetail = GeneratedProjectDetail & {
+	status: ProjectStatus;
 };
 
-export type ProjectStatus = 'active' | 'paused' | 'completed' | 'archived';
+export type { PermissionLevel, PermissionObjectType };
 
-export type Project = BaseModel &
-	WorkspaceScope & {
-		name: string;
-		description: string;
-		status: ProjectStatus;
-		target_date: string | null;
-		created_by_id: ID;
-		updated_by_id: ID | null;
-		updated_at: string;
-		progress: ProjectProgress;
-	};
-
-export type ProjectDetail = Project & {
-	members: ProjectMember[];
-};
-
-export type PermissionObjectType = (typeof permissionObjectTypes)[number];
-export type PermissionLevel = (typeof permissionLevelNumbers)[number];
-
-export type RolePermission = {
-	object_type: PermissionObjectType;
+// The API always sends object_id/user_id, but the role editor also builds
+// request entries without them.
+export type RolePermission = Omit<GeneratedRolePermission, 'object_id' | 'user_id'> & {
 	object_id?: ID;
 	user_id?: ID;
-	level: PermissionLevel;
 };
 
-export type Role = BaseModel &
-	CreatedBy & {
-		name: string;
-		description: string;
-		// display-only translations; `name`/`description` stay canonical for edits
-		display_name?: string;
-		display_description?: string;
-		permissions: RolePermission[];
-	};
-
-export type Activity = {
-	id: ID;
-	time: string;
-	userEmail?: string;
-	logLevel: number;
-	workspaceId: ID;
-	objectType: string;
-	code: string;
-	data: Record<string, any>;
+// display_name/display_description are display-only translations; `name` and
+// `description` stay canonical for edits. The editor keeps the looser
+// request-shaped permissions.
+export type Role = Omit<GeneratedRole, 'permissions'> & {
+	permissions: RolePermission[];
 };
 
-export type CalendarEventParticipant = {
-	event_id: ID;
-	user_id: ID;
-	name: string;
-	email: string;
-	invite_status: number | null;
-};
+export type { Activity, BarePermission } from '@/api/generated/contracts';
 
-export type CalendarEvent = BaseModel &
-	CreatedBy &
-	WorkspaceScope & {
-		name: string;
-		is_private: boolean;
-		start_time: Date;
-		end_time: Date;
-		recurrence_rule: string;
-		description: string;
-		location: string | null;
-		is_all_day: boolean;
-		color: string | null;
-		reminder_minutes: number;
-		participants: CalendarEventParticipant[];
-	};
-
-export type CalendarEventException = Required<CreatedBy> & {
-	id: ID;
-	event_id: ID;
-	occurrence_time: Date;
-	action: 0 | 1 | 2; // 0:skip, 1:modify, 2:cancel
-};
-
-export type CalendarEventInvite = Required<CreatedBy> & {
-	id: ID;
-	event_id: ID;
-	user_id: ID;
-	status: 0 | 1 | 2; // 0:pending, 1:accepted, 2:rejected
-	created_at: Date;
-};
+// Times arrive as RFC3339 strings (tygo emits time.Time as any); views parse them at the boundary.
+export type { CalendarEventParticipant, CalendarEvent, CalendarEventException, CalendarEventInvite } from '@/api/generated/contracts';
 
 export type WorkflowTriggerType = 'form_response' | 'task' | 'calendar_event' | 'user_joined' | 'invite_accepted' | 'schedule' | 'manual';
 
@@ -330,330 +132,76 @@ export type WorkflowActionType =
 	| 'branch'
 	| 'stop';
 
-export type WorkflowCondition = {
-	field: string;
-	operator: string;
-	value?: unknown;
-};
+// The designer works with the generated domain JSON types refined by the
+// literal unions the Go contract cannot express (it types these as string).
+export type WorkflowCondition = Domain.WorkflowCondition;
 
-export type WorkflowConditionGroup = {
+export type WorkflowConditionGroup = Omit<Domain.WorkflowConditionGroup, 'match' | 'conditions'> & {
 	match: 'all' | 'any';
 	conditions: WorkflowCondition[];
 };
 
-export type WorkflowConditionSet = {
+export type WorkflowConditionSet = Omit<Domain.WorkflowConditionSet, 'match' | 'groups'> & {
 	match: 'all' | 'any';
 	groups: WorkflowConditionGroup[];
 };
 
-export type WorkflowAction = {
+export type WorkflowAction = Omit<Domain.WorkflowAction, 'type' | 'config'> & {
 	type: WorkflowActionType;
 	config: Record<string, unknown>;
 };
 
-export type WorkflowNode = {
-	id: string;
+export type WorkflowNode = Omit<Domain.WorkflowNode, 'type' | 'config' | 'join'> & {
 	type: WorkflowActionType;
 	config?: Record<string, unknown>;
 	join?: 'all' | 'any';
-	position?: { x: number; y: number };
 };
 
-export type WorkflowEdge = {
-	from: string;
-	to: string;
-	when?: WorkflowConditionSet;
-};
+export type WorkflowEdge = Omit<Domain.WorkflowEdge, 'when'> & { when?: WorkflowConditionSet };
 
-export type WorkflowGraph = {
+export type WorkflowGraph = Omit<Domain.WorkflowGraph, 'nodes' | 'edges'> & {
 	nodes: WorkflowNode[];
 	edges: WorkflowEdge[];
 };
 
-export type Workflow = BaseModel &
-	CreatedBy &
-	WorkspaceScope &
-	UpdatedBy & {
-		name: string;
-		description: string;
-		enabled: boolean;
-		trigger_type: WorkflowTriggerType;
-		trigger_config: Record<string, unknown>;
-		conditions: WorkflowConditionSet;
-		actions: WorkflowAction[];
-		graph: WorkflowGraph;
-		draft?: Partial<WorkflowDefinition>;
-		run_count: number;
-		last_run_at: string | null;
-		last_run_status: WorkflowRunStatus | null;
-		last_run_error: string | null;
-		updated_at: string;
-	};
+// tygo emits the trigger as string; the app's trigger helpers are keyed by this union.
+export type Workflow = GeneratedWorkflow & { trigger_type: WorkflowTriggerType };
 
-export type WorkflowActionLog = {
-	index: number;
-	type: WorkflowActionType;
-	status: 'success' | 'failed' | 'waiting';
-	input?: Record<string, unknown>;
-	output?: Record<string, unknown>;
-	error?: string;
-	started_at: string;
-	finished_at: string;
-};
-
-export type WorkflowRunNode = {
-	run_id: ID;
-	node_id: string;
-	status: string;
-	attempt: number;
-	output: Record<string, unknown> | null;
-	error: string | null;
-	started_at: string | null;
-	finished_at: string | null;
-	resume_at: string | null;
-};
+export type { WorkflowRunNode } from '@/api/generated/contracts';
 
 export type WorkflowRunStatus = 'queued' | 'running' | 'waiting' | 'success' | 'failed' | 'skipped' | 'canceled';
 
-export type WorkflowRun = BaseModel & {
-	workflow_id: ID;
-	workflow_name?: string;
-	workspace_id: ID;
-	status: WorkflowRunStatus;
-	trigger_type: WorkflowTriggerType;
-	trigger_payload: Record<string, unknown>;
-	graph_snapshot?: WorkflowGraph;
-	source_type: string | null;
-	source_id: string | null;
-	cancel_requested_at: string | null;
-	idempotency_key: string | null;
-	actions_snapshot: WorkflowAction[];
-	action_log: WorkflowActionLog[];
-	next_action_index: number;
-	conditions_matched: boolean | null;
-	depth: number;
-	retry_of: string | null;
-	error: string | null;
-	started_at: string | null;
-	resume_at: string | null;
-	finished_at: string | null;
-};
+// The run list endpoint adds the workflow name the single-run endpoint omits.
+export type WorkflowRun = GeneratedWorkflowRun & Partial<Pick<GeneratedWorkflowRunListItem, 'workflow_name'>>;
 
-export type WorkflowTemplate = {
-	id: string;
-	name: string;
-	description: string;
-	category: string;
-	trigger_type: WorkflowTriggerType;
-	trigger_config: Record<string, unknown>;
-	conditions: WorkflowConditionSet;
-	actions: WorkflowAction[];
-};
+export type WorkflowTemplate = GeneratedWorkflowTemplate & { trigger_type: WorkflowTriggerType };
 
-export type WorkflowDefinition = {
-	trigger_type: WorkflowTriggerType;
-	trigger_config: Record<string, unknown>;
-	conditions: WorkflowConditionSet;
-	actions: WorkflowAction[];
-	graph: WorkflowGraph;
-};
+export type {
+	WorkflowAnalytics,
+	WorkflowDefinition,
+	WorkflowMeta,
+	WorkflowTestAction,
+	WorkflowTestConditionCheck,
+	WorkflowTestResult,
+	WorkflowVersion,
+} from '@/api/generated/contracts';
 
-export type WorkflowVersion = {
-	id: ID;
-	workflow_id: ID;
-	workspace_id: ID;
-	definition: WorkflowDefinition;
-	created_by_id: ID;
-	created_at: string;
-};
+export type {
+	Agent,
+	AgentAccountUsage,
+	AgentConnection,
+	AgentRun,
+	AgentRunEvent,
+	AgentStreamEvent,
+	AgentUsage,
+	AgentUsageAgent,
+	AgentUsageUser,
+	AllowedExternalClient,
+	ApprovalCard,
+	ApprovalDetail,
+	ExternalClients,
+	PendingExternalClient,
+} from '@/api/generated/contracts';
 
-export type WorkflowAnalytics = {
-	workflow_id: ID;
-	total_runs: number;
-	succeeded: number;
-	failed: number;
-	canceled: number;
-	avg_seconds: number;
-	top_errors: Array<{ error: string; failures: number }>;
-};
-
-export type WorkflowMeta = {
-	triggers: WorkflowTriggerType[];
-	actions: WorkflowActionType[];
-	operators: string[];
-};
-
-export type WorkflowTestAction = {
-	type: WorkflowActionType;
-	status: string;
-	config?: Record<string, unknown>;
-	note?: string;
-};
-
-export type WorkflowTestConditionCheck = {
-	field: string;
-	operator: string;
-	expected?: unknown;
-	actual?: unknown;
-	exists: boolean;
-};
-
-export type WorkflowTestResult = {
-	conditions_matched: boolean;
-	failed_conditions?: WorkflowTestConditionCheck[];
-	actions: WorkflowTestAction[];
-};
-
-export type Agent = {
-	id: string;
-	workspace_id: string;
-	owner_id: string;
-	kind: 'builtin' | 'external';
-	name: string;
-	avatar: string;
-	status: 'active' | 'paused' | 'archived';
-	approval_policy: 'read_only' | 'ask' | 'act_within_scope';
-	created_at: string;
-	updated_at: string;
-};
-
-export type AgentRun = {
-	id: string;
-	agent_id: string;
-	workspace_id: string;
-	owner_id: string;
-	trigger: string;
-	prompt: string;
-	status: 'queued' | 'running' | 'waiting_approval' | 'success' | 'failed' | 'canceled';
-	error_code?: string | null;
-	created_at: string;
-	updated_at: string;
-};
-
-export type AgentRunEvent = {
-	id: number;
-	run_id: string;
-	seq: number;
-	type: string;
-	payload: Record<string, unknown>;
-	created_at: string;
-};
-
-export type ApprovalCard = {
-	approval_id: string;
-	owner_id: string;
-	created_at: string;
-	action_id: string;
-	tool_name: string;
-	risk: string;
-	object_type: string;
-	object_id: string;
-	run_id: string;
-	prompt: string;
-	run_status: string;
-	agent_id: string;
-	agent_name: string;
-};
-
-export type ApprovalDetail = {
-	approval: { id: string; action_id: string; owner_id: string; status: string; created_at: string };
-	action: {
-		id: string;
-		tool_name: string;
-		risk: string;
-		object_type: string;
-		object_id: string;
-		status: string;
-		input: unknown;
-		diff: Record<string, unknown>;
-		undo_expires_at?: string;
-	};
-	run: { id: string; prompt: string; status: string };
-	agent: { id: string; name: string };
-};
-
-// shape emitted by the SSE stream endpoint
-export type AgentStreamEvent = {
-	seq: number;
-	type: string;
-	payload: Record<string, unknown>;
-	createdAt: string;
-};
-
-export type AgentAccountUsage = {
-	limit: number;
-	reserved: number;
-	used: number;
-	remaining: number;
-};
-
-export type AgentUsageUser = {
-	id: string;
-	user_id: string;
-	limit: number;
-	reserved: number;
-	used: number;
-	user_name: string;
-	user_email: string;
-};
-
-export type AgentUsageAgent = {
-	agent_id: string | null;
-	agent_name: string;
-	used: number;
-};
-
-export type AgentUsage = {
-	period_start: string;
-	pool: AgentAccountUsage;
-	my_allowance: AgentAccountUsage;
-	background: AgentAccountUsage;
-	users?: AgentUsageUser[];
-	agents?: AgentUsageAgent[];
-};
-
-export type AgentConnection = {
-	id: string;
-	agent_id: string;
-	client_id: string;
-	client_name: string;
-	user_id: string;
-	status: 'active' | 'revoked' | 'suspended';
-	scopes: string[];
-	tool_call_count: number;
-	created_at: string | null;
-	last_used_at: string | null;
-	revoked_at: string | null;
-};
-
-export type WorkspaceAgentPolicy = {
-	workspace_id: string;
-	enabled: boolean;
-	external_policy: 'closed' | 'allowlist' | 'open';
-	forbidden_object_types: string[];
-	approval_floor: string[];
-	pool_limit: number;
-	period_start: string;
-	background_enabled: boolean;
-	background_limit: number;
-};
-
-export type AllowedExternalClient = {
-	client_id: string;
-	client_name: string;
-	max_scopes: string[];
-	require_approval: boolean;
-	status: string;
-};
-
-export type PendingExternalClient = {
-	id: string;
-	name: string;
-	redirect_uris: string[];
-	created_at: string;
-};
-
-export type ExternalClients = {
-	allowed: AllowedExternalClient[];
-	pending: PendingExternalClient[];
-};
+// tygo emits the policy as string; validExternalPolicies in the agents service enforces this set.
+export type WorkspaceAgentPolicy = GeneratedWorkspaceAgentPolicy & { external_policy: 'closed' | 'allowlist' | 'open' };

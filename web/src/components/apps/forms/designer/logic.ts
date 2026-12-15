@@ -1,4 +1,6 @@
+import type * as Domain from '@/api/generated/domain';
 import { FormElementType } from '@/components/apps/forms/renderer/types';
+import { WorkflowConditionSet } from '@/utils/types';
 
 export type FormAnswers = Record<string, unknown>;
 
@@ -21,8 +23,14 @@ export type LogicOperator =
 export type LogicCondition = { field: string; operator: LogicOperator; value?: unknown };
 export type LogicGroup = { match: 'all' | 'any'; conditions: LogicCondition[] };
 export type LogicConditionSet = { match: 'all' | 'any'; groups: LogicGroup[] };
-export type FormJump = { condition: LogicConditionSet; target: number | 'end' };
-export type FormLogic = { show?: LogicConditionSet; require?: LogicConditionSet; jumps?: FormJump[] };
+// The generated domain types carry the stored JSON shape; the designer refines
+// the condition match/operator fields into its own literal unions.
+export type FormJump = Omit<Domain.FormJump, 'condition' | 'target'> & { condition: LogicConditionSet; target: number | 'end' };
+export type FormLogic = Omit<Domain.FormLogic, 'show' | 'require' | 'jumps'> & {
+	show?: LogicConditionSet;
+	require?: LogicConditionSet;
+	jumps?: FormJump[];
+};
 
 export const logicOperators: LogicOperator[] = [
 	'equals',
@@ -42,6 +50,28 @@ export const logicOperators: LogicOperator[] = [
 ];
 
 export const operatorsWithoutValue: LogicOperator[] = ['exists', 'not_exists', 'is_empty'];
+
+// Notification rules travel as contract condition sets (match/operator are
+// plain strings there); the editor works with the literal designer unions.
+export const toLogicConditionSet = (set: WorkflowConditionSet): LogicConditionSet => ({
+	match: set.match,
+	groups: set.groups.map((group) => ({
+		match: group.match,
+		conditions: group.conditions.map((condition) => ({
+			field: condition.field,
+			operator: logicOperators.includes(condition.operator as LogicOperator) ? (condition.operator as LogicOperator) : 'equals',
+			value: condition.value,
+		})),
+	})),
+});
+
+export const toWorkflowConditionSet = (set: LogicConditionSet): WorkflowConditionSet => ({
+	match: set.match,
+	groups: set.groups.map((group) => ({
+		match: group.match,
+		conditions: group.conditions.map((condition) => ({ field: condition.field, operator: condition.operator, value: condition.value })),
+	})),
+});
 
 export type FormPage = {
 	elements: FormElementType[];

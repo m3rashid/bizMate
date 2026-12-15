@@ -1,5 +1,10 @@
 import { permissionLevelNumberToStringMap, permissionLevelNumbers, permissionObjectTypes } from '@/utils/constants';
-import { WorkflowActionType, WorkflowTriggerType } from '@/utils/types';
+import { WorkflowAction, WorkflowActionType, WorkflowConditionSet, WorkflowGraph, WorkflowTriggerType } from '@/utils/types';
+import type {
+	WorkflowActionList as DomainWorkflowActionList,
+	WorkflowConditionSet as DomainWorkflowConditionSet,
+	WorkflowGraph as DomainWorkflowGraph,
+} from '@/api/generated/domain';
 import { TFunction } from 'i18next';
 
 export const triggerOptions = (t: TFunction) =>
@@ -12,6 +17,36 @@ export const triggerOptions = (t: TFunction) =>
 		{ value: 'schedule', label: t('On a schedule') },
 		{ value: 'manual', label: t('Manual run only') },
 	] as Array<{ value: WorkflowTriggerType; label: string }>;
+
+// The Go contract types a condition match as string; the builder only knows
+// "all"/"any", so normalize at the boundary.
+export const toWorkflowConditionSet = (set?: DomainWorkflowConditionSet | null): WorkflowConditionSet => ({
+	match: set?.match === 'any' ? 'any' : 'all',
+	groups: (set?.groups ?? []).map((group) => ({
+		match: group.match === 'any' ? 'any' : 'all',
+		conditions: group.conditions,
+	})),
+});
+
+// The Go contract types action kinds as string; the builder works with the
+// action union, so normalize API definitions at the boundary.
+export const toWorkflowActions = (actions?: DomainWorkflowActionList | null): WorkflowAction[] =>
+	(actions ?? []).map((action) => ({ type: action.type as WorkflowActionType, config: action.config ?? {} }));
+
+export const toWorkflowGraph = (graph?: DomainWorkflowGraph | null): WorkflowGraph => ({
+	nodes: (graph?.nodes ?? []).map((node) => ({
+		id: node.id,
+		type: node.type as WorkflowActionType,
+		config: node.config,
+		join: node.join === 'any' ? 'any' : node.join === 'all' ? 'all' : undefined,
+		position: node.position,
+	})),
+	edges: (graph?.edges ?? []).map((edge) => ({
+		from: edge.from,
+		to: edge.to,
+		when: edge.when ? toWorkflowConditionSet(edge.when) : undefined,
+	})),
+});
 
 export const triggerLabel = (t: TFunction, trigger: string) =>
 	trigger === 'manual' ? t('Manual') : (triggerOptions(t).find((option) => option.value === trigger)?.label ?? trigger);
@@ -33,7 +68,7 @@ export const actionLabel = (t: TFunction, action: string) => actionOptions(t).fi
 
 // One-line summary of what a simulated action would do, from its rendered
 // config, instead of dumping raw internals.
-export const actionSummary = (action: { type: string; config?: Record<string, unknown>; note?: string }) => {
+export const actionSummary = (action: { type: string; config?: Record<string, unknown> | null; note?: string | null }) => {
 	if (action.note) return action.note;
 	const config = action.config ?? {};
 	return Object.entries(config)

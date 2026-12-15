@@ -3,6 +3,7 @@ package tasks
 import (
 	"context"
 
+	"bizMate/contracts"
 	"bizMate/repository"
 
 	"github.com/google/uuid"
@@ -16,45 +17,15 @@ const update_task = "update_task"
 const delete_task = "delete_task"
 const task_attachment = "task_attachment"
 
-type taskAssigneeView struct {
-	ID     uuid.UUID `json:"id"`
-	Name   string    `json:"name"`
-	Email  string    `json:"email"`
-	Avatar string    `json:"avatar"`
-}
-
-type taskCommentView struct {
-	repository.TaskComment
-	UserName   string `json:"user_name"`
-	UserAvatar string `json:"user_avatar"`
-}
-
-type taskListItem struct {
-	repository.Task
-	Assignees    []taskAssigneeView     `json:"assignees"`
-	Labels       []repository.TaskLabel `json:"labels"`
-	SubtaskCount int64                  `json:"subtask_count"`
-}
-
-type taskDetail struct {
-	repository.Task
-	Assignees   []taskAssigneeView             `json:"assignees"`
-	Labels      []repository.TaskLabel         `json:"labels"`
-	Checklist   []repository.TaskChecklistItem `json:"checklist"`
-	Comments    []taskCommentView              `json:"comments"`
-	Attachments []repository.TaskAttachment    `json:"attachments"`
-	Subtasks    []repository.Task              `json:"subtasks"`
-}
-
-func loadTaskDetail(ctx context.Context, queries *repository.Queries, task repository.Task) (taskDetail, error) {
-	detail := taskDetail{Task: task, Assignees: []taskAssigneeView{}, Labels: []repository.TaskLabel{}, Checklist: []repository.TaskChecklistItem{}, Comments: []taskCommentView{}, Attachments: []repository.TaskAttachment{}, Subtasks: []repository.Task{}}
+func loadTaskDetail(ctx context.Context, queries *repository.Queries, task repository.Task) (contracts.TaskDetail, error) {
+	detail := contracts.TaskDetailFromModel(task)
 
 	assignees, err := queries.ListTaskAssignees(ctx, repository.ListTaskAssigneesParams{TaskID: task.ID, WorkspaceID: task.WorkspaceID})
 	if err != nil {
 		return detail, err
 	}
 	for _, assignee := range assignees {
-		detail.Assignees = append(detail.Assignees, taskAssigneeView{ID: assignee.ID, Name: assignee.Name, Email: assignee.Email, Avatar: assignee.Avatar})
+		detail.Assignees = append(detail.Assignees, contracts.TaskAssigneeFromUser(assignee.ID, assignee.Name, assignee.Email, assignee.Avatar))
 	}
 
 	labels, err := queries.ListTaskLabelsForTask(ctx, repository.ListTaskLabelsForTaskParams{TaskID: task.ID, WorkspaceID: task.WorkspaceID})
@@ -62,57 +33,48 @@ func loadTaskDetail(ctx context.Context, queries *repository.Queries, task repos
 		return detail, err
 	}
 	// append keeps the initialized empty slice: nil would serialize as null
-	detail.Labels = append(detail.Labels, labels...)
+	detail.Labels = append(detail.Labels, contracts.TaskLabelsFromModels(labels)...)
 
 	checklist, err := queries.ListTaskChecklistItems(ctx, repository.ListTaskChecklistItemsParams{TaskID: task.ID, WorkspaceID: task.WorkspaceID})
 	if err != nil {
 		return detail, err
 	}
-	detail.Checklist = append(detail.Checklist, checklist...)
+	for _, item := range checklist {
+		detail.Checklist = append(detail.Checklist, contracts.TaskChecklistItemFromModel(item))
+	}
 
 	comments, err := queries.ListTaskComments(ctx, repository.ListTaskCommentsParams{TaskID: task.ID, WorkspaceID: task.WorkspaceID})
 	if err != nil {
 		return detail, err
 	}
 	for _, comment := range comments {
-		detail.Comments = append(detail.Comments, taskCommentView{
-			TaskComment: repository.TaskComment{
-				ID:          comment.ID,
-				TaskID:      comment.TaskID,
-				WorkspaceID: comment.WorkspaceID,
-				Body:        comment.Body,
-				CreatedByID: comment.CreatedByID,
-				Deleted:     comment.Deleted,
-				CreatedAt:   comment.CreatedAt,
-				UpdatedAt:   comment.UpdatedAt,
-			},
-			UserName:   comment.UserName,
-			UserAvatar: comment.UserAvatar,
-		})
+		detail.Comments = append(detail.Comments, contracts.TaskCommentFromRow(comment))
 	}
 
 	attachments, err := queries.ListTaskAttachments(ctx, repository.ListTaskAttachmentsParams{TaskID: task.ID, WorkspaceID: task.WorkspaceID})
 	if err != nil {
 		return detail, err
 	}
-	detail.Attachments = append(detail.Attachments, attachments...)
+	for _, attachment := range attachments {
+		detail.Attachments = append(detail.Attachments, contracts.TaskAttachmentFromModel(attachment))
+	}
 
 	subtasks, err := queries.ListSubtasks(ctx, repository.ListSubtasksParams{ParentID: pgtype.UUID{Bytes: task.ID, Valid: true}, WorkspaceID: task.WorkspaceID})
 	if err != nil {
 		return detail, err
 	}
-	detail.Subtasks = append(detail.Subtasks, subtasks...)
+	detail.Subtasks = append(detail.Subtasks, contracts.TasksFromModels(subtasks)...)
 
 	return detail, nil
 }
 
 // loadTaskListItems adds the assignees and labels of one page in two queries
 // instead of two per task.
-func loadTaskListItems(ctx context.Context, queries *repository.Queries, workspaceId uuid.UUID, tasks []repository.Task) ([]taskListItem, error) {
-	items := make([]taskListItem, 0, len(tasks))
+func loadTaskListItems(ctx context.Context, queries *repository.Queries, workspaceId uuid.UUID, tasks []repository.Task) ([]contracts.TaskListItem, error) {
+	items := make([]contracts.TaskListItem, 0, len(tasks))
 	ids := make([]uuid.UUID, 0, len(tasks))
 	for _, task := range tasks {
-		items = append(items, taskListItem{Task: task, Assignees: []taskAssigneeView{}, Labels: []repository.TaskLabel{}})
+		items = append(items, contracts.TaskListItemFromModel(task))
 		ids = append(ids, task.ID)
 	}
 	if len(ids) == 0 {
@@ -130,7 +92,7 @@ func loadTaskListItems(ctx context.Context, queries *repository.Queries, workspa
 	}
 	for _, assignee := range assignees {
 		i := index[assignee.TaskID]
-		items[i].Assignees = append(items[i].Assignees, taskAssigneeView{ID: assignee.ID, Name: assignee.Name, Email: assignee.Email, Avatar: assignee.Avatar})
+		items[i].Assignees = append(items[i].Assignees, contracts.TaskAssigneeFromUser(assignee.ID, assignee.Name, assignee.Email, assignee.Avatar))
 	}
 
 	labels, err := queries.ListTaskLabelRelationsForWorkspace(ctx, workspaceId)
@@ -142,7 +104,7 @@ func loadTaskListItems(ctx context.Context, queries *repository.Queries, workspa
 		if !ok {
 			continue
 		}
-		items[i].Labels = append(items[i].Labels, repository.TaskLabel{ID: label.ID, WorkspaceID: workspaceId, Name: label.Name, Color: label.Color})
+		items[i].Labels = append(items[i].Labels, contracts.TaskLabelFromModel(repository.TaskLabel{ID: label.ID, WorkspaceID: workspaceId, Name: label.Name, Color: label.Color}))
 	}
 
 	return items, nil

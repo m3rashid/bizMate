@@ -36,7 +36,7 @@ type FormResponseView struct {
 	ID                   uuid.UUID              `json:"id"`
 	LegacyMongoID        *string                `json:"-"`
 	FormID               string                 `json:"form_id"`
-	Deleted              *bool                  `json:"deleted"`
+	Deleted              bool                   `json:"deleted"`
 	WorkspaceID          string                 `json:"workspace_id"`
 	CreatedAt            time.Time              `json:"created_at"`
 	CreatedByID          string                 `json:"created_by_id"`
@@ -143,12 +143,11 @@ func pgTime(value *time.Time) pgtype.Timestamptz {
 }
 
 func formResponseViewFromRow(row FormResponse) FormResponseView {
-	deleted := row.Deleted
 	return FormResponseView{
 		ID:                   row.ID,
 		LegacyMongoID:        row.LegacyMongoID,
 		FormID:               row.FormID.String(),
-		Deleted:              &deleted,
+		Deleted:              row.Deleted,
 		WorkspaceID:          row.WorkspaceID.String(),
 		CreatedAt:            row.CreatedAt.Time,
 		CreatedByID:          row.CreatedByID.String(),

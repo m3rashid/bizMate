@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"bizMate/contracts"
 	"bizMate/i18n"
 	"bizMate/mailer"
 	"bizMate/repository"
@@ -15,7 +16,7 @@ import (
 )
 
 func forgotPassword(ctx *fiber.Ctx) error {
-	reqBody := forgotPasswordReq{}
+	reqBody := contracts.ForgotPasswordReq{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
@@ -26,7 +27,7 @@ func forgotPassword(ctx *fiber.Ctx) error {
 	// same generic response while cooling down, and checked before the lookup,
 	// so the throttle cannot be used to enumerate accounts
 	if !utils.AllowPasswordResetEmail(email) {
-		return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(nil, genericMessage))
+		return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse[any](nil, genericMessage))
 	}
 
 	pgConn, err := utils.GetPostgresDB()
@@ -47,11 +48,11 @@ func forgotPassword(ctx *fiber.Ctx) error {
 			)
 			return fiber.NewError(fiber.StatusInternalServerError)
 		}
-		return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(nil, genericMessage))
+		return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse[any](nil, genericMessage))
 	}
 
 	if !canRecoverAccount(user) {
-		return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(nil, genericMessage))
+		return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse[any](nil, genericMessage))
 	}
 
 	token, err := generatePasswordResetToken(user.ID, user.Email, user.Password)
@@ -63,7 +64,7 @@ func forgotPassword(ctx *fiber.Ctx) error {
 			repository.UserObjectType,
 			repository.LogData{"error": err.Error()},
 		)
-		return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(nil, genericMessage))
+		return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse[any](nil, genericMessage))
 	}
 
 	// best-effort: mail failures stay invisible to the caller so account
@@ -90,11 +91,11 @@ func forgotPassword(ctx *fiber.Ctx) error {
 	}()
 
 	go utils.LogInfo(forgot_password, user.Email, uuid.Nil, repository.UserObjectType)
-	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(nil, genericMessage))
+	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse[any](nil, genericMessage))
 }
 
 func resetPassword(ctx *fiber.Ctx) error {
-	reqBody := resetPasswordReq{}
+	reqBody := contracts.ResetPasswordReq{}
 	if err := utils.ParseBodyAndValidate(ctx, &reqBody); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
@@ -164,17 +165,17 @@ func resetPassword(ctx *fiber.Ctx) error {
 	utils.RecordLoginSuccess(user.Email)
 	go utils.LogInfo(reset_password, user.Email, uuid.Nil, repository.UserObjectType)
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(nil, i18n.ToLocalString(ctx, "Password reset successfully")),
+		utils.SendResponse[any](nil, i18n.ToLocalString(ctx, "Password reset successfully")),
 	)
 }
 
 // sendInvalidPasswordResetLink answers every bad-token case identically, so a
 // caller cannot distinguish expiry, reuse, a deleted user, or a Google account.
 func sendInvalidPasswordResetLink(ctx *fiber.Ctx) error {
-	return ctx.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-		"data":    nil,
-		"success": false,
-		"message": i18n.ToLocalString(ctx, "Invalid or expired reset link"),
+	return ctx.Status(fiber.StatusBadRequest).JSON(contracts.ApiResponse[any]{
+		Data:    nil,
+		Success: false,
+		Message: i18n.ToLocalString(ctx, "Invalid or expired reset link"),
 	})
 }
 
