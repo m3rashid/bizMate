@@ -1,5 +1,5 @@
 # Generates the TypeScript mirror of bizMate/contracts.
-# Run: make gen-types (CI fails when the output is stale).
+# Run: make types (CI fails when the output is stale).
 packages:
   - path: 'bizMate/contracts'
     output_path: 'web/src/api/generated/contracts.ts'

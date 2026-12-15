@@ -37,7 +37,7 @@ gen:
 	@sqlc generate
 
 # Regenerates the TypeScript mirror of bizMate/contracts (tygo.yaml).
-gen-types:
+types:
 	@go run github.com/gzuidhof/tygo@v0.2.21 generate
 
 new-migration:
