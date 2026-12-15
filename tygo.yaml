@@ -4,4 +4,4 @@ packages:
   - path: 'bizMate/contracts'
     output_path: 'web/src/api/generated/contracts.ts'
     frontmatter: |
-      /* eslint-disable */
+      /* oxlint-disable */
