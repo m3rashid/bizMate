@@ -165,4 +165,8 @@ func main() {
 	if err := app.ShutdownWithTimeout(10 * time.Second); err != nil {
 		log.Println("forced shutdown after timeout:", err)
 	}
+	utils.ClosePostgresDB()
+	if mongoDB != nil {
+		_ = mongoDB.Client().Disconnect(context.Background())
+	}
 }
