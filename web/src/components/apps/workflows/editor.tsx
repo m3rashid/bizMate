@@ -550,6 +550,7 @@ export function WorkflowEditor(props: { workspaceId: string; workflowId?: string
 						<div>
 							<h3 className='text-base font-semibold'>{t('Actions')}</h3>
 							<p className='text-disabled text-sm'>{t('Actions run in order.')}</p>
+							{submitAttempted && errors.actions ? <p className='text-danger text-sm'>{t(errors.actions)}</p> : null}
 						</div>
 						<ActionListEditor
 							actions={form.actions}
@@ -745,7 +746,7 @@ export function WorkflowEditor(props: { workspaceId: string; workflowId?: string
 								</Button>
 							</>
 						) : null}
-						<Button type='submit' size='small' disabled={creating || updating || Object.keys(errors).length > 0}>
+						<Button type='submit' size='small' disabled={creating || updating}>
 							{workflowId ? t('Update') : t('Create')}
 						</Button>
 					</ModalFooter>
