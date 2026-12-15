@@ -845,14 +845,42 @@ func (q *Queries) RevokeUserConnectionTokens(ctx context.Context, userID uuid.UU
 	return err
 }
 
-const revokeUserConnections = `-- name: RevokeUserConnections :exec
+const revokeUserConnections = `-- name: RevokeUserConnections :many
 update agent_connections set status = 'revoked', revoked_at = now()
 where user_id = $1 and status = 'active'
+returning id, workspace_id, agent_id, user_id
 `
 
-func (q *Queries) RevokeUserConnections(ctx context.Context, userID uuid.UUID) error {
-	_, err := q.db.Exec(ctx, revokeUserConnections, userID)
-	return err
+type RevokeUserConnectionsRow struct {
+	ID          uuid.UUID `json:"id"`
+	WorkspaceID uuid.UUID `json:"workspace_id"`
+	AgentID     uuid.UUID `json:"agent_id"`
+	UserID      uuid.UUID `json:"user_id"`
+}
+
+func (q *Queries) RevokeUserConnections(ctx context.Context, userID uuid.UUID) ([]RevokeUserConnectionsRow, error) {
+	rows, err := q.db.Query(ctx, revokeUserConnections, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []RevokeUserConnectionsRow
+	for rows.Next() {
+		var i RevokeUserConnectionsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.WorkspaceID,
+			&i.AgentID,
+			&i.UserID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const saveElicitationAnswer = `-- name: SaveElicitationAnswer :exec

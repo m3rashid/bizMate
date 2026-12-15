@@ -160,6 +160,9 @@ func runDueSchedules(ctx context.Context, q utils.Queue) {
 					Prompt:      schedule.Prompt,
 				})
 				if runErr == nil {
+					go utils.LogInfo(repository.AgentEventRunProposed, "", schedule.WorkspaceID, repository.AgentObjectType, repository.LogData{
+						"agent_id": schedule.AgentID.String(), "owner_id": agentRow.OwnerID.String(), "run_id": run.ID.String(),
+					})
 					dispatchScheduledRun(ctx, q, queries, run.ID)
 				}
 			}

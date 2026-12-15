@@ -65,6 +65,9 @@ func createAgentRun(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
+	go utils.LogInfo(repository.AgentEventRunProposed, "", agent.WorkspaceID, repository.AgentObjectType, repository.LogData{
+		"agent_id": agent.ID.String(), "owner_id": agent.OwnerID.String(), "run_id": run.ID.String(),
+	})
 	agentdomain.StartRun(ctx.Context(), queries, run.ID)
 
 	return ctx.Status(fiber.StatusCreated).JSON(

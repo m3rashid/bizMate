@@ -144,6 +144,9 @@ func ApproveAndResume(ctx context.Context, queries *repository.Queries, approval
 	_, _ = (RunStore{Queries: queries}).AppendEvent(ctx, run.ID, "approval.decided", map[string]interface{}{
 		"approvalId": approvalID.String(), "decision": "approved",
 	})
+	go utils.LogInfo(repository.AgentEventActionApproved, "", run.WorkspaceID, repository.AgentObjectType, repository.LogData{
+		"agent_id": run.AgentID.String(), "owner_id": run.OwnerID.String(), "action_id": action.ID.String(), "approval_id": approvalID.String(),
+	})
 	StartApprovalResume(ctx, queries, action.ID)
 	return action.ID, nil
 }
@@ -208,5 +211,10 @@ func RejectApproval(ctx context.Context, queries *repository.Queries, approvalID
 	_, _ = (RunStore{Queries: queries}).AppendEvent(ctx, action.RunID, "approval.decided", map[string]interface{}{
 		"approvalId": approvalID.String(), "decision": "rejected",
 	})
+	if run, err := queries.GetAgentRun(ctx, action.RunID); err == nil {
+		go utils.LogInfo(repository.AgentEventActionRejected, "", run.WorkspaceID, repository.AgentObjectType, repository.LogData{
+			"agent_id": run.AgentID.String(), "owner_id": run.OwnerID.String(), "action_id": action.ID.String(), "approval_id": approvalID.String(),
+		})
+	}
 	return nil
 }

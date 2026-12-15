@@ -32,7 +32,24 @@ type Tokens struct {
 // re-consent after a credential change.
 func RevokeConnectionsForUser(ctx context.Context, q *repository.Queries, userID uuid.UUID) {
 	_ = q.RevokeUserConnectionTokens(ctx, userID)
-	_ = q.RevokeUserConnections(ctx, userID)
+	connections, err := q.RevokeUserConnections(ctx, userID)
+	if err != nil {
+		return
+	}
+	for _, connection := range connections {
+		logConnectionRevoked(connection.WorkspaceID, connection.AgentID, connection.UserID, connection.ID, "credential_change")
+	}
+}
+
+// logConnectionRevoked keeps bulk revocations (credential change, token theft,
+// idle expiry, RFC 7009) in the same audit trail as the explicit endpoint.
+func logConnectionRevoked(workspaceID, agentID, userID, connectionID uuid.UUID, cause string) {
+	if workspaceID == uuid.Nil || connectionID == uuid.Nil {
+		return
+	}
+	go utils.LogInfo(repository.AgentEventConnectionRevoked, "", workspaceID, repository.AgentObjectType, repository.LogData{
+		"agent_id": agentID.String(), "owner_id": userID.String(), "connection_id": connectionID.String(), "cause": cause,
+	})
 }
 
 func marshalJSON(value interface{}) []byte {
@@ -339,18 +356,22 @@ func (s Service) Refresh(ctx context.Context, clientID uuid.UUID, refreshToken s
 		return Tokens{}, ErrInvalidGrant
 	}
 	if row.RevokedAt.Valid {
+		connection, _ := q.GetAgentConnection(ctx, row.ConnectionID)
 		_ = q.RevokeTokenFamily(ctx, row.FamilyID)
 		_, _ = q.RevokeAgentConnection(ctx, row.ConnectionID)
 		_ = tx.Commit(ctx)
+		logConnectionRevoked(connection.WorkspaceID, connection.AgentID, connection.UserID, connection.ID, "refresh_reuse")
 		return Tokens{}, ErrInvalidGrant
 	}
 	if !row.ExpiresAt.Valid || time.Now().After(row.ExpiresAt.Time) {
 		return Tokens{}, ErrInvalidGrant
 	}
 	if row.LastUsedAt.Valid && time.Since(row.LastUsedAt.Time) > RefreshTokenTTL*time.Second {
+		connection, _ := q.GetAgentConnection(ctx, row.ConnectionID)
 		_ = q.RevokeTokenFamily(ctx, row.FamilyID)
 		_, _ = q.RevokeAgentConnection(ctx, row.ConnectionID)
 		_ = tx.Commit(ctx)
+		logConnectionRevoked(connection.WorkspaceID, connection.AgentID, connection.UserID, connection.ID, "idle_expiry")
 		return Tokens{}, ErrInvalidGrant
 	}
 
@@ -398,9 +419,16 @@ func (s Service) Revoke(ctx context.Context, clientID uuid.UUID, token string) e
 	}
 
 	_ = q.RevokeOAuthToken(ctx, row.ID)
+	connection, _ := q.GetAgentConnection(ctx, row.ConnectionID)
 	if row.Kind == "refresh" {
 		_ = q.RevokeTokenFamily(ctx, row.FamilyID)
 		_, _ = q.RevokeAgentConnection(ctx, row.ConnectionID)
 	}
-	return tx.Commit(ctx)
+	if err := tx.Commit(ctx); err != nil {
+		return err
+	}
+	if row.Kind == "refresh" {
+		logConnectionRevoked(connection.WorkspaceID, connection.AgentID, connection.UserID, connection.ID, "client_revoke")
+	}
+	return nil
 }

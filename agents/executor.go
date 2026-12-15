@@ -604,6 +604,13 @@ func ProposeExternalAction(ctx context.Context, queries *repository.Queries, act
 	if err != nil {
 		return uuid.Nil, uuid.Nil, err
 	}
+	proposalData := repository.LogData{
+		"agent_id": run.AgentID.String(), "owner_id": run.OwnerID.String(), "run_id": run.ID.String(),
+	}
+	if actor.ClientID != nil {
+		proposalData["client_id"] = actor.ClientID.String()
+	}
+	go utils.LogInfo(repository.AgentEventRunProposed, "", run.WorkspaceID, repository.AgentObjectType, proposalData)
 	claimed, err := queries.ClaimAgentRun(ctx, run.ID)
 	if err != nil {
 		return uuid.Nil, uuid.Nil, err

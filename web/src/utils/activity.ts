@@ -55,6 +55,7 @@ const actionLabels: Record<string, string> = {
 	remove_passkey: 'Removed a passkey',
 	passkey_login: 'Signed in with a passkey',
 	agent_created: 'Created an agent',
+	agent_run_proposed: 'Agent run proposed',
 	agent_run_started: 'Agent run started',
 	agent_run_completed: 'Agent run completed',
 	agent_run_failed: 'Agent run failed',
