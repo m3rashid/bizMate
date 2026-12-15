@@ -32,6 +32,7 @@ export const notificationCategories = [
 	{ value: 'task_comment', label: 'Task comments' },
 	{ value: 'task_due', label: 'Task due dates' },
 	{ value: 'calendar_event', label: 'Calendar events' },
+	{ value: 'agent', label: 'Agent activity' },
 ];
 
 function invalidateNotifications() {

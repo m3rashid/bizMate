@@ -11,7 +11,7 @@ const WorkflowCategory = notificationservice.WorkflowCategory
 const notify_form_response = "notify_form_response"
 
 // NotificationCategories is every category a user can configure.
-var NotificationCategories = []string{FormResponseCategory, notificationservice.TaskAssignedCategory, notificationservice.TaskCommentCategory, notificationservice.TaskDueCategory, CalendarEventCategory, WorkflowCategory}
+var NotificationCategories = []string{FormResponseCategory, notificationservice.TaskAssignedCategory, notificationservice.TaskCommentCategory, notificationservice.TaskDueCategory, CalendarEventCategory, WorkflowCategory, notificationservice.AgentCategory}
 
 type NotificationPreference struct {
 	Category string `json:"category"`

@@ -6,6 +6,7 @@ import (
 
 	"bizMate/repository"
 	"bizMate/services/credits"
+	"bizMate/services/notifications"
 	permissionservice "bizMate/services/permissions"
 	"bizMate/utils"
 
@@ -147,6 +148,12 @@ func ApproveAndResume(ctx context.Context, queries *repository.Queries, approval
 	go utils.LogInfo(repository.AgentEventActionApproved, "", run.WorkspaceID, repository.AgentObjectType, repository.LogData{
 		"agent_id": run.AgentID.String(), "owner_id": run.OwnerID.String(), "action_id": action.ID.String(), "approval_id": approvalID.String(),
 	})
+	agentName := "Your agent"
+	if agentRow, err := queries.GetAgentById(ctx, run.AgentID); err == nil {
+		agentName = agentRow.Name
+	}
+	notifications.NotifyAgentUser(ctx, queries, run.WorkspaceID, run.OwnerID, "Approval accepted",
+		agentName+"'s action was approved and is running.", "/app/"+run.WorkspaceID.String()+"/approvals", approvalID)
 	StartApprovalResume(ctx, queries, action.ID)
 	return action.ID, nil
 }
@@ -215,6 +222,12 @@ func RejectApproval(ctx context.Context, queries *repository.Queries, approvalID
 		go utils.LogInfo(repository.AgentEventActionRejected, "", run.WorkspaceID, repository.AgentObjectType, repository.LogData{
 			"agent_id": run.AgentID.String(), "owner_id": run.OwnerID.String(), "action_id": action.ID.String(), "approval_id": approvalID.String(),
 		})
+		agentName := "Your agent"
+		if agentRow, err := queries.GetAgentById(ctx, run.AgentID); err == nil {
+			agentName = agentRow.Name
+		}
+		notifications.NotifyAgentUser(ctx, queries, run.WorkspaceID, run.OwnerID, "Approval rejected",
+			agentName+"'s action was rejected.", "/app/"+run.WorkspaceID.String()+"/approvals", approvalID)
 	}
 	return nil
 }
