@@ -133,6 +133,64 @@ func WorkspaceInviteFromRow(row repository.GetWorkspaceInviteByEmailRow) Workspa
 	}
 }
 
+// WorkspaceUser is one member row of the workspace user list: the member's
+// account fields plus the role they hold in the workspace.
+type WorkspaceUser struct {
+	ID          uuid.UUID `json:"id"`
+	Name        string    `json:"name"`
+	Email       string    `json:"email"`
+	Phone       string    `json:"phone"`
+	Avatar      string    `json:"avatar"`
+	Deactivated *bool     `json:"deactivated"`
+	CreatedAt   time.Time `json:"created_at"`
+	Provider    string    `json:"provider"`
+	RoleID      *string   `json:"role_id"`
+	RoleName    *string   `json:"role_name"`
+}
+
+func WorkspaceUserFromRow(row repository.PaginateUsersInWorkspaceRow) WorkspaceUser {
+	return WorkspaceUser{
+		ID:          row.ID,
+		Name:        row.Name,
+		Email:       row.Email,
+		Phone:       row.Phone,
+		Avatar:      row.Avatar,
+		Deactivated: row.Deactivated,
+		CreatedAt:   row.CreatedAt.Time,
+		Provider:    row.Provider,
+		RoleID:      optionalUUID(row.RoleID),
+		RoleName:    row.RoleName,
+	}
+}
+
+func WorkspaceUsersFromRows(rows []repository.PaginateUsersInWorkspaceRow) []WorkspaceUser {
+	out := make([]WorkspaceUser, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, WorkspaceUserFromRow(row))
+	}
+	return out
+}
+
+// WorkspaceMember is one workspace member as pickers see it: id and display
+// name only, so emails stay private.
+type WorkspaceMember struct {
+	ID   uuid.UUID `json:"id"`
+	Name string    `json:"name"`
+}
+
+// WorkspaceMembersFromRows keeps a nil list nil so the JSON payload is
+// unchanged (null stays null, a list stays a list).
+func WorkspaceMembersFromRows(rows []repository.ListWorkspaceMembersRow) []WorkspaceMember {
+	if rows == nil {
+		return nil
+	}
+	out := make([]WorkspaceMember, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, WorkspaceMember{ID: row.ID, Name: row.Name})
+	}
+	return out
+}
+
 // AuthSession is the check-auth answer: the signed-in user and a bearer token.
 type AuthSession struct {
 	User  PartialUser `json:"user"`

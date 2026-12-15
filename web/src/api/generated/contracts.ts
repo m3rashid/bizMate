@@ -391,6 +391,30 @@ export interface WorkspaceInvite {
   created_by_id: any /* uuid.UUID */;
 }
 /**
+ * WorkspaceUser is one member row of the workspace user list: the member's
+ * account fields plus the role they hold in the workspace.
+ */
+export interface WorkspaceUser {
+  id: any /* uuid.UUID */;
+  name: string;
+  email: string;
+  phone: string;
+  avatar: string;
+  deactivated?: boolean;
+  created_at: any /* time.Time */;
+  provider: string;
+  role_id?: string;
+  role_name?: string;
+}
+/**
+ * WorkspaceMember is one workspace member as pickers see it: id and display
+ * name only, so emails stay private.
+ */
+export interface WorkspaceMember {
+  id: any /* uuid.UUID */;
+  name: string;
+}
+/**
  * AuthSession is the check-auth answer: the signed-in user and a bearer token.
  */
 export interface AuthSession {

@@ -327,7 +327,7 @@ func sendRegistrationEmailTaken(ctx *fiber.Ctx) error {
 func paginateWorkspaceUsers(ctx *fiber.Ctx) error {
 	_, workspaceId := utils.GetUserAndWorkspaceIdsOrZero(ctx)
 
-	paginationRes := utils.PaginationResponse[repository.PaginateUsersInWorkspaceRow]{}
+	paginationRes := utils.PaginationResponse[contracts.WorkspaceUser]{}
 	if err := paginationRes.ParseQuery(ctx, 50); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Incorrect Parameters"))
 	}
@@ -353,7 +353,7 @@ func paginateWorkspaceUsers(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
-	paginationRes.Docs = users
+	paginationRes.Docs = contracts.WorkspaceUsersFromRows(users)
 	usersCount, err := queries.GetAllUsersInWorkspaceCount(ctx.Context(), repository.GetAllUsersInWorkspaceCountParams{
 		WorkspaceID: workspaceId,
 		Search:      search,
@@ -389,6 +389,6 @@ func listWorkspaceMembers(ctx *fiber.Ctx) error {
 	}
 
 	return ctx.Status(fiber.StatusOK).JSON(
-		utils.SendResponse(members, i18n.ToLocalString(ctx, "Workspace members fetched successfully")),
+		utils.SendResponse(contracts.WorkspaceMembersFromRows(members), i18n.ToLocalString(ctx, "Workspace members fetched successfully")),
 	)
 }

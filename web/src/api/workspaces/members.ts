@@ -1,4 +1,6 @@
-export type WorkspaceMember = { id: string; name: string };
+import type { WorkspaceMember } from '@/api/generated/contracts';
+
+export type { WorkspaceMember };
 
 // Picker options: emails stay private, so only colliding names get a short,
 // non-sensitive id suffix that tells the members apart.

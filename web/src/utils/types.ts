@@ -46,21 +46,7 @@ import type { PaginationResponse as GeneratedPaginationResponse } from '@/api/ge
 // page metadata without the documents, derived from the contract
 export type PaginationType = Omit<GeneratedPaginationResponse<unknown>, 'docs'>;
 
-export type BaseModel = {
-	id: ID;
-	deleted?: boolean;
-	created_at: string;
-};
-
-export type User = BaseModel & {
-	name: string;
-	email: string;
-	phone?: string;
-	deactivated?: boolean;
-	avatar?: string;
-	role_id?: string | null;
-	role_name?: string | null;
-};
+export type { WorkspaceUser as User } from '@/api/generated/contracts';
 export type CookieUser = { userId: string; email: string; avatar: string };
 
 export type { Workspace, WorkspaceInvite, WorkspaceInviteRecord } from '@/api/generated/contracts';
