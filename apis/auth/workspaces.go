@@ -525,6 +525,7 @@ func pauseAgentsForDepartingMember(ctx context.Context, queries *repository.Quer
 		for _, agent := range agents {
 			_, _ = queries.UpdateAgentStatus(ctx, repository.UpdateAgentStatusParams{ID: agent.ID, WorkspaceID: workspaceId, Status: "paused"})
 			_ = queries.CancelPendingApprovalsForAgent(ctx, agent.ID)
+			_ = queries.CancelWaitingRunsForAgent(ctx, agent.ID)
 		}
 	}
 

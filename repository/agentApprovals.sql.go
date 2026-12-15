@@ -13,9 +13,14 @@ import (
 )
 
 const cancelApprovalsForRun = `-- name: CancelApprovalsForRun :exec
-update approval_requests set status = 'canceled', decided_at = now()
-where status = 'pending'
-  and action_id in (select id from agent_actions where run_id = $1)
+with canceled as (
+  update approval_requests set status = 'canceled', decided_at = now()
+  where status = 'pending'
+    and action_id in (select aa.id from agent_actions aa where aa.run_id = $1)
+  returning action_id
+)
+update agent_actions set status = 'failed'
+where id in (select action_id from canceled) and status in ('pending_approval', 'approved')
 `
 
 func (q *Queries) CancelApprovalsForRun(ctx context.Context, runID uuid.UUID) error {
@@ -576,16 +581,17 @@ func (q *Queries) SetAgentActionStatus(ctx context.Context, arg SetAgentActionSt
 }
 
 const setAgentActionUndoPayload = `-- name: SetAgentActionUndoPayload :exec
-update agent_actions set undo_payload = $2 where id = $1
+update agent_actions set undo_payload = $2, undo_expires_at = $3 where id = $1
 `
 
 type SetAgentActionUndoPayloadParams struct {
-	ID          uuid.UUID `json:"id"`
-	UndoPayload []byte    `json:"undo_payload"`
+	ID            uuid.UUID          `json:"id"`
+	UndoPayload   []byte             `json:"undo_payload"`
+	UndoExpiresAt pgtype.Timestamptz `json:"undo_expires_at"`
 }
 
 func (q *Queries) SetAgentActionUndoPayload(ctx context.Context, arg SetAgentActionUndoPayloadParams) error {
-	_, err := q.db.Exec(ctx, setAgentActionUndoPayload, arg.ID, arg.UndoPayload)
+	_, err := q.db.Exec(ctx, setAgentActionUndoPayload, arg.ID, arg.UndoPayload, arg.UndoExpiresAt)
 	return err
 }
 

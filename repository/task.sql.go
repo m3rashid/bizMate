@@ -686,6 +686,39 @@ func (q *Queries) GetTaskById(ctx context.Context, arg GetTaskByIdParams) (Task,
 	return i, err
 }
 
+const getTaskByIdForUpdate = `-- name: GetTaskByIdForUpdate :one
+select id, workspace_id, project_id, parent_id, title, description, status, priority, due_date, source_type, source_id, created_by_id, updated_by_id, deleted, created_at, updated_at from tasks where id = $1 and workspace_id = $2 and deleted = false for update
+`
+
+type GetTaskByIdForUpdateParams struct {
+	ID          uuid.UUID `json:"id"`
+	WorkspaceID uuid.UUID `json:"workspace_id"`
+}
+
+func (q *Queries) GetTaskByIdForUpdate(ctx context.Context, arg GetTaskByIdForUpdateParams) (Task, error) {
+	row := q.db.QueryRow(ctx, getTaskByIdForUpdate, arg.ID, arg.WorkspaceID)
+	var i Task
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.ProjectID,
+		&i.ParentID,
+		&i.Title,
+		&i.Description,
+		&i.Status,
+		&i.Priority,
+		&i.DueDate,
+		&i.SourceType,
+		&i.SourceID,
+		&i.CreatedByID,
+		&i.UpdatedByID,
+		&i.Deleted,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const listSubtasks = `-- name: ListSubtasks :many
 select id, workspace_id, project_id, parent_id, title, description, status, priority, due_date, source_type, source_id, created_by_id, updated_by_id, deleted, created_at, updated_at from tasks where parent_id = $1 and workspace_id = $2 and deleted = false order by created_at asc
 `

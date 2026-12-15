@@ -226,6 +226,7 @@ func updateAgentStatus(ctx *fiber.Ctx) error {
 		if err := queries.CancelPendingApprovalsForAgent(ctx.Context(), agent.ID); err != nil {
 			return fiber.NewError(fiber.StatusInternalServerError)
 		}
+		_ = queries.CancelWaitingRunsForAgent(ctx.Context(), agent.ID)
 	}
 
 	go utils.LogInfo(agentStatusEventCode(req.Status), utils.GetUserEmailFromCtx(ctx), agent.WorkspaceID, repository.AgentObjectType, repository.LogData{

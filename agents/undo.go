@@ -10,7 +10,6 @@ import (
 	"bizMate/utils"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5/pgtype"
 )
 
 var (
@@ -20,7 +19,8 @@ var (
 )
 
 // ExecuteUndo reverses one completed action inside its undo window. It is
-// idempotent: an action that is no longer done is refused.
+// idempotent: an action that is no longer done is refused. The version check
+// and the mutation share one transaction with a row lock on the object.
 func ExecuteUndo(ctx context.Context, queries *repository.Queries, workspaceID, actionID uuid.UUID) (repository.AgentAction, error) {
 	action, err := queries.GetAgentAction(ctx, actionID)
 	if err != nil {
@@ -33,33 +33,37 @@ func ExecuteUndo(ctx context.Context, queries *repository.Queries, workspaceID, 
 		return repository.AgentAction{}, ErrUndoWindowClosed
 	}
 
-	var payload struct {
-		Op         string          `json:"op"`
-		ObjectType string          `json:"object_type"`
-		ObjectID   uuid.UUID       `json:"object_id"`
-		Version    *time.Time      `json:"version,omitempty"`
-		Snapshot   json.RawMessage `json:"snapshot,omitempty"`
-	}
+	var payload undoPayload
 	if err := json.Unmarshal(action.UndoPayload, &payload); err != nil {
 		return repository.AgentAction{}, ErrUndoNotAllowed
 	}
 
-	if payload.Version != nil && payload.ObjectType == string(repository.TaskObjectType) {
-		task, err := queries.GetTaskById(ctx, repository.GetTaskByIdParams{ID: payload.ObjectID, WorkspaceID: workspaceID})
-		if err != nil {
-			return repository.AgentAction{}, err
-		}
-		if !task.UpdatedAt.Time.Equal(*payload.Version) {
-			return repository.AgentAction{}, ErrUndoConflict
-		}
+	pgConn, err := utils.GetPostgresDB()
+	if err != nil {
+		return repository.AgentAction{}, err
 	}
+	tx, err := pgConn.Begin(ctx)
+	if err != nil {
+		return repository.AgentAction{}, err
+	}
+	defer tx.Rollback(ctx)
+	q := queries.WithTx(tx)
 
 	switch payload.Op {
 	case "delete":
 		if payload.ObjectType != string(repository.TaskObjectType) {
 			return repository.AgentAction{}, ErrUndoNotAllowed
 		}
-		if err := queries.DeleteTask(ctx, repository.DeleteTaskParams{ID: payload.ObjectID, WorkspaceID: workspaceID}); err != nil {
+		if payload.Version != nil {
+			task, err := q.GetTaskByIdForUpdate(ctx, repository.GetTaskByIdForUpdateParams{ID: payload.ObjectID, WorkspaceID: workspaceID})
+			if err != nil {
+				return repository.AgentAction{}, err
+			}
+			if !task.UpdatedAt.Time.Equal(*payload.Version) {
+				return repository.AgentAction{}, ErrUndoConflict
+			}
+		}
+		if err := q.DeleteTask(ctx, repository.DeleteTaskParams{ID: payload.ObjectID, WorkspaceID: workspaceID}); err != nil {
 			return repository.AgentAction{}, err
 		}
 	case "restore":
@@ -70,14 +74,18 @@ func ExecuteUndo(ctx context.Context, queries *repository.Queries, workspaceID, 
 		if err := json.Unmarshal(payload.Snapshot, &before); err != nil {
 			return repository.AgentAction{}, ErrUndoNotAllowed
 		}
-		current, err := queries.GetTaskById(ctx, repository.GetTaskByIdParams{ID: payload.ObjectID, WorkspaceID: workspaceID})
+		current, err := q.GetTaskByIdForUpdate(ctx, repository.GetTaskByIdForUpdateParams{ID: payload.ObjectID, WorkspaceID: workspaceID})
 		if err != nil {
 			return repository.AgentAction{}, err
 		}
-		if !current.UpdatedAt.Time.Equal(before.UpdatedAt.Time) {
+		expected := before.UpdatedAt.Time
+		if payload.Version != nil {
+			expected = *payload.Version
+		}
+		if !current.UpdatedAt.Time.Equal(expected) {
 			return repository.AgentAction{}, ErrUndoConflict
 		}
-		if err := queries.UpdateTask(ctx, repository.UpdateTaskParams{
+		if err := q.UpdateTask(ctx, repository.UpdateTaskParams{
 			Title:       before.Title,
 			Description: before.Description,
 			Status:      before.Status,
@@ -89,22 +97,34 @@ func ExecuteUndo(ctx context.Context, queries *repository.Queries, workspaceID, 
 		}); err != nil {
 			return repository.AgentAction{}, err
 		}
+		if len(payload.Assignees) > 0 {
+			if err := q.RemoveAllTaskAssignees(ctx, repository.RemoveAllTaskAssigneesParams{TaskID: payload.ObjectID, WorkspaceID: workspaceID}); err != nil {
+				return repository.AgentAction{}, err
+			}
+			for _, assignee := range payload.Assignees {
+				if err := q.AddTaskAssignee(ctx, repository.AddTaskAssigneeParams{TaskID: payload.ObjectID, UserID: assignee, WorkspaceID: workspaceID}); err != nil {
+					return repository.AgentAction{}, err
+				}
+			}
+		}
 	default:
 		return repository.AgentAction{}, ErrUndoNotAllowed
 	}
 
-	updated, err := queries.SetAgentActionStatus(ctx, repository.SetAgentActionStatusParams{
+	updated, err := q.SetAgentActionStatus(ctx, repository.SetAgentActionStatusParams{
 		ID:         action.ID,
 		Status:     "undone",
-		ExecutedAt: pgtype.Timestamptz{Time: time.Now(), Valid: true},
+		ExecutedAt: action.ExecutedAt,
 		Status_2:   "done",
 	})
 	if err != nil {
 		return repository.AgentAction{}, err
 	}
+	if err := tx.Commit(ctx); err != nil {
+		return repository.AgentAction{}, err
+	}
 
-	run, err := queries.GetAgentRun(ctx, action.RunID)
-	if err == nil {
+	if run, err := queries.GetAgentRun(ctx, action.RunID); err == nil {
 		_, _ = (RunStore{Queries: queries}).AppendEvent(ctx, run.ID, "action.undone", map[string]interface{}{"actionId": action.ID.String()})
 		go utils.LogInfo(repository.AgentEventActionUndone, "", workspaceID, repository.AgentObjectType, repository.LogData{
 			"agent_id": run.AgentID.String(), "owner_id": run.OwnerID.String(), "action_id": action.ID.String(),

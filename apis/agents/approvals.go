@@ -250,6 +250,9 @@ func decideApproval(ctx *fiber.Ctx) error {
 		if _, err := txQueries.UpdateAgentRunStatus(ctx.Context(), repository.UpdateAgentRunStatusParams{
 			ID: run.ID, Status: "canceled", ErrorCode: &rejectedCode, Status_2: "waiting_approval",
 		}); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return fiber.NewError(fiber.StatusConflict, i18n.ToLocalString(ctx, "This run is no longer waiting for approval"))
+			}
 			return fiber.NewError(fiber.StatusInternalServerError)
 		}
 		if err := tx.Commit(ctx.Context()); err != nil {
@@ -337,6 +340,10 @@ func decideApproval(ctx *fiber.Ctx) error {
 	if _, err := txQueries.UpdateAgentRunStatus(ctx.Context(), repository.UpdateAgentRunStatusParams{
 		ID: run.ID, Status: "queued", Status_2: "waiting_approval",
 	}); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			// canceled or paused after the decision was read: nothing to resume
+			return fiber.NewError(fiber.StatusConflict, i18n.ToLocalString(ctx, "This run is no longer waiting for approval"))
+		}
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 	if err := tx.Commit(ctx.Context()); err != nil {

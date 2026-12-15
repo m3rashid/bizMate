@@ -350,7 +350,8 @@ func ExecuteApprovedAction(ctx context.Context, queries *repository.Queries, act
 		fail("run_not_found")
 		return
 	}
-	if _, err := queries.ClaimAgentRun(ctx, run.ID); err != nil {
+	claimedRun, err := queries.ClaimAgentRun(ctx, run.ID)
+	if err != nil {
 		// the run was canceled while the approval was pending: put the action
 		// back so it can be rejected cleanly
 		_, _ = queries.SetAgentActionStatus(persistCtx, repository.SetAgentActionStatusParams{
@@ -358,6 +359,17 @@ func ExecuteApprovedAction(ctx context.Context, queries *repository.Queries, act
 			Status:   "approved",
 			Status_2: "executing",
 		})
+		return
+	}
+	run = claimedRun
+
+	// the budget can exhaust between the decision and the execution
+	if exhausted, budgetErr := BudgetExhausted(ctx, queries, run); budgetErr != nil || exhausted {
+		code := "budget_exhausted"
+		if budgetErr != nil {
+			code = "budget_check_failed"
+		}
+		fail(code)
 		return
 	}
 
@@ -395,13 +407,14 @@ func ExecuteApprovedAction(ctx context.Context, queries *repository.Queries, act
 }
 
 // stampUndoVersion records the object's version after execution so undo can
-// refuse to delete an object that changed since.
+// refuse to reverse an object that changed since, and restarts the 24h window
+// from execution (an approval can wait days before it runs).
 func stampUndoVersion(ctx context.Context, queries *repository.Queries, run repository.AgentRun, action repository.AgentAction) {
 	if action.UndoPayload == nil {
 		return
 	}
 	var payload undoPayload
-	if json.Unmarshal(action.UndoPayload, &payload) != nil || payload.Op != "delete" || payload.ObjectType != string(repository.TaskObjectType) {
+	if json.Unmarshal(action.UndoPayload, &payload) != nil || payload.ObjectType != string(repository.TaskObjectType) {
 		return
 	}
 	task, err := queries.GetTaskById(ctx, repository.GetTaskByIdParams{ID: payload.ObjectID, WorkspaceID: run.WorkspaceID})
@@ -414,7 +427,11 @@ func stampUndoVersion(ctx context.Context, queries *repository.Queries, run repo
 	if err != nil {
 		return
 	}
-	_ = queries.SetAgentActionUndoPayload(ctx, repository.SetAgentActionUndoPayloadParams{ID: action.ID, UndoPayload: raw})
+	_ = queries.SetAgentActionUndoPayload(ctx, repository.SetAgentActionUndoPayloadParams{
+		ID:            action.ID,
+		UndoPayload:   raw,
+		UndoExpiresAt: pgtype.Timestamptz{Time: time.Now().Add(undoWindow), Valid: true},
+	})
 }
 
 const undoWindow = 24 * time.Hour
@@ -488,6 +505,7 @@ func ProposeAction(ctx context.Context, queries *repository.Queries, run reposit
 	}
 
 	var snapshot json.RawMessage
+	var assignees []uuid.UUID
 	if tool.Undo == UndoRestore {
 		task, err := queries.GetTaskById(ctx, repository.GetTaskByIdParams{ID: objectID, WorkspaceID: run.WorkspaceID})
 		if err != nil {
@@ -496,11 +514,23 @@ func ProposeAction(ctx context.Context, queries *repository.Queries, run reposit
 		if snapshot, err = json.Marshal(task); err != nil {
 			return uuid.Nil, err
 		}
+		if rows, err := queries.ListTaskAssignees(ctx, repository.ListTaskAssigneesParams{TaskID: objectID, WorkspaceID: run.WorkspaceID}); err == nil {
+			for _, row := range rows {
+				assignees = append(assignees, row.ID)
+			}
+		}
 	}
 
 	diff, undo, err := buildProposal(tool, objectID, input, snapshot)
 	if err != nil {
 		return uuid.Nil, err
+	}
+	if len(assignees) > 0 && undo != nil {
+		var payload undoPayload
+		if json.Unmarshal(undo, &payload) == nil {
+			payload.Assignees = assignees
+			undo, _ = json.Marshal(payload)
+		}
 	}
 
 	pgConn, err := utils.GetPostgresDB()

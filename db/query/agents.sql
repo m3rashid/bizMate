@@ -61,8 +61,17 @@ returning *;
 select * from workspace_agent_policies where workspace_id = $1;
 
 -- name: CancelPendingApprovalsForAgent :exec
-update approval_requests set status = 'canceled', decided_at = now()
-where status = 'pending'
-  and action_id in (
-    select a.id from agent_actions a join agent_runs r on r.id = a.run_id where r.agent_id = $1
-  );
+with canceled as (
+  update approval_requests set status = 'canceled', decided_at = now()
+  where status = 'pending'
+    and action_id in (
+      select a.id from agent_actions a join agent_runs r on r.id = a.run_id where r.agent_id = $1
+    )
+  returning action_id
+)
+update agent_actions set status = 'failed'
+where id in (select action_id from canceled) and status in ('pending_approval', 'approved');
+
+-- name: CancelWaitingRunsForAgent :exec
+update agent_runs set status = 'canceled', error_code = 'agent_paused'
+where agent_id = $1 and status in ('queued', 'waiting_approval');
