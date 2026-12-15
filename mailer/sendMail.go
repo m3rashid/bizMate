@@ -23,23 +23,26 @@ type Mail struct {
 const charSet = "UTF-8"
 
 // one SES client per process: rebuilding the AWS config on every email made
-// each send needlessly slow
+// each send needlessly slow. Only success is cached: a transient config
+// failure must not disable email until restart.
 var (
-	sesClientOnce sync.Once
-	sesClient     *ses.Client
-	sesClientErr  error
+	sesClientMu sync.Mutex
+	sesClient   *ses.Client
 )
 
 func getSESClient() (*ses.Client, error) {
-	sesClientOnce.Do(func() {
-		cfg, err := config.LoadDefaultConfig(context.TODO(), config.WithRegion(utils.Env.AwsRegion), config.WithSharedConfigProfile(""))
-		if err != nil {
-			sesClientErr = fmt.Errorf("failed to load AWS configuration: %w", err)
-			return
-		}
-		sesClient = ses.NewFromConfig(cfg)
-	})
-	return sesClient, sesClientErr
+	sesClientMu.Lock()
+	defer sesClientMu.Unlock()
+
+	if sesClient != nil {
+		return sesClient, nil
+	}
+	cfg, err := config.LoadDefaultConfig(context.TODO(), config.WithRegion(utils.Env.AwsRegion), config.WithSharedConfigProfile(""))
+	if err != nil {
+		return nil, fmt.Errorf("failed to load AWS configuration: %w", err)
+	}
+	sesClient = ses.NewFromConfig(cfg)
+	return sesClient, nil
 }
 
 func (mail Mail) Send() error {
@@ -86,6 +89,10 @@ func (mail Mail) Send() error {
 		return err
 	}
 
-	fmt.Printf("Email sent successfully. MessageID: %s\n", *res.MessageId)
+	// MessageId is optional in the SES response: printing it unguarded crashed
+	// the whole API process from the outbox goroutine
+	if res.MessageId != nil {
+		fmt.Printf("Email sent successfully. MessageID: %s\n", *res.MessageId)
+	}
 	return nil
 }

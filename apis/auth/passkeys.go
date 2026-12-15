@@ -431,6 +431,12 @@ func finishPasskeyLogin(w http.ResponseWriter, r *http.Request) error {
 		go utils.LogError(passkey_login, user.Email, uuid.Nil, repository.UserObjectType, repository.LogData{"error": err.Error()})
 		return utils.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Passkey verification failed"))
 	}
+	// a non-advancing signature counter means the authenticator may be cloned
+	if credential.Authenticator.CloneWarning {
+		utils.RecordLoginFailure(user.Email)
+		go utils.LogError(passkey_login, user.Email, uuid.Nil, repository.UserObjectType, repository.LogData{"error": "authenticator clone warning"})
+		return utils.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Passkey verification failed"))
+	}
 	if err := updatePasskeyCredential(r, queries, credential); err != nil {
 		return utils.NewError(http.StatusInternalServerError)
 	}
@@ -529,6 +535,12 @@ func finishPasskeyPrimaryLogin(w http.ResponseWriter, r *http.Request) error {
 		go utils.LogError(passkey_login, loggedInUser.Email, uuid.Nil, repository.UserObjectType, repository.LogData{"error": err.Error()})
 		return utils.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Passkey verification failed"))
 	}
+	// a non-advancing signature counter means the authenticator may be cloned
+	if credential.Authenticator.CloneWarning {
+		utils.RecordLoginFailure(loggedInUser.Email)
+		go utils.LogError(passkey_login, loggedInUser.Email, uuid.Nil, repository.UserObjectType, repository.LogData{"error": "authenticator clone warning"})
+		return utils.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Passkey verification failed"))
+	}
 	if err := updatePasskeyCredential(r, queries, credential); err != nil {
 		return utils.NewError(http.StatusInternalServerError)
 	}
@@ -547,6 +559,15 @@ func finishPasskeyPrimaryLogin(w http.ResponseWriter, r *http.Request) error {
 			i18n.ToLocalStringCtx(r.Context(), "Two-factor authentication required"),
 		))
 		return nil
+	}
+
+	if !loggedInUser.EmailVerified {
+		// same gate as password login: a passkey proves identity, not that the
+		// account's address is still the verified one
+		return utils.NewError(
+			http.StatusForbidden,
+			i18n.ToLocalStringCtx(r.Context(), "Please verify your email address before logging in. Check your inbox for the verification link."),
+		)
 	}
 
 	if err := startSession(w, r, queries, loggedInUser); err != nil {

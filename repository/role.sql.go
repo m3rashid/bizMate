@@ -245,6 +245,20 @@ func (q *Queries) GetRolesByWorkspaceIdCount(ctx context.Context, workspaceID uu
 	return count, err
 }
 
+const removeAllUsersFromRole = `-- name: RemoveAllUsersFromRole :exec
+delete from roles_users_relation where role_id = $1 and workspace_id = $2
+`
+
+type RemoveAllUsersFromRoleParams struct {
+	RoleID      uuid.UUID `json:"role_id"`
+	WorkspaceID uuid.UUID `json:"workspace_id"`
+}
+
+func (q *Queries) RemoveAllUsersFromRole(ctx context.Context, arg RemoveAllUsersFromRoleParams) error {
+	_, err := q.db.Exec(ctx, removeAllUsersFromRole, arg.RoleID, arg.WorkspaceID)
+	return err
+}
+
 const removeUserFromAllRoles = `-- name: RemoveUserFromAllRoles :exec
 delete from roles_users_relation where user_id = $1 and workspace_id = $2
 `

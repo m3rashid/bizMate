@@ -34,7 +34,9 @@ select * from workspaces where id = $1 and deleted = false;
 -- name: IsUserWorkspaceMember :one
 select exists(
 	select 1 from users_workspaces_relation
-	where user_id = $1 and workspace_id = $2 and deleted = false
+	inner join users on users.id = users_workspaces_relation.user_id
+	where users_workspaces_relation.user_id = $1 and users_workspaces_relation.workspace_id = $2
+		and users_workspaces_relation.deleted = false and users.deleted = false
 );
 
 -- name: ListWorkspaceMembers :many

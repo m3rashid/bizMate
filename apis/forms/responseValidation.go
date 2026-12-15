@@ -147,6 +147,21 @@ func validateTextConstraints(lang, name string, element repository.FormElementTy
 	return errorArr
 }
 
+// submittedDayBefore reports whether date's calendar day is before bound's,
+// compared in date's own zone: the offset the respondent actually submitted.
+func submittedDayBefore(date, bound time.Time) bool {
+	zone := date.Location()
+	return time.Date(date.Year(), date.Month(), date.Day(), 0, 0, 0, 0, zone).Before(
+		time.Date(bound.Year(), bound.Month(), bound.Day(), 0, 0, 0, 0, zone))
+}
+
+// submittedDayAfter is submittedDayBefore in the other direction.
+func submittedDayAfter(date, bound time.Time) bool {
+	zone := date.Location()
+	return time.Date(date.Year(), date.Month(), date.Day(), 0, 0, 0, 0, zone).After(
+		time.Date(bound.Year(), bound.Month(), bound.Day(), 0, 0, 0, 0, zone))
+}
+
 func parseFormDate(value string) (time.Time, error) {
 	for _, layout := range []string{time.RFC3339, "2006-01-02", "2006-01-02T15:04"} {
 		if parsed, err := time.Parse(layout, value); err == nil {
@@ -450,17 +465,24 @@ func validateFormResponses(lang string, formBody repository.FormBody, responses 
 				continue
 			}
 			if minText, ok := element.Props["minDate"].(string); ok && minText != "" {
-				if min, err := parseFormDate(minText); err == nil && date.Before(min) {
-					validationErrors = append(validationErrors, i18n.ToLocalStringInLang(lang, "field \"{{.Name}}\" must be on or after {{.Min}}", map[string]interface{}{"Name": name, "Min": minText}))
+				if min, err := parseFormDate(minText); err == nil {
+					// compare calendar days in the respondent's own zone: a
+					// UTC-midnight bound rejects a valid local pick east or west of UTC
+					if len(minText) == 10 && submittedDayBefore(date, min) {
+						validationErrors = append(validationErrors, i18n.ToLocalStringInLang(lang, "field \"{{.Name}}\" must be on or after {{.Min}}", map[string]interface{}{"Name": name, "Min": minText}))
+					} else if len(minText) != 10 && date.Before(min) {
+						validationErrors = append(validationErrors, i18n.ToLocalStringInLang(lang, "field \"{{.Name}}\" must be on or after {{.Min}}", map[string]interface{}{"Name": name, "Min": minText}))
+					}
 				}
 			}
 			if maxText, ok := element.Props["maxDate"].(string); ok && maxText != "" {
 				if max, err := parseFormDate(maxText); err == nil {
 					// a date-only bound means the whole day, and the picker submits a timestamp
 					if len(maxText) == 10 {
-						max = max.Add(24*time.Hour - time.Nanosecond)
-					}
-					if date.After(max) {
+						if submittedDayAfter(date, max) {
+							validationErrors = append(validationErrors, i18n.ToLocalStringInLang(lang, "field \"{{.Name}}\" must be on or before {{.Max}}", map[string]interface{}{"Name": name, "Max": maxText}))
+						}
+					} else if date.After(max) {
 						validationErrors = append(validationErrors, i18n.ToLocalStringInLang(lang, "field \"{{.Name}}\" must be on or before {{.Max}}", map[string]interface{}{"Name": name, "Max": maxText}))
 					}
 				}

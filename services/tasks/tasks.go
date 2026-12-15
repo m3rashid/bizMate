@@ -19,13 +19,14 @@ import (
 )
 
 var (
-	ErrInvalidTitle    = errors.New("invalid task title")
-	ErrInvalidStatus   = errors.New("invalid task status")
-	ErrInvalidPriority = errors.New("invalid task priority")
-	ErrUnknownParent   = errors.New("unknown parent task")
-	ErrUnknownAssignee = errors.New("unknown assignee")
-	ErrUnknownLabel    = errors.New("unknown label")
-	ErrInvalidComment  = errors.New("invalid comment")
+	ErrInvalidTitle     = errors.New("invalid task title")
+	ErrInvalidStatus    = errors.New("invalid task status")
+	ErrInvalidPriority  = errors.New("invalid task priority")
+	ErrUnknownParent    = errors.New("unknown parent task")
+	ErrUnknownAssignee  = errors.New("unknown assignee")
+	ErrUnknownLabel     = errors.New("unknown label")
+	ErrInvalidComment   = errors.New("invalid comment")
+	ErrInvalidAssignees = errors.New("assignees are required")
 )
 
 const MaxTaskTitleLength = 200
@@ -169,7 +170,13 @@ func ReplaceTaskAssignees(ctx context.Context, queries *repository.Queries, task
 		return err
 	}
 	for _, assignee := range assignees {
-		if err := queries.AddTaskAssignee(ctx, repository.AddTaskAssigneeParams{TaskID: taskId, UserID: assignee, WorkspaceID: workspaceId}); err != nil {
+		// the query only inserts members of this workspace, so zero rows means
+		// an unknown or removed user
+		rows, err := queries.AddTaskAssignee(ctx, repository.AddTaskAssigneeParams{TaskID: taskId, UserID: assignee, WorkspaceID: workspaceId})
+		if err != nil {
+			return err
+		}
+		if rows == 0 {
 			return ErrUnknownAssignee
 		}
 	}

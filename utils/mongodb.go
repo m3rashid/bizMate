@@ -2,15 +2,22 @@ package utils
 
 import (
 	"context"
+	"sync"
 	"time"
 
 	"go.mongodb.org/mongo-driver/mongo"
 	"go.mongodb.org/mongo-driver/mongo/options"
 )
 
-var mongoDb *mongo.Database
+var (
+	mongoDb   *mongo.Database
+	mongoDbMu sync.Mutex
+)
 
 func GetMongoDB() (*mongo.Database, error) {
+	mongoDbMu.Lock()
+	defer mongoDbMu.Unlock()
+
 	if mongoDb == nil {
 		_db, err := getMongoDbConnection()
 		if err != nil {

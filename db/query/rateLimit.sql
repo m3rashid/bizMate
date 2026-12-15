@@ -8,6 +8,13 @@ set tokens = least(
         + extract(epoch from (now() - agent_rate_buckets.updated_at))::float8 * sqlc.arg(refill)::float8
     ) - 1,
     updated_at = now()
+-- a denied call returns no row and leaves the bucket untouched, so a retry
+-- storm cannot drive it negative and extend the lockout
+where least(
+      sqlc.arg(burst)::float8,
+      agent_rate_buckets.tokens::float8
+        + extract(epoch from (now() - agent_rate_buckets.updated_at))::float8 * sqlc.arg(refill)::float8
+    ) >= 1
 returning tokens;
 
 -- name: DeleteStaleRateLimitBuckets :execrows

@@ -2,6 +2,9 @@ package invites
 
 import (
 	"context"
+	netmail "net/mail"
+	"net/http"
+	"strings"
 
 	"bizMate/i18n"
 	"bizMate/mailer"
@@ -16,6 +19,13 @@ import (
 // and emails the invite link. The email is best-effort.
 func Create(ctx context.Context, queries *repository.Queries, workspaceID, inviterID uuid.UUID, email string) (uuid.UUID, error) {
 	email = NormalizeEmail(email)
+	// the agent tool passes the model's string straight through: a malformed
+	// address would create an invite nobody can accept and mail an invalid To
+	parsed, err := netmail.ParseAddress(email)
+	if err != nil {
+		return uuid.Nil, utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(ctx, "Invalid email address"))
+	}
+	email = NormalizeEmail(parsed.Address)
 	inviteID, err := utils.GenerateUuidV7()
 	if err != nil {
 		return uuid.Nil, err
@@ -66,12 +76,19 @@ func sendInviteEmail(queries *repository.Queries, workspaceID, inviterID uuid.UU
 		return
 	}
 	inviteeLang := i18n.English
+	// greet by name; an invitee without an account gets the local part, never
+	// the full address
+	recipientName := strings.SplitN(email, "@", 2)[0]
 	if invitee, err := queries.GetUserByEmail(ctx, email); err == nil {
 		inviteeLang = invitee.Locale
+		if invitee.Name != "" {
+			recipientName = invitee.Name
+		}
 	}
 	_ = mailer.Enqueue(ctx, queries, mailer.EmailWorkspaceInvitationRequestToUser(
 		inviteeLang,
 		email,
+		recipientName,
 		inviter.Name,
 		workspace.Name,
 		Link(token),

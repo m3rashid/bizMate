@@ -26,3 +26,6 @@ returning *;
 
 -- name: DeleteAgentSchedule :exec
 delete from agent_schedules where id = $1 and agent_id = $2;
+
+-- name: DisableAllAgentSchedulesInWorkspace :exec
+update agent_schedules set enabled = false where workspace_id = $1 and enabled;

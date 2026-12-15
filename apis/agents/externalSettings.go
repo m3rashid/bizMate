@@ -68,6 +68,9 @@ func allowClient(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return utils.NewError(http.StatusInternalServerError)
 	}
+	if client.WorkspaceID.Valid && uuid.UUID(client.WorkspaceID.Bytes) != workspaceId {
+		return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Client not found"))
+	}
 
 	tx, err := pgConn.Begin(r.Context())
 	if err != nil {

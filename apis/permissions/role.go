@@ -193,6 +193,11 @@ func updateRole(w http.ResponseWriter, r *http.Request) error {
 		)
 		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid Role ID"))
 	}
+	// a Role:Update holder must not be able to rewrite a role that grants
+	// more than they hold themselves
+	if err := requireCanChangeRole(r.Context(), userId, workspaceId, reqBody.RoleId); err != nil {
+		return err
+	}
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
@@ -233,7 +238,7 @@ func updateRole(w http.ResponseWriter, r *http.Request) error {
 }
 
 func deleteRole(w http.ResponseWriter, r *http.Request) error {
-	_, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
+	callerId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
 	userEmail := utils.UserEmailFromContext(r.Context())
 
 	reqBody := contracts.DeleteRoleReqBody{}
@@ -262,6 +267,9 @@ func deleteRole(w http.ResponseWriter, r *http.Request) error {
 		)
 		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid Role ID"))
 	}
+	if err := requireCanChangeRole(r.Context(), callerId, workspaceId, reqBody.RoleId); err != nil {
+		return err
+	}
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
@@ -269,7 +277,22 @@ func deleteRole(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	queries := repository.New(pgConn)
-	if err := queries.DeleteRole(r.Context(), repository.DeleteRoleParams{
+	// role holders lose the role's permissions: drop their cached sets too
+	roleUsers, _ := queries.GetRoleUsers(r.Context(), repository.GetRoleUsersParams{RoleID: reqBody.RoleId, WorkspaceID: workspaceId})
+
+	tx, err := pgConn.Begin(r.Context())
+	if err != nil {
+		return utils.NewError(http.StatusInternalServerError)
+	}
+	defer tx.Rollback(r.Context())
+	txQueries := queries.WithTx(tx)
+
+	// the join rows carry an FK to the role: delete them first or the role delete fails
+	if err := txQueries.RemoveAllUsersFromRole(r.Context(), repository.RemoveAllUsersFromRoleParams{RoleID: reqBody.RoleId, WorkspaceID: workspaceId}); err != nil {
+		go utils.LogError(delete_role, userEmail, workspaceId, repository.RoleObjectType, repository.LogData{"error": err.Error()})
+		return utils.NewError(http.StatusInternalServerError)
+	}
+	if err := txQueries.DeleteRole(r.Context(), repository.DeleteRoleParams{
 		WorkspaceID: workspaceId,
 		ID:          reqBody.RoleId,
 	}); err != nil {
@@ -283,6 +306,12 @@ func deleteRole(w http.ResponseWriter, r *http.Request) error {
 			},
 		)
 		return utils.NewError(http.StatusInternalServerError)
+	}
+	if err := tx.Commit(r.Context()); err != nil {
+		return utils.NewError(http.StatusInternalServerError)
+	}
+	for _, roleUser := range roleUsers {
+		permissionservice.InvalidateUserPermissions(roleUser.UserID, workspaceId)
 	}
 
 	go utils.LogInfo(
@@ -537,7 +566,12 @@ func addBarePermissionToUser(w http.ResponseWriter, r *http.Request) error {
 		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User is not a member of this workspace"))
 	}
 
+	id, err := utils.GenerateUuidV7()
+	if err != nil {
+		return utils.NewError(http.StatusInternalServerError)
+	}
 	if err := queries.AddBarePermissionToUser(r.Context(), repository.AddBarePermissionToUserParams{
+		ID:          id,
 		UserID:      reqBody.UserId,
 		WorkspaceID: workspaceId,
 		ObjectType:  reqBody.ObjectType,

@@ -13,7 +13,14 @@ import (
 // returned error with the same envelope the Fiber error handler produced.
 type Handler func(http.ResponseWriter, *http.Request) error
 
+// maxRequestBodyBytes bounds every JSON request body: no endpoint should
+// buffer an arbitrarily large upload into memory before validating it.
+const maxRequestBodyBytes = 5 << 20
+
 func (h Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if r.Body != nil {
+		r.Body = http.MaxBytesReader(w, r.Body, maxRequestBodyBytes)
+	}
 	if err := h(w, r); err != nil {
 		WriteError(w, r, err)
 	}

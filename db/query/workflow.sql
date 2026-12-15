@@ -200,13 +200,23 @@ select * from workflow_run_nodes where run_id = $1 and node_id = $2;
 select * from workflow_run_nodes where run_id = $1 order by node_id;
 
 -- name: ClaimWorkflowRunNode :one
--- one message per node: only the worker that flips queued to running executes it
+-- one message per node: only the worker that flips queued to running executes it.
+-- A running node older than the reclaim window is taken over: the worker that
+-- claimed it is gone, and its redelivered message would otherwise be dropped.
 update workflow_run_nodes set
 	status = 'running',
 	attempt = attempt + 1,
 	started_at = COALESCE(started_at, CURRENT_TIMESTAMP)
-where run_id = sqlc.arg(run_id) and node_id = sqlc.arg(node_id) and status = 'queued'
+where run_id = sqlc.arg(run_id) and node_id = sqlc.arg(node_id)
+	and (
+		status = 'queued'
+		or (status = 'running' and started_at <= CURRENT_TIMESTAMP - interval '15 minutes')
+	)
 returning *;
+
+-- name: RevertQueuedWorkflowRunNode :exec
+update workflow_run_nodes set status = 'pending'
+where run_id = $1 and node_id = $2 and status = 'queued';
 
 -- name: QueueWorkflowRunNode :one
 update workflow_run_nodes set status = 'queued'
@@ -269,7 +279,31 @@ update workflow_runs set
 	status = sqlc.arg(status),
 	error = sqlc.narg(error),
 	finished_at = case when sqlc.arg(finished)::boolean then CURRENT_TIMESTAMP else finished_at end
-where id = sqlc.arg(id) and workspace_id = sqlc.arg(workspace_id);
+where id = sqlc.arg(id) and workspace_id = sqlc.arg(workspace_id)
+	-- a finished run is never resurrected by a stale concurrent writer
+	and (status not in ('success', 'failed', 'skipped', 'canceled') or status = sqlc.arg(status));
+
+-- name: FinalizeWorkflowRunIfIdle :one
+-- atomically finalizes only when no node can still make progress: a successor
+-- queued between the caller's read and this write makes it refuse instead of
+-- marking the run done underneath it
+update workflow_runs set
+	status = sqlc.arg(status),
+	error = sqlc.narg(error),
+	finished_at = CURRENT_TIMESTAMP
+where id = sqlc.arg(id) and workspace_id = sqlc.arg(workspace_id)
+	and status not in ('success', 'failed', 'skipped', 'canceled')
+	and not exists (
+		select 1 from workflow_run_nodes
+		where run_id = sqlc.arg(id) and status in ('queued', 'running', 'waiting')
+	)
+returning *;
+
+-- name: SetWorkflowRunResumeAt :exec
+-- parks a run whose only live nodes are waiting, so the scheduler resumes it
+update workflow_runs set resume_at = sqlc.arg(resume_at), status = 'waiting'
+where id = sqlc.arg(id) and workspace_id = sqlc.arg(workspace_id)
+	and status not in ('success', 'failed', 'skipped', 'canceled');
 
 -- name: MarkWorkflowRunOutcomeRecorded :one
 update workflow_runs set outcome_recorded = true

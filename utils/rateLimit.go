@@ -87,6 +87,101 @@ func (s *redisRateLimitStore) Set(key string, value []byte, expiration time.Dura
 	return s.client.Set(ctx, rateLimitKeyPrefix+key, value, expiration).Err()
 }
 
+// rateLimitTaker is implemented by stores that can read-modify-write a counter
+// atomically. Without it the middleware only serializes within one process, so
+// N instances would each allow the full budget.
+type rateLimitTaker interface {
+	Take(key string, max int, expiration, ts uint64) (remaining int, resetIn uint64, err error)
+}
+
+// takeToken applies one weighted sliding-window step to a stored item.
+func takeToken(item rateLimitItem, max int, expiration, ts uint64) (rateLimitItem, int, uint64) {
+	if item.exp == 0 {
+		item.exp = ts + expiration
+	} else if ts >= item.exp {
+		elapsed := ts - item.exp
+		if elapsed >= expiration {
+			item.prevHits = 0
+			item.currHits = 0
+			item.exp = ts + expiration
+		} else {
+			item.prevHits = item.currHits
+			item.currHits = 0
+			item.exp = ts + expiration - elapsed
+		}
+	}
+	item.currHits++
+
+	resetInSec := item.exp - ts
+	weight := float64(resetInSec) / float64(expiration)
+	remaining := max - (int(float64(item.prevHits)*weight) + item.currHits)
+	return item, remaining, resetInSec
+}
+
+// Take is the atomic in-memory step; its mutex also sweeps expired keys so an
+// attacker cannot grow the map without bound.
+func (s *memoryRateLimitStore) Take(key string, max int, expiration, ts uint64) (int, uint64, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	item := rateLimitItem{}
+	if entry, ok := s.items[key]; ok {
+		if entry.expiresAt.IsZero() || time.Now().Before(entry.expiresAt) {
+			item, _ = unmarshalRateLimitItem(entry.value)
+		}
+	}
+
+	item, remaining, resetInSec := takeToken(item, max, expiration, ts)
+	s.items[key] = memoryRateLimitEntry{
+		value:     item.marshal(),
+		expiresAt: time.Now().Add(time.Duration(resetInSec+expiration) * time.Second),
+	}
+
+	if len(s.items) > 4096 {
+		now := time.Now()
+		for k, entry := range s.items {
+			if !entry.expiresAt.IsZero() && now.After(entry.expiresAt) {
+				delete(s.items, k)
+			}
+		}
+	}
+	return remaining, resetInSec, nil
+}
+
+// Take runs the read-modify-write under a Redis WATCH, retrying when another
+// instance changed the key first.
+func (s *redisRateLimitStore) Take(key string, max int, expiration, ts uint64) (int, uint64, error) {
+	ctx, cancel := redisCtx()
+	defer cancel()
+
+	fullKey := rateLimitKeyPrefix + key
+	for attempt := 0; attempt < 5; attempt++ {
+		var remaining int
+		var resetIn uint64
+		err := s.client.Watch(ctx, func(tx *redis.Tx) error {
+			raw, err := tx.Get(ctx, fullKey).Bytes()
+			if err != nil && err != redis.Nil {
+				return err
+			}
+			item := rateLimitItem{}
+			if len(raw) > 0 {
+				item, _ = unmarshalRateLimitItem(raw)
+			}
+			item, remaining, resetIn = takeToken(item, max, expiration, ts)
+			_, err = tx.TxPipelined(ctx, func(pipe redis.Pipeliner) error {
+				pipe.Set(ctx, fullKey, item.marshal(), time.Duration(resetIn+expiration)*time.Second)
+				return nil
+			})
+			return err
+		}, fullKey)
+		if err == redis.TxFailedErr {
+			continue
+		}
+		return remaining, resetIn, err
+	}
+	return 0, 0, redis.TxFailedErr
+}
+
 // rateLimitItem is the fiber limiter's stored entry. The msgp wire format is
 // kept compatible so counters already in Redis keep counting after the swap.
 type rateLimitItem struct {
@@ -233,38 +328,34 @@ func rateLimit(max int, window time.Duration, keyFn func(*http.Request) string, 
 		expiration = 1
 	}
 	var mu sync.Mutex
+	// when the shared store is unreachable, limits degrade to per-instance
+	// instead of failing open
+	fallback := NewMemoryRateLimitStore()
 
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			key := keyFn(r)
+			ts := uint64(now().Unix())
 
 			remaining, resetInSec := func() (int, uint64) {
+				if taker, ok := store.(rateLimitTaker); ok {
+					remaining, reset, err := taker.Take(key, max, expiration, ts)
+					if err == nil {
+						return remaining, reset
+					}
+				}
+				if taker, ok := fallback.(rateLimitTaker); ok {
+					remaining, reset, err := taker.Take(key, max, expiration, ts)
+					if err == nil {
+						return remaining, reset
+					}
+				}
+
 				mu.Lock()
 				defer mu.Unlock()
 
 				item := getRateLimitItem(store, key)
-				ts := uint64(now().Unix())
-
-				if item.exp == 0 {
-					item.exp = ts + expiration
-				} else if ts >= item.exp {
-					elapsed := ts - item.exp
-					if elapsed >= expiration {
-						item.prevHits = 0
-						item.currHits = 0
-						item.exp = ts + expiration
-					} else {
-						item.prevHits = item.currHits
-						item.currHits = 0
-						item.exp = ts + expiration - elapsed
-					}
-				}
-				item.currHits++
-
-				resetInSec := item.exp - ts
-				weight := float64(resetInSec) / float64(expiration)
-				remaining := max - (int(float64(item.prevHits)*weight) + item.currHits)
-
+				item, remaining, resetInSec := takeToken(item, max, expiration, ts)
 				setRateLimitItem(store, key, item, time.Duration(resetInSec+expiration)*time.Second)
 				return remaining, resetInSec
 			}()

@@ -1,12 +1,27 @@
 package mailer
 
 import (
+	"strings"
+
 	"bizMate/repository"
 )
+
+// subjectSafe strips CR/LF and control characters: subjects interpolate
+// user-controlled names (workspace, recipient), which would otherwise break the
+// SES request or allow header injection on a lenient gateway.
+func subjectSafe(subject string) string {
+	return strings.Map(func(r rune) rune {
+		if r < 0x20 || r == 0x7f {
+			return -1
+		}
+		return r
+	}, subject)
+}
 
 // newMail composes both alternatives from one partial: the HTML body and a
 // plain-text version for clients that do not render HTML.
 func newMail(lang, recipientEmail, emailSubject, emailBody string) Mail {
+	emailSubject = subjectSafe(emailSubject)
 	return Mail{
 		To:       []string{recipientEmail},
 		Subject:  emailSubject,
@@ -58,12 +73,13 @@ func EmailPermissionsUpdateToUser(
 func EmailWorkspaceInvitationRequestToUser(
 	lang string,
 	recipientEmail string,
+	recipientName string,
 	ownerName string,
 	workspaceName string,
 	invitationLink string,
 ) Mail {
 	emailSubject := tr(lang, "You have been invited to a new workspace on Bizmate", nil)
-	emailBody := workspaceInvitationRequestToUserPartial(lang, recipientEmail, ownerName, workspaceName, invitationLink)
+	emailBody := workspaceInvitationRequestToUserPartial(lang, recipientName, ownerName, workspaceName, invitationLink)
 	return newMail(lang, recipientEmail, emailSubject, emailBody)
 }
 

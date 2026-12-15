@@ -81,7 +81,7 @@ update tasks set
 	updated_at = CURRENT_TIMESTAMP
 where id = sqlc.arg(id) and workspace_id = sqlc.arg(workspace_id) and deleted = false;
 
--- name: UpdateTaskStatus :exec
+-- name: UpdateTaskStatus :execrows
 update tasks set status = $3, updated_by_id = $4, updated_at = CURRENT_TIMESTAMP
 where id = $1 and workspace_id = $2 and deleted = false;
 
@@ -123,8 +123,13 @@ where t.workspace_id = $1 and ta.user_id = $2 and t.deleted = false
 	and t.due_date >= $3 and t.due_date < $4
 order by t.due_date asc;
 
--- name: AddTaskAssignee :exec
-insert into task_assignees (task_id, user_id, workspace_id) values ($1, $2, $3)
+-- name: AddTaskAssignee :execrows
+insert into task_assignees (task_id, user_id, workspace_id)
+select $1, $2, $3
+where exists (
+	select 1 from users_workspaces_relation
+	where user_id = $2 and workspace_id = $3 and deleted = false
+)
 on conflict (task_id, user_id) do nothing;
 
 -- name: RemoveTaskAssignee :exec

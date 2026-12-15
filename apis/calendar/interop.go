@@ -139,8 +139,19 @@ func getCalendarFeed(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return utils.NewError(http.StatusInternalServerError)
 	}
+	queries := repository.New(pgConn)
 
-	ics, err := calendarICS(r.Context(), repository.New(pgConn), userId, workspaceId, time.Now())
+	// the token is long-lived: membership is re-checked on every fetch so a
+	// removed member's old feed URL stops working
+	member, err := queries.IsUserWorkspaceMember(r.Context(), repository.IsUserWorkspaceMemberParams{
+		UserID:      userId,
+		WorkspaceID: workspaceId,
+	})
+	if err != nil || !member {
+		return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown calendar feed"))
+	}
+
+	ics, err := calendarICS(r.Context(), queries, userId, workspaceId, time.Now())
 	if err != nil {
 		return utils.NewError(http.StatusInternalServerError)
 	}

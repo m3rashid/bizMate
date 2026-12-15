@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 // RunStore persists run state and the event stream. State changes are
@@ -54,11 +55,23 @@ func (s RunStore) AppendEvent(ctx context.Context, runID uuid.UUID, eventType st
 		return repository.AgentRunEvent{}, err
 	}
 
-	event, err := s.Queries.AppendAgentRunEvent(ctx, repository.AppendAgentRunEventParams{
-		RunID:   runID,
-		Type:    eventType,
-		Payload: raw,
-	})
+	// seq is max+1 without a lock, so concurrent writers can pick the same
+	// number; the unique constraint rejects one and it retries with a fresh max
+	var event repository.AgentRunEvent
+	for attempt := 0; attempt < 5; attempt++ {
+		event, err = s.Queries.AppendAgentRunEvent(ctx, repository.AppendAgentRunEventParams{
+			RunID:   runID,
+			Type:    eventType,
+			Payload: raw,
+		})
+		if err == nil {
+			break
+		}
+		var pgErr *pgconn.PgError
+		if !errors.As(err, &pgErr) || pgErr.Code != "23505" {
+			break
+		}
+	}
 	if err != nil {
 		return repository.AgentRunEvent{}, err
 	}

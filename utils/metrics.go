@@ -75,7 +75,14 @@ func newHTTPMetrics(registry prometheus.Registerer, appName string) *httpMetrics
 
 func (m *httpMetrics) middleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// the method is a client-controlled token: normalize it or
+		// unauthenticated traffic can create unbounded gauge series
 		method := r.Method
+		switch method {
+		case http.MethodGet, http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete, http.MethodHead, http.MethodOptions:
+		default:
+			method = "OTHER"
+		}
 		m.requestsInFlight.WithLabelValues(method).Inc()
 		defer m.requestsInFlight.WithLabelValues(method).Dec()
 

@@ -188,30 +188,44 @@ func addShownToAnalysis(fields []Analysis, formBody repository.FormBody, respons
 	}
 }
 
+// addChoiceCount keeps Counts bounded: a known option increments, anything
+// else (an "Other" free-text answer) lands in one bucket instead of growing
+// the cached analysis map without limit.
+func addChoiceCount(counts map[string]int, value string) {
+	if _, known := counts[value]; known {
+		counts[value]++
+		return
+	}
+	counts["Other"]++
+}
+
 func addFormResponseToAnalysis(fields []Analysis, response repository.FormResponseView) {
 	for i := range fields {
 		value := response.Response[fields[i].Name]
 		switch fields[i].Type {
 		case booleanField:
-			if value == true {
-				fields[i].Counts["True"]++
-			} else {
-				fields[i].Counts["False"]++
+			// an unanswered (hidden or skipped) toggler is not a "False"
+			if typed, ok := value.(bool); ok {
+				if typed {
+					fields[i].Counts["True"]++
+				} else {
+					fields[i].Counts["False"]++
+				}
 			}
 		case singleSelectField:
 			switch typed := value.(type) {
 			case string:
-				fields[i].Counts[typed]++
+				addChoiceCount(fields[i].Counts, typed)
 			case float64:
 				// ratings submit a number but chart like a choice
-				fields[i].Counts[strconv.FormatFloat(typed, 'f', -1, 64)]++
+				addChoiceCount(fields[i].Counts, strconv.FormatFloat(typed, 'f', -1, 64))
 			}
 		case multiSelectField:
 			// Mongo decodes arrays into primitive.A, not []interface{}
 			if selected, ok := responseList(value); ok {
 				for _, item := range selected {
 					if option, ok := item.(string); ok {
-						fields[i].Counts[option]++
+						addChoiceCount(fields[i].Counts, option)
 					}
 				}
 			}

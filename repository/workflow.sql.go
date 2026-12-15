@@ -83,7 +83,11 @@ update workflow_run_nodes set
 	status = 'running',
 	attempt = attempt + 1,
 	started_at = COALESCE(started_at, CURRENT_TIMESTAMP)
-where run_id = $1 and node_id = $2 and status = 'queued'
+where run_id = $1 and node_id = $2
+	and (
+		status = 'queued'
+		or (status = 'running' and started_at <= CURRENT_TIMESTAMP - interval '15 minutes')
+	)
 returning run_id, node_id, status, attempt, output, error, started_at, finished_at, resume_at
 `
 
@@ -92,7 +96,9 @@ type ClaimWorkflowRunNodeParams struct {
 	NodeID string    `json:"node_id"`
 }
 
-// one message per node: only the worker that flips queued to running executes it
+// one message per node: only the worker that flips queued to running executes it.
+// A running node older than the reclaim window is taken over: the worker that
+// claimed it is gone, and its redelivered message would otherwise be dropped.
 func (q *Queries) ClaimWorkflowRunNode(ctx context.Context, arg ClaimWorkflowRunNodeParams) (WorkflowRunNode, error) {
 	row := q.db.QueryRow(ctx, claimWorkflowRunNode, arg.RunID, arg.NodeID)
 	var i WorkflowRunNode
@@ -446,6 +452,69 @@ type FailWorkflowRunParams struct {
 func (q *Queries) FailWorkflowRun(ctx context.Context, arg FailWorkflowRunParams) error {
 	_, err := q.db.Exec(ctx, failWorkflowRun, arg.Error, arg.ID, arg.WorkspaceID)
 	return err
+}
+
+const finalizeWorkflowRunIfIdle = `-- name: FinalizeWorkflowRunIfIdle :one
+update workflow_runs set
+	status = $1,
+	error = $2,
+	finished_at = CURRENT_TIMESTAMP
+where id = $3 and workspace_id = $4
+	and status not in ('success', 'failed', 'skipped', 'canceled')
+	and not exists (
+		select 1 from workflow_run_nodes
+		where run_id = $3 and status in ('queued', 'running', 'waiting')
+	)
+returning id, workflow_id, workspace_id, status, trigger_type, trigger_payload, idempotency_key, actions_snapshot, action_log, next_action_index, conditions_matched, depth, retry_of, error, started_at, resume_at, finished_at, created_at, claimed_at, source_type, source_id, cancel_requested_at, graph_snapshot, deadline_at, outcome_recorded, retry_attempt
+`
+
+type FinalizeWorkflowRunIfIdleParams struct {
+	Status      string    `json:"status"`
+	Error       *string   `json:"error"`
+	ID          uuid.UUID `json:"id"`
+	WorkspaceID uuid.UUID `json:"workspace_id"`
+}
+
+// atomically finalizes only when no node can still make progress: a successor
+// queued between the caller's read and this write makes it refuse instead of
+// marking the run done underneath it
+func (q *Queries) FinalizeWorkflowRunIfIdle(ctx context.Context, arg FinalizeWorkflowRunIfIdleParams) (WorkflowRun, error) {
+	row := q.db.QueryRow(ctx, finalizeWorkflowRunIfIdle,
+		arg.Status,
+		arg.Error,
+		arg.ID,
+		arg.WorkspaceID,
+	)
+	var i WorkflowRun
+	err := row.Scan(
+		&i.ID,
+		&i.WorkflowID,
+		&i.WorkspaceID,
+		&i.Status,
+		&i.TriggerType,
+		&i.TriggerPayload,
+		&i.IdempotencyKey,
+		&i.ActionsSnapshot,
+		&i.ActionLog,
+		&i.NextActionIndex,
+		&i.ConditionsMatched,
+		&i.Depth,
+		&i.RetryOf,
+		&i.Error,
+		&i.StartedAt,
+		&i.ResumeAt,
+		&i.FinishedAt,
+		&i.CreatedAt,
+		&i.ClaimedAt,
+		&i.SourceType,
+		&i.SourceID,
+		&i.CancelRequestedAt,
+		&i.GraphSnapshot,
+		&i.DeadlineAt,
+		&i.OutcomeRecorded,
+		&i.RetryAttempt,
+	)
+	return i, err
 }
 
 const finishWorkflowRunNode = `-- name: FinishWorkflowRunNode :exec
@@ -1376,6 +1445,21 @@ func (q *Queries) ResetWorkflowRunNode(ctx context.Context, arg ResetWorkflowRun
 	return i, err
 }
 
+const revertQueuedWorkflowRunNode = `-- name: RevertQueuedWorkflowRunNode :exec
+update workflow_run_nodes set status = 'pending'
+where run_id = $1 and node_id = $2 and status = 'queued'
+`
+
+type RevertQueuedWorkflowRunNodeParams struct {
+	RunID  uuid.UUID `json:"run_id"`
+	NodeID string    `json:"node_id"`
+}
+
+func (q *Queries) RevertQueuedWorkflowRunNode(ctx context.Context, arg RevertQueuedWorkflowRunNodeParams) error {
+	_, err := q.db.Exec(ctx, revertQueuedWorkflowRunNode, arg.RunID, arg.NodeID)
+	return err
+}
+
 const saveWorkflowDraft = `-- name: SaveWorkflowDraft :exec
 update workflows set
 	draft = $1,
@@ -1423,12 +1507,32 @@ func (q *Queries) SetWorkflowLastRunStatus(ctx context.Context, arg SetWorkflowL
 	return err
 }
 
+const setWorkflowRunResumeAt = `-- name: SetWorkflowRunResumeAt :exec
+update workflow_runs set resume_at = $1, status = 'waiting'
+where id = $2 and workspace_id = $3
+	and status not in ('success', 'failed', 'skipped', 'canceled')
+`
+
+type SetWorkflowRunResumeAtParams struct {
+	ResumeAt    pgtype.Timestamptz `json:"resume_at"`
+	ID          uuid.UUID          `json:"id"`
+	WorkspaceID uuid.UUID          `json:"workspace_id"`
+}
+
+// parks a run whose only live nodes are waiting, so the scheduler resumes it
+func (q *Queries) SetWorkflowRunResumeAt(ctx context.Context, arg SetWorkflowRunResumeAtParams) error {
+	_, err := q.db.Exec(ctx, setWorkflowRunResumeAt, arg.ResumeAt, arg.ID, arg.WorkspaceID)
+	return err
+}
+
 const setWorkflowRunStatus = `-- name: SetWorkflowRunStatus :exec
 update workflow_runs set
 	status = $1,
 	error = $2,
 	finished_at = case when $3::boolean then CURRENT_TIMESTAMP else finished_at end
 where id = $4 and workspace_id = $5
+	-- a finished run is never resurrected by a stale concurrent writer
+	and (status not in ('success', 'failed', 'skipped', 'canceled') or status = $1)
 `
 
 type SetWorkflowRunStatusParams struct {

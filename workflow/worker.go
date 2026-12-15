@@ -163,6 +163,10 @@ func handleMessage(ctx context.Context, queries *repository.Queries, queue utils
 		return
 	}
 	if !run.GraphSnapshot.IsEmpty() {
+		if !applyGraphConditions(ctx, queries, wf, run) {
+			_ = queue.Delete(ctx, message.ReceiptHandle)
+			return
+		}
 		startGraphRun(ctx, queries, queue, run)
 		_ = queue.Delete(ctx, message.ReceiptHandle)
 		return

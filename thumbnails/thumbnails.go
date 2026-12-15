@@ -70,7 +70,7 @@ func Generate(ctx context.Context, contentType string, data []byte) ([]byte, err
 	mediaType, _, _ := mime.ParseMediaType(contentType)
 	switch {
 	case strings.HasPrefix(mediaType, "image/"):
-		img, _, err := image.Decode(bytes.NewReader(data))
+		img, err := decodeImageBounded(data)
 		if err != nil {
 			return nil, err
 		}
@@ -83,6 +83,24 @@ func Generate(ctx context.Context, contentType string, data []byte) ([]byte, err
 		return textThumbnail(data)
 	}
 	return nil, ErrUnsupported
+}
+
+// maxImagePixels bounds a decoded image: a 4MB upload can still be a
+// decompression bomb (a tiny PNG that decodes to gigabytes of pixels), and the
+// downscale happens only after Decode.
+const maxImagePixels = 50_000_000
+
+// decodeImageBounded checks the declared dimensions before decoding.
+func decodeImageBounded(data []byte) (image.Image, error) {
+	cfg, _, err := image.DecodeConfig(bytes.NewReader(data))
+	if err != nil {
+		return nil, err
+	}
+	if cfg.Width <= 0 || cfg.Height <= 0 || cfg.Width*cfg.Height > maxImagePixels {
+		return nil, errors.New("image dimensions exceed the thumbnail limit")
+	}
+	img, _, err := image.Decode(bytes.NewReader(data))
+	return img, err
 }
 
 // fit scales an image down so its longest edge is size; it never upscales.

@@ -2,6 +2,7 @@ package workflow
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -11,6 +12,7 @@ import (
 	permissionservice "bizMate/services/permissions"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
@@ -74,11 +76,15 @@ func queueNode(ctx context.Context, queries *repository.Queries, queue utils.Que
 	if err != nil {
 		return // already queued or finished
 	}
-	_ = queue.Send(ctx, encodeJob(Job{
+	if err := queue.Send(ctx, encodeJob(Job{
 		RunID:       run.ID.String(),
 		WorkspaceID: run.WorkspaceID.String(),
 		NodeID:      queued.NodeID,
-	}))
+	})); err != nil {
+		// without its message the node would sit queued forever
+		_ = queries.RevertQueuedWorkflowRunNode(ctx, repository.RevertQueuedWorkflowRunNodeParams{RunID: run.ID, NodeID: queued.NodeID})
+		logWarning("workflow_enqueue_failed", "", run.WorkspaceID, repository.WorkflowObjectType, repository.LogData{"error": err.Error(), "node_id": queued.NodeID})
+	}
 }
 
 // handleNodeMessage claims and executes one graph node.
@@ -267,6 +273,33 @@ func finishNodeFailed(ctx context.Context, queries *repository.Queries, queue ut
 	setRunStatus(ctx, queries, run.ID, run.WorkspaceID, RunStatusFailed, &msg)
 }
 
+// nodeSummary is what refreshRunStatus needs to decide the run status.
+type nodeSummary struct {
+	active, waiting int
+	failed          bool
+	earliestResume  pgtype.Timestamptz
+}
+
+// summarizeNodes classifies node rows: pending is deliberately not active, a
+// waiting node contributes its resume time.
+func summarizeNodes(nodes []repository.WorkflowRunNode) nodeSummary {
+	summary := nodeSummary{}
+	for _, node := range nodes {
+		switch node.Status {
+		case "queued", "running":
+			summary.active++
+		case "waiting":
+			summary.waiting++
+			if node.ResumeAt.Valid && (!summary.earliestResume.Valid || node.ResumeAt.Time.Before(summary.earliestResume.Time)) {
+				summary.earliestResume = node.ResumeAt
+			}
+		case "failed":
+			summary.failed = true
+		}
+	}
+	return summary
+}
+
 // refreshRunStatus derives the run status from its nodes. When nothing can
 // make progress anymore, leftover pending nodes are skipped and the run ends.
 func refreshRunStatus(ctx context.Context, queries *repository.Queries, runID uuid.UUID, workspaceID uuid.UUID) {
@@ -287,42 +320,67 @@ func refreshRunStatus(ctx context.Context, queries *repository.Queries, runID uu
 	if err != nil {
 		return
 	}
-	active, waiting, failed := 0, 0, false
-	for _, node := range nodes {
-		switch node.Status {
-		case "pending", "queued", "running":
-			active++
-		case "waiting":
-			waiting++
-		case "failed":
-			failed = true
-		}
-	}
+	// pending is not active: a node whose edge condition never fired would
+	// keep the run "running" forever
+	summary := summarizeNodes(nodes)
+	active, waiting, failed := summary.active, summary.waiting, summary.failed
+	earliestResume := summary.earliestResume
 
 	if active == 0 && waiting == 0 {
 		_ = queries.SkipPendingWorkflowRunNodes(ctx, runID)
+
 		status := RunStatusSuccess
-		errMsg := ""
+		var errMsg *string
 		if failed {
 			status = RunStatusFailed
-			for _, node := range nodes {
-				if node.Status == "failed" && node.Error != nil {
-					errMsg = *node.Error
-					break
+			if refreshed, err := queries.ListWorkflowRunNodes(ctx, runID); err == nil {
+				for _, node := range refreshed {
+					if node.Status == "failed" && node.Error != nil {
+						errMsg = node.Error
+						break
+					}
 				}
 			}
 		}
-		setRunStatus(ctx, queries, runID, workspaceID, status, nil)
+
+		// atomic finalize: if a parallel node queued a successor after our read,
+		// the guard refuses and the run keeps going instead
+		if _, err := queries.FinalizeWorkflowRunIfIdle(ctx, repository.FinalizeWorkflowRunIfIdleParams{
+			Status:      status,
+			Error:       errMsg,
+			ID:          runID,
+			WorkspaceID: workspaceID,
+		}); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				setRunStatus(ctx, queries, runID, workspaceID, RunStatusRunning, nil)
+			}
+			return
+		}
 		if wf, err := queries.GetWorkflowById(ctx, repository.GetWorkflowByIdParams{ID: run.WorkflowID, WorkspaceID: workspaceID}); err == nil {
-			recordRunOutcome(ctx, queries, wf, runID, status, errMsg)
+			msg := ""
+			if errMsg != nil {
+				msg = *errMsg
+			}
+			recordRunOutcome(ctx, queries, wf, runID, status, msg)
 		}
 		return
 	}
-	status := RunStatusRunning
+
 	if active == 0 {
-		status = RunStatusWaiting
+		// only waiting nodes are left: park the run until the earliest one is
+		// due, so the scheduler (queue or inline) resumes it
+		if earliestResume.Valid {
+			_ = queries.SetWorkflowRunResumeAt(ctx, repository.SetWorkflowRunResumeAtParams{
+				ResumeAt:    earliestResume,
+				ID:          runID,
+				WorkspaceID: workspaceID,
+			})
+			return
+		}
+		setRunStatus(ctx, queries, runID, workspaceID, RunStatusWaiting, nil)
+		return
 	}
-	setRunStatus(ctx, queries, runID, workspaceID, status, nil)
+	setRunStatus(ctx, queries, runID, workspaceID, RunStatusRunning, nil)
 }
 
 // EnqueueNode sends one node job, used by the API when a failed node is
@@ -355,6 +413,24 @@ func ResumeDueWorkflowRunNodes(ctx context.Context, queries *repository.Queries)
 		}))
 		refreshRunStatus(ctx, queries, node.RunID, node.WorkspaceID)
 	}
+}
+
+// applyGraphConditions evaluates the workflow-level conditions once. It returns
+// false (and marks the run skipped) when they do not match, so a graph run
+// honors the same gate as a linear one.
+func applyGraphConditions(ctx context.Context, queries *repository.Queries, wf repository.Workflow, run repository.WorkflowRun) bool {
+	if run.ConditionsMatched != nil {
+		return *run.ConditionsMatched
+	}
+	matched := EvaluateConditions(wf.Conditions, run.TriggerPayload)
+	if matched {
+		return true
+	}
+	run.ConditionsMatched = &matched
+	reason := "conditions not met"
+	persistRun(ctx, queries, run, RunStatusSkipped, run.ActionLog, run.NextActionIndex, pgtype.Timestamptz{}, &reason, true)
+	auditRun(ctx, queries, wf, run, RunStatusSkipped, reason)
+	return false
 }
 
 // loadHeldPermissions is the permission ceiling shared by linear and graph

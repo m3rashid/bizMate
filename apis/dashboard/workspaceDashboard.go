@@ -83,10 +83,11 @@ func getFormCounts(dashboardResponse *contracts.DashboardResponse, formCounts []
 	var inactiveFormCount int64 = 0
 
 	for _, formCount := range formCounts {
-		if *formCount.Active {
-			activeFormCount = formCount.Count
+		// a NULL active flag (legacy rows or an omitted create field) counts as inactive
+		if formCount.Active != nil && *formCount.Active {
+			activeFormCount += formCount.Count
 		} else {
-			inactiveFormCount = formCount.Count
+			inactiveFormCount += formCount.Count
 		}
 	}
 

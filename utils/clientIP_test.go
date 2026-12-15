@@ -18,6 +18,7 @@ func TestClientIP(t *testing.T) {
 		want      string
 	}{
 		{"trusted peer uses the first forwarded ip", "10.1.2.3:5000", "1.2.3.4, 10.0.0.1", "1.2.3.4"},
+		{"client-supplied leftmost entry is ignored", "10.1.2.3:5000", "6.6.6.6, 1.2.3.4", "1.2.3.4"},
 		{"trusted peer without header keeps its address", "10.1.2.3:5000", "", "10.1.2.3"},
 		{"untrusted peer cannot spoof the header", "8.8.8.8:5000", "1.2.3.4", "8.8.8.8"},
 		{"invalid forwarded entries are skipped", "127.0.0.1:5000", "garbage, 1.2.3.4", "1.2.3.4"},

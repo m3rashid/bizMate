@@ -35,10 +35,19 @@ func exportTasks(w http.ResponseWriter, r *http.Request) error {
 	}
 	queries := repository.New(pgConn)
 
-	tasks, err := queries.ListTasks(r.Context(), repository.ListTasksParams{WorkspaceID: workspaceId, PageLimit: 10000, PageOffset: 0})
-	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+	// page until a short page: one capped query silently truncated the export
+	allTasks := []repository.Task{}
+	for offset := int32(0); ; offset += 1000 {
+		batch, err := queries.ListTasks(r.Context(), repository.ListTasksParams{WorkspaceID: workspaceId, PageLimit: 1000, PageOffset: offset})
+		if err != nil {
+			return utils.NewError(http.StatusInternalServerError)
+		}
+		allTasks = append(allTasks, batch...)
+		if len(batch) < 1000 {
+			break
+		}
 	}
+	tasks := allTasks
 
 	projectNames := map[uuid.UUID]string{}
 	projects, err := queries.ListProjects(r.Context(), repository.ListProjectsParams{WorkspaceID: workspaceId, PageLimit: 10000, PageOffset: 0})
@@ -235,7 +244,7 @@ func importTasks(w http.ResponseWriter, r *http.Request) error {
 			if err != nil {
 				continue
 			}
-			_ = queries.AddTaskAssignee(r.Context(), repository.AddTaskAssigneeParams{TaskID: task.ID, UserID: member, WorkspaceID: workspaceId})
+			_, _ = queries.AddTaskAssignee(r.Context(), repository.AddTaskAssigneeParams{TaskID: task.ID, UserID: member, WorkspaceID: workspaceId})
 		}
 		for _, name := range splitCsvList(cell("labels")) {
 			labelId, ok := labelIds[strings.ToLower(name)]

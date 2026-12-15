@@ -317,6 +317,8 @@ func logout(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	removeCookie(w)
+	// a shared browser must not keep skipping 2FA for this account after logout
+	removeTrustedDeviceCookie(w)
 	go utils.LogInfo(user_logout, userEmail, uuid.Nil, repository.UserObjectType)
 	utils.SendJSON(w, http.StatusOK, utils.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "Logged out successfully")))
 	return nil

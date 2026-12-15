@@ -691,6 +691,15 @@ func ProposeExternalAction(ctx context.Context, queries *repository.Queries, act
 
 	approvalID, err := ProposeAction(ctx, queries, claimed, agentRow, tool, input)
 	if err != nil {
+		// the run was already claimed: without this it would stay running with
+		// no approval and no way for anyone to reach it
+		code := "proposal_failed"
+		_, _ = queries.UpdateAgentRunStatus(ctx, repository.UpdateAgentRunStatusParams{
+			ID:        claimed.ID,
+			Status:    "failed",
+			ErrorCode: &code,
+			Status_2:  "running",
+		})
 		return uuid.Nil, uuid.Nil, err
 	}
 	return approvalID, claimed.ID, nil

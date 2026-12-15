@@ -91,7 +91,7 @@ func submitFormResponse(w http.ResponseWriter, r *http.Request) error {
 		return nil
 	}
 
-	if !*form.Active {
+	if form.Active == nil || !*form.Active {
 		return utils.NewError(http.StatusTooEarly, i18n.ToLocalStringCtx(r.Context(), "Form is not active"))
 	}
 
@@ -99,7 +99,7 @@ func submitFormResponse(w http.ResponseWriter, r *http.Request) error {
 		return utils.NewError(http.StatusGone, i18n.ToLocalStringCtx(r.Context(), "This form is closed"))
 	}
 
-	if !*form.AllowAnonymousResponses && userId == uuid.Nil {
+	if (form.AllowAnonymousResponses == nil || !*form.AllowAnonymousResponses) && userId == uuid.Nil {
 		return utils.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Unauthorized"))
 	}
 
@@ -205,7 +205,7 @@ func submitFormResponse(w http.ResponseWriter, r *http.Request) error {
 
 	// Keep the count check for historical responses; the unique Postgres index closes the race.
 	var singleResponseUserID *string
-	if !*form.AllowMultipleResponses && userId != uuid.Nil {
+	if (form.AllowMultipleResponses == nil || !*form.AllowMultipleResponses) && userId != uuid.Nil {
 		existingResponses, err := repository.GetUserFormResponsesCount(r.Context(), queries, repository.GetAllFormResponsesParams{
 			FormID:      form.ID,
 			WorkspaceID: form.WorkspaceID,

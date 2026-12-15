@@ -1,5 +1,9 @@
 {
+	"Assignees": "नियुक्त सदस्य",
 	"Hello, World!": "हैलो वर्ल्ड!",
+	"If the invitation still exists, a new invitation email has been sent": "यदि निमंत्रण अभी भी मौजूद है, तो नया निमंत्रण ईमेल भेज दिया गया है",
+	"Invalid email address": "अमान्य ईमेल पता",
+	"Task not found": "कार्य नहीं मिला",
 	"is required": " आवश्यक है",
 	"characters": "अक्षर",
 	"length must be greater than": "की लंबाई इससे अधिक होनी चाहिए:",

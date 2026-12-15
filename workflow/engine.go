@@ -440,6 +440,9 @@ type runContext struct {
 // action index.
 func ExecuteRun(ctx context.Context, queries *repository.Queries, wf repository.Workflow, run repository.WorkflowRun) {
 	if !run.GraphSnapshot.IsEmpty() {
+		if !applyGraphConditions(ctx, queries, wf, run) {
+			return
+		}
 		executeGraphInline(ctx, queries, wf, run)
 		return
 	}
@@ -872,9 +875,10 @@ func (r *runContext) createTask(config map[string]interface{}) (map[string]inter
 		if err != nil || !member {
 			continue
 		}
-		if err := r.queries.AddTaskAssignee(r.ctx, repository.AddTaskAssigneeParams{
+		rows, err := r.queries.AddTaskAssignee(r.ctx, repository.AddTaskAssigneeParams{
 			TaskID: created.ID, UserID: userID, WorkspaceID: r.workflow.WorkspaceID,
-		}); err == nil {
+		})
+		if err == nil && rows > 0 {
 			assigned = append(assigned, userID.String())
 		}
 	}

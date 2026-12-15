@@ -109,6 +109,15 @@ func (q *Queries) DeleteAgentSchedule(ctx context.Context, arg DeleteAgentSchedu
 	return err
 }
 
+const disableAllAgentSchedulesInWorkspace = `-- name: DisableAllAgentSchedulesInWorkspace :exec
+update agent_schedules set enabled = false where workspace_id = $1 and enabled
+`
+
+func (q *Queries) DisableAllAgentSchedulesInWorkspace(ctx context.Context, workspaceID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, disableAllAgentSchedulesInWorkspace, workspaceID)
+	return err
+}
+
 const listAgentSchedulesForAgent = `-- name: ListAgentSchedulesForAgent :many
 select id, workspace_id, agent_id, prompt, schedule, timezone, enabled, last_run_at, next_run_at, created_by_id, created_at from agent_schedules where agent_id = $1 order by created_at desc
 `

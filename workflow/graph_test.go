@@ -2,8 +2,11 @@ package workflow
 
 import (
 	"testing"
+	"time"
 
 	"bizMate/repository"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 func graphNode(id, actionType string) WorkflowNode {
@@ -99,6 +102,30 @@ func TestGraphRootsAndJoins(t *testing.T) {
 	}
 	if nodeJoin(graph, "a") != "all" {
 		t.Fatal("default join should be all")
+	}
+}
+
+func TestSummarizeNodes(t *testing.T) {
+	resume := pgtype.Timestamptz{Time: time.Now().Add(time.Hour), Valid: true}
+
+	summary := summarizeNodes([]repository.WorkflowRunNode{
+		{Status: "success"},
+		{Status: "pending"},
+		{Status: "queued"},
+		{Status: "waiting", ResumeAt: resume},
+		{Status: "waiting", ResumeAt: pgtype.Timestamptz{Time: resume.Time.Add(time.Hour), Valid: true}},
+	})
+	if summary.active != 1 || summary.waiting != 2 || summary.failed {
+		t.Fatalf("unexpected summary: %+v", summary)
+	}
+	if !summary.earliestResume.Valid || !summary.earliestResume.Time.Equal(resume.Time) {
+		t.Fatalf("earliest resume = %v, want %v", summary.earliestResume, resume)
+	}
+
+	// only pending and finished nodes: nothing is active, so the run may finalize
+	summary = summarizeNodes([]repository.WorkflowRunNode{{Status: "pending"}, {Status: "skipped"}, {Status: "failed"}})
+	if summary.active != 0 || summary.waiting != 0 || !summary.failed {
+		t.Fatalf("unexpected summary: %+v", summary)
 	}
 }
 

@@ -34,6 +34,11 @@ set tokens = least(
         + extract(epoch from (now() - agent_rate_buckets.updated_at))::float8 * $4::float8
     ) - 1,
     updated_at = now()
+where least(
+      $3::float8,
+      agent_rate_buckets.tokens::float8
+        + extract(epoch from (now() - agent_rate_buckets.updated_at))::float8 * $4::float8
+    ) >= 1
 returning tokens
 `
 
@@ -44,6 +49,8 @@ type TakeRateLimitTokenParams struct {
 	Refill      float64   `json:"refill"`
 }
 
+// a denied call returns no row and leaves the bucket untouched, so a retry
+// storm cannot drive it negative and extend the lockout
 func (q *Queries) TakeRateLimitToken(ctx context.Context, arg TakeRateLimitTokenParams) (float64, error) {
 	row := q.db.QueryRow(ctx, takeRateLimitToken,
 		arg.UserID,

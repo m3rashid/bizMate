@@ -62,36 +62,62 @@ func CreateFormView(ctx context.Context, db *mongo.Database, params CreateFormVi
 }
 
 // GetFormViewStats returns the unique views of a form with where they came
-// from and on what kind of device.
+// from and on what kind of device. It aggregates in Mongo so the result is
+// bounded no matter how many view documents exist.
 func GetFormViewStats(ctx context.Context, db *mongo.Database, formId, workspaceId uuid.UUID) (int64, map[string]int, map[string]int, error) {
-	cursor, err := db.Collection(FORM_VIEWS_COLLECTION_NAME).Find(ctx, bson.D{
-		{Key: "form_id", Value: formId.String()},
-		{Key: "workspace_id", Value: workspaceId.String()},
+	type bucket struct {
+		ID string `bson:"_id"`
+		N  int    `bson:"n"`
+	}
+	var result struct {
+		Total   []struct{ N int64 `bson:"n"` } `bson:"total"`
+		Sources []bucket                     `bson:"sources"`
+		Devices []bucket                     `bson:"devices"`
+	}
+	cursor, err := db.Collection(FORM_VIEWS_COLLECTION_NAME).Aggregate(ctx, bson.A{
+		bson.D{{Key: "$match", Value: bson.D{
+			{Key: "form_id", Value: formId.String()},
+			{Key: "workspace_id", Value: workspaceId.String()},
+		}}},
+		bson.D{{Key: "$facet", Value: bson.D{
+			{Key: "total", Value: bson.A{bson.D{{Key: "$count", Value: "n"}}}},
+			{Key: "sources", Value: bson.A{bson.D{{Key: "$group", Value: bson.D{{Key: "_id", Value: "$source"}, {Key: "n", Value: bson.D{{Key: "$sum", Value: 1}}}}}}}},
+			{Key: "devices", Value: bson.A{bson.D{{Key: "$group", Value: bson.D{{Key: "_id", Value: "$device"}, {Key: "n", Value: bson.D{{Key: "$sum", Value: 1}}}}}}}},
+		}}},
 	})
 	if err != nil {
 		return 0, nil, nil, err
 	}
 	defer cursor.Close(ctx)
-
-	sources := map[string]int{}
-	devices := map[string]int{}
-	var total int64
-	for cursor.Next(ctx) {
-		var view FormView
-		if err := cursor.Decode(&view); err != nil {
+	if !cursor.Next(ctx) {
+		if err := cursor.Err(); err != nil {
 			return 0, nil, nil, err
 		}
-		total++
-		source := view.Source
-		if source == "" {
-			source = "direct"
-		}
-		sources[source]++
-		device := view.Device
-		if device == "" {
-			device = "unknown"
-		}
-		devices[device]++
+		return 0, map[string]int{}, map[string]int{}, nil
 	}
-	return total, sources, devices, cursor.Err()
+	if err := cursor.Decode(&result); err != nil {
+		return 0, nil, nil, err
+	}
+
+	var total int64
+	if len(result.Total) > 0 {
+		total = result.Total[0].N
+	}
+	sources := map[string]int{}
+	for _, source := range result.Sources {
+		name := source.ID
+		if name == "" {
+			name = "direct"
+		}
+		sources[name] += source.N
+	}
+	devices := map[string]int{}
+	for _, device := range result.Devices {
+		name := device.ID
+		if name == "" {
+			name = "unknown"
+		}
+		devices[name] += device.N
+	}
+	return total, sources, devices, nil
 }
