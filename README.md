@@ -10,9 +10,9 @@ BizMate is an open-source business management system that aims to streamline the
 - **Forms Management**: Includes a drag-and-drop builder for creating forms, along with analytics and insights for better data management.
 - **Calendar**: Schedule events across month, week, and day views, shared within your workspace (recurrence rules are on the roadmap).
 
-<img src="./screenshots/1.png" />
-<img src="./screenshots/2.png" />
-<img src="./screenshots/3.png" />
+<img src="./web/screenshots/1.png" />
+<img src="./web/screenshots/2.png" />
+<img src="./web/screenshots/3.png" />
 
 #### Tech Stack
 

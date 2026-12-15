@@ -28,11 +28,11 @@ kubectl -n bizmate create secret generic bizmate-secrets \
   --from-literal=POSTGRES_URI=... --from-literal=SESSION_SECRET=... # etc
 
 # 3. Apply the base
-kubectl apply -k deploy/k8s
+kubectl apply -k infra/k8s
 
 # 4. On every release: migrate first, then roll the workloads
 kubectl -n bizmate delete job bizmate-migrate --ignore-not-found
-kubectl apply -k deploy/k8s
+kubectl apply -k infra/k8s
 kubectl -n bizmate wait --for=condition=complete job/bizmate-migrate --timeout=10m
 kubectl -n bizmate rollout restart deployment/bizmate-api deployment/bizmate-workflow-worker deployment/bizmate-agent-worker deployment/bizmate-thumbnail-worker
 ```
