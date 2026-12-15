@@ -40,9 +40,6 @@ type Environment struct {
 	FrontendOrigin     string
 	MailerEmail        string
 
-	StripePublicKey  string
-	StripePrivateKey string
-
 	AwsRegion          string
 	AwsBucketName      string
 	AwsAccessKeyId     string
@@ -196,9 +193,6 @@ func SetupEnv(paths ...string) {
 		FrontendUrl:             strings.TrimRight(frontendURL, "/"),
 		FrontendOrigin:          frontendOrigin,
 		MailerEmail:             getEnv("MAILER_EMAIL"),
-
-		StripePublicKey:  getEnv("STRIPE_PUBLIC_KEY"),
-		StripePrivateKey: getEnv("STRIPE_PRIVATE_KEY"),
 
 		AwsRegion:           getEnv("AWS_REGION"),
 		AwsBucketName:       getEnv("AWS_BUCKET_NAME"),
