@@ -110,6 +110,12 @@ func ApproveAndResume(ctx context.Context, queries *repository.Queries, approval
 		return uuid.Nil, err
 	}
 	if reason != permissionservice.ReasonAllowed {
+		if err := cancelStaleDecision(ctx, q, approvalID, action, run, "permission_denied"); err != nil {
+			return uuid.Nil, err
+		}
+		if err := tx.Commit(ctx); err != nil {
+			return uuid.Nil, err
+		}
 		return uuid.Nil, ErrApprovalStale
 	}
 
@@ -118,6 +124,12 @@ func ApproveAndResume(ctx context.Context, queries *repository.Queries, approval
 		return uuid.Nil, err
 	}
 	if exhausted {
+		if err := cancelStaleDecision(ctx, q, approvalID, action, run, "budget_exhausted"); err != nil {
+			return uuid.Nil, err
+		}
+		if err := tx.Commit(ctx); err != nil {
+			return uuid.Nil, err
+		}
 		return uuid.Nil, ErrApprovalBudget
 	}
 
@@ -156,6 +168,26 @@ func ApproveAndResume(ctx context.Context, queries *repository.Queries, approval
 		agentName+"'s action was approved and is running.", "/app/"+run.WorkspaceID.String()+"/approvals", approvalID)
 	StartApprovalResume(ctx, queries, action.ID)
 	return action.ID, nil
+}
+
+// cancelStaleDecision resolves a decision that is no longer valid: the
+// approval is canceled, the action failed and the run failed with a code, so
+// nothing is left waiting forever.
+func cancelStaleDecision(ctx context.Context, q *repository.Queries, approvalID uuid.UUID, action repository.AgentAction, run repository.AgentRun, code string) error {
+	if _, err := q.DecideApprovalRequest(ctx, repository.DecideApprovalRequestParams{
+		ID: approvalID, Status: "canceled", DecisionNote: &code,
+	}); err != nil {
+		return err
+	}
+	if _, err := q.SetAgentActionStatus(ctx, repository.SetAgentActionStatusParams{
+		ID: action.ID, Status: "failed", Status_2: "pending_approval",
+	}); err != nil {
+		return err
+	}
+	_, _ = q.UpdateAgentRunStatus(ctx, repository.UpdateAgentRunStatusParams{
+		ID: run.ID, Status: "failed", ErrorCode: &code, Status_2: "waiting_approval",
+	})
+	return nil
 }
 
 // RejectApproval declines a pending action on behalf of its owner.

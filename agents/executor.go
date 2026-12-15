@@ -345,12 +345,13 @@ func ExecuteApprovedAction(ctx context.Context, queries *repository.Queries, act
 	}
 	claimedRun, err := queries.ClaimAgentRun(ctx, run.ID)
 	if err != nil {
-		// the run was canceled while the approval was pending: put the action
-		// back so it can be rejected cleanly
+		// the run was canceled while the approval was pending: fail the action
+		// so nothing is left approved against a dead run
 		_, _ = queries.SetAgentActionStatus(persistCtx, repository.SetAgentActionStatusParams{
-			ID:       action.ID,
-			Status:   "approved",
-			Status_2: "executing",
+			ID:         action.ID,
+			Status:     "failed",
+			ExecutedAt: pgtype.Timestamptz{Time: time.Now(), Valid: true},
+			Status_2:   "executing",
 		})
 		return
 	}

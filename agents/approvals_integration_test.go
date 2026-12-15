@@ -4,13 +4,17 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"math/big"
 	"os"
+	"sync"
 	"testing"
+	"time"
 
 	"bizMate/infra/test/harness"
 	"bizMate/repository"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 func TestMain(m *testing.M) {
@@ -19,20 +23,20 @@ func TestMain(m *testing.M) {
 
 // parkAction creates a waiting_approval run with one pending action and
 // approval, the state cancel and pause must resolve.
-func parkAction(t *testing.T, env *harness.Env, agentID uuid.UUID) (runID, actionID, approvalID uuid.UUID) {
+func parkAction(t *testing.T, env *harness.Env, agentID, ownerID uuid.UUID) (runID, actionID, approvalID uuid.UUID) {
 	t.Helper()
 	ctx := context.Background()
 	runID, actionID, approvalID = uuid.New(), uuid.New(), uuid.New()
 
 	if _, err := env.Pool.Exec(ctx, `insert into agent_runs (id, agent_id, workspace_id, owner_id, trigger, status)
-		values ($1, $2, $3, $4, 'manual', 'waiting_approval')`, runID, agentID, env.Workspace.ID, env.User.ID); err != nil {
+		values ($1, $2, $3, $4, 'manual', 'waiting_approval')`, runID, agentID, env.Workspace.ID, ownerID); err != nil {
 		t.Fatalf("run: %v", err)
 	}
 	if _, err := env.Pool.Exec(ctx, `insert into agent_actions (id, run_id, object_type, object_id, operation, risk, status, approval_id, tool_name)
 		values ($1, $2, 'task', $3, 'create', 'low', 'pending_approval', $4, 'tasks.create')`, actionID, runID, uuid.New(), approvalID); err != nil {
 		t.Fatalf("action: %v", err)
 	}
-	if _, err := env.Pool.Exec(ctx, `insert into approval_requests (id, action_id, owner_id) values ($1, $2, $3)`, approvalID, actionID, env.User.ID); err != nil {
+	if _, err := env.Pool.Exec(ctx, `insert into approval_requests (id, action_id, owner_id) values ($1, $2, $3)`, approvalID, actionID, ownerID); err != nil {
 		t.Fatalf("approval: %v", err)
 	}
 	return runID, actionID, approvalID
@@ -59,7 +63,7 @@ func TestCancelAndPauseResolvePendingActions(t *testing.T) {
 		t.Fatalf("agent: %v", err)
 	}
 
-	runID, actionID, approvalID := parkAction(t, env, agentRow.ID)
+	runID, actionID, approvalID := parkAction(t, env, agentRow.ID, env.User.ID)
 	if err := env.Queries.CancelApprovalsForRun(ctx, runID); err != nil {
 		t.Fatalf("cancel run approvals: %v", err)
 	}
@@ -70,7 +74,7 @@ func TestCancelAndPauseResolvePendingActions(t *testing.T) {
 		t.Fatalf("approval = %+v, err = %v", approval, err)
 	}
 
-	runID, actionID, approvalID = parkAction(t, env, agentRow.ID)
+	runID, actionID, approvalID = parkAction(t, env, agentRow.ID, env.User.ID)
 	if err := env.Queries.CancelPendingApprovalsForAgent(ctx, agentRow.ID); err != nil {
 		t.Fatalf("cancel agent approvals: %v", err)
 	}
@@ -169,5 +173,122 @@ func TestExecuteUndoRestoresTheSnapshotAndRefusesLaterChanges(t *testing.T) {
 	}
 	if _, err := ExecuteUndo(ctx, env.Queries, env.Workspace.ID, actionID); !errors.Is(err, ErrUndoConflict) {
 		t.Fatalf("err = %v, want ErrUndoConflict", err)
+	}
+}
+
+func TestApproveRefusesAfterPermissionLoss(t *testing.T) {
+	env := harness.Require(t)
+	ctx := context.Background()
+
+	// the fixture user is a workspace admin; a plain member is bounded by RBAC
+	plain := env.AddMember(t, "Permission loser")
+	agentRow, err := env.Queries.CreateAgent(ctx, repository.CreateAgentParams{
+		ID: uuid.New(), WorkspaceID: env.Workspace.ID, OwnerID: plain.User.ID,
+		Kind: "builtin", Name: "Bounded agent", ApprovalPolicy: "ask",
+	})
+	if err != nil {
+		t.Fatalf("agent: %v", err)
+	}
+	if err := env.Queries.AddAgentScope(ctx, repository.AddAgentScopeParams{
+		AgentID: agentRow.ID, ObjectType: string(repository.TaskObjectType), Level: int32(repository.PermissionLevelCreate),
+	}); err != nil {
+		t.Fatalf("scope: %v", err)
+	}
+	if err := env.Queries.AddBarePermissionToUser(ctx, repository.AddBarePermissionToUserParams{
+		ID: uuid.New(), UserID: plain.User.ID, WorkspaceID: env.Workspace.ID,
+		ObjectType: repository.TaskObjectType, ObjectID: uuid.Nil, Level: repository.PermissionLevelCreate,
+	}); err != nil {
+		t.Fatalf("permission: %v", err)
+	}
+
+	runID, actionID, approvalID := parkAction(t, env, agentRow.ID, plain.User.ID)
+
+	// the owner's permission is revoked while the approval waits
+	if _, err := env.Pool.Exec(ctx, `delete from bare_permissions where user_id = $1 and workspace_id = $2`, plain.User.ID, env.Workspace.ID); err != nil {
+		t.Fatalf("revoke: %v", err)
+	}
+
+	if _, err := ApproveAndResume(ctx, env.Queries, approvalID, plain.User.ID, "test"); !errors.Is(err, ErrApprovalStale) {
+		t.Fatalf("err = %v, want ErrApprovalStale", err)
+	}
+	if approval, err := env.Queries.GetApprovalRequest(ctx, approvalID); err != nil || approval.Status != "canceled" {
+		t.Fatalf("approval = %+v, err = %v", approval, err)
+	}
+	if action, err := env.Queries.GetAgentAction(ctx, actionID); err != nil || action.Status != "failed" {
+		t.Fatalf("action = %+v, err = %v", action, err)
+	}
+	if run, err := env.Queries.GetAgentRun(ctx, runID); err != nil || run.Status != "failed" {
+		t.Fatalf("run = %+v, err = %v", run, err)
+	}
+}
+
+// Deciding an approval while the run is being canceled must leave no action
+// pending, approved or executing.
+func TestApprovalRaceWithCancelLeavesNoPendingWork(t *testing.T) {
+	env := harness.Require(t)
+	ctx := context.Background()
+
+	if _, err := env.Queries.UpsertWorkspaceAgentPolicy(ctx, repository.UpsertWorkspaceAgentPolicyParams{
+		WorkspaceID: env.Workspace.ID, Enabled: true, ExternalPolicy: "allowlist",
+		ForbiddenObjectTypes: []byte("[]"), ApprovalFloor: []byte("[]"), PoolLimit: 1000,
+		PeriodStart:     pgtype.Date{Time: time.Now(), Valid: true},
+		BackgroundLimit: pgtype.Numeric{Int: big.NewInt(0), Valid: true},
+	}); err != nil {
+		t.Fatalf("policy: %v", err)
+	}
+
+	owner := env.AddMember(t, "Race owner")
+	agentRow, err := env.Queries.CreateAgent(ctx, repository.CreateAgentParams{
+		ID: uuid.New(), WorkspaceID: env.Workspace.ID, OwnerID: owner.User.ID,
+		Kind: "builtin", Name: "Race agent", ApprovalPolicy: "ask",
+	})
+	if err != nil {
+		t.Fatalf("agent: %v", err)
+	}
+	if err := env.Queries.AddAgentScope(ctx, repository.AddAgentScopeParams{
+		AgentID: agentRow.ID, ObjectType: string(repository.TaskObjectType), Level: int32(repository.PermissionLevelCreate),
+	}); err != nil {
+		t.Fatalf("scope: %v", err)
+	}
+	if err := env.Queries.AddBarePermissionToUser(ctx, repository.AddBarePermissionToUserParams{
+		ID: uuid.New(), UserID: owner.User.ID, WorkspaceID: env.Workspace.ID,
+		ObjectType: repository.TaskObjectType, ObjectID: uuid.Nil, Level: repository.PermissionLevelCreate,
+	}); err != nil {
+		t.Fatalf("permission: %v", err)
+	}
+
+	runID, actionID, approvalID := parkAction(t, env, agentRow.ID, owner.User.ID)
+
+	var wg sync.WaitGroup
+	wg.Add(2)
+	go func() {
+		defer wg.Done()
+		_, _ = ApproveAndResume(ctx, env.Queries, approvalID, owner.User.ID, "race")
+	}()
+	go func() {
+		defer wg.Done()
+		_ = env.Queries.CancelApprovalsForRun(ctx, runID)
+		_, _ = env.Queries.CancelAgentRun(ctx, runID)
+	}()
+	wg.Wait()
+
+	// let the inline resume (if the approval won) reach a terminal state
+	deadline := time.Now().Add(3 * time.Second)
+	for {
+		action, err := env.Queries.GetAgentAction(ctx, actionID)
+		if err != nil {
+			t.Fatalf("action: %v", err)
+		}
+		if action.Status == "done" || action.Status == "failed" || action.Status == "undone" || action.Status == "rejected" {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("action left in %q after the race", action.Status)
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+
+	if approval, err := env.Queries.GetApprovalRequest(ctx, approvalID); err != nil || approval.Status == "pending" {
+		t.Fatalf("approval = %+v, err = %v", approval, err)
 	}
 }

@@ -15,6 +15,9 @@ import { Counter } from 'k6/metrics';
 const BASE_URL = __ENV.BASE_URL || 'http://localhost:4000';
 const EMAIL = __ENV.EMAIL || 'e2e-owner@bizmate.test';
 const PASSWORD = __ENV.PASSWORD || 'password123';
+// Optional agent scenario: AGENT_ID=<id> adds a run-create + poll mix
+// (AGENT_VUS concurrent runs, 50 by default) on top of the read scenarios.
+const AGENT_ID = __ENV.AGENT_ID || '';
 
 // The public submit endpoint throttles 60 responses per minute per form and
 // IP. Without raising that limit a load test sees 429s, which are the throttle
@@ -41,6 +44,17 @@ export const options = {
 			startTime: '10s',
 			exec: 'submitResponse',
 		},
+		...(AGENT_ID
+			? {
+					agentAsk: {
+						executor: 'constant-vus',
+						vus: Number(__ENV.AGENT_VUS || 50),
+						duration: '1m',
+						startTime: '10s',
+						exec: 'agentAsk',
+					},
+				}
+			: {}),
 	},
 	thresholds: {
 		http_req_failed: ['rate<0.01'],
@@ -118,6 +132,30 @@ export function browse(data) {
 		'tasks list 200': (r) => r.status === 200,
 	});
 	sleep(1);
+}
+
+// agentAsk: concurrent agent runs - create a run and poll it to a terminal
+// state, exercising budget reservation, the worker claim and the run API.
+export function agentAsk(data) {
+	const h = headers(data.token);
+	const create = http.post(
+		`${BASE_URL}/api/${data.workspaceId}/agents/one/${AGENT_ID}/runs`,
+		JSON.stringify({ prompt: 'List the open tasks' }),
+		{ headers: h }
+	);
+	check(create, { 'run created': (r) => r.status === 201 });
+	if (create.status !== 201) {
+		sleep(1);
+		return;
+	}
+	const runId = create.json('data.id');
+	for (let i = 0; i < 20; i++) {
+		const poll = http.get(`${BASE_URL}/api/${data.workspaceId}/agents/runs/${runId}`, { headers: h });
+		check(poll, { 'run polled': (r) => r.status === 200 });
+		const status = poll.json('data.run.status');
+		if (status === 'success' || status === 'failed' || status === 'canceled') break;
+		sleep(0.5);
+	}
 }
 
 // submitResponse: the anonymous public write path.
