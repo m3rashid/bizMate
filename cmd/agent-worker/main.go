@@ -6,9 +6,11 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 
 	"bizMate/agents"
 	"bizMate/repository"
+	"bizMate/services/credits"
 	"bizMate/services/retention"
 	"bizMate/utils"
 )
@@ -42,6 +44,7 @@ func main() {
 	if utils.Env.RetentionEnabled {
 		retention.StartWorker(ctx, repository.New(pgConn), retention.DefaultConfig())
 	}
+	go runCreditMaintenance(ctx)
 
 	if !utils.Env.AgentQueueEnabled {
 		log.Fatal("AGENT_QUEUE_ENABLED must be true for the agent worker")
@@ -56,4 +59,29 @@ func main() {
 	q := utils.NewSQSQueue(sqsClient, utils.Env.AgentJobsQueueUrl)
 
 	agents.RunWorker(ctx, q, agents.WorkerOptions{Concurrency: utils.Env.AgentWorkerConcurrency})
+}
+
+// runCreditMaintenance releases leaked reservations and reports ledger drift.
+// Both are cheap enough to run hourly in every worker: the row locks serialize
+// concurrent instances.
+func runCreditMaintenance(ctx context.Context) {
+	run := func() {
+		if released, err := credits.ReleaseStaleReservations(ctx); err == nil && released > 0 {
+			log.Printf("credits: released %d stale reservations", released)
+		}
+		if drift, err := credits.Reconcile(ctx); err == nil && len(drift) > 0 {
+			log.Printf("credits: ledger drift on %d accounts: %+v", len(drift), drift)
+		}
+	}
+	run()
+	ticker := time.NewTicker(time.Hour)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			run()
+		}
+	}
 }

@@ -25,6 +25,23 @@ on conflict (workspace_id, kind, period_start) where user_id is null do nothing;
 select * from credit_accounts
 where workspace_id = $1 and kind = 'background' and period_start = $2 and user_id is null;
 
+-- name: LockCreditLedgerEntriesForStep :many
+select * from credit_ledger where step_id = $1 for update;
+
+-- name: GetCreditAccountForUpdate :one
+select * from credit_accounts where id = $1 for update;
+
+-- name: ListOpenReservations :many
+select cl.* from credit_ledger cl
+where cl.kind = 'reserve'
+  and cl.created_at < $1
+  and not exists (
+    select 1 from credit_ledger f
+    where f.step_id = cl.step_id and f.account_id = cl.account_id and f.kind in ('settle', 'refund')
+  )
+order by cl.created_at
+limit $2;
+
 -- name: LockCreditAccounts :many
 select * from credit_accounts where id = any(sqlc.arg(ids)::uuid[]) order by id for update;
 

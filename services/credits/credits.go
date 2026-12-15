@@ -242,6 +242,11 @@ func closeReservation(ctx context.Context, stepID uuid.UUID, kind string, actual
 	defer tx.Rollback(ctx)
 	q := repository.New(pgConn).WithTx(tx)
 
+	// serialize settle and refund for one step: the check below and the write
+	// must not interleave
+	if _, err := q.LockCreditLedgerEntriesForStep(ctx, stepID); err != nil {
+		return err
+	}
 	done, err := q.HasFinalLedgerEntry(ctx, stepID)
 	if err != nil {
 		return err
@@ -296,6 +301,69 @@ func closeReservation(ctx context.Context, stepID uuid.UUID, kind string, actual
 	}
 
 	return tx.Commit(ctx)
+}
+
+// ReleaseStaleReservations refunds reservations whose step never settled
+// (a worker crash between reserve and settle). Without it that budget is
+// consumed forever. It returns how many reservations were released.
+func ReleaseStaleReservations(ctx context.Context) (int, error) {
+	pgConn, err := utils.GetPostgresDB()
+	if err != nil {
+		return 0, err
+	}
+	q := repository.New(pgConn)
+
+	entries, err := q.ListOpenReservations(ctx, repository.ListOpenReservationsParams{
+		CreatedAt: pgtype.Timestamptz{Time: time.Now().Add(-time.Hour), Valid: true},
+		Limit:     100,
+	})
+	if err != nil {
+		return 0, err
+	}
+
+	released := 0
+	for _, entry := range entries {
+		tx, err := pgConn.Begin(ctx)
+		if err != nil {
+			return released, err
+		}
+		tq := q.WithTx(tx)
+
+		// the account lock serializes two reapers working on the same step
+		if _, err := tq.GetCreditAccountForUpdate(ctx, entry.AccountID); err != nil {
+			tx.Rollback(ctx)
+			continue
+		}
+		done, err := tq.HasFinalLedgerEntry(ctx, entry.StepID)
+		if err != nil || done {
+			tx.Rollback(ctx)
+			continue
+		}
+		if _, err := tq.InsertCreditLedgerEntry(ctx, repository.InsertCreditLedgerEntryParams{
+			ID:            uuid.New(),
+			StepID:        entry.StepID,
+			AccountID:     entry.AccountID,
+			RunID:         entry.RunID,
+			ActionID:      entry.ActionID,
+			Kind:          "refund",
+			ReservedDelta: -entry.ReservedDelta,
+		}); err != nil {
+			tx.Rollback(ctx)
+			continue
+		}
+		if err := tq.RefundCreditAccount(ctx, repository.RefundCreditAccountParams{
+			ReservedAmount: entry.ReservedDelta,
+			ID:             entry.AccountID,
+		}); err != nil {
+			tx.Rollback(ctx)
+			continue
+		}
+		if err := tx.Commit(ctx); err != nil {
+			return released, err
+		}
+		released++
+	}
+	return released, nil
 }
 
 func optionalUUID(id uuid.UUID) pgtype.UUID {
