@@ -37,6 +37,7 @@ import { usePermission } from '@/hooks/permission';
 import { PERMISSION_CREATE, PERMISSION_EXPORT, PERMISSION_UPDATE } from '@/utils/constants';
 import { Task, TaskDetail } from '@/utils/types';
 import TableCellsIcon from '@heroicons/react/24/outline/TableCellsIcon';
+import { useSearchParams } from 'next/navigation';
 import { FormEvent, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -97,7 +98,9 @@ export function ListTasks(props: { workspaceId: string }) {
 	const [formOpen, setFormOpen] = useState(false);
 	const [formTask, setFormTask] = useState<TaskDetail | Task | null>(null);
 	const [parentId, setParentId] = useState<string | null>(null);
-	const [detailTaskId, setDetailTaskId] = useState<string | null>(null);
+	// the command palette deep-links a task as ?task=<id>
+	const searchParams = useSearchParams();
+	const [detailTaskId, setDetailTaskId] = useState<string | null>(searchParams.get('task'));
 	const [labelsOpen, setLabelsOpen] = useState(false);
 	const [saveViewOpen, setSaveViewOpen] = useState(false);
 	const [viewName, setViewName] = useState('');
