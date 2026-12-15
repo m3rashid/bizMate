@@ -21,6 +21,10 @@ import (
 
 var elicitations = agentmcp.NewElicitationBroker()
 
+// newElicitationID is a test seam: the SSE test must know the id before the
+// stream starts, since Fiber buffers the response until the handler returns.
+var newElicitationID = uuid.NewString
+
 func Setup(app *fiber.App) {
 	app.Post("/mcp", handle)
 }
@@ -226,7 +230,7 @@ func streamToolCall(ctx *fiber.Ctx, server agentmcp.Server, session agentmcp.Ses
 	ctx.Set("Cache-Control", "no-cache")
 	ctx.Context().SetBodyStreamWriter(func(w *bufio.Writer) {
 		request := agentmcp.ElicitationRequest{
-			ID:      uuid.NewString(),
+			ID:      newElicitationID(),
 			Message: "Approve this agent action?",
 			Schema:  json.RawMessage(`{"type":"object","properties":{}}`),
 		}
