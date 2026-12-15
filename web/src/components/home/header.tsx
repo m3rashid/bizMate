@@ -9,7 +9,7 @@ import { BrandLogo } from '@/components/lib/brandLogo';
 import { Avatar } from '@/components/lib/image';
 import { PopoverMenu } from '@/components/lib/popoverMenu';
 import { TranslatedText } from '@/translations/translatedText';
-import { Link } from 'next-view-transitions';
+import Link from 'next/link';
 
 function UserAvatar(props: { email: string; avatar?: string }) {
 	if (props.avatar) return <Avatar src={props.avatar} alt='' size='small' />;

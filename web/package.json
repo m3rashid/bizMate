@@ -31,7 +31,6 @@
 		"date-fns": "^4.1.0",
 		"i18next": "^23.15.1",
 		"next": "15.5.29",
-		"next-view-transitions": "^0.3.2",
 		"nextjs-toploader": "^3.6.15",
 		"qrcode.react": "^4.2.0",
 		"query-string": "^9.1.0",

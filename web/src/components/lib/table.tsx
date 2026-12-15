@@ -13,7 +13,7 @@ import { cn } from '@/utils/helpers';
 import { ApiResponse, DbRow, PaginationResponse } from '@/utils/types';
 import PlusIcon from '@heroicons/react/24/outline/PlusIcon';
 import { useQuery } from '@tanstack/react-query';
-import { useTransitionRouter } from 'next-view-transitions';
+import { useRouter } from 'next/navigation';
 import qs from 'query-string';
 import { FC, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -51,7 +51,7 @@ export type TableProps<T> = {
 
 export function Table<T extends DbRow>(props: TableProps<T>) {
 	const { t } = useTranslation();
-	const router = useTransitionRouter();
+	const router = useRouter();
 	const locationSearch = qs.parse(typeof window !== 'undefined' ? window.location.search : '');
 	const [page, setPage] = useSearchParamsState('page', locationSearch.page?.toString() || '1');
 
@@ -123,7 +123,7 @@ export function Table<T extends DbRow>(props: TableProps<T>) {
 												scope='col'
 												key={column.title + columnIndex}
 												className={cn(
-													'p-3 text-left text-sm font-semibold',
+													'p-3 text-start text-sm font-semibold',
 													props.tableHeadingClassName ? props.tableHeadingClassName(columnIndex) : ''
 												)}
 											>
@@ -141,7 +141,7 @@ export function Table<T extends DbRow>(props: TableProps<T>) {
 											{props.columns.map((column, columnIndex) => (
 												<td
 													key={row[column.dataKey] + String(columnIndex)}
-													className={cn('whitespace-nowrap px-3 py-1 text-left text-sm', column.tableTdClassName)}
+													className={cn('whitespace-nowrap px-3 py-1 text-start text-sm', column.tableTdClassName)}
 												>
 													{column.render ? <column.render {...{ row, rowIndex }} /> : (String(row[column.dataKey]) satisfies ReactNode)}
 												</td>

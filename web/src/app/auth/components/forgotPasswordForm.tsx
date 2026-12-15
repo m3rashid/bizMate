@@ -6,7 +6,7 @@ import { BrandLogo } from '@/components/lib/brandLogo';
 import { Button } from '@/components/lib/button';
 import { Input } from '@/components/lib/input';
 import { PingLoader } from '@/components/lib/loaders';
-import { Link } from 'next-view-transitions';
+import Link from 'next/link';
 import { FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 

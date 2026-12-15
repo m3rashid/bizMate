@@ -4,7 +4,7 @@ import { useGetAgentUsageQuery, useRequestAgentBudgetMutation, useUpdateAgentAll
 import { baseUrl } from '@/api/config';
 import { AgentAccountUsage, AgentUsageUser } from '@/utils/types';
 import { cn } from '@/utils/helpers';
-import { Link } from 'next-view-transitions';
+import Link from 'next/link';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
@@ -151,7 +151,7 @@ export function UsageView(props: { workspaceId: string }) {
 
 			{usage.users ? (
 				<div className='overflow-x-auto rounded-lg border border-gray-200'>
-					<table className='w-full text-left text-sm'>
+					<table className='w-full text-start text-sm'>
 						<thead className='bg-gray-50 text-xs text-gray-500'>
 							<tr>
 								<th className='p-2 font-medium'>{t('Member')}</th>
@@ -187,7 +187,7 @@ export function UsageView(props: { workspaceId: string }) {
 
 			{usage.agents ? (
 				<div className='overflow-x-auto rounded-lg border border-gray-200'>
-					<table className='w-full text-left text-sm'>
+					<table className='w-full text-start text-sm'>
 						<thead className='bg-gray-50 text-xs text-gray-500'>
 							<tr>
 								<th className='p-2 font-medium'>{t('Agent')}</th>

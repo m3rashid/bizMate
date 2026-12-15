@@ -16,7 +16,7 @@ import { PhoneNumberInput } from '@/components/lib/phoneNumberInput';
 import { getCookieLanguage } from '@/translations/locale';
 import LockClosedIcon from '@heroicons/react/20/solid/LockClosedIcon';
 import { startAuthentication } from '@simplewebauthn/browser';
-import { Link } from 'next-view-transitions';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
