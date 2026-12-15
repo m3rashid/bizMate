@@ -34,7 +34,7 @@ import { Pagination } from '@/components/lib/pagination';
 import { SingleSelectInput } from '@/components/lib/singleSelectInput';
 import { PillButton, PillGroup } from '@/components/lib/tabs';
 import { usePermission } from '@/hooks/permission';
-import { PERMISSION_CREATE, PERMISSION_EXPORT, PERMISSION_UPDATE } from '@/utils/constants';
+import { PERMISSION_CREATE, PERMISSION_DELETE, PERMISSION_EXPORT, PERMISSION_UPDATE } from '@/utils/constants';
 import { Task, TaskDetail } from '@/utils/types';
 import TableCellsIcon from '@heroicons/react/24/outline/TableCellsIcon';
 import { useSearchParams } from 'next/navigation';
@@ -93,6 +93,7 @@ export function ListTasks(props: { workspaceId: string }) {
 	const { hasPermission } = usePermission();
 	const canCreate = hasPermission('task', PERMISSION_CREATE);
 	const canUpdate = hasPermission('task', PERMISSION_UPDATE);
+	const canDelete = hasPermission('task', PERMISSION_DELETE);
 	const canExport = hasPermission('task', PERMISSION_EXPORT);
 
 	const [formOpen, setFormOpen] = useState(false);
@@ -307,7 +308,7 @@ export function ListTasks(props: { workspaceId: string }) {
 							{t('My tasks')}
 						</PillButton>
 					</PillGroup>
-					<div className='ml-auto flex flex-wrap items-center gap-2'>
+					<div className='ms-auto flex flex-wrap items-center gap-2'>
 						<PillGroup>
 							<PillButton active={boardView} onClick={() => setBoardView((prev) => !prev)}>
 								{boardView ? t('List') : t('Board')}
@@ -383,38 +384,44 @@ export function ListTasks(props: { workspaceId: string }) {
 				{selected.length > 0 ? (
 					<div className='bg-primaryLight flex flex-wrap items-center gap-2 rounded-lg p-2'>
 						<span className='text-sm font-semibold'>{`${selected.length} ${t('selected')}`}</span>
-						<div className='w-44'>
-							<SingleSelectInput name='bulk_status' value={bulkStatus} options={statusOptions} onChange={setBulkStatus} />
-						</div>
-						<Button
-							size='small'
-							disabled={!bulkStatus}
-							onClick={() =>
-								bulkUpdate(
-									{ ids: selected, action: 'status', status: bulkStatus },
-									{
-										onSuccess: () => {
-											setSelected([]);
-											setBulkStatus('');
-										},
+						{canUpdate ? (
+							<>
+								<div className='w-44'>
+									<SingleSelectInput name='bulk_status' value={bulkStatus} options={statusOptions} onChange={setBulkStatus} />
+								</div>
+								<Button
+									size='small'
+									disabled={!bulkStatus}
+									onClick={() =>
+										bulkUpdate(
+											{ ids: selected, action: 'status', status: bulkStatus },
+											{
+												onSuccess: () => {
+													setSelected([]);
+													setBulkStatus('');
+												},
+											}
+										)
 									}
-								)
-							}
-						>
-							{t('Apply')}
-						</Button>
-						<AlertDialog
-							title={t('Are you sure?')}
-							description={t('Are you sure you want to delete the selected tasks?')}
-							confirmAction={() => {
-								bulkDelete(selected);
-								setSelected([]);
-							}}
-						>
-							<Button size='small' variant='danger'>
-								{t('Delete')}
-							</Button>
-						</AlertDialog>
+								>
+									{t('Apply')}
+								</Button>
+							</>
+						) : null}
+						{canDelete ? (
+							<AlertDialog
+								title={t('Are you sure?')}
+								description={t('Are you sure you want to delete the selected tasks?')}
+								confirmAction={() => {
+									bulkDelete(selected);
+									setSelected([]);
+								}}
+							>
+								<Button size='small' variant='danger'>
+									{t('Delete')}
+								</Button>
+							</AlertDialog>
+						) : null}
 						<Button size='small' variant='simple' onClick={() => setSelected([])}>
 							{t('Clear')}
 						</Button>
@@ -449,7 +456,8 @@ export function ListTasks(props: { workspaceId: string }) {
 								selected={selected.includes(task.id)}
 								onSelect={() => toggleSelected(task.id)}
 								onOpen={() => setDetailTaskId(task.id)}
-								onEdit={() => openEdit(task)}
+								onEdit={canUpdate ? () => openEdit(task) : undefined}
+								canDelete={canDelete}
 							/>
 						))}
 					</div>

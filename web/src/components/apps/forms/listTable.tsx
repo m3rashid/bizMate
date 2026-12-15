@@ -9,7 +9,7 @@ import { CardList } from '@/components/lib/cardList';
 import { Input } from '@/components/lib/input';
 import { PillButton, PillGroup } from '@/components/lib/tabs';
 import { usePermission } from '@/hooks/permission';
-import { PERMISSION_CREATE } from '@/utils/constants';
+import { PERMISSION_CREATE, PERMISSION_EXPORT } from '@/utils/constants';
 import { Form } from '@/utils/types';
 import PlusIcon from '@heroicons/react/24/outline/PlusIcon';
 import Squares2X2Icon from '@heroicons/react/24/outline/Squares2X2Icon';
@@ -26,6 +26,7 @@ export function ListForms(props: { workspaceId: string }) {
 	const [search, setSearch] = useState('');
 	const [active, setActive] = useState('');
 	const canCreate = hasPermission('form', PERMISSION_CREATE);
+	const canExport = hasPermission('form', PERMISSION_EXPORT);
 
 	// typing must not fire a request per keystroke
 	useEffect(() => {
@@ -84,7 +85,7 @@ export function ListForms(props: { workspaceId: string }) {
 					) : undefined
 				}
 				description={t('Create and manage all forms')}
-				tableExportprops={{ tableName: 'forms_table', mutationKeys: [], workspaceId: props.workspaceId }}
+				tableExportprops={canExport ? { tableName: 'forms_table', mutationKeys: [], workspaceId: props.workspaceId } : undefined}
 				cardRenderer={(form) => (
 					<FormCard
 						workspaceId={props.workspaceId}

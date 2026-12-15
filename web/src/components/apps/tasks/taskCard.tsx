@@ -15,6 +15,7 @@ export function TaskCard(
 		workspaceId: string;
 		onOpen: () => void;
 		onEdit?: () => void;
+		canDelete?: boolean;
 		// selection (and the bulk action bar) is only wired on the dedicated
 		// Tasks page; project detail reuses the same card without it
 		selectable?: boolean;
@@ -30,32 +31,33 @@ export function TaskCard(
 	const { mutate: deleteTask } = useDeleteTaskMutation(props.workspaceId);
 	const assignees = props.assignees || [];
 	const labels = props.labels || [];
+	const cardActions = [
+		...(props.onEdit ? [{ label: t('Edit task'), icon: <PencilSquareIcon className='h-8 w-8 p-1.5' />, onClick: props.onEdit }] : []),
+		...(props.canDelete
+			? [
+					{
+						label: t('Delete task'),
+						icon: <TrashIcon className='h-8 w-8 p-1.5' />,
+						danger: true,
+						onClick: () => deleteTask(props.id),
+						confirm: { title: t('Are you sure?'), description: t('Are you sure you want to delete this task?') },
+					},
+				]
+			: []),
+	];
 
 	return (
 		<div className={cn('relative h-min select-none rounded-lg p-2.5 shadow-xs ring-1 ring-gray-100 hover:ring-primary', props.compact ? 'p-2' : '')}>
-			{props.onEdit ? (
-				<CardActions
-					actions={[
-						{ label: t('Edit task'), icon: <PencilSquareIcon className='h-8 w-8 p-1.5' />, onClick: props.onEdit },
-						{
-							label: t('Delete task'),
-							icon: <TrashIcon className='h-8 w-8 p-1.5' />,
-							danger: true,
-							onClick: () => deleteTask(props.id),
-							confirm: { title: t('Are you sure?'), description: t('Are you sure you want to delete this task?') },
-						},
-					]}
-				/>
-			) : null}
+			{cardActions.length > 0 ? <CardActions actions={cardActions} /> : null}
 
-			<div className={cn('flex flex-wrap items-center gap-1.5', props.onEdit ? 'pr-14' : '')}>
+			<div className={cn('flex flex-wrap items-center gap-1.5', cardActions.length > 0 ? 'pe-14' : '')}>
 				{props.selectable ? <input type='checkbox' aria-label={props.title} checked={!!props.selected} onChange={() => props.onSelect?.()} /> : null}
 				<TaskStatusChip status={props.status} />
 				<TaskPriorityChip priority={props.priority} />
 				{props.subtask_count ? <span className='text-disabled text-xs'>{`${props.subtask_count} ${t('Subtasks')}`}</span> : null}
 			</div>
 
-			<button type='button' onClick={props.onOpen} className='mt-2 block w-full text-left'>
+			<button type='button' onClick={props.onOpen} className='mt-2 block w-full text-start'>
 				<h3 className='font-semibold'>{props.title}</h3>
 				{!props.compact && props.description ? <p className='text-disabled mt-1 line-clamp-2 text-sm'>{props.description}</p> : null}
 				{props.due_date ? <div className='text-disabled mt-2 text-xs'>{formatDateTime(props.due_date)}</div> : null}

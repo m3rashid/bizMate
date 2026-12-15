@@ -5,6 +5,8 @@ import { Button } from '@/components/lib/button';
 import { Input } from '@/components/lib/input';
 import { Modal } from '@/components/lib/modal';
 import { ModalFooter } from '@/components/lib/modalFooter';
+import { usePermission } from '@/hooks/permission';
+import { PERMISSION_CREATE } from '@/utils/constants';
 import { useParams } from 'next/navigation';
 import { ChangeEvent, useRef } from 'react';
 import { toast } from 'sonner';
@@ -18,6 +20,8 @@ export function CalendarInterop(props: { open: boolean; setOpen: (open: boolean)
 	const { t } = useTranslation();
 	const params = useParams();
 	const workspaceId = params.workspaceId as string;
+	const { hasPermission } = usePermission();
+	const canImport = hasPermission('calendar_event', PERMISSION_CREATE);
 	const { data: feed } = useGetCalendarFeedTokenQuery(workspaceId, props.open);
 	const importICS = useImportCalendarICSMutation(workspaceId);
 	const fileRef = useRef<HTMLInputElement>(null);
@@ -66,11 +70,13 @@ export function CalendarInterop(props: { open: boolean; setOpen: (open: boolean)
 					</a>
 				</section>
 
-				<section className='flex flex-col gap-2'>
-					<h3 className='font-semibold'>{t('Import')}</h3>
-					<p className='text-sm text-gray-500'>{t('Add events from an .ics file (up to 500 events).')}</p>
-					<input ref={fileRef} type='file' accept='.ics,text/calendar' aria-label={t('Choose a .ics file')} onChange={handleImport} />
-				</section>
+				{canImport ? (
+					<section className='flex flex-col gap-2'>
+						<h3 className='font-semibold'>{t('Import')}</h3>
+						<p className='text-sm text-gray-500'>{t('Add events from an .ics file (up to 500 events).')}</p>
+						<input ref={fileRef} type='file' accept='.ics,text/calendar' aria-label={t('Choose a .ics file')} onChange={handleImport} />
+					</section>
+				) : null}
 			</div>
 
 			<ModalFooter>
