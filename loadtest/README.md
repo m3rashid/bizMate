@@ -1,8 +1,10 @@
 # Load tests
 
-[k6](https://k6.io) scenarios for the API: `browse` (authenticated read mix) and
-`submitResponse` (anonymous form submits). Thresholds are the gate:
-`http_req_failed < 1%`, p95 < 300 ms for reads, p95 < 500 ms for submits.
+[k6](https://k6.io) scenarios for the API: `browse` (authenticated read mix),
+`submitResponse` (anonymous form submits) and, when `AGENT_ID` is set,
+`agentAsk` (concurrent run creation + polling, 50 VUs by default). Thresholds
+are the gate: `http_req_failed < 1%`, p95 < 300 ms for reads, p95 < 500 ms for
+submits.
 
 ## Run against the e2e stack
 
