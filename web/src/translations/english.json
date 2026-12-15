@@ -1364,6 +1364,8 @@
 	"No pending registrations.": "No pending registrations.",
 	"Agent settings saved": "Agent settings saved",
 	"External client removed": "External client removed",
+	"External client updated": "External client updated",
+	"Require admin approval per connection": "Require admin approval per connection",
 	"External client approved": "External client approved",
 	"External client rejected": "External client rejected"
 }

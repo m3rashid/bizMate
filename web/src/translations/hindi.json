@@ -1364,6 +1364,8 @@
 	"No pending registrations.": "कोई लंबित पंजीकरण नहीं।",
 	"Agent settings saved": "एजेंट सेटिंग्स सहेजी गईं",
 	"External client removed": "बाहरी क्लाइंट हटाया गया",
+	"External client updated": "बाहरी क्लाइंट अपडेट हो गया",
+	"Require admin approval per connection": "प्रति कनेक्शन एडमिन स्वीकृति आवश्यक",
 	"External client approved": "बाहरी क्लाइंट स्वीकृत किया गया",
 	"External client rejected": "बाहरी क्लाइंट अस्वीकार किया गया"
 }

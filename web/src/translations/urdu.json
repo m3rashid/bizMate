@@ -1364,6 +1364,8 @@
 	"No pending registrations.": "کوئی زیرِ التوا رجسٹریشن نہیں۔",
 	"Agent settings saved": "ایجنٹ سیٹنگز محفوظ ہو گئیں",
 	"External client removed": "بیرونی کلائنٹ ہٹا دیا گیا",
+	"External client updated": "بیرونی کلائنٹ اپ ڈیٹ ہو گیا",
+	"Require admin approval per connection": "ہر کنکشن کے لیے ایڈمن کی منظوری ضروری",
 	"External client approved": "بیرونی کلائنٹ منظور ہو گیا",
 	"External client rejected": "بیرونی کلائنٹ مسترد ہو گیا"
 }

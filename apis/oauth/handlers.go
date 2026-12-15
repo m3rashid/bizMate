@@ -240,6 +240,9 @@ func getAuthorize(ctx *fiber.Ctx) error {
 	if err != nil {
 		return oauthJSONError(ctx, fiber.StatusBadRequest, err.Error(), "invalid authorization request")
 	}
+	if client.Status != "approved" {
+		return oauthJSONError(ctx, fiber.StatusForbidden, "client_not_allowed", "This client is waiting for an admin to approve it")
+	}
 
 	workspaces, err := queries.GetCurrentUserWorkspaces(ctx.Context(), userId)
 	if err != nil {
@@ -350,7 +353,8 @@ func decideAuthorize(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusForbidden)
 	}
 
-	if _, err := validateClient(ctx, queries, clientID, body.RedirectURI, body.ResponseType, body.CodeChallenge, body.CodeChallengeMethod, body.Resource); err != nil {
+	client, err := validateClient(ctx, queries, clientID, body.RedirectURI, body.ResponseType, body.CodeChallenge, body.CodeChallengeMethod, body.Resource)
+	if err != nil {
 		return oauthJSONError(ctx, fiber.StatusBadRequest, err.Error(), "invalid authorization request")
 	}
 	if _, err := queries.ClaimOAuthClientWorkspace(ctx.Context(), repository.ClaimOAuthClientWorkspaceParams{
@@ -358,6 +362,11 @@ func decideAuthorize(ctx *fiber.Ctx) error {
 		WorkspaceID: pgtype.UUID{Bytes: workspaceID, Valid: true},
 	}); err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError)
+	}
+	// a dynamically registered client cannot obtain a code until an admin
+	// approves it (the claim above makes it visible in that workspace)
+	if client.Status != "approved" {
+		return oauthJSONError(ctx, fiber.StatusForbidden, "client_not_allowed", "This client is waiting for an admin to approve it")
 	}
 
 	policy, err := queries.GetWorkspaceAgentPolicy(ctx.Context(), workspaceID)
