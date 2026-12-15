@@ -163,16 +163,26 @@ func ReserveFor(ctx context.Context, workspaceID, userID, runID, actionID uuid.U
 		return uuid.Nil, err
 	}
 
-	accounts, err := q.LockCreditAccounts(ctx, []uuid.UUID{pool.ID, account.ID})
+	// a background run is charged to the workspace background bucket only
+	// (TRD 8); every other run touches the user allowance and the pool
+	chargeable := []repository.CreditAccount{pool, account}
+	if target == TargetBackground {
+		chargeable = []repository.CreditAccount{account}
+	}
+	accountIDs := make([]uuid.UUID, 0, len(chargeable))
+	for _, row := range chargeable {
+		accountIDs = append(accountIDs, row.ID)
+	}
+	accounts, err := q.LockCreditAccounts(ctx, accountIDs)
 	if err != nil {
 		return uuid.Nil, err
 	}
-	if len(accounts) != 2 {
+	if len(accounts) != len(accountIDs) {
 		return uuid.Nil, ErrBudgetExhausted
 	}
 
 	// both rows are locked in id order; a failure on either rolls back both
-	for _, accountID := range []uuid.UUID{pool.ID, account.ID} {
+	for _, accountID := range accountIDs {
 		if _, err := q.ReserveCreditAccount(ctx, repository.ReserveCreditAccountParams{Amount: amount, ID: accountID}); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				return uuid.Nil, ErrBudgetExhausted
@@ -182,7 +192,7 @@ func ReserveFor(ctx context.Context, workspaceID, userID, runID, actionID uuid.U
 	}
 
 	stepID := uuid.New()
-	for _, accountID := range []uuid.UUID{pool.ID, account.ID} {
+	for _, accountID := range accountIDs {
 		if _, err := q.InsertCreditLedgerEntry(ctx, repository.InsertCreditLedgerEntryParams{
 			ID:            uuid.New(),
 			StepID:        stepID,

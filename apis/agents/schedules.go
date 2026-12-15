@@ -39,13 +39,17 @@ func createAgentSchedule(ctx *fiber.Ctx) error {
 	if prompt == "" || len(prompt) > 4000 {
 		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Prompt must be between 1 and 4000 characters"))
 	}
-	next, err := agentdomain.ParseSchedule(req.Schedule, time.Now().UTC())
-	if err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid schedule. Use 'every 30m', 'every 2h' or 'daily 09:00'."))
-	}
 	timezone := strings.TrimSpace(req.Timezone)
 	if timezone == "" {
 		timezone = "UTC"
+	}
+	location, err := time.LoadLocation(timezone)
+	if err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid timezone"))
+	}
+	next, err := agentdomain.ParseSchedule(req.Schedule, time.Now().In(location))
+	if err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, i18n.ToLocalString(ctx, "Invalid schedule. Use 'every 30m', 'every 2h' or 'daily 09:00'."))
 	}
 
 	scheduleId, err := utils.GenerateUuidV7()

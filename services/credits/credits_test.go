@@ -119,6 +119,13 @@ func TestReserveNeverOvershoots(t *testing.T) {
 	if allowance.Reserved != 800 {
 		t.Fatalf("allowance reserved = %v, want 800 (background must not touch it)", allowance.Reserved)
 	}
+	pool, err = env.Queries.GetPoolAccount(ctx, repository.GetPoolAccountParams{WorkspaceID: env.Workspace.ID, PeriodStart: period})
+	if err != nil {
+		t.Fatalf("pool: %v", err)
+	}
+	if pool.Reserved != 800 {
+		t.Fatalf("pool reserved = %v, want 800 (background must not touch it)", pool.Reserved)
+	}
 
 	drift, err := Reconcile(ctx)
 	if err != nil {

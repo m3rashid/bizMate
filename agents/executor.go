@@ -164,12 +164,16 @@ func ExecuteRun(ctx context.Context, queries *repository.Queries, runID uuid.UUI
 			account repository.CreditAccount
 		}
 		candidates := []candidate{}
-		if a, err := queries.GetAllowanceAccount(ctx, repository.GetAllowanceAccountParams{
-			WorkspaceID: run.WorkspaceID,
-			UserID:      pgtype.UUID{Bytes: run.OwnerID, Valid: true},
-			PeriodStart: period,
-		}); err == nil {
-			candidates = append(candidates, candidate{"allowance", a})
+		// a scheduled run never touches the owner's allowance, so it is not
+		// their limit to warn about
+		if run.Trigger != "schedule" {
+			if a, err := queries.GetAllowanceAccount(ctx, repository.GetAllowanceAccountParams{
+				WorkspaceID: run.WorkspaceID,
+				UserID:      pgtype.UUID{Bytes: run.OwnerID, Valid: true},
+				PeriodStart: period,
+			}); err == nil {
+				candidates = append(candidates, candidate{"allowance", a})
+			}
 		}
 		if a, err := queries.GetPoolAccount(ctx, repository.GetPoolAccountParams{WorkspaceID: run.WorkspaceID, PeriodStart: period}); err == nil {
 			candidates = append(candidates, candidate{"workspace pool", a})

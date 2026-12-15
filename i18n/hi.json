@@ -518,6 +518,7 @@
 	"Action undone": "कार्रवाई पूर्ववत की गई",
 	"Agent run canceled": "एजेंट रन रद्द किया गया",
 	"Allowance updated successfully": "भत्ता सफलतापूर्वक अपडेट हुआ",
+	"Invalid timezone": "अमान्य टाइमज़ोन",
 	"Request sent to your workspace admin": "अनुरोध आपके वर्कस्पेस एडमिन को भेज दिया गया",
 	"You control the workspace budget": "वर्कस्पेस बजट आपके नियंत्रण में है",
 	"Connection approved": "कनेक्शन स्वीकृत हुआ",
