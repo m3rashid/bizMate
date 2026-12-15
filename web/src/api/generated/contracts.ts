@@ -221,6 +221,63 @@ export interface MyFormResponse {
 }
 
 //////////
+// source: project.go
+
+/**
+ * ProjectProgress is the task completion summary attached to a project.
+ */
+export interface ProjectProgress {
+  total: number /* int64 */;
+  done: number /* int64 */;
+  percent: number /* int */;
+}
+/**
+ * ProjectMember is one workspace member assigned to a project.
+ */
+export interface ProjectMember {
+  id: any /* uuid.UUID */;
+  name: string;
+  email: string;
+  avatar: string;
+}
+/**
+ * Project is one project row of the list endpoint, plus its progress.
+ */
+export interface Project {
+  id: any /* uuid.UUID */;
+  workspace_id: any /* uuid.UUID */;
+  name: string;
+  description: string;
+  status: string;
+  target_date?: any /* time.Time */;
+  created_by_id: any /* uuid.UUID */;
+  updated_by_id?: string;
+  deleted: boolean;
+  created_at: any /* time.Time */;
+  updated_at: any /* time.Time */;
+  progress: ProjectProgress;
+}
+/**
+ * ProjectDetail is the project document returned by the single-project
+ * endpoints: the project row plus its members and progress.
+ */
+export interface ProjectDetail {
+  id: any /* uuid.UUID */;
+  workspace_id: any /* uuid.UUID */;
+  name: string;
+  description: string;
+  status: string;
+  target_date?: any /* time.Time */;
+  created_by_id: any /* uuid.UUID */;
+  updated_by_id?: string;
+  deleted: boolean;
+  created_at: any /* time.Time */;
+  updated_at: any /* time.Time */;
+  members: ProjectMember[];
+  progress: ProjectProgress;
+}
+
+//////////
 // source: task.go
 
 /**

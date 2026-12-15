@@ -3,6 +3,7 @@ package projects
 import (
 	"testing"
 
+	"bizMate/contracts"
 	"bizMate/repository"
 
 	"github.com/google/uuid"
@@ -26,7 +27,7 @@ func TestBuildProjectProgress(t *testing.T) {
 	if got := progress[otherId]; got.Total != 1 || got.Done != 0 || got.Percent != 0 {
 		t.Fatalf("other progress = %+v, want 0/1 (0%%)", got)
 	}
-	if got := progress[uuid.New()]; got != (projectProgress{}) {
+	if got := progress[uuid.New()]; got != (contracts.ProjectProgress{}) {
 		t.Fatalf("missing project = %+v, want zero progress", got)
 	}
 }

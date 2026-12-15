@@ -1,5 +1,12 @@
 import { FormElementType } from '@/components/apps/forms/renderer/types';
-import type { Form as GeneratedForm, Task as GeneratedTask, TaskDetail as GeneratedTaskDetail, TaskListItem as GeneratedTaskListItem } from '@/api/generated/contracts';
+import type {
+	Form as GeneratedForm,
+	Project as GeneratedProject,
+	ProjectDetail as GeneratedProjectDetail,
+	Task as GeneratedTask,
+	TaskDetail as GeneratedTaskDetail,
+	TaskListItem as GeneratedTaskListItem,
+} from '@/api/generated/contracts';
 import { exportableTables, permissionLevelNumbers, permissionObjectTypes } from '@/utils/constants';
 import { ReactNode } from 'react';
 
@@ -101,35 +108,18 @@ export type TaskDetail = Omit<GeneratedTaskDetail, 'subtasks'> & {
 	subtasks: Task[];
 };
 
-export type ProjectProgress = {
-	total: number;
-	done: number;
-	percent: number;
-};
+export type { ProjectProgress, ProjectMember } from '@/api/generated/contracts';
 
-export type ProjectMember = {
-	id: ID;
-	name: string;
-	email: string;
-	avatar: string;
-};
-
+// tygo cannot emit a string-literal union; the Go contract types status as
+// string and the projects service enforces this set.
 export type ProjectStatus = 'active' | 'paused' | 'completed' | 'archived';
 
-export type Project = BaseModel &
-	WorkspaceScope & {
-		name: string;
-		description: string;
-		status: ProjectStatus;
-		target_date: string | null;
-		created_by_id: ID;
-		updated_by_id: ID | null;
-		updated_at: string;
-		progress: ProjectProgress;
-	};
+export type Project = GeneratedProject & {
+	status: ProjectStatus;
+};
 
-export type ProjectDetail = Project & {
-	members: ProjectMember[];
+export type ProjectDetail = GeneratedProjectDetail & {
+	status: ProjectStatus;
 };
 
 export type PermissionObjectType = (typeof permissionObjectTypes)[number];

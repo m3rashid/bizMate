@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"bizMate/contracts"
 	"bizMate/i18n"
 	"bizMate/repository"
 	"bizMate/utils"
@@ -34,30 +35,6 @@ type updateProjectReqBody struct {
 	Members     []uuid.UUID `json:"members"`
 }
 
-type projectProgress struct {
-	Total   int64 `json:"total"`
-	Done    int64 `json:"done"`
-	Percent int   `json:"percent"`
-}
-
-type projectMemberView struct {
-	ID     uuid.UUID `json:"id"`
-	Name   string    `json:"name"`
-	Email  string    `json:"email"`
-	Avatar string    `json:"avatar"`
-}
-
-type projectListItem struct {
-	repository.Project
-	Progress projectProgress `json:"progress"`
-}
-
-type projectDetail struct {
-	repository.Project
-	Members  []projectMemberView `json:"members"`
-	Progress projectProgress     `json:"progress"`
-}
-
 func normalizeProjectStatus(status string) (string, bool) {
 	status = strings.TrimSpace(status)
 	if status == "" {
@@ -81,8 +58,8 @@ func normalizeProjectName(name string) (string, bool) {
 
 // buildProjectProgress turns per-status task counts into a completion percent.
 // An empty project is 0%, not a division by zero.
-func buildProjectProgress(stats []repository.ListProjectTaskStatsRow) map[uuid.UUID]projectProgress {
-	progress := map[uuid.UUID]projectProgress{}
+func buildProjectProgress(stats []repository.ListProjectTaskStatsRow) map[uuid.UUID]contracts.ProjectProgress {
+	progress := map[uuid.UUID]contracts.ProjectProgress{}
 	for _, stat := range stats {
 		if !stat.ProjectID.Valid {
 			continue
@@ -104,9 +81,9 @@ func buildProjectProgress(stats []repository.ListProjectTaskStatsRow) map[uuid.U
 	return progress
 }
 
-func projectStatsFor(ctx *fiber.Ctx, queries *repository.Queries, workspaceId uuid.UUID, projectIds []uuid.UUID) (map[uuid.UUID]projectProgress, error) {
+func projectStatsFor(ctx *fiber.Ctx, queries *repository.Queries, workspaceId uuid.UUID, projectIds []uuid.UUID) (map[uuid.UUID]contracts.ProjectProgress, error) {
 	if len(projectIds) == 0 {
-		return map[uuid.UUID]projectProgress{}, nil
+		return map[uuid.UUID]contracts.ProjectProgress{}, nil
 	}
 	stats, err := queries.ListProjectTaskStats(ctx.Context(), repository.ListProjectTaskStatsParams{WorkspaceID: workspaceId, ProjectIds: projectIds})
 	if err != nil {
@@ -351,7 +328,7 @@ func paginateProjects(ctx *fiber.Ctx) error {
 		search = &raw
 	}
 
-	pgRes := utils.PaginationResponse[projectListItem]{}
+	pgRes := utils.PaginationResponse[contracts.Project]{}
 	if err := pgRes.ParseQuery(ctx, 100); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
@@ -381,9 +358,9 @@ func paginateProjects(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
-	items := make([]projectListItem, 0, len(projects))
+	items := make([]contracts.Project, 0, len(projects))
 	for _, project := range projects {
-		items = append(items, projectListItem{Project: project, Progress: progress[project.ID]})
+		items = append(items, contracts.ProjectFromModel(project, progress[project.ID]))
 	}
 
 	pgRes.Docs = items
@@ -392,23 +369,17 @@ func paginateProjects(ctx *fiber.Ctx) error {
 	return ctx.Status(fiber.StatusOK).JSON(utils.SendResponse(pgRes, i18n.ToLocalString(ctx, "Projects fetched successfully")))
 }
 
-func loadProjectDetail(ctx *fiber.Ctx, queries *repository.Queries, project repository.Project) (projectDetail, error) {
-	detail := projectDetail{Project: project, Members: []projectMemberView{}}
-
+func loadProjectDetail(ctx *fiber.Ctx, queries *repository.Queries, project repository.Project) (contracts.ProjectDetail, error) {
 	members, err := queries.ListProjectMembers(ctx.Context(), repository.ListProjectMembersParams{ProjectID: project.ID, WorkspaceID: project.WorkspaceID})
 	if err != nil {
-		return detail, err
-	}
-	for _, member := range members {
-		detail.Members = append(detail.Members, projectMemberView{ID: member.ID, Name: member.Name, Email: member.Email, Avatar: member.Avatar})
+		return contracts.ProjectDetail{}, err
 	}
 
 	progress, err := projectStatsFor(ctx, queries, project.WorkspaceID, []uuid.UUID{project.ID})
 	if err != nil {
-		return detail, err
+		return contracts.ProjectDetail{}, err
 	}
-	detail.Progress = progress[project.ID]
-	return detail, nil
+	return contracts.ProjectDetailFromModel(project, contracts.ProjectMembersFromRows(members), progress[project.ID]), nil
 }
 
 func replaceProjectMembers(ctx *fiber.Ctx, queries *repository.Queries, projectId uuid.UUID, workspaceId uuid.UUID, members []uuid.UUID) error {
