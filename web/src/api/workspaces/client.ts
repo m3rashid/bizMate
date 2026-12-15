@@ -118,6 +118,19 @@ export function useRespondToWorkspaceInviteMutation() {
 	});
 }
 
+export function useResendWorkspaceInviteMutation() {
+	const { t } = useTranslation();
+	return useMutation({
+		mutationKey: [queryKeys.workspaceInvites],
+		mutationFn: (data: { inviteId: string }) => apiClient('/auth/invites/resend', { method: 'POST', data }),
+		onSuccess: (res) => {
+			if (res && res.success) toast.success(res.message || t('Invitation email sent again'));
+			else toast.error(res.message || t('Failed to send the invitation email'));
+		},
+		onError: (err) => toast.error(getApiErrorMessage(err, t('Failed to send the invitation email'))),
+	});
+}
+
 export function useUpdateWorkspaceMutation(workspaceId: string) {
 	const { t } = useTranslation();
 	return useMutation({

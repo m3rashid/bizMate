@@ -3,6 +3,7 @@
 import {
 	useGetWorkspaceInviteListQuery,
 	useGetWorkspaceInvitesQuery,
+	useResendWorkspaceInviteMutation,
 	useRespondToWorkspaceInviteMutation,
 	useRevokeWorkspaceInviteMutation,
 	useSendWorkspaceInviteMutation,
@@ -47,6 +48,7 @@ export function WorkspaceInviteItem(invite: WorkspaceInviteItemProps) {
 	const { t } = useTranslation();
 	const { hasPermission } = usePermission();
 	const { mutate: acceptOrReject, isPending: acceptOrRejectPending } = useRespondToWorkspaceInviteMutation();
+	const { mutate: resendInvite, isPending: resendPending } = useResendWorkspaceInviteMutation();
 	const { mutate: revokeInvite, isPending: revokeInvitePending } = useRevokeWorkspaceInviteMutation(invite.currentWorkspaceId);
 
 	return (
@@ -71,11 +73,11 @@ export function WorkspaceInviteItem(invite: WorkspaceInviteItemProps) {
 				) : (
 					<button
 						type='button'
-						disabled
-						title={t('Open the invitation link we emailed you to verify your email address')}
-						className='grow cursor-not-allowed rounded-bl-lg border-r-2 border-gray-200 p-2.5 text-center text-gray-500'
+						disabled={resendPending}
+						className='grow cursor-pointer rounded-bl-lg border-r-2 border-gray-200 p-2.5 text-center hover:bg-gray-200 disabled:cursor-not-allowed disabled:opacity-60'
+						onClick={() => resendInvite({ inviteId: invite.invite_id })}
 					>
-						{t('Verify your email')}
+						{t('Resend email')}
 					</button>
 				)}
 				<button

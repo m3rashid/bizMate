@@ -44,6 +44,17 @@ func Create(ctx context.Context, queries *repository.Queries, workspaceID, invit
 	return inviteID, nil
 }
 
+// Resend re-sends the invitation email for an existing invite with a fresh
+// token. The caller has already checked that the invite belongs to the user.
+func Resend(ctx context.Context, queries *repository.Queries, invite repository.WorkspaceInvite) error {
+	token, err := GenerateToken(invite.ID, invite.WorkspaceID, invite.Email)
+	if err != nil {
+		return err
+	}
+	go sendInviteEmail(queries, invite.WorkspaceID, invite.CreatedByID, invite.Email, token)
+	return nil
+}
+
 func sendInviteEmail(queries *repository.Queries, workspaceID, inviterID uuid.UUID, email, token string) {
 	ctx := context.Background()
 	inviter, err := queries.GetUserById(ctx, inviterID)
