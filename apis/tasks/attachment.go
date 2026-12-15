@@ -3,6 +3,7 @@ package tasks
 import (
 	"errors"
 
+	"bizMate/contracts"
 	"bizMate/i18n"
 	"bizMate/repository"
 	"bizMate/utils"
@@ -120,7 +121,7 @@ func uploadTaskAttachment(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
-	return ctx.Status(fiber.StatusCreated).JSON(utils.SendResponse(attachment, i18n.ToLocalString(ctx, "File uploaded successfully")))
+	return ctx.Status(fiber.StatusCreated).JSON(utils.SendResponse(contracts.TaskAttachmentFromModel(attachment), i18n.ToLocalString(ctx, "File uploaded successfully")))
 }
 
 func downloadTaskAttachment(ctx *fiber.Ctx) error {

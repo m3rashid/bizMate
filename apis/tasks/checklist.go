@@ -3,6 +3,7 @@ package tasks
 import (
 	"strings"
 
+	"bizMate/contracts"
 	"bizMate/i18n"
 	"bizMate/repository"
 	"bizMate/utils"
@@ -67,7 +68,7 @@ func addChecklistItem(ctx *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError)
 	}
 
-	return ctx.Status(fiber.StatusCreated).JSON(utils.SendResponse(item, i18n.ToLocalString(ctx, "Checklist item added successfully")))
+	return ctx.Status(fiber.StatusCreated).JSON(utils.SendResponse(contracts.TaskChecklistItemFromModel(item), i18n.ToLocalString(ctx, "Checklist item added successfully")))
 }
 
 func updateChecklistItem(ctx *fiber.Ctx) error {

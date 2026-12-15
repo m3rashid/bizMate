@@ -1,5 +1,5 @@
 import { FormElementType } from '@/components/apps/forms/renderer/types';
-import type { Form as GeneratedForm } from '@/api/generated/contracts';
+import type { Form as GeneratedForm, Task as GeneratedTask, TaskDetail as GeneratedTaskDetail, TaskListItem as GeneratedTaskListItem } from '@/api/generated/contracts';
 import { exportableTables, permissionLevelNumbers, permissionObjectTypes } from '@/utils/constants';
 import { ReactNode } from 'react';
 
@@ -82,82 +82,22 @@ export type FormNotificationRule = {
 
 export type { FormResponse, FormResponseNote } from '@/api/generated/contracts';
 
+export type { TaskAssignee, TaskLabel, TaskChecklistItem, TaskComment, TaskAttachment } from '@/api/generated/contracts';
+
+// tygo cannot emit a string-literal union; the Go contract types status as
+// string and the tasks service enforces this set.
 export type TaskStatus = 'todo' | 'in_progress' | 'done' | 'canceled';
 
-export type TaskAssignee = {
-	id: ID;
-	name: string;
-	email: string;
-	avatar: string;
-};
-
-export type TaskLabel = {
-	id: ID;
-	workspace_id: ID;
-	name: string;
-	color: string;
-	created_at?: string;
-};
-
-export type TaskChecklistItem = {
-	id: ID;
-	task_id: ID;
-	workspace_id: ID;
-	text: string;
-	done: boolean;
-	position: number;
-	created_at?: string;
-};
-
-export type TaskComment = {
-	id: ID;
-	task_id: ID;
-	workspace_id: ID;
-	body: string;
-	created_by_id: ID;
-	created_at: string;
-	updated_at?: string;
-	user_name?: string;
-	user_avatar?: string;
-};
-
-export type TaskAttachment = {
-	id: ID;
-	task_id: ID;
-	workspace_id: ID;
-	name: string;
-	content_type: string;
-	size: number;
-	asset_id: string;
-	created_by_id: ID;
-	created_at: string;
-};
-
-export type Task = BaseModel &
-	WorkspaceScope & {
-		project_id: string | null;
-		parent_id: string | null;
-		title: string;
-		description: string;
+// The API contract types the task row and the task list row separately; the web
+// app treats both as a Task, with the list extras optional.
+export type Task = GeneratedTask &
+	Partial<Pick<GeneratedTaskListItem, 'assignees' | 'labels' | 'subtask_count'>> & {
 		status: TaskStatus;
-		priority: number;
-		due_date: string | null;
-		source_type: string;
-		source_id: string | null;
-		created_by_id: ID;
-		updated_by_id: ID | null;
-		updated_at: string;
-		assignees?: TaskAssignee[];
-		labels?: TaskLabel[];
-		subtask_count?: number;
 	};
 
-export type TaskDetail = Task & {
-	assignees: TaskAssignee[];
-	labels: TaskLabel[];
-	checklist: TaskChecklistItem[];
-	comments: TaskComment[];
-	attachments: TaskAttachment[];
+// Subtasks are plain task rows, so they get the same status refinement.
+export type TaskDetail = Omit<GeneratedTaskDetail, 'subtasks'> & {
+	status: TaskStatus;
 	subtasks: Task[];
 };
 

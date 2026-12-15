@@ -109,7 +109,7 @@ export interface WorkspaceInvite {
 /*
 Package contracts holds the API shapes shared with the web client. Only
 these types are serialized to clients, and their TypeScript mirror is
-generated with tygo (`make gen-types`) - never hand-edited.
+generated with tygo (`make types`) - never hand-edited.
 */
 
 /**
@@ -218,4 +218,143 @@ export interface MyFormResponse {
   id: any /* uuid.UUID */;
   response: { [key: string]: any};
   created_at: any /* time.Time */;
+}
+
+//////////
+// source: task.go
+
+/**
+ * Task is one task row.
+ */
+export interface Task {
+  id: any /* uuid.UUID */;
+  workspace_id: any /* uuid.UUID */;
+  project_id?: string;
+  parent_id?: string;
+  title: string;
+  description: string;
+  status: string;
+  priority: number /* int16 */;
+  due_date?: any /* time.Time */;
+  source_type: string;
+  source_id?: string;
+  created_by_id: any /* uuid.UUID */;
+  updated_by_id?: string;
+  deleted: boolean;
+  created_at: any /* time.Time */;
+  updated_at: any /* time.Time */;
+}
+/**
+ * TaskAssignee is one member assigned to a task.
+ */
+export interface TaskAssignee {
+  id: any /* uuid.UUID */;
+  name: string;
+  email: string;
+  avatar: string;
+}
+/**
+ * TaskLabel is one label of a workspace. CreatedAt is nullable because the list
+ * endpoint builds labels from the relation rows, which do not select it.
+ */
+export interface TaskLabel {
+  id: any /* uuid.UUID */;
+  workspace_id: any /* uuid.UUID */;
+  name: string;
+  color: string;
+  created_at?: any /* time.Time */;
+}
+/**
+ * TaskChecklistItem is one checklist entry.
+ */
+export interface TaskChecklistItem {
+  id: any /* uuid.UUID */;
+  task_id: any /* uuid.UUID */;
+  workspace_id: any /* uuid.UUID */;
+  text: string;
+  done: boolean;
+  position: number /* int32 */;
+  created_at: any /* time.Time */;
+}
+/**
+ * TaskComment is one comment with its author's display data.
+ */
+export interface TaskComment {
+  id: any /* uuid.UUID */;
+  task_id: any /* uuid.UUID */;
+  workspace_id: any /* uuid.UUID */;
+  body: string;
+  created_by_id: any /* uuid.UUID */;
+  deleted: boolean;
+  created_at: any /* time.Time */;
+  updated_at: any /* time.Time */;
+  user_name: string;
+  user_avatar: string;
+}
+/**
+ * TaskAttachment is one uploaded file attached to a task.
+ */
+export interface TaskAttachment {
+  id: any /* uuid.UUID */;
+  task_id: any /* uuid.UUID */;
+  workspace_id: any /* uuid.UUID */;
+  name: string;
+  content_type: string;
+  size: number /* int64 */;
+  asset_id: any /* uuid.UUID */;
+  created_by_id: any /* uuid.UUID */;
+  created_at: any /* time.Time */;
+}
+/**
+ * TaskListItem is one row of the task list: the task row plus the assignees,
+ * labels and subtask count the list query adds.
+ */
+export interface TaskListItem {
+  id: any /* uuid.UUID */;
+  workspace_id: any /* uuid.UUID */;
+  project_id?: string;
+  parent_id?: string;
+  title: string;
+  description: string;
+  status: string;
+  priority: number /* int16 */;
+  due_date?: any /* time.Time */;
+  source_type: string;
+  source_id?: string;
+  created_by_id: any /* uuid.UUID */;
+  updated_by_id?: string;
+  deleted: boolean;
+  created_at: any /* time.Time */;
+  updated_at: any /* time.Time */;
+  assignees: TaskAssignee[];
+  labels: TaskLabel[];
+  subtask_count: number /* int64 */;
+}
+/**
+ * TaskDetail is the full task document: the task row plus every related
+ * collection the detail endpoints load. Subtasks are plain task rows.
+ */
+export interface TaskDetail {
+  id: any /* uuid.UUID */;
+  workspace_id: any /* uuid.UUID */;
+  project_id?: string;
+  parent_id?: string;
+  title: string;
+  description: string;
+  status: string;
+  priority: number /* int16 */;
+  due_date?: any /* time.Time */;
+  source_type: string;
+  source_id?: string;
+  created_by_id: any /* uuid.UUID */;
+  updated_by_id?: string;
+  deleted: boolean;
+  created_at: any /* time.Time */;
+  updated_at: any /* time.Time */;
+  assignees: TaskAssignee[];
+  labels: TaskLabel[];
+  checklist: TaskChecklistItem[];
+  comments: TaskComment[];
+  attachments: TaskAttachment[];
+  subtasks: Task[];
 }

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"time"
 
+	"bizMate/contracts"
 	"bizMate/i18n"
 	"bizMate/repository"
 	"bizMate/services/notifications"
@@ -321,7 +322,7 @@ func paginateTasks(ctx *fiber.Ctx) error {
 
 	params := taskFiltersFromQuery(ctx, userId)
 
-	pgRes := utils.PaginationResponse[taskListItem]{}
+	pgRes := utils.PaginationResponse[contracts.TaskListItem]{}
 	if err := pgRes.ParseQuery(ctx, 100); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
