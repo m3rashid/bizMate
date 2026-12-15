@@ -8,6 +8,16 @@ import (
 	"github.com/google/uuid"
 )
 
+// ProjectStatus is the project lifecycle state.
+type ProjectStatus string
+
+const (
+	ProjectStatusActive    ProjectStatus = "active"
+	ProjectStatusPaused    ProjectStatus = "paused"
+	ProjectStatusCompleted ProjectStatus = "completed"
+	ProjectStatusArchived  ProjectStatus = "archived"
+)
+
 // ProjectProgress is the task completion summary attached to a project.
 type ProjectProgress struct {
 	Total   int64 `json:"total"`

@@ -10,6 +10,8 @@ import type {
 	Task as GeneratedTask,
 	TaskDetail as GeneratedTaskDetail,
 	TaskListItem as GeneratedTaskListItem,
+	TaskStatus,
+	ProjectStatus,
 	Workflow as GeneratedWorkflow,
 	WorkflowRun as GeneratedWorkflowRun,
 	WorkflowRunListItem as GeneratedWorkflowRunListItem,
@@ -18,6 +20,8 @@ import type {
 } from '@/api/generated/contracts';
 import { exportableTables } from '@/utils/constants';
 import { ReactNode } from 'react';
+
+export type { TaskStatus, ProjectStatus } from '@/api/generated/contracts';
 
 export type UnionOfObject<T> = T[keyof T];
 
@@ -90,7 +94,6 @@ export type { TaskAssignee, TaskLabel, TaskChecklistItem, TaskComment, TaskAttac
 
 // tygo cannot emit a string-literal union; the Go contract types status as
 // string and the tasks service enforces this set.
-export type TaskStatus = 'todo' | 'in_progress' | 'done' | 'canceled';
 
 // The API contract types the task row and the task list row separately; the web
 // app treats both as a Task, with the list extras optional.
@@ -109,7 +112,6 @@ export type { ProjectProgress, ProjectMember } from '@/api/generated/contracts';
 
 // tygo cannot emit a string-literal union; the Go contract types status as
 // string and the projects service enforces this set.
-export type ProjectStatus = 'active' | 'paused' | 'completed' | 'archived';
 
 export type Project = GeneratedProject & {
 	status: ProjectStatus;

@@ -629,6 +629,14 @@ export interface BarePermission {
 // source: project.go
 
 /**
+ * ProjectStatus is the project lifecycle state.
+ */
+export const ProjectStatusActive = "active";
+export const ProjectStatusPaused = "paused";
+export const ProjectStatusCompleted = "completed";
+export const ProjectStatusArchived = "archived";
+export type ProjectStatus = typeof ProjectStatusActive | typeof ProjectStatusPaused | typeof ProjectStatusCompleted | typeof ProjectStatusArchived;
+/**
  * ProjectProgress is the task completion summary attached to a project.
  */
 export interface ProjectProgress {
@@ -706,6 +714,14 @@ export interface Task {
   created_at: any /* time.Time */;
   updated_at: any /* time.Time */;
 }
+/**
+ * TaskStatus is the task lifecycle state.
+ */
+export const TaskStatusTodo = "todo";
+export const TaskStatusInProgress = "in_progress";
+export const TaskStatusDone = "done";
+export const TaskStatusCanceled = "canceled";
+export type TaskStatus = typeof TaskStatusTodo | typeof TaskStatusInProgress | typeof TaskStatusDone | typeof TaskStatusCanceled;
 /**
  * TaskAssignee is one member assigned to a task.
  */

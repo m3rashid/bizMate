@@ -67,6 +67,16 @@ func TasksFromModels(tasks []repository.Task) []Task {
 	return out
 }
 
+// TaskStatus is the task lifecycle state.
+type TaskStatus string
+
+const (
+	TaskStatusTodo       TaskStatus = "todo"
+	TaskStatusInProgress TaskStatus = "in_progress"
+	TaskStatusDone       TaskStatus = "done"
+	TaskStatusCanceled   TaskStatus = "canceled"
+)
+
 // TaskAssignee is one member assigned to a task.
 type TaskAssignee struct {
 	ID     uuid.UUID `json:"id"`
