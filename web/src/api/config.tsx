@@ -9,15 +9,36 @@ type OtherRequestOptions = {
 
 export const baseUrl = process.env.NEXT_PUBLIC_BACKEND_API;
 
+// one probe shared by concurrent 401s, so a burst of failed queries does not
+// fire a burst of /auth/user calls and redirects
+let sessionProbe: Promise<boolean> | null = null;
+
+function sessionIsAlive(): Promise<boolean> {
+	if (!sessionProbe) {
+		sessionProbe = fetch(baseUrl + '/auth/user', {
+			credentials: 'include',
+			headers: { 'Accept-Language': typeof document === 'undefined' ? 'en' : (getCookieLanguage(document.cookie) ?? 'en') },
+		})
+			.then((res) => res.status !== 401)
+			// a network error is not a dead session: never log the user out for it
+			.catch(() => true)
+			.finally(() => {
+				sessionProbe = null;
+			});
+	}
+	return sessionProbe;
+}
+
 axios.interceptors.response.use(undefined, async (err) => {
 	if (axios.isAxiosError(err) && err.response?.status === 401 && typeof window !== 'undefined') {
-		const res = await fetch(baseUrl + '/auth/user', {
-			credentials: 'include',
-			headers: { 'Accept-Language': getCookieLanguage(document.cookie) ?? 'en' },
-		});
-		if (res.status === 401) {
+		const path = window.location.pathname;
+		const url = err.config?.url ?? '';
+		// a 401 is often a business answer (wrong password, 2FA challenge,
+		// anonymous form visitor): only a dead session inside the app redirects
+		const isAuthAttempt = /\/auth\/(login|register|forgot-password|reset-password|verify-email|resend-verification|invites\/respond)/.test(url);
+		if (path.startsWith('/app') && !isAuthAttempt && !(await sessionIsAlive())) {
 			// keep the current page so the user lands back where they were
-			const next = window.location.pathname + window.location.search;
+			const next = path + window.location.search;
 			window.location.replace('/auth/login?next=' + encodeURIComponent(next));
 		}
 	}
@@ -72,11 +93,11 @@ export async function apiClient<ResponseType = any>(endpoint: string, requestOpt
 	const res = await axios<ResponseType>({
 		baseURL: otherOptions?.baseUrl ?? baseUrl,
 		url: endpoint,
+		method: requestOptions?.method ?? 'GET',
 		withCredentials: true,
 		...(requestOptions || {}),
 		headers: {
 			'Accept-Language': language,
-			method: 'GET',
 			'Content-Type': 'application/json',
 			...(requestOptions?.headers || {}),
 		},

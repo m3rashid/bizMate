@@ -1,4 +1,4 @@
-import { cn } from '@/utils/helpers';
+import { cn, safeHref } from '@/utils/helpers';
 import { AnchorHTMLAttributes, FC, HTMLAttributes, ImgHTMLAttributes, createElement } from 'react';
 
 export type ParagraphProps = Omit<HTMLAttributes<HTMLParagraphElement>, 'children'> & {
@@ -16,9 +16,14 @@ export function Image(props: ImageProps) {
 
 export type LinkProps = AnchorHTMLAttributes<HTMLAnchorElement> & { text?: string };
 export function Link(props: LinkProps) {
+	// the designer can put any string in the link widget: never render a
+	// javascript: href in the app origin
+	const href = safeHref(props.href);
 	return (
 		<a
 			{...props}
+			href={href}
+			rel={props.target === '_blank' ? 'noopener noreferrer' : props.rel}
 			className={cn(
 				'visited:cursor-auto visited:text-linkVisited visited:underline hover:cursor-pointer hover:text-linkActive active:cursor-pointer active:text-linkActive active:underline visited:active:text-linkActive',
 				props.className

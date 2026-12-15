@@ -77,11 +77,11 @@ export function useUndoActionMutation(workspaceId: string) {
 	});
 }
 
-export function useGetAgentRunsQuery(workspaceId: string, agentId?: string) {
+export function useGetAgentRunsQuery(workspaceId: string, agentId?: string, enabled = true) {
 	return useQuery({
 		queryKey: [queryKeys.agentRuns, workspaceId, agentId],
 		queryFn: () => apiClient<ApiResponse<AgentRun[]>>(`/${workspaceId}/agents/one/${agentId}/runs`),
-		enabled: !!agentId,
+		enabled: !!agentId && enabled,
 	});
 }
 

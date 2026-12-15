@@ -55,7 +55,7 @@ export function TableExport(props: TableExportProps) {
 				{t('Export')}
 			</Button>
 
-			<Modal title={t('Export Data')} open={open} setOpen={() => () => setOpen(false)}>
+			<Modal title={t('Export Data')} open={open} setOpen={setOpen}>
 				{isPending ? (
 					<PageLoader />
 				) : !result || result.data.fields.length === 0 ? (

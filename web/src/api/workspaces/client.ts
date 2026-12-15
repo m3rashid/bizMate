@@ -96,7 +96,8 @@ export function useRevokeWorkspaceInviteMutation(currentWorkspaceId?: string) {
 		onSuccess: (data) => {
 			if (data && data.success) {
 				toast.success(data.message || t('You revoked the invite'));
-				getQueryClient().invalidateQueries({ queryKey: [queryKeys.workspaceInvites, queryKeys.workspaces] });
+				getQueryClient().invalidateQueries({ queryKey: [queryKeys.workspaceInvites] });
+				getQueryClient().invalidateQueries({ queryKey: [queryKeys.workspaces] });
 			} else toast.error(data.message || t('Failed to revoke invite'));
 		},
 	});

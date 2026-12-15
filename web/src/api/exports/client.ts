@@ -9,7 +9,8 @@ import { useTranslation } from 'react-i18next';
 
 export function useGetExportTableFieldsQuery(tableName: string, workspaceId: string, formId?: string) {
 	return useQuery({
-		queryKey: [tableName],
+		// a bare table name collides across forms and workspaces
+		queryKey: [tableName, workspaceId, formId],
 		queryFn: () =>
 			apiClient<ApiResponse<ExportTableFields>>(`/${workspaceId}/export/table-fields`, {
 				method: 'POST',

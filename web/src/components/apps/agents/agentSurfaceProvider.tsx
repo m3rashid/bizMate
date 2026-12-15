@@ -45,9 +45,11 @@ function newId() {
 export function AgentSurfaceProvider(props: PropsWithChildren<{ workspaceId: string; userId: string }>) {
 	const { hasPermission } = usePermission();
 	const canUseAgent = hasPermission('agent', PERMISSION_READ);
+	const [open, setOpen] = useState(false);
 
 	const { data: agentsResponse, isPending: agentsLoading } = useGetAgentsQuery(props.workspaceId, canUseAgent);
-	const { data: usageResponse } = useGetAgentUsageQuery(props.workspaceId, canUseAgent);
+	// the panel polls while open only: a closed panel must not spend requests every 30 s
+	const { data: usageResponse } = useGetAgentUsageQuery(props.workspaceId, canUseAgent && open);
 	const usage = usageResponse?.data;
 	const budget = useMemo<AgentAccountUsage>(() => usage?.my_allowance ?? { limit: 0, reserved: 0, used: 0, remaining: 0 }, [usage]);
 	const budgetExhausted = budget.limit <= 0 || budget.remaining <= 0;
@@ -59,7 +61,6 @@ export function AgentSurfaceProvider(props: PropsWithChildren<{ workspaceId: str
 	const createRun = useCreateAgentRunMutation(props.workspaceId);
 	const updateStatus = useUpdateAgentStatusMutation(props.workspaceId);
 
-	const [open, setOpen] = useState(false);
 	const [pendingPrompt, setPendingPrompt] = useState<string | null>(null);
 	const [messages, setMessages] = useState<AgentChatMessage[]>([]);
 	const [prompt, setPrompt] = useState('');

@@ -29,7 +29,8 @@ export function getYearRange() {
 
 type State = {
 	currentMonth: Date;
-	selectedDate: Date;
+	// null until the user picks a day: a required date field must stay empty
+	selectedDate: Date | null;
 	currentYearValue: string;
 	currentMonthValue: string;
 	selectedHour: string;
@@ -43,7 +44,7 @@ type Action =
 	| { type: 'CHANGE_MONTH'; month: string }
 	| { type: 'CHANGE_YEAR'; year: string }
 	| { type: 'SELECT_DATE'; date: Date }
-	| { type: 'SELECT_HOUR'; hour: string }
+	| { type: 'SELECT_HOUR'; hour: string; hour24?: boolean }
 	| { type: 'SELECT_MINUTE'; minute: string }
 	| { type: 'SELECT_AM_PM'; value: AmPm };
 
@@ -66,7 +67,9 @@ function datePickerReducer(state: State, action: Action): State {
 		};
 	} else if (action.type === 'CHANGE_MONTH') {
 		const newMonth = months.indexOf(action.month);
-		const newDate = new Date(state.currentMonth.setMonth(newMonth));
+		// never mutate the Date in state, and pin the day to 1: Jan 31
+		// switching to February would otherwise roll into March
+		const newDate = new Date(state.currentMonth.getFullYear(), newMonth, 1);
 		return {
 			...state,
 			currentMonth: newDate,
@@ -74,7 +77,7 @@ function datePickerReducer(state: State, action: Action): State {
 		};
 	} else if (action.type === 'CHANGE_YEAR') {
 		const newYear = parseInt(action.year);
-		const newDate = new Date(state.currentMonth.setFullYear(newYear));
+		const newDate = new Date(newYear, state.currentMonth.getMonth(), 1);
 		return {
 			...state,
 			currentMonth: newDate,
@@ -82,17 +85,31 @@ function datePickerReducer(state: State, action: Action): State {
 			currentMonthValue: months[newDate.getMonth()],
 		};
 	} else if (action.type === 'SELECT_DATE') {
-		return { ...state, selectedDate: action.date };
+		const newDate = new Date(action.date);
+		if (state.selectedDate) {
+			newDate.setHours(state.selectedDate.getHours(), state.selectedDate.getMinutes());
+		}
+		return { ...state, selectedDate: newDate };
 	} else if (action.type === 'SELECT_HOUR') {
+		if (!state.selectedDate) return { ...state, selectedHour: action.hour };
 		const newDate = new Date(state.selectedDate);
-		if (!isNaN(parseInt(action.hour, 10))) newDate.setHours(parseInt(action.hour, 10));
+		const parsed = parseInt(action.hour, 10);
+		if (!isNaN(parsed)) {
+			// in 12-hour mode the picked hour is 1-12 and the meridiem decides it
+			newDate.setHours(action.hour24 ? parsed : (parsed % 12) + (state.selectedAmPm === 'PM' ? 12 : 0));
+		}
 		return { ...state, selectedDate: newDate, selectedHour: action.hour };
 	} else if (action.type === 'SELECT_MINUTE') {
+		if (!state.selectedDate) return { ...state, selectedMinute: action.minute };
 		const newDate = new Date(state.selectedDate);
 		if (!isNaN(parseInt(action.minute, 10))) newDate.setMinutes(parseInt(action.minute, 10));
 		return { ...state, selectedDate: newDate, selectedMinute: action.minute };
 	} else if (action.type === 'SELECT_AM_PM') {
-		return { ...state, selectedAmPm: action.value };
+		if (!state.selectedDate) return { ...state, selectedAmPm: action.value };
+		const newDate = new Date(state.selectedDate);
+		const hour12 = parseInt(state.selectedHour, 10) % 12;
+		newDate.setHours(hour12 + (action.value === 'PM' ? 12 : 0));
+		return { ...state, selectedDate: newDate, selectedAmPm: action.value };
 	}
 	return state;
 }
@@ -118,19 +135,25 @@ export const DatePicker = (props: DatePickerProps) => {
 	const { t } = useTranslation();
 	const locale = useDateLocale();
 	const { onDateChange } = props;
+
+	// only an explicit default/value preselects a day; otherwise the field is
+	// empty until the user picks one (a required date must not pass unseen)
+	const initialDate = props.defaultValue ?? (props.value ? new Date(props.value) : null);
+	const initialHour = initialDate?.getHours() ?? 0;
+
 	const [state, dispatch] = useReducer(datePickerReducer, {
-		currentMonth: props.defaultValue || new Date(),
-		selectedDate: props.defaultValue || new Date(),
-		currentMonthValue: months[new Date().getMonth()],
-		currentYearValue: (props.defaultValue || new Date()).getFullYear().toString(),
-		selectedHour: (props.defaultValue || new Date()).getHours().toFixed().padStart(2, '0'),
-		selectedMinute: (props.defaultValue || new Date()).getMinutes().toFixed().padStart(2, '0'),
-		selectedAmPm: 'AM',
+		currentMonth: initialDate ?? new Date(),
+		selectedDate: initialDate,
+		currentMonthValue: months[(initialDate ?? new Date()).getMonth()],
+		currentYearValue: (initialDate ?? new Date()).getFullYear().toString(),
+		selectedHour: (props.hour24Clock ? initialHour : initialHour % 12 || 12).toFixed().padStart(2, '0'),
+		selectedMinute: (initialDate?.getMinutes() ?? 0).toFixed().padStart(2, '0'),
+		selectedAmPm: initialHour >= 12 ? 'PM' : 'AM',
 	});
 
 	// the Listbox is not a native form input: surface the chosen date+time to the parent
 	useEffect(() => {
-		onDateChange?.(state.selectedDate);
+		if (state.selectedDate) onDateChange?.(state.selectedDate);
 	}, [state.selectedDate, onDateChange]);
 
 	function renderDates() {
@@ -150,7 +173,7 @@ export const DatePicker = (props: DatePickerProps) => {
 						className={cn(
 							'select-none rounded-full p-2 text-center',
 							isToday(day) ? 'cursor-pointer ring-2 ring-primary' : '',
-							isSameDay(day, state.selectedDate)
+							state.selectedDate && isSameDay(day, state.selectedDate)
 								? 'cursor-pointer bg-primary text-white hover:bg-primaryDark'
 								: isSameMonth(day, state.currentMonth)
 									? 'cursor-pointer hover:bg-primaryLight'
@@ -166,7 +189,7 @@ export const DatePicker = (props: DatePickerProps) => {
 
 	return (
 		<div className='flex items-end gap-1'>
-			<input type='hidden' name={props.name} value={state.selectedDate.toISOString()} />
+			<input type='hidden' name={props.name} value={state.selectedDate ? state.selectedDate.toISOString() : ''} />
 			<Listbox value={state.selectedDate}>
 				{({ open }) => (
 					<div className={props.className}>
@@ -182,7 +205,7 @@ export const DatePicker = (props: DatePickerProps) => {
 						<div className='relative w-full'>
 							<ListboxButton className='relative w-full rounded-md shadow-xs'>
 								<div className='placeholder:text-disabled block w-full rounded-md border-0 px-3 py-1.5 pe-10 text-gray-900 ring-1 ring-gray-300 ring-inset sm:text-sm sm:leading-6'>
-									{format(state.selectedDate, 'EEEE, dd MMM yyyy', { locale })}
+									{state.selectedDate ? format(state.selectedDate, 'EEEE, dd MMM yyyy', { locale }) : <span className='text-disabled'>{t('Pick a date')}</span>}
 								</div>
 
 								<div className='pointer-events-none absolute inset-y-0 end-0 flex items-center pe-3'>
@@ -270,8 +293,8 @@ export const DatePicker = (props: DatePickerProps) => {
 												key={`hour-${hour}`}
 												role='button'
 												tabIndex={0}
-												onKeyDown={activateOnKey(() => dispatch({ type: 'SELECT_HOUR', hour }))}
-												onClick={() => dispatch({ type: 'SELECT_HOUR', hour })}
+												onKeyDown={activateOnKey(() => dispatch({ type: 'SELECT_HOUR', hour, hour24: props.hour24Clock }))}
+												onClick={() => dispatch({ type: 'SELECT_HOUR', hour, hour24: props.hour24Clock })}
 												className='cursor-pointer rounded-md px-1 py-0.5 text-center hover:bg-gray-200'
 											>
 												{hour}
