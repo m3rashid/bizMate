@@ -123,3 +123,32 @@ export function activateOnKey(onActivate: () => void) {
 		}
 	};
 }
+
+// describeUserAgent turns a raw user agent into a readable device label, e.g. "Chrome on macOS"
+export function describeUserAgent(userAgent?: string | null): string {
+	if (!userAgent) return '';
+	const browser = /Edg\//.test(userAgent)
+		? 'Edge'
+		: /OPR\//.test(userAgent)
+			? 'Opera'
+			: /Firefox\//.test(userAgent)
+				? 'Firefox'
+				: /Chrome\//.test(userAgent)
+					? 'Chrome'
+					: /Safari\//.test(userAgent)
+						? 'Safari'
+						: '';
+	const os = /Windows/.test(userAgent)
+		? 'Windows'
+		: /Android/.test(userAgent)
+			? 'Android'
+			: /iPhone|iPad/.test(userAgent)
+				? 'iOS'
+				: /Macintosh|Mac OS X/.test(userAgent)
+					? 'macOS'
+					: /Linux/.test(userAgent)
+						? 'Linux'
+						: '';
+	if (browser && os) return `${browser} on ${os}`;
+	return browser || os || userAgent.slice(0, 60);
+}
