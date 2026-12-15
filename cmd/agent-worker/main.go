@@ -29,6 +29,9 @@ func main() {
 	if err := repository.CreateMongoCollectionIndices(context.Background(), mongoDB); err != nil {
 		log.Fatal("create MongoDB indexes: ", err)
 	}
+	if err := repository.EnsureActivityTTL(context.Background(), mongoDB, utils.Env.RetentionEnabled); err != nil {
+		log.Fatal("configure activity retention: ", err)
+	}
 
 	utils.InitLogsLocalPubSub()
 

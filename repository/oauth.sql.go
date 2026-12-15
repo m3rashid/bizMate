@@ -286,13 +286,16 @@ func (q *Queries) DeleteAllowedClient(ctx context.Context, arg DeleteAllowedClie
 	return err
 }
 
-const deleteOldElicitationAnswers = `-- name: DeleteOldElicitationAnswers :exec
+const deleteOldElicitationAnswers = `-- name: DeleteOldElicitationAnswers :execrows
 delete from agent_elicitation_answers where created_at < $1
 `
 
-func (q *Queries) DeleteOldElicitationAnswers(ctx context.Context, createdAt pgtype.Timestamptz) error {
-	_, err := q.db.Exec(ctx, deleteOldElicitationAnswers, createdAt)
-	return err
+func (q *Queries) DeleteOldElicitationAnswers(ctx context.Context, createdAt pgtype.Timestamptz) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteOldElicitationAnswers, createdAt)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const getActiveConnection = `-- name: GetActiveConnection :one

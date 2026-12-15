@@ -9,6 +9,23 @@ import (
 	"go.mongodb.org/mongo-driver/mongo/options"
 )
 
+// EnsureActivityTTL installs or removes the activity-log TTL. Self-hosted
+// installs delete nothing unless retention is enabled (TRD 18), so the index
+// is also dropped when retention is turned off.
+func EnsureActivityTTL(ctx context.Context, db *mongo.Database, enabled bool) error {
+	collection := db.Collection(LOG_COLLECTION_NAME)
+	if enabled {
+		_, err := collection.Indexes().CreateOne(ctx, mongo.IndexModel{
+			Keys:    bson.D{{Key: "time", Value: 1}},
+			Options: options.Index().SetName("log_ttl").SetExpireAfterSeconds(int32((365 * 24 * time.Hour).Seconds())),
+		})
+		return err
+	}
+	// a missing index is the expected state the first time this runs
+	_, _ = collection.Indexes().DropOne(ctx, "log_ttl")
+	return nil
+}
+
 func CreateMongoCollectionIndices(ctx context.Context, db *mongo.Database) error {
 	// form responses moved to Postgres; this collection keeps only legacy rows
 	// until the one-off migration is run, so it no longer needs indexes.
@@ -45,14 +62,8 @@ func CreateMongoCollectionIndices(ctx context.Context, db *mongo.Database) error
 		return err
 	}
 
-	// activity logs grow with every request (anonymous form submits included):
-	// Mongo's TTL index deletes rows older than the retention window.
-	// shortcut: fixed 90-day retention, no per-workspace control yet
+	// activity logs grow with every request (anonymous form submits included)
 	_, err = db.Collection(LOG_COLLECTION_NAME).Indexes().CreateMany(ctx, []mongo.IndexModel{
-		{
-			Keys:    bson.D{{Key: "time", Value: 1}},
-			Options: options.Index().SetName("log_ttl").SetExpireAfterSeconds(int32((365 * 24 * time.Hour).Seconds())),
-		},
 		{
 			Keys:    bson.D{{Key: "wId", Value: 1}, {Key: "time", Value: -1}},
 			Options: options.Index().SetName("log_workspace_time"),

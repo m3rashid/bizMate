@@ -152,7 +152,7 @@ on conflict (id) do update set answer = excluded.answer;
 -- name: GetElicitationAnswer :one
 select answer from agent_elicitation_answers where id = $1;
 
--- name: DeleteOldElicitationAnswers :exec
+-- name: DeleteOldElicitationAnswers :execrows
 delete from agent_elicitation_answers where created_at < $1;
 
 -- name: CreateConsentGrant :one
