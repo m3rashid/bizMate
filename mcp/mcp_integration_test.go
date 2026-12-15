@@ -164,4 +164,29 @@ func TestMCPReadToolEndToEnd(t *testing.T) {
 	if err != nil || approval.Status != "pending" {
 		t.Fatalf("approval = %+v, err = %v", approval, err)
 	}
+
+	// act-within-scope executes a low-risk in-scope write directly
+	if _, err := env.Pool.Exec(ctx, `update agents set approval_policy = 'act_within_scope' where id = $1`, agent.ID); err != nil {
+		t.Fatalf("policy: %v", err)
+	}
+	session.Tier = agents.MCPTierAct
+	response = decodeResponse(t, server.Handle(ctx, session, []byte(`{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"tasks.create","arguments":{"title":"Direct write"}}}`)))
+	if response.Error != nil {
+		t.Fatalf("direct write error: %+v", response.Error)
+	}
+	result, _ = response.Result.(map[string]interface{})
+	if proposal, _ := result["structuredContent"].(map[string]interface{}); proposal["status"] == "approval_required" {
+		t.Fatalf("act-within-scope still parked the write: %+v", result)
+	}
+
+	// a draft scope never executes: the same tool is proposed instead
+	session.Tier = agents.MCPTierDraft
+	response = decodeResponse(t, server.Handle(ctx, session, []byte(`{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"tasks.create","arguments":{"title":"Draft write"}}}`)))
+	if response.Error != nil {
+		t.Fatalf("draft write error: %+v", response.Error)
+	}
+	result, _ = response.Result.(map[string]interface{})
+	if proposal, _ := result["structuredContent"].(map[string]interface{}); proposal["status"] != "approval_required" {
+		t.Fatalf("draft scope executed the write: %+v", result)
+	}
 }

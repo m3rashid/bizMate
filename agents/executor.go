@@ -105,14 +105,7 @@ func ExecuteRun(ctx context.Context, queries *repository.Queries, runID uuid.UUI
 	}
 
 	registry := DefaultRegistry()
-	approvalFloor := map[string]bool{}
-	if policyRow, err := queries.GetWorkspaceAgentPolicy(ctx, run.WorkspaceID); err == nil {
-		var floor []string
-		_ = json.Unmarshal(policyRow.ApprovalFloor, &floor)
-		for _, objectType := range floor {
-			approvalFloor[objectType] = true
-		}
-	}
+	approvalFloor := LoadApprovalFloor(ctx, queries, run.WorkspaceID)
 	invoker := approvalInvoker{registry: registry, queries: queries, run: run, agent: agentRow, approvalFloor: approvalFloor}
 	loop := NewLoop(provider, invoker, registry, LoopConfig{
 		Model:            model,
@@ -435,6 +428,24 @@ func stampUndoVersion(ctx context.Context, queries *repository.Queries, run repo
 }
 
 const undoWindow = 24 * time.Hour
+
+// LoadApprovalFloor reads the workspace approval floor into a lookup set.
+func LoadApprovalFloor(ctx context.Context, queries *repository.Queries, workspaceID uuid.UUID) map[string]bool {
+	floor := map[string]bool{}
+	if policyRow, err := queries.GetWorkspaceAgentPolicy(ctx, workspaceID); err == nil {
+		var objectTypes []string
+		_ = json.Unmarshal(policyRow.ApprovalFloor, &objectTypes)
+		for _, objectType := range objectTypes {
+			floor[objectType] = true
+		}
+	}
+	return floor
+}
+
+// NeedsHumanApproval is the shared write policy for the internal runtime and MCP.
+func NeedsHumanApproval(tool Tool, approvalPolicy string, approvalFloor map[string]bool) bool {
+	return needsHumanApproval(tool, approvalPolicy, approvalFloor)
+}
 
 // needsHumanApproval decides whether a write must be confirmed by a person.
 // act-within-scope never covers high-risk writes or an approval-floor object.
