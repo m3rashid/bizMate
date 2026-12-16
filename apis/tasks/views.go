@@ -148,6 +148,9 @@ func bulkUpdateTasks(w http.ResponseWriter, r *http.Request) error {
 			UpdatedByID: pgtype.UUID{Bytes: userId, Valid: true},
 		})
 	case "project":
+		if err := taskservice.ValidateProjectID(r.Context(), queries, workspaceId, reqBody.ProjectID); err != nil {
+			return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown project"))
+		}
 		affected, err = queries.BulkUpdateTaskProject(r.Context(), repository.BulkUpdateTaskProjectParams{
 			Column1:     reqBody.IDs,
 			WorkspaceID: workspaceId,

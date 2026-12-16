@@ -41,6 +41,8 @@ func createTask(w http.ResponseWriter, r *http.Request) error {
 			return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid task priority"))
 		case errors.Is(err, taskservice.ErrUnknownParent):
 			return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown parent task"))
+		case errors.Is(err, taskservice.ErrUnknownProject):
+			return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown project"))
 		case errors.Is(err, taskservice.ErrUnknownAssignee):
 			return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown assignee"))
 		case errors.Is(err, taskservice.ErrUnknownLabel):
@@ -136,6 +138,9 @@ func updateTask(w http.ResponseWriter, r *http.Request) error {
 	}
 	projectID := existing.ProjectID
 	if _, present := fields["project_id"]; present {
+		if err := taskservice.ValidateProjectID(r.Context(), queries, workspaceId, reqBody.ProjectID); err != nil {
+			return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown project"))
+		}
 		projectID = taskservice.ToPgUUID(reqBody.ProjectID)
 	}
 	dueDateChanged := existing.DueDate.Valid != dueDate.Valid || (dueDate.Valid && !existing.DueDate.Time.Equal(dueDate.Time))
