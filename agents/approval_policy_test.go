@@ -23,3 +23,15 @@ func TestNeedsHumanApproval(t *testing.T) {
 		}
 	}
 }
+
+// A tool that delivers attacker-influenceable content to another member must
+// keep a human in the loop even when the agent may act within its scope.
+func TestNotificationSendNeedsApprovalWithinScope(t *testing.T) {
+	tool, ok := DefaultRegistry().Get("notifications.send")
+	if !ok {
+		t.Fatal("notifications.send is not registered")
+	}
+	if !needsHumanApproval(tool, "act_within_scope", map[string]bool{}) {
+		t.Fatal("notifications.send must require approval under act_within_scope")
+	}
+}

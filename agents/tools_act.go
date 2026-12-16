@@ -115,11 +115,14 @@ func sendNotificationTool() Tool {
 	}, ToolOptions[sendNotificationInput, map[string]string]{
 		Description: "Send an in-app notification to a member of this workspace.",
 		Schema:      json.RawMessage(`{"type":"object","required":["user_id","title"],"properties":{"user_id":{"type":"string"},"title":{"type":"string"},"body":{"type":"string"},"link":{"type":"string"}}}`),
-		ObjectType:  repository.WorkspaceObjectType,
-		Level:       repository.PermissionLevelCreate,
-		Risk:        RiskLowWrite,
-		MCPTier:     MCPTierAct,
-		Summary:     func(out map[string]string) string { return "Sent notification " + out["id"] },
+		ObjectType: repository.WorkspaceObjectType,
+		Level:      repository.PermissionLevelCreate,
+		// high risk: the content can be steered by attacker-controlled input
+		// (form responses) and lands in another member's inbox, so it always
+		// needs a person even under act_within_scope
+		Risk:    RiskHighWrite,
+		MCPTier: MCPTierAct,
+		Summary: func(out map[string]string) string { return "Sent notification " + out["id"] },
 	})
 }
 
