@@ -284,6 +284,16 @@ func (q *Queries) ListAgentsByWorkspace(ctx context.Context, workspaceID uuid.UU
 	return items, nil
 }
 
+const pauseAllAgentsInWorkspace = `-- name: PauseAllAgentsInWorkspace :exec
+update agents set status = 'paused', updated_at = now()
+where workspace_id = $1 and status = 'active'
+`
+
+func (q *Queries) PauseAllAgentsInWorkspace(ctx context.Context, workspaceID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, pauseAllAgentsInWorkspace, workspaceID)
+	return err
+}
+
 const updateAgentApprovalPolicy = `-- name: UpdateAgentApprovalPolicy :one
 update agents set approval_policy = $3, updated_at = now()
 where id = $1 and workspace_id = $2

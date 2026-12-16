@@ -30,6 +30,9 @@ where id = $1 and workspace_id = $5;
 -- name: DeleteRole :exec
 delete from roles where id = $1 and workspace_id = $2;
 
+-- name: RemoveAllUsersFromRole :exec
+delete from roles_users_relation where role_id = $1 and workspace_id = $2;
+
 -- name: AddUserToRole :execrows
 insert into roles_users_relation (
 	role_id,

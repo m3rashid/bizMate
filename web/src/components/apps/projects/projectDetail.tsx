@@ -14,6 +14,8 @@ import { PageLoader } from '@/components/lib/loaders';
 import { Pagination } from '@/components/lib/pagination';
 import { Task, TaskDetail } from '@/utils/types';
 import { useFormatDateTime } from '@/hooks/dateLocale';
+import { usePermission } from '@/hooks/permission';
+import { PERMISSION_CREATE, PERMISSION_DELETE, PERMISSION_UPDATE } from '@/utils/constants';
 import Link from 'next/link';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -21,6 +23,11 @@ import { useTranslation } from 'react-i18next';
 export function ProjectDetailView(props: { workspaceId: string; projectId: string }) {
 	const { t } = useTranslation();
 	const formatDateTime = useFormatDateTime();
+	const { hasPermission } = usePermission();
+	const canCreateTask = hasPermission('task', PERMISSION_CREATE);
+	const canUpdateTask = hasPermission('task', PERMISSION_UPDATE);
+	const canDeleteTask = hasPermission('task', PERMISSION_DELETE);
+	const canUpdateProject = hasPermission('project', PERMISSION_UPDATE);
 	const [editOpen, setEditOpen] = useState(false);
 	const [formOpen, setFormOpen] = useState(false);
 	const [formTask, setFormTask] = useState<TaskDetail | Task | null>(null);
@@ -81,9 +88,11 @@ export function ProjectDetailView(props: { workspaceId: string; projectId: strin
 								<Chip size='small' variant={projectStatusVariants[project.status] || 'primary'}>
 									{t(project.status)}
 								</Chip>
-								<Button size='small' variant='simple' className='ml-auto' onClick={() => setEditOpen(true)}>
-									{t('Edit')}
-								</Button>
+								{canUpdateProject ? (
+									<Button size='small' variant='simple' className='ms-auto' onClick={() => setEditOpen(true)}>
+										{t('Edit')}
+									</Button>
+								) : null}
 							</div>
 
 							{project.description ? <p className='text-disabled mt-1 text-sm'>{project.description}</p> : null}
@@ -104,9 +113,11 @@ export function ProjectDetailView(props: { workspaceId: string; projectId: strin
 
 						<div className='flex flex-wrap items-center justify-between gap-2'>
 							<h2 className='text-lg font-semibold'>{t('Tasks')}</h2>
-							<Button size='small' onClick={() => openCreate()}>
-								{t('New task')}
-							</Button>
+							{canCreateTask ? (
+								<Button size='small' onClick={() => openCreate()}>
+									{t('New task')}
+								</Button>
+							) : null}
 						</div>
 
 						{tasks.length === 0 ? (
@@ -114,9 +125,11 @@ export function ProjectDetailView(props: { workspaceId: string; projectId: strin
 								title={`${t('No')} ${t('tasks')} ${t('found')}`}
 								description={t('Get started by creating one')}
 								action={
-									<Button size='small' onClick={() => openCreate()}>
-										{t('New task')}
-									</Button>
+									canCreateTask ? (
+										<Button size='small' onClick={() => openCreate()}>
+											{t('New task')}
+										</Button>
+									) : undefined
 								}
 							/>
 						) : (
@@ -127,7 +140,8 @@ export function ProjectDetailView(props: { workspaceId: string; projectId: strin
 										{...task}
 										workspaceId={props.workspaceId}
 										onOpen={() => setDetailTaskId(task.id)}
-										onEdit={() => openEdit(task)}
+										onEdit={canUpdateTask ? () => openEdit(task) : undefined}
+										canDelete={canDeleteTask}
 									/>
 								))}
 							</div>

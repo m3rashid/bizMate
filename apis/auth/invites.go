@@ -16,6 +16,7 @@ import (
 	"strings"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 )
 
 func acceptOrRejectWorkspaceInvite(w http.ResponseWriter, r *http.Request) error {
@@ -347,6 +348,66 @@ func revokeWorkspaceInvite(w http.ResponseWriter, r *http.Request) error {
 		repository.LogData{"invite_id": reqBody.InviteID.String()},
 	)
 	utils.SendJSON(w, http.StatusOK, utils.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "Invite revoked successfully")))
+	return nil
+}
+
+func resendWorkspaceInvite(w http.ResponseWriter, r *http.Request) error {
+	userId, _ := utils.UserAndWorkspaceIDsFromContext(r.Context())
+	userEmail := utils.UserEmailFromContext(r.Context())
+	if userId == uuid.Nil {
+		return utils.NewError(http.StatusUnauthorized)
+	}
+
+	reqBody := contracts.ResendWorkspaceInviteReq{}
+	if err := utils.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
+		return utils.NewError(http.StatusBadRequest, err.Error())
+	}
+
+	pgConn, err := utils.GetPostgresDB()
+	if err != nil {
+		return utils.NewError(http.StatusInternalServerError)
+	}
+
+	queries := repository.New(pgConn)
+	invite, err := queries.GetInviteById(r.Context(), reqBody.InviteID)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Invite not found"))
+		}
+		return utils.NewError(http.StatusInternalServerError)
+	}
+
+	// only the invited address may trigger a resend, and a miss looks like any
+	// other unknown invite so ids cannot be probed
+	if !strings.EqualFold(invite.Email, normalizeEmail(userEmail)) {
+		return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Invite not found"))
+	}
+
+	genericMessage := i18n.ToLocalStringCtx(r.Context(), "If the invitation still exists, a new invitation email has been sent")
+	if !utils.AllowInviteEmail(invite.Email) {
+		utils.SendJSON(w, http.StatusOK, utils.SendResponse[any](nil, genericMessage))
+		return nil
+	}
+
+	if err := invites.Resend(r.Context(), queries, invite); err != nil {
+		go utils.LogError(
+			resend_workspace_invite,
+			userEmail,
+			invite.WorkspaceID,
+			repository.WorkspaceInviteObjectType,
+			repository.LogData{"error": err.Error()},
+		)
+		return utils.NewError(http.StatusInternalServerError)
+	}
+
+	go utils.LogInfo(
+		resend_workspace_invite,
+		userEmail,
+		invite.WorkspaceID,
+		repository.WorkspaceInviteObjectType,
+		repository.LogData{"invite_id": invite.ID.String()},
+	)
+	utils.SendJSON(w, http.StatusOK, utils.SendResponse[any](nil, genericMessage))
 	return nil
 }
 

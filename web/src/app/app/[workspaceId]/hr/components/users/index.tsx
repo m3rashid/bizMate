@@ -9,7 +9,7 @@ import { EmptyState } from '@/components/lib/emptyState';
 import { Input } from '@/components/lib/input';
 import { UnAuthorizedPage } from '@/components/lib/notFound';
 import { usePermission } from '@/hooks/permission';
-import { PERMISSION_READ } from '@/utils/constants';
+import { PERMISSION_CREATE, PERMISSION_EXPORT, PERMISSION_READ } from '@/utils/constants';
 import { cn } from '@/utils/helpers';
 import { User } from '@/utils/types';
 import CalendarDaysIcon from '@heroicons/react/24/outline/CalendarDaysIcon';
@@ -29,7 +29,7 @@ function UserCard({ workspaceId, onShowDetail, ...user }: User & { workspaceId: 
 						type='button'
 						onClick={onShowDetail}
 						className={cn(
-							'block cursor-pointer text-left font-semibold hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
+							'block cursor-pointer text-start font-semibold hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
 							user.deactivated ? 'text-danger' : 'text-gray-800'
 						)}
 					>
@@ -66,6 +66,8 @@ function UserCard({ workspaceId, onShowDetail, ...user }: User & { workspaceId: 
 export function Users(props: { workspaceId: string }) {
 	const { t } = useTranslation();
 	const { hasPermission } = usePermission();
+	const canExport = hasPermission('user', PERMISSION_EXPORT);
+	const canInvite = hasPermission('workspace_invite', PERMISSION_CREATE);
 	const [detailRow, setDetailRow] = useState<User | undefined>(undefined);
 	const [searchInput, setSearchInput] = useState('');
 	const [search, setSearch] = useState('');
@@ -94,9 +96,8 @@ export function Users(props: { workspaceId: string }) {
 				defaultEmptyStateName='users'
 				emptyState={<EmptyState title={t('No members yet')} description={t('Invite someone from Workspace Invitations')} />}
 				description={t('Manage members in this workspace')}
-				tableExportprops={{ tableName: 'user_table', workspaceId: props.workspaceId }}
-				addButtonLink={`/app/${props.workspaceId}/hr?tab=invitations`}
-				addButtonProps={{ label: t('Invite members') }}
+				tableExportprops={canExport ? { tableName: 'user_table', workspaceId: props.workspaceId } : undefined}
+				{...(canInvite ? { addButtonLink: `/app/${props.workspaceId}/hr?tab=invitations`, addButtonProps: { label: t('Invite members') } } : {})}
 				cardRenderer={(user) => (
 					<UserCard
 						workspaceId={props.workspaceId}

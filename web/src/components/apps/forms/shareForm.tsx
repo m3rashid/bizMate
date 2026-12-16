@@ -34,6 +34,11 @@ export function ShareFormModal({ form, workspaceId, open, setOpen }: ShareFormMo
 	return (
 		<Modal open={open} setOpen={setOpen} title={t('Share form')}>
 			<div className='flex flex-col gap-5 p-4'>
+				{form && !form.active ? (
+					<p className='rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-800'>
+						{t('This form is not accepting responses. Activate it in the designer before sharing this link.')}
+					</p>
+				) : null}
 				<div className='flex flex-col gap-1'>
 					<label className='text-sm font-medium text-gray-900'>{t('Form link')}</label>
 					<div className='flex items-center gap-2'>

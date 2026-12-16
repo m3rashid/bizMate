@@ -141,6 +141,16 @@ update agent_connections set status = 'revoked', revoked_at = now()
 where user_id = $1 and status = 'active'
 returning id, workspace_id, agent_id, user_id;
 
+-- name: RevokeWorkspaceConnectionTokens :exec
+update oauth_tokens set revoked_at = now()
+where revoked_at is null
+  and connection_id in (select agent_connections.id from agent_connections where agent_connections.workspace_id = $1);
+
+-- name: RevokeWorkspaceConnections :many
+update agent_connections set status = 'revoked', revoked_at = now()
+where workspace_id = $1 and status <> 'revoked'
+returning id, workspace_id, agent_id, user_id;
+
 -- name: CountRecentConnectionsForUser :one
 select count(*) from agent_connections
 where user_id = $1 and workspace_id = $2 and created_at > $3;

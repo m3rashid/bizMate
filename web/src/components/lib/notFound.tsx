@@ -61,7 +61,7 @@ export function UnAuthorized(props: NotFoundProps) {
 export function UnAuthorizedPage(props: NotFoundProps) {
 	return (
 		<div className='flex h-full min-h-96 items-center justify-center'>
-			<UnAuthorized description='Sorry, you are not authorized to view this page' {...props} />
+			<UnAuthorized description='Sorry, you are not authorized to view this page' homeHref='/app' {...props} />
 		</div>
 	);
 }

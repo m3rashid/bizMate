@@ -102,7 +102,7 @@ func ExecuteUndo(ctx context.Context, queries *repository.Queries, workspaceID, 
 				return repository.AgentAction{}, err
 			}
 			for _, assignee := range payload.Assignees {
-				if err := q.AddTaskAssignee(ctx, repository.AddTaskAssigneeParams{TaskID: payload.ObjectID, UserID: assignee, WorkspaceID: workspaceID}); err != nil {
+				if _, err := q.AddTaskAssignee(ctx, repository.AddTaskAssigneeParams{TaskID: payload.ObjectID, UserID: assignee, WorkspaceID: workspaceID}); err != nil {
 					return repository.AgentAction{}, err
 				}
 			}

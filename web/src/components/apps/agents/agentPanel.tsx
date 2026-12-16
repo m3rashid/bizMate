@@ -8,7 +8,7 @@ import PauseIcon from '@heroicons/react/24/outline/PauseIcon';
 import PlayIcon from '@heroicons/react/24/outline/PlayIcon';
 import SparklesIcon from '@heroicons/react/24/outline/SparklesIcon';
 import XMarkIcon from '@heroicons/react/24/outline/XMarkIcon';
-import { Link } from 'next-view-transitions';
+import Link from 'next/link';
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAgentSurface } from './agentSurfaceProvider';
@@ -19,7 +19,7 @@ const iconButtonClass =
 export function AgentPanel(props: { workspaceId: string }) {
 	const { t } = useTranslation();
 	const surface = useAgentSurface();
-	const runs = useGetAgentRunsQuery(props.workspaceId, surface.agent?.id);
+	const runs = useGetAgentRunsQuery(props.workspaceId, surface.agent?.id, surface.open);
 	const undoRun = useUndoRunMutation(props.workspaceId);
 	const bottomRef = useRef<HTMLDivElement | null>(null);
 	const composerRef = useRef<HTMLTextAreaElement | null>(null);
@@ -153,7 +153,7 @@ export function AgentPanel(props: { workspaceId: string }) {
 							key={message.id}
 							className={cn(
 								'text-sm',
-								message.role === 'user' && 'ml-auto max-w-[85%] rounded-lg bg-gray-100 px-3 py-2',
+								message.role === 'user' && 'ms-auto max-w-[85%] rounded-lg bg-gray-100 px-3 py-2',
 								message.role === 'assistant' && 'max-w-[95%] whitespace-pre-wrap text-gray-800',
 								message.role === 'tool' && 'text-xs text-gray-500',
 								message.role === 'error' && 'text-red-600'

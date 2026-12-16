@@ -158,6 +158,24 @@ func main() {
 	rootMux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 	})
+	// readiness, unlike liveness: a process whose database is unreachable
+	// must stop receiving traffic even though it is alive
+	rootMux.HandleFunc("GET /ready", func(w http.ResponseWriter, r *http.Request) {
+		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+		defer cancel()
+		pool, err := utils.GetPostgresDB()
+		if err != nil || pool.Ping(ctx) != nil {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		if client := utils.GetRedisClient(); client != nil {
+			if err := client.Ping(ctx).Err(); err != nil {
+				w.WriteHeader(http.StatusServiceUnavailable)
+				return
+			}
+		}
+		w.WriteHeader(http.StatusOK)
+	})
 	// the scrape endpoint stays outside the rest of the chain: no rate limit,
 	// no CORS, no auth
 	rootMux.Handle("GET /metrics", utils.MetricsHandler())
@@ -179,11 +197,12 @@ func main() {
 		}
 	}()
 
-	// SIGTERM/SIGINT: let in-flight requests finish (docker stop, k8s rollouts)
+	// SIGTERM/SIGINT: let in-flight requests finish (docker stop, k8s rollouts).
+	// 25s stays inside the k8s 30s grace period.
 	quit := make(chan os.Signal, 1)
 	signal.Notify(quit, os.Interrupt, syscall.SIGTERM)
 	<-quit
-	shutdownCtx, cancelShutdown := context.WithTimeout(context.Background(), 10*time.Second)
+	shutdownCtx, cancelShutdown := context.WithTimeout(context.Background(), 25*time.Second)
 	defer cancelShutdown()
 	if err := httpServer.Shutdown(shutdownCtx); err != nil {
 		log.Println("forced shutdown after timeout:", err)

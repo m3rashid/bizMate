@@ -65,17 +65,6 @@
 	width: 0;
 }
 
-@view-transition {
-	navigation: auto;
-}
-
-::view-transition-old(root) {
-	animation-duration: 150ms;
-}
-::view-transition-new(root) {
-	animation-duration: 200ms;
-}
-
 /* Respect the OS setting: no animation or transition, including view transitions. */
 @media (prefers-reduced-motion: reduce) {
 	*,

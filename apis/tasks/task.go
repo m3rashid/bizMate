@@ -203,13 +203,17 @@ func updateTaskStatus(w http.ResponseWriter, r *http.Request) error {
 		return utils.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
-	if err := queries.UpdateTaskStatus(r.Context(), repository.UpdateTaskStatusParams{
+	rows, err := queries.UpdateTaskStatus(r.Context(), repository.UpdateTaskStatusParams{
 		ID:          taskId,
 		WorkspaceID: workspaceId,
 		Status:      status,
 		UpdatedByID: taskservice.ToPgUUID(&userId),
-	}); err != nil {
+	})
+	if err != nil {
 		return utils.NewError(http.StatusInternalServerError)
+	}
+	if rows == 0 {
+		return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Task not found"))
 	}
 	go workflow.Dispatch(context.Background(), workspaceId, workflow.TriggerTask, repository.WorkflowTriggerConfig{
 		"event":        "status_changed",

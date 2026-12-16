@@ -236,7 +236,7 @@ export function FormResponseDetail(props: FormResponseDetailProps) {
 											<p className='text-disabled text-xs font-semibold'>
 												{label}
 												{hiddenButAnswered ? (
-													<span className='ml-2 rounded bg-gray-200 px-1.5 py-0.5 text-[10px] uppercase'>{t('Hidden by logic')}</span>
+													<span className='ms-2 rounded bg-gray-200 px-1.5 py-0.5 text-[10px] uppercase'>{t('Hidden by logic')}</span>
 												) : null}
 											</p>
 											{isRichTextField && typeof value === 'string' ? (

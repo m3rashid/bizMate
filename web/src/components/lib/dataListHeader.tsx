@@ -5,7 +5,7 @@ import { TableExport, TableExportProps } from '@/components/lib/tableExport';
 import { cn } from '@/utils/helpers';
 import ArrowPathIcon from '@heroicons/react/24/outline/ArrowPathIcon';
 import PlusIcon from '@heroicons/react/24/outline/PlusIcon';
-import { useTransitionRouter } from 'next-view-transitions';
+import { useRouter } from 'next/navigation';
 import { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -25,7 +25,7 @@ type DataListHeaderProps = {
 
 export function DataListHeader(props: DataListHeaderProps) {
 	const { t } = useTranslation();
-	const router = useTransitionRouter();
+	const router = useRouter();
 
 	return (
 		<div className={cn('sm:flex sm:items-center', props.title || props.description || props.addButtonLink ? 'mb-8' : '')}>
@@ -36,7 +36,7 @@ export function DataListHeader(props: DataListHeaderProps) {
 				</div>
 			) : null}
 
-			<div className='mt-4 flex flex-wrap items-center justify-center gap-2 sm:mt-0 sm:ml-8'>
+			<div className='mt-4 flex flex-wrap items-center justify-center gap-2 sm:ms-8 sm:mt-0'>
 				{!props.hideRefresh ? (
 					<Button
 						size='small'

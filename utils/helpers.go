@@ -1,6 +1,7 @@
 package utils
 
 import (
+	"net/url"
 	"path/filepath"
 	"strings"
 	"unicode"
@@ -9,6 +10,27 @@ import (
 	"golang.org/x/text/cases"
 	"golang.org/x/text/language"
 )
+
+// SafeNotificationLink keeps a stored notification link to an app-relative
+// path or an http(s) URL. javascript:/data: URLs would execute in the app origin
+// when the inbox renders them as an href, so anything else becomes "".
+func SafeNotificationLink(link string) string {
+	link = strings.TrimSpace(link)
+	if link == "" {
+		return ""
+	}
+	if strings.HasPrefix(link, "/") && !strings.HasPrefix(link, "//") {
+		return link
+	}
+	parsed, err := url.Parse(link)
+	if err != nil || parsed.Host == "" {
+		return ""
+	}
+	if parsed.Scheme != "http" && parsed.Scheme != "https" {
+		return ""
+	}
+	return link
+}
 
 func Ternary[T any](condition bool, trueVal T, falseVal T) T {
 	if condition {

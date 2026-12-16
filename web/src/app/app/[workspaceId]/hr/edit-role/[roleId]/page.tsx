@@ -2,15 +2,17 @@ import { EditRoleComponent } from '../components/editRole';
 import { getSessionCookie } from '@/actions/auth';
 import { getQueryClientForServer } from '@/api/config';
 import { getUserPermissionsOnServer, prefetchRoleById } from '@/api/permissions/server';
-import { UnAuthorizedPage } from '@/components/lib/notFound';
+import { UnAuthorizedPage, PageNotFound } from '@/components/lib/notFound';
 import { PageContainer } from '@/components/pageContainer';
 import { checkPermission } from '@/hooks/checkPermission';
 import { PERMISSION_UPDATE } from '@/utils/constants';
+import { isUuid } from '@/utils/helpers';
 import { NextjsPageProps } from '@/utils/types';
 import { dehydrate, HydrationBoundary } from '@tanstack/react-query';
 
 export default async function EditRole(props: NextjsPageProps<{ workspaceId: string; roleId: string }>) {
 	const params = await props.params;
+	if (!isUuid(params.roleId)) return <PageNotFound />;
 	const queryClient = getQueryClientForServer();
 	const sessionCookie = await getSessionCookie();
 

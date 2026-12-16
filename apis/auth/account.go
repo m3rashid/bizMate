@@ -275,6 +275,9 @@ func deleteAccount(w http.ResponseWriter, r *http.Request) error {
 	if err := queries.RevokeAllUserSessions(r.Context(), userId); err != nil {
 		go utils.LogError(delete_account, userEmail, uuid.Nil, repository.UserObjectType, repository.LogData{"error": err.Error()})
 	}
+	// external agent connections are not sessions: their OAuth tokens would
+	// survive the soft delete and keep acting for the deleted account
+	oauthdomain.RevokeConnectionsForUser(r.Context(), queries, userId)
 
 	removeCookie(w)
 	go utils.LogInfo(delete_account, userEmail, uuid.Nil, repository.UserObjectType)
@@ -348,9 +351,16 @@ func checkAccountPassword(r *http.Request, user repository.User, password string
 	if user.Provider != repository.PROVIDER_CREDENTIALS {
 		return nil
 	}
+	// the same lockout as login: a stolen session must not become an
+	// unthrottled password oracle through the reauth endpoints
+	if utils.IsLoginLocked(user.Email) {
+		return utils.NewError(http.StatusTooManyRequests, i18n.ToLocalStringCtx(r.Context(), "Too many attempts, try again in some time"))
+	}
 	if !comparePasswords(user.Password, password) {
+		utils.RecordLoginFailure(user.Email)
 		return utils.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Password is incorrect"))
 	}
+	utils.RecordLoginSuccess(user.Email)
 	return nil
 }
 
@@ -359,10 +369,7 @@ func checkAccountPassword(r *http.Request, user repository.User, password string
 // accounts that enabled one. OAuth accounts without 2FA have no local factor.
 func checkReauth(r *http.Request, queries *repository.Queries, user repository.User, proof string) error {
 	if user.Provider == repository.PROVIDER_CREDENTIALS {
-		if !comparePasswords(user.Password, proof) {
-			return utils.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Password is incorrect"))
-		}
-		return nil
+		return checkAccountPassword(r, user, proof)
 	}
 	if user.TwoFactorEnabled {
 		if utils.IsLoginLocked(user.Email) {

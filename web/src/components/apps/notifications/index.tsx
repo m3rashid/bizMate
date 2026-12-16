@@ -15,7 +15,7 @@ import { EmptyState } from '@/components/lib/emptyState';
 import { PageLoader } from '@/components/lib/loaders';
 import { Pagination } from '@/components/lib/pagination';
 import { PillButton, PillGroup } from '@/components/lib/tabs';
-import { cn } from '@/utils/helpers';
+import { cn, safeHref } from '@/utils/helpers';
 import { useFormatDateTime } from '@/hooks/dateLocale';
 import Link from 'next/link';
 import { useState, useEffect } from 'react';
@@ -88,7 +88,7 @@ export function NotificationsCenter(props: { workspaceId: string }) {
 							/>
 							<div className='min-w-0 grow'>
 								<Link
-									href={notification.link}
+									href={safeHref(notification.link) ?? '#'}
 									onClick={() => {
 										if (!notification.read_at) markRead.mutate(notification.id);
 									}}

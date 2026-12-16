@@ -52,6 +52,16 @@ func pushLog(log repository.Log) {
 	}
 	select {
 	case logsPs.logs <- log:
+		return
+	default:
+	}
+	// buffer full: make room by dropping the oldest entry, then keep this one
+	select {
+	case <-logsPs.logs:
+	default:
+	}
+	select {
+	case logsPs.logs <- log:
 	default:
 	}
 }

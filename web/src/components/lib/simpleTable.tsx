@@ -6,7 +6,7 @@ import { TableExport, TableExportProps } from '@/components/lib/tableExport';
 import { cn } from '@/utils/helpers';
 import { DbRow } from '@/utils/types';
 import PlusIcon from '@heroicons/react/24/outline/PlusIcon';
-import { useTransitionRouter } from 'next-view-transitions';
+import { useRouter } from 'next/navigation';
 import { FC, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -38,7 +38,7 @@ export type SimpleTableProps<T> = {
 };
 
 export function SimpleTable<T extends DbRow>(props: SimpleTableProps<T>) {
-	const router = useTransitionRouter();
+	const router = useRouter();
 	const { t } = useTranslation();
 
 	return (
@@ -51,7 +51,7 @@ export function SimpleTable<T extends DbRow>(props: SimpleTableProps<T>) {
 					</div>
 				) : null}
 
-				<div className='mt-4 flex flex-wrap items-center justify-center gap-2 sm:mt-0 sm:ml-8'>
+				<div className='mt-4 flex flex-wrap items-center justify-center gap-2 sm:ms-8 sm:mt-0'>
 					{props.otherActions}
 					{props.addButtonLink ? (
 						<Button
@@ -96,7 +96,7 @@ export function SimpleTable<T extends DbRow>(props: SimpleTableProps<T>) {
 												scope='col'
 												key={column.title + columnIndex}
 												className={cn(
-													'px-3 py-2.5 text-left text-sm font-semibold',
+													'px-3 py-2.5 text-start text-sm font-semibold',
 													props.tableHeadingClassName ? props.tableHeadingClassName(columnIndex) : ''
 												)}
 											>
@@ -115,7 +115,7 @@ export function SimpleTable<T extends DbRow>(props: SimpleTableProps<T>) {
 											{props.columns.map((column, columnIndex) => (
 												<td
 													key={row[column.dataKey] + String(columnIndex)}
-													className={cn('whitespace-nowrap px-3 py-2.5 text-left text-sm', column.tableTdClassName)}
+													className={cn('whitespace-nowrap px-3 py-2.5 text-start text-sm', column.tableTdClassName)}
 												>
 													{column.render ? <column.render {...{ row, rowIndex }} /> : (String(row[column.dataKey]) satisfies ReactNode)}
 												</td>

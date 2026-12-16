@@ -12,6 +12,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"golang.org/x/crypto/bcrypt"
 )
 
 func checkAuth(w http.ResponseWriter, r *http.Request) error {
@@ -82,6 +83,9 @@ func getUser(w http.ResponseWriter, r *http.Request) error {
 	queries := repository.New(pgConn)
 	user, err = queries.GetUserById(r.Context(), userId)
 	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return utils.NewError(http.StatusUnauthorized)
+		}
 		return utils.NewError(http.StatusInternalServerError)
 	}
 
@@ -117,6 +121,9 @@ func credentialsLogin(w http.ResponseWriter, r *http.Request) error {
 	queries := repository.New(pgConn)
 	user, err := queries.GetUserByEmail(r.Context(), reqBody.Email)
 	if err != nil {
+		// same bcrypt cost as a real check: an unknown email must not answer
+		// faster than a wrong password
+		_ = bcrypt.CompareHashAndPassword([]byte(dummyPasswordHash), []byte(reqBody.Password))
 		go utils.LogError(
 			user_login,
 			reqBody.Email,
@@ -132,6 +139,7 @@ func credentialsLogin(w http.ResponseWriter, r *http.Request) error {
 	go addUserToCache(user)
 
 	if user.Provider != repository.PROVIDER_CREDENTIALS {
+		_ = bcrypt.CompareHashAndPassword([]byte(dummyPasswordHash), []byte(reqBody.Password))
 		go utils.LogError(user_login, user.Email, uuid.Nil, repository.UserObjectType)
 		utils.RecordLoginFailure(reqBody.Email)
 		return utils.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Invalid credentials"))

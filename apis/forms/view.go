@@ -15,10 +15,12 @@ import (
 )
 
 // formViewerKey identifies a viewer for de-duplication without storing their
-// IP: an HMAC of IP and user agent keyed by the server secret.
-func formViewerKey(secret, ip, userAgent string) string {
+// IP: an HMAC of the IP keyed by the server secret. The user agent is
+// deliberately not part of the key: it is fully client-controlled and every
+// spoofed value used to create a new document.
+func formViewerKey(secret, ip string) string {
 	mac := hmac.New(sha256.New, []byte(secret))
-	mac.Write([]byte(ip + "|" + userAgent))
+	mac.Write([]byte(ip))
 	return hex.EncodeToString(mac.Sum(nil))
 }
 
@@ -97,7 +99,7 @@ func recordFormView(w http.ResponseWriter, r *http.Request) error {
 		return utils.NewError(http.StatusInternalServerError)
 	}
 	userAgent := r.Header.Get("User-Agent")
-	viewerKey := formViewerKey(utils.Env.SessionSecret, utils.ClientIP(r), userAgent)
+	viewerKey := formViewerKey(utils.Env.SessionSecret, utils.ClientIP(r))
 	if err := repository.CreateFormView(r.Context(), mongoDb, repository.CreateFormViewParams{
 		FormID:      formId,
 		WorkspaceID: workspaceId,

@@ -1,5 +1,9 @@
 {
+	"Assignees": "تفویض کردہ افراد",
 	"Hello, World!": "ہیلو، دنیا!",
+	"If the invitation still exists, a new invitation email has been sent": "اگر دعوت نامہ اب بھی موجود ہے تو نئی دعوت نامہ ای میل بھیج دی گئی ہے",
+	"Invalid email address": "غلط ای میل پتہ",
+	"Task not found": "ٹاسک نہیں ملا",
 	"is required": " لازمی ہے",
 	"characters": "حروف",
 	"length must be greater than": "لمبائی اس سے زیادہ ہونی چاہیے",

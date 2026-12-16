@@ -130,11 +130,19 @@ export async function middleware(request: NextRequest) {
 		return NextResponse.next();
 	} else {
 		if (!publicPaths.includes(path)) {
-			request.cookies.delete('token');
-			if (loggedOutPaths.includes(path)) return NextResponse.next();
+			if (loggedOutPaths.includes(path)) {
+				const res = NextResponse.next();
+				request.cookies.delete('token');
+				res.cookies.delete('token');
+				return res;
+			}
 			const loginUrl = new URL('/auth/login', request.url);
 			loginUrl.searchParams.set('next', path + request.nextUrl.search);
-			return NextResponse.redirect(loginUrl);
+			const redirect = NextResponse.redirect(loginUrl);
+			// the browser keeps its copy otherwise: deleting it on the request only
+			// hides it from this middleware pass
+			redirect.cookies.delete('token');
+			return redirect;
 		}
 		return NextResponse.next();
 	}
@@ -151,6 +159,7 @@ export const config = {
 		'/auth/forgot-password',
 		'/auth/reset-password',
 		'/auth/verify-email',
+		'/oauth/:path*',
 		'/app',
 		'/app/:workspaceId*',
 	],

@@ -46,6 +46,11 @@ func ResolveBearer(ctx context.Context, queries *repository.Queries, header stri
 	if err != nil || connection.Status != "active" {
 		return Session{}, ErrUnauthorized
 	}
+	// the token names its own user, workspace and client: a token must never
+	// outlive or drift from the connection it was issued for
+	if connection.UserID != row.UserID || connection.WorkspaceID != row.WorkspaceID || connection.ClientID != row.ClientID {
+		return Session{}, ErrUnauthorized
+	}
 
 	member, err := queries.IsUserWorkspaceMember(ctx, repository.IsUserWorkspaceMemberParams{
 		UserID:      connection.UserID,
@@ -60,7 +65,10 @@ func ResolveBearer(ctx context.Context, queries *repository.Queries, header stri
 		return Session{}, ErrUnauthorized
 	}
 
-	scopes := oauth.UnmarshalScopes(connection.Scopes)
+	// authority comes from the presented token, not the connection row: a
+	// later re-consent rewrites the connection's scopes and must not widen
+	// tokens that were issued (and possibly leaked) under narrower ones
+	scopes := oauth.UnmarshalScopes(row.Scopes)
 	agentID := connection.AgentID
 	clientID := connection.ClientID
 	_ = queries.TouchOAuthToken(ctx, row.ID)

@@ -12,8 +12,13 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const addTaskAssignee = `-- name: AddTaskAssignee :exec
-insert into task_assignees (task_id, user_id, workspace_id) values ($1, $2, $3)
+const addTaskAssignee = `-- name: AddTaskAssignee :execrows
+insert into task_assignees (task_id, user_id, workspace_id)
+select $1, $2, $3
+where exists (
+	select 1 from users_workspaces_relation
+	where user_id = $2 and workspace_id = $3 and deleted = false
+)
 on conflict (task_id, user_id) do nothing
 `
 
@@ -23,9 +28,12 @@ type AddTaskAssigneeParams struct {
 	WorkspaceID uuid.UUID `json:"workspace_id"`
 }
 
-func (q *Queries) AddTaskAssignee(ctx context.Context, arg AddTaskAssigneeParams) error {
-	_, err := q.db.Exec(ctx, addTaskAssignee, arg.TaskID, arg.UserID, arg.WorkspaceID)
-	return err
+func (q *Queries) AddTaskAssignee(ctx context.Context, arg AddTaskAssigneeParams) (int64, error) {
+	result, err := q.db.Exec(ctx, addTaskAssignee, arg.TaskID, arg.UserID, arg.WorkspaceID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const addTaskLabel = `-- name: AddTaskLabel :exec
@@ -1498,7 +1506,7 @@ func (q *Queries) UpdateTaskChecklistItem(ctx context.Context, arg UpdateTaskChe
 	return err
 }
 
-const updateTaskStatus = `-- name: UpdateTaskStatus :exec
+const updateTaskStatus = `-- name: UpdateTaskStatus :execrows
 update tasks set status = $3, updated_by_id = $4, updated_at = CURRENT_TIMESTAMP
 where id = $1 and workspace_id = $2 and deleted = false
 `
@@ -1510,12 +1518,15 @@ type UpdateTaskStatusParams struct {
 	UpdatedByID pgtype.UUID `json:"updated_by_id"`
 }
 
-func (q *Queries) UpdateTaskStatus(ctx context.Context, arg UpdateTaskStatusParams) error {
-	_, err := q.db.Exec(ctx, updateTaskStatus,
+func (q *Queries) UpdateTaskStatus(ctx context.Context, arg UpdateTaskStatusParams) (int64, error) {
+	result, err := q.db.Exec(ctx, updateTaskStatus,
 		arg.ID,
 		arg.WorkspaceID,
 		arg.Status,
 		arg.UpdatedByID,
 	)
-	return err
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }

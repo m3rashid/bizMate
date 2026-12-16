@@ -9,6 +9,7 @@ import (
 	"database/sql"
 	"log"
 	"math/rand"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -25,6 +26,21 @@ import (
 func main() {
 	started := time.Now()
 	utils.SetupEnv("cmd/api/.env.local")
+
+	// the seeder applies migrations and inserts accounts with a known password:
+	// it must never touch a real deployment. The E2E/dev stacks point at local
+	// service names; anything else needs an explicit opt-in.
+	if utils.Env.IsProduction != nil && *utils.Env.IsProduction {
+		log.Fatal("refusing to seed: SERVER_MODE=production. The seeder creates known-password accounts")
+	}
+	if os.Getenv("E2E_SEED_ALLOW_REMOTE") != "true" {
+		if host := postgresHost(utils.Env.PostgresUrl); !isLocalDatabaseHost(host) {
+			log.Fatalf("refusing to seed non-local database %q (set E2E_SEED_ALLOW_REMOTE=true to override)", host)
+		}
+	}
+	if len(utils.Env.SessionSecret) < 32 {
+		log.Fatal("SESSION_SECRET must be at least 32 characters: the seeded invite and reset links are signed with it")
+	}
 
 	scale := envInt("E2E_SEED_SCALE", defaultScale)
 	if scale < 1 {
@@ -116,6 +132,25 @@ func envString(key, fallback string) string {
 		return value
 	}
 	return fallback
+}
+
+// postgresHost extracts the host from a postgres URI, or "" when it cannot.
+func postgresHost(uri string) string {
+	parsed, err := url.Parse(uri)
+	if err != nil {
+		return ""
+	}
+	return parsed.Hostname()
+}
+
+// isLocalDatabaseHost allows only the service names the dev and E2E compose
+// stacks use, so the seeder cannot reach a remote database by accident.
+func isLocalDatabaseHost(host string) bool {
+	switch host {
+	case "localhost", "127.0.0.1", "::1", "postgres", "postgresdb":
+		return true
+	}
+	return false
 }
 
 func envInt(key string, fallback int) int {

@@ -32,7 +32,8 @@ USER bizmate
 # PORT defaults to 4000 in the app; override with -e PORT=... and match the probe.
 # 127.0.0.1, not localhost: alpine resolves localhost to ::1 and the app binds IPv4 only
 EXPOSE 4000
-HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
-	CMD wget -qO- http://127.0.0.1:4000/health || exit 1
+
+# no image-level HEALTHCHECK: one image runs five processes and only the API
+# serves HTTP. Compose services and k8s probes define their own.
 
 ENTRYPOINT ["/app/backend"]

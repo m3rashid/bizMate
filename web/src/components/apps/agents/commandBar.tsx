@@ -1,13 +1,22 @@
 'use client';
 
 import { apps } from '@/components/home/appsList';
+import { apiClient } from '@/api/config';
+import { queryKeys } from '@/api/queryKeys';
 import { usePermission } from '@/hooks/permission';
 import { PERMISSION_READ, workspaceKey } from '@/utils/constants';
 import { cn } from '@/utils/helpers';
+import { ApiResponse, Form, PaginationResponse, Project, Task } from '@/utils/types';
+import { WorkspaceMember } from '@/api/generated/contracts';
 import { Dialog, DialogPanel } from '@headlessui/react';
+import { useQuery } from '@tanstack/react-query';
+import ClipboardDocumentListIcon from '@heroicons/react/24/outline/ClipboardDocumentListIcon';
+import DocumentTextIcon from '@heroicons/react/24/outline/DocumentTextIcon';
+import FolderIcon from '@heroicons/react/24/outline/FolderIcon';
 import HomeIcon from '@heroicons/react/24/outline/HomeIcon';
 import MagnifyingGlassIcon from '@heroicons/react/24/outline/MagnifyingGlassIcon';
 import SparklesIcon from '@heroicons/react/24/outline/SparklesIcon';
+import UserIcon from '@heroicons/react/24/outline/UserIcon';
 import { useRouter } from 'next/navigation';
 import { FC, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -21,6 +30,16 @@ type CommandItem = {
 	href?: string;
 	ask?: string;
 };
+
+// useDebouncedValue keeps keystrokes from firing a content search per character
+function useDebouncedValue(value: string, delay = 250) {
+	const [debounced, setDebounced] = useState(value);
+	useEffect(() => {
+		const timer = setTimeout(() => setDebounced(value), delay);
+		return () => clearTimeout(timer);
+	}, [value, delay]);
+	return debounced;
+}
 
 export function CommandBar(props: { workspaceId: string }) {
 	const { t } = useTranslation();
@@ -83,14 +102,80 @@ export function CommandBar(props: { workspaceId: string }) {
 			.slice(0, 8);
 	}, [navigation, query, hasPermission]);
 
+	// content search: the palette finds the user's own records, not just pages
+	const searchTerm = useDebouncedValue(query.trim());
+	const canSearchContent = open && searchTerm.length >= 2;
+	const formsQuery = useQuery({
+		queryKey: ['command-search', 'forms', props.workspaceId, searchTerm],
+		enabled: canSearchContent && hasPermission('form', PERMISSION_READ),
+		queryFn: () =>
+			apiClient<ApiResponse<PaginationResponse<Form>>>(`/${props.workspaceId}/forms/all?search=${encodeURIComponent(searchTerm)}&page=1&limit=5`),
+	});
+	const projectsQuery = useQuery({
+		queryKey: ['command-search', 'projects', props.workspaceId, searchTerm],
+		enabled: canSearchContent && hasPermission('project', PERMISSION_READ),
+		queryFn: () =>
+			apiClient<ApiResponse<PaginationResponse<Project>>>(
+				`/${props.workspaceId}/projects/all?search=${encodeURIComponent(searchTerm)}&page=1&limit=5`
+			),
+	});
+	const tasksQuery = useQuery({
+		queryKey: ['command-search', 'tasks', props.workspaceId, searchTerm],
+		enabled: canSearchContent && hasPermission('task', PERMISSION_READ),
+		queryFn: () =>
+			apiClient<ApiResponse<PaginationResponse<Task>>>(`/${props.workspaceId}/tasks/all?search=${encodeURIComponent(searchTerm)}&page=1&limit=5`),
+	});
+	const membersQuery = useQuery({
+		queryKey: [queryKeys.users, props.workspaceId, 'members'],
+		enabled: canSearchContent && hasPermission('user', PERMISSION_READ),
+		queryFn: () => apiClient<ApiResponse<WorkspaceMember[]>>(`/auth/${props.workspaceId}/members`),
+	});
+
+	const contentItems = useMemo<CommandItem[]>(() => {
+		if (!canSearchContent) return [];
+		const needle = searchTerm.toLowerCase();
+		const result: CommandItem[] = [];
+		for (const form of formsQuery.data?.data?.docs ?? []) {
+			result.push({
+				key: `form-${form.id}`,
+				label: form.title,
+				group: t('Forms'),
+				icon: DocumentTextIcon,
+				href: `/app/${props.workspaceId}/forms/${form.id}/designer`,
+			});
+		}
+		for (const project of projectsQuery.data?.data?.docs ?? []) {
+			result.push({
+				key: `project-${project.id}`,
+				label: project.name,
+				group: t('Projects'),
+				icon: FolderIcon,
+				href: `/app/${props.workspaceId}/projects/${project.id}`,
+			});
+		}
+		for (const task of tasksQuery.data?.data?.docs ?? []) {
+			result.push({
+				key: `task-${task.id}`,
+				label: task.title,
+				group: t('Tasks'),
+				icon: ClipboardDocumentListIcon,
+				href: `/app/${props.workspaceId}/tasks?page=1&task=${task.id}`,
+			});
+		}
+		for (const member of (membersQuery.data?.data ?? []).filter((item) => item.name.toLowerCase().includes(needle)).slice(0, 5)) {
+			result.push({ key: `member-${member.id}`, label: member.name, group: t('Members'), icon: UserIcon, href: `/app/${props.workspaceId}/hr` });
+		}
+		return result;
+	}, [canSearchContent, searchTerm, formsQuery.data, projectsQuery.data, tasksQuery.data, membersQuery.data, props.workspaceId, t]);
+
 	const items = useMemo<CommandItem[]>(() => {
 		const result: CommandItem[] = [];
 		const ask = query.trim();
 		if (ask && canUseAgent) {
 			result.push({ key: 'ask', label: `${t('Ask the agent')}: ${ask}`, group: t('Agent'), icon: SparklesIcon, ask });
 		}
-		return [...result, ...visibleNavigation];
-	}, [query, canUseAgent, visibleNavigation, t]);
+		return [...result, ...contentItems, ...visibleNavigation];
+	}, [query, canUseAgent, contentItems, visibleNavigation, t]);
 
 	function run(item: CommandItem | undefined) {
 		if (!item) return;
@@ -158,7 +243,7 @@ export function CommandBar(props: { workspaceId: string }) {
 										onMouseEnter={() => setActive(index)}
 										onClick={() => run(item)}
 										className={cn(
-											'flex w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-left text-sm',
+											'flex w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-start text-sm',
 											index === active ? 'bg-gray-100' : 'hover:bg-gray-50'
 										)}
 									>

@@ -73,9 +73,6 @@ importers:
       next:
         specifier: 15.5.29
         version: 15.5.29(@playwright/test@1.65.2)(@types/node@20.16.11)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
-      next-view-transitions:
-        specifier: ^0.3.2
-        version: 0.3.2(next@15.5.29(@playwright/test@1.65.2)(@types/node@20.16.11)(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       nextjs-toploader:
         specifier: ^3.6.15
         version: 3.7.15(next@15.5.29(@playwright/test@1.65.2)(@types/node@20.16.11)(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
@@ -1921,13 +1918,6 @@ packages:
     engines: {node: '>=20'}
     cpu: [x64, arm64]
     os: [win32]
-
-  next-view-transitions@0.3.2:
-    resolution: {integrity: sha512-77QRvHjKDQHBDbe/qTVh/p9zbx2AWUFvlmLpHZQtc+q0/a+QWn5fejU9TqrJdrHvwuc9rzqL6K5xpkRtyjQajw==}
-    peerDependencies:
-      next: ^14.0.0
-      react: ^18.2.0
-      react-dom: ^18.2.0
 
   next@15.5.29:
     resolution: {integrity: sha512-93AMszTCdi9Az7fD5VzcWy46SHCdQF45+i53K0LpDc4dDXCwB9P1SxP1wBYZKW6dF3HJnz41jyEni1vmgCluiw==}
@@ -4340,12 +4330,6 @@ snapshots:
 
   napi-windows-process-start-time@0.1.0:
     optional: true
-
-  next-view-transitions@0.3.2(next@15.5.29(@playwright/test@1.65.2)(@types/node@20.16.11)(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(react-dom@18.3.1(react@18.3.1))(react@18.3.1):
-    dependencies:
-      next: 15.5.29(@playwright/test@1.65.2)(@types/node@20.16.11)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
-      react: 18.3.1
-      react-dom: 18.3.1(react@18.3.1)
 
   next@15.5.29(@playwright/test@1.65.2)(@types/node@20.16.11)(react-dom@18.3.1(react@18.3.1))(react@18.3.1):
     dependencies:

@@ -257,6 +257,7 @@ export function AddEditEvent(props: CreateEditEventProps & { readOnly?: boolean;
 						/>
 						<TextAreaInput
 							name='description'
+							label={t('Description')}
 							defaultValue={editSource?.description ?? undefined}
 							placeholder={t('Analysis for product-market fit')}
 						/>

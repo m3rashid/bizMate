@@ -51,8 +51,8 @@ export function UserDetails(props: { workspaceId: string; user: User }) {
 						if (!value) return null;
 						return (
 							<tr key={key}>
-								<td className='py-0.5 pr-2 font-semibold'>{userDetailLabels[key] ?? t(snakeCaseToSentenceCase(key))}</td>
-								<td className='py-0.5 pl-2'>{key === 'created_at' ? formatDateTime(value as string) : value}</td>
+								<td className='py-0.5 pe-2 font-semibold'>{userDetailLabels[key] ?? t(snakeCaseToSentenceCase(key))}</td>
+								<td className='py-0.5 ps-2'>{key === 'created_at' ? formatDateTime(value as string) : value}</td>
 							</tr>
 						);
 					})}

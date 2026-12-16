@@ -299,6 +299,12 @@ type SendWorkspaceInviteReq struct {
 	Email string `json:"email" validate:"required,email"`
 }
 
+// ResendWorkspaceInviteReq re-sends the invitation email for a pending invite
+// addressed to the signed-in user.
+type ResendWorkspaceInviteReq struct {
+	InviteID uuid.UUID `json:"inviteId" validate:"required"`
+}
+
 // RevokeWorkspaceInviteReq revokes a pending workspace invite.
 type RevokeWorkspaceInviteReq struct {
 	InviteID uuid.UUID `json:"inviteId" validate:"required"`

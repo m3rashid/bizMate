@@ -14,9 +14,8 @@ export function useGetUserPermissions() {
 	const params = useParams();
 	return useQuery({
 		queryKey: [queryKeys.permissions, params.workspaceId],
-		queryFn: () => {
-			if (params.workspaceId) return apiClient<ApiResponse<RolePermission[]>>(`/${params.workspaceId}/permissions/all`);
-		},
+		enabled: !!params.workspaceId,
+		queryFn: () => apiClient<ApiResponse<RolePermission[]>>(`/${params.workspaceId}/permissions/all`),
 	});
 }
 

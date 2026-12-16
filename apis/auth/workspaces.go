@@ -375,6 +375,24 @@ func deleteWorkspace(w http.ResponseWriter, r *http.Request) error {
 		go utils.LogError(delete_workspace, userEmail, workspaceId, repository.WorkspaceObjectType, repository.LogData{"error": err.Error()})
 		return utils.NewError(http.StatusInternalServerError)
 	}
+	// the agent estate must stop with the workspace: otherwise schedules keep
+	// creating runs that spend credits nobody can see or pause any more
+	if err := txQueries.PauseAllAgentsInWorkspace(r.Context(), workspaceId); err != nil {
+		go utils.LogError(delete_workspace, userEmail, workspaceId, repository.WorkspaceObjectType, repository.LogData{"error": err.Error()})
+		return utils.NewError(http.StatusInternalServerError)
+	}
+	if err := txQueries.DisableAllAgentSchedulesInWorkspace(r.Context(), workspaceId); err != nil {
+		go utils.LogError(delete_workspace, userEmail, workspaceId, repository.WorkspaceObjectType, repository.LogData{"error": err.Error()})
+		return utils.NewError(http.StatusInternalServerError)
+	}
+	if err := txQueries.RevokeWorkspaceConnectionTokens(r.Context(), workspaceId); err != nil {
+		go utils.LogError(delete_workspace, userEmail, workspaceId, repository.WorkspaceObjectType, repository.LogData{"error": err.Error()})
+		return utils.NewError(http.StatusInternalServerError)
+	}
+	if _, err := txQueries.RevokeWorkspaceConnections(r.Context(), workspaceId); err != nil {
+		go utils.LogError(delete_workspace, userEmail, workspaceId, repository.WorkspaceObjectType, repository.LogData{"error": err.Error()})
+		return utils.NewError(http.StatusInternalServerError)
+	}
 	if err := tx.Commit(r.Context()); err != nil {
 		go utils.LogError(delete_workspace, userEmail, workspaceId, repository.WorkspaceObjectType, repository.LogData{"error": err.Error()})
 		return utils.NewError(http.StatusInternalServerError)
@@ -535,26 +553,48 @@ func pauseAgentsForDepartingMember(ctx context.Context, queries *repository.Quer
 }
 
 func removeMemberAndGrants(ctx context.Context, queries *repository.Queries, userId, workspaceId uuid.UUID) error {
+	// one transaction for the membership and everything it carried: a partial
+	// failure would either strand grants for a removed member or pause a
+	// member's agents while the membership stays
+	pool, err := utils.GetPostgresDB()
+	if err != nil {
+		return err
+	}
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	txQueries := queries.WithTx(tx)
+
+	if err := txQueries.RemoveUserFromWorkspace(ctx, repository.RemoveUserFromWorkspaceParams{
+		UserID:      userId,
+		WorkspaceID: workspaceId,
+	}); err != nil {
+		return err
+	}
+	if err := txQueries.RemoveUserFromAllRoles(ctx, repository.RemoveUserFromAllRolesParams{
+		UserID:      userId,
+		WorkspaceID: workspaceId,
+	}); err != nil {
+		return err
+	}
+	if err := txQueries.RemoveAllBarePermissionsForUser(ctx, repository.RemoveAllBarePermissionsForUserParams{
+		UserID:      userId,
+		WorkspaceID: workspaceId,
+	}); err != nil {
+		return err
+	}
+	if err := purgeMemberNotificationData(ctx, txQueries, userId, workspaceId); err != nil {
+		return err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return err
+	}
+
+	// after the commit: a failure here is logged but must not undo the removal
 	pauseAgentsForDepartingMember(ctx, queries, userId, workspaceId)
-	if err := queries.RemoveUserFromWorkspace(ctx, repository.RemoveUserFromWorkspaceParams{
-		UserID:      userId,
-		WorkspaceID: workspaceId,
-	}); err != nil {
-		return err
-	}
-	if err := queries.RemoveUserFromAllRoles(ctx, repository.RemoveUserFromAllRolesParams{
-		UserID:      userId,
-		WorkspaceID: workspaceId,
-	}); err != nil {
-		return err
-	}
-	if err := queries.RemoveAllBarePermissionsForUser(ctx, repository.RemoveAllBarePermissionsForUserParams{
-		UserID:      userId,
-		WorkspaceID: workspaceId,
-	}); err != nil {
-		return err
-	}
-	return purgeMemberNotificationData(ctx, queries, userId, workspaceId)
+	return nil
 }
 
 // purgeMemberNotificationData drops what a removed member would otherwise keep

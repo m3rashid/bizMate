@@ -122,7 +122,7 @@ export function TaskDetailDrawer(props: {
 							</Link>
 						) : null}
 						{task.due_date ? <span className='text-disabled text-xs'>{formatDateTime(task.due_date)}</span> : null}
-						<div className='ml-auto flex items-center gap-2'>
+						<div className='ms-auto flex items-center gap-2'>
 							{canUpdate ? (
 								<Button size='small' variant='simple' onClick={() => props.onEdit(task)}>
 									{t('Edit')}
@@ -246,7 +246,7 @@ export function TaskDetailDrawer(props: {
 									key={subtask.id}
 									type='button'
 									onClick={() => props.setTaskId(subtask.id)}
-									className='flex items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm ring-1 ring-gray-100 hover:bg-gray-50'
+									className='flex items-center gap-2 rounded-md px-2 py-1.5 text-start text-sm ring-1 ring-gray-100 hover:bg-gray-50'
 								>
 									<TaskStatusChip status={subtask.status} />
 									<span className='flex-1 truncate'>{subtask.title}</span>
@@ -311,7 +311,7 @@ export function TaskDetailDrawer(props: {
 									/>
 									<button
 										type='button'
-										className='text-primary min-w-0 flex-1 truncate text-left hover:underline'
+										className='text-primary min-w-0 flex-1 truncate text-start hover:underline'
 										onClick={() => downloadTaskAttachment(props.workspaceId, task.id, attachment.id)}
 									>
 										{attachment.name}

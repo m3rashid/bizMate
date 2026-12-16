@@ -1,5 +1,9 @@
 {
+	"Assignees": "Assignees",
 	"Hello, World!": "Hello, World!",
+	"If the invitation still exists, a new invitation email has been sent": "If the invitation still exists, a new invitation email has been sent",
+	"Invalid email address": "Invalid email address",
+	"Task not found": "Task not found",
 	"is required": " is required",
 	"characters": "characters",
 	"length must be greater than": "length must be greater than",

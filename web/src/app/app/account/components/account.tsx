@@ -28,6 +28,7 @@ import { Pagination } from '@/components/lib/pagination';
 import { SingleSelectInput } from '@/components/lib/singleSelectInput';
 import { useFormatDateTime } from '@/hooks/dateLocale';
 import { humanizeActivityCode } from '@/utils/activity';
+import { describeUserAgent } from '@/utils/helpers';
 import { startRegistration } from '@simplewebauthn/browser';
 import { useRouter } from 'next/navigation';
 import { QRCodeSVG } from 'qrcode.react';
@@ -339,7 +340,9 @@ export function Account() {
 					{(sessions?.data ?? []).map((session) => (
 						<div key={session.id} className='flex items-center justify-between gap-3 rounded-md border border-gray-100 p-3'>
 							<div className='min-w-0'>
-								<p className='truncate text-sm font-medium'>{session.userAgent || t('Unknown device')}</p>
+								<p className='truncate text-sm font-medium' title={session.userAgent || undefined}>
+									{describeUserAgent(session.userAgent) || t('Unknown device')}
+								</p>
 								<p className='text-disabled text-xs'>
 									{session.ip || '-'} · {formatDateTime(session.lastSeenAt)}
 									{session.current ? ` · ${t('This device')}` : ''}

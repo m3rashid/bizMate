@@ -3,6 +3,7 @@ package mailer
 import (
 	"context"
 	"errors"
+	"log"
 	"time"
 
 	"bizMate/repository"
@@ -85,6 +86,16 @@ func FlushEmailOutbox(ctx context.Context, queries *repository.Queries) {
 			})
 			continue
 		}
-		_ = queries.MarkEmailSent(ctx, email.ID)
+		// the mail is out: a failed mark would re-send it after the lease, so
+		// retry the bookkeeping before giving up on it
+		var markErr error
+		for attempt := 0; attempt < 3; attempt++ {
+			if markErr = queries.MarkEmailSent(ctx, email.ID); markErr == nil {
+				break
+			}
+		}
+		if markErr != nil {
+			log.Printf("mailer: email %s was sent but could not be marked: %v", email.ID, markErr)
+		}
 	}
 }

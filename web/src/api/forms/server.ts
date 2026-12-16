@@ -36,7 +36,8 @@ export function getFormAnalyticsByFormId(workspaceId: string, formId: string, se
 
 export async function perfetchFormAnalytics(queryClient: QueryClient, workspaceId: string, formId: string, sessionCookie?: string) {
 	if (!sessionCookie) return false;
-	const queryKey = [queryKeys.formAnalytics];
+	// must match useGetFormAnalyticsByFormId, or the dehydrated entry is never read
+	const queryKey = [queryKeys.formAnalytics, workspaceId, formId];
 	try {
 		await queryClient.fetchQuery({
 			queryKey,

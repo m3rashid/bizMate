@@ -49,7 +49,8 @@ export function parseFormResponses(
 		const responses: Array<FormResponse> = [];
 		for (let i = 0; i < data.docs.length; i++) {
 			try {
-				const formRes = data.docs[i].response as any;
+				// copy before normalizing: the doc is held by the React Query cache
+				const formRes = { ...(data.docs[i].response as any) };
 				for (let j = 0; j < formFieldKeys.length; j++) {
 					if (typeof formRes[formFieldKeys[j]] !== 'boolean' && !formRes[formFieldKeys[j]]) formRes[formFieldKeys[j]] = 'N/A';
 				}

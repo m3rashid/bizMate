@@ -2,7 +2,7 @@ import { Input } from '@/components/lib/input';
 import { SingleSelectInput } from '@/components/lib/singleSelectInput';
 import { cn } from '@/utils/helpers';
 import { Option } from '@/utils/types';
-import { FC, useReducer } from 'react';
+import { FC, useEffect, useReducer } from 'react';
 
 export type PhoneNumberInputProps = {
 	name: string;
@@ -57,6 +57,14 @@ function getDefaultValue(props: PhoneNumberInputProps): State {
 export function PhoneNumberInput(props: PhoneNumberInputProps) {
 	const [{ phone, phoneExt, phoneNumber }, dispatch] = useReducer(phoneNumberReducer, getDefaultValue(props));
 
+	// start from the visitor's own country when we support it (after mount, so SSR and client agree)
+	useEffect(() => {
+		if (props.defaultValue) return;
+		const region = (navigator.language || '').split('-')[1]?.toUpperCase();
+		const ext = region ? ({ IN: '+91', US: '+1', CA: '+1' } as Record<string, string>)[region] : undefined;
+		if (ext) dispatch({ type: 'CHANGE_EXT', ext });
+	}, [props.defaultValue]);
+
 	return (
 		<div>
 			<input type='hidden' name={props.name} required={props.required} value={phone} />
@@ -75,7 +83,7 @@ export function PhoneNumberInput(props: PhoneNumberInputProps) {
 					render={({ focus, option, selected }) => (
 						<div className='flex'>
 							<span className={cn('min-w-7 truncate', selected ? 'font-semibold' : 'font-normal')}>{option.value}</span>
-							<span className={cn('ml-2 truncate', focus ? 'text-indigo-200' : 'text-gray-500')}>
+							<span className={cn('ms-2 truncate', focus ? 'text-indigo-200' : 'text-gray-500')}>
 								{phoneOptions.find((op) => op.value === option.value)?.label || phoneOptions[0].label}
 							</span>
 						</div>

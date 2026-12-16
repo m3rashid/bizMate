@@ -85,7 +85,7 @@ export function MultiSelectInput(props: MultiSelectInputProps) {
 						<ListboxButton
 							id={props.name}
 							aria-label={props.label || props.name}
-							className='text-labelColor focus:ring-primary relative min-h-9 w-full cursor-default rounded-md bg-white py-1 pr-10 pl-3 text-left shadow-xs ring-1 ring-gray-300 ring-inset focus:ring-2 focus:outline-hidden sm:text-sm sm:leading-6'
+							className='text-labelColor focus:ring-primary relative min-h-9 w-full cursor-default rounded-md bg-white py-1 ps-3 pe-10 text-start shadow-xs ring-1 ring-gray-300 ring-inset focus:ring-2 focus:outline-hidden sm:text-sm sm:leading-6'
 						>
 							<div className='flex flex-wrap gap-1'>
 								{props.selectedRender ? (
@@ -94,10 +94,10 @@ export function MultiSelectInput(props: MultiSelectInputProps) {
 									selectedValuesOptions.map((option) => (
 										<div
 											key={option.value}
-											className='border-borderColor flex h-7 cursor-pointer items-center justify-center rounded-lg border-2 bg-white py-1 pl-2 text-sm text-black select-none'
+											className='border-borderColor flex h-7 cursor-pointer items-center justify-center rounded-lg border-2 bg-white py-1 ps-2 text-sm text-black select-none'
 										>
 											{option.label}
-											<span onClick={() => removeSelectedValue(option.value)} className='bg-disabled ml-2 rounded-r-lg px-2 text-xl'>
+											<span onClick={() => removeSelectedValue(option.value)} className='bg-disabled ms-2 rounded-r-lg px-2 text-xl'>
 												&times;
 											</span>
 										</div>
@@ -105,7 +105,7 @@ export function MultiSelectInput(props: MultiSelectInputProps) {
 								)}
 							</div>
 
-							<span className='pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2'>
+							<span className='pointer-events-none absolute inset-y-0 end-0 flex items-center pe-2'>
 								<ChevronUpDownIcon className='h-5 w-5 text-gray-400' aria-hidden='true' />
 							</span>
 						</ListboxButton>
@@ -120,7 +120,7 @@ export function MultiSelectInput(props: MultiSelectInputProps) {
 										value={option}
 										key={option.value}
 										className={({ focus }) =>
-											cn('relative cursor-default select-none py-2 pl-3 pr-9', focus ? 'bg-primary text-white' : 'text-gray-900')
+											cn('relative cursor-default select-none py-2 ps-3 pe-9', focus ? 'bg-primary text-white' : 'text-gray-900')
 										}
 									>
 										{({ focus }) => {
@@ -135,7 +135,7 @@ export function MultiSelectInput(props: MultiSelectInputProps) {
 													)}
 
 													{selected ? (
-														<span className={cn('absolute inset-y-0 right-0 flex items-center pr-4', focus ? 'text-white' : 'text-primary')}>
+														<span className={cn('absolute inset-y-0 end-0 flex items-center pe-4', focus ? 'text-white' : 'text-primary')}>
 															<CheckIcon className='h-5 w-5' aria-hidden='true' />
 														</span>
 													) : null}

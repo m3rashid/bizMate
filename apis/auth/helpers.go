@@ -29,6 +29,7 @@ const delete_workspace = "delete_workspace"
 const transfer_workspace_ownership = "transfer_workspace_ownership"
 const leave_workspace = "leave_workspace"
 const send_workspace_invite = "send_workspace_invite"
+const resend_workspace_invite = "resend_workspace_invite"
 const reject_workspace_invite = "reject_workspace_invite"
 const accept_workspace_invite = "accept_workspace_invite"
 const revoke_workspace_invite = "revoke_workspace_invite"
@@ -113,6 +114,11 @@ func setTokenCookie(w http.ResponseWriter, token string) {
 func removeCookie(w http.ResponseWriter) {
 	utils.ExpireTokenCookieHTTP(w)
 }
+
+// dummyPasswordHash equalizes the timing of the "no such account" and wrong
+// provider paths with a real bcrypt comparison, so login cannot be used to
+// enumerate accounts.
+const dummyPasswordHash = "$2a$14$Ujd6QmqLoQVlkssjby1N..XWg6bMxtPXgOQjE8OI8R2ichQfYFuqy"
 
 func comparePasswords(hashedPassword string, password string) bool {
 	if err := bcrypt.CompareHashAndPassword([]byte(hashedPassword), []byte(password)); err != nil {

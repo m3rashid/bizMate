@@ -36,38 +36,22 @@ func Get(ctx context.Context, actor permissions.Actor, input GetInput) (reposito
 
 type UpdateInput struct {
 	ID          uuid.UUID  `json:"id" validate:"required"`
-	Title       string     `json:"title"`
-	Description string     `json:"description"`
-	Priority    int16      `json:"priority"`
+	Title       *string    `json:"title"`
+	Description *string    `json:"description"`
+	Priority    *int16     `json:"priority"`
 	DueDate     *time.Time `json:"due_date"`
 	ProjectID   *uuid.UUID `json:"project_id"`
 }
 
 // Update changes the editable fields of a task and dispatches the task trigger.
-// Status, assignees and labels have their own operations.
+// Nil fields are left untouched: the agent tool may send only what it means to
+// change, while the UI sends every field.
 func Update(ctx context.Context, actor permissions.Actor, input UpdateInput) (repository.Task, error) {
-	title, ok := NormalizeTaskTitle(input.Title)
-	if !ok {
-		return repository.Task{}, ErrInvalidTitle
-	}
-	priority, ok := NormalizeTaskPriority(input.Priority)
-	if !ok {
-		return repository.Task{}, ErrInvalidPriority
-	}
-
-	existing, err := Get(ctx, actor, GetInput{ID: input.ID})
-	if err != nil {
-		return repository.Task{}, err
-	}
-
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
 		return repository.Task{}, err
 	}
 	queries := repository.New(pgConn)
-
-	dueDate := ToPgTimestamptz(input.DueDate)
-	dueDateChanged := existing.DueDate.Valid != dueDate.Valid || (dueDate.Valid && !existing.DueDate.Time.Equal(dueDate.Time))
 
 	tx, err := pgConn.Begin(ctx)
 	if err != nil {
@@ -76,15 +60,55 @@ func Update(ctx context.Context, actor permissions.Actor, input UpdateInput) (re
 	defer tx.Rollback(ctx)
 	txQueries := queries.WithTx(tx)
 
+	// row lock: a concurrent status change must not be reverted by this write
+	existing, err := txQueries.GetTaskByIdForUpdate(ctx, repository.GetTaskByIdForUpdateParams{ID: input.ID, WorkspaceID: actor.WorkspaceID})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return repository.Task{}, ErrTaskNotFound
+	}
+	if err != nil {
+		return repository.Task{}, err
+	}
+
+	title := existing.Title
+	if input.Title != nil {
+		normalized, ok := NormalizeTaskTitle(*input.Title)
+		if !ok {
+			return repository.Task{}, ErrInvalidTitle
+		}
+		title = normalized
+	}
+	description := existing.Description
+	if input.Description != nil {
+		description = *input.Description
+	}
+	priority := existing.Priority
+	if input.Priority != nil {
+		normalized, ok := NormalizeTaskPriority(*input.Priority)
+		if !ok {
+			return repository.Task{}, ErrInvalidPriority
+		}
+		priority = normalized
+	}
+	dueDate := existing.DueDate
+	if input.DueDate != nil {
+		dueDate = ToPgTimestamptz(input.DueDate)
+	}
+	projectID := existing.ProjectID
+	if input.ProjectID != nil {
+		projectID = ToPgUUID(input.ProjectID)
+	}
+
+	dueDateChanged := existing.DueDate.Valid != dueDate.Valid || (dueDate.Valid && !existing.DueDate.Time.Equal(dueDate.Time))
+
 	if err := txQueries.UpdateTask(ctx, repository.UpdateTaskParams{
 		ID:          existing.ID,
 		WorkspaceID: actor.WorkspaceID,
 		Title:       title,
-		Description: input.Description,
+		Description: description,
 		Status:      existing.Status,
 		Priority:    priority,
 		DueDate:     dueDate,
-		ProjectID:   ToPgUUID(input.ProjectID),
+		ProjectID:   projectID,
 		UpdatedByID: ToPgUUID(&actor.UserID),
 	}); err != nil {
 		return repository.Task{}, err
@@ -121,10 +145,13 @@ func Update(ctx context.Context, actor permissions.Actor, input UpdateInput) (re
 
 type StatusInput struct {
 	ID     uuid.UUID `json:"id" validate:"required"`
-	Status string    `json:"status"`
+	Status string    `json:"status" validate:"required"`
 }
 
 func UpdateStatus(ctx context.Context, actor permissions.Actor, input StatusInput) (repository.Task, error) {
+	if strings.TrimSpace(input.Status) == "" {
+		return repository.Task{}, ErrInvalidStatus
+	}
 	status, ok := NormalizeTaskStatus(input.Status)
 	if !ok {
 		return repository.Task{}, ErrInvalidStatus
@@ -140,13 +167,17 @@ func UpdateStatus(ctx context.Context, actor permissions.Actor, input StatusInpu
 		return repository.Task{}, err
 	}
 	queries := repository.New(pgConn)
-	if err := queries.UpdateTaskStatus(ctx, repository.UpdateTaskStatusParams{
+	rows, err := queries.UpdateTaskStatus(ctx, repository.UpdateTaskStatusParams{
 		ID:          existing.ID,
 		WorkspaceID: actor.WorkspaceID,
 		Status:      status,
 		UpdatedByID: ToPgUUID(&actor.UserID),
-	}); err != nil {
+	})
+	if err != nil {
 		return repository.Task{}, err
+	}
+	if rows == 0 {
+		return repository.Task{}, ErrTaskNotFound
 	}
 
 	go workflow.Dispatch(context.Background(), actor.WorkspaceID, workflow.TriggerTask, repository.WorkflowTriggerConfig{
@@ -161,11 +192,15 @@ func UpdateStatus(ctx context.Context, actor permissions.Actor, input StatusInpu
 }
 
 type AssignInput struct {
-	ID        uuid.UUID   `json:"id" validate:"required"`
-	Assignees []uuid.UUID `json:"assignees"`
+	ID uuid.UUID `json:"id" validate:"required"`
+	// a pointer tells "replace with nobody" apart from "assignees omitted"
+	Assignees *[]uuid.UUID `json:"assignees" validate:"required"`
 }
 
 func Assign(ctx context.Context, actor permissions.Actor, input AssignInput) (repository.Task, error) {
+	if input.Assignees == nil {
+		return repository.Task{}, ErrInvalidAssignees
+	}
 	existing, err := Get(ctx, actor, GetInput{ID: input.ID})
 	if err != nil {
 		return repository.Task{}, err
@@ -186,7 +221,7 @@ func Assign(ctx context.Context, actor permissions.Actor, input AssignInput) (re
 		already[assignee.ID] = true
 	}
 	newlyAssigned := []uuid.UUID{}
-	for _, assignee := range input.Assignees {
+	for _, assignee := range *input.Assignees {
 		if !already[assignee] {
 			newlyAssigned = append(newlyAssigned, assignee)
 		}
@@ -198,7 +233,7 @@ func Assign(ctx context.Context, actor permissions.Actor, input AssignInput) (re
 	}
 	defer tx.Rollback(ctx)
 	txQueries := queries.WithTx(tx)
-	if err := ReplaceTaskAssignees(ctx, txQueries, existing.ID, actor.WorkspaceID, input.Assignees); err != nil {
+	if err := ReplaceTaskAssignees(ctx, txQueries, existing.ID, actor.WorkspaceID, *input.Assignees); err != nil {
 		return repository.Task{}, err
 	}
 	if err := tx.Commit(ctx); err != nil {
@@ -206,7 +241,7 @@ func Assign(ctx context.Context, actor permissions.Actor, input AssignInput) (re
 	}
 
 	notifications.NotifyTaskAssigned(ctx, queries, existing, actor.UserID, newlyAssigned)
-	go workflow.Dispatch(context.Background(), actor.WorkspaceID, workflow.TriggerTask, TaskTriggerPayload("updated", existing, input.Assignees), "task_updated:"+existing.ID.String()+":"+time.Now().UTC().Format(time.RFC3339Nano))
+	go workflow.Dispatch(context.Background(), actor.WorkspaceID, workflow.TriggerTask, TaskTriggerPayload("updated", existing, *input.Assignees), "task_updated:"+existing.ID.String()+":"+time.Now().UTC().Format(time.RFC3339Nano))
 
 	return existing, nil
 }

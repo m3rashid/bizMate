@@ -632,6 +632,13 @@ export interface SendWorkspaceInviteReq {
   email: string;
 }
 /**
+ * ResendWorkspaceInviteReq re-sends the invitation email for a pending invite
+ * addressed to the signed-in user.
+ */
+export interface ResendWorkspaceInviteReq {
+  inviteId: uuid;
+}
+/**
  * RevokeWorkspaceInviteReq revokes a pending workspace invite.
  */
 export interface RevokeWorkspaceInviteReq {

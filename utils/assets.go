@@ -206,14 +206,17 @@ func cleanupExpired() {
 			log.Printf("assets cleanup: list: %v", err)
 			return
 		}
+		deleted := 0
 		for _, asset := range expired {
-			deleted, err := queries.DeleteExpiredAsset(context.Background(), asset.ID)
+			removed, err := queries.DeleteExpiredAsset(context.Background(), asset.ID)
 			if err != nil {
 				continue
 			}
-			deleteObjects(deleted)
+			deleted++
+			deleteObjects(removed)
 		}
-		if len(expired) < cleanupBatch {
+		// a batch where every delete failed would re-list the same rows forever
+		if deleted == 0 || len(expired) < cleanupBatch {
 			return
 		}
 	}

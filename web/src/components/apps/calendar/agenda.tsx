@@ -38,7 +38,7 @@ export function AgendaCalendar() {
 							key={`${event.id}-${event.start_time}`}
 							type='button'
 							onClick={() => setEditEvent(event)}
-							className='hover:ring-primary focus-visible:outline-primary flex w-full items-center gap-3 rounded-md border-l-4 border-blue-600 bg-white p-3 text-left shadow-xs ring-1 ring-gray-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2'
+							className='hover:ring-primary focus-visible:outline-primary flex w-full items-center gap-3 rounded-md border-l-4 border-blue-600 bg-white p-3 text-start shadow-xs ring-1 ring-gray-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2'
 							style={{ borderLeftColor: event.color || undefined }}
 						>
 							<span className='w-20 shrink-0 text-sm text-gray-500'>

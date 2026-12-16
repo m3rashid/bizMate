@@ -8,7 +8,7 @@ export function ModalFooter(props: PropsWithChildren<{ left?: ReactNode; classNa
 	return (
 		<div className={cn('flex items-center justify-between gap-2 pt-2', props.className)}>
 			<div>{props.left}</div>
-			<div className='ml-auto flex items-center gap-2'>{props.children}</div>
+			<div className='ms-auto flex items-center gap-2'>{props.children}</div>
 		</div>
 	);
 }

@@ -242,9 +242,28 @@ func streamToolCall(w http.ResponseWriter, r *http.Request, server agentmcp.Serv
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
 	flusher := http.NewResponseController(w)
+	// show what is being approved: an empty "Approve?" prompt gives the person
+	// (or an auto-accepting client) nothing to judge
+	message := "Approve this agent action?"
+	var call struct {
+		Params struct {
+			Name      string          `json:"name"`
+			Arguments json.RawMessage `json:"arguments"`
+		} `json:"params"`
+	}
+	if json.Unmarshal(body, &call) == nil && call.Params.Name != "" {
+		message = "Approve agent action " + call.Params.Name + "?"
+		if len(call.Params.Arguments) > 0 {
+			args := string(call.Params.Arguments)
+			if len(args) > 500 {
+				args = args[:500] + "…"
+			}
+			message += " Input: " + args
+		}
+	}
 	request := agentmcp.ElicitationRequest{
 		ID:      newElicitationID(),
-		Message: "Approve this agent action?",
+		Message: message,
 		Schema:  json.RawMessage(`{"type":"object","properties":{}}`),
 	}
 	answer, err := elicitations.Ask(r.Context(), server.Queries, func(req agentmcp.ElicitationRequest) error {

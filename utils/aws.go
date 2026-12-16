@@ -5,6 +5,7 @@ import (
 	"context"
 	"io"
 	"net/http"
+	"sync"
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -13,9 +14,15 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/sqs"
 )
 
-var awsConfig *aws.Config
+var (
+	awsConfig   *aws.Config
+	awsConfigMu sync.Mutex
+)
 
 func newConfig() (aws.Config, error) {
+	awsConfigMu.Lock()
+	defer awsConfigMu.Unlock()
+
 	if awsConfig == nil {
 		cfg, err := config.LoadDefaultConfig(context.Background(), config.WithRegion(Env.AwsRegion), config.WithSharedConfigProfile(""))
 		if err != nil {

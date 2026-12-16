@@ -2,7 +2,7 @@
 
 ## Before deploying
 
-- [ ] Migrations applied in order (`make migrate`): agents core, run events, credits, schedules, OAuth, rate limits, background policy, tool calls, elicitation answers, OAuth token resource.
+- [ ] Migrations applied in order (`make migrate-up`): agents core, run events, credits, schedules, OAuth, rate limits, background policy, tool calls, elicitation answers, OAuth token resource.
 - [ ] `AGENTS_ENABLED` is the value you want (global kill switch; each workspace must also enable agents).
 - [ ] `MCP_BASE_URL` and `OAUTH_SERVER_ISSUER_URL` are the public URLs (they are advertised in metadata and bound into tokens).
 - [ ] `MCP_SESSION_SECRET` set on every API instance (signed MCP session ids); rotate only by forcing clients to reconnect.

@@ -9,6 +9,7 @@ import (
 	"bizMate/i18n"
 	"bizMate/mailer"
 	"bizMate/repository"
+	oauthdomain "bizMate/services/oauth"
 	"bizMate/utils"
 
 	"github.com/google/uuid"
@@ -166,6 +167,9 @@ func resetPassword(w http.ResponseWriter, r *http.Request) error {
 	if err := queries.RevokeAllUserSessions(r.Context(), user.ID); err != nil {
 		go utils.LogError(reset_password, user.Email, uuid.Nil, repository.UserObjectType, repository.LogData{"error": err.Error()})
 	}
+	// a credential change also kills external agent connections, whose OAuth
+	// tokens are not user sessions and would otherwise keep working
+	oauthdomain.RevokeConnectionsForUser(r.Context(), queries, user.ID)
 
 	utils.RecordLoginSuccess(user.Email)
 	go utils.LogInfo(reset_password, user.Email, uuid.Nil, repository.UserObjectType)

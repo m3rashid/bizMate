@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"go.mongodb.org/mongo-driver/bson"
@@ -21,8 +22,15 @@ func EnsureActivityTTL(ctx context.Context, db *mongo.Database, enabled bool) er
 		})
 		return err
 	}
-	// a missing index is the expected state the first time this runs
-	_, _ = collection.Indexes().DropOne(ctx, "log_ttl")
+	// a missing index is the expected state the first time this runs; any
+	// other failure must not be swallowed, or an old TTL keeps deleting logs
+	// after retention was turned off
+	if _, err := collection.Indexes().DropOne(ctx, "log_ttl"); err != nil {
+		var cmdErr mongo.CommandError
+		if !errors.As(err, &cmdErr) || cmdErr.Code != 27 { // IndexNotFound
+			return err
+		}
+	}
 	return nil
 }
 

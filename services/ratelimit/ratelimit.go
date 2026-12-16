@@ -4,10 +4,12 @@ package ratelimit
 
 import (
 	"context"
+	"errors"
 
 	"bizMate/repository"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 )
 
 const (
@@ -39,6 +41,10 @@ func (l Limiter) Allow(ctx context.Context, userID, workspaceID uuid.UUID) (bool
 		Burst:       burst,
 		Refill:      perMinute / 60,
 	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		// no row means the bucket had less than one token: denied, not an error
+		return false, nil
+	}
 	if err != nil {
 		return false, err
 	}

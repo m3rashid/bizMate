@@ -176,9 +176,23 @@ func executeOrEnqueue(run repository.WorkflowRun, queries *repository.Queries, w
 		slots := inlineSemaphore()
 		slots <- struct{}{}
 		defer func() { <-slots }()
-		ExecuteRun(context.Background(), queries, wf, run)
+		safeExecuteRun(queries, wf, run)
 	}()
 	return nil
+}
+
+// safeExecuteRun is ExecuteRun with a recover: inline execution shares the API
+// process, and a panic in one run must not take every request down.
+func safeExecuteRun(queries *repository.Queries, wf repository.Workflow, run repository.WorkflowRun) {
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			logError("workflow_run_panic", "", run.WorkspaceID, repository.WorkflowObjectType, repository.LogData{
+				"error":  fmt.Sprint(recovered),
+				"run_id": run.ID.String(),
+			})
+		}
+	}()
+	ExecuteRun(context.Background(), queries, wf, run)
 }
 
 // triggerMatches applies the workflow's trigger config (a form id, a task
@@ -323,7 +337,14 @@ func ResumeWaitingRuns(ctx context.Context, queries *repository.Queries) {
 		if err != nil {
 			continue
 		}
-		ExecuteRun(ctx, queries, wf, claimed)
+		// off the ticker goroutine: one slow run must not stop scheduling for
+		// the whole process, and the claim already guarantees single execution
+		go func(claimed repository.WorkflowRun, wf repository.Workflow) {
+			slots := inlineSemaphore()
+			slots <- struct{}{}
+			defer func() { <-slots }()
+			safeExecuteRun(queries, wf, claimed)
+		}(claimed, wf)
 	}
 }
 
@@ -440,6 +461,9 @@ type runContext struct {
 // action index.
 func ExecuteRun(ctx context.Context, queries *repository.Queries, wf repository.Workflow, run repository.WorkflowRun) {
 	if !run.GraphSnapshot.IsEmpty() {
+		if !applyGraphConditions(ctx, queries, wf, run) {
+			return
+		}
 		executeGraphInline(ctx, queries, wf, run)
 		return
 	}
@@ -872,9 +896,10 @@ func (r *runContext) createTask(config map[string]interface{}) (map[string]inter
 		if err != nil || !member {
 			continue
 		}
-		if err := r.queries.AddTaskAssignee(r.ctx, repository.AddTaskAssigneeParams{
+		rows, err := r.queries.AddTaskAssignee(r.ctx, repository.AddTaskAssigneeParams{
 			TaskID: created.ID, UserID: userID, WorkspaceID: r.workflow.WorkspaceID,
-		}); err == nil {
+		})
+		if err == nil && rows > 0 {
 			assigned = append(assigned, userID.String())
 		}
 	}

@@ -41,7 +41,7 @@ export function WorkspaceCard(workspace: Workspace) {
 		<button
 			type='button'
 			onClick={handleSelectWorkspace}
-			className='hover:ring-primary focus-visible:outline-primary relative flex h-40 w-40 cursor-pointer items-center justify-center overflow-hidden rounded-lg bg-white p-2.5 text-left shadow-xs ring-1 ring-gray-100 select-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2'
+			className='hover:ring-primary focus-visible:outline-primary relative flex h-40 w-40 cursor-pointer items-center justify-center overflow-hidden rounded-lg bg-white p-2.5 text-start shadow-xs ring-1 ring-gray-100 select-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2'
 		>
 			<WorkspaceCardBg color={workspace.color} />
 			<h3 className='z-50 text-center font-semibold'>{workspace.name}</h3>

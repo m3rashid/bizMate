@@ -55,6 +55,7 @@ func SetupHTTP(initialRoute string, mux *http.ServeMux) {
 	utils.Route(mux, "GET "+initialRoute+"/{provider}/callback", utils.Handler(authCallback))
 
 	utils.Route(mux, "POST "+initialRoute+"/invites/respond", utils.Handler(acceptOrRejectWorkspaceInvite), utils.CheckAuthWithoutWorkspace)
+	utils.Route(mux, "POST "+initialRoute+"/invites/resend", utils.Handler(resendWorkspaceInvite), utils.CheckAuthWithoutWorkspace)
 
 	utils.Route(
 		mux,

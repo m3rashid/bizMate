@@ -94,6 +94,11 @@ func sendNotificationTool() Tool {
 		if err != nil {
 			return nil, err
 		}
+		// the model supplies the link: only app-relative or http(s) may be stored
+		link := utils.SafeNotificationLink(in.Link)
+		if link == "" {
+			link = "/app/" + env.Actor.WorkspaceID.String()
+		}
 		if _, err := env.Queries.CreateNotification(ctx, repository.CreateNotificationParams{
 			ID:          id,
 			WorkspaceID: env.Actor.WorkspaceID,
@@ -101,7 +106,7 @@ func sendNotificationTool() Tool {
 			Category:    "agent",
 			Title:       in.Title,
 			Body:        in.Body,
-			Link:        in.Link,
+			Link:        link,
 			InApp:       true,
 		}); err != nil {
 			return nil, err
@@ -237,7 +242,7 @@ func inviteMemberTool() Tool {
 		return map[string]string{"id": id.String()}, nil
 	}, ToolOptions[inviteMemberInput, map[string]string]{
 		Description: "Invite a person to this workspace by email. Requires approval.",
-		Schema:      json.RawMessage(`{"type":"object","required":["email"],"properties":{"email":{"type":"string"}}}`),
+		Schema:      json.RawMessage(`{"type":"object","required":["email"],"properties":{"email":{"type":"string","format":"email"}}}`),
 		ObjectType:  repository.WorkspaceInviteObjectType,
 		Level:       repository.PermissionLevelCreate,
 		Risk:        RiskHighWrite,
@@ -290,7 +295,7 @@ func CreateTools() []Tool {
 		}),
 		NewTool("tasks.status", tasks.UpdateStatus, ToolOptions[tasks.StatusInput, repository.Task]{
 			Description: "Change a task's status.",
-			Schema:      json.RawMessage(`{"type":"object","required":["id"],"properties":{"id":{"type":"string"},"status":{"type":"string","enum":["todo","in_progress","done","canceled"]}}}`),
+			Schema:      json.RawMessage(`{"type":"object","required":["id","status"],"properties":{"id":{"type":"string"},"status":{"type":"string","enum":["todo","in_progress","done","canceled"]}}}`),
 			ObjectType:  repository.TaskObjectType,
 			Level:       repository.PermissionLevelUpdate,
 			Risk:        RiskLowWrite,
@@ -301,7 +306,7 @@ func CreateTools() []Tool {
 		}),
 		NewTool("tasks.assign", tasks.Assign, ToolOptions[tasks.AssignInput, repository.Task]{
 			Description: "Replace the assignees of a task.",
-			Schema:      json.RawMessage(`{"type":"object","required":["id"],"properties":{"id":{"type":"string"},"assignees":{"type":"array","items":{"type":"string"}}}}`),
+			Schema:      json.RawMessage(`{"type":"object","required":["id","assignees"],"properties":{"id":{"type":"string"},"assignees":{"type":"array","items":{"type":"string"}}}}`),
 			ObjectType:  repository.TaskObjectType,
 			Level:       repository.PermissionLevelUpdate,
 			Risk:        RiskLowWrite,

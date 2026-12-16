@@ -25,6 +25,10 @@ update agents set status = $3, updated_at = now()
 where id = $1 and workspace_id = $2
 returning *;
 
+-- name: PauseAllAgentsInWorkspace :exec
+update agents set status = 'paused', updated_at = now()
+where workspace_id = $1 and status = 'active';
+
 -- name: UpdateAgentApprovalPolicy :one
 update agents set approval_policy = $3, updated_at = now()
 where id = $1 and workspace_id = $2

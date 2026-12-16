@@ -96,7 +96,8 @@ export function useRevokeWorkspaceInviteMutation(currentWorkspaceId?: string) {
 		onSuccess: (data) => {
 			if (data && data.success) {
 				toast.success(data.message || t('You revoked the invite'));
-				getQueryClient().invalidateQueries({ queryKey: [queryKeys.workspaceInvites, queryKeys.workspaces] });
+				getQueryClient().invalidateQueries({ queryKey: [queryKeys.workspaceInvites] });
+				getQueryClient().invalidateQueries({ queryKey: [queryKeys.workspaces] });
 			} else toast.error(data.message || t('Failed to revoke invite'));
 		},
 	});
@@ -115,6 +116,19 @@ export function useRespondToWorkspaceInviteMutation() {
 			} else toast.error(res.message || t('Failed to respond to this invite'));
 		},
 		onError: (err) => toast.error(getApiErrorMessage(err, t('Failed to respond to this invite'))),
+	});
+}
+
+export function useResendWorkspaceInviteMutation() {
+	const { t } = useTranslation();
+	return useMutation({
+		mutationKey: [queryKeys.workspaceInvites],
+		mutationFn: (data: { inviteId: string }) => apiClient('/auth/invites/resend', { method: 'POST', data }),
+		onSuccess: (res) => {
+			if (res && res.success) toast.success(res.message || t('Invitation email sent again'));
+			else toast.error(res.message || t('Failed to send the invitation email'));
+		},
+		onError: (err) => toast.error(getApiErrorMessage(err, t('Failed to send the invitation email'))),
 	});
 }
 

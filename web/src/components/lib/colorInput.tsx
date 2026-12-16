@@ -60,7 +60,7 @@ export function ColorInput({
 
 				<PopoverPanel
 					transition
-					className='ring-primary/25 absolute left-0 z-10 mt-1.5 w-max rounded-lg bg-white p-4 shadow-lg ring-1 transition data-[closed]:-translate-y-4 data-[closed]:opacity-0 data-[enter]:duration-200 data-[enter]:ease-out data-[leave]:duration-150 data-[leave]:ease-in'
+					className='ring-primary/25 absolute start-0 z-10 mt-1.5 w-max rounded-lg bg-white p-4 shadow-lg ring-1 transition data-[closed]:-translate-y-4 data-[closed]:opacity-0 data-[enter]:duration-200 data-[enter]:ease-out data-[leave]:duration-150 data-[leave]:ease-in'
 				>
 					<HexColorPicker color={color} onChange={setColor} />
 					<HexColorInput

@@ -9,6 +9,14 @@ data:
   FRONTEND_URL: https://app.example.com
   AUTH_CLIENT_CALLBACK: https://app.example.com/auth/login
   COOKIE_DOMAIN: .example.com
+  # must be the addresses of the reverse proxy/ingress that reaches the API,
+  # or every client shares one rate-limit bucket. The API refuses to start in
+  # production without it.
+  TRUSTED_PROXIES: 10.0.0.0/8
+  # public MCP resource and OAuth issuer: bound into tokens and advertised in
+  # discovery. Replace with the real hosts.
+  MCP_BASE_URL: https://api.example.com/mcp
+  OAUTH_SERVER_ISSUER_URL: https://api.example.com
   AWS_REGION: us-east-1
   # the API only enqueues; the workflow worker owns execution and the scheduler
   WORKFLOW_QUEUE_ENABLED: "true"

@@ -48,6 +48,20 @@ func requireCanGrant(ctx context.Context, callerId uuid.UUID, workspaceId uuid.U
 	return nil
 }
 
+// requireCanChangeRole is the same rule for editing or deleting an existing
+// role: the caller must hold what the role currently grants.
+func requireCanChangeRole(ctx context.Context, callerId uuid.UUID, workspaceId uuid.UUID, roleId uuid.UUID) error {
+	pgConn, err := utils.GetPostgresDB()
+	if err != nil {
+		return utils.NewError(http.StatusInternalServerError)
+	}
+	role, err := repository.New(pgConn).GetRoleById(ctx, repository.GetRoleByIdParams{ID: roleId, WorkspaceID: workspaceId})
+	if err != nil {
+		return utils.NewError(http.StatusNotFound)
+	}
+	return requireCanGrant(ctx, callerId, workspaceId, role.Permissions)
+}
+
 // localizeDefaultRole adds translated display labels for the stored default
 // member role. User-created role names are workspace content and stay as authored.
 func localizeDefaultRole(ctx context.Context, role repository.Role) contracts.Role {

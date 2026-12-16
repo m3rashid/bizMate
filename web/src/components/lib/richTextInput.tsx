@@ -39,7 +39,7 @@ export function RichTextInput({ label, Icon, errorText, labelClassName, descript
 
 			<div className='relative rounded-md shadow-xs'>
 				{Icon ? (
-					<div className='pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3'>
+					<div className='pointer-events-none absolute inset-y-0 start-0 flex items-center ps-3'>
 						<Icon className='h-5 w-5 text-gray-400' aria-hidden='true' />
 					</div>
 				) : null}
@@ -52,8 +52,8 @@ export function RichTextInput({ label, Icon, errorText, labelClassName, descript
 					itemType='input'
 					id={props.name}
 					className={cn(
-						'block w-full rounded-md border-0 py-1.5 pl-10 text-gray-900 ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-indigo-600 sm:text-sm sm:leading-6',
-						!Icon ? 'pl-3' : 'pl-10',
+						'block w-full rounded-md border-0 py-1.5 ps-10 text-gray-900 ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-indigo-600 sm:text-sm sm:leading-6',
+						!Icon ? 'ps-3' : 'ps-10',
 						errorText ? 'text-red-500 ring-1 ring-inset ring-red-300 placeholder:text-red-300' : '',
 						props.className
 					)}

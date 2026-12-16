@@ -53,7 +53,7 @@ export function FormDesignerComponent(props: FormDesignerComponentProps) {
 	}
 
 	return (
-		<FormDesignerProvider>
+		<FormDesignerProvider key={formRes.data.id}>
 			<FormDesignerComponentInner {...formRes.data} />
 		</FormDesignerProvider>
 	);

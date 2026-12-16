@@ -29,15 +29,15 @@ export function HeroSection() {
 						</p>
 					</div>
 
-					<div className='mt-16 flex justify-end gap-8 sm:-mt-36 sm:justify-start sm:pl-20 lg:mt-0 lg:pl-0'>
-						<div className='ml-auto w-44 flex-none space-y-8 pt-32 sm:ml-0 sm:pt-80 lg:order-last lg:pt-36 xl:order-none xl:pt-80'>
+					<div className='mt-16 flex justify-end gap-8 sm:-mt-36 sm:justify-start sm:ps-20 lg:mt-0 lg:ps-0'>
+						<div className='ms-auto w-44 flex-none space-y-8 pt-32 sm:ms-0 sm:pt-80 lg:order-last lg:pt-36 xl:order-none xl:pt-80'>
 							<div className='relative'>
 								{/* eslint-disable-next-line @next/next/no-img-element */}
 								<img alt={t('Random people image')} src={imagesGrid[0]} className={imgClassName} />
 								<div className={imgBottomDivClassName} />
 							</div>
 						</div>
-						<div className='mr-auto w-44 flex-none space-y-8 sm:mr-0 sm:pt-52 lg:pt-36'>
+						<div className='me-auto w-44 flex-none space-y-8 sm:me-0 sm:pt-52 lg:pt-36'>
 							<div className='relative'>
 								{/* eslint-disable-next-line @next/next/no-img-element */}
 								<img alt={t('Random people image')} src={imagesGrid[1]} className={imgClassName} />

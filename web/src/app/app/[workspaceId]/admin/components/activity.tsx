@@ -19,7 +19,7 @@ import { Activity } from '@/utils/types';
 import { useFormatDateTime } from '@/hooks/dateLocale';
 import FunnelIcon from '@heroicons/react/24/outline/FunnelIcon';
 import TableCellsIcon from '@heroicons/react/24/outline/TableCellsIcon';
-import { Link } from 'next-view-transitions';
+import Link from 'next/link';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -163,7 +163,7 @@ export function ActivityTab(props: { workspaceId: string }) {
 						<thead>
 							<tr className='bg-pageBg'>
 								{['Level', 'Time', 'User', 'Action', 'Target'].map((column) => (
-									<th key={column} scope='col' className='p-3 text-left text-sm font-semibold'>
+									<th key={column} scope='col' className='p-3 text-start text-sm font-semibold'>
 										{t(column)}
 									</th>
 								))}

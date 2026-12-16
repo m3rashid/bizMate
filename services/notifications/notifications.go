@@ -48,6 +48,12 @@ func NotifyWorkflowAction(
 		}
 		seen[userID] = true
 
+		// a stored href is rendered in the inbox: never keep javascript:/data:
+		safeLink := utils.SafeNotificationLink(link)
+		if safeLink == "" {
+			safeLink = "/app/" + workspaceID.String()
+		}
+
 		member, err := queries.IsUserWorkspaceMember(ctx, repository.IsUserWorkspaceMemberParams{
 			UserID:      userID,
 			WorkspaceID: workspaceID,
@@ -80,7 +86,7 @@ func NotifyWorkflowAction(
 			Category:     WorkflowCategory,
 			Title:        title,
 			Body:         body,
-			Link:         link,
+			Link:         safeLink,
 			EntityID:     pgtype.UUID{Bytes: entityID, Valid: entityID != uuid.Nil},
 			InApp:        inApp,
 			PendingEmail: email,
@@ -132,6 +138,12 @@ func NotifyAgentUser(
 		return
 	}
 
+	// a stored href is rendered in the inbox: never keep javascript:/data:
+	safeLink := utils.SafeNotificationLink(link)
+	if safeLink == "" {
+		safeLink = "/app/" + workspaceID.String()
+	}
+
 	_, _ = queries.CreateNotification(ctx, repository.CreateNotificationParams{
 		ID:           id,
 		WorkspaceID:  workspaceID,
@@ -139,7 +151,7 @@ func NotifyAgentUser(
 		Category:     AgentCategory,
 		Title:        title,
 		Body:         body,
-		Link:         link,
+		Link:         safeLink,
 		EntityID:     pgtype.UUID{Bytes: entityID, Valid: entityID != uuid.Nil},
 		InApp:        inApp,
 		PendingEmail: email,

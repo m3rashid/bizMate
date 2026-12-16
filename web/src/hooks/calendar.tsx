@@ -2,7 +2,7 @@
 
 import { CalendarParamsReturnType, CalendarViewType, defaultToday } from './calendarHelpers';
 import { CalendarEvent } from '@/utils/types';
-import { addWeeks } from 'date-fns';
+import { addWeeks, addDays } from 'date-fns';
 import { createContext, Dispatch, MouseEvent, PropsWithChildren, SetStateAction, useContext, useEffect, useMemo, useState } from 'react';
 
 export type CalendarGlobalState = CalendarParamsReturnType & {
@@ -81,24 +81,30 @@ export function useCalendar(/* props?: UseCalendarProps */) {
 		setCalendar((prev) => ({ ...prev, day: day }));
 	}
 
+	// keep the selected day inside the target month: day 31 in April would
+	// silently normalize to May 1
+	function clampDay(year: number, month: number, day: number) {
+		return Math.min(day, new Date(year, month + 1, 0).getDate());
+	}
+
 	function changeCalendarMonth(month: number) {
-		setCalendar((prev) => ({ ...prev, month: month }));
+		setCalendar((prev) => ({ ...prev, month: month, day: clampDay(prev.year, month, prev.day) }));
 	}
 
 	function previousMonth() {
-		setCalendar((prev) => ({
-			...prev,
-			month: prev.month === 0 ? 11 : prev.month - 1,
-			year: prev.month === 0 ? prev.year - 1 : prev.year,
-		}));
+		setCalendar((prev) => {
+			const month = prev.month === 0 ? 11 : prev.month - 1;
+			const year = prev.month === 0 ? prev.year - 1 : prev.year;
+			return { ...prev, month, year, day: clampDay(year, month, prev.day) };
+		});
 	}
 
 	function nextMonth() {
-		setCalendar((prev) => ({
-			...prev,
-			month: prev.month === 11 ? 0 : prev.month + 1,
-			year: prev.month === 11 ? prev.year + 1 : prev.year,
-		}));
+		setCalendar((prev) => {
+			const month = prev.month === 11 ? 0 : prev.month + 1;
+			const year = prev.month === 11 ? prev.year + 1 : prev.year;
+			return { ...prev, month, year, day: clampDay(year, month, prev.day) };
+		});
 	}
 
 	function previousWeek() {
@@ -116,33 +122,38 @@ export function useCalendar(/* props?: UseCalendarProps */) {
 	}
 
 	function previousYear() {
-		setCalendar((prev) => ({ ...prev, year: prev.year - 1 }));
+		setCalendar((prev) => {
+			const year = prev.year - 1;
+			return { ...prev, year, day: clampDay(year, prev.month, prev.day) };
+		});
 	}
 
 	function nextYear() {
-		setCalendar((prev) => ({ ...prev, year: prev.year + 1 }));
+		setCalendar((prev) => {
+			const year = prev.year + 1;
+			return { ...prev, year, day: clampDay(year, prev.month, prev.day) };
+		});
+	}
+
+	function shiftDay(days: number) {
+		setCalendar((prev) => {
+			// real date arithmetic: a hand-rolled "day 1 becomes 31" logic
+			// walks forward from February 1 to March 3
+			const newDate = addDays(new Date(prev.year, prev.month, prev.day), days);
+			return { ...prev, year: newDate.getFullYear(), month: newDate.getMonth(), day: newDate.getDate() };
+		});
 	}
 
 	function previousDay() {
-		setCalendar((prev) => ({
-			...prev,
-			day: prev.day === 1 ? 31 : prev.day - 1,
-			month: prev.day === 1 ? prev.month - 1 : prev.month,
-			year: prev.day === 1 ? prev.year : prev.year,
-		}));
+		shiftDay(-1);
 	}
 
 	function nextDay() {
-		setCalendar((prev) => ({
-			...prev,
-			day: prev.day === 31 ? 1 : prev.day + 1,
-			month: prev.day === 31 ? prev.month + 1 : prev.month,
-			year: prev.day === 31 ? prev.year : prev.year,
-		}));
+		shiftDay(1);
 	}
 
 	function changeCalendarYear(year: number) {
-		setCalendar((prev) => ({ ...prev, year: year }));
+		setCalendar((prev) => ({ ...prev, year: year, day: clampDay(year, prev.month, prev.day) }));
 	}
 
 	function getActiveDate() {

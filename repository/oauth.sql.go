@@ -886,6 +886,55 @@ func (q *Queries) RevokeUserConnections(ctx context.Context, userID uuid.UUID) (
 	return items, nil
 }
 
+const revokeWorkspaceConnectionTokens = `-- name: RevokeWorkspaceConnectionTokens :exec
+update oauth_tokens set revoked_at = now()
+where revoked_at is null
+  and connection_id in (select agent_connections.id from agent_connections where agent_connections.workspace_id = $1)
+`
+
+func (q *Queries) RevokeWorkspaceConnectionTokens(ctx context.Context, workspaceID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, revokeWorkspaceConnectionTokens, workspaceID)
+	return err
+}
+
+const revokeWorkspaceConnections = `-- name: RevokeWorkspaceConnections :many
+update agent_connections set status = 'revoked', revoked_at = now()
+where workspace_id = $1 and status <> 'revoked'
+returning id, workspace_id, agent_id, user_id
+`
+
+type RevokeWorkspaceConnectionsRow struct {
+	ID          uuid.UUID `json:"id"`
+	WorkspaceID uuid.UUID `json:"workspace_id"`
+	AgentID     uuid.UUID `json:"agent_id"`
+	UserID      uuid.UUID `json:"user_id"`
+}
+
+func (q *Queries) RevokeWorkspaceConnections(ctx context.Context, workspaceID uuid.UUID) ([]RevokeWorkspaceConnectionsRow, error) {
+	rows, err := q.db.Query(ctx, revokeWorkspaceConnections, workspaceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []RevokeWorkspaceConnectionsRow
+	for rows.Next() {
+		var i RevokeWorkspaceConnectionsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.WorkspaceID,
+			&i.AgentID,
+			&i.UserID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const saveElicitationAnswer = `-- name: SaveElicitationAnswer :exec
 insert into agent_elicitation_answers (id, answer) values ($1, $2)
 on conflict (id) do update set answer = excluded.answer

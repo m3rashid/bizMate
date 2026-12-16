@@ -6,7 +6,7 @@ import {
 	useMarkAllNotificationsReadMutation,
 	useMarkNotificationReadMutation,
 } from '@/api/notifications';
-import { cn } from '@/utils/helpers';
+import { cn, safeHref } from '@/utils/helpers';
 import { Popover, PopoverButton, PopoverPanel } from '@headlessui/react';
 import BellIcon from '@heroicons/react/24/outline/BellIcon';
 import { useFormatDateTime } from '@/hooks/dateLocale';
@@ -85,7 +85,7 @@ export function NotificationBell(props: { workspaceId: string }) {
 								{docs.map((notification) => (
 									<li key={notification.id} className={notification.read_at ? '' : 'bg-primaryLight/10'}>
 										<Link
-											href={notification.link}
+											href={safeHref(notification.link) ?? '#'}
 											onClick={() => {
 												if (!notification.read_at) markRead.mutate(notification.id);
 											}}

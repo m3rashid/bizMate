@@ -36,10 +36,11 @@ type oauthProvider struct {
 }
 
 type oauthUser struct {
-	Email        string `json:"email"`
-	Name         string `json:"name"`
-	Picture      string `json:"picture"`
-	RefreshToken string `json:"-"`
+	Email         string `json:"email"`
+	EmailVerified *bool  `json:"email_verified"`
+	Name          string `json:"name"`
+	Picture       string `json:"picture"`
+	RefreshToken  string `json:"-"`
 }
 
 var oauthProviders = map[string]oauthProvider{}
@@ -206,6 +207,9 @@ func authCallback(w http.ResponseWriter, r *http.Request) error {
 		http.Redirect(w, r, getRedirectUrl(false, "error=auth_failed"), http.StatusFound)
 		return nil
 	}
+	// a provider that says the address is unverified must not be trusted to
+	// link an existing account (that would be takeover); a fresh signup is fine
+	unverifiedEmail := authCallbackUser.EmailVerified != nil && !*authCallbackUser.EmailVerified
 
 	toCreateNewUser := false
 
@@ -235,6 +239,18 @@ func authCallback(w http.ResponseWriter, r *http.Request) error {
 			repository.LogData{"error": "oauth login attempted on credentials account"},
 		)
 		http.Redirect(w, r, getRedirectUrl(false, "error=email_registered_with_password"), http.StatusFound)
+		return nil
+	}
+
+	if !toCreateNewUser && unverifiedEmail {
+		go utils.LogError(
+			user_login,
+			authCallbackUser.Email,
+			uuid.Nil,
+			repository.UserObjectType,
+			repository.LogData{"error": "oauth login with unverified provider email"},
+		)
+		http.Redirect(w, r, getRedirectUrl(false, "error=email_not_verified"), http.StatusFound)
 		return nil
 	}
 
