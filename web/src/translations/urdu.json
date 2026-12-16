@@ -1339,6 +1339,8 @@
 	"Budget exhausted": "بجٹ ختم",
 	"No budget set": "کوئی بجٹ مقرر نہیں",
 	"Ask your admin for more budget": "مزید بجٹ کے لیے اپنے ایڈمن سے کہیں",
+	"No credit pool is set for this workspace yet.": "اس ورک اسپیس کے لیے ابھی کوئی کریڈٹ پول مقرر نہیں ہے۔",
+	"Set one in Admin → Agents.": "اسے Admin → Agents میں مقرر کریں۔",
 	"The workspace pays for agent runs; each member has an allowance inside the pool.": "ورک اسپیس ایجنٹ رنز کی ادائیگی کرتا ہے؛ ہر رکن کا پول کے اندر ایک کوٹہ ہے۔",
 	"Connect": "جوڑیں",
 	"wants to connect to your workspace": "آپ کے ورک اسپیس سے جڑنا چاہتا ہے",

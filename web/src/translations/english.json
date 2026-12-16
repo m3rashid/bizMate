@@ -1339,6 +1339,8 @@
 	"Budget exhausted": "Budget exhausted",
 	"No budget set": "No budget set",
 	"Ask your admin for more budget": "Ask your admin for more budget",
+	"No credit pool is set for this workspace yet.": "No credit pool is set for this workspace yet.",
+	"Set one in Admin → Agents.": "Set one in Admin → Agents.",
 	"The workspace pays for agent runs; each member has an allowance inside the pool.": "The workspace pays for agent runs; each member has an allowance inside the pool.",
 	"Connect": "Connect",
 	"wants to connect to your workspace": "wants to connect to your workspace",

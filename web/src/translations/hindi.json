@@ -1339,6 +1339,8 @@
 	"Budget exhausted": "बजट समाप्त",
 	"No budget set": "कोई बजट सेट नहीं",
 	"Ask your admin for more budget": "अधिक बजट के लिए अपने एडमिन से कहें",
+	"No credit pool is set for this workspace yet.": "इस वर्कस्पेस के लिए अभी कोई क्रेडिट पूल सेट नहीं है।",
+	"Set one in Admin → Agents.": "इसे Admin → Agents में सेट करें।",
 	"The workspace pays for agent runs; each member has an allowance inside the pool.": "वर्कस्पेस एजेंट रन का भुगतान करता है; हर सदस्य का पूल के अंदर एक कोटा है।",
 	"Connect": "जोड़ें",
 	"wants to connect to your workspace": "आपके वर्कस्पेस से जुड़ना चाहता है",
