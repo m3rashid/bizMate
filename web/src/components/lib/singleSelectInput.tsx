@@ -45,7 +45,9 @@ export function SingleSelectInput(props: SingleSelectInputProps) {
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [props.options]);
 
-	const [selectedOptionValue, setSelectedOptionValue] = useState<string>(props.value || props.default || options[0]?.value || '');
+	// no implicit first option: an untouched select must submit nothing, not
+	// silently answer with whatever happens to be listed first
+	const [selectedOptionValue, setSelectedOptionValue] = useState<string>(props.value || props.default || '');
 
 	// the "Other" choice is not a designer option: it is appended at render time
 	const allOptions: Option[] = useMemo(
@@ -100,7 +102,7 @@ export function SingleSelectInput(props: SingleSelectInputProps) {
 								<props.render
 									focus={false}
 									selected={false}
-									option={allOptions.find((option) => option.value === (props.value ? props.value : selectedOptionValue))!}
+									option={allOptions.find((option) => option.value === (props.value ? props.value : selectedOptionValue)) ?? { label: '', value: '' }}
 								/>
 							) : (
 								<div className='w-full'>{allOptions.find((option) => option.value === selectedOptionValue)?.label || props.default}</div>
