@@ -55,9 +55,10 @@ type AgentConnection struct {
 }
 
 type AgentElicitationAnswer struct {
-	ID        string             `json:"id"`
-	Answer    []byte             `json:"answer"`
-	CreatedAt pgtype.Timestamptz `json:"created_at"`
+	ID           string             `json:"id"`
+	Answer       []byte             `json:"answer"`
+	CreatedAt    pgtype.Timestamptz `json:"created_at"`
+	ConnectionID uuid.UUID          `json:"connection_id"`
 }
 
 type AgentRateBucket struct {
