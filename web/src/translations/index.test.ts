@@ -17,6 +17,14 @@ describe('translations', () => {
 		}
 	});
 
+	it('translates every English key except literals', () => {
+		const literals = new Set(['BizMate Hero', 'rashid@bizmate.com', 'true', 'false', 'ID']);
+		for (const language of ['hi', 'ur'] as const) {
+			const untranslated = Object.keys(english).filter((key) => !literals.has(key) && resources[language].translation[key] === english[key]);
+			expect(untranslated, language).toEqual([]);
+		}
+	});
+
 	it('pluralizes the action count', () => {
 		const englishI18n = createTranslationInstance('en');
 		expect(englishI18n.t('{{count}} actions', { count: 1 })).toBe('1 action');

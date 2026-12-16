@@ -151,6 +151,19 @@ func TestToLocalStringInLang(t *testing.T) {
 	}
 }
 
+func TestNoUntranslatedMessages(t *testing.T) {
+	bundles := readBundles(t)
+	// Values that are legitimately identical in every language.
+	allowed := map[string]bool{"ICS": true, "CSV": true, "ID": true, "IDs": true}
+	for _, locale := range []string{Hindi, Urdu} {
+		for key, value := range bundles[locale] {
+			if value == key && !allowed[key] {
+				t.Errorf("i18n/%s.json: %q is untranslated", locale, key)
+			}
+		}
+	}
+}
+
 // hasRawMessageArgument reports whether a response helper is called with an unwrapped string as its message argument.
 func hasRawMessageArgument(line string) bool {
 	for _, call := range []string{"NewError(", "SendResponse("} {
