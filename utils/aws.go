@@ -164,7 +164,6 @@ func PutS3Object(key string, body []byte, contentType string) error {
 	return err
 }
 
-// HeadS3Object returns the stored size and content type of one object.
 func HeadS3Object(key string) (int64, string, error) {
 	client, err := GetS3Client()
 	if err != nil {

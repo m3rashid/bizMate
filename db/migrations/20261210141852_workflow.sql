@@ -79,7 +79,6 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_workflow_runs_idempotency ON workflow_runs 
 CREATE INDEX IF NOT EXISTS idx_workflow_runs_claimable ON workflow_runs (status, created_at) WHERE status IN ('queued', 'waiting');
 CREATE INDEX IF NOT EXISTS idx_workflow_runs_source ON workflow_runs (workspace_id, source_type, source_id);
 
--- A domain write requested by the worker and applied by the API: the primary key is the idempotency guard (a redelivered message cannot apply twice) and the row completes in the same transaction as the write
 -- DAG workflows: one row per node execution (the run's per-node ledger).
 CREATE TABLE IF NOT EXISTS workflow_run_nodes (
   run_id uuid NOT NULL,

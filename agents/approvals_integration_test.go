@@ -91,7 +91,6 @@ func TestCancelAndPauseResolvePendingActions(t *testing.T) {
 	}
 }
 
-// doneAction inserts an executed action carrying the given undo payload.
 func doneAction(t *testing.T, env *harness.Env, agentID, runID, taskID uuid.UUID, payload undoPayload) uuid.UUID {
 	t.Helper()
 	actionID := uuid.New()
@@ -202,7 +201,6 @@ func TestApproveRefusesAfterPermissionLoss(t *testing.T) {
 
 	runID, actionID, approvalID := parkAction(t, env, agentRow.ID, plain.User.ID)
 
-	// the owner's permission is revoked while the approval waits
 	if _, err := env.Pool.Exec(ctx, `delete from bare_permissions where user_id = $1 and workspace_id = $2`, plain.User.ID, env.Workspace.ID); err != nil {
 		t.Fatalf("revoke: %v", err)
 	}

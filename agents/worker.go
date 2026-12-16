@@ -37,7 +37,6 @@ func SetQueue(q utils.Queue) {
 	agentQueue = q
 }
 
-// StartRun enqueues a run, or executes it inline when no queue is configured.
 func StartRun(ctx context.Context, queries *repository.Queries, runID uuid.UUID) {
 	if agentQueue == nil {
 		go ExecuteRun(context.Background(), queries, runID)
@@ -54,7 +53,6 @@ func StartRun(ctx context.Context, queries *repository.Queries, runID uuid.UUID)
 	}
 }
 
-// StartApprovalResume continues an approved action, inline or via the queue.
 func StartApprovalResume(ctx context.Context, queries *repository.Queries, actionID uuid.UUID) {
 	if agentQueue == nil {
 		go ExecuteApprovedAction(context.Background(), queries, actionID)
@@ -70,7 +68,6 @@ func StartApprovalResume(ctx context.Context, queries *repository.Queries, actio
 	}
 }
 
-// StartUndo reverses an action in the worker, or inline when no queue is set.
 func StartUndo(ctx context.Context, queries *repository.Queries, workspaceID, actionID uuid.UUID) {
 	if agentQueue == nil {
 		go func() {
@@ -92,7 +89,6 @@ type WorkerOptions struct {
 	Concurrency int
 }
 
-// RunWorker consumes agent jobs until the context is canceled.
 func RunWorker(ctx context.Context, q utils.Queue, opts WorkerOptions) {
 	concurrency := opts.Concurrency
 	if concurrency < 1 {

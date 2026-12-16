@@ -25,7 +25,6 @@ type ProjectProgress struct {
 	Percent int   `json:"percent"`
 }
 
-// ProjectMember is one workspace member assigned to a project.
 type ProjectMember struct {
 	ID     uuid.UUID `json:"id"`
 	Name   string    `json:"name"`
@@ -114,7 +113,6 @@ func ProjectDetailFromModel(project repository.Project, members []ProjectMember,
 	}
 }
 
-// CreateProjectReqBody is the request to create a project.
 type CreateProjectReqBody struct {
 	Name        string      `json:"name" validate:"required"`
 	Description string      `json:"description"`
@@ -123,7 +121,6 @@ type CreateProjectReqBody struct {
 	Members     []uuid.UUID `json:"members"`
 }
 
-// UpdateProjectReqBody is the request to update a project.
 type UpdateProjectReqBody struct {
 	ID          uuid.UUID   `json:"id" validate:"required"`
 	Name        string      `json:"name" validate:"required"`

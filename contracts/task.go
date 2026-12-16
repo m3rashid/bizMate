@@ -23,7 +23,6 @@ func requiredUUID(value pgtype.UUID) string {
 	return uuid.UUID(value.Bytes).String()
 }
 
-// Task is one task row.
 type Task struct {
 	ID          uuid.UUID  `json:"id"`
 	WorkspaceID uuid.UUID  `json:"workspace_id"`
@@ -82,7 +81,6 @@ const (
 	TaskStatusCanceled   TaskStatus = "canceled"
 )
 
-// TaskAssignee is one member assigned to a task.
 type TaskAssignee struct {
 	ID     uuid.UUID `json:"id"`
 	Name   string    `json:"name"`
@@ -121,7 +119,6 @@ func TaskLabelsFromModels(labels []repository.TaskLabel) []TaskLabel {
 	return out
 }
 
-// TaskChecklistItem is one checklist entry.
 type TaskChecklistItem struct {
 	ID          uuid.UUID `json:"id"`
 	TaskID      uuid.UUID `json:"task_id"`
@@ -144,7 +141,6 @@ func TaskChecklistItemFromModel(item repository.TaskChecklistItem) TaskChecklist
 	}
 }
 
-// TaskComment is one comment with its author's display data.
 type TaskComment struct {
 	ID          uuid.UUID `json:"id"`
 	TaskID      uuid.UUID `json:"task_id"`
@@ -173,7 +169,6 @@ func TaskCommentFromRow(row repository.ListTaskCommentsRow) TaskComment {
 	}
 }
 
-// TaskAttachment is one uploaded file attached to a task.
 type TaskAttachment struct {
 	ID          uuid.UUID `json:"id"`
 	TaskID      uuid.UUID `json:"task_id"`
@@ -302,12 +297,10 @@ func TaskDetailFromModel(task repository.Task) TaskDetail {
 	}
 }
 
-// AddTaskCommentReqBody is the request to comment on a task.
 type AddTaskCommentReqBody struct {
 	Body string `json:"body" validate:"required"`
 }
 
-// UpdateTaskReqBody is the request to edit a task.
 type UpdateTaskReqBody struct {
 	ID          uuid.UUID   `json:"id" validate:"required"`
 	Title       string      `json:"title" validate:"required"`
@@ -320,36 +313,30 @@ type UpdateTaskReqBody struct {
 	LabelIDs    []uuid.UUID `json:"label_ids"`
 }
 
-// UpdateTaskStatusReqBody is the request to change a task's status.
 type UpdateTaskStatusReqBody struct {
 	Status string `json:"status" validate:"required"`
 }
 
-// AddChecklistItemReqBody is the request to append a checklist item.
 type AddChecklistItemReqBody struct {
 	Text     string `json:"text" validate:"required"`
 	Position int32  `json:"position"`
 }
 
-// UpdateChecklistItemReqBody is the request to edit a checklist item.
 type UpdateChecklistItemReqBody struct {
 	Text     string `json:"text" validate:"required"`
 	Done     bool   `json:"done"`
 	Position int32  `json:"position"`
 }
 
-// ImportTasksReqBody is the request to import tasks from a CSV export.
 type ImportTasksReqBody struct {
 	CSV string `json:"csv" validate:"required"`
 }
 
-// CreateTaskLabelReqBody is the request to create a task label.
 type CreateTaskLabelReqBody struct {
 	Name  string `json:"name" validate:"required"`
 	Color string `json:"color"`
 }
 
-// DeleteTaskLabelReqBody is the request to delete a task label.
 type DeleteTaskLabelReqBody struct {
 	ID uuid.UUID `json:"id" validate:"required"`
 }
@@ -361,23 +348,19 @@ type CreateTaskAttachmentUploadReqBody struct {
 	Size        int64  `json:"size" validate:"required,gt=0"`
 }
 
-// CreateTaskAttachmentReqBody attaches an uploaded asset to a task.
 type CreateTaskAttachmentReqBody struct {
 	AssetID uuid.UUID `json:"asset_id" validate:"required"`
 }
 
-// CreateSavedViewReqBody is the request to save a task list view.
 type CreateSavedViewReqBody struct {
 	Name    string `json:"name" validate:"required"`
 	Filters string `json:"filters"`
 }
 
-// DeleteSavedViewReqBody is the request to delete a saved view.
 type DeleteSavedViewReqBody struct {
 	ID uuid.UUID `json:"id" validate:"required"`
 }
 
-// BulkTaskReqBody applies one action to a set of tasks.
 type BulkTaskReqBody struct {
 	IDs       []uuid.UUID `json:"ids" validate:"required"`
 	Action    string      `json:"action" validate:"required"`
@@ -386,7 +369,6 @@ type BulkTaskReqBody struct {
 	ProjectID *uuid.UUID  `json:"project_id"`
 }
 
-// BulkDeleteTasksReqBody deletes a set of tasks.
 type BulkDeleteTasksReqBody struct {
 	IDs []uuid.UUID `json:"ids" validate:"required"`
 }

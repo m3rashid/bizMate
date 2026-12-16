@@ -40,7 +40,6 @@ const (
 	runMaxLifetime    = 30 * 24 * time.Hour
 )
 
-// retry runs fn with exponential backoff until it succeeds, the attempts run out, or the context is canceled.
 func retry(ctx context.Context, attempts int, fn func() error) error {
 	var err error
 	delay := retryBaseDelay
@@ -248,7 +247,6 @@ func startRun(ctx context.Context, queries *repository.Queries, wf repository.Wo
 	return &runs[0], nil
 }
 
-// sourceParams turns an optional source into the nullable columns of a run.
 func sourceParams(source Source) (*string, *string) {
 	if source.Type == "" || source.ID == "" {
 		return nil, nil
@@ -256,7 +254,6 @@ func sourceParams(source Source) (*string, *string) {
 	return &source.Type, &source.ID
 }
 
-// RunNow starts a workflow by hand and returns the queued run.
 func RunNow(ctx context.Context, queries *repository.Queries, wf repository.Workflow, actorID uuid.UUID) (*repository.WorkflowRun, error) {
 	run, err := startRun(ctx, queries, wf, TriggerManual, Source{Type: "user", ID: actorID.String()}, repository.WorkflowTriggerConfig{
 		"triggered_by": actorID.String(),
@@ -270,7 +267,6 @@ func RunNow(ctx context.Context, queries *repository.Queries, wf repository.Work
 	return run, nil
 }
 
-// RetryRun re-runs a finished run from the start with the same payload and action snapshot, linked to the original.
 func RetryRun(ctx context.Context, queries *repository.Queries, wf repository.Workflow, original repository.WorkflowRun) (*repository.WorkflowRun, error) {
 	id, err := utils.GenerateUuidV7()
 	if err != nil {
@@ -300,7 +296,6 @@ func RetryRun(ctx context.Context, queries *repository.Queries, wf repository.Wo
 	return &runs[0], nil
 }
 
-// ResumeWaitingRuns continues delayed runs whose resume time has passed.
 func ResumeWaitingRuns(ctx context.Context, queries *repository.Queries) {
 	runs, err := queries.ListDueWorkflowRuns(ctx)
 	if err != nil {
@@ -419,7 +414,6 @@ func latestScheduleSlot(mode string, config map[string]interface{}, localNow tim
 	return slot
 }
 
-// runContext carries one run while its actions execute.
 type runContext struct {
 	ctx      context.Context
 	queries  *repository.Queries
@@ -721,7 +715,6 @@ func recordRunOutcome(ctx context.Context, queries *repository.Queries, wf repos
 		fmt.Sprintf("/app/%s/workflows", wf.WorkspaceID), wf.ID)
 }
 
-// perform executes one non-flow action and returns its evidence.
 func (r *runContext) perform(action repository.WorkflowAction) (map[string]interface{}, error) {
 	switch action.Type {
 	case ActionNotify:
@@ -1114,7 +1107,6 @@ func (r *runContext) actionKey() string {
 	return fmt.Sprintf("%d", r.index)
 }
 
-// isPrivateHost rejects loopback, private, link-local and unspecified targets.
 func isPrivateHost(host string) bool {
 	if strings.EqualFold(host, "localhost") {
 		return true

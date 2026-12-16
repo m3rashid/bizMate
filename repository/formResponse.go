@@ -29,7 +29,6 @@ func (notes FormResponseNoteList) MarshalJSON() ([]byte, error) {
 	return json.Marshal([]FormResponseNote(notes))
 }
 
-// FormResponseView is the API-facing response document.
 type FormResponseView struct {
 	ID                   uuid.UUID              `json:"id"`
 	LegacyMongoID        *string                `json:"-"`

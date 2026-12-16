@@ -31,7 +31,6 @@ func SignSession(secret string, capabilities Capabilities) string {
 	return payload + "." + sign(secret, payload)
 }
 
-// ParseSession verifies a session token and returns its capabilities.
 func ParseSession(secret, token string) (Capabilities, bool) {
 	if secret == "" {
 		return Capabilities{}, false

@@ -67,7 +67,6 @@ func formFileFieldNames(formBody repository.FormBody) []string {
 	return names
 }
 
-// responseAssetIds returns the asset ids referenced by one response.
 func responseAssetIds(formBody repository.FormBody, response map[string]interface{}) []uuid.UUID {
 	ids := []uuid.UUID{}
 	for _, name := range formFileFieldNames(formBody) {

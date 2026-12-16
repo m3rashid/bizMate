@@ -219,7 +219,6 @@ func publishFormTool() Tool {
 	})
 }
 
-// taskIDFromInput is the target resolver shared by the task write tools.
 func taskIDFromInput(input json.RawMessage) (uuid.UUID, error) {
 	var in struct {
 		ID string `json:"id"`

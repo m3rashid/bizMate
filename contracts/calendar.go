@@ -85,7 +85,6 @@ type CalendarEventException struct {
 	CreatedByID    uuid.UUID `json:"created_by_id"`
 }
 
-// CalendarEventInvite is one attendee's invitation to an event.
 type CalendarEventInvite struct {
 	ID          uuid.UUID `json:"id"`
 	EventID     uuid.UUID `json:"event_id"`
@@ -100,7 +99,6 @@ type CalendarFeedToken struct {
 	Token string `json:"token"`
 }
 
-// CreateCalendarEventReqBody is the request to create a calendar event.
 type CreateCalendarEventReqBody struct {
 	Name            string      `json:"name" validate:"required,min=2,max=100"`
 	Description     string      `json:"description" validate:"max=2000"`
@@ -144,26 +142,22 @@ type DeleteCalendarEventReqBody struct {
 	OccurrenceTime string `json:"occurrence_time"`
 }
 
-// FindTimeWindow is one candidate window for a meeting.
 type FindTimeWindow struct {
 	From string `json:"from" validate:"required"`
 	To   string `json:"to" validate:"required"`
 }
 
-// FindTimeReqBody is the request to find a free slot for a meeting.
 type FindTimeReqBody struct {
 	AttendeeIDs     []uuid.UUID      `json:"attendee_ids" validate:"required,min=1,max=50"`
 	DurationMinutes int              `json:"duration_minutes" validate:"required,min=15,max=480"`
 	Windows         []FindTimeWindow `json:"windows" validate:"required,min=1,max=31"`
 }
 
-// RespondCalendarInviteReqBody accepts or declines an invite.
 type RespondCalendarInviteReqBody struct {
 	EventId  uuid.UUID `json:"event_id" validate:"required"`
 	Accepted bool      `json:"accepted"`
 }
 
-// ImportCalendarICSReqBody imports events from an iCalendar file.
 type ImportCalendarICSReqBody struct {
 	ICS string `json:"ics" validate:"required,max=1000000"`
 }

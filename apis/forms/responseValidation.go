@@ -148,7 +148,6 @@ func submittedDayBefore(date, bound time.Time) bool {
 		time.Date(bound.Year(), bound.Month(), bound.Day(), 0, 0, 0, 0, zone))
 }
 
-// submittedDayAfter is submittedDayBefore in the other direction.
 func submittedDayAfter(date, bound time.Time) bool {
 	zone := date.Location()
 	return time.Date(date.Year(), date.Month(), date.Day(), 0, 0, 0, 0, zone).After(

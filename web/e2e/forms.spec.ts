@@ -206,7 +206,6 @@ test.describe('form responses and analytics', () => {
 			const notifications = await (await owner.get(`/api/${fixtures.workspace.id}/notifications/all?limit=100`)).json();
 			expect(notifications.data.docs.some((n: { link: string }) => n.link.includes(formId))).toBe(true);
 
-			// the notification center lists it with the preferences card
 			await page.goto(`/app/${fixtures.workspace.id}/notifications`);
 			await expect(page.getByRole('heading', { name: 'Notifications', exact: true })).toBeVisible();
 			await expect(page.getByText(`New response to E2E Fill ${suffix}`).first()).toBeVisible();
@@ -228,7 +227,6 @@ test.describe('form responses and analytics', () => {
 			await expect(page.getByRole('heading', { name: /Form Analytics/ })).toBeVisible();
 			await expect(page.locator('canvas').first()).toBeVisible();
 
-			// the inbox detail shows the whole submission, takes notes, exports and deletes it
 			await page.goto(`/app/${fixtures.workspace.id}/forms/${formId}/responses`);
 			await page.getByRole('button', { name: 'View' }).first().click();
 			const detail = page.getByRole('dialog');
@@ -349,7 +347,6 @@ test.describe('rich field types', () => {
 			expect(answer.source).toBe('e2e');
 			expect(answer.resume).toMatch(/^[0-9a-f-]{36}$/);
 
-			// the uploaded file is downloadable from the response detail
 			await page.goto(`/app/${fixtures.workspace.id}/forms/${formId}/responses`);
 			await page.getByRole('button', { name: 'View' }).first().click();
 			const downloadPromise = page.waitForEvent('download');

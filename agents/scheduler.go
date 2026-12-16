@@ -60,7 +60,6 @@ func ParseSchedule(spec string, now time.Time) (time.Time, error) {
 
 const approvalTTL = 7 * 24 * time.Hour
 
-// expireStaleApprovals fails actions and runs whose approval was never decided.
 func expireStaleApprovals(ctx context.Context, queries *repository.Queries) {
 	expired, err := queries.ExpireStaleApprovals(ctx, pgtype.Timestamptz{Time: time.Now().Add(-approvalTTL), Valid: true})
 	if err != nil {
@@ -96,7 +95,6 @@ func expireStaleApprovals(ctx context.Context, queries *repository.Queries) {
 	}
 }
 
-// StartScheduler checks due schedules every 30 seconds until ctx is canceled.
 func StartScheduler(ctx context.Context, q utils.Queue) {
 	go func() {
 		ticker := time.NewTicker(30 * time.Second)

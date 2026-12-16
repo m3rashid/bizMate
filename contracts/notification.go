@@ -8,7 +8,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// Notification is one in-app notification row.
 type Notification struct {
 	ID          uuid.UUID  `json:"id"`
 	WorkspaceID uuid.UUID  `json:"workspace_id"`
@@ -51,14 +50,12 @@ func NotificationsFromModels(notifications []repository.Notification) []Notifica
 	return out
 }
 
-// NotificationPreference is one category's delivery choice.
 type NotificationPreference struct {
 	Category string `json:"category"`
 	InApp    bool   `json:"in_app"`
 	Email    bool   `json:"email"`
 }
 
-// UpdateNotificationPreferenceReqBody is the request to change one notification category's delivery channels.
 type UpdateNotificationPreferenceReqBody struct {
 	Category string `json:"category" validate:"required"`
 	InApp    *bool  `json:"in_app" validate:"required"`

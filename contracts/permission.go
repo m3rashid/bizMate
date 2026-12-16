@@ -126,7 +126,6 @@ func BarePermissionsFromModels(permissions []repository.BarePermission) []BarePe
 	return out
 }
 
-// CreateRoleReqBody is the request to create a workspace role.
 type CreateRoleReqBody struct {
 	Name        string                     `json:"name" validate:"required"`
 	Description string                     `json:"description"`
@@ -134,7 +133,6 @@ type CreateRoleReqBody struct {
 	Permissions repository.RolePermissions `json:"permissions" validate:"required"`
 }
 
-// UpdateRoleReqBody is the request to update a workspace role.
 type UpdateRoleReqBody struct {
 	RoleId      uuid.UUID                  `json:"roleId" validate:"required"`
 	Name        string                     `json:"name" validate:"required"`
@@ -143,18 +141,15 @@ type UpdateRoleReqBody struct {
 	Permissions repository.RolePermissions `json:"permissions" validate:"required"`
 }
 
-// AddRemoveUserToRoleReqBody assigns or unassigns a user on a role.
 type AddRemoveUserToRoleReqBody struct {
 	UserId uuid.UUID `json:"userId" validate:"required"`
 	RoleId uuid.UUID `json:"roleId" validate:"required"`
 }
 
-// DeleteRoleReqBody is the request to delete a role.
 type DeleteRoleReqBody struct {
 	RoleId uuid.UUID `json:"roleId" validate:"required"`
 }
 
-// AddBarePermissionReqBody grants one direct permission to a user.
 type AddBarePermissionReqBody struct {
 	ObjectType repository.ObjectType      `json:"object_type" validate:"required"`
 	ObjectId   uuid.UUID                  `json:"object_id"`

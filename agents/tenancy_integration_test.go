@@ -31,7 +31,6 @@ func enableAgentsFor(t *testing.T, env *harness.Env, workspaceID uuid.UUID) {
 	}
 }
 
-// newScopedAgent creates an agent owned by ownerID with one task scope.
 func newScopedAgent(t *testing.T, env *harness.Env, ownerID uuid.UUID, level repository.PermissionLevel) repository.Agent {
 	t.Helper()
 	ctx := context.Background()
@@ -155,7 +154,6 @@ func TestWorkspaceQueriesStayInsideTheTenant(t *testing.T) {
 		}
 	}
 
-	// and the permission layer itself refuses a workspace the user is not in
 	reason, err := permissionservice.CanActor(ctx, permissionservice.Actor{UserID: env.User.ID, WorkspaceID: other.ID},
 		repository.TaskObjectType, uuid.Nil, repository.PermissionLevelRead)
 	if err != nil || reason != permissionservice.ReasonNotMember {
@@ -178,7 +176,6 @@ func TestExecutionRechecksPermissionAfterApproval(t *testing.T) {
 	}
 	agentRow := newScopedAgent(t, env, owner.User.ID, repository.PermissionLevelCreate)
 
-	// control: permission intact, execution succeeds and creates the proposed object
 	action := approvedCreate(t, env, agentRow, owner.User.ID)
 	ExecuteApprovedAction(ctx, env.Queries, action.ID)
 	if got := actionStatus(t, env, action.ID); got != "done" {
@@ -188,7 +185,6 @@ func TestExecutionRechecksPermissionAfterApproval(t *testing.T) {
 		t.Fatalf("control task: %v", err)
 	}
 
-	// owner demoted after the approval: nothing executes
 	action = approvedCreate(t, env, agentRow, owner.User.ID)
 	if _, err := env.Pool.Exec(ctx, `delete from bare_permissions where user_id = $1 and workspace_id = $2`, owner.User.ID, env.Workspace.ID); err != nil {
 		t.Fatalf("demote: %v", err)
@@ -201,7 +197,6 @@ func TestExecutionRechecksPermissionAfterApproval(t *testing.T) {
 		t.Fatalf("task created without permission: err = %v", err)
 	}
 
-	// owner removed from the workspace entirely: nothing executes either
 	action = approvedCreate(t, env, agentRow, owner.User.ID)
 	if err := env.Queries.RemoveUserFromWorkspace(ctx, repository.RemoveUserFromWorkspaceParams{UserID: owner.User.ID, WorkspaceID: env.Workspace.ID}); err != nil {
 		t.Fatalf("remove member: %v", err)

@@ -25,7 +25,6 @@ type Message struct {
 	ToolName   string     `json:"tool_name,omitempty"`
 }
 
-// ToolSpec describes one callable tool to the model.
 type ToolSpec struct {
 	Name        string          `json:"name"`
 	Description string          `json:"description"`
@@ -73,7 +72,6 @@ type Event struct {
 	Usage    *Usage
 }
 
-// Provider streams one model turn.
 type Provider interface {
 	Name() string
 	Stream(ctx context.Context, req Request) (<-chan Event, error)

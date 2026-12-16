@@ -63,7 +63,6 @@ func (c *Cooldown) allowInMemory(key string, ttl time.Duration) bool {
 	return true
 }
 
-// Len exposes the memory map size for tests.
 func (c *Cooldown) Len() int {
 	c.mu.Lock()
 	defer c.mu.Unlock()

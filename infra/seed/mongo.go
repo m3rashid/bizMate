@@ -38,7 +38,6 @@ func stableUUID(kind string, n int) uuid.UUID {
 	return uuid.NewSHA1(uuid.NameSpaceOID, []byte(fmt.Sprintf("%s:%d", kind, n)))
 }
 
-// seedFormResponses bulk-loads response rows into Postgres.
 func seedFormResponses(ctx context.Context, pool *pgxpool.Pool, ds *dataset, rnd *rand.Rand, faker *gofakeit.Faker) error {
 	rows := make([][]any, 0, baseFormResponses*ds.Scale)
 	for i := 0; i < baseFormResponses*ds.Scale; i++ {

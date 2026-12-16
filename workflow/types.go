@@ -267,7 +267,6 @@ func configStrings(config map[string]interface{}, key string) []string {
 	return out
 }
 
-// configActions converts a JSON array from an action config into typed actions.
 func configActions(config map[string]interface{}, key string) repository.WorkflowActionList {
 	value, ok := config[key]
 	if !ok || value == nil {

@@ -82,7 +82,6 @@ func queueNode(ctx context.Context, queries *repository.Queries, queue utils.Que
 	}
 }
 
-// handleNodeMessage claims and executes one graph node.
 func handleNodeMessage(ctx context.Context, queries *repository.Queries, queue utils.Queue, message utils.QueueMessage, job Job, opts WorkerOptions) {
 	runID, err := uuid.Parse(job.RunID)
 	workspaceID, wsErr := uuid.Parse(job.WorkspaceID)
@@ -266,7 +265,6 @@ func finishNodeFailed(ctx context.Context, queries *repository.Queries, queue ut
 	setRunStatus(ctx, queries, run.ID, run.WorkspaceID, RunStatusFailed, &msg)
 }
 
-// nodeSummary is what refreshRunStatus needs to decide the run status.
 type nodeSummary struct {
 	active, waiting int
 	failed          bool
@@ -379,7 +377,6 @@ func EnqueueNode(runID uuid.UUID, workspaceID uuid.UUID, nodeID string) error {
 	return jobQueue.Send(context.Background(), encodeJob(Job{RunID: runID.String(), WorkspaceID: workspaceID.String(), NodeID: nodeID}))
 }
 
-// ResumeDueWorkflowRunNodes wakes delayed nodes whose resume time passed.
 func ResumeDueWorkflowRunNodes(ctx context.Context, queries *repository.Queries) {
 	if jobQueue == nil {
 		return
@@ -433,7 +430,6 @@ func loadHeldPermissions(ctx context.Context, queries *repository.Queries, wf re
 	return held, nil
 }
 
-// setRunStatus writes the derived run status; terminal statuses stamp finished_at.
 func setRunStatus(ctx context.Context, queries *repository.Queries, runID uuid.UUID, workspaceID uuid.UUID, status string, errMsg *string) {
 	_ = queries.SetWorkflowRunStatus(ctx, repository.SetWorkflowRunStatusParams{
 		ID:          runID,

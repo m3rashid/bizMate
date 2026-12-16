@@ -5,7 +5,6 @@ import "strings"
 // textFlushThreshold batches streamed text into one event, balancing live-view responsiveness against insert count.
 const textFlushThreshold = 2048
 
-// textDeltaBuffer coalesces streamed text deltas.
 type textDeltaBuffer struct {
 	threshold int
 	text      strings.Builder
@@ -20,7 +19,6 @@ func (b *textDeltaBuffer) add(delta string) (string, bool) {
 	return b.take(), true
 }
 
-// take returns and clears everything buffered.
 func (b *textDeltaBuffer) take() string {
 	text := b.text.String()
 	b.text.Reset()

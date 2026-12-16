@@ -86,7 +86,6 @@ func WorkflowsFromModels(workflows []repository.Workflow) []Workflow {
 	return out
 }
 
-// WorkflowRun is one execution of a workflow.
 type WorkflowRun struct {
 	ID                uuid.UUID                        `json:"id"`
 	WorkflowID        uuid.UUID                        `json:"workflow_id"`
@@ -218,7 +217,6 @@ func WorkflowRunListItemsFromRows(rows []repository.ListWorkflowRunsRow) []Workf
 	return out
 }
 
-// WorkflowRunNode is one node of a graph run.
 type WorkflowRunNode struct {
 	RunID      uuid.UUID                        `json:"run_id"`
 	NodeID     string                           `json:"node_id"`

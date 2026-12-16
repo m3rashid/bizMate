@@ -47,7 +47,7 @@ export type UseCalendarProps = {
 	initParams?: CalendarParamsReturnType;
 };
 
-export function useCalendar(/* props?: UseCalendarProps */) {
+export function useCalendar() {
 	const context = useContext(CalendarContext);
 	if (!context) throw new Error('useCalendar must be used within CalendarProvider');
 	const { calendar, setCalendar } = context;

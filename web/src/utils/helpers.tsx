@@ -136,7 +136,6 @@ export function createDefaultMeta(_title: string, _description?: string): Metada
 	};
 }
 
-// activateOnKey makes a clickable element operable with Enter and Space.
 export function activateOnKey(onActivate: () => void) {
 	return (e: React.KeyboardEvent<HTMLElement>) => {
 		if (e.key === 'Enter' || e.key === ' ') {
@@ -146,7 +145,6 @@ export function activateOnKey(onActivate: () => void) {
 	};
 }
 
-// describeUserAgent turns a raw user agent into a readable device label, e.g. "Chrome on macOS"
 export function describeUserAgent(userAgent?: string | null): string {
 	if (!userAgent) return '';
 	const browser = /Edg\//.test(userAgent)

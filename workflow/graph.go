@@ -121,7 +121,6 @@ func ValidateGraphWorkflow(triggerType string, triggerConfig repository.Workflow
 	return ValidateGraph(graph)
 }
 
-// nodeJoin is the effective join policy of a node.
 func nodeJoin(graph WorkflowGraph, id string) string {
 	if node, ok := graph.Node(id); ok && node.Join == "any" {
 		return "any"

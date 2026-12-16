@@ -42,7 +42,6 @@ func (h *EventHub) Subscribe(runID uuid.UUID) (<-chan struct{}, func()) {
 	}
 }
 
-// Notify wakes every listener of a run without blocking.
 func (h *EventHub) Notify(runID uuid.UUID) {
 	h.mu.Lock()
 	defer h.mu.Unlock()

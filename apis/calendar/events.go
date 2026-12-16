@@ -403,7 +403,7 @@ func updateCalendarEvent(w http.ResponseWriter, r *http.Request) error {
 				ID:             exceptionId,
 				EventID:        reqBody.EventId,
 				OccurrenceTime: occurrenceTime,
-				Action:         0, // skip
+				Action:         0,
 				CreatedByID:    userId,
 			}); err != nil {
 				return utils.NewError(http.StatusInternalServerError)
@@ -629,7 +629,7 @@ func deleteCalendarEvent(w http.ResponseWriter, r *http.Request) error {
 				ID:             exceptionId,
 				EventID:        eventIdUuid,
 				OccurrenceTime: pgtype.Timestamptz{Time: occurrence, Valid: true},
-				Action:         0, // skip
+				Action:         0,
 				CreatedByID:    userId,
 			}); err != nil {
 				return utils.NewError(http.StatusInternalServerError)

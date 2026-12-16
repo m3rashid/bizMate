@@ -198,7 +198,6 @@ func cancelStaleDecision(ctx context.Context, q *repository.Queries, approvalID 
 	return nil
 }
 
-// RejectApproval declines a pending action on behalf of its owner.
 func RejectApproval(ctx context.Context, queries *repository.Queries, approvalID, approverID uuid.UUID, note string) error {
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {

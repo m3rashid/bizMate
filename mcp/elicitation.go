@@ -87,7 +87,6 @@ func (b *ElicitationBroker) Resolve(ctx context.Context, store AnswerStore, id s
 	return store.SaveElicitationAnswer(ctx, repository.SaveElicitationAnswerParams{ID: id, ConnectionID: connectionID, Answer: raw}) == nil
 }
 
-// Ask sends the request through send and waits for the answer or the timeout.
 func (b *ElicitationBroker) Ask(ctx context.Context, store AnswerStore, connectionID uuid.UUID, send func(ElicitationRequest) error, request ElicitationRequest, timeout time.Duration) (ElicitationResponse, error) {
 	channel := b.register(request.ID, connectionID)
 	defer b.unregister(request.ID)

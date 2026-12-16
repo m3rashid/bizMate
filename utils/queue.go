@@ -28,7 +28,6 @@ type Queue interface {
 	Extend(ctx context.Context, receiptHandle string, timeout time.Duration) error
 }
 
-// SQSQueue is one queue URL behind the Queue interface.
 type SQSQueue struct {
 	client *sqs.Client
 	url    string

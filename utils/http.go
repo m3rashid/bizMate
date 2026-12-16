@@ -66,7 +66,6 @@ func WriteError(w http.ResponseWriter, r *http.Request, err error) {
 	})
 }
 
-// SendJSON writes payload with the given status.
 func SendJSON(w http.ResponseWriter, status int, payload any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)

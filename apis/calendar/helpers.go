@@ -399,7 +399,6 @@ func calendarEventParamsFromBody(workspaceId, eventId, userId uuid.UUID, body co
 	}
 }
 
-// participantIds flattens participant rows to user ids.
 func participantIds(participants []repository.GetCalendarEventParticipantsByEventIdsRow) []uuid.UUID {
 	ids := make([]uuid.UUID, 0, len(participants))
 	for _, participant := range participants {

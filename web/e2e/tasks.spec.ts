@@ -73,7 +73,6 @@ test.describe('tasks', () => {
 			taskId = await findTaskId(owner, workspaceId, title);
 			expect(taskId, 'created task should be listed').toBeTruthy();
 
-			// the drawer shows the stored fields
 			const drawer = await openTaskDrawer(page, workspaceId, taskId!, title);
 			await expect(drawer.getByText('In progress', { exact: true }).first()).toBeVisible();
 			await expect(drawer.getByText('High', { exact: true }).first()).toBeVisible();
@@ -81,7 +80,6 @@ test.describe('tasks', () => {
 			await expect(drawer.getByText(labelName, { exact: true }).first()).toBeVisible();
 			await expect(drawer.getByText(fixtures.users.owner.name, { exact: true }).first()).toBeVisible();
 
-			// checklist, comment, subtask and attachment from the drawer
 			await drawer.getByPlaceholder('Add checklist item').fill('first item');
 			await drawer.getByRole('button', { name: 'Add', exact: true }).click();
 			await expect(drawer.getByText('first item')).toBeVisible();
@@ -107,7 +105,6 @@ test.describe('tasks', () => {
 			});
 			await expect(drawer.getByRole('button', { name: 'notes.txt', exact: true })).toBeVisible();
 
-			// and the API holds all of it
 			const detail = await (await owner.get(`/api/${workspaceId}/tasks/one/${taskId}`)).json();
 			const task = detail.data;
 			expect(task.title).toBe(title);
@@ -436,14 +433,12 @@ test.describe('tasks', () => {
 			await expect(page.getByText('Task created from response')).toBeVisible();
 			createdIds.push((await (await createResponse).json()).data.id as string);
 
-			// export downloads the CSV
 			await page.goto(`/app/${workspaceId}/tasks`);
 			const downloadPromise = page.waitForEvent('download');
 			await page.getByRole('button', { name: 'Export', exact: true }).click();
 			const download = await downloadPromise;
 			expect(download.suggestedFilename()).toBe('tasks.csv');
 
-			// import creates the row from a CSV file
 			await page.getByRole('button', { name: 'Import', exact: true }).click();
 			const importDialog = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: 'Import tasks' }) });
 			await waitForSettled(importDialog.getByRole('heading', { name: 'Import tasks' }));

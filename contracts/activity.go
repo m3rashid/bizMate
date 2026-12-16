@@ -6,7 +6,6 @@ import (
 	"bizMate/repository"
 )
 
-// Activity is one workspace activity-log entry.
 type Activity struct {
 	ID          string                 `json:"id"`
 	Time        time.Time              `json:"time"`

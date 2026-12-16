@@ -52,7 +52,6 @@ type AccountSession struct {
 	Current    bool      `json:"current"`
 }
 
-// AccountPasskey is one registered passkey.
 type AccountPasskey struct {
 	ID         uuid.UUID  `json:"id"`
 	Name       string     `json:"name"`
@@ -240,7 +239,6 @@ type OAuthConsent struct {
 	Workspaces  []OAuthConsentWorkspace `json:"workspaces"`
 }
 
-// RegisterBodyReq is the sign-up request.
 type RegisterBodyReq struct {
 	Name     string `json:"name" validate:"required,min=3,max=50"`
 	Email    string `json:"email" validate:"required,email,min=5,max=254"`
@@ -248,34 +246,28 @@ type RegisterBodyReq struct {
 	Password string `json:"password" validate:"required,min=8,max=72"`
 }
 
-// LoginBodyReq is the password login request.
 type LoginBodyReq struct {
 	Email    string `json:"email" validate:"required,email,min=3,max=254"`
 	Password string `json:"password" validate:"required"`
 }
 
-// ForgotPasswordReq asks for a password reset link.
 type ForgotPasswordReq struct {
 	Email string `json:"email" validate:"required,email,min=5,max=254"`
 }
 
-// ResetPasswordReq sets a new password with a reset token.
 type ResetPasswordReq struct {
 	Token    string `json:"token"`
 	Password string `json:"password" validate:"required,min=8,max=72"`
 }
 
-// VerifyEmailReq proves an email address with a token.
 type VerifyEmailReq struct {
 	Token string `json:"token"`
 }
 
-// ResendVerificationReq asks for a new verification email.
 type ResendVerificationReq struct {
 	Email string `json:"email" validate:"required,email,min=5,max=254"`
 }
 
-// CreateWorkspaceReq is the request to create a workspace.
 type CreateWorkspaceReq struct {
 	Name        string `json:"name" validate:"required,min=3,max=50"`
 	Color       string `json:"color" validate:"required"`
@@ -289,7 +281,6 @@ type AcceptOrRejectWorkspaceInviteReq struct {
 	Token    string    `json:"token"`
 }
 
-// SendWorkspaceInviteReq invites an email to the workspace.
 type SendWorkspaceInviteReq struct {
 	Email string `json:"email" validate:"required,email"`
 }
@@ -299,24 +290,20 @@ type ResendWorkspaceInviteReq struct {
 	InviteID uuid.UUID `json:"inviteId" validate:"required"`
 }
 
-// RevokeWorkspaceInviteReq revokes a pending workspace invite.
 type RevokeWorkspaceInviteReq struct {
 	InviteID uuid.UUID `json:"inviteId" validate:"required"`
 }
 
-// RemoveUserFromWorkspaceReqBody removes a member from the workspace.
 type RemoveUserFromWorkspaceReqBody struct {
 	UserID uuid.UUID `json:"userId" validate:"required"`
 }
 
-// UpdateWorkspaceReq is the request to edit a workspace.
 type UpdateWorkspaceReq struct {
 	Name        string `json:"name" validate:"required,min=3,max=50"`
 	Color       string `json:"color" validate:"required"`
 	Description string `json:"description" validate:"max=500"`
 }
 
-// TransferWorkspaceOwnershipReq hands the workspace to another member.
 type TransferWorkspaceOwnershipReq struct {
 	UserID uuid.UUID `json:"userId" validate:"required"`
 }
@@ -326,7 +313,6 @@ type DeleteWorkspaceReq struct {
 	Password string `json:"password"`
 }
 
-// UpdateAccountProfileReq edits the signed-in user's profile.
 type UpdateAccountProfileReq struct {
 	Name   string `json:"name" validate:"required,min=1,max=50"`
 	Phone  string `json:"phone" validate:"max=15"`
@@ -334,13 +320,11 @@ type UpdateAccountProfileReq struct {
 	Locale string `json:"locale" validate:"required,oneof=en hi ur"`
 }
 
-// ChangePasswordReq changes the password after proving the current one.
 type ChangePasswordReq struct {
 	CurrentPassword string `json:"currentPassword" validate:"required,min=8,max=72"`
 	NewPassword     string `json:"newPassword" validate:"required,min=8,max=72"`
 }
 
-// ChangeEmailReq changes the account email after proving the password.
 type ChangeEmailReq struct {
 	Email    string `json:"email" validate:"required,email,min=5,max=254"`
 	Password string `json:"password" validate:"required"`
@@ -351,7 +335,6 @@ type DeleteAccountReq struct {
 	Password string `json:"password"`
 }
 
-// RevokeSessionReq revokes one signed-in session.
 type RevokeSessionReq struct {
 	SessionId uuid.UUID `json:"sessionId" validate:"required"`
 }
@@ -366,7 +349,6 @@ type TwoFactorCodeReq struct {
 	Code string `json:"code" validate:"required"`
 }
 
-// TwoFactorLoginReq completes a login with a second factor.
 type TwoFactorLoginReq struct {
 	Challenge string `json:"challenge" validate:"required"`
 	Code      string `json:"code" validate:"required"`
@@ -374,13 +356,11 @@ type TwoFactorLoginReq struct {
 	RememberDevice bool `json:"rememberDevice"`
 }
 
-// DeletePasskeyReq removes one registered passkey.
 type DeletePasskeyReq struct {
 	ID       uuid.UUID `json:"id" validate:"required"`
 	Password string    `json:"password"`
 }
 
-// TwoFactorChallengeReq names a pending 2FA login challenge.
 type TwoFactorChallengeReq struct {
 	Challenge string `json:"challenge" validate:"required"`
 }

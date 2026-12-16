@@ -200,7 +200,6 @@ func videoThumbnail(ctx context.Context, data []byte) ([]byte, error) {
 	return nil, lastErr
 }
 
-// textThumbnail draws the first lines of a text file in monospace.
 func textThumbnail(data []byte) ([]byte, error) {
 	parsed, err := opentype.Parse(gomono.TTF)
 	if err != nil {

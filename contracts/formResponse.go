@@ -68,19 +68,16 @@ type MyFormResponse struct {
 	CreatedAt time.Time              `json:"created_at"`
 }
 
-// FormResponseReqBody is one submitted answer.
 type FormResponseReqBody struct {
 	Responses  map[string]interface{} `json:"response" validate:"required"`
 	Honeypot   string                 `json:"_hp"`
 	DraftToken string                 `json:"draft_token"`
 }
 
-// AddFormResponseNoteReqBody adds a reviewer note to a response.
 type AddFormResponseNoteReqBody struct {
 	Note string `json:"note" validate:"required,min=1,max=2000"`
 }
 
-// UpdateFormResponseReqBody changes a response's review status or assignee.
 type UpdateFormResponseReqBody struct {
 	Status     *string `json:"status" validate:"omitempty,oneof=new reviewed archived"`
 	AssigneeID *string `json:"assignee_id"`

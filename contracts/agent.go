@@ -16,7 +16,6 @@ func stringListFromRaw(raw []byte) []string {
 	return out
 }
 
-// Agent is one agent row.
 type Agent struct {
 	ID             uuid.UUID `json:"id"`
 	WorkspaceID    uuid.UUID `json:"workspace_id"`
@@ -53,7 +52,6 @@ func AgentsFromModels(agents []repository.Agent) []Agent {
 	return out
 }
 
-// AgentScope is one permission scope granted to an agent.
 type AgentScope struct {
 	AgentID    uuid.UUID `json:"agent_id"`
 	ObjectType string    `json:"object_type"`
@@ -108,7 +106,6 @@ func AgentDetailFromModel(agent repository.Agent, scopes []repository.AgentScope
 	}
 }
 
-// AgentRun is one run of an agent.
 type AgentRun struct {
 	ID              uuid.UUID `json:"id"`
 	AgentID         uuid.UUID `json:"agent_id"`
@@ -178,7 +175,6 @@ func AgentRunEventsFromModels(events []repository.AgentRunEvent) []AgentRunEvent
 	return out
 }
 
-// AgentRunDetail is one run with its event log.
 type AgentRunDetail struct {
 	Run    AgentRun        `json:"run"`
 	Events []AgentRunEvent `json:"events"`
@@ -196,7 +192,6 @@ type AgentStreamEvent struct {
 	CreatedAt time.Time       `json:"createdAt"`
 }
 
-// ApprovalRequest is one approval row.
 type ApprovalRequest struct {
 	ID           uuid.UUID  `json:"id"`
 	ActionID     uuid.UUID  `json:"action_id"`
@@ -277,20 +272,17 @@ type ApprovalAction struct {
 	UndoExpiresAt *time.Time      `json:"undo_expires_at,omitempty"`
 }
 
-// ApprovalRun is the run an approval belongs to.
 type ApprovalRun struct {
 	ID     uuid.UUID `json:"id"`
 	Prompt string    `json:"prompt"`
 	Status string    `json:"status"`
 }
 
-// ApprovalAgent is the agent that proposed the action.
 type ApprovalAgent struct {
 	ID   uuid.UUID `json:"id"`
 	Name string    `json:"name"`
 }
 
-// ApprovalDetail is the full approval document.
 type ApprovalDetail struct {
 	Approval ApprovalRequest `json:"approval"`
 	Action   ApprovalAction  `json:"action"`
@@ -368,7 +360,6 @@ func AgentSchedulesFromModels(schedules []repository.AgentSchedule) []AgentSched
 	return out
 }
 
-// AgentAccountUsage is one credit account's balance.
 type AgentAccountUsage struct {
 	Limit     int64 `json:"limit"`
 	Reserved  int64 `json:"reserved"`
@@ -384,7 +375,6 @@ func AgentAccountUsageFromModel(account repository.CreditAccount) AgentAccountUs
 	return AgentAccountUsage{Limit: account.Limit, Reserved: account.Reserved, Used: account.Used, Remaining: remaining}
 }
 
-// AgentUsageUser is one member's allowance in the usage report.
 type AgentUsageUser struct {
 	ID        uuid.UUID `json:"id"`
 	UserID    string    `json:"user_id"`
@@ -415,7 +405,6 @@ func AgentUsageUsersFromRows(rows []repository.ListAllowanceAccountsForWorkspace
 	return out
 }
 
-// AgentUsageAgent is one agent's spend in the usage report.
 type AgentUsageAgent struct {
 	AgentID   *string `json:"agent_id"`
 	AgentName string  `json:"agent_name"`
@@ -446,7 +435,6 @@ type AgentUsage struct {
 	TopConsumers *[]AgentUsageAgent `json:"top_consumers,omitempty"`
 }
 
-// WorkspaceAgentPolicy is the workspace agent policy document.
 type WorkspaceAgentPolicy struct {
 	WorkspaceID          uuid.UUID       `json:"workspace_id"`
 	Enabled              bool            `json:"enabled"`
@@ -489,7 +477,6 @@ func WorkspaceAgentPolicyFromModel(row repository.WorkspaceAgentPolicy) Workspac
 	return res
 }
 
-// AllowedExternalClient is one external OAuth client allowed in the workspace.
 type AllowedExternalClient struct {
 	ClientID        uuid.UUID `json:"client_id"`
 	ClientName      string    `json:"client_name"`
@@ -516,7 +503,6 @@ func AllowedExternalClientsFromRows(rows []repository.ListAllowedClientsRow) []A
 	return out
 }
 
-// PendingExternalClient is one external OAuth client waiting for approval.
 type PendingExternalClient struct {
 	ID           uuid.UUID `json:"id"`
 	Name         string    `json:"name"`
@@ -545,7 +531,6 @@ func PendingExternalClientsFromModels(clients []repository.OauthClient) []Pendin
 	return out
 }
 
-// ExternalClients is the external client settings page.
 type ExternalClients struct {
 	Allowed []AllowedExternalClient `json:"allowed"`
 	Pending []PendingExternalClient `json:"pending"`
@@ -558,24 +543,20 @@ func ExternalClientsFromRows(allowed []repository.ListAllowedClientsRow, pending
 	}
 }
 
-// AgentAllowanceUpdate is the answer of an allowance change.
 type AgentAllowanceUpdate struct {
 	UserID uuid.UUID `json:"user_id"`
 	Limit  int64     `json:"limit"`
 }
 
-// AgentUndoRequested reports how many run actions were queued for undo.
 type AgentUndoRequested struct {
 	Requested int `json:"requested"`
 }
 
-// AgentScopeInput is one requested permission scope for an agent.
 type AgentScopeInput struct {
 	ObjectType string `json:"object_type"`
 	Level      int32  `json:"level"`
 }
 
-// CreateAgentRequest is the request to create an agent.
 type CreateAgentRequest struct {
 	Name           string            `json:"name"`
 	Avatar         string            `json:"avatar"`
@@ -593,19 +574,16 @@ type UpdateAgentScopesRequest struct {
 	Scopes []AgentScopeInput `json:"scopes"`
 }
 
-// CreateScheduleRequest schedules a recurring agent prompt.
 type CreateScheduleRequest struct {
 	Prompt   string `json:"prompt"`
 	Schedule string `json:"schedule"`
 	Timezone string `json:"timezone"`
 }
 
-// CreateAgentRunRequest starts one agent run.
 type CreateAgentRunRequest struct {
 	Prompt string `json:"prompt"`
 }
 
-// UpdateAllowanceRequest sets a member's credit allowance.
 type UpdateAllowanceRequest struct {
 	UserID string `json:"user_id"`
 	Limit  int64  `json:"limit"`
@@ -618,7 +596,6 @@ type DecideApprovalRequest struct {
 	Input    json.RawMessage `json:"input"`
 }
 
-// UpdateWorkspacePolicyRequest changes the workspace's agent policy.
 type UpdateWorkspacePolicyRequest struct {
 	Enabled              bool     `json:"enabled"`
 	ExternalPolicy       string   `json:"external_policy"`
@@ -629,19 +606,16 @@ type UpdateWorkspacePolicyRequest struct {
 	BackgroundLimit      int64    `json:"background_limit"`
 }
 
-// AllowClientRequest allows an external OAuth client in the workspace.
 type AllowClientRequest struct {
 	ClientID        string   `json:"client_id"`
 	MaxScopes       []string `json:"max_scopes"`
 	RequireApproval bool     `json:"require_approval"`
 }
 
-// ClientOnlyRequest identifies one external client.
 type ClientOnlyRequest struct {
 	ClientID string `json:"client_id"`
 }
 
-// ApprovePendingClientRequest approves a pending external client.
 type ApprovePendingClientRequest struct {
 	MaxScopes       []string `json:"max_scopes"`
 	RequireApproval bool     `json:"require_approval"`

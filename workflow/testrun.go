@@ -94,7 +94,6 @@ func simulateGraph(result *TestRunResult, graph WorkflowGraph, payload map[strin
 	}
 }
 
-// ExplainConditions lists unmatched conditions so a failed test run names field, operator, expected and actual value.
 func ExplainConditions(set repository.WorkflowConditionSet, payload map[string]interface{}) []ConditionCheck {
 	checks := []ConditionCheck{}
 	for _, group := range set.Groups {

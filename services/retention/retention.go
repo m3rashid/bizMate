@@ -80,7 +80,6 @@ func Run(ctx context.Context, queries *repository.Queries, config Config) (Stats
 // retentionBatch bounds one DELETE: big batches cut round trips, small ones stay far from the statement timeout.
 const retentionBatch = 500
 
-// drain runs one batched rule until a batch comes back short.
 func drain(step func() (int64, error)) (int64, error) {
 	var total int64
 	for {

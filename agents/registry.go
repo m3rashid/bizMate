@@ -44,7 +44,6 @@ func mcpTierRank(tier MCPTier) int {
 	}
 }
 
-// UndoKind says how an executed action can be reversed.
 type UndoKind string
 
 const (
@@ -154,7 +153,6 @@ func (r *Registry) ForMCP(maxTier MCPTier) []Tool {
 	return out
 }
 
-// Check resolves a tool and evaluates the actor's permission for it.
 func (r *Registry) Check(ctx context.Context, env ToolEnv, name string) (Tool, permissionservice.Reason, error) {
 	tool, ok := r.tools[name]
 	if !ok {
@@ -179,7 +177,6 @@ func (r *Registry) Invoke(ctx context.Context, env ToolEnv, name string, input j
 	return tool.Handler(ctx, env, input)
 }
 
-// ToolSpecs converts registry tools to the provider-facing spec.
 func ToolSpecs(tools []Tool) []agentruntime.ToolSpec {
 	out := make([]agentruntime.ToolSpec, 0, len(tools))
 	for _, tool := range tools {

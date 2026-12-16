@@ -22,7 +22,6 @@ test.describe('form logic designer', () => {
 		try {
 			await page.goto(`/app/${fixtures.workspace.id}/forms/${formId}/designer`);
 
-			// select the company field on the canvas
 			await page.locator('div.group').filter({ hasText: 'Company' }).first().click();
 
 			const logicPanel = page
@@ -31,11 +30,9 @@ test.describe('form logic designer', () => {
 				.first();
 			await logicPanel.getByRole('button', { name: 'Add show condition' }).click();
 
-			// rule 1: role equals owner
 			await logicPanel.locator('#field-0-0').selectOption('role');
 			await logicPanel.locator('select#value-0-0').selectOption('owner');
 
-			// rule 2: role equals admin, joined with any
 			await logicPanel.getByRole('button', { name: 'Add condition group' }).click();
 			await logicPanel.locator('#field-1-0').selectOption('role');
 			await logicPanel.locator('select#value-1-0').selectOption('admin');

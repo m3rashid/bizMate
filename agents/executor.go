@@ -327,7 +327,6 @@ func ExecuteRun(ctx context.Context, queries *repository.Queries, runID uuid.UUI
 	})
 }
 
-// ActorEnv builds the tool environment for a run's owner.
 func ActorEnv(queries *repository.Queries, run repository.AgentRun) ToolEnv {
 	return ToolEnv{
 		Actor: permissionservice.Actor{
@@ -453,7 +452,6 @@ func stampUndoVersion(ctx context.Context, queries *repository.Queries, run repo
 
 const undoWindow = 24 * time.Hour
 
-// LoadApprovalFloor reads the workspace approval floor into a lookup set.
 func LoadApprovalFloor(ctx context.Context, queries *repository.Queries, workspaceID uuid.UUID) map[string]bool {
 	floor := map[string]bool{}
 	if policyRow, err := queries.GetWorkspaceAgentPolicy(ctx, workspaceID); err == nil {

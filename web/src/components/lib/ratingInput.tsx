@@ -15,7 +15,6 @@ export type RatingInputProps = {
 
 export function RatingInput({ name, label, required, max = 5, descriptionText, defaultValue }: RatingInputProps) {
 	const stars = Array.from({ length: Math.max(1, max) }, (_, index) => index + 1);
-	// fill every star up to the chosen one
 	const [value, setValue] = useState(defaultValue ?? 0);
 
 	return (

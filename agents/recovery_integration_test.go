@@ -97,7 +97,6 @@ func TestBudgetGateChecksTheRunsOwnBucket(t *testing.T) {
 	}
 }
 
-// Lost queue messages are re-sent and work that died mid-flight is failed.
 func TestReconcileRequeuesLostWorkAndReapsDeadRuns(t *testing.T) {
 	env := harness.Require(t)
 	ctx := context.Background()

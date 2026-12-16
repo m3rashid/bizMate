@@ -62,7 +62,6 @@ func DeleteFormDraft(ctx context.Context, db *mongo.Database, params FormDraftPa
 	return err
 }
 
-// DeleteFormDraftsByFormId removes the drafts of a deleted form.
 func DeleteFormDraftsByFormId(ctx context.Context, db *mongo.Database, params GetAllFormResponsesParams) error {
 	_, err := db.Collection(FORM_DRAFTS_COLLECTION_NAME).DeleteMany(ctx, bson.D{
 		{Key: "form_id", Value: params.FormID.String()},
