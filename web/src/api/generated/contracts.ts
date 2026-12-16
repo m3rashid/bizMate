@@ -74,8 +74,8 @@ export interface AgentRun {
   trigger: string;
   prompt: string;
   status: string;
-  credits_reserved: number /* float64 */;
-  credits_settled: number /* float64 */;
+  credits_reserved: number /* int64 */;
+  credits_settled: number /* int64 */;
   error_code: string | null;
   created_at: string;
   updated_at: string;
@@ -213,10 +213,10 @@ export interface AgentSchedule {
  * AgentAccountUsage is one credit account's balance.
  */
 export interface AgentAccountUsage {
-  limit: number /* float64 */;
-  reserved: number /* float64 */;
-  used: number /* float64 */;
-  remaining: number /* float64 */;
+  limit: number /* int64 */;
+  reserved: number /* int64 */;
+  used: number /* int64 */;
+  remaining: number /* int64 */;
 }
 /**
  * AgentUsageUser is one member's allowance in the usage report.
@@ -224,9 +224,9 @@ export interface AgentAccountUsage {
 export interface AgentUsageUser {
   id: uuid;
   user_id: string;
-  limit: number /* float64 */;
-  reserved: number /* float64 */;
-  used: number /* float64 */;
+  limit: number /* int64 */;
+  reserved: number /* int64 */;
+  used: number /* int64 */;
   user_name: string;
   user_email: string;
 }
@@ -236,7 +236,7 @@ export interface AgentUsageUser {
 export interface AgentUsageAgent {
   agent_id: string | null;
   agent_name: string;
-  used: number /* float64 */;
+  used: number /* int64 */;
 }
 /**
  * AgentUsage is the credit usage report. The admin-only lists are pointers so
@@ -261,10 +261,10 @@ export interface WorkspaceAgentPolicy {
   external_policy: string;
   forbidden_object_types: any /* json.RawMessage */;
   approval_floor: any /* json.RawMessage */;
-  pool_limit: number /* float64 */;
+  pool_limit: number /* int64 */;
   period_start: string;
   background_enabled: boolean;
-  background_limit: number /* float64 */;
+  background_limit: number /* int64 */;
   updated_at: string | null;
 }
 /**
@@ -298,7 +298,7 @@ export interface ExternalClients {
  */
 export interface AgentAllowanceUpdate {
   user_id: uuid;
-  limit: number /* float64 */;
+  limit: number /* int64 */;
 }
 /**
  * AgentUndoRequested reports how many run actions were queued for undo.
@@ -353,7 +353,7 @@ export interface CreateAgentRunRequest {
  */
 export interface UpdateAllowanceRequest {
   user_id: string;
-  limit: number /* float64 */;
+  limit: number /* int64 */;
 }
 /**
  * DecideApprovalRequest approves or rejects a pending agent action.
@@ -371,9 +371,9 @@ export interface UpdateWorkspacePolicyRequest {
   external_policy: string;
   forbidden_object_types: string[];
   approval_floor: string[];
-  pool_limit: number /* float64 */;
+  pool_limit: number /* int64 */;
   background_enabled: boolean;
-  background_limit: number /* float64 */;
+  background_limit: number /* int64 */;
 }
 /**
  * AllowClientRequest allows an external OAuth client in the workspace.
