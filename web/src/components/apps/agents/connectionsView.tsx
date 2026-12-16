@@ -30,7 +30,7 @@ export function ConnectionsView(props: { workspaceId: string }) {
 			{isPending ? <p className='text-sm text-gray-500'>{t('Loading')}…</p> : null}
 
 			{!isPending && connections.length === 0 ? (
-				<EmptyState title={t('No connections yet')} description={t('External agents you connect will appear here.')} />
+				<EmptyState title={t('No connections yet')} />
 			) : null}
 
 			<ul className='flex flex-col gap-2'>
