@@ -74,7 +74,7 @@ select exists(select 1 from credit_ledger where step_id = $1 and kind in ('settl
 select * from credit_accounts;
 
 -- name: ListCreditLedgerTotals :many
-select account_id, sum(reserved_delta)::float8 as reserved_delta, sum(used_delta)::float8 as used_delta
+select account_id, sum(reserved_delta)::bigint as reserved_delta, sum(used_delta)::bigint as used_delta
 from credit_ledger group by account_id;
 
 -- name: GetUserAllowance :one
@@ -102,7 +102,7 @@ update credit_accounts set "limit" = $3
 where workspace_id = $1 and kind = $2 and period_start = $4 and user_id is null;
 
 -- name: ListAgentUsageForWorkspace :many
-select r.agent_id, coalesce(a.name, '')::text as agent_name, sum(cl.used_delta)::float8 as used
+select r.agent_id, coalesce(a.name, '')::text as agent_name, sum(cl.used_delta)::bigint as used
 from credit_ledger cl
 join credit_accounts ca on ca.id = cl.account_id
 left join agent_runs r on r.id = cl.run_id

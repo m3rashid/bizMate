@@ -116,11 +116,6 @@ func updateWorkspacePolicy(w http.ResponseWriter, r *http.Request) error {
 	}
 	queries := repository.New(pgConn)
 
-	backgroundLimit, err := numericFromFloat(req.BackgroundLimit)
-	if err != nil {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid request body"))
-	}
-
 	row, err := queries.UpsertWorkspaceAgentPolicy(r.Context(), repository.UpsertWorkspaceAgentPolicyParams{
 		WorkspaceID:          workspaceId,
 		Enabled:              req.Enabled,
@@ -130,7 +125,7 @@ func updateWorkspacePolicy(w http.ResponseWriter, r *http.Request) error {
 		PoolLimit:            req.PoolLimit,
 		PeriodStart:          pgtype.Date{Time: periodStart, Valid: true},
 		BackgroundEnabled:    req.BackgroundEnabled,
-		BackgroundLimit:      backgroundLimit,
+		BackgroundLimit:      req.BackgroundLimit,
 	})
 	if err != nil {
 		return utils.NewError(http.StatusInternalServerError)

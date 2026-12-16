@@ -22,9 +22,9 @@ returning id, agent_id, workspace_id, owner_id, trigger, prompt, status, credits
 `
 
 type AddAgentRunCreditsParams struct {
-	ID              uuid.UUID      `json:"id"`
-	CreditsReserved pgtype.Numeric `json:"credits_reserved"`
-	CreditsSettled  pgtype.Numeric `json:"credits_settled"`
+	ID              uuid.UUID `json:"id"`
+	CreditsReserved int64     `json:"credits_reserved"`
+	CreditsSettled  int64     `json:"credits_settled"`
 }
 
 func (q *Queries) AddAgentRunCredits(ctx context.Context, arg AddAgentRunCreditsParams) (AgentRun, error) {

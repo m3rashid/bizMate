@@ -36,7 +36,7 @@ func NewCreditMeter(workspaceID, userID, runID, actionID uuid.UUID, background b
 }
 
 func (m creditMeter) Reserve(ctx context.Context, estimate int) (Reservation, error) {
-	stepID, err := credits.ReserveFor(ctx, m.WorkspaceID, m.UserID, m.RunID, m.ActionID, float64(estimate), m.Target)
+	stepID, err := credits.ReserveFor(ctx, m.WorkspaceID, m.UserID, m.RunID, m.ActionID, int64(estimate), m.Target)
 	if err != nil {
 		return nil, err
 	}
@@ -50,7 +50,7 @@ type creditReservation struct {
 // Settle and Release use a background context: accounting must complete even
 // when the run was canceled.
 func (r creditReservation) Settle(actual int) error {
-	return credits.Settle(context.Background(), r.stepID, float64(actual))
+	return credits.Settle(context.Background(), r.stepID, int64(actual))
 }
 
 func (r creditReservation) Release() error {

@@ -75,8 +75,8 @@ type AgentRun struct {
 	Trigger         string             `json:"trigger"`
 	Prompt          string             `json:"prompt"`
 	Status          string             `json:"status"`
-	CreditsReserved pgtype.Numeric     `json:"credits_reserved"`
-	CreditsSettled  pgtype.Numeric     `json:"credits_settled"`
+	CreditsReserved int64              `json:"credits_reserved"`
+	CreditsSettled  int64              `json:"credits_settled"`
 	ErrorCode       *string            `json:"error_code"`
 	CreatedAt       pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
@@ -224,9 +224,9 @@ type CreditAccount struct {
 	UserID      pgtype.UUID `json:"user_id"`
 	Kind        string      `json:"kind"`
 	PeriodStart pgtype.Date `json:"period_start"`
-	Limit       float64     `json:"limit"`
-	Reserved    float64     `json:"reserved"`
-	Used        float64     `json:"used"`
+	Limit       int64       `json:"limit"`
+	Reserved    int64       `json:"reserved"`
+	Used        int64       `json:"used"`
 }
 
 type CreditLedger struct {
@@ -236,8 +236,8 @@ type CreditLedger struct {
 	RunID         pgtype.UUID        `json:"run_id"`
 	ActionID      pgtype.UUID        `json:"action_id"`
 	Kind          string             `json:"kind"`
-	ReservedDelta float64            `json:"reserved_delta"`
-	UsedDelta     float64            `json:"used_delta"`
+	ReservedDelta int64              `json:"reserved_delta"`
+	UsedDelta     int64              `json:"used_delta"`
 	CreatedAt     pgtype.Timestamptz `json:"created_at"`
 }
 
@@ -512,7 +512,7 @@ type UserAllowance struct {
 	WorkspaceID uuid.UUID   `json:"workspace_id"`
 	UserID      uuid.UUID   `json:"user_id"`
 	PeriodStart pgtype.Date `json:"period_start"`
-	Limit       float64     `json:"limit"`
+	Limit       int64       `json:"limit"`
 }
 
 type UserEmailOtp struct {
@@ -647,11 +647,11 @@ type WorkspaceAgentPolicy struct {
 	ExternalPolicy       string             `json:"external_policy"`
 	ForbiddenObjectTypes []byte             `json:"forbidden_object_types"`
 	ApprovalFloor        []byte             `json:"approval_floor"`
-	PoolLimit            float64            `json:"pool_limit"`
+	PoolLimit            int64              `json:"pool_limit"`
 	PeriodStart          pgtype.Date        `json:"period_start"`
 	UpdatedAt            pgtype.Timestamptz `json:"updated_at"`
 	BackgroundEnabled    bool               `json:"background_enabled"`
-	BackgroundLimit      pgtype.Numeric     `json:"background_limit"`
+	BackgroundLimit      int64              `json:"background_limit"`
 }
 
 type WorkspaceInvite struct {

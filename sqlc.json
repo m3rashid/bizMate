@@ -148,48 +148,6 @@
               }
             },
             {
-              "column": "workspace_agent_policies.pool_limit",
-              "go_type": {
-                "type": "float64"
-              }
-            },
-            {
-              "column": "user_allowances.limit",
-              "go_type": {
-                "type": "float64"
-              }
-            },
-            {
-              "column": "credit_accounts.limit",
-              "go_type": {
-                "type": "float64"
-              }
-            },
-            {
-              "column": "credit_accounts.reserved",
-              "go_type": {
-                "type": "float64"
-              }
-            },
-            {
-              "column": "credit_accounts.used",
-              "go_type": {
-                "type": "float64"
-              }
-            },
-            {
-              "column": "credit_ledger.reserved_delta",
-              "go_type": {
-                "type": "float64"
-              }
-            },
-            {
-              "column": "credit_ledger.used_delta",
-              "go_type": {
-                "type": "float64"
-              }
-            },
-            {
               "column": "agent_rate_buckets.tokens",
               "go_type": {
                 "type": "float64"

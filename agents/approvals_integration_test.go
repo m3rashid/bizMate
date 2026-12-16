@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"math/big"
 	"os"
 	"sync"
 	"testing"
@@ -233,7 +232,7 @@ func TestApprovalRaceWithCancelLeavesNoPendingWork(t *testing.T) {
 		WorkspaceID: env.Workspace.ID, Enabled: true, ExternalPolicy: "allowlist",
 		ForbiddenObjectTypes: []byte("[]"), ApprovalFloor: []byte("[]"), PoolLimit: 1000,
 		PeriodStart:     pgtype.Date{Time: time.Now(), Valid: true},
-		BackgroundLimit: pgtype.Numeric{Int: big.NewInt(0), Valid: true},
+		BackgroundLimit: 0,
 	}); err != nil {
 		t.Fatalf("policy: %v", err)
 	}

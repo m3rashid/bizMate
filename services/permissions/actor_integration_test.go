@@ -2,7 +2,6 @@ package permissions
 
 import (
 	"context"
-	"math/big"
 	"testing"
 	"time"
 
@@ -28,7 +27,7 @@ func TestCanActorIntersectsAgentOwnerAndPolicy(t *testing.T) {
 		ApprovalFloor:        []byte("[]"),
 		PoolLimit:            1000,
 		PeriodStart:          pgtype.Date{Time: time.Now(), Valid: true},
-		BackgroundLimit:      pgtype.Numeric{Int: big.NewInt(0), Valid: true},
+		BackgroundLimit:      0,
 	}
 	if _, err := env.Queries.UpsertWorkspaceAgentPolicy(ctx, policy); err != nil {
 		t.Fatalf("policy: %v", err)

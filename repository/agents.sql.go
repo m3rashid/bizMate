@@ -372,15 +372,15 @@ returning workspace_id, enabled, external_policy, forbidden_object_types, approv
 `
 
 type UpsertWorkspaceAgentPolicyParams struct {
-	WorkspaceID          uuid.UUID      `json:"workspace_id"`
-	Enabled              bool           `json:"enabled"`
-	ExternalPolicy       string         `json:"external_policy"`
-	ForbiddenObjectTypes []byte         `json:"forbidden_object_types"`
-	ApprovalFloor        []byte         `json:"approval_floor"`
-	PoolLimit            float64        `json:"pool_limit"`
-	PeriodStart          pgtype.Date    `json:"period_start"`
-	BackgroundEnabled    bool           `json:"background_enabled"`
-	BackgroundLimit      pgtype.Numeric `json:"background_limit"`
+	WorkspaceID          uuid.UUID   `json:"workspace_id"`
+	Enabled              bool        `json:"enabled"`
+	ExternalPolicy       string      `json:"external_policy"`
+	ForbiddenObjectTypes []byte      `json:"forbidden_object_types"`
+	ApprovalFloor        []byte      `json:"approval_floor"`
+	PoolLimit            int64       `json:"pool_limit"`
+	PeriodStart          pgtype.Date `json:"period_start"`
+	BackgroundEnabled    bool        `json:"background_enabled"`
+	BackgroundLimit      int64       `json:"background_limit"`
 }
 
 func (q *Queries) UpsertWorkspaceAgentPolicy(ctx context.Context, arg UpsertWorkspaceAgentPolicyParams) (WorkspaceAgentPolicy, error) {

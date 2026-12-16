@@ -7,7 +7,6 @@ import (
 	"bizMate/repository"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5/pgtype"
 )
 
 // stringListFromRaw decodes a jsonb string array; empty or malformed JSON
@@ -16,12 +15,6 @@ func stringListFromRaw(raw []byte) []string {
 	out := []string{}
 	_ = json.Unmarshal(raw, &out)
 	return out
-}
-
-// numericFloat64 maps a numeric column to a JSON number.
-func numericFloat64(value pgtype.Numeric) float64 {
-	out, _ := value.Float64Value()
-	return out.Float64
 }
 
 // Agent is one agent row.
@@ -127,8 +120,8 @@ type AgentRun struct {
 	Trigger         string    `json:"trigger"`
 	Prompt          string    `json:"prompt"`
 	Status          string    `json:"status"`
-	CreditsReserved float64   `json:"credits_reserved"`
-	CreditsSettled  float64   `json:"credits_settled"`
+	CreditsReserved int64     `json:"credits_reserved"`
+	CreditsSettled  int64     `json:"credits_settled"`
 	ErrorCode       *string   `json:"error_code"`
 	CreatedAt       time.Time `json:"created_at"`
 	UpdatedAt       time.Time `json:"updated_at"`
@@ -143,8 +136,8 @@ func AgentRunFromModel(run repository.AgentRun) AgentRun {
 		Trigger:         run.Trigger,
 		Prompt:          run.Prompt,
 		Status:          run.Status,
-		CreditsReserved: numericFloat64(run.CreditsReserved),
-		CreditsSettled:  numericFloat64(run.CreditsSettled),
+		CreditsReserved: run.CreditsReserved,
+		CreditsSettled:  run.CreditsSettled,
 		ErrorCode:       run.ErrorCode,
 		CreatedAt:       run.CreatedAt.Time,
 		UpdatedAt:       run.UpdatedAt.Time,
@@ -381,10 +374,10 @@ func AgentSchedulesFromModels(schedules []repository.AgentSchedule) []AgentSched
 
 // AgentAccountUsage is one credit account's balance.
 type AgentAccountUsage struct {
-	Limit     float64 `json:"limit"`
-	Reserved  float64 `json:"reserved"`
-	Used      float64 `json:"used"`
-	Remaining float64 `json:"remaining"`
+	Limit     int64 `json:"limit"`
+	Reserved  int64 `json:"reserved"`
+	Used      int64 `json:"used"`
+	Remaining int64 `json:"remaining"`
 }
 
 func AgentAccountUsageFromModel(account repository.CreditAccount) AgentAccountUsage {
@@ -399,9 +392,9 @@ func AgentAccountUsageFromModel(account repository.CreditAccount) AgentAccountUs
 type AgentUsageUser struct {
 	ID        uuid.UUID `json:"id"`
 	UserID    string    `json:"user_id"`
-	Limit     float64   `json:"limit"`
-	Reserved  float64   `json:"reserved"`
-	Used      float64   `json:"used"`
+	Limit     int64     `json:"limit"`
+	Reserved  int64     `json:"reserved"`
+	Used      int64     `json:"used"`
 	UserName  string    `json:"user_name"`
 	UserEmail string    `json:"user_email"`
 }
@@ -430,7 +423,7 @@ func AgentUsageUsersFromRows(rows []repository.ListAllowanceAccountsForWorkspace
 type AgentUsageAgent struct {
 	AgentID   *string `json:"agent_id"`
 	AgentName string  `json:"agent_name"`
-	Used      float64 `json:"used"`
+	Used      int64   `json:"used"`
 }
 
 func AgentUsageAgentFromRow(row repository.ListAgentUsageForWorkspaceRow) AgentUsageAgent {
@@ -465,10 +458,10 @@ type WorkspaceAgentPolicy struct {
 	ExternalPolicy       string          `json:"external_policy"`
 	ForbiddenObjectTypes json.RawMessage `json:"forbidden_object_types"`
 	ApprovalFloor        json.RawMessage `json:"approval_floor"`
-	PoolLimit            float64         `json:"pool_limit"`
+	PoolLimit            int64           `json:"pool_limit"`
 	PeriodStart          string          `json:"period_start"`
 	BackgroundEnabled    bool            `json:"background_enabled"`
-	BackgroundLimit      float64         `json:"background_limit"`
+	BackgroundLimit      int64           `json:"background_limit"`
 	UpdatedAt            *time.Time      `json:"updated_at,omitempty"`
 }
 
@@ -492,7 +485,7 @@ func WorkspaceAgentPolicyFromModel(row repository.WorkspaceAgentPolicy) Workspac
 		PoolLimit:            row.PoolLimit,
 		PeriodStart:          periodStart,
 		BackgroundEnabled:    row.BackgroundEnabled,
-		BackgroundLimit:      numericFloat64(row.BackgroundLimit),
+		BackgroundLimit:      row.BackgroundLimit,
 	}
 	if row.UpdatedAt.Valid {
 		updated := row.UpdatedAt.Time
@@ -573,7 +566,7 @@ func ExternalClientsFromRows(allowed []repository.ListAllowedClientsRow, pending
 // AgentAllowanceUpdate is the answer of an allowance change.
 type AgentAllowanceUpdate struct {
 	UserID uuid.UUID `json:"user_id"`
-	Limit  float64   `json:"limit"`
+	Limit  int64     `json:"limit"`
 }
 
 // AgentUndoRequested reports how many run actions were queued for undo.
@@ -619,8 +612,8 @@ type CreateAgentRunRequest struct {
 
 // UpdateAllowanceRequest sets a member's credit allowance.
 type UpdateAllowanceRequest struct {
-	UserID string  `json:"user_id"`
-	Limit  float64 `json:"limit"`
+	UserID string `json:"user_id"`
+	Limit  int64  `json:"limit"`
 }
 
 // DecideApprovalRequest approves or rejects a pending agent action.
@@ -636,9 +629,9 @@ type UpdateWorkspacePolicyRequest struct {
 	ExternalPolicy       string   `json:"external_policy"`
 	ForbiddenObjectTypes []string `json:"forbidden_object_types"`
 	ApprovalFloor        []string `json:"approval_floor"`
-	PoolLimit            float64  `json:"pool_limit"`
+	PoolLimit            int64    `json:"pool_limit"`
 	BackgroundEnabled    bool     `json:"background_enabled"`
-	BackgroundLimit      float64  `json:"background_limit"`
+	BackgroundLimit      int64    `json:"background_limit"`
 }
 
 // AllowClientRequest allows an external OAuth client in the workspace.

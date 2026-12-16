@@ -198,7 +198,7 @@ func ExecuteRun(ctx context.Context, queries *repository.Queries, runID uuid.UUI
 			switch {
 			case used >= c.account.Limit:
 				t = 100
-			case used >= c.account.Limit*0.8:
+			case used*5 >= c.account.Limit*4: // 80%, integer arithmetic
 				t = 80
 			}
 			if t > threshold {
