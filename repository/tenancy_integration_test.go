@@ -352,6 +352,19 @@ func TestTenantIsolation(t *testing.T) {
 			t.Fatalf("cross-workspace update must not change the form, title is %q", form.Title)
 		}
 
+		// omitted optional switches keep their stored value instead of NULLing
+		if err := queries.UpdateForm(ctx, UpdateFormParams{
+			ID: formID, WorkspaceID: workspaceA.ID, Title: "A private survey", Description: "cross-tenant probe",
+			NotificationRules: FormNotificationRuleList{},
+		}); err != nil {
+			t.Fatalf("partial update: %v", err)
+		}
+		if form, err := queries.GetFormById(ctx, GetFormByIdParams{ID: formID, WorkspaceID: workspaceA.ID}); err != nil {
+			t.Fatalf("re-read form: %v", err)
+		} else if form.Active == nil || !*form.Active {
+			t.Fatalf("a partial update must keep active=true, got %v", form.Active)
+		}
+
 		// same for delete
 		if err := queries.DeleteForm(ctx, DeleteFormParams{ID: formID, WorkspaceID: workspaceB.ID}); err != nil {
 			t.Fatalf("cross-workspace delete: %v", err)
