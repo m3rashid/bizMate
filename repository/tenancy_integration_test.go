@@ -522,6 +522,35 @@ func TestTenantIsolation(t *testing.T) {
 			t.Fatalf("iteration should visit one active response, got %d, %v", iterated, err)
 		}
 
+		// a whole-form walk pages with keyset: every row exactly once, even when
+		// every row shares one created_at (the id breaks the tie)
+		pagingFormID := mustUuidV7(t)
+		if err := queries.CreateForm(ctx, CreateFormParams{
+			ID: pagingFormID, WorkspaceID: workspaceA.ID, CreatedByID: userA,
+			Title: "paging probe", Description: "keyset probe", FormBody: FormBody{},
+		}); err != nil {
+			t.Fatalf("seed paging form: %v", err)
+		}
+		seeded := formResponsePageSize + 2
+		if _, err := pool.Exec(ctx, `insert into form_responses (id, form_id, workspace_id, created_by_id, answers)
+			select gen_random_uuid(), $1, $2, $3, '{}'::jsonb from generate_series(1, $4)`,
+			pagingFormID, workspaceA.ID, userA, seeded); err != nil {
+			t.Fatalf("seed paging responses: %v", err)
+		}
+		visited := map[uuid.UUID]bool{}
+		if err := ForEachFormResponse(ctx, queries, GetAllFormResponsesParams{FormID: pagingFormID, WorkspaceID: workspaceA.ID}, func(response FormResponseView) error {
+			if visited[response.ID] {
+				return errors.New("response visited twice")
+			}
+			visited[response.ID] = true
+			return nil
+		}); err != nil {
+			t.Fatalf("paged iteration: %v", err)
+		}
+		if len(visited) != seeded {
+			t.Fatalf("paged iteration visited %d of %d responses", len(visited), seeded)
+		}
+
 		if responses, err := GetAllFormResponses(ctx, queries, GetAllFormResponsesParams{FormID: formBID, WorkspaceID: workspaceA.ID}); err != nil {
 			t.Fatalf("fetch responses: %v", err)
 		} else if len(responses) != 0 {

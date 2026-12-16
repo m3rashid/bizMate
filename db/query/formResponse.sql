@@ -93,9 +93,12 @@ where form_id = sqlc.arg('form_id') and workspace_id = sqlc.arg('workspace_id')
   and created_by_id = sqlc.arg('created_by_id') and deleted = false;
 
 -- name: ListAllFormResponses :many
+-- keyset page: exports walk a whole form without holding it in memory
 select * from form_responses
 where form_id = sqlc.arg('form_id') and workspace_id = sqlc.arg('workspace_id') and deleted = false
-order by created_at asc, id asc;
+  and (created_at, id) > (sqlc.arg('after_created_at')::timestamptz, sqlc.arg('after_id')::uuid)
+order by created_at asc, id asc
+limit sqlc.arg('page_limit');
 
 -- name: GroupFormResponsesByDay :many
 select to_char(created_at at time zone sqlc.arg('timezone')::text, 'YYYY-MM-DD') as day, count(*) as count
