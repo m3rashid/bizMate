@@ -148,6 +148,7 @@
 	"Failed to login": "लॉगिन नहीं हो सका",
 	"Failed to create account": "खाता नहीं बनाया जा सका",
 	"Login failed": "लॉगिन नहीं हो सका",
+	"Can't reach the server. Check your connection and try again.": "सर्वर से संपर्क नहीं हो पा रहा। अपना कनेक्शन जांचें और फिर से प्रयास करें।",
 	"Create account failed": "खाता नहीं बन सका",
 	"Name": "नाम",
 	"BizMate Hero": "BizMate Hero",

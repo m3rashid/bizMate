@@ -148,6 +148,7 @@
 	"Failed to login": "Failed to login",
 	"Failed to create account": "Failed to create account",
 	"Login failed": "Login failed",
+	"Can't reach the server. Check your connection and try again.": "Can't reach the server. Check your connection and try again.",
 	"Create account failed": "Create account failed",
 	"Name": "Name",
 	"BizMate Hero": "BizMate Hero",

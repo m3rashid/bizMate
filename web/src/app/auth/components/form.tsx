@@ -83,8 +83,10 @@ export function CredentialsAuthForm(props: CredentialsAuthFormProps) {
 				setRegisterError(data.message);
 			} else throw new Error(data.message || t(props.type === 'login' ? 'Failed to login' : 'Failed to create account'));
 		} catch (err: any) {
-			console.log('catch err: ', err);
-			toast.error(err.message || t(props.type === 'login' ? 'Login failed' : 'Create account failed'));
+			// a dropped connection is not a login failure: name it instead of
+			// showing the browser's raw "Failed to fetch"
+			const unreachable = err instanceof TypeError;
+			toast.error(unreachable ? t("Can't reach the server. Check your connection and try again.") : err.message || t(props.type === 'login' ? 'Login failed' : 'Create account failed'));
 		} finally {
 			setLoading(false);
 		}
