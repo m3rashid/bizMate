@@ -6,9 +6,10 @@ import { UnAuthorizedPage, PageNotFound } from '@/components/lib/notFound';
 import { PageContainer } from '@/components/pageContainer';
 import { checkPermission } from '@/hooks/checkPermission';
 import { PERMISSION_UPDATE } from '@/utils/constants';
-import { isUuid } from '@/utils/helpers';
+import { createDefaultMeta, isUuid } from '@/utils/helpers';
 import { NextjsPageProps } from '@/utils/types';
 import { dehydrate, HydrationBoundary } from '@tanstack/react-query';
+import { Metadata } from 'next';
 
 export default async function EditRole(props: NextjsPageProps<{ workspaceId: string; roleId: string }>) {
 	const params = await props.params;
@@ -30,3 +31,5 @@ export default async function EditRole(props: NextjsPageProps<{ workspaceId: str
 		</HydrationBoundary>
 	);
 }
+
+export const metadata: Metadata = createDefaultMeta('Edit Role', "Update this role's permissions");

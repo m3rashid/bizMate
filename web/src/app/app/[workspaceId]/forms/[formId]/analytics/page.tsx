@@ -8,9 +8,10 @@ import { PageNotFound, UnAuthorizedPage } from '@/components/lib/notFound';
 import { PageContainer } from '@/components/pageContainer';
 import { checkPermission } from '@/hooks/checkPermission';
 import { PERMISSION_READ } from '@/utils/constants';
-import { isUuid } from '@/utils/helpers';
+import { isUuid, createDefaultMeta } from '@/utils/helpers';
 import { NextjsPageProps } from '@/utils/types';
 import { dehydrate, HydrationBoundary } from '@tanstack/react-query';
+import { Metadata } from 'next';
 
 export default async function FormAnalytics(props: NextjsPageProps<{ workspaceId: string; formId: string }>) {
 	const params = await props.params;
@@ -34,3 +35,5 @@ export default async function FormAnalytics(props: NextjsPageProps<{ workspaceId
 		</HydrationBoundary>
 	);
 }
+
+export const metadata: Metadata = createDefaultMeta('Form Analytics', 'See how your form is doing');
