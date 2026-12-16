@@ -22,7 +22,10 @@ var (
 	ErrApprovalBudget   = errors.New("budget exhausted")
 )
 
-// BudgetExhausted reports whether the run's owner can afford another step.
+// BudgetExhausted reports whether the run can afford another step. A
+// scheduled run draws from the workspace background bucket only, everything
+// else from the pool plus the owner's allowance - the same split the meter
+// charges (services/credits ReserveFor).
 func BudgetExhausted(ctx context.Context, q *repository.Queries, run repository.AgentRun) (bool, error) {
 	policy, err := q.GetWorkspaceAgentPolicy(ctx, run.WorkspaceID)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -31,11 +34,22 @@ func BudgetExhausted(ctx context.Context, q *repository.Queries, run repository.
 	if err != nil {
 		return false, err
 	}
+
+	period := pgtype.Date{Time: credits.CurrentPeriod(), Valid: true}
+	if run.Trigger == "schedule" {
+		if !policy.BackgroundEnabled || policy.BackgroundLimit <= 0 {
+			return true, nil
+		}
+		background, err := q.GetBackgroundAccount(ctx, repository.GetBackgroundAccountParams{WorkspaceID: run.WorkspaceID, PeriodStart: period})
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return false, err
+		}
+		return err == nil && background.Used+background.Reserved >= background.Limit, nil
+	}
 	if policy.PoolLimit <= 0 {
 		return true, nil
 	}
 
-	period := pgtype.Date{Time: credits.CurrentPeriod(), Valid: true}
 	pool, err := q.GetPoolAccount(ctx, repository.GetPoolAccountParams{WorkspaceID: run.WorkspaceID, PeriodStart: period})
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return false, err

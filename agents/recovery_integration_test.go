@@ -7,9 +7,11 @@ import (
 
 	"bizMate/infra/test/harness"
 	"bizMate/repository"
+	"bizMate/services/credits"
 	"bizMate/utils"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 func testAgent(t *testing.T, env *harness.Env, name string) repository.Agent {
@@ -48,6 +50,52 @@ func TestStaleRunMessageCannotClaimARunWithAnApprovedAction(t *testing.T) {
 	// the resume claim is not fenced
 	if _, err := env.Queries.ClaimAgentRunForResume(ctx, runID); err != nil {
 		t.Fatalf("resume claim refused: %v", err)
+	}
+}
+
+// A scheduled run is metered against the background bucket, so the pre-run
+// budget gate must check that bucket, not the interactive pool.
+func TestBudgetGateChecksTheRunsOwnBucket(t *testing.T) {
+	env := harness.Require(t)
+	ctx := context.Background()
+
+	// its own workspace: the drained pool must not disturb the other tests
+	description := "budget gate probe"
+	workspace, err := env.Queries.CreateWorkspace(ctx, repository.CreateWorkspaceParams{
+		ID: uuid.Must(uuid.NewV7()), Name: "Budget gate", Color: "#000000", Description: &description, CreatedByID: env.User.ID,
+	})
+	if err != nil {
+		t.Fatalf("workspace: %v", err)
+	}
+	if err := env.Queries.AddUserToWorkspace(ctx, repository.AddUserToWorkspaceParams{UserID: env.User.ID, WorkspaceID: workspace.ID}); err != nil {
+		t.Fatalf("membership: %v", err)
+	}
+
+	period := pgtype.Date{Time: credits.CurrentPeriod(), Valid: true}
+	if _, err := env.Queries.UpsertWorkspaceAgentPolicy(ctx, repository.UpsertWorkspaceAgentPolicyParams{
+		WorkspaceID: workspace.ID, Enabled: true, ExternalPolicy: "allowlist",
+		ForbiddenObjectTypes: []byte("[]"), ApprovalFloor: []byte("[]"),
+		PoolLimit: 100, PeriodStart: period, BackgroundEnabled: true, BackgroundLimit: 1000,
+	}); err != nil {
+		t.Fatalf("policy: %v", err)
+	}
+	poolID := uuid.Must(uuid.NewV7())
+	if err := env.Queries.InsertPoolAccount(ctx, repository.InsertPoolAccountParams{
+		ID: poolID, WorkspaceID: workspace.ID, PeriodStart: period, Limit: 100,
+	}); err != nil {
+		t.Fatalf("pool: %v", err)
+	}
+	if _, err := env.Pool.Exec(ctx, `update credit_accounts set used = "limit" where id = $1`, poolID); err != nil {
+		t.Fatalf("drain pool: %v", err)
+	}
+
+	run := repository.AgentRun{WorkspaceID: workspace.ID, OwnerID: env.User.ID, Trigger: "manual"}
+	if exhausted, err := BudgetExhausted(ctx, env.Queries, run); err != nil || !exhausted {
+		t.Fatalf("manual run with an exhausted pool = %v, %v", exhausted, err)
+	}
+	run.Trigger = "schedule"
+	if exhausted, err := BudgetExhausted(ctx, env.Queries, run); err != nil || exhausted {
+		t.Fatalf("scheduled run must be charged to the background bucket = %v, %v", exhausted, err)
 	}
 }
 
