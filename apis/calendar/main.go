@@ -9,13 +9,25 @@ import (
 )
 
 func SetupHTTP(initialRoute string, mux *http.ServeMux) {
-	utils.Route(mux, "GET "+initialRoute+"/month", utils.Handler(getCalendarEventsByMonth), utils.CheckAuthWithWorkspace)
+	// reads and read-dumps share the calendar read permission: /ics and /feed
+	// expose exactly what month/week/day already return, and default member
+	// and viewer roles hold read but not export
+	utils.Route(mux, "GET "+initialRoute+"/month", utils.Handler(getCalendarEventsByMonth),
+		utils.CheckAuthWithWorkspace,
+		permissions.CheckPermission(repository.CalendarEventObjectType, repository.PermissionLevelRead),
+	)
 
 	utils.Route(mux, "GET /api/calendar/feed/{token}", utils.Handler(getCalendarFeed))
 
-	utils.Route(mux, "GET "+initialRoute+"/ics", utils.Handler(exportCalendarICS), utils.CheckAuthWithWorkspace)
+	utils.Route(mux, "GET "+initialRoute+"/ics", utils.Handler(exportCalendarICS),
+		utils.CheckAuthWithWorkspace,
+		permissions.CheckPermission(repository.CalendarEventObjectType, repository.PermissionLevelRead),
+	)
 
-	utils.Route(mux, "GET "+initialRoute+"/feed", utils.Handler(getCalendarFeedToken), utils.CheckAuthWithWorkspace)
+	utils.Route(mux, "GET "+initialRoute+"/feed", utils.Handler(getCalendarFeedToken),
+		utils.CheckAuthWithWorkspace,
+		permissions.CheckPermission(repository.CalendarEventObjectType, repository.PermissionLevelRead),
+	)
 
 	utils.Route(
 		mux,
@@ -25,9 +37,15 @@ func SetupHTTP(initialRoute string, mux *http.ServeMux) {
 		permissions.CheckPermission(repository.CalendarEventObjectType, repository.PermissionLevelCreate),
 	)
 
-	utils.Route(mux, "GET "+initialRoute+"/week", utils.Handler(getCalendarEventsByWeek), utils.CheckAuthWithWorkspace)
+	utils.Route(mux, "GET "+initialRoute+"/week", utils.Handler(getCalendarEventsByWeek),
+		utils.CheckAuthWithWorkspace,
+		permissions.CheckPermission(repository.CalendarEventObjectType, repository.PermissionLevelRead),
+	)
 
-	utils.Route(mux, "GET "+initialRoute+"/day", utils.Handler(getCalendarEventsByDay), utils.CheckAuthWithWorkspace)
+	utils.Route(mux, "GET "+initialRoute+"/day", utils.Handler(getCalendarEventsByDay),
+		utils.CheckAuthWithWorkspace,
+		permissions.CheckPermission(repository.CalendarEventObjectType, repository.PermissionLevelRead),
+	)
 
 	utils.Route(
 		mux,
@@ -37,7 +55,10 @@ func SetupHTTP(initialRoute string, mux *http.ServeMux) {
 		permissions.CheckPermission(repository.CalendarEventObjectType, repository.PermissionLevelRead),
 	)
 
-	utils.Route(mux, "GET "+initialRoute+"/single/{eventId}", utils.Handler(getSingleCalendarEventById), utils.CheckAuthWithWorkspace)
+	utils.Route(mux, "GET "+initialRoute+"/single/{eventId}", utils.Handler(getSingleCalendarEventById),
+		utils.CheckAuthWithWorkspace,
+		permissions.CheckPermission(repository.CalendarEventObjectType, repository.PermissionLevelRead),
+	)
 
 	utils.Route(
 		mux,
