@@ -59,10 +59,13 @@ export const FormFillup = (props: FormFillupProps) => {
 	const primaryColor = form?.primary_color && /^#[0-9a-fA-F]{3,8}$/.test(form.primary_color) ? form.primary_color : undefined;
 	const redirectUrl = form?.redirect_url && /^https?:\/\//i.test(form.redirect_url) ? form.redirect_url : undefined;
 	const earlierResponse = mineRes?.data;
+	// only a form that allows edits reopens the earlier answer; otherwise the
+	// earlier response is just proof that this responder already answered
+	const editingEarlier = form?.allow_response_update ? earlierResponse : undefined;
 	const initialAnswers = useMemo<FormAnswers | undefined>(() => {
-		if (earlierResponse?.response) return earlierResponse.response;
+		if (editingEarlier?.response) return editingEarlier.response;
 		return draftRes?.data ?? undefined;
-	}, [draftRes, earlierResponse]);
+	}, [draftRes, editingEarlier]);
 
 	// a form can hand the responder to its own page after a successful submit
 	useEffect(() => {
@@ -267,8 +270,8 @@ export const FormFillup = (props: FormFillupProps) => {
 				// eslint-disable-next-line @next/next/no-img-element
 				<img src={form.logo_url} alt={form.title} className='max-h-16 max-w-[650px] object-contain' />
 			) : null}
-			{earlierResponse ? <p className='text-sm text-gray-500'>{t('You are editing your earlier response')}</p> : null}
-			{draftSaved && !earlierResponse ? <p className='text-xs text-gray-500'>{t('Draft saved - you can resume later on this device')}</p> : null}
+			{editingEarlier ? <p className='text-sm text-gray-500'>{t('You are editing your earlier response')}</p> : null}
+			{draftSaved && !editingEarlier ? <p className='text-xs text-gray-500'>{t('Draft saved - you can resume later on this device')}</p> : null}
 			<FormView
 				formRef={formRef}
 				type='fill'
@@ -276,7 +279,7 @@ export const FormFillup = (props: FormFillupProps) => {
 				primaryColor={primaryColor}
 				initialAnswers={initialAnswers}
 				onAnswersChange={handleAnswersChange}
-				editingResponse={!!earlierResponse}
+				editingResponse={!!editingEarlier}
 				onSubmitClick={handleSubmit}
 				onCancelClick={handleCancel}
 			/>
