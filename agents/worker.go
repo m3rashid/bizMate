@@ -102,6 +102,7 @@ func RunWorker(ctx context.Context, q utils.Queue, opts WorkerOptions) {
 
 	// scheduled runs are dispatched from the process that executes runs
 	StartScheduler(ctx, q)
+	StartReconciler(ctx)
 
 	sem := make(chan struct{}, concurrency)
 	var wg sync.WaitGroup
@@ -135,10 +136,27 @@ func handleQueueMessage(ctx context.Context, q utils.Queue, message utils.QueueM
 		return
 	}
 
-	// keep the message invisible while the run works
+	// keep the message invisible while the job works: one short extension is
+	// outlived by a long run, and the redelivered message could re-claim the
+	// run after an approval put it back to queued
 	_ = q.Extend(ctx, message.ReceiptHandle, 2*time.Minute)
+	heartbeatDone := make(chan struct{})
+	go func() {
+		ticker := time.NewTicker(time.Minute)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-heartbeatDone:
+				return
+			case <-ticker.C:
+				_ = q.Extend(ctx, message.ReceiptHandle, 2*time.Minute)
+			}
+		}
+	}()
 
-	if err := processJob(ctx, job); err != nil {
+	err := processJob(ctx, job)
+	close(heartbeatDone)
+	if err != nil {
 		log.Println("agent: job failed:", err)
 	}
 

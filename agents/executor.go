@@ -355,7 +355,7 @@ func ExecuteApprovedAction(ctx context.Context, queries *repository.Queries, act
 		fail("run_not_found")
 		return
 	}
-	claimedRun, err := queries.ClaimAgentRun(ctx, run.ID)
+	claimedRun, err := queries.ClaimAgentRunForResume(ctx, run.ID)
 	if err != nil {
 		// the run was canceled while the approval was pending: fail the action
 		// so nothing is left approved against a dead run
