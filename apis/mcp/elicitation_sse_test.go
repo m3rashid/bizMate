@@ -150,7 +150,7 @@ func TestStreamToolCallElicitsAndDeclines(t *testing.T) {
 	// a mock client answers the elicitation; resolving before the handler
 	// registers is safe because the answer is persisted and polled
 	time.Sleep(100 * time.Millisecond)
-	if !elicitations.Resolve(ctx, env.Queries, "sse-test-elicitation", agentmcp.ElicitationResponse{Action: "decline"}) {
+	if !elicitations.Resolve(ctx, env.Queries, "sse-test-elicitation", connection.ID, agentmcp.ElicitationResponse{Action: "decline"}) {
 		t.Fatal("the elicitation answer was not accepted")
 	}
 

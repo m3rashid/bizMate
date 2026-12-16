@@ -155,7 +155,7 @@ func handle(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	if id, answer, ok := elicitationAnswer(body); ok {
-		elicitations.Resolve(r.Context(), queries, id, answer)
+		elicitations.Resolve(r.Context(), queries, id, session.ConnectionID, answer)
 		utils.SendStatus(w, http.StatusAccepted)
 		return nil
 	}
@@ -266,7 +266,7 @@ func streamToolCall(w http.ResponseWriter, r *http.Request, server agentmcp.Serv
 		Message: message,
 		Schema:  json.RawMessage(`{"type":"object","properties":{}}`),
 	}
-	answer, err := elicitations.Ask(r.Context(), server.Queries, func(req agentmcp.ElicitationRequest) error {
+	answer, err := elicitations.Ask(r.Context(), server.Queries, session.ConnectionID, func(req agentmcp.ElicitationRequest) error {
 		raw, _ := json.Marshal(map[string]interface{}{
 			"jsonrpc": "2.0",
 			"id":      req.ID,

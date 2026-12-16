@@ -159,11 +159,14 @@ select count(*) from agent_connections
 where user_id = $1 and workspace_id = $2 and created_at > $3;
 
 -- name: SaveElicitationAnswer :exec
-insert into agent_elicitation_answers (id, answer) values ($1, $2)
-on conflict (id) do update set answer = excluded.answer;
+insert into agent_elicitation_answers (id, connection_id, answer) values ($1, $2, $3)
+on conflict (id, connection_id) do update set answer = excluded.answer;
 
 -- name: GetElicitationAnswer :one
-select answer from agent_elicitation_answers where id = $1;
+select answer from agent_elicitation_answers where id = $1 and connection_id = $2;
+
+-- name: DeleteElicitationAnswer :exec
+delete from agent_elicitation_answers where id = $1 and connection_id = $2;
 
 -- name: DeleteOldElicitationAnswers :execrows
 delete from agent_elicitation_answers where created_at < $1;
