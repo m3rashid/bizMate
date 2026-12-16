@@ -13,7 +13,12 @@ import (
 )
 
 const addProjectMember = `-- name: AddProjectMember :exec
-insert into project_members (project_id, user_id, workspace_id) values ($1, $2, $3)
+insert into project_members (project_id, user_id, workspace_id)
+select $1, $2, $3
+where exists (
+	select 1 from users_workspaces_relation
+	where user_id = $2 and workspace_id = $3 and deleted = false
+)
 on conflict (project_id, user_id) do nothing
 `
 
@@ -23,6 +28,8 @@ type AddProjectMemberParams struct {
 	WorkspaceID uuid.UUID `json:"workspace_id"`
 }
 
+// a removed member keeps a soft-deleted workspace relation, so the FK alone
+// would let them back in: require an active membership
 func (q *Queries) AddProjectMember(ctx context.Context, arg AddProjectMemberParams) error {
 	_, err := q.db.Exec(ctx, addProjectMember, arg.ProjectID, arg.UserID, arg.WorkspaceID)
 	return err
@@ -143,6 +150,10 @@ select u.id, u.name, u.email, u.avatar
 from users u
 	inner join project_members pm on pm.user_id = u.id
 where pm.project_id = $1 and pm.workspace_id = $2 and u.deleted = false
+	and exists (
+		select 1 from users_workspaces_relation uwr
+		where uwr.user_id = pm.user_id and uwr.workspace_id = pm.workspace_id and uwr.deleted = false
+	)
 order by u.name, u.id
 `
 
@@ -297,6 +308,20 @@ type RemoveAllProjectMembersParams struct {
 
 func (q *Queries) RemoveAllProjectMembers(ctx context.Context, arg RemoveAllProjectMembersParams) error {
 	_, err := q.db.Exec(ctx, removeAllProjectMembers, arg.ProjectID, arg.WorkspaceID)
+	return err
+}
+
+const removeUserFromAllProjects = `-- name: RemoveUserFromAllProjects :exec
+delete from project_members where user_id = $1 and workspace_id = $2
+`
+
+type RemoveUserFromAllProjectsParams struct {
+	UserID      uuid.UUID `json:"user_id"`
+	WorkspaceID uuid.UUID `json:"workspace_id"`
+}
+
+func (q *Queries) RemoveUserFromAllProjects(ctx context.Context, arg RemoveUserFromAllProjectsParams) error {
+	_, err := q.db.Exec(ctx, removeUserFromAllProjects, arg.UserID, arg.WorkspaceID)
 	return err
 }
 

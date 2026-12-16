@@ -48,17 +48,31 @@ update tasks set project_id = null, updated_at = CURRENT_TIMESTAMP
 where project_id = $1 and workspace_id = $2 and deleted = false;
 
 -- name: AddProjectMember :exec
-insert into project_members (project_id, user_id, workspace_id) values ($1, $2, $3)
+-- a removed member keeps a soft-deleted workspace relation, so the FK alone
+-- would let them back in: require an active membership
+insert into project_members (project_id, user_id, workspace_id)
+select $1, $2, $3
+where exists (
+	select 1 from users_workspaces_relation
+	where user_id = $2 and workspace_id = $3 and deleted = false
+)
 on conflict (project_id, user_id) do nothing;
 
 -- name: RemoveAllProjectMembers :exec
 delete from project_members where project_id = $1 and workspace_id = $2;
+
+-- name: RemoveUserFromAllProjects :exec
+delete from project_members where user_id = $1 and workspace_id = $2;
 
 -- name: ListProjectMembers :many
 select u.id, u.name, u.email, u.avatar
 from users u
 	inner join project_members pm on pm.user_id = u.id
 where pm.project_id = $1 and pm.workspace_id = $2 and u.deleted = false
+	and exists (
+		select 1 from users_workspaces_relation uwr
+		where uwr.user_id = pm.user_id and uwr.workspace_id = pm.workspace_id and uwr.deleted = false
+	)
 order by u.name, u.id;
 
 -- name: ListProjectTaskStats :many

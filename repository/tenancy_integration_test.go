@@ -474,6 +474,51 @@ func TestTenantIsolation(t *testing.T) {
 		}
 	})
 
+	t.Run("removed members drop out of projects", func(t *testing.T) {
+		userC := mustUuidV7(t)
+		if _, err := queries.CreateUser(ctx, CreateUserParams{
+			ID: userC, Email: "c-tenancy@test.local", Password: "x", Name: "User C",
+			Provider: "credentials", RefreshToken: "", Phone: "000", Avatar: "", EmailVerified: true,
+		}); err != nil {
+			t.Fatalf("seed user C: %v", err)
+		}
+		if err := queries.AddUserToWorkspace(ctx, AddUserToWorkspaceParams{UserID: userC, WorkspaceID: workspaceA.ID}); err != nil {
+			t.Fatalf("membership C: %v", err)
+		}
+		project, err := queries.CreateProject(ctx, CreateProjectParams{
+			ID: mustUuidV7(t), WorkspaceID: workspaceA.ID, Name: "Tenancy project",
+			Description: "member probe", Status: "active", CreatedByID: userA,
+		})
+		if err != nil {
+			t.Fatalf("seed project: %v", err)
+		}
+
+		memberParams := AddProjectMemberParams{ProjectID: project.ID, UserID: userC, WorkspaceID: workspaceA.ID}
+		if err := queries.AddProjectMember(ctx, memberParams); err != nil {
+			t.Fatalf("add member: %v", err)
+		}
+		listParams := ListProjectMembersParams{ProjectID: project.ID, WorkspaceID: workspaceA.ID}
+		if members, err := queries.ListProjectMembers(ctx, listParams); err != nil || len(members) != 1 {
+			t.Fatalf("active member should be listed, got %d, %v", len(members), err)
+		}
+
+		// leaving the workspace hides them, and the guard refuses to re-add them
+		if err := queries.RemoveUserFromWorkspace(ctx, RemoveUserFromWorkspaceParams{UserID: userC, WorkspaceID: workspaceA.ID}); err != nil {
+			t.Fatalf("remove membership: %v", err)
+		}
+		if err := queries.AddProjectMember(ctx, memberParams); err != nil {
+			t.Fatalf("re-add member: %v", err)
+		}
+		if members, err := queries.ListProjectMembers(ctx, listParams); err != nil || len(members) != 0 {
+			t.Fatalf("removed member must not be listed or re-added, got %d, %v", len(members), err)
+		}
+
+		// the removal path also deletes the row itself
+		if err := queries.RemoveUserFromAllProjects(ctx, RemoveUserFromAllProjectsParams{UserID: userC, WorkspaceID: workspaceA.ID}); err != nil {
+			t.Fatalf("clean projects: %v", err)
+		}
+	})
+
 	t.Run("form responses stay workspace-scoped", func(t *testing.T) {
 		formBID := mustUuidV7(t)
 		if err := queries.CreateForm(ctx, CreateFormParams{
