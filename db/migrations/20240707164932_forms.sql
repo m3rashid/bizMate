@@ -61,10 +61,20 @@ CREATE INDEX IF NOT EXISTS idx_form_responses_hash ON form_responses (form_id, w
 -- replace the Mongo partial unique indexes: one live response per user/email
 CREATE UNIQUE INDEX IF NOT EXISTS uq_form_responses_single_user ON form_responses (form_id, single_response_user_id) WHERE deleted = false AND single_response_user_id IS NOT NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS uq_form_responses_single_email ON form_responses (form_id, single_response_email) WHERE deleted = false AND single_response_email IS NOT NULL;
+
+-- handlers read these booleans as *bool; a NULL (an API caller that omitted the field) panicked the public submit and the dashboard. Normalize the data; the columns stay nullable because the create/update contracts legitimately treat an omitted field as "leave it"
+UPDATE forms SET active = false WHERE active IS NULL;
+UPDATE forms SET allow_anonymous_responses = true WHERE allow_anonymous_responses IS NULL;
+UPDATE forms SET allow_multiple_responses = false WHERE allow_multiple_responses IS NULL;
+UPDATE forms SET deleted = false WHERE deleted IS NULL;
+
+-- every list, count and dashboard query filters by workspace
+CREATE INDEX IF NOT EXISTS idx_forms_workspace ON forms (workspace_id) WHERE deleted = false;
 -- +goose StatementEnd
 
 -- +goose Down
 -- +goose StatementBegin
+DROP INDEX IF EXISTS idx_forms_workspace;
 DROP TABLE IF EXISTS form_responses;
 DROP TABLE IF EXISTS forms CASCADE;
 -- +goose StatementEnd

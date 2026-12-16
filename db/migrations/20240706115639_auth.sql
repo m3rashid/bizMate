@@ -107,10 +107,26 @@ CREATE TABLE IF NOT EXISTS user_email_otps (
 CREATE INDEX IF NOT EXISTS user_email_otps_user_id_idx ON user_email_otps (user_id);
 
 ALTER TABLE ONLY user_email_otps ADD CONSTRAINT fk_user_email_otps_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE;
+
+-- 50 characters is shorter than many real addresses (and the e2e fixtures): invites and signups failed with SQLSTATE 22001; text keeps the unique lower(email) index working
+ALTER TABLE users ALTER COLUMN email TYPE text;
+ALTER TABLE workspace_invites ALTER COLUMN email TYPE text;
+
+-- workspace_invites referenced nothing: orphans survived workspace deletion
+ALTER TABLE workspace_invites
+	ADD CONSTRAINT fk_workspace_invites_workspace FOREIGN KEY (workspace_id) REFERENCES workspaces(id) ON DELETE CASCADE NOT VALID,
+	ADD CONSTRAINT fk_workspace_invites_created_by FOREIGN KEY (created_by_id) REFERENCES users(id) ON DELETE CASCADE NOT VALID;
+CREATE INDEX IF NOT EXISTS idx_workspace_invites_workspace ON workspace_invites (workspace_id, created_at DESC);
 -- +goose StatementEnd
 
 -- +goose Down
 -- +goose StatementBegin
+DROP INDEX IF EXISTS idx_workspace_invites_workspace;
+ALTER TABLE workspace_invites DROP CONSTRAINT IF EXISTS fk_workspace_invites_created_by;
+ALTER TABLE workspace_invites DROP CONSTRAINT IF EXISTS fk_workspace_invites_workspace;
+-- narrowing back fails if any stored address is longer than 50 characters
+ALTER TABLE workspace_invites ALTER COLUMN email TYPE varchar(50);
+ALTER TABLE users ALTER COLUMN email TYPE varchar(50);
 DROP TABLE IF EXISTS user_email_otps;
 DROP TABLE IF EXISTS user_passkeys;
 DROP TABLE IF EXISTS user_recovery_codes CASCADE;

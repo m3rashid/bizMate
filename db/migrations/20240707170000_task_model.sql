@@ -171,10 +171,22 @@ ALTER TABLE ONLY project_members ADD CONSTRAINT fk_project_members_user_workspac
 
 -- a task keeps existing without its project
 ALTER TABLE ONLY tasks ADD CONSTRAINT fk_tasks_project FOREIGN KEY (project_id) REFERENCES projects(id) ON UPDATE CASCADE ON DELETE SET NULL;
+
+-- task children: opening one task scanned whole tables
+CREATE INDEX IF NOT EXISTS idx_task_checklist_task ON task_checklist_items (task_id);
+CREATE INDEX IF NOT EXISTS idx_task_comments_task ON task_comments (task_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_task_attachments_task ON task_attachments (task_id);
+CREATE INDEX IF NOT EXISTS idx_task_assignees_user ON task_assignees (user_id, task_id);
+CREATE INDEX IF NOT EXISTS idx_task_label_relations_workspace ON task_label_relations (workspace_id);
 -- +goose StatementEnd
 
 -- +goose Down
 -- +goose StatementBegin
+DROP INDEX IF EXISTS idx_task_label_relations_workspace;
+DROP INDEX IF EXISTS idx_task_assignees_user;
+DROP INDEX IF EXISTS idx_task_attachments_task;
+DROP INDEX IF EXISTS idx_task_comments_task;
+DROP INDEX IF EXISTS idx_task_checklist_task;
 ALTER TABLE ONLY tasks DROP CONSTRAINT fk_tasks_project;
 DROP TABLE IF EXISTS project_members;
 DROP TABLE IF EXISTS projects;

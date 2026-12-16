@@ -67,10 +67,25 @@ ALTER TABLE ONLY calendar_event_reminder_log ADD CONSTRAINT fk_calendar_event_re
 
 -- the reminder worker scans upcoming events by start time
 CREATE INDEX IF NOT EXISTS idx_calendar_event_start ON calendar_event (start_time) WHERE deleted = false;
+
+-- range queries filter by workspace, children are looked up by event
+CREATE INDEX IF NOT EXISTS idx_calendar_event_workspace ON calendar_event (workspace_id, start_time) WHERE deleted = false;
+CREATE INDEX IF NOT EXISTS idx_calendar_event_participants_event ON calendar_event_participants (event_id);
+CREATE INDEX IF NOT EXISTS idx_calendar_event_exceptions_event ON calendar_event_exceptions (event_id);
+-- two concurrent saves could insert the same invite twice
+DELETE FROM calendar_event_invites a USING calendar_event_invites b
+	WHERE a.ctid < b.ctid AND a.event_id = b.event_id AND a.user_id = b.user_id;
+CREATE UNIQUE INDEX IF NOT EXISTS uq_calendar_event_invites_event_user ON calendar_event_invites (event_id, user_id);
+CREATE INDEX IF NOT EXISTS idx_calendar_event_invites_event ON calendar_event_invites (event_id);
 -- +goose StatementEnd
 
 -- +goose Down
 -- +goose StatementBegin
+DROP INDEX IF EXISTS idx_calendar_event_invites_event;
+DROP INDEX IF EXISTS uq_calendar_event_invites_event_user;
+DROP INDEX IF EXISTS idx_calendar_event_exceptions_event;
+DROP INDEX IF EXISTS idx_calendar_event_participants_event;
+DROP INDEX IF EXISTS idx_calendar_event_workspace;
 DROP TABLE IF EXISTS calendar_event_reminder_log CASCADE;
 DROP INDEX IF EXISTS idx_calendar_event_start;
 DROP TABLE IF EXISTS calendar_event_invites CASCADE;

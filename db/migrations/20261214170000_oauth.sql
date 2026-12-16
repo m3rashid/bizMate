@@ -99,10 +99,39 @@ CREATE TABLE IF NOT EXISTS consent_grants (
 ALTER TABLE ONLY consent_grants ADD CONSTRAINT fk_consent_grants_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE;
 ALTER TABLE ONLY consent_grants ADD CONSTRAINT fk_consent_grants_client FOREIGN KEY (client_id) REFERENCES oauth_clients(id) ON DELETE CASCADE;
 ALTER TABLE ONLY consent_grants ADD CONSTRAINT fk_consent_grants_workspace FOREIGN KEY (workspace_id) REFERENCES workspaces(id) ON DELETE CASCADE;
+
+ALTER TABLE oauth_tokens ADD COLUMN IF NOT EXISTS resource text NOT NULL DEFAULT '';
+
+-- lives here because it references agent_connections: every MCP tool call, for the per-connection throttle and usage counters
+CREATE TABLE IF NOT EXISTS agent_tool_calls (
+  id uuid PRIMARY KEY,
+  connection_id uuid NOT NULL,
+  tool_name text NOT NULL,
+  outcome text NOT NULL,
+  duration_ms int NOT NULL DEFAULT 0,
+  throttled boolean NOT NULL DEFAULT false,
+  created_at timestamp with time zone NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS agent_tool_calls_connection_idx ON agent_tool_calls (connection_id, created_at DESC);
+ALTER TABLE ONLY agent_tool_calls ADD CONSTRAINT fk_agent_tool_calls_connection FOREIGN KEY (connection_id) REFERENCES agent_connections(id) ON DELETE CASCADE;
+
+-- Retention scans these tables by age; without an index every batch is a full scan and cleanup slows as the tables grow. The partial indexes match the exact predicates in db/query/retention.sql
+CREATE INDEX IF NOT EXISTS oauth_tokens_expires_idx ON oauth_tokens (expires_at);
+CREATE INDEX IF NOT EXISTS oauth_tokens_revoked_idx ON oauth_tokens (revoked_at) WHERE revoked_at IS NOT NULL;
+CREATE INDEX IF NOT EXISTS oauth_authorization_codes_expires_idx ON oauth_authorization_codes (expires_at);
+CREATE INDEX IF NOT EXISTS consent_grants_created_idx ON consent_grants (created_at);
+CREATE INDEX IF NOT EXISTS agent_connections_revoked_idx ON agent_connections (revoked_at) WHERE status = 'revoked';
 -- +goose StatementEnd
 
 -- +goose Down
 -- +goose StatementBegin
+DROP INDEX IF EXISTS agent_connections_revoked_idx;
+DROP INDEX IF EXISTS consent_grants_created_idx;
+DROP INDEX IF EXISTS oauth_authorization_codes_expires_idx;
+DROP INDEX IF EXISTS oauth_tokens_revoked_idx;
+DROP INDEX IF EXISTS oauth_tokens_expires_idx;
+DROP TABLE IF EXISTS agent_tool_calls CASCADE;
+ALTER TABLE oauth_tokens DROP COLUMN IF EXISTS resource;
 DROP TABLE IF EXISTS consent_grants CASCADE;
 DROP TABLE IF EXISTS oauth_tokens CASCADE;
 DROP TABLE IF EXISTS oauth_authorization_codes CASCADE;
