@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"testing"
+
+	"bizMate/repository"
 )
 
 func noopHandler(context.Context, ToolEnv, json.RawMessage) (ToolResult, error) {
@@ -12,6 +14,22 @@ func noopHandler(context.Context, ToolEnv, json.RawMessage) (ToolResult, error) 
 
 func testTool(name string, tier MCPTier) Tool {
 	return Tool{Name: name, InputSchema: json.RawMessage(`{"type":"object"}`), MCPTier: tier, Handler: noopHandler}
+}
+
+// The registry may only read agent and approval state: no write tool may
+// target agents, approvals, permissions or roles. This is what keeps an agent
+// from approving itself or widening its own scope; deciding approvals is a
+// human-only endpoint.
+func TestNoToolCanManageAgentsApprovalsOrPermissions(t *testing.T) {
+	for _, tool := range DefaultRegistry().List() {
+		if tool.Risk == RiskRead {
+			continue
+		}
+		switch tool.ObjectType {
+		case repository.AgentObjectType, repository.PermissionObjectType, repository.RoleObjectType:
+			t.Errorf("write tool %s targets %s", tool.Name, tool.ObjectType)
+		}
+	}
 }
 
 func TestRegistryRejectsDuplicates(t *testing.T) {
