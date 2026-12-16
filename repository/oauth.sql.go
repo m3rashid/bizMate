@@ -38,6 +38,17 @@ func (q *Queries) ClaimOAuthClientWorkspace(ctx context.Context, arg ClaimOAuthC
 	return i, err
 }
 
+const countActiveTokensInFamily = `-- name: CountActiveTokensInFamily :one
+select count(*) from oauth_tokens where family_id = $1 and revoked_at is null
+`
+
+func (q *Queries) CountActiveTokensInFamily(ctx context.Context, familyID uuid.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, countActiveTokensInFamily, familyID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const countRecentConnectionsForUser = `-- name: CountRecentConnectionsForUser :one
 select count(*) from agent_connections
 where user_id = $1 and workspace_id = $2 and created_at > $3

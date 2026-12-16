@@ -175,7 +175,13 @@ func ensureConnection(ctx context.Context, q *repository.Queries, clientID, user
 		if err != nil {
 			return repository.AgentConnection{}, err
 		}
-		// a re-consent can widen or narrow the scopes: mirror them on the agent
+		// a re-consent may narrow the scopes, and tokens carry their own scope
+		// copy: revoke every old token so none outlives the consent it was
+		// issued under. The exchange issues a fresh pair in the same tx.
+		if err := q.RevokeConnectionTokens(ctx, existing.ID); err != nil {
+			return repository.AgentConnection{}, err
+		}
+		// mirror the scopes on the agent
 		if err := q.DeleteAgentScopes(ctx, existing.AgentID); err != nil {
 			return repository.AgentConnection{}, err
 		}
@@ -356,11 +362,17 @@ func (s Service) Refresh(ctx context.Context, clientID uuid.UUID, refreshToken s
 		return Tokens{}, ErrInvalidGrant
 	}
 	if row.RevokedAt.Valid {
-		connection, _ := q.GetAgentConnection(ctx, row.ConnectionID)
-		_ = q.RevokeTokenFamily(ctx, row.FamilyID)
-		_, _ = q.RevokeAgentConnection(ctx, row.ConnectionID)
-		_ = tx.Commit(ctx)
-		logConnectionRevoked(connection.WorkspaceID, connection.AgentID, connection.UserID, connection.ID, "refresh_reuse")
+		// reuse means theft only when the family is still live: a token revoked
+		// on purpose (re-consent, policy change, client removal) must just fail,
+		// not take the whole connection down with it
+		active, _ := q.CountActiveTokensInFamily(ctx, row.FamilyID)
+		if active > 0 {
+			connection, _ := q.GetAgentConnection(ctx, row.ConnectionID)
+			_ = q.RevokeTokenFamily(ctx, row.FamilyID)
+			_, _ = q.RevokeAgentConnection(ctx, row.ConnectionID)
+			_ = tx.Commit(ctx)
+			logConnectionRevoked(connection.WorkspaceID, connection.AgentID, connection.UserID, connection.ID, "refresh_reuse")
+		}
 		return Tokens{}, ErrInvalidGrant
 	}
 	if !row.ExpiresAt.Valid || time.Now().After(row.ExpiresAt.Time) {

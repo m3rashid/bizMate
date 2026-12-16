@@ -116,6 +116,16 @@ func updateWorkspacePolicy(w http.ResponseWriter, r *http.Request) error {
 	}
 	queries := repository.New(pgConn)
 
+	// closing external access must also cut connections that were already
+	// authorized: their tokens carry the old consent and would keep working
+	// for up to a refresh-token lifetime. Revoked first so a failed save
+	// leaves nothing half-applied.
+	if req.ExternalPolicy == "closed" {
+		if err := queries.RevokeWorkspaceConnectionTokens(r.Context(), workspaceId); err != nil {
+			return utils.NewError(http.StatusInternalServerError)
+		}
+	}
+
 	row, err := queries.UpsertWorkspaceAgentPolicy(r.Context(), repository.UpsertWorkspaceAgentPolicyParams{
 		WorkspaceID:          workspaceId,
 		Enabled:              req.Enabled,

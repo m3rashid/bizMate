@@ -125,6 +125,9 @@ update oauth_tokens set revoked_at = now() where id = $1 and revoked_at is null;
 -- name: RevokeTokenFamily :exec
 update oauth_tokens set revoked_at = now() where family_id = $1 and revoked_at is null;
 
+-- name: CountActiveTokensInFamily :one
+select count(*) from oauth_tokens where family_id = $1 and revoked_at is null;
+
 -- name: RevokeConnectionTokens :exec
 update oauth_tokens set revoked_at = now() where connection_id = $1 and revoked_at is null;
 
