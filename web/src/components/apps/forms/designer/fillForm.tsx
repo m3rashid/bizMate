@@ -250,7 +250,7 @@ export const FormFillup = (props: FormFillupProps) => {
 				</div>
 			)}
 		</div>
-	) : earlierResponse && !form?.allow_response_update ? (
+	) : earlierResponse && !form?.allow_response_update && !form?.allow_multiple_responses ? (
 		// say it now instead of after the responder fills the form in again
 		<div className='flex h-[calc(100vh-48px)] items-center justify-center p-4 text-center'>
 			<div className='bg-successLight flex items-center gap-4 rounded-lg p-4 px-16'>
