@@ -1,9 +1,11 @@
 package utils
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"strings"
 
@@ -29,6 +31,28 @@ func ParseBodyAndValidateHTTP[T interface{}](r *http.Request, str *T) error {
 	}
 
 	return nil
+}
+
+// ParseBodyAndValidateWithFieldsHTTP is ParseBodyAndValidateHTTP plus the set
+// of top-level JSON keys that were present in the body. Update handlers use it
+// to tell an omitted field (keep the stored value) from one explicitly sent as
+// null or zero (clear it).
+func ParseBodyAndValidateWithFieldsHTTP[T interface{}](r *http.Request, str *T) (map[string]json.RawMessage, error) {
+	body, err := io.ReadAll(r.Body)
+	if err != nil {
+		return nil, errors.New(i18n.ToLocalStringCtx(r.Context(), "invalid data provided"))
+	}
+	r.Body = io.NopCloser(bytes.NewReader(body))
+
+	if err := ParseBodyAndValidateHTTP(r, str); err != nil {
+		return nil, err
+	}
+
+	fields := map[string]json.RawMessage{}
+	if err := json.Unmarshal(body, &fields); err != nil {
+		return nil, errors.New(i18n.ToLocalStringCtx(r.Context(), "invalid data provided"))
+	}
+	return fields, nil
 }
 
 func formatValidatorErrors(localize func(string) string, valErrors validator.ValidationErrors) string {

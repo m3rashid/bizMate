@@ -149,16 +149,13 @@ func updateProject(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	reqBody := contracts.UpdateProjectReqBody{}
-	if err := utils.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
+	fields, err := utils.ParseBodyAndValidateWithFieldsHTTP(r, &reqBody)
+	if err != nil {
 		return utils.NewError(http.StatusBadRequest, err.Error())
 	}
 	name, ok := normalizeProjectName(reqBody.Name)
 	if !ok {
 		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid project name"))
-	}
-	status, ok := normalizeProjectStatus(reqBody.Status)
-	if !ok {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid project status"))
 	}
 
 	pgConn, err := utils.GetPostgresDB()
@@ -175,6 +172,25 @@ func updateProject(w http.ResponseWriter, r *http.Request) error {
 		return utils.NewError(http.StatusInternalServerError)
 	}
 
+	// a field absent from the body keeps its stored value; a field that is
+	// present (even as null) replaces it
+	status := existing.Status
+	if _, present := fields["status"]; present {
+		normalized, valid := normalizeProjectStatus(reqBody.Status)
+		if !valid {
+			return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid project status"))
+		}
+		status = normalized
+	}
+	description := existing.Description
+	if _, present := fields["description"]; present {
+		description = reqBody.Description
+	}
+	targetDate := existing.TargetDate
+	if _, present := fields["target_date"]; present {
+		targetDate = toPgTimestamptz(reqBody.TargetDate)
+	}
+
 	tx, err := pgConn.Begin(r.Context())
 	if err != nil {
 		return utils.NewError(http.StatusInternalServerError)
@@ -186,9 +202,9 @@ func updateProject(w http.ResponseWriter, r *http.Request) error {
 		ID:          existing.ID,
 		WorkspaceID: workspaceId,
 		Name:        name,
-		Description: reqBody.Description,
+		Description: description,
 		Status:      status,
-		TargetDate:  toPgTimestamptz(reqBody.TargetDate),
+		TargetDate:  targetDate,
 		UpdatedByID: pgtype.UUID{Bytes: userId, Valid: true},
 	}); err != nil {
 		return utils.NewError(http.StatusInternalServerError)

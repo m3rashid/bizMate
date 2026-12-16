@@ -69,21 +69,14 @@ func updateTask(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	reqBody := contracts.UpdateTaskReqBody{}
-	if err := utils.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
+	fields, err := utils.ParseBodyAndValidateWithFieldsHTTP(r, &reqBody)
+	if err != nil {
 		return utils.NewError(http.StatusBadRequest, err.Error())
 	}
 
 	title, ok := taskservice.NormalizeTaskTitle(reqBody.Title)
 	if !ok {
 		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid task title"))
-	}
-	status, ok := taskservice.NormalizeTaskStatus(reqBody.Status)
-	if !ok {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid task status"))
-	}
-	priority, ok := taskservice.NormalizeTaskPriority(reqBody.Priority)
-	if !ok {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid task priority"))
 	}
 
 	pgConn, err := utils.GetPostgresDB()
@@ -115,7 +108,36 @@ func updateTask(w http.ResponseWriter, r *http.Request) error {
 		}
 	}
 
-	dueDate := taskservice.ToPgTimestamptz(reqBody.DueDate)
+	// a field absent from the body keeps its stored value; a field that is
+	// present (even as null or empty) replaces it
+	status := existing.Status
+	if _, present := fields["status"]; present {
+		normalized, valid := taskservice.NormalizeTaskStatus(reqBody.Status)
+		if !valid {
+			return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid task status"))
+		}
+		status = normalized
+	}
+	priority := existing.Priority
+	if _, present := fields["priority"]; present {
+		normalized, valid := taskservice.NormalizeTaskPriority(reqBody.Priority)
+		if !valid {
+			return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid task priority"))
+		}
+		priority = normalized
+	}
+	description := existing.Description
+	if _, present := fields["description"]; present {
+		description = reqBody.Description
+	}
+	dueDate := existing.DueDate
+	if _, present := fields["due_date"]; present {
+		dueDate = taskservice.ToPgTimestamptz(reqBody.DueDate)
+	}
+	projectID := existing.ProjectID
+	if _, present := fields["project_id"]; present {
+		projectID = taskservice.ToPgUUID(reqBody.ProjectID)
+	}
 	dueDateChanged := existing.DueDate.Valid != dueDate.Valid || (dueDate.Valid && !existing.DueDate.Time.Equal(dueDate.Time))
 
 	tx, err := pgConn.Begin(r.Context())
@@ -129,11 +151,11 @@ func updateTask(w http.ResponseWriter, r *http.Request) error {
 		ID:          existing.ID,
 		WorkspaceID: workspaceId,
 		Title:       title,
-		Description: reqBody.Description,
+		Description: description,
 		Status:      status,
 		Priority:    priority,
 		DueDate:     dueDate,
-		ProjectID:   taskservice.ToPgUUID(reqBody.ProjectID),
+		ProjectID:   projectID,
 		UpdatedByID: taskservice.ToPgUUID(&userId),
 	}); err != nil {
 		return utils.NewError(http.StatusInternalServerError)
@@ -146,17 +168,21 @@ func updateTask(w http.ResponseWriter, r *http.Request) error {
 		}
 	}
 
-	if err := taskservice.ReplaceTaskAssignees(r.Context(), txQueries, existing.ID, workspaceId, reqBody.Assignees); err != nil {
-		if errors.Is(err, taskservice.ErrUnknownAssignee) {
-			return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown assignee"))
+	if _, present := fields["assignees"]; present {
+		if err := taskservice.ReplaceTaskAssignees(r.Context(), txQueries, existing.ID, workspaceId, reqBody.Assignees); err != nil {
+			if errors.Is(err, taskservice.ErrUnknownAssignee) {
+				return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown assignee"))
+			}
+			return utils.NewError(http.StatusInternalServerError)
 		}
-		return utils.NewError(http.StatusInternalServerError)
 	}
-	if err := taskservice.ReplaceTaskLabels(r.Context(), txQueries, existing.ID, workspaceId, reqBody.LabelIDs); err != nil {
-		if errors.Is(err, taskservice.ErrUnknownLabel) {
-			return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown label"))
+	if _, present := fields["label_ids"]; present {
+		if err := taskservice.ReplaceTaskLabels(r.Context(), txQueries, existing.ID, workspaceId, reqBody.LabelIDs); err != nil {
+			if errors.Is(err, taskservice.ErrUnknownLabel) {
+				return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown label"))
+			}
+			return utils.NewError(http.StatusInternalServerError)
 		}
-		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	if err := tx.Commit(r.Context()); err != nil {
