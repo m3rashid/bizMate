@@ -74,7 +74,11 @@ type ToolResult struct {
 }
 
 type Tool struct {
-	Name        string
+	Name string
+	// Source is the fully-qualified function that implements the tool, filled
+	// by the tool factory. The manifest test compares it to the authoritative
+	// path per module so a second implementation cannot silently take over.
+	Source      string
 	Description string
 	InputSchema json.RawMessage
 	ObjectType  repository.ObjectType
