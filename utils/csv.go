@@ -5,8 +5,7 @@ import (
 	"strings"
 )
 
-// SafeCsvCell neutralizes spreadsheet formulas: Excel and LibreOffice evaluate
-// cells starting with =, +, - or @ (also after leading whitespace).
+// SafeCsvCell neutralizes spreadsheet formulas: Excel evaluates cells starting with =, +, - or @ (even after whitespace).
 func SafeCsvCell(value interface{}) string {
 	text := fmt.Sprint(value)
 	if _, ok := value.(string); !ok {

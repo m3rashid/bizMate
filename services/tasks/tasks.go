@@ -1,5 +1,4 @@
-// Package tasks is the shared task domain: HTTP handlers and agent tools call
-// the same functions, so the agent can never do less (or more) than the UI.
+// Package tasks is the shared task domain: HTTP handlers and agent tools call the same functions.
 package tasks
 
 import (
@@ -61,11 +60,9 @@ func NormalizeTaskPriority(priority int16) (int16, bool) {
 	return priority, true
 }
 
-// CreateInput is the shared create payload: the HTTP body and the agent tool
-// schema both map onto it.
+// CreateInput is the shared create payload: the HTTP body and the agent tool schema both map onto it.
 type CreateInput struct {
-	// ID is set by the caller when the object id must be known before creation
-	// (the agent proposes an action with a fixed id so undo can find it).
+	// ID lets the caller fix the object id up front: the agent proposes an action with it so undo can find it.
 	ID          uuid.UUID   `json:"-"`
 	Title       string      `json:"title" validate:"required"`
 	Description string      `json:"description"`
@@ -80,13 +77,10 @@ type CreateInput struct {
 	SourceID    *string     `json:"source_id"`
 }
 
-// Create is the one create-task path. It validates, persists the task with its
-// assignees and labels in one transaction, then notifies and dispatches the
-// workflow trigger after the commit.
+// Create is the only create path: validate, persist with assignees/labels in one tx, then notify/dispatch after commit.
 var ErrUnknownProject = errors.New("unknown project")
 
-// ValidateProjectID refuses a project that is not in the workspace: tasks only
-// filter on workspace_id, so an unchecked id would link two tenants' rows.
+// ValidateProjectID refuses a project outside the workspace: an unchecked id would let tasks link two tenants' rows.
 func ValidateProjectID(ctx context.Context, queries *repository.Queries, workspaceID uuid.UUID, projectID *uuid.UUID) error {
 	if projectID == nil || *projectID == uuid.Nil {
 		return nil
@@ -187,8 +181,7 @@ func ReplaceTaskAssignees(ctx context.Context, queries *repository.Queries, task
 		return err
 	}
 	for _, assignee := range assignees {
-		// the query only inserts members of this workspace, so zero rows means
-		// an unknown or removed user
+		// the query only inserts members of this workspace, so zero rows means an unknown or removed user
 		rows, err := queries.AddTaskAssignee(ctx, repository.AddTaskAssigneeParams{TaskID: taskId, UserID: assignee, WorkspaceID: workspaceId})
 		if err != nil {
 			return err

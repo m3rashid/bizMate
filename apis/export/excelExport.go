@@ -69,8 +69,7 @@ func handleExcelExport(reqBody contracts.ExportTableReqBody, allData []map[strin
 	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%s", excelFileName))
 	w.Header().Set("File-Name", excelFileName)
 	w.Header().Set("Content-Length", fmt.Sprintf("%d", buf.Len()))
-	// the workbook is complete: free the global generation slot before writing
-	// it to a possibly slow client
+	// the workbook is complete: free the global generation slot before writing it to a possibly slow client
 	releaseGlobal()
 	if _, err := buf.WriteTo(w); err != nil {
 		return err
@@ -142,8 +141,7 @@ func handleExcelExportRows(
 	w.Header().Set("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%s", excelFileName))
 	w.Header().Set("File-Name", excelFileName)
-	// rows are generated: free the global generation slot before f.Write
-	// streams the workbook to a possibly slow client
+	// rows are generated: free the global generation slot before f.Write streams the workbook to a possibly slow client
 	releaseGlobal()
 	return f.Write(w)
 }

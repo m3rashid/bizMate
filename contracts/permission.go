@@ -8,9 +8,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// PermissionObjectType is the object a permission applies to. It aliases the
-// domain type, so handlers keep using repository.ObjectType; the constants
-// below exist so tygo can emit the string-literal union for the web client.
+// PermissionObjectType is what a permission applies to; it aliases the domain type so tygo emits the web union.
 type PermissionObjectType = repository.ObjectType
 
 const (
@@ -30,9 +28,7 @@ const (
 	PermissionObjectTypeAgent           PermissionObjectType = "agent"
 )
 
-// PermissionLevel is a permission bitmask: one entry can hold several single
-// levels OR-ed together, so the constants are the single bits, not every
-// combination. It aliases the domain type like PermissionObjectType.
+// PermissionLevel is a bitmask: entries may OR several levels, so constants are single bits; aliases the domain type.
 type PermissionLevel = repository.PermissionLevel
 
 const (
@@ -45,8 +41,7 @@ const (
 	PermissionLevelAdmin  PermissionLevel = 64
 )
 
-// RolePermission is one permission entry: a level on an object type, scoped to
-// an object (nil uuid means workspace-wide) and optionally granted to a user.
+// RolePermission is one entry: a level on an object type, scoped to an object (nil = workspace-wide), optional user.
 type RolePermission struct {
 	ObjectType PermissionObjectType `json:"object_type"`
 	ObjectID   uuid.UUID            `json:"object_id"`
@@ -63,8 +58,7 @@ func RolePermissionFromModel(permission repository.SingleRolePermission) RolePer
 	}
 }
 
-// RolePermissionsFromModels keeps a nil list nil so the JSON payload is
-// unchanged (null stays null, a list stays a list).
+// RolePermissionsFromModels keeps a nil list nil so JSON stays unchanged (null stays null).
 func RolePermissionsFromModels(permissions repository.RolePermissions) []RolePermission {
 	if permissions == nil {
 		return nil
@@ -76,9 +70,7 @@ func RolePermissionsFromModels(permissions repository.RolePermissions) []RolePer
 	return out
 }
 
-// Role is one workspace role plus display-only translated labels. Name and
-// Description are what default-role matching and the role editor use, so a
-// locale must never replace them.
+// Role is a workspace role plus display-only labels; Name and Description stay canonical for matching and editing.
 type Role struct {
 	ID                 uuid.UUID        `json:"id"`
 	Name               string           `json:"name"`

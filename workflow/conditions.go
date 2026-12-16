@@ -9,8 +9,7 @@ import (
 	"bizMate/repository"
 )
 
-// LookupPath resolves a dotted path ("response.score", "trigger.task_id")
-// against the trigger payload. The "trigger." prefix is optional.
+// LookupPath resolves a dotted path ("trigger.task_id") against the trigger payload; the "trigger." prefix is optional.
 func LookupPath(payload map[string]interface{}, path string) (interface{}, bool) {
 	path = strings.TrimPrefix(strings.TrimSpace(path), "trigger.")
 	if path == "" {
@@ -30,8 +29,7 @@ func LookupPath(payload map[string]interface{}, path string) (interface{}, bool)
 	return current, true
 }
 
-// EvaluateConditions applies the stored tree: root Match joins groups, each
-// group's Match joins its conditions. No groups means "always run".
+// EvaluateConditions applies the stored tree: root Match joins groups, group Match joins conditions; empty runs all.
 func EvaluateConditions(set repository.WorkflowConditionSet, payload map[string]interface{}) bool {
 	if len(set.Groups) == 0 {
 		return true
@@ -199,9 +197,7 @@ func toString(value interface{}) string {
 	}
 }
 
-// withStepResult exposes an action's output to later conditions and templates
-// as steps.<1-based action number>.<key>. The action number matches the run
-// history, and log indexes are stable even after a branch splices its actions.
+// withStepResult exposes an action's output as steps.<n>.<key>; n is 1-based and indexes survive branch splices.
 func withStepResult(payload map[string]interface{}, index int, output map[string]interface{}) map[string]interface{} {
 	if len(output) == 0 {
 		return payload
@@ -215,8 +211,7 @@ func withStepResult(payload map[string]interface{}, index int, output map[string
 	return payload
 }
 
-// RenderTemplate substitutes {{path}} with a payload value; unknown paths are
-// left empty rather than failing the action.
+// RenderTemplate substitutes {{path}} with a payload value; unknown paths stay empty rather than failing the action.
 func RenderTemplate(template string, payload map[string]interface{}) string {
 	if !strings.Contains(template, "{{") {
 		return template

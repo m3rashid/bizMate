@@ -19,8 +19,7 @@ CREATE TABLE IF NOT EXISTS users (
   two_factor_enabled boolean NOT NULL DEFAULT false
 );
 
--- emails are case-insensitive (RFC 5321): enforce uniqueness on the folded
--- form so registering BOB@x cannot squat bob@x
+-- emails are case-insensitive (RFC 5321): enforce uniqueness on the folded form so registering BOB@x cannot squat bob@x
 CREATE UNIQUE INDEX users_email_lower_unique ON users (lower(email));
 
 CREATE TABLE IF NOT EXISTS workspaces (
@@ -54,8 +53,7 @@ ALTER TABLE ONLY users_workspaces_relation ADD CONSTRAINT fk_users_workspace_rel
 
 ALTER TABLE ONLY workspaces ADD CONSTRAINT fk_workspaces_created_by_user FOREIGN KEY (created_by_id) REFERENCES users(id) ON UPDATE CASCADE ON DELETE CASCADE;
 
--- revocable sessions: the JWT carries the session id and auth middleware
--- rejects a token whose row is missing or revoked
+-- revocable sessions: the JWT carries the session id and auth middleware rejects a token whose row is missing or revoked
 CREATE TABLE IF NOT EXISTS user_sessions (
   id uuid PRIMARY KEY,
   user_id uuid NOT NULL,
@@ -81,8 +79,7 @@ CREATE TABLE IF NOT EXISTS user_recovery_codes (
 
 ALTER TABLE ONLY user_recovery_codes ADD CONSTRAINT fk_user_recovery_codes_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE;
 
--- passkeys: one row per registered WebAuthn credential. The credential JSON
--- holds the public key, sign counter and flags the WebAuthn library needs.
+-- passkeys: one row per registered WebAuthn credential; the credential JSON holds the public key, sign counter and flags the WebAuthn library needs
 CREATE TABLE IF NOT EXISTS user_passkeys (
   id uuid PRIMARY KEY,
   user_id uuid NOT NULL,

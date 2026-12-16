@@ -13,8 +13,7 @@ import { useTranslation } from 'react-i18next';
 export type { WorkspaceMember } from './members';
 export { workspaceMemberOptions } from './members';
 
-// Member lookup for pickers: only requires workspace membership, unlike the
-// paginated users list which needs user-management permission.
+// Member lookup for pickers: needs only workspace membership, unlike the paginated users list (user-management permission).
 export function useGetWorkspaceMembersQuery(workspaceId: string) {
 	return useQuery({
 		queryKey: [queryKeys.users, workspaceId, 'members'],
@@ -26,8 +25,7 @@ export function useGetWorkspaceListQuery() {
 	return useQuery({
 		queryKey: [queryKeys.workspaces],
 		queryFn: () => apiClient<ApiResponse<Workspace[]>>('/auth/workspaces'),
-		// also read on every workspace page for the accent color: keep it fresh
-		// enough to be useful but don't refetch on every navigation
+		// also read on every workspace page for the accent color: fresh enough to be useful, but no refetch per navigation
 		staleTime: 60 * 1000,
 		refetchOnWindowFocus: true,
 	});

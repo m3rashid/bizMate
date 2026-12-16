@@ -1,7 +1,6 @@
 import { Activity } from './types';
 
-// Readable labels for the log codes emitted by the Go API. Unknown codes fall
-// back to the prettified code, so a new event is never hidden.
+// readable labels for the Go API's log codes; unknown codes fall back to the prettified code, so no event is hidden
 const actionLabels: Record<string, string> = {
 	user_register: 'Registered',
 	user_login: 'Logged in',

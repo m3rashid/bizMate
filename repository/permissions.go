@@ -13,8 +13,7 @@ const (
 	PermissionLevelExport PermissionLevel = 32
 	PermissionLevelAdmin  PermissionLevel = 64
 
-	// PermissionLevelAll is the mask of every valid single level; levels may be
-	// combined with OR (e.g. create|update = 12) but must stay inside it.
+	// PermissionLevelAll is the mask of every valid single level; levels may be OR-combined but must stay inside it.
 	PermissionLevelAll PermissionLevel = 127
 )
 

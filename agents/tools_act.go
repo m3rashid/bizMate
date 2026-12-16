@@ -16,8 +16,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-// CreateTools are the v1 write capabilities. Every one goes through the
-// approval policy in the executor; none of them changes permissions.
+// CreateTools are the v1 write capabilities: all go through the executor's approval policy; none changes permissions.
 type createEventInput struct {
 	Name      string `json:"name"`
 	StartTime string `json:"start_time"`
@@ -41,8 +40,7 @@ func createEventTool() Tool {
 			return nil, ErrInvalidInput
 		}
 		if env.ObjectID == uuid.Nil {
-			// act-within-scope and MCP act calls reach the handler without the
-			// pre-generated id the approval path provides
+			// act-within-scope and MCP act calls reach the handler without the pre-generated id the approval path provides
 			id, err := utils.GenerateUuidV7()
 			if err != nil {
 				return nil, err
@@ -123,9 +121,7 @@ func sendNotificationTool() Tool {
 		Schema:      json.RawMessage(`{"type":"object","required":["user_id","title"],"properties":{"user_id":{"type":"string"},"title":{"type":"string"},"body":{"type":"string"},"link":{"type":"string"}}}`),
 		ObjectType:  repository.WorkspaceObjectType,
 		Level:       repository.PermissionLevelCreate,
-		// high risk: the content can be steered by attacker-controlled input
-		// (form responses) and lands in another member's inbox, so it always
-		// needs a person even under act_within_scope
+		// high risk: attacker-steerable content lands in another member's inbox, so it needs a person even under act_within_scope.
 		Risk:    RiskHighWrite,
 		MCPTier: MCPTierAct,
 		Summary: func(out map[string]string) string { return "Sent notification " + out["id"] },
@@ -279,8 +275,7 @@ func CreateTools() []Tool {
 				return fmt.Sprintf("Created task %q.", task.Title)
 			},
 			Prepare: func(input *tasks.CreateInput, env ToolEnv) {
-				// the approval stored this id: the created task must carry it
-				// so undo can find the object
+				// the approval stored this id: the created task must carry it so undo can find the object
 				input.ID = env.ObjectID
 				if input.SourceType == "" {
 					input.SourceType = "agent"

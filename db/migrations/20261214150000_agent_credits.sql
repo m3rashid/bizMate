@@ -12,8 +12,7 @@ CREATE TABLE IF NOT EXISTS credit_accounts (
   CHECK (reserved >= 0 AND used >= 0 AND reserved + used <= "limit")
 );
 
--- one pool and one background account per workspace and period, one allowance
--- per user and period
+-- one pool and one background account per workspace and period, one allowance per user and period
 CREATE UNIQUE INDEX IF NOT EXISTS credit_accounts_workspace_uniq
   ON credit_accounts (workspace_id, kind, period_start) WHERE user_id IS NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS credit_accounts_user_uniq
@@ -22,8 +21,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS credit_accounts_user_uniq
 ALTER TABLE ONLY credit_accounts ADD CONSTRAINT fk_credit_accounts_workspace FOREIGN KEY (workspace_id) REFERENCES workspaces(id) ON DELETE CASCADE;
 ALTER TABLE ONLY credit_accounts ADD CONSTRAINT fk_credit_accounts_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE;
 
--- append-only journal of reserved and used deltas. The account balances are a
--- materialization of this journal and can always be reconciled from it.
+-- append-only journal of reserved and used deltas; the account balances are a materialization of this journal and can always be reconciled from it
 CREATE TABLE IF NOT EXISTS credit_ledger (
   id uuid PRIMARY KEY,
   step_id uuid NOT NULL,

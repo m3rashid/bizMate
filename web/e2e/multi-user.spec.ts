@@ -2,8 +2,7 @@ import { expect, findUserPage, test, uniqueSuffix, type StorageState } from './f
 import { registerUser } from './accounts';
 import { tokenFromMailbox } from './mailbox';
 
-// Both scenarios mutate workspace state (invite acceptance, role assignment),
-// so they run serially. Each one creates its own entities with a unique suffix.
+// Both scenarios mutate workspace state (invite acceptance, role assignment), so they run serially; each creates its own entities with a unique suffix.
 test.describe.configure({ mode: 'serial' });
 
 test.describe('multi-user scenarios', () => {
@@ -11,9 +10,7 @@ test.describe('multi-user scenarios', () => {
 		const suffix = uniqueSuffix(testInfo);
 		const email = `e2e-invitee-${suffix}@bizmate.test`;
 
-		// register the invitee: the invite is addressed to this exact email.
-		// Registration alone opens no session, so the helper verifies the address
-		// from the delivered email and logs in.
+		// register the invitee: the invite is addressed to this exact email; the helper verifies the address from the delivered mail and logs in, since registration alone opens no session
 		const invitee = await registerUser(baseURL, { name: `E2E Invitee ${suffix}`, email, password: fixtures.password });
 		const inviteeState: StorageState = invitee.state;
 
@@ -39,8 +36,7 @@ test.describe('multi-user scenarios', () => {
 		]);
 		expect(acceptResponse.status()).toBe(200);
 
-		// the member list can lag the accepted invite and the new member may be
-		// on any page: find them through the API, then retry the page
+		// the member list can lag the accepted invite and the new member may be on any page: find them via the API, then retry the page
 		let userPage = 1;
 		await expect(async () => {
 			userPage = await findUserPage(owner, fixtures.workspace.id, email);

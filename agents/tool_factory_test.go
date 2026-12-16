@@ -59,8 +59,7 @@ func TestNewToolBindsOperation(t *testing.T) {
 	}
 }
 
-// TestCreateTaskSchemaMatchesServiceInput is the drift guard: the model-visible
-// schema must expose every field the service accepts.
+// TestCreateTaskSchemaMatchesServiceInput is the drift guard: the model-visible schema must expose every service field.
 func TestCreateTaskSchemaMatchesServiceInput(t *testing.T) {
 	tool, ok := NewRegistry(CreateTools()...).Get("tasks.create")
 	if !ok {

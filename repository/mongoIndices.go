@@ -10,9 +10,7 @@ import (
 	"go.mongodb.org/mongo-driver/mongo/options"
 )
 
-// EnsureActivityTTL installs or removes the activity-log TTL. Self-hosted
-// installs delete nothing unless retention is enabled (TRD 18), so the index
-// is also dropped when retention is turned off.
+// EnsureActivityTTL installs/removes the activity-log TTL; retention is opt-in (TRD 18), so it is dropped when off.
 func EnsureActivityTTL(ctx context.Context, db *mongo.Database, enabled bool) error {
 	collection := db.Collection(LOG_COLLECTION_NAME)
 	if enabled {
@@ -22,9 +20,7 @@ func EnsureActivityTTL(ctx context.Context, db *mongo.Database, enabled bool) er
 		})
 		return err
 	}
-	// a missing index is the expected state the first time this runs; any
-	// other failure must not be swallowed, or an old TTL keeps deleting logs
-	// after retention was turned off
+	// a missing index is expected on first run; any other failure must not be swallowed or an old TTL keeps deleting logs
 	if _, err := collection.Indexes().DropOne(ctx, "log_ttl"); err != nil {
 		var cmdErr mongo.CommandError
 		if !errors.As(err, &cmdErr) || cmdErr.Code != 27 { // IndexNotFound
@@ -35,11 +31,9 @@ func EnsureActivityTTL(ctx context.Context, db *mongo.Database, enabled bool) er
 }
 
 func CreateMongoCollectionIndices(ctx context.Context, db *mongo.Database) error {
-	// form responses moved to Postgres; this collection keeps only legacy rows
-	// until the one-off migration is run, so it no longer needs indexes.
+	// form responses moved to Postgres: this collection keeps only legacy rows until the one-off migration, so no indexes.
 
-	// drafts: resumable partial responses, one per form and draft key, expiring
-	// so an abandoned draft cannot outlive its usefulness
+	// drafts: resumable partial responses, expiring so an abandoned draft cannot outlive its usefulness
 	_, err := db.Collection(FORM_DRAFTS_COLLECTION_NAME).Indexes().CreateMany(ctx, []mongo.IndexModel{
 		{
 			Keys:    bson.D{{Key: "form_id", Value: 1}, {Key: "workspace_id", Value: 1}, {Key: "draft_key", Value: 1}},

@@ -18,13 +18,10 @@ import (
 	"github.com/teambition/rrule-go"
 )
 
-// maxCalendarRange bounds a client-supplied window; the widest real view is a
-// month grid, about six weeks.
+// maxCalendarRange bounds a client-supplied window; the widest real view is a month grid, about six weeks.
 const maxCalendarRange = 45 * 24 * time.Hour
 
-// parseRequestedCalendarRange reads the exact window the browser shows. The
-// frontend works in the user's local time, so a UTC year/month/day window
-// would drop events near midnight.
+// parseRequestedCalendarRange reads the browser's local-time window; a UTC window would drop events near midnight.
 func parseRequestedCalendarRange(startRaw, endRaw string) (time.Time, time.Time, bool, error) {
 	if startRaw == "" || endRaw == "" {
 		return time.Time{}, time.Time{}, false, nil
@@ -43,8 +40,7 @@ func parseRequestedCalendarRange(startRaw, endRaw string) (time.Time, time.Time,
 	return start, end, true, nil
 }
 
-// requestedRangeOrFallback prefers the client's local-time window and keeps
-// the old year/month/day window for other API consumers.
+// requestedRangeOrFallback prefers the client's local-time window, keeping year/month/day for other consumers.
 func requestedRangeOrFallback(r *http.Request, fallbackStart, fallbackEnd pgtype.Timestamptz) (pgtype.Timestamptz, pgtype.Timestamptz, error) {
 	start, end, ok, err := parseRequestedCalendarRange(r.URL.Query().Get("start"), r.URL.Query().Get("end"))
 	if err != nil {
@@ -60,8 +56,7 @@ const create_event = "create_event"
 const update_event = "update_event"
 const delete_event = "delete_event"
 
-// parseEventTimes parses the RFC3339 timestamps the frontend submits and
-// requires the event to end after it starts.
+// parseEventTimes parses the frontend's RFC3339 timestamps and requires the event to end after it starts.
 func parseEventTimes(startTimeRaw, endTimeRaw string) (pgtype.Timestamptz, pgtype.Timestamptz, error) {
 	startTime, err := time.Parse(time.RFC3339, startTimeRaw)
 	if err != nil {
@@ -78,14 +73,7 @@ func parseEventTimes(startTimeRaw, endTimeRaw string) (pgtype.Timestamptz, pgtyp
 	return pgtype.Timestamptz{Time: startTime, Valid: true}, pgtype.Timestamptz{Time: endTime, Valid: true}, nil
 }
 
-// expandCalendarEvents materializes recurring events into per-occurrence rows
-// within the window, so the views render repeats like any other event. A
-// malformed or unparseable rule degrades to the single stored occurrence
-// rather than failing the whole calendar.
-//
-// Both loops are capped: a crafted rule (FREQ=SECONDLY) would otherwise
-// materialize ~2.6M rows for a month view and OOM the handler, and a rule
-// with long pre-window history would burn CPU iterating to the window.
+// expandCalendarEvents materializes recurrences in-window; bad rules degrade to one row, capped loops prevent OOM.
 const (
 	// rows one recurring event may contribute to a view
 	maxRecurrenceRowsPerEvent = 500
@@ -170,8 +158,7 @@ func skippedOccurrences(ctx context.Context, queries *repository.Queries, events
 	return skipped
 }
 
-// withUntil closes a recurrence rule just before an occurrence, so a series
-// can be split into "before" and "from here on".
+// withUntil caps a recurrence rule just before an occurrence, splitting a series into "before" and "from here on".
 func withUntil(rule string, until time.Time) string {
 	parts := strings.Split(rule, ";")
 	kept := make([]string, 0, len(parts)+1)
@@ -274,8 +261,7 @@ func attachCalendarParticipants(ctx context.Context, queries *repository.Queries
 	return response, nil
 }
 
-// sendExpandedCalendarEvents expands recurring masters for the window and adds
-// participants to every row.
+// sendExpandedCalendarEvents expands recurring masters for the window and adds participants to every row.
 func sendExpandedCalendarEvents(w http.ResponseWriter, r *http.Request, queries *repository.Queries, events []repository.CalendarEvent, startTime, endTime pgtype.Timestamptz) error {
 	expanded := expandCalendarEvents(events, skippedOccurrences(r.Context(), queries, events), startTime, endTime)
 	withParticipants, err := attachCalendarParticipants(r.Context(), queries, expanded)
@@ -305,8 +291,7 @@ func calendarParticipantIds(creatorId uuid.UUID, attendeeIds []uuid.UUID) []uuid
 	return ids
 }
 
-// workspaceMemberIds drops ids that are not active members of the workspace, so
-// an attendee list cannot leak a private event to an outside user.
+// workspaceMemberIds drops non-member ids so an attendee list cannot leak a private event to an outside user.
 func workspaceMemberIds(ctx context.Context, queries *repository.Queries, workspaceId uuid.UUID, ids []uuid.UUID) ([]uuid.UUID, error) {
 	if len(ids) == 0 {
 		return nil, nil
@@ -314,8 +299,7 @@ func workspaceMemberIds(ctx context.Context, queries *repository.Queries, worksp
 	return queries.FilterUsersInWorkspace(ctx, repository.FilterUsersInWorkspaceParams{WorkspaceID: workspaceId, UserIds: ids})
 }
 
-// resolvedAttendeeIds expands role selections to their current members, then
-// keeps only active workspace members.
+// resolvedAttendeeIds expands role selections to their current members, then keeps only active workspace members.
 func resolvedAttendeeIds(ctx context.Context, queries *repository.Queries, workspaceId uuid.UUID, attendeeIds, roleIds []uuid.UUID) ([]uuid.UUID, error) {
 	ids := append([]uuid.UUID{}, attendeeIds...)
 	if len(roleIds) > 0 {
@@ -331,8 +315,7 @@ func resolvedAttendeeIds(ctx context.Context, queries *repository.Queries, works
 	return workspaceMemberIds(ctx, queries, workspaceId, ids)
 }
 
-// saveCalendarParticipants adds the creator and attendees to an event; the
-// caller clears old rows first when replacing them.
+// saveCalendarParticipants adds creator and attendees to an event; caller clears old rows first when replacing.
 func saveCalendarParticipants(ctx context.Context, queries *repository.Queries, eventId, creatorId uuid.UUID, attendeeIds []uuid.UUID) error {
 	for _, userId := range calendarParticipantIds(creatorId, attendeeIds) {
 		if err := queries.AddCalendarEventParticipant(ctx, repository.AddCalendarEventParticipantParams{UserID: userId, EventID: eventId}); err != nil {
@@ -342,8 +325,7 @@ func saveCalendarParticipants(ctx context.Context, queries *repository.Queries, 
 	return nil
 }
 
-// saveCalendarInvites keeps one invite per attendee; an existing row keeps its
-// accepted/declined status instead of resetting to pending.
+// saveCalendarInvites keeps one invite per attendee; existing rows keep accepted/declined status rather than resetting.
 func saveCalendarInvites(ctx context.Context, queries *repository.Queries, eventId, organizerId uuid.UUID, attendeeIds []uuid.UUID) error {
 	for _, userId := range attendeeIds {
 		if userId == organizerId || userId == uuid.Nil {
@@ -365,8 +347,7 @@ func saveCalendarInvites(ctx context.Context, queries *repository.Queries, event
 	return nil
 }
 
-// canManageCalendarEvent lets the event creator edit or delete it; everyone
-// else needs workspace-wide admin rights.
+// canManageCalendarEvent lets the creator edit or delete; everyone else needs workspace-wide admin rights.
 func canManageCalendarEvent(r *http.Request, creatorId, userId uuid.UUID) bool {
 	return creatorId == userId || permissions.HasPermissionRequest(r, repository.WorkspaceObjectType, repository.PermissionLevelAdmin)
 }
@@ -382,8 +363,7 @@ func createCalendarEventRow(ctx context.Context, queries *repository.Queries, ev
 	return saveCalendarInvites(ctx, queries, event.ID, event.CreatedByID, attendeeIds)
 }
 
-// createBodyFromUpdate flattens an update body into the create shape the
-// shared insert mapping takes; tygo cannot flatten embedded structs.
+// createBodyFromUpdate flattens an update body into the create shape; tygo cannot flatten embedded structs.
 func createBodyFromUpdate(body contracts.UpdateCalendarEventReqBody) contracts.CreateCalendarEventReqBody {
 	return contracts.CreateCalendarEventReqBody{
 		Name:            body.Name,

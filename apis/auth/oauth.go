@@ -26,8 +26,7 @@ const (
 	oauthStateTTL    = 10 * time.Minute
 )
 
-// oauthHTTPClient bounds the token and userinfo calls so a hung provider
-// cannot hold a request forever.
+// oauthHTTPClient bounds the token and userinfo calls so a hung provider cannot hold a request forever.
 var oauthHTTPClient = &http.Client{Timeout: 10 * time.Second}
 
 type oauthProvider struct {
@@ -45,10 +44,7 @@ type oauthUser struct {
 
 var oauthProviders = map[string]oauthProvider{}
 
-// initOAuthProviders registers the providers reachable at /api/auth/:provider.
-// Google in real deployments; a generic OIDC issuer (the e2e mock) when
-// OAUTH_ISSUER_URL is set. URLs are derived from the issuer so startup makes no
-// discovery request and the provider works before the mock is fully up.
+// initOAuthProviders registers Google or OIDC (OAUTH_ISSUER_URL); issuer-derived URLs avoid startup discovery.
 func initOAuthProviders() {
 	if utils.Env.OAuthIssuerUrl != "" {
 		issuer := strings.TrimRight(utils.Env.OAuthIssuerUrl, "/")
@@ -85,8 +81,7 @@ func oauthProviderByName(name string) (oauthProvider, bool) {
 	return provider, ok
 }
 
-// signOAuthState binds the state cookie to the server secret, so a cookie
-// planted by a sibling origin cannot drive a login-CSRF flow.
+// signOAuthState binds the state cookie to the server secret so a sibling-origin cookie cannot drive login CSRF.
 func signOAuthState(payload string) string {
 	mac := hmac.New(sha256.New, []byte(utils.Env.SessionSecret))
 	mac.Write([]byte("oauth-state:" + payload))
@@ -102,8 +97,7 @@ func newOAuthState() (string, error) {
 	return payload + "." + signOAuthState(payload), nil
 }
 
-// validOAuthState verifies the cookie signature and expiry and returns the
-// nonce the provider must echo back, or "" when the cookie is unusable.
+// validOAuthState checks cookie signature and expiry, returning the echoed nonce, or "" if unusable.
 func validOAuthState(cookieValue string) string {
 	parts := strings.Split(cookieValue, ".")
 	if len(parts) != 3 {
@@ -120,9 +114,7 @@ func validOAuthState(cookieValue string) string {
 	return parts[0]
 }
 
-// oauthStateNonce is the random part of a signed state value: it is the only
-// piece sent to the provider, so the cookie (nonce + expiry + signature) is
-// what proves the callback belongs to this browser.
+// oauthStateNonce is the random part of a signed state: only it reaches the provider; the cookie proves the browser.
 func oauthStateNonce(state string) string {
 	nonce, _, _ := strings.Cut(state, ".")
 	return nonce
@@ -207,8 +199,7 @@ func authCallback(w http.ResponseWriter, r *http.Request) error {
 		http.Redirect(w, r, getRedirectUrl(false, "error=auth_failed"), http.StatusFound)
 		return nil
 	}
-	// a provider that says the address is unverified must not be trusted to
-	// link an existing account (that would be takeover); a fresh signup is fine
+	// an unverified address from the provider must not link an existing account (takeover); a fresh signup is fine.
 	unverifiedEmail := authCallbackUser.EmailVerified != nil && !*authCallbackUser.EmailVerified
 
 	toCreateNewUser := false
@@ -299,8 +290,7 @@ func authCallback(w http.ResponseWriter, r *http.Request) error {
 	go addUserToCache(dbUser)
 	updateUserLocale(r, queries, &dbUser)
 
-	// the OAuth provider proves who the user is, but an enabled second factor
-	// must still be asked for: hand the login page a challenge instead of a session
+	// the provider proves identity, but an enabled second factor is still asked for: hand the login page a challenge.
 	if dbUser.TwoFactorEnabled && !isTrustedDevice(r, dbUser) {
 		challenge, err := generateTwoFactorChallenge(dbUser)
 		if err != nil {
@@ -324,8 +314,7 @@ func authCallback(w http.ResponseWriter, r *http.Request) error {
 func logout(w http.ResponseWriter, r *http.Request) error {
 	userEmail := utils.UserEmailFromContext(r.Context())
 
-	// the route is public so logout always clears the cookie, but a valid
-	// session should also stop being listed as an active device
+	// the route is public so logout always clears the cookie, but a valid session should also stop being listed as a device.
 	if userID, sessionID := utils.ParseSessionFromToken(cookieValue(r, "token")); userID != uuid.Nil && sessionID != uuid.Nil {
 		if pgConn, err := utils.GetPostgresDB(); err == nil {
 			repository.New(pgConn).RevokeUserSession(r.Context(), repository.RevokeUserSessionParams{ID: sessionID, UserID: userID})

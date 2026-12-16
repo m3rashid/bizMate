@@ -19,8 +19,7 @@ export function useGetSingleFormById(workspaceId: string, formId: string, enable
 	});
 }
 
-// asks for a presigned URL, uploads the bytes straight to S3 and resolves to
-// the asset id stored in the answer
+// asks for a presigned URL, uploads the bytes straight to S3 and resolves to the asset id stored in the answer
 export async function uploadFormFile(workspaceId: string, formId: string, file: File): Promise<string> {
 	const contentType = file.type || 'application/octet-stream';
 	const presign = await apiClient<ApiResponse<AssetUpload>>(`/${workspaceId}/forms/${formId}/upload-url`, {

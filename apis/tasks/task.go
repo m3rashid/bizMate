@@ -110,8 +110,7 @@ func updateTask(w http.ResponseWriter, r *http.Request) error {
 		}
 	}
 
-	// a field absent from the body keeps its stored value; a field that is
-	// present (even as null or empty) replaces it
+	// a field absent from the body keeps its stored value; a field that is present (even as null or empty) replaces it
 	status := existing.Status
 	if _, present := fields["status"]; present {
 		normalized, valid := taskservice.NormalizeTaskStatus(reqBody.Status)

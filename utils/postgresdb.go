@@ -15,8 +15,7 @@ var (
 
 const NoRowsInResultSet = "no rows in result set"
 
-// defaultStatementTimeout bounds every SQL statement, so a slow query can
-// never hold a pool connection (or the request that started it) forever.
+// defaultStatementTimeout bounds every SQL statement, so a slow query never holds a pool connection forever.
 const defaultStatementTimeout = "30s"
 
 func GetPostgresDB() (*pgxpool.Pool, error) {
@@ -34,8 +33,7 @@ func GetPostgresDB() (*pgxpool.Pool, error) {
 	return postgresDbPool, nil
 }
 
-// ClosePostgresDB releases the pool on shutdown; it is a no-op when the pool
-// was never opened.
+// ClosePostgresDB releases the pool on shutdown; no-op when it was never opened.
 func ClosePostgresDB() {
 	postgresMu.Lock()
 	defer postgresMu.Unlock()
@@ -52,8 +50,7 @@ func getPostgresDbConnection() (*pgxpool.Pool, error) {
 		return nil, err
 	}
 
-	// explicit sizing: the pgx default (max(4, NumCPU)) starves a server that
-	// runs several queries per request
+	// explicit sizing: the pgx default (max(4, NumCPU)) starves a server that runs several queries per request
 	config.MaxConns = int32(getEnvInt("POSTGRES_MAX_CONNS", 20))
 	config.MinConns = int32(getEnvInt("POSTGRES_MIN_CONNS", 2))
 	config.MaxConnLifetime = time.Hour

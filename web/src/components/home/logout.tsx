@@ -17,8 +17,7 @@ export function Logout(props: { handleClick: () => Promise<void> }) {
 			return;
 		}
 
-		// the API already expired the httpOnly cookie; the server action clears it
-		// again for this domain, but a failure there must not block the redirect
+		// the API already expired the httpOnly cookie; the server action clears it, but failure must not block the redirect
 		try {
 			await props.handleClick();
 		} catch {

@@ -13,9 +13,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// One "×" of the dataset. E2E_SEED_SCALE multiplies every count, so 500×
-// yields ~10k users, ~2.5k workspaces, ~15k forms, ~250k responses,
-// ~25k calendar events and ~50k activity logs.
+// A "×" of the dataset; E2E_SEED_SCALE multiplies counts (500× ≈ 10k users, 250k responses, 50k activity logs).
 const (
 	baseUsers          = 20
 	baseWorkspaces     = 5
@@ -275,8 +273,7 @@ func buildDataset(scale int, seed int64, now time.Time, password, passwordHash s
 		})
 	}
 
-	// memberships: every filler belongs to one workspace, each creator to
-	// theirs, and the known actors all join workspace #1
+	// memberships: every filler belongs to one workspace, each creator to theirs, and known actors join workspace #1
 	seenMember := map[[2]uuid.UUID]bool{}
 	addMember := func(workspaceIndex int, userID uuid.UUID) {
 		workspaceID := ds.Workspaces[workspaceIndex].ID
@@ -298,8 +295,7 @@ func buildDataset(scale int, seed int64, now time.Time, password, passwordHash s
 		addMember(0, ds.Actors[key].ID)
 	}
 
-	// roles: the same default Member role the invite flow creates everywhere,
-	// plus Admin/Viewer roles in the known workspace
+	// roles: the default Member role the invite flow creates everywhere, plus Admin/Viewer roles in the known workspace
 	memberPermissions := auth.DefaultMemberRolePermissions()
 	adminPermissions := permissionsWithLevel(memberPermissions, repository.PermissionLevelRead|repository.PermissionLevelCreate|repository.PermissionLevelUpdate|repository.PermissionLevelDelete|repository.PermissionLevelExport)
 	viewerPermissions := permissionsWithLevel(memberPermissions, repository.PermissionLevelRead)
@@ -355,8 +351,7 @@ func buildDataset(scale int, seed int64, now time.Time, password, passwordHash s
 		}
 	}
 
-	// workspace creators hold the same bare workspace-admin grant
-	// createWorkspace gives them
+	// workspace creators hold the same bare workspace-admin grant createWorkspace gives them
 	for i, workspace := range ds.Workspaces {
 		ds.BarePermissions = append(ds.BarePermissions, seedBarePermission{
 			ID:          stableID("bare-permission", i),
@@ -466,9 +461,7 @@ func buildDataset(scale int, seed int64, now time.Time, password, passwordHash s
 		}
 	}
 
-	// workflows attach to real forms. Workspace #1 stays disabled: E2E
-	// dispatches (task, calendar, invite) fire in it constantly, and an
-	// enabled workflow would run mid-suite.
+	// workflows attach to real forms; workspace #1 stays disabled since E2E dispatches would run enabled flows mid-suite.
 	formTemplateIndexes := []int{0, 2} // templates with a form_response trigger
 	for i := 0; i < baseWorkflows*scale; i++ {
 		workspace := ds.Workspaces[i%totalWorkspaces]

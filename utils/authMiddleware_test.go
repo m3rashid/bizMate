@@ -23,8 +23,7 @@ func setHTTPAuthTestEnv(t *testing.T) {
 	t.Cleanup(func() { Env = original })
 }
 
-// stubHTTPSession replaces the database lookup; failingWorkspace simulates a
-// user who is not a member of the addressed workspace.
+// stubHTTPSession replaces the DB lookup; failingWorkspace simulates a non-member of the addressed workspace.
 func stubHTTPSession(t *testing.T, userID uuid.UUID, revoked *bool, version *int64, failingWorkspace bool) {
 	t.Helper()
 	original := fetchSession
@@ -66,8 +65,7 @@ func TestParseTokenToClaimsAcceptsQuotedCookieValue(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Go's cookie serializer quotes values containing spaces; the browser and
-	// the frontend forward that quoted value verbatim.
+	// Go's cookie serializer quotes values containing spaces; the frontend forwards that quoted value verbatim as Authorization.
 	claims, err := parseTokenToClaims(`"Bearer ` + token + `"`)
 	if err != nil {
 		t.Fatal(err)

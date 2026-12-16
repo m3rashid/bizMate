@@ -45,8 +45,7 @@ export function SingleSelectInput(props: SingleSelectInputProps) {
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [props.options]);
 
-	// no implicit first option: an untouched select must submit nothing, not
-	// silently answer with whatever happens to be listed first
+	// no implicit first option: an untouched select must submit nothing, not whatever happens to be listed first
 	const [selectedOptionValue, setSelectedOptionValue] = useState<string>(props.value || props.default || '');
 
 	// the "Other" choice is not a designer option: it is appended at render time
@@ -56,8 +55,7 @@ export function SingleSelectInput(props: SingleSelectInputProps) {
 		[options, props.allowOther]
 	);
 
-	// WCAG 2.5.3: the accessible name must contain the visible text, so the
-	// label is prefixed to the current value instead of replacing it.
+	// WCAG 2.5.3: the accessible name must contain the visible text, so the label prefixes the value, not replaces it
 	const visibleValue = allOptions.find((option) => option.value === (props.value || selectedOptionValue))?.label || props.default || '';
 	const accessibleName = props.label ? `${props.label}: ${visibleValue}` : undefined;
 

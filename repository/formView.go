@@ -11,9 +11,7 @@ import (
 	"go.mongodb.org/mongo-driver/mongo/options"
 )
 
-// FormView keeps one document per form and viewer: a repeat viewer updates
-// last_viewed_at instead of appending rows, so anonymous traffic cannot grow
-// the collection without bound.
+// FormView keeps one document per form and viewer; repeat views update it so traffic cannot grow the collection.
 type FormView struct {
 	ID            primitive.ObjectID `bson:"_id"`
 	FormID        string             `bson:"form_id"`
@@ -61,9 +59,7 @@ func CreateFormView(ctx context.Context, db *mongo.Database, params CreateFormVi
 	return err
 }
 
-// GetFormViewStats returns the unique views of a form with where they came
-// from and on what kind of device. It aggregates in Mongo so the result is
-// bounded no matter how many view documents exist.
+// GetFormViewStats aggregates in Mongo so unique views by source and device stay bounded however many documents exist.
 func GetFormViewStats(ctx context.Context, db *mongo.Database, formId, workspaceId uuid.UUID) (int64, map[string]int, map[string]int, error) {
 	type bucket struct {
 		ID string `bson:"_id"`

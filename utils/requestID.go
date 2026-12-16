@@ -8,8 +8,7 @@ import (
 
 const RequestIDHeader = "X-Request-Id"
 
-// RequestID mirrors the Fiber middleware: inbound values are ignored because
-// they come from the client and could poison log correlation.
+// RequestID ignores inbound values: they are client-controlled and could poison log correlation.
 func RequestID(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		id, err := uuid.NewV7()

@@ -341,14 +341,12 @@ func deleteFormById(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	queries := repository.New(pgConn)
-	// Read the body before the soft delete: after it the form is gone, and the
-	// responses about to be purged are the only remaining link to their assets.
+	// Read the body before the soft delete: afterwards the form is gone and the purged responses are the only link to their assets.
 	form, _ := queries.GetFormById(r.Context(), repository.GetFormByIdParams{
 		ID:          formId,
 		WorkspaceID: workspaceId,
 	})
-	// Mark the form deleted first: GetFormById filters deleted rows, so this
-	// stops new submissions before the responses are purged.
+	// Mark the form deleted first: GetFormById filters deleted rows, stopping new submissions before the purge.
 	if err = queries.DeleteForm(r.Context(), repository.DeleteFormParams{
 		ID:          formId,
 		WorkspaceID: workspaceId,
@@ -363,12 +361,7 @@ func deleteFormById(w http.ResponseWriter, r *http.Request) error {
 		return utils.NewError(http.StatusInternalServerError)
 	}
 
-	// Purge the responses only after the soft delete. A submission that
-	// read the form before the delete can still insert after this purge;
-	// submitFormResponse re-checks the form after inserting and removes its
-	// response if the form is gone. Both steps are idempotent: if the purge
-	// fails the request reports it, and retrying the same delete repeats the
-	// soft delete (a no-op) and the purge, finishing the cleanup.
+	// Purge after the soft delete; a late submission re-checks the form and removes itself, and both steps are idempotent.
 
 	// collect the assets the responses reference before the purge removes them
 	assetIds := map[uuid.UUID]bool{}
@@ -405,8 +398,7 @@ func deleteFormById(w http.ResponseWriter, r *http.Request) error {
 		return utils.NewError(http.StatusInternalServerError)
 	}
 
-	// assets are generic uploads: delete the ones the purged responses
-	// referenced, row and S3 object together
+	// assets are generic uploads: delete the ones the purged responses referenced, row and S3 object together
 	for id := range assetIds {
 		asset, err := queries.GetAsset(r.Context(), repository.GetAssetParams{ID: id, WorkspaceID: workspaceId})
 		if err != nil {

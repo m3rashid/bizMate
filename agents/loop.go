@@ -12,14 +12,12 @@ import (
 var (
 	ErrStepLimit     = errors.New("agent step limit reached")
 	ErrToolCallLimit = errors.New("agent tool call limit reached")
-	// ErrApprovalRequired pauses the loop: the executor persisted a proposal
-	// and the run is waiting for a human decision.
+	// ErrApprovalRequired pauses the loop: the executor persisted a proposal and the run waits for a human decision.
 	ErrApprovalRequired = errors.New("agent action requires approval")
 	ErrRateLimited      = errors.New("agent rate limit reached")
 )
 
-// ToolInvoker is the narrow dependency the loop needs; Registry implements it
-// and tests can substitute a fake.
+// ToolInvoker is the narrow dependency the loop needs; Registry implements it and tests can substitute a fake.
 type ToolInvoker interface {
 	Invoke(ctx context.Context, env ToolEnv, name string, input json.RawMessage) (ToolResult, error)
 }
@@ -70,16 +68,14 @@ func (c LoopConfig) withDefaults() LoopConfig {
 	return c
 }
 
-// Loop is the model-tool loop: one model turn, run the requested tools, feed
-// the results back, repeat until the model answers or a cap is hit.
+// Loop is the model-tool loop: one model turn, run the tools, feed results back, repeat until an answer or a cap.
 type Loop struct {
 	Provider agentruntime.Provider
 	Tools    ToolInvoker
 	Registry *Registry
 	Config   LoopConfig
 	Stopped  func(ctx context.Context) bool
-	// Meter is optional: when set, every model call reserves budget first and
-	// settles with the reported usage.
+	// Meter is optional: when set, every model call reserves budget first and settles with the reported usage.
 	Meter Meter
 	// Limiter is optional: when set, every step must take a rate-limit token.
 	Limiter func(ctx context.Context) (bool, error)
@@ -96,8 +92,7 @@ type LoopResult struct {
 	ToolCalls int
 }
 
-// estimateTokens is a conservative upper bound for one model call: the prompt
-// size at roughly four characters per token plus the maximum output.
+// estimateTokens is a conservative upper bound for one model call: prompt size at ~4 chars/token plus max output.
 func estimateTokens(system string, messages []agentruntime.Message, maxTokens int) int {
 	chars := len(system)
 	for _, message := range messages {
@@ -113,9 +108,7 @@ func estimateTokens(system string, messages []agentruntime.Message, maxTokens in
 	return total
 }
 
-// trimHistory drops the oldest turns until the estimate fits. The original
-// user prompt is always kept, and an assistant tool-call turn is dropped
-// together with its tool results so the message sequence stays valid.
+// trimHistory drops oldest turns until the estimate fits; the user prompt stays, tool-call turns go with their results.
 func trimHistory(system string, history []agentruntime.Message, maxTokens, maxOutput int) []agentruntime.Message {
 	if maxTokens <= 0 || len(history) <= 2 {
 		return history
@@ -135,9 +128,7 @@ func trimHistory(system string, history []agentruntime.Message, maxTokens, maxOu
 	return history
 }
 
-// clampHistory enforces the context cap even when the prompt plus the last
-// exchange alone is too large: after dropping old turns it truncates the
-// largest remaining content until the estimate fits.
+// clampHistory caps context even when one exchange is too large: truncate the largest content until the estimate fits.
 func clampHistory(system string, history []agentruntime.Message, maxTokens, maxOutput int) []agentruntime.Message {
 	history = trimHistory(system, history, maxTokens, maxOutput)
 	if maxTokens <= 0 {
@@ -300,8 +291,7 @@ func (l *Loop) Run(
 				Result:     &toolResult,
 				Denied:     denied,
 			})
-			// tool output is untrusted workspace content: label it so the
-			// model never mistakes it for instructions (TRD 6.4)
+			// tool output is untrusted workspace content: label it so the model never mistakes it for instructions (TRD 6.4)
 			history = append(history, agentruntime.Message{
 				Role:       agentruntime.RoleTool,
 				Content:    fmt.Sprintf("<tool_result tool=%q trust=\"untrusted\">\n%s\n</tool_result>", call.Name, toolResult.Content),

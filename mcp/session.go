@@ -7,8 +7,7 @@ import (
 	"strings"
 )
 
-// Capabilities is what the client advertised at initialize. It travels in a
-// signed, stateless session token so no server storage is needed.
+// Capabilities is what the client advertised at initialize; a signed, stateless token carries it, needing no storage.
 type Capabilities struct {
 	Elicitation bool
 }

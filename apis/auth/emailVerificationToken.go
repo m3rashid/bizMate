@@ -28,9 +28,7 @@ type emailVerificationTokenClaims struct {
 	jwt.RegisteredClaims
 }
 
-// emailVerificationFingerprint binds the link to the stored email and password
-// hash, so it dies if either changes. Reuse is stopped by MarkUserEmailVerified
-// only updating a still-unverified row.
+// emailVerificationFingerprint binds the link to stored email and password hash, so it dies if either changes.
 func emailVerificationFingerprint(email string, passwordHash string) string {
 	sum := sha256.Sum256([]byte(normalizeEmail(email) + ":" + passwordHash))
 	return hex.EncodeToString(sum[:])

@@ -17,8 +17,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// objectPrefix is where originals live; the bucket notification only
-// forwards keys under it.
+// objectPrefix is where originals live; the bucket notification only forwards keys under it.
 const objectPrefix = "workspaces/"
 
 type s3Event struct {
@@ -31,9 +30,7 @@ type s3Event struct {
 	} `json:"Records"`
 }
 
-// ObjectKeys decodes an S3 event notification body into object keys. Keys
-// arrive URL-encoded, and S3 delivers events at least once, so callers must
-// be idempotent.
+// ObjectKeys decodes an S3 event body into keys; they are URL-encoded and delivered at least once, so be idempotent.
 func ObjectKeys(body []byte) ([]string, error) {
 	var event s3Event
 	if err := json.Unmarshal(body, &event); err != nil {
@@ -50,16 +47,14 @@ func ObjectKeys(body []byte) ([]string, error) {
 	return keys, nil
 }
 
-// RunWorker consumes thumbnail jobs until ctx is cancelled. It talks only to
-// SQS, Postgres and S3; the API is never involved.
+// RunWorker consumes thumbnail jobs until ctx is cancelled; it talks only to SQS, Postgres and S3, never the API.
 func RunWorker(ctx context.Context, q *repository.Queries, client *sqs.Client, queueURL string) {
 	for ctx.Err() == nil {
 		out, err := client.ReceiveMessage(ctx, &sqs.ReceiveMessageInput{
 			QueueUrl:            aws.String(queueURL),
 			MaxNumberOfMessages: 10,
 			WaitTimeSeconds:     20,
-			// a batch may take minutes to render; a message that reappears
-			// meanwhile is harmless because handling is idempotent
+			// a batch may take minutes to render; a message that reappears meanwhile is harmless because handling is idempotent
 			VisibilityTimeout: 600,
 		})
 		if err != nil {
@@ -76,8 +71,7 @@ func RunWorker(ctx context.Context, q *repository.Queries, client *sqs.Client, q
 		}
 		for _, message := range out.Messages {
 			if err := handleMessage(ctx, q, aws.ToString(message.Body)); err != nil {
-				// leave it: SQS redelivers, and the dead-letter queue
-				// catches what keeps failing
+				// leave it: SQS redelivers, and the dead-letter queue catches what keeps failing
 				log.Printf("thumbnails: %v", err)
 				continue
 			}

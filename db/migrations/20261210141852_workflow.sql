@@ -33,9 +33,7 @@ ALTER TABLE ONLY workflows ADD CONSTRAINT fk_workflows_updated_by_user FOREIGN K
 CREATE INDEX IF NOT EXISTS idx_workflows_workspace ON workflows (workspace_id, deleted);
 CREATE INDEX IF NOT EXISTS idx_workflows_trigger ON workflows (trigger_type, enabled) WHERE deleted = false;
 
--- One row per attempt. The action log keeps per-action input/output/error so a
--- failed run is diagnosable without replaying it, and next_action_index lets a
--- delayed or retried run resume where it stopped.
+-- One row per attempt: the action log keeps per-action input/output/error so a failed run is diagnosable without replay, and next_action_index lets a delayed or retried run resume where it stopped
 CREATE TABLE IF NOT EXISTS workflow_runs (
   id uuid PRIMARY KEY,
   workflow_id uuid NOT NULL,
@@ -55,12 +53,9 @@ CREATE TABLE IF NOT EXISTS workflow_runs (
   resume_at timestamp with time zone,
   finished_at timestamp with time zone,
   created_at timestamp with time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  -- claimed_at marks the run a worker has taken off the queue, so a redelivered
-  -- message can be recognised as a duplicate and dropped.
+  -- claimed_at marks the run a worker has taken off the queue, so a redelivered message can be recognised as a duplicate and dropped
   claimed_at timestamp with time zone,
-  -- the object that fired the trigger (form response, task, calendar event,
-  -- invite...), so a run links back to its source. Text because form responses
-  -- are Mongo ObjectID hex while the rest are UUIDs.
+  -- the object that fired the trigger (form response, task, calendar event, invite...), so a run links back to its source; text because form responses are Mongo ObjectID hex while the rest are UUIDs
   source_type varchar(30),
   source_id text,
   cancel_requested_at timestamp with time zone,
@@ -69,8 +64,7 @@ CREATE TABLE IF NOT EXISTS workflow_runs (
   deadline_at timestamp with time zone NOT NULL DEFAULT (CURRENT_TIMESTAMP + interval '30 days'),
   -- guards against counting the same run twice when parallel graph nodes finish together
   outcome_recorded boolean NOT NULL DEFAULT false,
-  -- durable per-action retry: the run parks at the failed action with a backoff
-  -- and the scheduler resumes it, instead of failing on the first transient error
+  -- durable per-action retry: the run parks at the failed action with a backoff and the scheduler resumes it, instead of failing on the first transient error
   retry_attempt integer NOT NULL DEFAULT 0
 );
 
@@ -85,9 +79,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_workflow_runs_idempotency ON workflow_runs 
 CREATE INDEX IF NOT EXISTS idx_workflow_runs_claimable ON workflow_runs (status, created_at) WHERE status IN ('queued', 'waiting');
 CREATE INDEX IF NOT EXISTS idx_workflow_runs_source ON workflow_runs (workspace_id, source_type, source_id);
 
--- A domain write requested by the worker and applied by the API. The primary
--- key is the idempotency guard: a redelivered message cannot apply twice, and
--- the row is completed in the same transaction as the domain write.
+-- A domain write requested by the worker and applied by the API: the primary key is the idempotency guard (a redelivered message cannot apply twice) and the row completes in the same transaction as the write
 -- DAG workflows: one row per node execution (the run's per-node ledger).
 CREATE TABLE IF NOT EXISTS workflow_run_nodes (
   run_id uuid NOT NULL,
@@ -124,9 +116,7 @@ ALTER TABLE ONLY workflow_versions ADD CONSTRAINT fk_workflow_versions_created_b
 
 CREATE INDEX IF NOT EXISTS idx_workflow_versions_workflow ON workflow_versions (workflow_id, created_at DESC);
 
--- Workspaces created before the workflow object type existed never received
--- it on their default roles. Patch the seeded roles by name, keeping every
--- permission they already hold; custom roles are left for their owners.
+-- Workspaces created before the workflow object type existed never received it on their default roles; patch the seeded roles by name, keeping every permission they already hold, and leave custom roles to their owners
 update roles set permissions = permissions || jsonb_build_array(
 	jsonb_build_object(
 		'object_type', 'workflow',

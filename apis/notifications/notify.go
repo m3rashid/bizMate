@@ -13,16 +13,10 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-// Anonymous submissions are public, so one form can add at most this many
-// notification rows per user per hour: the inbox and the digest email stay
-// bounded.
-// shortcut: fixed cap, make it configurable if busy forms legitimately need more
+// Anonymous submissions are public: cap notification rows per user per hour to bound inbox/digest. shortcut: fixed cap.
 const maxResponseNotificationsPerFormPerHour = 20
 
-// NotifyFormResponse records a notification for the form owner and for each
-// extra recipient (matched by the form's notification rules), and queues an
-// email when the form and the user's preferences allow it. Best-effort: a
-// failure never affects the saved response.
+// NotifyFormResponse records notifications for the owner and rule-matched recipients, queueing email per preferences.
 func NotifyFormResponse(ctx context.Context, queries *repository.Queries, form repository.Form, responseID string, extraRecipients []uuid.UUID) {
 	recipients := append([]uuid.UUID{form.CreatedByID}, extraRecipients...)
 

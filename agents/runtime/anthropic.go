@@ -71,9 +71,7 @@ func isToolResultBlock(blocks []anthropicContent) bool {
 	return len(blocks) > 0 && blocks[0].Type == "tool_result"
 }
 
-// toAnthropicMessages maps normalized turns onto the Messages API shape:
-// tool results are user turns with tool_result blocks, and consecutive
-// results are grouped into one turn.
+// toAnthropicMessages: tool results become user turns with tool_result blocks, grouping consecutive results together.
 func toAnthropicMessages(messages []Message) []anthropicMessage {
 	out := []anthropicMessage{}
 	for _, message := range messages {

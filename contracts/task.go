@@ -18,8 +18,7 @@ func optionalUUID(value pgtype.UUID) *string {
 	return &out
 }
 
-// requiredUUID renders a uuid column sqlc types as nullable but whose query
-// (NOT NULL column, inner join) guarantees a value.
+// requiredUUID renders a uuid sqlc types as nullable but whose query (NOT NULL, inner join) guarantees a value.
 func requiredUUID(value pgtype.UUID) string {
 	return uuid.UUID(value.Bytes).String()
 }
@@ -95,8 +94,7 @@ func TaskAssigneeFromUser(id uuid.UUID, name, email, avatar string) TaskAssignee
 	return TaskAssignee{ID: id, Name: name, Email: email, Avatar: avatar}
 }
 
-// TaskLabel is one label of a workspace. CreatedAt is nullable because the list
-// endpoint builds labels from the relation rows, which do not select it.
+// TaskLabel is one workspace label; CreatedAt is nullable because the list endpoint builds from relation rows.
 type TaskLabel struct {
 	ID          uuid.UUID  `json:"id"`
 	WorkspaceID uuid.UUID  `json:"workspace_id"`
@@ -202,8 +200,7 @@ func TaskAttachmentFromModel(attachment repository.TaskAttachment) TaskAttachmen
 	}
 }
 
-// TaskListItem is one row of the task list: the task row plus the assignees,
-// labels and subtask count the list query adds.
+// TaskListItem is one task-list row: the task plus assignees, labels and subtask count from the list query.
 type TaskListItem struct {
 	ID           uuid.UUID      `json:"id"`
 	WorkspaceID  uuid.UUID      `json:"workspace_id"`
@@ -251,8 +248,7 @@ func TaskListItemFromModel(task repository.Task) TaskListItem {
 	}
 }
 
-// TaskDetail is the full task document: the task row plus every related
-// collection the detail endpoints load. Subtasks are plain task rows.
+// TaskDetail is the full task document: the task plus every related collection; subtasks are plain task rows.
 type TaskDetail struct {
 	ID          uuid.UUID           `json:"id"`
 	WorkspaceID uuid.UUID           `json:"workspace_id"`

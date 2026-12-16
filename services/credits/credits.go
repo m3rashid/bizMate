@@ -1,5 +1,4 @@
-// Package credits owns the agent credit ledger: reservations against the
-// workspace pool and a user's allowance, and their settlement or refund.
+// Package credits owns the credit ledger: reservations against the pool and allowance, and their settlement or refund.
 package credits
 
 import (
@@ -27,8 +26,7 @@ func periodDate() pgtype.Date {
 	return pgtype.Date{Time: CurrentPeriod(), Valid: true}
 }
 
-// Target says which sub-account a reservation draws from: a user's allowance
-// or the workspace background bucket (scheduled runs).
+// Target says which sub-account a reservation draws from: the user's allowance or the background bucket.
 type Target string
 
 const (
@@ -36,9 +34,7 @@ const (
 	TargetBackground Target = "background"
 )
 
-// ensureAccounts creates the pool and the target account for the period if
-// they do not exist and returns them. The allowance defaults to the pool limit
-// until an admin sets a per-user allowance.
+// ensureAccounts returns (creating if needed) the pool and target account; allowance defaults to the pool limit.
 func ensureAccounts(ctx context.Context, q *repository.Queries, workspaceID, userID uuid.UUID, period pgtype.Date, target Target) (repository.CreditAccount, repository.CreditAccount, error) {
 	policy, err := q.GetWorkspaceAgentPolicy(ctx, workspaceID)
 	if err != nil {
@@ -130,8 +126,7 @@ func ensureAccounts(ctx context.Context, q *repository.Queries, workspaceID, use
 	return pool, allowance, nil
 }
 
-// ReserveFor reserves against the pool plus either the user's allowance or the
-// workspace background bucket.
+// ReserveFor reserves against the pool plus either the user's allowance or the workspace background bucket.
 func ReserveFor(ctx context.Context, workspaceID, userID, runID, actionID uuid.UUID, amount int64, target Target) (uuid.UUID, error) {
 	if amount <= 0 {
 		return uuid.Nil, nil
@@ -154,8 +149,7 @@ func ReserveFor(ctx context.Context, workspaceID, userID, runID, actionID uuid.U
 		return uuid.Nil, err
 	}
 
-	// a background run is charged to the workspace background bucket only
-	// (TRD 8); every other run touches the user allowance and the pool
+	// a background run charges the background bucket only (TRD 8); every other run touches the user allowance and pool
 	chargeable := []repository.CreditAccount{pool, account}
 	if target == TargetBackground {
 		chargeable = []repository.CreditAccount{account}
@@ -203,8 +197,7 @@ func ReserveFor(ctx context.Context, workspaceID, userID, runID, actionID uuid.U
 	return stepID, nil
 }
 
-// Settle closes a reservation with the actual cost. It is idempotent: a step
-// that is already settled or refunded is a no-op.
+// Settle closes a reservation with the actual cost; idempotent, so an already settled or refunded step is a no-op.
 func Settle(ctx context.Context, stepID uuid.UUID, actual int64) error {
 	return closeReservation(ctx, stepID, "settle", actual)
 }
@@ -233,8 +226,7 @@ func closeReservation(ctx context.Context, stepID uuid.UUID, kind string, actual
 	defer tx.Rollback(ctx)
 	q := repository.New(pgConn).WithTx(tx)
 
-	// serialize settle and refund for one step: the check below and the write
-	// must not interleave
+	// serialize settle and refund for one step: the check below and the write must not interleave
 	if _, err := q.LockCreditLedgerEntriesForStep(ctx, stepID); err != nil {
 		return err
 	}
@@ -294,9 +286,7 @@ func closeReservation(ctx context.Context, stepID uuid.UUID, kind string, actual
 	return tx.Commit(ctx)
 }
 
-// ReleaseStaleReservations refunds reservations whose step never settled
-// (a worker crash between reserve and settle). Without it that budget is
-// consumed forever. It returns how many reservations were released.
+// ReleaseStaleReservations refunds reservations whose step never settled (worker crash), or the budget is lost forever.
 func ReleaseStaleReservations(ctx context.Context) (int, error) {
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {

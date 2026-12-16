@@ -34,8 +34,7 @@ const CalendarContext = createContext<CalendarContextType | null>(null);
 export function CalendarProvider(props: PropsWithChildren<{ initialParams?: CalendarParamsReturnType & { readOnly?: boolean } }>) {
 	const [calendar, setCalendar] = useState<CalendarGlobalState>({ ...calendarDefaultState, ...props.initialParams });
 
-	// the server cannot know the browser's timezone: re-anchor the date after
-	// hydration so a UTC server does not show yesterday to a user near midnight
+	// server cannot know the browser's timezone: re-anchor after hydration so UTC does not show yesterday near midnight
 	useEffect(() => {
 		const today = new Date();
 		setCalendar((prev) => ({ ...prev, day: today.getDate(), month: today.getMonth(), year: today.getFullYear() }));
@@ -81,8 +80,7 @@ export function useCalendar(/* props?: UseCalendarProps */) {
 		setCalendar((prev) => ({ ...prev, day: day }));
 	}
 
-	// keep the selected day inside the target month: day 31 in April would
-	// silently normalize to May 1
+	// keep the selected day inside the target month: day 31 in April would silently normalize to May 1
 	function clampDay(year: number, month: number, day: number) {
 		return Math.min(day, new Date(year, month + 1, 0).getDate());
 	}
@@ -137,8 +135,7 @@ export function useCalendar(/* props?: UseCalendarProps */) {
 
 	function shiftDay(days: number) {
 		setCalendar((prev) => {
-			// real date arithmetic: a hand-rolled "day 1 becomes 31" logic
-			// walks forward from February 1 to March 3
+			// real date arithmetic: hand-rolled "day 1 becomes 31" logic walks from February 1 to March 3
 			const newDate = addDays(new Date(prev.year, prev.month, prev.day), days);
 			return { ...prev, year: newDate.getFullYear(), month: newDate.getMonth(), day: newDate.getDate() };
 		});

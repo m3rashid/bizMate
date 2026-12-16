@@ -58,8 +58,7 @@ type NotificationPreference struct {
 	Email    bool   `json:"email"`
 }
 
-// UpdateNotificationPreferenceReqBody is the request to change one
-// notification category's delivery channels.
+// UpdateNotificationPreferenceReqBody is the request to change one notification category's delivery channels.
 type UpdateNotificationPreferenceReqBody struct {
 	Category string `json:"category" validate:"required"`
 	InApp    *bool  `json:"in_app" validate:"required"`

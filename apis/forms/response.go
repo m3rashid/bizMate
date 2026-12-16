@@ -18,8 +18,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// getFormForResponseRecheck is a var so tests can simulate a database error
-// exactly at the post-save re-check.
+// getFormForResponseRecheck is a var so tests can simulate a database error at the post-save re-check.
 var getFormForResponseRecheck = func(ctx context.Context, queries *repository.Queries, form repository.Form) error {
 	_, err := queries.GetFormById(ctx, repository.GetFormByIdParams{ID: form.ID, WorkspaceID: form.WorkspaceID})
 	return err
@@ -110,8 +109,7 @@ func submitFormResponse(w http.ResponseWriter, r *http.Request) error {
 	// answers on a page the branch skipped are never stored: they saw no checks
 	pruneUnreachableResponses(form.FormBody, reqBody.Responses)
 
-	// a file answer must point at an asset that exists in this workspace and
-	// was really uploaded to S3
+	// a file answer must point at an asset that exists in this workspace and was really uploaded to S3
 	for _, name := range formFileFieldNames(form.FormBody) {
 		raw, ok := reqBody.Responses[name].(string)
 		if !ok || raw == "" {
@@ -129,8 +127,7 @@ func submitFormResponse(w http.ResponseWriter, r *http.Request) error {
 	answersHash := responseAnswersHash(reqBody.Responses)
 	responseScope := repository.GetAllFormResponsesParams{FormID: form.ID, WorkspaceID: form.WorkspaceID}
 
-	// a form that allows edits updates the responder's earlier answer instead
-	// of piling up a second response
+	// a form that allows edits updates the responder's earlier answer instead of piling up a second response
 	if form.AllowResponseUpdate && userId != uuid.Nil {
 		existing, err := repository.FindLatestUserFormResponse(r.Context(), queries, responseScope, userId)
 		if err == nil {
@@ -178,9 +175,7 @@ func submitFormResponse(w http.ResponseWriter, r *http.Request) error {
 		}
 	}
 
-	// cap only new responses: an edit adds none
-	// shortcut: the cap is checked before insert, so two simultaneous
-	// submissions can both pass it by one; revisit with an atomic counter.
+	// cap only new responses: an edit adds none; shortcut: the check races two submissions by one, revisit with an atomic counter.
 	if form.MaxResponses > 0 {
 		existingResponses, err := repository.GetFormResponsesCount(r.Context(), queries, repository.GetFormResponsesCountParams{
 			FormID:      form.ID,
@@ -264,8 +259,7 @@ func submitFormResponse(w http.ResponseWriter, r *http.Request) error {
 
 	clearDraft(r, form, reqBody.DraftToken)
 
-	// pin the uploaded assets to the stored response: they now live and die
-	// with it
+	// pin the uploaded assets to the stored response: they now live and die with it
 	if assetIds := responseAssetIds(form.FormBody, reqBody.Responses); len(assetIds) > 0 {
 		if err := utils.AttachMany(r.Context(), queries, assetIds, form.WorkspaceID); err != nil {
 			go utils.LogError(create_form_response, userEmail, form.WorkspaceID, repository.FormResponsesObjectType,
@@ -273,11 +267,7 @@ func submitFormResponse(w http.ResponseWriter, r *http.Request) error {
 		}
 	}
 
-	// The form can be deleted while this response is being saved: deleteFormById
-	// hides the form before purging responses, so the purge can miss an insert
-	// that lands after it. Re-check the form and remove the response if it is
-	// gone; when it is gone every remaining response of that form is condemned,
-	// so re-running the idempotent purge is the cleanup.
+	// The form can be deleted mid-save: re-check it and remove the response if gone; the idempotent purge finishes cleanup.
 	if err := getFormForResponseRecheck(r.Context(), queries, form); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			if cleanupErr := repository.DeleteFormResponsesByFormId(r.Context(), queries, repository.GetAllFormResponsesParams{
@@ -294,8 +284,7 @@ func submitFormResponse(w http.ResponseWriter, r *http.Request) error {
 			}
 			return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown form"))
 		}
-		// The response is already saved: a failed re-check must not turn a
-		// successful save into an error the user retries into a duplicate.
+		// The response is already saved: a failed re-check must not turn it into an error the user retries into a duplicate.
 		go utils.LogError(
 			create_form_response,
 			userEmail,
@@ -308,8 +297,7 @@ func submitFormResponse(w http.ResponseWriter, r *http.Request) error {
 	// live analytics: a fresh response must not be served from the cached analysis
 	go invalidateFormAnalyticsCache(form.ID)
 
-	// notify the owner and every member matched by the form's routing rules;
-	// never blocks the save
+	// notify the owner and every member matched by the form's routing rules; never blocks the save
 	extraRecipients := []uuid.UUID{}
 	for _, rule := range form.NotificationRules {
 		if !workflow.EvaluateConditions(rule.Condition, reqBody.Responses) {
@@ -545,8 +533,7 @@ func paginateFormResponses(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-// formResponseRef resolves the ids and checks the form belongs to this
-// workspace, so every response route is tenant-scoped before touching Mongo.
+// formResponseRef resolves ids and checks the form belongs here, so response routes are tenant-scoped before Mongo.
 func formResponseRef(r *http.Request) (repository.FormResponseRefParams, error) {
 	formId, err := utils.StringToUuid(r.PathValue("formId"))
 	if err != nil {
@@ -628,8 +615,7 @@ func deleteFormResponse(w http.ResponseWriter, r *http.Request) error {
 		return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown response"))
 	}
 
-	// remove an attachment only when no other live response still references
-	// it: a submitted answer can name a file that another response owns
+	// remove an attachment only when no other live response references it: an answer can name a file another response owns
 	if len(assetIds) > 0 {
 		referencedAssets := map[uuid.UUID]bool{}
 		if err := repository.ForEachFormResponse(r.Context(), queries, repository.GetAllFormResponsesParams{

@@ -6,8 +6,7 @@ type ExportField struct {
 	Label string `json:"label"`
 }
 
-// ExportTableFields is the column list the export dialog requests before
-// exporting a table.
+// ExportTableFields is the column list the export dialog requests before exporting a table.
 type ExportTableFields struct {
 	FileNameWithoutExt string        `json:"fileNameWithoutExt"`
 	Fields             []ExportField `json:"fields"`

@@ -1,8 +1,6 @@
 package workflow
 
-// The claim is what makes SQS's at-least-once delivery safe: of many workers
-// holding the same message only one may execute the run. These tests run
-// against a throwaway Postgres when TEST_POSTGRES_URI is set.
+// The claim makes SQS's at-least-once delivery safe: only one worker executes a run. Requires TEST_POSTGRES_URI.
 
 import (
 	"context"

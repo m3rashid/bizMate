@@ -11,9 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-// Form responses live in Postgres (they used to be Mongo documents). The sqlc
-// row model stays internal: FormResponseView is the shape the API returns, so
-// internal columns (single-response keys, answer hash, legacy id) never leak.
+// Responses live in Postgres; FormResponseView is API-facing, hiding single-response keys, answer hash and legacy id.
 
 type FormResponseNote struct {
 	ID          string    `json:"id"`
@@ -194,8 +192,7 @@ func GetFormResponseById(ctx context.Context, queries *Queries, ref FormResponse
 	return formResponseViewFromRow(row), nil
 }
 
-// ResolveFormResponseID accepts a uuid or a legacy Mongo id, so old response
-// links keep working after the storage move.
+// ResolveFormResponseID accepts a uuid or a legacy Mongo id so old response links keep working.
 func ResolveFormResponseID(ctx context.Context, queries *Queries, formID, workspaceID uuid.UUID, raw string) (uuid.UUID, error) {
 	if id, err := uuid.Parse(raw); err == nil {
 		return id, nil
@@ -261,8 +258,7 @@ func UpdateFormResponseMetadata(ctx context.Context, queries *Queries, ref FormR
 	return rows > 0, err
 }
 
-// formResponseFilterArgs flattens the API filter into the values both the page
-// and the count query take.
+// formResponseFilterArgs flattens the API filter into the values both the page and count query take.
 type formResponseFilterArgs struct {
 	formID         uuid.UUID
 	workspaceID    uuid.UUID
@@ -363,8 +359,7 @@ func GetAllFormResponses(ctx context.Context, queries *Queries, params GetAllFor
 	return responses, nil
 }
 
-// GetFormResponsesByDay groups a form's responses per calendar day in the
-// given timezone, so the analytics chart matches the days users see.
+// GetFormResponsesByDay groups responses per calendar day in the given timezone so the chart matches what users see.
 func GetFormResponsesByDay(ctx context.Context, queries *Queries, params GetAllFormResponsesParams, timezone string) (map[string]int, error) {
 	if timezone == "" {
 		timezone = "UTC"
@@ -382,11 +377,9 @@ func GetFormResponsesByDay(ctx context.Context, queries *Queries, params GetAllF
 	return byDay, nil
 }
 
-// ForEachFormResponse visits a form's responses one keyset page at a time, so
-// an export never holds the whole form in memory.
+// ForEachFormResponse visits one keyset page at a time so an export never holds the whole form in memory.
 func ForEachFormResponse(ctx context.Context, queries *Queries, params GetAllFormResponsesParams, visit func(FormResponseView) error) error {
-	// a valid zero time keeps the first page unbounded: a NULL would make the
-	// row comparison unknown and return nothing
+	// a valid zero time keeps the first page unbounded: a NULL would make the row comparison unknown and return nothing
 	afterCreatedAt := pgtype.Timestamptz{Time: time.Time{}, Valid: true}
 	afterID := uuid.Nil
 	for {

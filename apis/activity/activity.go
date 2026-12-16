@@ -179,8 +179,7 @@ func logLevelName(level repository.LogLevel) string {
 	}
 }
 
-// activityCsvRow is one export line. Every column is user-controlled, so each
-// one goes through SafeCsvCell to stop spreadsheet formula injection.
+// activityCsvRow is one export line; user-controlled columns go through SafeCsvCell to stop formula injection.
 func activityCsvRow(log repository.Log) []string {
 	data, _ := json.Marshal(log.Data)
 	return []string{

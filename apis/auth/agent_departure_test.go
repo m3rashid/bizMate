@@ -12,8 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-// TestDepartingMemberAgentsAreStopped: removing a member must pause their
-// agents, suspend their connections and revoke their tokens (PRD FR-10, AC-5).
+// TestDepartingMemberAgentsAreStopped: removing a member pauses agents/connections and revokes tokens (FR-10, AC-5).
 func TestDepartingMemberAgentsAreStopped(t *testing.T) {
 	env := harness.Require(t)
 	ctx := context.Background()

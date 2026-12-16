@@ -22,9 +22,7 @@ type Mail struct {
 
 const charSet = "UTF-8"
 
-// one SES client per process: rebuilding the AWS config on every email made
-// each send needlessly slow. Only success is cached: a transient config
-// failure must not disable email until restart.
+// one SES client per process; only success is cached so a transient config failure retries.
 var (
 	sesClientMu sync.Mutex
 	sesClient   *ses.Client
@@ -66,8 +64,7 @@ func (mail Mail) Send() error {
 		Source: aws.String(utils.Env.MailerEmail),
 	}
 
-	// one Body with both alternatives: assigning each part separately dropped
-	// the text version whenever HTML was present
+	// one Body with both alternatives: assigning parts separately dropped text when HTML was present
 	body := &types.Body{}
 	if mail.BodyText != "" {
 		body.Text = &types.Content{
@@ -89,8 +86,7 @@ func (mail Mail) Send() error {
 		return err
 	}
 
-	// MessageId is optional in the SES response: printing it unguarded crashed
-	// the whole API process from the outbox goroutine
+	// MessageId is optional: printing it unguarded crashed the API from the outbox goroutine
 	if res.MessageId != nil {
 		fmt.Printf("Email sent successfully. MessageID: %s\n", *res.MessageId)
 	}

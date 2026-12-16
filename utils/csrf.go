@@ -7,10 +7,7 @@ import (
 	"bizMate/i18n"
 )
 
-// CSRF is the net/http port of CheckCSRFForCookieAuth: unsafe requests coming
-// from a browser (they always carry Origin) must come from the configured
-// frontend origin - including login/register, which have no auth cookie yet
-// but are where a session gets created (login CSRF).
+// CSRF: unsafe browser requests must come from the frontend origin, including login/register which create a session (login CSRF).
 func CSRF(frontendOrigin string) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

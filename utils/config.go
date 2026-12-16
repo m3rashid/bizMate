@@ -23,8 +23,7 @@ type Environment struct {
 	PostgresUrl       string
 	MongoUrl          string
 	MongoDatabaseName string
-	// RedisUrl enables shared short-lived state (rate limits, throttles) across
-	// API instances; empty keeps everything in-process.
+	// RedisUrl enables shared short-lived state (rate limits, throttles) across API instances; empty keeps everything in-process.
 	RedisUrl string
 
 	GmailPassword           string
@@ -32,8 +31,7 @@ type Environment struct {
 	GoogleOauthCallbackUrl  string
 	GoogleOauthClientId     string
 	GoogleOauthClientSecret string
-	// OAuthIssuerUrl swaps the Google provider for a generic OIDC one; only the
-	// e2e stack sets it (to a mock provider), never a real deployment.
+	// OAuthIssuerUrl swaps Google for a generic OIDC provider; only the e2e stack sets it, never a real deployment.
 	OAuthIssuerUrl     string
 	AuthClientCallback string
 	FrontendUrl        string
@@ -44,14 +42,11 @@ type Environment struct {
 	AwsBucketName      string
 	AwsAccessKeyId     string
 	AwsSecretAccessKey string
-	// AwsSqsEndpoint points the SQS client at localstack in dev; empty means
-	// the real AWS endpoint from the region.
+	// AwsSqsEndpoint points the SQS client at localstack in dev; empty means the real AWS endpoint from the region.
 	AwsSqsEndpoint string
 	// AwsS3Endpoint is the server-side S3 endpoint (localstack/minio in dev).
 	AwsS3Endpoint string
-	// AwsS3PublicEndpoint is the endpoint written into presigned URLs, which
-	// must be reachable by the browser: in dev the API runs in Docker but the
-	// browser is on the host, so they can differ.
+	// AwsS3PublicEndpoint must be browser-reachable since it goes into presigned URLs; in dev it differs from the API's endpoint.
 	AwsS3PublicEndpoint string
 
 	WorkflowQueueEnabled      bool
@@ -72,27 +67,21 @@ type Environment struct {
 	AgentMaxContextTokens   int
 	AgentRateLimitPerMinute int
 	AgentRateLimitBurst     int
-	// AgentRunTimeout bounds one run; the worker also stops at step
-	// boundaries, so this is the wall clock backstop.
+	// AgentRunTimeout bounds one run; the worker also stops at step boundaries, so this is the wall clock backstop.
 	AgentRunTimeout  time.Duration
 	RetentionEnabled bool
-	// McpBaseUrl is the public MCP endpoint tokens are bound to; the issuer is
-	// the OAuth authorization server's public URL.
+	// McpBaseUrl is the public MCP endpoint tokens are bound to; the issuer is the OAuth server's public URL.
 	McpBaseUrl           string
 	OAuthServerIssuerUrl string
 	McpSessionSecret     string
 
-	// ThumbnailQueueEnabled gates the thumbnail worker; the API never uses
-	// these, it only serves the generated jpgs.
+	// ThumbnailQueueEnabled gates the thumbnail worker; the API never uses these, it only serves the generated jpgs.
 	ThumbnailQueueEnabled bool
 	ThumbnailJobsQueueUrl string
 
 	SeedDefaultPassword string
 	SessionSecret       string
-	// TwoFactorEncryptionKey encrypts 2FA secrets and signs 2FA challenges,
-	// trusted-device tokens and WebAuthn ceremonies. It is deliberately
-	// independent of SessionSecret so rotating the session key cannot lock
-	// 2FA users out of their accounts.
+	// TwoFactorEncryptionKey encrypts 2FA secrets and signs challenges/devices; separate from SessionSecret, so rotation locks no one out.
 	TwoFactorEncryptionKey string
 	CookieDomain           string
 	TrustedProxies         []string
@@ -129,11 +118,7 @@ func getEnvDuration(key string, fallback time.Duration) time.Duration {
 	return value
 }
 
-// SetupEnv loads the given env files and builds Env from the process
-// environment. Variables already exported in the environment win over file
-// values, and a missing file is expected when they come from the shell, so
-// only real load errors are reported. With no paths it reads the environment
-// as-is, which is how tests run.
+// SetupEnv loads env files into Env: exported vars win, and a missing file is expected when they come from the shell.
 func SetupEnv(paths ...string) {
 	for _, path := range paths {
 		if err := godotenv.Load(path); err != nil && !errors.Is(err, os.ErrNotExist) {
@@ -209,8 +194,7 @@ func SetupEnv(paths ...string) {
 		ThumbnailQueueEnabled: getEnv("THUMBNAIL_QUEUE_ENABLED", "false") == "true",
 		ThumbnailJobsQueueUrl: getEnv("THUMBNAIL_JOBS_QUEUE_URL"),
 
-		// the workspace policy is the real gate; this is only the global kill
-		// switch, so it defaults on for self-hosted installs
+		// the workspace policy is the real gate; this is only the global kill switch, so it defaults on for self-hosted installs
 		AgentsEnabled:           getEnv("AGENTS_ENABLED", "true") == "true",
 		AgentModelProvider:      getEnv("AGENT_MODEL_PROVIDER", "openai_compatible"),
 		AgentModel:              getEnv("AGENT_MODEL"),
@@ -243,18 +227,14 @@ func SetupEnv(paths ...string) {
 	Env = serverEnv
 }
 
-// ValidateAPIEnv checks the settings only the HTTP API needs: session and 2FA
-// secrets, passkeys, proxy trust and email. Workers never serve requests or
-// authenticate users, so they call SetupEnv alone and do not need these.
+// ValidateAPIEnv checks what only the HTTP API needs (secrets, passkeys, proxy trust, email); workers call SetupEnv alone.
 func ValidateAPIEnv() {
 	// signing JWTs with a weak/empty secret lets anyone forge admin sessions
 	if len(Env.SessionSecret) < 32 {
 		log.Fatal("SESSION_SECRET must be set to at least 32 characters of entropy — generate one with: openssl rand -base64 32")
 	}
 
-	// 2FA secrets, login challenges and trusted devices are keyed off this
-	// secret; a weak one would make them forgeable and an empty one would
-	// silently fall back to predictable key material
+	// 2FA secrets, challenges and devices key off this: a weak one makes them forgeable, an empty one is predictable
 	if len(Env.TwoFactorEncryptionKey) < 32 {
 		log.Fatal("TWO_FACTOR_ENCRYPTION_KEY must be set to at least 32 characters of entropy — generate one with: openssl rand -base64 32")
 	}
@@ -263,8 +243,7 @@ func ValidateAPIEnv() {
 		log.Fatal("PASSKEYS_ENABLED requires a WebAuthn relying-party id: set FRONTEND_URL or WEBAUTHN_RP_ID")
 	}
 
-	// an empty trusted-proxy list behind a reverse proxy means every client
-	// shares the proxy's IP — one rate-limit bucket for the whole user base
+	// an empty trusted-proxy list behind a proxy means every client shares its IP: one rate-limit bucket for all
 	if len(Env.TrustedProxies) == 0 {
 		if *Env.IsProduction {
 			log.Fatal("TRUSTED_PROXIES must be set in production to the reverse proxy's IP or CIDR (e.g. 127.0.0.1) — without it every client shares one rate-limit bucket")
@@ -272,8 +251,7 @@ func ValidateAPIEnv() {
 		log.Println("WARNING: TRUSTED_PROXIES is empty — if the server runs behind a reverse proxy, all clients share one rate-limit bucket. Set TRUSTED_PROXIES to the proxy's IP or CIDR.")
 	}
 
-	// signup verification and password recovery depend on email; without a
-	// sender those flows silently do nothing
+	// signup verification and password recovery depend on email; without a sender those flows silently do nothing
 	if Env.MailerEmail == "" {
 		if *Env.IsProduction {
 			log.Fatal("MAILER_EMAIL must be set in production: without it signup verification and password recovery emails are never sent")

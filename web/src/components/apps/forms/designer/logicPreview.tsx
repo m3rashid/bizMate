@@ -51,8 +51,7 @@ function SampleInput(props: { field: LogicField; value: unknown; onChange: (valu
 	);
 }
 
-// LogicPreview walks the form with sample answers and shows which pages and
-// elements a respondent with those answers would see.
+// LogicPreview walks the form with sample answers and shows which pages and elements such a respondent would see
 export function LogicPreview() {
 	const { t } = useTranslation();
 	const { formBody } = useFormDesigner();

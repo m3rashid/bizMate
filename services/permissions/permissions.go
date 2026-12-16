@@ -1,5 +1,4 @@
-// Package permissions holds the permission logic shared by HTTP handlers and
-// background workers. It must not import fiber: the workflow worker links it.
+// Package permissions is the permission logic shared by HTTP handlers and workers; it must not import fiber.
 package permissions
 
 import (
@@ -12,10 +11,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// The permission set of a request is re-read on every call, so a short
-// instance-local cache removes two queries from the hot path. Entries are
-// dropped explicitly after a grant changes and expire on their own otherwise,
-// which also bounds how long another instance can serve a stale set.
+// A short instance-local cache saves two queries per call; entries drop on grant change and expire, bounding staleness.
 const permissionCacheTTL = 15 * time.Second
 
 var permissionCache = utils.NewLocalCache[string, repository.RolePermissions]("permissions", 1000, permissionCacheTTL, nil)
@@ -29,15 +25,12 @@ func InvalidateUserPermissions(userId, workspaceId uuid.UUID) {
 	permissionCache.Delete(permissionCacheKey(userId, workspaceId))
 }
 
-// GetUserPermissions returns the effective permission set of a user in a
-// workspace: their role permissions plus bare grants. The short cache is for
-// the HTTP hot path; agent enforcement uses GetUserPermissionsUncached.
+// GetUserPermissions returns a user's effective permissions (roles plus bare grants), cached for the HTTP hot path.
 func GetUserPermissions(ctx context.Context, userId uuid.UUID, workspaceId uuid.UUID) (repository.RolePermissions, error) {
 	return getUserPermissions(ctx, userId, workspaceId, true)
 }
 
-// GetUserPermissionsUncached always reads the database. Agent decisions must
-// see a role change on the very next action (TRD D11: no caching for CanActor).
+// GetUserPermissionsUncached reads the database: agent decisions must see a role change on the next action (TRD D11).
 func GetUserPermissionsUncached(ctx context.Context, userId uuid.UUID, workspaceId uuid.UUID) (repository.RolePermissions, error) {
 	return getUserPermissions(ctx, userId, workspaceId, false)
 }
@@ -100,9 +93,7 @@ var grantableLevels = []repository.PermissionLevel{
 	repository.PermissionLevelAdmin,
 }
 
-// CanGrantPermissions reports whether every requested permission is covered by
-// the grantor's own held permissions - nobody may mint a grant they do not hold
-// themselves. A workspace-admin grant covers everything.
+// CanGrantPermissions reports whether the grantor holds every requested permission: nobody may mint a grant they lack.
 func CanGrantPermissions(held, requested repository.RolePermissions) bool {
 	workspaceAdmin := false
 	for _, permission := range held {

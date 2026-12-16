@@ -42,8 +42,7 @@ export function FormView(props: FormViewProps) {
 	const [answers, setAnswers] = useState<FormAnswers>({});
 	const [currentPage, setCurrentPage] = useState(0);
 
-	// Headless UI widgets update hidden inputs without a React event, so sync
-	// answers after any interaction (including clicks in portalled listboxes).
+	// Headless UI updates hidden inputs without a React event: sync answers after any interaction, even portalled clicks
 	useEffect(() => {
 		function sync() {
 			requestAnimationFrame(() => {
@@ -88,8 +87,7 @@ export function FormView(props: FormViewProps) {
 			const elementPage = ownerPage ?? pageOf.get(element.id);
 			const onCurrentPage = elementPage === undefined || elementPage === page;
 			const visible = parentVisible && isElementVisible(element, answers);
-			// a stable wrapper component keeps the real widget mounted, so its
-			// uncontrolled value survives every answers update
+			// a stable wrapper keeps the real widget mounted, so its uncontrolled value survives every answers update
 			decorated.push({
 				id: `${element.id}-section`,
 				name: 'pageSection',
@@ -111,8 +109,7 @@ export function FormView(props: FormViewProps) {
 		return decorated;
 	}
 
-	// native validation checks every mounted control, including the ones on
-	// hidden pages and conditionally hidden fields: validate only the active ones
+	// native validation checks every mounted control, even on hidden pages: validate only the active ones
 	function validateActiveControls(): boolean {
 		const form = formRef.current;
 		if (!form) return true;

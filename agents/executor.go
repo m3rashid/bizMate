@@ -22,8 +22,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-// DefaultRegistry is the v1 capability set: read tools, approval-gated writes
-// and approval polling.
+// DefaultRegistry is the v1 capability set: read tools, approval-gated writes and approval polling.
 func DefaultRegistry() *Registry {
 	tools := append(ReadTools(), CreateTools()...)
 	tools = append(tools, ApprovalStatusTool())
@@ -68,8 +67,7 @@ func loopEventType(kind string) string {
 
 const runTimeout = 10 * time.Minute
 
-// ExecuteRun claims a queued run, drives the loop and persists every state
-// change. It is safe to call twice: the second claim is a no-op.
+// ExecuteRun claims a queued run, drives the loop and persists state; safe to call twice, the second claim is a no-op.
 func ExecuteRun(ctx context.Context, queries *repository.Queries, runID uuid.UUID) {
 	store := RunStore{Queries: queries}
 
@@ -98,8 +96,7 @@ func ExecuteRun(ctx context.Context, queries *repository.Queries, runID uuid.UUI
 		fail("agent_inactive")
 		return
 	}
-	// the workspace policy is the real gate: a queued run must not call the
-	// model after an admin disabled agents
+	// the workspace policy is the real gate: a queued run must not call the model after an admin disabled agents
 	policy, err := queries.GetWorkspaceAgentPolicy(ctx, run.WorkspaceID)
 	if errors.Is(err, pgx.ErrNoRows) || (err == nil && !policy.Enabled) {
 		fail("agents_disabled")
@@ -162,15 +159,13 @@ func ExecuteRun(ctx context.Context, queries *repository.Queries, runID uuid.UUI
 		}
 		period := pgtype.Date{Time: credits.CurrentPeriod(), Valid: true}
 
-		// the allowance, the workspace pool and the background bucket are all
-		// real limits; warn on whichever is closest to exhaustion
+		// the allowance, workspace pool and background bucket are all real limits; warn on the one closest to exhaustion
 		type candidate struct {
 			label   string
 			account repository.CreditAccount
 		}
 		candidates := []candidate{}
-		// a scheduled run never touches the owner's allowance, so it is not
-		// their limit to warn about
+		// a scheduled run never touches the owner's allowance, so it is not their limit to warn about
 		if run.Trigger != "schedule" {
 			if a, err := queries.GetAllowanceAccount(ctx, repository.GetAllowanceAccountParams{
 				WorkspaceID: run.WorkspaceID,
@@ -228,9 +223,7 @@ func ExecuteRun(ctx context.Context, queries *repository.Queries, runID uuid.UUI
 			"/app/"+run.WorkspaceID.String()+"/usage", run.AgentID)
 	}
 
-	// streamed text is coalesced: one insert (and NOTIFY) per token would make
-	// Postgres the bottleneck of every answer. Other events flush the buffer
-	// first so the stored order still reads like the conversation.
+	// streamed text is coalesced (per-token inserts would bottleneck Postgres); other events flush the buffer to keep order
 	textBuffer := textDeltaBuffer{threshold: textFlushThreshold}
 	flushText := func() {
 		text := textBuffer.take()
@@ -347,8 +340,7 @@ func ActorEnv(queries *repository.Queries, run repository.AgentRun) ToolEnv {
 	}
 }
 
-// ExecuteApprovedAction runs one action a human approved. It is idempotent:
-// the claim only succeeds from the approved state.
+// ExecuteApprovedAction runs one human-approved action; idempotent since the claim only succeeds from approved state.
 func ExecuteApprovedAction(ctx context.Context, queries *repository.Queries, actionID uuid.UUID) {
 	persistCtx := context.WithoutCancel(ctx)
 
@@ -379,8 +371,7 @@ func ExecuteApprovedAction(ctx context.Context, queries *repository.Queries, act
 	}
 	claimedRun, err := queries.ClaimAgentRunForResume(ctx, run.ID)
 	if err != nil {
-		// the run was canceled while the approval was pending: fail the action
-		// so nothing is left approved against a dead run
+		// the run was canceled while the approval was pending: fail the action so nothing is left approved against a dead run
 		_, _ = queries.SetAgentActionStatus(persistCtx, repository.SetAgentActionStatusParams{
 			ID:         action.ID,
 			Status:     "failed",
@@ -434,9 +425,7 @@ func ExecuteApprovedAction(ctx context.Context, queries *repository.Queries, act
 	})
 }
 
-// stampUndoVersion records the object's version after execution so undo can
-// refuse to reverse an object that changed since, and restarts the 24h window
-// from execution (an approval can wait days before it runs).
+// stampUndoVersion records the version so undo refuses changes and restarts the 24h window (approvals wait days).
 func stampUndoVersion(ctx context.Context, queries *repository.Queries, run repository.AgentRun, action repository.AgentAction) {
 	if action.UndoPayload == nil {
 		return
@@ -482,8 +471,7 @@ func NeedsHumanApproval(tool Tool, approvalPolicy string, approvalFloor map[stri
 	return needsHumanApproval(tool, approvalPolicy, approvalFloor)
 }
 
-// needsHumanApproval decides whether a write must be confirmed by a person.
-// act-within-scope never covers high-risk writes or an approval-floor object.
+// needsHumanApproval: writes need a person; act-within-scope never covers high-risk writes or approval-floor objects.
 func needsHumanApproval(tool Tool, approvalPolicy string, approvalFloor map[string]bool) bool {
 	if tool.Risk == RiskRead {
 		return false
@@ -494,8 +482,7 @@ func needsHumanApproval(tool Tool, approvalPolicy string, approvalFloor map[stri
 	return approvalPolicy != "act_within_scope"
 }
 
-// approvalInvoker sits between the loop and the registry: read tools execute,
-// write tools are proposed for approval according to the agent's policy.
+// approvalInvoker: reads execute; writes are proposed for approval per the agent's policy.
 type approvalInvoker struct {
 	registry      *Registry
 	queries       *repository.Queries
@@ -528,8 +515,7 @@ func (i approvalInvoker) Invoke(ctx context.Context, env ToolEnv, name string, i
 	return i.propose(ctx, tool, input)
 }
 
-// ProposeAction persists an action and its approval, parks the run, emits the
-// event and notifies the owner. It returns the approval id.
+// ProposeAction persists an action and approval, parks the run, emits event, notifies owner; returns approval id.
 func ProposeAction(ctx context.Context, queries *repository.Queries, run repository.AgentRun, agent repository.Agent, tool Tool, input json.RawMessage) (uuid.UUID, error) {
 	objectID, err := utils.GenerateUuidV7()
 	if err != nil {
@@ -658,8 +644,7 @@ func ProposeAction(ctx context.Context, queries *repository.Queries, run reposit
 	return approvalID, nil
 }
 
-// propose parks the run through the shared proposal path and asks the loop to
-// stop.
+// propose parks the run through the shared proposal path and asks the loop to stop.
 func (i approvalInvoker) propose(ctx context.Context, tool Tool, input json.RawMessage) (ToolResult, error) {
 	if _, err := ProposeAction(ctx, i.queries, i.run, i.agent, tool, input); err != nil {
 		return ToolResult{}, err
@@ -667,8 +652,7 @@ func (i approvalInvoker) propose(ctx context.Context, tool Tool, input json.RawM
 	return ToolResult{}, ErrApprovalRequired
 }
 
-// ProposeExternalAction creates a run for an MCP call and proposes the action,
-// always approval-gated: external clients never act autonomously in v1.
+// ProposeExternalAction creates a run for an MCP call and proposes it; external clients never act autonomously in v1.
 func ProposeExternalAction(ctx context.Context, queries *repository.Queries, actor permissionservice.Actor, tool Tool, input json.RawMessage) (uuid.UUID, uuid.UUID, error) {
 	if actor.AgentID == nil {
 		return uuid.Nil, uuid.Nil, errors.New("external action needs an agent")
@@ -725,8 +709,7 @@ func ProposeExternalAction(ctx context.Context, queries *repository.Queries, act
 
 	approvalID, err := ProposeAction(ctx, queries, claimed, agentRow, tool, input)
 	if err != nil {
-		// the run was already claimed: without this it would stay running with
-		// no approval and no way for anyone to reach it
+		// the run was already claimed: without this it would stay running with no approval and no way for anyone to reach it
 		code := "proposal_failed"
 		_, _ = queries.UpdateAgentRunStatus(ctx, repository.UpdateAgentRunStatusParams{
 			ID:        claimed.ID,

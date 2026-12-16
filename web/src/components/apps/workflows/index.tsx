@@ -60,8 +60,7 @@ export function ListWorkflows(props: { workspaceId: string }) {
 	});
 	const formTitles = Object.fromEntries((forms?.data?.docs ?? []).map((form) => [form.id, form.title]));
 
-	// filters live in component state: paging only changes the URL, so they
-	// survive it, and every change goes back to page 1
+	// filters live in component state: paging only changes the URL, so they survive it; every change resets to page 1
 	const [filters, setFilters] = useState<{
 		search?: string;
 		enabled?: string;

@@ -1,10 +1,7 @@
 -- +goose Up
 -- +goose StatementBegin
 
--- forms: handlers read these booleans as *bool; a NULL (an API caller that
--- omitted the field) panicked the public submit and the dashboard. Normalize
--- the data; the columns stay nullable because the create/update contracts
--- legitimately treat an omitted field as "leave it".
+-- forms: handlers read these booleans as *bool; a NULL (an API caller that omitted the field) panicked the public submit and the dashboard. Normalize the data; the columns stay nullable because the create/update contracts legitimately treat an omitted field as "leave it"
 UPDATE forms SET active = false WHERE active IS NULL;
 UPDATE forms SET allow_anonymous_responses = true WHERE allow_anonymous_responses IS NULL;
 UPDATE forms SET allow_multiple_responses = false WHERE allow_multiple_responses IS NULL;
@@ -13,8 +10,7 @@ UPDATE forms SET deleted = false WHERE deleted IS NULL;
 -- forms: every list, count and dashboard query filters by workspace
 CREATE INDEX IF NOT EXISTS idx_forms_workspace ON forms (workspace_id) WHERE deleted = false;
 
--- permission checks run on the auth hot path; the composite PKs start at
--- user_id/role_id, so these lookups seq-scanned
+-- permission checks run on the auth hot path; the composite PKs start at user_id/role_id, so these lookups seq-scanned
 CREATE INDEX IF NOT EXISTS idx_users_workspaces_workspace ON users_workspaces_relation (workspace_id, user_id) WHERE deleted = false;
 CREATE INDEX IF NOT EXISTS idx_roles_users_user ON roles_users_relation (user_id, workspace_id);
 CREATE INDEX IF NOT EXISTS idx_bare_permissions_user ON bare_permissions (user_id, workspace_id);

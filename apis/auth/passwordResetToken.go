@@ -28,8 +28,7 @@ type passwordResetTokenClaims struct {
 	jwt.RegisteredClaims
 }
 
-// passwordResetFingerprint binds the link to the exact stored email and
-// password hash, making each link single-use and dead after either changes.
+// passwordResetFingerprint binds the link to stored email and password hash, so it is single-use and dies on change.
 func passwordResetFingerprint(email string, passwordHash string) string {
 	sum := sha256.Sum256([]byte(normalizeEmail(email) + ":" + passwordHash))
 	return hex.EncodeToString(sum[:])

@@ -9,14 +9,12 @@ import (
 	"bizMate/repository"
 )
 
-// The graph data types live in repository so the sqlc models can use them;
-// these aliases keep the engine code readable.
+// The graph types live in repository so sqlc models can use them; these aliases keep the engine readable.
 type WorkflowGraph = repository.WorkflowGraph
 type WorkflowNode = repository.WorkflowNode
 type WorkflowEdge = repository.WorkflowEdge
 
-// ValidateGraph rejects graphs the engine cannot execute: unknown nodes,
-// dangling edges, duplicate ids and cycles (detected with Kahn's algorithm).
+// ValidateGraph rejects unexecutable graphs: unknown nodes, dangling edges, duplicate ids, cycles (Kahn's algorithm).
 func ValidateGraph(graph WorkflowGraph) error {
 	if len(graph.Nodes) == 0 {
 		return errors.New("a workflow graph needs at least one node")

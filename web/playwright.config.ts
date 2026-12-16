@@ -1,7 +1,6 @@
 import { defineConfig, devices } from '@playwright/test';
 
-// Runs against the full stack in docker-compose.test.yml: one origin,
-// https://bizmate.test, served by Caddy with an internal (self-signed) CA.
+// Runs against the full stack in docker-compose.test.yml: one origin, https://bizmate.test, Caddy with an internal CA.
 export default defineConfig({
 	testDir: './e2e',
 	globalSetup: './e2e/global-setup.ts',

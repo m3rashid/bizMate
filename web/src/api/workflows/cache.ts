@@ -1,7 +1,6 @@
 import { ApiResponse, PaginationResponse, Workflow } from '@/utils/types';
 
-// Flips one workflow's enabled flag in every cached workflows page, leaving
-// the rest (and the original object) untouched.
+// Flips one workflow's enabled flag in every cached workflows page, leaving the rest (and the original) untouched.
 export function setWorkflowEnabled(data: unknown, workflowId: string, enabled: boolean): unknown {
 	const page = data as ApiResponse<PaginationResponse<Workflow>> | undefined;
 	if (!page?.data?.docs) return data;

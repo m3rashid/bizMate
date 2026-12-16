@@ -27,8 +27,7 @@ type timeRange struct {
 	End   time.Time
 }
 
-// findFreeSlots walks the window on the step grid and returns the first slots
-// that overlap no busy block.
+// findFreeSlots walks the window on the step grid and returns the first slots that overlap no busy block.
 func findFreeSlots(busy []timeRange, windowStart, windowEnd time.Time, duration time.Duration, limit int) []time.Time {
 	if limit <= 0 || duration <= 0 {
 		return nil
@@ -51,8 +50,7 @@ func overlapsBusy(busy []timeRange, start, end time.Time) bool {
 	return false
 }
 
-// findCalendarTime suggests free slots across the attendees' calendars within
-// the requested windows (the browser sends one per day, in the user's timezone).
+// findCalendarTime suggests slots across attendees' calendars in requested windows (per day, user's timezone).
 func findCalendarTime(w http.ResponseWriter, r *http.Request) error {
 	userId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
 	if userId == uuid.Nil || workspaceId == uuid.Nil {
@@ -92,8 +90,7 @@ func findCalendarTime(w http.ResponseWriter, r *http.Request) error {
 		windows = append(windows, timeRange{Start: from, End: to})
 	}
 
-	// busy blocks per attendee; only the caller's own private events are
-	// visible, everyone else contributes their public events
+	// busy blocks per attendee; only the caller's own private events are visible, everyone else contributes public ones
 	busy := []timeRange{}
 	for _, window := range windows {
 		queryStart := pgtype.Timestamptz{Time: window.Start.Add(-24 * time.Hour), Valid: true}

@@ -1,12 +1,6 @@
 package repository
 
-// Tenant-isolation integration tests.
-//
-// They run against a throwaway database (created and dropped by the suite) so
-// local dev data is never touched; set TEST_POSTGRES_URI to any database on
-// the server (e.g. the compose one). The Mongo cases additionally need
-// TEST_MONGO_URI. Without the env vars the suite skips, keeping plain
-// `go test ./...` fast and offline.
+// Tenant-isolation integration tests on a throwaway database; skipped without TEST_POSTGRES_URI/TEST_MONGO_URI.
 
 import (
 	"context"
@@ -72,8 +66,7 @@ func TestTenantIsolation(t *testing.T) {
 	if err != nil {
 		t.Fatalf("connect admin: %v", err)
 	}
-	// cleanups run LIFO: pools close first, the scratch db is dropped last, by
-	// an admin connection that is still open at that point
+	// cleanups run LIFO: pools close first, the scratch db is dropped last by the still-open admin connection
 	t.Cleanup(adminPool.Close)
 	if _, err := adminPool.Exec(ctx, "DROP DATABASE IF EXISTS "+scratchDatabaseName); err != nil {
 		t.Fatalf("drop scratch db: %v", err)
@@ -394,8 +387,7 @@ func TestTenantIsolation(t *testing.T) {
 		}); err != nil {
 			t.Fatalf("seed event %s: %v", name, err)
 		}
-		// mirrors createCalendarEvent: the creator is the first participant,
-		// without which the range query hides private events from their owner
+		// creator must be a participant, else the range query hides private events from their owner
 		if err := queries.AddCalendarEventParticipant(ctx, AddCalendarEventParticipantParams{UserID: userA, EventID: id}); err != nil {
 			t.Fatalf("seed participant for %s: %v", name, err)
 		}
@@ -600,8 +592,7 @@ func TestTenantIsolation(t *testing.T) {
 			t.Fatalf("iteration should visit one active response, got %d, %v", iterated, err)
 		}
 
-		// a whole-form walk pages with keyset: every row exactly once, even when
-		// every row shares one created_at (the id breaks the tie)
+		// a whole-form walk pages with keyset: every row exactly once, even when all share one created_at (id breaks the tie)
 		pagingFormID := mustUuidV7(t)
 		if err := queries.CreateForm(ctx, CreateFormParams{
 			ID: pagingFormID, WorkspaceID: workspaceA.ID, CreatedByID: userA,
@@ -673,8 +664,7 @@ func TestTenantIsolation(t *testing.T) {
 		t.Run("form response purge is scoped and retry-safe", func(t *testing.T) {
 			params := GetAllFormResponsesParams{FormID: formID, WorkspaceID: workspaceA.ID}
 
-			// deleteFormById marks the form deleted before purging, which is what
-			// stops new submissions: GetFormById must stop seeing it immediately
+			// deleteFormById marks the form deleted before purging, so GetFormById stops seeing it and new submissions stop
 			if err := queries.DeleteForm(ctx, DeleteFormParams{ID: formID, WorkspaceID: workspaceA.ID}); err != nil {
 				t.Fatalf("soft delete form: %v", err)
 			}
@@ -686,8 +676,7 @@ func TestTenantIsolation(t *testing.T) {
 				t.Fatalf("purge responses: %v", err)
 			}
 
-			// a submission already in flight can insert after the purge; the
-			// handler re-checks the form and re-runs the purge as cleanup
+			// a submission already in flight can insert after the purge; the handler re-checks the form and re-runs the purge
 			if _, err := CreateFormResponse(ctx, queries, CreateFormResponseParams{
 				ID: mustUuidV7(t), FormID: formID, WorkspaceID: workspaceA.ID, CreatedByID: userA,
 				Response: map[string]interface{}{"answer": "raced the delete"},

@@ -27,8 +27,7 @@ func stableObjectID(kind string, n int) primitive.ObjectID {
 }
 
 func seedMongo(ctx context.Context, db *mongo.Database, ds *dataset) error {
-	// separate from the dataset's RNG so log generation stays deterministic
-	// even if the dataset grows more fields later
+	// separate from the dataset's RNG so log generation stays deterministic if the dataset grows
 	rnd := rand.New(rand.NewSource(ds.Seed + 1))
 	faker := gofakeit.New(uint64(ds.Seed + 1))
 
@@ -39,8 +38,7 @@ func stableUUID(kind string, n int) uuid.UUID {
 	return uuid.NewSHA1(uuid.NameSpaceOID, []byte(fmt.Sprintf("%s:%d", kind, n)))
 }
 
-// seedFormResponses bulk-loads the response rows into Postgres (responses used
-// to live in Mongo).
+// seedFormResponses bulk-loads response rows into Postgres.
 func seedFormResponses(ctx context.Context, pool *pgxpool.Pool, ds *dataset, rnd *rand.Rand, faker *gofakeit.Faker) error {
 	rows := make([][]any, 0, baseFormResponses*ds.Scale)
 	for i := 0; i < baseFormResponses*ds.Scale; i++ {
@@ -72,8 +70,7 @@ func seedFormResponses(ctx context.Context, pool *pgxpool.Pool, ds *dataset, rnd
 }
 
 func seedActivityLogs(ctx context.Context, db *mongo.Database, ds *dataset, rnd *rand.Rand, faker *gofakeit.Faker) error {
-	// each event must carry the object type it is actually about, or the
-	// activity log links every row to the forms page
+	// each event must carry the object type it is actually about, or the activity log links every row to the forms page
 	events := []struct {
 		code       string
 		objectType repository.ObjectType

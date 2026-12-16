@@ -16,8 +16,7 @@ export function Image(props: ImageProps) {
 
 export type LinkProps = AnchorHTMLAttributes<HTMLAnchorElement> & { text?: string };
 export function Link(props: LinkProps) {
-	// the designer can put any string in the link widget: never render a
-	// javascript: href in the app origin
+	// the designer can put any string in the link widget: never render a javascript: href in the app origin
 	const href = safeHref(props.href);
 	return (
 		<a

@@ -21,9 +21,7 @@ var validAgentStatuses = map[string]bool{
 	"archived": true,
 }
 
-// knownObjectTypes mirrors repository.ObjectType constants; policy caps and
-// approval floors are validated against it so a typo cannot silently disable a
-// guardrail.
+// knownObjectTypes mirrors repository.ObjectType constants; typos would silently disable caps/approval guardrails.
 var knownObjectTypes = map[string]bool{
 	string(repository.UserObjectType):            true,
 	string(repository.WorkspaceObjectType):       true,
@@ -52,9 +50,7 @@ func normalizeApprovalPolicy(raw string) (string, error) {
 	return policy, nil
 }
 
-// requestedPermissions validates scope inputs and converts them into the role
-// permission vocabulary, so the existing CanGrantPermissions rule can decide
-// whether the owner is allowed to delegate them.
+// requestedPermissions converts scopes to permissions so CanGrantPermissions can decide what the owner may delegate.
 func requestedPermissions(scopes []contracts.AgentScopeInput, userId uuid.UUID) (repository.RolePermissions, error) {
 	out := repository.RolePermissions{}
 	seen := map[string]bool{}

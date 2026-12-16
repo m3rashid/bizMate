@@ -382,8 +382,7 @@ func updateCalendarEvent(w http.ResponseWriter, r *http.Request) error {
 		return utils.NewError(http.StatusForbidden, i18n.ToLocalStringCtx(r.Context(), "You cannot edit this event"))
 	}
 
-	// a recurring event can be changed for one occurrence, from here on, or
-	// entirely; one-off events have nothing to split
+	// a recurring event can be changed for one occurrence, from here on, or entirely; one-off events have nothing to split
 	scope := reqBody.EditScope
 	if meta.RecurrenceRule == nil || *meta.RecurrenceRule == "" {
 		scope = ""
@@ -499,8 +498,7 @@ func updateCalendarEvent(w http.ResponseWriter, r *http.Request) error {
 		return utils.NewError(http.StatusInternalServerError)
 	}
 
-	// replace the attendee set; the event creator stays a participant so a
-	// private event never loses access for the person who owns it
+	// replace the attendee set; the creator stays a participant so a private event never loses access for its owner
 	if err := txQueries.DeleteCalendarEventParticipants(r.Context(), reqBody.EventId); err != nil {
 		return utils.NewError(http.StatusInternalServerError)
 	}
@@ -605,8 +603,7 @@ func deleteCalendarEvent(w http.ResponseWriter, r *http.Request) error {
 		return utils.NewError(http.StatusForbidden, i18n.ToLocalStringCtx(r.Context(), "You cannot delete this event"))
 	}
 
-	// deleting a recurring event can remove one occurrence, the rest of the
-	// series, or the whole thing
+	// deleting a recurring event can remove one occurrence, the rest of the series, or the whole thing
 	deleteBody := contracts.DeleteCalendarEventReqBody{}
 	body, err := io.ReadAll(r.Body)
 	if err != nil {
@@ -691,8 +688,7 @@ func deleteCalendarEvent(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-// respondToCalendarInvite lets an invitee accept or decline, independent of the
-// event edit permission: the invite is theirs.
+// respondToCalendarInvite lets an invitee accept or decline regardless of event edit permission: the invite is theirs.
 func respondToCalendarInvite(w http.ResponseWriter, r *http.Request) error {
 	userId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
 	if userId == uuid.Nil || workspaceId == uuid.Nil {

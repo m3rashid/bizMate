@@ -1,6 +1,4 @@
-// The thumbnail worker: turns S3 object-created events into thumbnail jpgs.
-// It never serves HTTP and never calls the API; its only inputs are the
-// queue, Postgres and S3.
+// The thumbnail worker: S3 object-created events become thumbnail jpgs; no HTTP, no API, only queue, Postgres and S3.
 package main
 
 import (

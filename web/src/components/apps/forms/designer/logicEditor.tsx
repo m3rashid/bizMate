@@ -35,8 +35,7 @@ function optionList(raw: unknown): { value: string; label: string }[] {
 	});
 }
 
-// logicFields describes every answerable field so condition values can adapt
-// to the field they compare with.
+// logicFields describes every answerable field so condition values can adapt to the field they compare with
 export function logicFields(formBody: FormElementType[], excludeId?: string): LogicField[] {
 	return flattenFormBody(formBody)
 		.filter((element) => element.id !== excludeId && element.props?.name)
@@ -83,8 +82,7 @@ export function operatorLabel(t: (key: string) => string, operator: LogicOperato
 	);
 }
 
-// LogicSelect is a native select: the listbox widget's nested state updates
-// loop when several editors share a page, and a plain select has no state.
+// LogicSelect is a native select: the listbox widget's nested state updates loop when several editors share a page
 export function LogicSelect(props: {
 	name?: string;
 	label: string;
@@ -353,8 +351,7 @@ function ConditionSection(props: {
 	);
 }
 
-// LogicEditor edits the structured logic prop: show/require for any element,
-// plus ordered jump rules for a page break.
+// LogicEditor edits the structured logic prop: show/require for any element, plus ordered jump rules for a page break
 export function LogicEditor(props: {
 	value: FormLogic;
 	onChange: (logic: FormLogic) => void;

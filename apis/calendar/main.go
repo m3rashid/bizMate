@@ -9,9 +9,7 @@ import (
 )
 
 func SetupHTTP(initialRoute string, mux *http.ServeMux) {
-	// reads and read-dumps share the calendar read permission: /ics and /feed
-	// expose exactly what month/week/day already return, and default member
-	// and viewer roles hold read but not export
+	// /ics and /feed share the calendar read permission: they expose what month/week/day return; viewers hold read, not export
 	utils.Route(mux, "GET "+initialRoute+"/month", utils.Handler(getCalendarEventsByMonth),
 		utils.CheckAuthWithWorkspace,
 		permissions.CheckPermission(repository.CalendarEventObjectType, repository.PermissionLevelRead),

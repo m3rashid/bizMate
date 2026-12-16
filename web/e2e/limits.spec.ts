@@ -33,16 +33,14 @@ test('@core forgot-password sends one email per cooldown and answers the same', 
 
 test('@core parallel exports are capped per user and workspace', async ({ fixtures, apiAs }) => {
 	const owner = await apiAs('owner');
-	// the users table is big enough that generating the workbook takes long
-	// enough to overlap the parallel requests
+	// the users table is big enough that generating the workbook takes long enough to overlap the parallel requests
 	const body = {
 		tableName: 'user_table',
 		fields: ['id', 'name', 'email', 'created_at'],
 		format: 'xlsx',
 	};
 
-	// the caps are concurrency limits, so the request has to overlap itself:
-	// retried until at least one of the parallel exports is refused
+	// the caps are concurrency limits, so the request has to overlap itself: retried until at least one parallel export is refused
 	await expect(async () => {
 		const statuses = await Promise.all(
 			Array.from({ length: 4 }, async () => (await owner.post(`/api/${fixtures.workspace.id}/export/table`, { data: body })).status())

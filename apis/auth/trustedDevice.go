@@ -22,8 +22,7 @@ const (
 type trustedDeviceClaims struct {
 	Purpose string `json:"purpose"`
 	UserID  string `json:"userId"`
-	// the secret the device was trusted against: re-enabling 2FA mints a new
-	// secret and so invalidates every old trusted device
+	// the secret the device was trusted against: re-enabling 2FA mints a new secret and invalidates every old device.
 	TwoFactorBinding string `json:"twoFactorBinding"`
 	TokenVersion     int64  `json:"tokenVersion"`
 	jwt.RegisteredClaims
@@ -33,8 +32,7 @@ func twoFactorTrustedDeviceKey() []byte {
 	return deriveTwoFactorKey("2fa-trusted-device")
 }
 
-// twoFactorBinding fingerprints the decrypted secret without exposing it. It
-// stays stable across the encryption-key migration because it hashes plaintext.
+// twoFactorBinding fingerprints the decrypted secret without exposing it; plaintext hashing survives key migration.
 func twoFactorBinding(secret string) string {
 	sum := sha256.Sum256([]byte(secret))
 	return hex.EncodeToString(sum[:])
@@ -89,8 +87,7 @@ func trustedDeviceMatches(claims *trustedDeviceClaims, user repository.User) boo
 	return subtle.ConstantTimeCompare([]byte(claims.TwoFactorBinding), []byte(twoFactorBinding(secret))) == 1
 }
 
-// isTrustedDevice reports whether this browser holds a valid, unexpired
-// trust token for the account's current secret and token version.
+// isTrustedDevice reports a valid, unexpired trust token for the account's current secret and token version.
 func isTrustedDevice(r *http.Request, user repository.User) bool {
 	token := cookieValue(r, trustedDeviceCookieName)
 	if token == "" {

@@ -193,8 +193,7 @@ func updateRole(w http.ResponseWriter, r *http.Request) error {
 		)
 		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid Role ID"))
 	}
-	// a Role:Update holder must not be able to rewrite a role that grants
-	// more than they hold themselves
+	// a Role:Update holder must not be able to rewrite a role that grants more than they hold themselves
 	if err := requireCanChangeRole(r.Context(), userId, workspaceId, reqBody.RoleId); err != nil {
 		return err
 	}
@@ -357,8 +356,7 @@ func addUserToRole(w http.ResponseWriter, r *http.Request) error {
 		)
 		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid Role ID or User ID"))
 	}
-	// joining a role is a grant of everything the role carries: another member
-	// must do it for you, and only within permissions they hold themselves
+	// joining a role grants everything it carries: another member must do it for you, within permissions they hold
 	if reqBody.UserId == callerId {
 		return utils.NewError(http.StatusForbidden, i18n.ToLocalStringCtx(r.Context(), "Another member must assign roles to you"))
 	}
@@ -453,9 +451,7 @@ func removeUserFromRole(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	queries := repository.New(pgConn)
-	// removing a member strips their role powers: symmetric to granting, the
-	// caller must hold what the role carries (a member can always leave
-	// themselves — they already hold its permissions)
+	// removing a member strips role powers: the caller must hold what the role carries (members can always leave)
 	role, err := queries.GetRoleById(r.Context(), repository.GetRoleByIdParams{
 		WorkspaceID: workspaceId,
 		ID:          reqBody.RoleId,
@@ -536,8 +532,7 @@ func addBarePermissionToUser(w http.ResponseWriter, r *http.Request) error {
 	if reqBody.ObjectId != uuid.Nil {
 		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Object-specific permissions are not supported"))
 	}
-	// a bare permission is a grant: you cannot raise yourself, and you may
-	// only grant what you already hold
+	// a bare permission is a grant: you cannot raise yourself, and you may only grant what you already hold
 	if reqBody.UserId == callerId {
 		return utils.NewError(http.StatusForbidden, i18n.ToLocalStringCtx(r.Context(), "Another member must grant this to you"))
 	}
@@ -555,8 +550,7 @@ func addBarePermissionToUser(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	queries := repository.New(pgConn)
-	// bare permissions are only meaningful for members: refuse non-members
-	// instead of silently creating permissions for users outside this workspace
+	// bare permissions only make sense for members: refuse non-members instead of creating permissions outside the workspace
 	if member, err := queries.IsUserWorkspaceMember(r.Context(), repository.IsUserWorkspaceMemberParams{
 		UserID:      reqBody.UserId,
 		WorkspaceID: workspaceId,
@@ -648,8 +642,7 @@ func removeBarePermissionFromUser(w http.ResponseWriter, r *http.Request) error 
 		return utils.NewError(http.StatusInternalServerError)
 	}
 
-	// stripping someone else's permission needs the same power as granting it
-	// (a user can always remove their own — they hold it by definition)
+	// stripping someone else's permission needs the same power as granting it (a user can always remove their own)
 	if err := requireCanGrant(r.Context(), callerId, workspaceId, repository.RolePermissions{{
 		ObjectType: reqBody.ObjectType,
 		ObjectID:   reqBody.ObjectId,
@@ -659,8 +652,7 @@ func removeBarePermissionFromUser(w http.ResponseWriter, r *http.Request) error 
 	}
 
 	queries := repository.New(pgConn)
-	// bare permissions are only meaningful for members: refuse non-members
-	// instead of silently creating permissions for users outside this workspace
+	// bare permissions only make sense for members: refuse non-members instead of creating permissions outside the workspace
 	if member, err := queries.IsUserWorkspaceMember(r.Context(), repository.IsUserWorkspaceMemberParams{
 		UserID:      reqBody.UserId,
 		WorkspaceID: workspaceId,
@@ -748,8 +740,7 @@ func getUserRoles(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-// notifyRolesUpdate emails the user their current roles after a change;
-// best-effort — failures are logged, never fatal to the request.
+// notifyRolesUpdate emails the user their current roles; failures are logged, never fatal.
 func notifyRolesUpdate(queries *repository.Queries, workspaceId, userId uuid.UUID, event string) {
 	ctx := context.Background()
 	user, err := queries.GetUserById(ctx, userId)
@@ -780,8 +771,7 @@ func notifyRolesUpdate(queries *repository.Queries, workspaceId, userId uuid.UUI
 	}
 }
 
-// notifyBarePermissionsUpdate emails the user their current bare permissions
-// after a change; best-effort — failures are logged, never fatal to the request.
+// notifyBarePermissionsUpdate emails the user their current bare permissions; failures are logged, never fatal.
 func notifyBarePermissionsUpdate(queries *repository.Queries, workspaceId, userId uuid.UUID, event string) {
 	ctx := context.Background()
 	user, err := queries.GetUserById(ctx, userId)

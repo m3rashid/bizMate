@@ -14,8 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-// TestRefreshReuseRevokesFamilyAndConnection: replaying a rotated refresh token
-// is treated as theft and kills the family and the connection (TRD §10).
+// TestRefreshReuseRevokesFamilyAndConnection: replaying a rotated refresh token is theft; family dies (TRD §10).
 func TestRefreshReuseRevokesFamilyAndConnection(t *testing.T) {
 	env := harness.Require(t)
 	ctx := context.Background()

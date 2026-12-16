@@ -2,8 +2,7 @@ import { AUTH_DIR, authFile, loadFixtures } from './fixtures';
 import { request, type FullConfig } from '@playwright/test';
 import fs from 'node:fs';
 
-// Logs in once per seeded role through the API and saves the token cookie as
-// storageState. Specs reuse those files instead of driving the login form.
+// Logs in once per seeded role via the API and saves the token cookie as storageState, so specs reuse those files instead of driving the login form.
 export default async function globalSetup(config: FullConfig) {
 	const baseURL = config.projects[0].use.baseURL;
 	if (!baseURL) throw new Error('playwright config has no baseURL');

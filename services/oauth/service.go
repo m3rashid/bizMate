@@ -28,8 +28,7 @@ type Tokens struct {
 	Scope        string `json:"scope"`
 }
 
-// RevokeConnectionsForUser kills a user's external agent connections, forcing
-// re-consent after a credential change.
+// RevokeConnectionsForUser kills a user's external agent connections, forcing re-consent after a credential change.
 func RevokeConnectionsForUser(ctx context.Context, q *repository.Queries, userID uuid.UUID) {
 	_ = q.RevokeUserConnectionTokens(ctx, userID)
 	connections, err := q.RevokeUserConnections(ctx, userID)
@@ -41,8 +40,7 @@ func RevokeConnectionsForUser(ctx context.Context, q *repository.Queries, userID
 	}
 }
 
-// logConnectionRevoked keeps bulk revocations (credential change, token theft,
-// idle expiry, RFC 7009) in the same audit trail as the explicit endpoint.
+// logConnectionRevoked puts bulk revocations (credential change, theft, idle expiry, RFC 7009) in one audit trail.
 func logConnectionRevoked(workspaceID, agentID, userID, connectionID uuid.UUID, cause string) {
 	if workspaceID == uuid.Nil || connectionID == uuid.Nil {
 		return
@@ -114,8 +112,7 @@ func (s Service) CreateCode(ctx context.Context, userID, workspaceID, clientID u
 	return code, nil
 }
 
-// ExchangeCode turns a valid authorization code into a token pair, creating or
-// updating the external agent connection for this client, user and workspace.
+// ExchangeCode turns a valid code into a token pair, upserting this client/user/workspace's agent connection.
 func (s Service) ExchangeCode(ctx context.Context, clientID uuid.UUID, code, redirectURI, verifier, resource string) (Tokens, error) {
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
@@ -175,9 +172,7 @@ func ensureConnection(ctx context.Context, q *repository.Queries, clientID, user
 		if err != nil {
 			return repository.AgentConnection{}, err
 		}
-		// a re-consent may narrow the scopes, and tokens carry their own scope
-		// copy: revoke every old token so none outlives the consent it was
-		// issued under. The exchange issues a fresh pair in the same tx.
+		// revoke old tokens on re-consent: a narrowed scope must not outlive its consent; exchange reissues a pair.
 		if err := q.RevokeConnectionTokens(ctx, existing.ID); err != nil {
 			return repository.AgentConnection{}, err
 		}
@@ -337,8 +332,7 @@ func issueTokens(ctx context.Context, q *repository.Queries, connection reposito
 	}, nil
 }
 
-// Refresh rotates the pair. Presenting an already-rotated refresh token is
-// treated as theft: the whole family and the connection are revoked.
+// Refresh rotates the pair; presenting an already-rotated refresh token is theft: family and connection are revoked.
 func (s Service) Refresh(ctx context.Context, clientID uuid.UUID, refreshToken string) (Tokens, error) {
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
@@ -362,9 +356,7 @@ func (s Service) Refresh(ctx context.Context, clientID uuid.UUID, refreshToken s
 		return Tokens{}, ErrInvalidGrant
 	}
 	if row.RevokedAt.Valid {
-		// reuse means theft only when the family is still live: a token revoked
-		// on purpose (re-consent, policy change, client removal) must just fail,
-		// not take the whole connection down with it
+		// reuse is theft only while the family is live: a deliberately revoked token (re-consent, policy) must just fail
 		active, _ := q.CountActiveTokensInFamily(ctx, row.FamilyID)
 		if active > 0 {
 			connection, _ := q.GetAgentConnection(ctx, row.ConnectionID)
@@ -383,8 +375,7 @@ func (s Service) Refresh(ctx context.Context, clientID uuid.UUID, refreshToken s
 	if err != nil || connection.Status != "active" {
 		return Tokens{}, ErrInvalidGrant
 	}
-	// idle means no use of the connection at all: MCP calls touch the
-	// connection, so a busy connection must never expire under the user
+	// idle means no use of the connection: MCP calls touch it, so a busy connection must never expire under the user
 	lastUsed := row.LastUsedAt
 	if connection.LastUsedAt.Valid {
 		lastUsed = connection.LastUsedAt
@@ -435,8 +426,7 @@ func (s Service) Revoke(ctx context.Context, clientID uuid.UUID, token string) e
 		return nil
 	}
 
-	// revoking either token kills the whole grant: access and refresh tokens
-	// of a connection always die together (PRD 8.3)
+	// revoking either token kills the whole grant: access and refresh tokens of a connection die together (PRD 8.3)
 	_ = q.RevokeOAuthToken(ctx, row.ID)
 	connection, _ := q.GetAgentConnection(ctx, row.ConnectionID)
 	_ = q.RevokeTokenFamily(ctx, row.FamilyID)

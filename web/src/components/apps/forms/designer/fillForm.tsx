@@ -59,8 +59,7 @@ export const FormFillup = (props: FormFillupProps) => {
 	const primaryColor = form?.primary_color && /^#[0-9a-fA-F]{3,8}$/.test(form.primary_color) ? form.primary_color : undefined;
 	const redirectUrl = form?.redirect_url && /^https?:\/\//i.test(form.redirect_url) ? form.redirect_url : undefined;
 	const earlierResponse = mineRes?.data;
-	// only a form that allows edits reopens the earlier answer; otherwise the
-	// earlier response is just proof that this responder already answered
+	// only a form that allows edits reopens the earlier answer; otherwise it is just proof this responder already answered
 	const editingEarlier = form?.allow_response_update ? earlierResponse : undefined;
 	const initialAnswers = useMemo<FormAnswers | undefined>(() => {
 		if (editingEarlier?.response) return editingEarlier.response;
@@ -72,8 +71,7 @@ export const FormFillup = (props: FormFillupProps) => {
 		if (formResponseSubmitted && redirectUrl) window.location.replace(redirectUrl);
 	}, [formResponseSubmitted, redirectUrl]);
 
-	// the submitted draft is no longer needed, and a pending save must not
-	// recreate it after the thank-you screen
+	// the submitted draft is no longer needed, and a pending save must not recreate it after the thank-you screen
 	useEffect(() => {
 		if (!formResponseSubmitted) return;
 		submittedRef.current = true;
@@ -107,8 +105,7 @@ export const FormFillup = (props: FormFillupProps) => {
 		[draftToken, props.workspaceId, props.formId]
 	);
 
-	// one view per page load, only once the form actually renders (the same
-	// checks as below); a failure never blocks the form
+	// one view per page load, only once the form renders (same checks as below); a failure never blocks the form
 	const canDisplayForm = !!formRes?.data && !!formRes.data.active && (props.loggedIn || !!formRes.data.allow_anonymous_responses);
 	const recordedView = useRef(false);
 	useEffect(() => {
@@ -129,9 +126,7 @@ export const FormFillup = (props: FormFillupProps) => {
 			// the honeypot value must reach the server, which checks it before storing
 			const honeypot = typeof formData._hp === 'string' ? formData._hp : '';
 
-			// normalize widget values into the shapes the API validates: select
-			// lists submit JSON, numbers/ratings submit strings, files must be
-			// uploaded before the response can be sent
+			// normalize widget values to what the API validates: selects submit JSON, numbers strings, files must upload first
 			for (let i = 0; i < currentFormMeta.length; i++) {
 				const element = currentFormMeta[i];
 				const name = element.props.name as string;
@@ -207,8 +202,7 @@ export const FormFillup = (props: FormFillupProps) => {
 		formRef.current?.reset();
 	}
 
-	// wait for the draft token and its query: mounting the form before them
-	// unmounts it again when the draft loads, wiping what the user typed
+	// wait for the draft token and its query: mounting earlier unmounts the form when the draft loads, wiping typed input
 	if (isLoading || !draftToken || draftPending || minePending) return <PageLoader />;
 
 	if (!formRes || !formRes.data.active || (!props.loggedIn && !formRes.data.allow_anonymous_responses)) {

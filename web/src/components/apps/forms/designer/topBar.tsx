@@ -36,8 +36,7 @@ export function FormDesignerTopBar(props: FormDesignerTopBarProps) {
 
 	const { mutateAsync: autosave } = useUpdateFormBodyMutation(props.workspaceId, props.formId, { silent: true });
 
-	// the form settings live outside the designer body: read them from the
-	// cached form and save them through the regular update endpoint
+	// settings live outside the designer body: read them from the cached form, save via the regular update endpoint
 	const { data: formRes } = useGetSingleFormById(props.workspaceId, props.formId);
 	const { mutate: updateForm, isPending: updateFormPending } = useUpdateFormMutation(props.workspaceId, { onSuccess: () => {} });
 	const form = formRes?.data;
@@ -55,8 +54,7 @@ export function FormDesignerTopBar(props: FormDesignerTopBarProps) {
 	const saving = useRef(false);
 	const navigateAfterSave = useRef(false);
 
-	// one save at a time: a newer body waits until the in-flight request settles,
-	// so an older response can never overwrite a newer one
+	// one save at a time: a newer body waits for the in-flight one, so an older response can never overwrite a newer
 	async function flush() {
 		if (saving.current || !pending.current) return;
 		saving.current = true;
@@ -67,8 +65,7 @@ export function FormDesignerTopBar(props: FormDesignerTopBarProps) {
 
 				const problem = validateFormBody(body.formBody, t);
 				if (problem) {
-					// an incomplete edit is not a failure: keep it as unsaved and
-					// let the explicit Save button surface the validation message
+					// an incomplete edit is not a failure: keep it unsaved and let the Save button surface the validation message
 					setSaveState('unsaved');
 					navigateAfterSave.current = false;
 					return;

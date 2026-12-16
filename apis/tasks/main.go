@@ -144,8 +144,7 @@ func SetupHTTP(initialRoute string, mux *http.ServeMux) {
 		permissions.CheckPermission(repository.TaskObjectType, repository.PermissionLevelUpdate),
 	)
 
-	// status, comments, checklist and attachments share one pattern: registering
-	// them separately would conflict with /delete/{taskId} in ServeMux
+	// status, comments, checklist and attachments share one pattern: separate registration would conflict with /delete/{taskId}
 	utils.Route(
 		mux,
 		"POST "+initialRoute+"/{taskId}/{action}",
@@ -270,8 +269,7 @@ func taskFiltersFromQuery(r *http.Request, currentUserId uuid.UUID) taskFilters 
 	return filters
 }
 
-// parseTaskDate accepts RFC3339 or YYYY-MM-DD. A date-only upper bound covers
-// the whole day instead of stopping at midnight.
+// parseTaskDate accepts RFC3339 or YYYY-MM-DD; a date-only upper bound covers the whole day, not just midnight.
 func parseTaskDate(raw string, isUpperBound bool) (pgtype.Timestamptz, error) {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {

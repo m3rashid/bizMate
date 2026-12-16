@@ -1,7 +1,6 @@
 -- +goose Up
 -- +goose StatementBegin
--- one token bucket per user per workspace: every agent and connection of a
--- user shares it, so a single user cannot hammer the system from many agents
+-- one token bucket per user per workspace: every agent and connection of a user shares it, so a single user cannot hammer the system from many agents
 CREATE TABLE IF NOT EXISTS agent_rate_buckets (
   user_id uuid NOT NULL,
   workspace_id uuid NOT NULL,

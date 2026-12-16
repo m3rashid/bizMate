@@ -9,12 +9,10 @@ import (
 	"bizMate/i18n"
 )
 
-// Handler is an http.Handler whose handler can fail: ServeHTTP renders the
-// returned error with the same envelope the Fiber error handler produced.
+// Handler is an http.Handler whose handler can fail: ServeHTTP renders the error with the Fiber envelope.
 type Handler func(http.ResponseWriter, *http.Request) error
 
-// maxRequestBodyBytes bounds every JSON request body: no endpoint should
-// buffer an arbitrarily large upload into memory before validating it.
+// maxRequestBodyBytes bounds every JSON body: no endpoint should buffer an arbitrarily large upload into memory.
 const maxRequestBodyBytes = 5 << 20
 
 func (h Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -43,8 +41,7 @@ func NewError(status int, message ...string) *Error {
 	return err
 }
 
-// WriteError renders err as the standard failure envelope: handled errors keep
-// their status and message, everything else becomes a localized 500.
+// WriteError renders the failure envelope: handled errors keep status and message, everything else is a localized 500.
 func WriteError(w http.ResponseWriter, r *http.Request, err error) {
 	status := http.StatusInternalServerError
 	message := i18n.ToLocalStringCtx(r.Context(), "Something went wrong!")
@@ -56,8 +53,7 @@ func WriteError(w http.ResponseWriter, r *http.Request, err error) {
 		if message == "" {
 			message = http.StatusText(status)
 		}
-		// default status texts are English and live in the bundles; explicit
-		// messages were localized at their call site and pass through as-is
+		// default status texts are English and live in the bundles; explicit messages were localized at the call site
 		if message == http.StatusText(status) {
 			message = i18n.ToLocalStringCtx(r.Context(), message)
 		}
@@ -85,8 +81,7 @@ func SendStatus(w http.ResponseWriter, status int) {
 	}
 }
 
-// SendString writes plain text with the given status; like Fiber's SendString
-// it leaves an explicitly set Content-Type alone.
+// SendString writes plain text; like Fiber's, it leaves an explicitly set Content-Type alone.
 func SendString(w http.ResponseWriter, status int, value string) {
 	if w.Header().Get("Content-Type") == "" {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")

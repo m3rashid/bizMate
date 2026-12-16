@@ -25,9 +25,7 @@ func SetupHTTP(initialRoute string, mux *http.ServeMux) {
 		permissions.CheckPermission(repository.WorkflowObjectType, repository.PermissionLevelRead),
 	)
 
-	// ServeMux rejects overlapping wildcard patterns that Fiber resolved by
-	// registration order, so the /one/{workflowId} and /{workflowId}/versions
-	// reads share a pattern and dispatch inside workflowReadAction.
+	// ServeMux rejects overlapping wildcards, so the two read routes share a pattern and dispatch inside workflowReadAction.
 	utils.Route(
 		mux,
 		"GET "+initialRoute+"/{workflowId}/{action}",
@@ -60,8 +58,7 @@ func SetupHTTP(initialRoute string, mux *http.ServeMux) {
 		permissions.CheckPermission(repository.WorkflowObjectType, repository.PermissionLevelDelete),
 	)
 
-	// Same overlap reason as the read group: /{workflowId}/run, /draft and
-	// /publish share a pattern; /delete/{workflowId} stays more specific.
+	// Same overlap reason: /{workflowId}/run, /draft and /publish share a pattern; /delete/{workflowId} stays more specific.
 	utils.Route(
 		mux,
 		"POST "+initialRoute+"/{workflowId}/{action}",
@@ -159,9 +156,7 @@ func SetupHTTP(initialRoute string, mux *http.ServeMux) {
 	)
 }
 
-// workflowReadAction dispatches the reads that share one mux pattern. "one"
-// wins first, mirroring the Fiber registration order of /one/:workflowId
-// before /:workflowId/versions.
+// workflowReadAction dispatches reads sharing one mux pattern; "one" wins first, mirroring Fiber's route order.
 func workflowReadAction(w http.ResponseWriter, r *http.Request) error {
 	if r.PathValue("workflowId") == "one" {
 		r.SetPathValue("workflowId", r.PathValue("action"))
@@ -173,8 +168,7 @@ func workflowReadAction(w http.ResponseWriter, r *http.Request) error {
 	return utils.NewError(http.StatusNotFound)
 }
 
-// workflowAction dispatches the {workflowId}/<action> writes that share one
-// mux pattern; "delete" paths are claimed by the more specific delete route.
+// workflowAction dispatches {workflowId}/<action> writes sharing one mux pattern; delete has its own route.
 func workflowAction(w http.ResponseWriter, r *http.Request) error {
 	switch r.PathValue("action") {
 	case "run":

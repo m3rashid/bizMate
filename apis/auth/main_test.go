@@ -22,8 +22,7 @@ func TestMain(m *testing.M) {
 	}))
 }
 
-// doRequest serves one request through the migrated auth mux and decodes the
-// response the way harness.Env.Do does, so handler tests keep their assertions.
+// doRequest serves one request through the auth mux and decodes like harness.Env.Do so handler assertions still hold.
 func doRequest(t *testing.T, token, method, path string, body any) harness.Response {
 	t.Helper()
 	var reader io.Reader
@@ -67,8 +66,7 @@ func TestLogoutIsPostAndRejectsForeignOrigin(t *testing.T) {
 	mux := http.NewServeMux()
 	SetupHTTP("/api/auth", mux)
 
-	// GET is exempt from the origin check, so logout must not stay a GET:
-	// any site could otherwise log the user out with an <img> tag.
+	// GET is exempt from the origin check, so logout must not stay a GET: any site could log the user out via <img>.
 	_, postPattern := mux.Handler(httptest.NewRequest(http.MethodPost, "/api/auth/logout", nil))
 	if postPattern != "POST /api/auth/logout" {
 		t.Fatalf("POST /api/auth/logout resolves to %q, want the logout route", postPattern)

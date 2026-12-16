@@ -54,26 +54,22 @@ export type { Workspace, WorkspaceInvite, WorkspaceInviteRecord } from '@/api/ge
 
 export type ExportableTable = (typeof exportableTables)[number];
 
-// The API contract is generated from bizMate/contracts; the element tree and
-// routing rules keep the designer's own union types on top of it.
+// the API contract is generated from bizMate/contracts; element tree and routing rules add the designer's union types
 export type Form = Omit<GeneratedForm, 'form_body' | 'notification_rules'> & {
 	form_body: FormElementType[];
 	notification_rules?: FormNotificationRule[];
 };
 
-// FormNotificationRule routes a response to the listed workspace members when
-// its condition matches the answers.
+// routes a response to the listed workspace members when its condition matches the answers
 export type FormNotificationRule = Omit<Domain.FormNotificationRule, 'condition'> & { condition: WorkflowConditionSet };
 
 export type { FormResponse, FormResponseNote } from '@/api/generated/contracts';
 
 export type { TaskAssignee, TaskLabel, TaskChecklistItem, TaskComment, TaskAttachment } from '@/api/generated/contracts';
 
-// tygo cannot emit a string-literal union; the Go contract types status as
-// string and the tasks service enforces this set.
+// tygo cannot emit a string-literal union: the contract types status as string and the tasks service enforces this set
 
-// The API contract types the task row and the task list row separately; the web
-// app treats both as a Task, with the list extras optional.
+// the contract types the task row and list row separately; the web app treats both as a Task, list extras optional
 export type Task = GeneratedTask &
 	Partial<Pick<GeneratedTaskListItem, 'assignees' | 'labels' | 'subtask_count'>> & {
 		status: TaskStatus;
@@ -87,8 +83,7 @@ export type TaskDetail = Omit<GeneratedTaskDetail, 'subtasks'> & {
 
 export type { ProjectProgress, ProjectMember } from '@/api/generated/contracts';
 
-// tygo cannot emit a string-literal union; the Go contract types status as
-// string and the projects service enforces this set.
+// tygo cannot emit a string-literal union: contract status is string, the projects service enforces this set
 
 export type Project = GeneratedProject & {
 	status: ProjectStatus;
@@ -100,16 +95,13 @@ export type ProjectDetail = GeneratedProjectDetail & {
 
 export type { PermissionLevel, PermissionObjectType };
 
-// The API always sends object_id/user_id, but the role editor also builds
-// request entries without them.
+// the API always sends object_id/user_id, but the role editor also builds request entries without them
 export type RolePermission = Omit<GeneratedRolePermission, 'object_id' | 'user_id'> & {
 	object_id?: ID;
 	user_id?: ID;
 };
 
-// display_name/display_description are display-only translations; `name` and
-// `description` stay canonical for edits. The editor keeps the looser
-// request-shaped permissions.
+// display names are display-only; name/description stay canonical for edits; permissions stay request-shaped
 export type Role = Omit<GeneratedRole, 'permissions'> & {
 	permissions: RolePermission[];
 };
@@ -132,8 +124,7 @@ export type WorkflowActionType =
 	| 'branch'
 	| 'stop';
 
-// The designer works with the generated domain JSON types refined by the
-// literal unions the Go contract cannot express (it types these as string).
+// designer-facing types: generated domain JSON refined by literal unions the contract cannot express (typed as string)
 export type WorkflowCondition = Domain.WorkflowCondition;
 
 export type WorkflowConditionGroup = Omit<Domain.WorkflowConditionGroup, 'match' | 'conditions'> & {

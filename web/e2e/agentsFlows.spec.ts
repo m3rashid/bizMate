@@ -1,9 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { authFile, expect, originOf, test } from './fixtures';
 
-// Agent surfaces that need no LLM provider: access gating, admin settings,
-// agent creation, OAuth consent/connect/revoke and the read-only screens.
-// Provider-backed run/approval flows belong to a stack with a model provider.
+// Agent surfaces needing no LLM provider: access gating, admin settings, creation, OAuth consent/connect/revoke and read-only screens; provider-backed run/approval flows need a stack with a model.
 
 test.describe('agent access gating', () => {
 	test.use({ storageState: authFile('member') });

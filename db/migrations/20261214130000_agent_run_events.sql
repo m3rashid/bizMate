@@ -1,8 +1,7 @@
 -- +goose Up
 -- +goose StatementBegin
 
--- append-only stream of run events, used for SSE replay by seq. Events for one
--- run are written by its single executor, so the max(seq)+1 append is safe.
+-- append-only stream of run events, used for SSE replay by seq; events for one run are written by its single executor, so the max(seq)+1 append is safe
 CREATE TABLE IF NOT EXISTS agent_run_events (
   id bigserial PRIMARY KEY,
   run_id uuid NOT NULL,

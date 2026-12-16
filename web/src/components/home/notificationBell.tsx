@@ -14,8 +14,7 @@ import Link from 'next/link';
 import { RefObject, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
-// closes the popover on any press outside it, including presses on elements
-// that swallow the event before Headless UI sees them
+// closes the popover on any press outside it, including presses on elements that swallow the event before Headless UI
 function CloseOnOutsidePress(props: { open: boolean; close: () => void; containers: Array<RefObject<HTMLElement>> }) {
 	const { open, close, containers } = props;
 	useEffect(() => {

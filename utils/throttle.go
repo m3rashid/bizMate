@@ -15,8 +15,7 @@ func redisCtx() (context.Context, context.CancelFunc) {
 	return context.WithTimeout(context.Background(), redisOpTimeout)
 }
 
-// Cooldown claims a key once per ttl window. It is shared across API instances
-// when Redis is configured and falls back to a bounded in-memory map otherwise.
+// Cooldown claims a key once per ttl window, shared across instances with Redis and bounded in memory otherwise.
 type Cooldown struct {
 	mu    sync.Mutex
 	items map[string]time.Time
@@ -34,8 +33,7 @@ func (c *Cooldown) Allow(key string, ttl time.Duration) bool {
 		if err == nil {
 			return claimed
 		}
-		// a Redis outage degrades to per-instance limits, it does not take the
-		// endpoint down
+		// a Redis outage degrades to per-instance limits, it does not take the endpoint down
 		log.Println("throttle: redis unavailable, falling back to memory:", err)
 	}
 	return c.allowInMemory(key, ttl)
@@ -53,8 +51,7 @@ func (c *Cooldown) allowInMemory(key string, ttl time.Duration) bool {
 		delete(c.items, key)
 	}
 
-	// hard cap: evict one entry instead of scanning the whole map. The
-	// evicted key only loses its cooldown, so the worst case is one extra send.
+	// hard cap: evict one entry instead of scanning; the evicted key only loses its cooldown, worst case one extra send.
 	for len(c.items) >= c.limit {
 		for k := range c.items {
 			delete(c.items, k)
@@ -73,8 +70,7 @@ func (c *Cooldown) Len() int {
 	return len(c.items)
 }
 
-// redisClaim atomically claims key for ttl. Split out so tests can exercise it
-// against a real Redis without touching the process-wide client.
+// redisClaim atomically claims key for ttl; split out so tests can hit a real Redis without the process-wide client.
 func redisClaim(client *redis.Client, key string, ttl time.Duration) (bool, error) {
 	ctx, cancel := redisCtx()
 	defer cancel()

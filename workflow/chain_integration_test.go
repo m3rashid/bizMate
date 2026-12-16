@@ -1,8 +1,6 @@
 package workflow
 
-// A workflow's action output re-enters the trigger pipeline as the next
-// workflow's input (emitChainedTrigger). The e2e stack runs the engine without
-// a command queue, where that path is not reached, so it is covered here.
+// Chained triggers: an action output re-enters the trigger pipeline as the next workflow's input, uncovered by e2e.
 
 import (
 	"context"

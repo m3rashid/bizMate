@@ -29,8 +29,7 @@ export function WorkflowRunHistory(props: { open: boolean; setOpen: (open: boole
 	const [workflowFilter, setWorkflowFilter] = useState(props.workflowId ?? '');
 	const [expanded, setExpanded] = useState<string | null>(null);
 
-	// reopening from a card starts filtered to that workflow; the filter then
-	// survives paging and status changes until the drawer is reopened
+	// reopening from a card starts filtered to that workflow; the filter survives paging and status changes until reopened
 	useEffect(() => {
 		if (!props.open) return;
 		setWorkflowFilter(props.workflowId ?? '');

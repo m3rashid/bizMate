@@ -1,7 +1,6 @@
 import { expect, test, uniqueSuffix } from './fixtures';
 
-// Two writers run in parallel (fullyParallel), each with its own suffix: if
-// the suffix were not unique they would see each other's rows.
+// Two writers run in parallel (fullyParallel), each with its own suffix: a shared suffix would leak rows between them.
 for (const writer of ['first', 'second']) {
 	test(`parallel ${writer} writer only sees its own role`, async ({ fixtures, apiAs }, testInfo) => {
 		const suffix = uniqueSuffix(testInfo);

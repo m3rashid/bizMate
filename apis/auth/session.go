@@ -7,8 +7,7 @@ import (
 	"bizMate/utils"
 )
 
-// startSession records a revocable session row and sets the signed cookie that
-// names it. Every login path goes through here so every token can be revoked.
+// startSession records a revocable session row and signed cookie; every login path uses it so tokens can be revoked.
 func startSession(w http.ResponseWriter, r *http.Request, queries *repository.Queries, user repository.User) error {
 	sessionId, err := utils.GenerateUuidV7()
 	if err != nil {

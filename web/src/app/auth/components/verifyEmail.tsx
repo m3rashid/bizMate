@@ -17,16 +17,13 @@ export function VerifyEmailForm(props: { token?: string; defaultEmail?: string }
 	const [state, setState] = useState<VerificationState>(props.token ? 'verifying' : 'invalid');
 	const [loading, setLoading] = useState(false);
 	const [resent, setResent] = useState(false);
-	// dev strict mode runs effects twice; the second verify would report the
-	// (already consumed) token as invalid and hide the success
+	// strict mode runs effects twice: the second verify would report the consumed token as invalid and hide the success
 	const requested = useRef(false);
 
 	useEffect(() => {
 		if (!props.token || requested.current) return;
 		requested.current = true;
-		// no cancellation flag: strict mode's cleanup would discard the only
-		// request's answer and leave the page loading forever. Setting state
-		// after unmount is a no-op in React 18.
+		// no cancellation flag: strict mode cleanup would discard the only request's answer and leave the page loading forever
 		(async () => {
 			try {
 				const res = await fetch(baseUrl + '/auth/verify-email', {

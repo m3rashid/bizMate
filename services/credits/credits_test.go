@@ -18,9 +18,7 @@ func TestMain(m *testing.M) {
 	os.Exit(harness.Main(m))
 }
 
-// TestReserveNeverOvershoots runs concurrent reservations against the real
-// schema: the pool must never be over-committed, and settle/refund must leave
-// the account reconciled with its ledger.
+// TestReserveNeverOvershoots runs concurrent reservations on the real schema: the pool is never over-committed.
 func TestReserveNeverOvershoots(t *testing.T) {
 	env := harness.Require(t)
 	ctx := context.Background()

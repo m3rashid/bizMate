@@ -49,8 +49,7 @@ export function ActivityTab(props: { workspaceId: string }) {
 	// typing must not fire a request per keystroke
 	const lastUserEmail = useRef(userEmail);
 	useEffect(() => {
-		// the mount run must not reset the page: it fires 300ms later and would
-		// undo a click on Next made in the meantime
+		// the mount run must not reset the page: its 300ms timer would undo a click on Next made in the meantime
 		if (lastUserEmail.current === userEmail) return;
 		lastUserEmail.current = userEmail;
 		const timer = setTimeout(() => {

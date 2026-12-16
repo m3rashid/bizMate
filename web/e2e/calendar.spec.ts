@@ -10,8 +10,7 @@ async function openCalendar(page: Page, workspaceId: string, userId: string) {
 }
 
 async function switchView(page: Page, from: string, to: string) {
-	// the click can land before hydration and do nothing: retry until the
-	// option is actually rendered
+	// the click can land before hydration and do nothing: retry until the option is rendered
 	await expect(async () => {
 		await page.getByRole('button', { name: `View: ${from}`, exact: true }).click();
 		await expect(page.getByRole('option', { name: to, exact: true })).toBeVisible({ timeout: 2_000 });
@@ -20,9 +19,7 @@ async function switchView(page: Page, from: string, to: string) {
 	await expect(page.getByRole('button', { name: `View: ${to}`, exact: true })).toBeVisible();
 }
 
-// Opens the edit dialog for an event chip. Retried because the month grid can
-// re-render under the click; once open, the panel is waited on so the clicks
-// inside it cannot land on the still-animating backdrop.
+// Opens the edit dialog for an event chip, retried because the month grid can re-render under the click; the panel is waited on so clicks cannot land on the animating backdrop.
 async function openEvent(page: Page, name: string) {
 	const heading = page.getByRole('dialog').getByRole('heading').first();
 	await expect(async () => {
@@ -35,8 +32,7 @@ async function openEvent(page: Page, name: string) {
 
 test.describe('calendar views', () => {
 	test('@core switches between week, month and day views', async ({ page, fixtures, apiAs }) => {
-		// the seeded week can be empty, and an empty week/day shows the empty
-		// state instead of the hour grid: pin an event to today first
+		// the seeded week can be empty, and an empty week/day shows the empty state instead of the hour grid: pin an event to today first
 		const owner = await apiAs('owner');
 		const start = new Date();
 		start.setHours(15, 0, 0, 0);
@@ -72,8 +68,7 @@ test.describe('calendar views', () => {
 		await openCalendar(page, fixtures.workspace.id, fixtures.users.owner.id);
 		await switchView(page, 'Week', 'Month');
 
-		// the seeder spreads events over ±30 days, so two months ahead is empty
-		// (two "Next" buttons exist: the header chevron and the mini calendar)
+		// the seeder spreads events over ±30 days, so two months ahead is empty (two "Next" buttons exist: header chevron and mini calendar)
 		const next = page.getByRole('button', { name: 'Next' }).first();
 		await next.click();
 		await next.click();
@@ -90,9 +85,7 @@ test.describe('calendar views', () => {
 });
 
 test.describe('calendar events', () => {
-	// The event is created through the API because the modal's date/time
-	// listboxes are unreliable in WebKit; the edit and delete flows, which are
-	// the ones that mutate existing state, run through the UI.
+	// The event is created via the API because the modal's date/time listboxes are unreliable in WebKit; the edit and delete flows, which mutate state, run through the UI.
 	test('@core edits and deletes an event', async ({ page, fixtures, apiAs }, testInfo) => {
 		const suffix = uniqueSuffix(testInfo);
 		const name = `E2E Event ${suffix}`;

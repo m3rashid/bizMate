@@ -68,14 +68,12 @@ build-worker:
 build-thumbnail-worker:
 	@go build -o bin/thumbnail-worker ./cmd/thumbnail-worker
 
-# Full E2E suite in Docker
-# Seed knobs pass through the environment, e.g. E2E_SEED_SCALE=500 make e2e
+# Full E2E suite in Docker; seed knobs pass through, e.g. E2E_SEED_SCALE=500 make e2e
 e2e:
 	@trap '$(E2E_COMPOSE) down -v' EXIT; \
 	$(E2E_COMPOSE) up --build -d && { $(E2E_COMPOSE) logs -f playwright; $(E2E_COMPOSE) wait playwright >/dev/null; }
 
-# Daily dev: containers with hot reload (air), migrations, then Next dev (HMR).
-# Also serves the SES mailbox UI on :7777 (allowed by EXTRA_CORS_ALLOWED_ORIGINS).
+# Daily dev: hot-reload containers (air), migrations, Next dev (HMR); SES mailbox UI on :7777.
 start: up migrate-up
 	@python3 -m http.server 7777 --directory infra/mailbox >/dev/null 2>&1 & echo "Mailbox UI: http://localhost:7777"
 	@cd web && pnpm dev
@@ -88,8 +86,7 @@ e2e-stack:
 	@$(E2E_COMPOSE) cp seed:/fixtures/fixtures.json $(E2E_FIXTURES)
 	@cd web && pnpm exec playwright install chromium
 
-# Watch the suite in Playwright UI mode; interactive test runs
-# Narrow it down with: make e2e-ui E2E_ARGS="e2e/smoke.spec.ts"
+# Playwright UI mode; narrow it down with: make e2e-ui E2E_ARGS="e2e/smoke.spec.ts"
 e2e-ui: e2e-stack
 	@cd web && E2E_MAILBOX_URL=$(E2E_MAILBOX_URL) E2E_FIXTURES_PATH=$(E2E_FIXTURES) pnpm exec playwright test --ui --project=chromium $(E2E_ARGS)
 

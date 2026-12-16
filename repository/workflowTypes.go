@@ -17,12 +17,10 @@ func IsValidConditionOperator(operator string) bool {
 	return false
 }
 
-// WorkflowTriggerConfig is the free-form trigger setup (form id, task event,
-// schedule interval) stored with the workflow.
+// WorkflowTriggerConfig is the free-form trigger setup (form id, task event, schedule) stored on a workflow.
 type WorkflowTriggerConfig map[string]interface{}
 
-// WorkflowConditionSet is the stored condition tree: groups joined by Match
-// ("all"/"any"), each group's conditions joined by its own Match.
+// WorkflowConditionSet is a condition tree: groups joined by Match ("all"/"any"), conditions by their group's Match.
 type WorkflowConditionSet struct {
 	Match  string                   `json:"match"`
 	Groups []WorkflowConditionGroup `json:"groups"`

@@ -5,9 +5,7 @@ import (
 	"testing"
 )
 
-// TestEveryToolBindsItsAuthoritativeSource is the drift guard: every registered
-// tool must come from its module's authoritative implementation, and every
-// exception must be a real tool with a stated reason.
+// TestEveryToolBindsItsAuthoritativeSource is the drift guard for authoritative sources and justified exceptions.
 func TestEveryToolBindsItsAuthoritativeSource(t *testing.T) {
 	manifest := map[string]ToolSource{}
 	for _, entry := range toolManifest {
@@ -53,8 +51,7 @@ func TestEveryToolBindsItsAuthoritativeSource(t *testing.T) {
 	}
 }
 
-// withinPackage is a package check, not a string prefix: bizMate/agents must
-// not match bizMate/agentsX.
+// withinPackage is a package check, not a string prefix: bizMate/agents must not match bizMate/agentsX.
 func withinPackage(source, pkg string) bool {
 	return source == pkg || strings.HasPrefix(source, pkg+".")
 }

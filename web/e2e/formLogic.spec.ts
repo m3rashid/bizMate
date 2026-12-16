@@ -156,8 +156,7 @@ test.describe('form logic designer', () => {
 			await saved;
 			await expect(dialog).toBeHidden();
 
-			// a matching response notifies the member; the notification is written
-			// asynchronously, so poll for it
+			// a matching response notifies the member; the notification is written asynchronously, so poll for it
 			const submit = await owner.post(`/api/${fixtures.workspace.id}/forms/response/${formId}/submit`, { data: { response: { role: 'owner' } } });
 			expect(submit.status()).toBe(201);
 

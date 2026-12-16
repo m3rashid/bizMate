@@ -53,8 +53,7 @@ export function SingleWeekCalendar() {
 	const rawEvents = eventsRes?.data || [];
 	const updateEvent = useUpdateCalendarEventMutation(workspaceId);
 
-	// dragging across the hour grid creates an event; dragging an event chip
-	// moves it to the day and hour it is dropped on
+	// dragging the hour grid creates an event; dragging a chip moves it to the dropped day and hour
 	const [dragSelection, setDragSelection] = useState<{ startHour: number; endHour: number; day: Date } | null>(null);
 	const [draggedEventId, setDraggedEventId] = useState<string | null>(null);
 
@@ -96,8 +95,7 @@ export function SingleWeekCalendar() {
 	}
 
 	function handleMouseEnter(e: MouseEvent<HTMLDivElement>, hour: number) {
-		// read the event before the updater runs: React can call it after the
-		// synthetic event's currentTarget is gone
+		// read the event before the updater runs: React can call it after the synthetic event's currentTarget is gone
 		const day = dayFromPointer(e);
 		setDragSelection((prev) => (prev ? { ...prev, endHour: hour, day } : prev));
 	}

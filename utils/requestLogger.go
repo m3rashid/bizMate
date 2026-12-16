@@ -8,8 +8,7 @@ import (
 	"time"
 )
 
-// Logger reproduces the Fiber logger line the API used before the net/http
-// migration: time, status, latency, method, path and request id.
+// Logger reproduces the old Fiber log line: time, status, latency, method, path and request id.
 func Logger(out io.Writer) func(http.Handler) http.Handler {
 	var mu sync.Mutex
 	return func(next http.Handler) http.Handler {

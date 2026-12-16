@@ -12,9 +12,7 @@ var (
 	redisMu     sync.Mutex
 )
 
-// GetRedisClient returns the shared Redis client, or nil when REDIS_URL is not
-// configured. Without Redis the short-lived state (throttles, rate limiting)
-// stays per-process, which is correct for a single API instance only.
+// GetRedisClient returns the shared client, nil without REDIS_URL; throttles then stay per-process, correct for one instance.
 func GetRedisClient() *redis.Client {
 	redisMu.Lock()
 	defer redisMu.Unlock()

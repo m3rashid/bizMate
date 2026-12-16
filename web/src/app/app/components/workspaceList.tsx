@@ -11,8 +11,7 @@ export function WorkspaceList() {
 	const { t } = useTranslation();
 	const { data, isLoading } = useGetWorkspaceListQuery();
 
-	// a side effect belongs in an effect, not in render (which can run twice
-	// and be discarded)
+	// a side effect belongs in an effect, not in render (which can run twice and be discarded)
 	const missingData = !isLoading && !data;
 	useEffect(() => {
 		if (missingData) toast.error(t('Could not get workspaces'));

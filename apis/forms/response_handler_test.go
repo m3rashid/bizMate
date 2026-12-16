@@ -51,9 +51,7 @@ func withRecheck(t *testing.T, check func() error) {
 	t.Cleanup(func() { getFormForResponseRecheck = original })
 }
 
-// A response that Mongo stored must not be reported as failed when the
-// post-save re-check hits a database error: the user would retry into a
-// duplicate (MD-93).
+// A stored response must not be reported failed if the post-save re-check errors: retrying would duplicate it (MD-93).
 func TestSavedResponseSurvivesAFailedRecheck(t *testing.T) {
 	env := requireEnv(t)
 	formID := createFormForTest(t, env)
@@ -68,8 +66,7 @@ func TestSavedResponseSurvivesAFailedRecheck(t *testing.T) {
 	}
 }
 
-// A submission that lands after its form was deleted is removed by the
-// idempotent purge and the caller is told the form is gone (MD-84).
+// A submission landing after its form was deleted is purged and the caller is told the form is gone (MD-84).
 func TestRacedResponseIsRemovedWhenTheFormIsGone(t *testing.T) {
 	env := requireEnv(t)
 	formID := createFormForTest(t, env)
@@ -85,8 +82,7 @@ func TestRacedResponseIsRemovedWhenTheFormIsGone(t *testing.T) {
 	}
 }
 
-// A failed response purge is reported as a failure, and retrying the same
-// delete finishes the cleanup (MD-77).
+// A failed response purge is reported as a failure, and retrying the delete finishes cleanup (MD-77).
 func TestFailedResponsePurgeIsReportedAndRetryable(t *testing.T) {
 	env := requireEnv(t)
 	formID := createFormForTest(t, env)

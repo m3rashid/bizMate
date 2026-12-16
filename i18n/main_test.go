@@ -151,8 +151,7 @@ func TestToLocalStringInLang(t *testing.T) {
 	}
 }
 
-// hasRawMessageArgument reports whether a response helper is called with an
-// unwrapped string as its message argument.
+// hasRawMessageArgument reports whether a response helper is called with an unwrapped string as its message argument.
 func hasRawMessageArgument(line string) bool {
 	for _, call := range []string{"NewError(", "SendResponse("} {
 		index := strings.Index(line, call)

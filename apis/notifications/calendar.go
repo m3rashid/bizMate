@@ -27,8 +27,7 @@ type calendarNotification struct {
 	EntityID    uuid.UUID
 }
 
-// sendCalendarNotification respects the recipient's preferences and drops a
-// removed member. Best-effort: failures never affect the event itself.
+// sendCalendarNotification respects preferences and drops removed members; failures never affect the event itself.
 func sendCalendarNotification(ctx context.Context, queries *repository.Queries, notification calendarNotification) {
 	member, err := queries.IsUserWorkspaceMember(ctx, repository.IsUserWorkspaceMemberParams{
 		UserID:      notification.UserID,

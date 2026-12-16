@@ -14,8 +14,7 @@ type CheckPermissionMiddlewareConfig struct {
 	AllowWithoutUser      bool
 }
 
-// CheckPermission relies on the auth middleware having stored the identity in
-// the request context.
+// CheckPermission relies on the auth middleware having stored the identity in the request context.
 func CheckPermission(
 	objectType repository.ObjectType,
 	permissionLevel repository.PermissionLevel,
@@ -72,8 +71,7 @@ func CheckPermission(
 	}
 }
 
-// HasPermissionRequest is the net/http twin of HasPermission, for handlers that
-// check inside the body (e.g. export).
+// HasPermissionRequest is the net/http twin of HasPermission, for handlers checking inside the body (e.g. export).
 func HasPermissionRequest(r *http.Request, objectType repository.ObjectType, level repository.PermissionLevel) bool {
 	userID, workspaceID := utils.UserAndWorkspaceIDsFromContext(r.Context())
 	if userID == uuid.Nil || workspaceID == uuid.Nil {

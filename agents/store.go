@@ -12,8 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
-// RunStore persists run state and the event stream. State changes are
-// conditional updates, so a stale worker can never overwrite a newer state.
+// RunStore persists run state and events; conditional updates mean a stale worker can never overwrite newer state.
 type RunStore struct {
 	Queries *repository.Queries
 }
@@ -47,16 +46,14 @@ func (s RunStore) Transition(ctx context.Context, runID uuid.UUID, from, to stri
 	return true, nil
 }
 
-// AppendEvent stores one event and wakes SSE listeners. A failed NOTIFY is not
-// fatal: the SSE endpoint falls back to polling the events table.
+// AppendEvent stores one event and wakes SSE listeners; a failed NOTIFY is not fatal since SSE falls back to polling.
 func (s RunStore) AppendEvent(ctx context.Context, runID uuid.UUID, eventType string, payload interface{}) (repository.AgentRunEvent, error) {
 	raw, err := json.Marshal(payload)
 	if err != nil {
 		return repository.AgentRunEvent{}, err
 	}
 
-	// seq is max+1 without a lock, so concurrent writers can pick the same
-	// number; the unique constraint rejects one and it retries with a fresh max
+	// seq is max+1 without a lock, so writers can collide; the unique constraint rejects one and it retries.
 	var event repository.AgentRunEvent
 	for attempt := 0; attempt < 5; attempt++ {
 		event, err = s.Queries.AppendAgentRunEvent(ctx, repository.AppendAgentRunEventParams{

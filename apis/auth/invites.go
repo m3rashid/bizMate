@@ -69,8 +69,7 @@ func acceptOrRejectWorkspaceInvite(w http.ResponseWriter, r *http.Request) error
 		return utils.NewError(http.StatusUnauthorized)
 	}
 
-	// login already requires a verified address; keep the invariant local to the
-	// invite path so an unverified account can never consume an invite
+	// login already requires a verified address; the invite path re-checks so an unverified account can never consume one.
 	if !user.EmailVerified {
 		return utils.NewError(http.StatusForbidden, i18n.ToLocalStringCtx(r.Context(), "Please verify your email address first"))
 	}
@@ -115,8 +114,7 @@ func acceptOrRejectWorkspaceInvite(w http.ResponseWriter, r *http.Request) error
 			return utils.NewError(http.StatusInternalServerError)
 		}
 
-		// accepting an invite must also grant a role, otherwise the new member
-		// lands in the workspace with no permissions at all
+		// accepting an invite must also grant a role, or the new member lands in the workspace with no permissions.
 		if err := assignDefaultMemberRole(r.Context(), txQueries, invite, userId); err != nil {
 			go utils.LogError(
 				accept_workspace_invite,
@@ -232,8 +230,7 @@ func acceptOrRejectWorkspaceInvite(w http.ResponseWriter, r *http.Request) error
 	return nil
 }
 
-// sendInviteStatusUpdateToCreator tells the invite's creator their invite was
-// accepted or rejected; best-effort — failures are logged, never fatal.
+// sendInviteStatusUpdateToCreator notifies the creator of accept/reject; best-effort, failures are logged, never fatal.
 func sendInviteStatusUpdateToCreator(queries *repository.Queries, invite repository.WorkspaceInvite, inviteeName string, accepted bool) {
 	ctx := context.Background()
 	creator, err := queries.GetUserById(ctx, invite.CreatedByID)
@@ -377,8 +374,7 @@ func resendWorkspaceInvite(w http.ResponseWriter, r *http.Request) error {
 		return utils.NewError(http.StatusInternalServerError)
 	}
 
-	// only the invited address may trigger a resend, and a miss looks like any
-	// other unknown invite so ids cannot be probed
+	// only the invited address may trigger a resend, and a miss looks like any unknown invite so ids cannot be probed.
 	if !strings.EqualFold(invite.Email, normalizeEmail(userEmail)) {
 		return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Invite not found"))
 	}

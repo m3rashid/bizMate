@@ -14,8 +14,7 @@ import (
 const taskReminderInterval = 15 * time.Minute
 const taskDueSoonWindow = 24 * time.Hour
 
-// StartTaskReminderWorker sends due-soon and overdue notices. The claim row
-// makes each notice once per task, user and kind, so the tick can repeat.
+// StartTaskReminderWorker sends due-soon and overdue notices; claim rows keep each notice once per task, user, kind.
 func StartTaskReminderWorker() {
 	go func() {
 		ticker := time.NewTicker(taskReminderInterval)

@@ -20,8 +20,7 @@ func TestMain(m *testing.M) {
 	os.Exit(harness.Main(m))
 }
 
-// parkAction creates a waiting_approval run with one pending action and
-// approval, the state cancel and pause must resolve.
+// parkAction creates a waiting_approval run with a pending action and approval, the state cancel and pause resolve.
 func parkAction(t *testing.T, env *harness.Env, agentID, ownerID uuid.UUID) (runID, actionID, approvalID uuid.UUID) {
 	t.Helper()
 	ctx := context.Background()
@@ -222,8 +221,7 @@ func TestApproveRefusesAfterPermissionLoss(t *testing.T) {
 	}
 }
 
-// Deciding an approval while the run is being canceled must leave no action
-// pending, approved or executing.
+// Deciding an approval while the run is being canceled must leave no action pending, approved or executing.
 func TestApprovalRaceWithCancelLeavesNoPendingWork(t *testing.T) {
 	env := harness.Require(t)
 	ctx := context.Background()

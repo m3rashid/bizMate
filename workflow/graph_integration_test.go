@@ -1,8 +1,6 @@
 package workflow
 
-// Graph execution against a real database: nodes run in dependency order, the
-// steps context feeds later nodes, joins wait for their sources and the run
-// status is derived from the node ledger.
+// Graph execution on a real DB: dependency order, steps context for later nodes, joins wait, status from the ledger.
 
 import (
 	"context"

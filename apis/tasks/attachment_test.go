@@ -24,8 +24,7 @@ func TestMain(m *testing.M) {
 	os.Exit(harness.Main(m))
 }
 
-// TestTaskAttachmentUsesAssets walks the signed-upload lifecycle for a task
-// attachment: presign, PUT to S3, attach, signed download and delete.
+// TestTaskAttachmentUsesAssets walks the signed-upload lifecycle: presign, PUT to S3, attach, signed download, delete.
 func TestTaskAttachmentUsesAssets(t *testing.T) {
 	env := harness.Require(t)
 	harness.RequireS3(t)

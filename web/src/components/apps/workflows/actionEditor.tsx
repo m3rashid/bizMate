@@ -42,8 +42,7 @@ const defaultConfigs: Record<WorkflowActionType, Record<string, unknown>> = {
 	stop: {},
 };
 
-// The browser's zone is the one the event author means by a bare date, so a
-// new event action starts with it instead of UTC.
+// the browser's zone is what an event author means by a bare date, so a new event action starts with it, not UTC
 function defaultConfig(type: WorkflowActionType): Record<string, unknown> {
 	const config = { ...defaultConfigs[type] };
 	if (type === 'create_event') {
@@ -446,8 +445,7 @@ function toActions(value: unknown): WorkflowAction[] {
 	return Array.isArray(value) ? (value as WorkflowAction[]) : [];
 }
 
-// One action's config fields with their own data, for editors that do not use
-// the action list (the graph node inspector).
+// one action's config fields with their own data, for editors that do not use the action list (graph node inspector)
 export function SingleActionEditor(props: {
 	action: WorkflowAction;
 	onChange: (action: WorkflowAction) => void;

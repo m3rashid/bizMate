@@ -1,8 +1,6 @@
 package repository
 
-// Agent activity event codes. They are written to the Mongo activity log with
-// data.agent_id (and owner/client ids when relevant) so the feed can be
-// filtered per agent. Keep this list in sync with web/src/utils/activity.ts.
+// Agent activity event codes; logged with data.agent_id for per-agent filtering, mirrored in web/src/utils/activity.ts.
 const (
 	AgentEventCreated           = "agent_created"
 	AgentEventPaused            = "agent_paused"

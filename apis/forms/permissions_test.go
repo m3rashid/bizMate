@@ -8,9 +8,7 @@ import (
 	"bizMate/repository"
 )
 
-// A role with analytics access but no access to individual responses may read
-// the analysis and nothing else: both the page and the API check the same
-// permission (MD-76).
+// A role with analytics but no response access may read only the analysis: page and API check the permission (MD-76).
 func TestAnalyticsChecksItsOwnPermission(t *testing.T) {
 	env := requireEnv(t)
 	formID := createFormForTest(t, env)

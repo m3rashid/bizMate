@@ -2,11 +2,8 @@ import { authFile, expect, test } from './fixtures';
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 
-// Serious and critical axe findings fail the suite: these are the ones that
-// make a primary action unreachable or unreadable (missing names, broken
-// contrast, keyboard traps), not stylistic best-practice warnings.
-// View transitions and the route progress bar fade content in; axe would
-// measure the contrast of a half-transparent page and report false failures.
+// Only serious/critical axe findings fail: they can make a primary action unreachable or unreadable (names, contrast, keyboard traps).
+// View transitions and the progress bar fade content in; axe would otherwise measure half-transparent contrast and report false failures.
 async function waitForPageToSettle(page: Page) {
 	await page.waitForFunction(() => !document.documentElement.classList.contains('nprogress-busy'));
 	await page.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished.catch(() => {}))));

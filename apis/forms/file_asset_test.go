@@ -36,8 +36,7 @@ func createFileFormForTest(t *testing.T, env *testEnv) uuid.UUID {
 	return id
 }
 
-// TestFormFileUploadsUseAssets walks the whole signed-upload lifecycle:
-// presign, PUT to S3, submit, signed download and delete.
+// TestFormFileUploadsUseAssets walks the signed-upload lifecycle: presign, PUT to S3, submit, signed download, delete.
 func TestFormFileUploadsUseAssets(t *testing.T) {
 	env := requireEnv(t)
 	harness.RequireS3(t)

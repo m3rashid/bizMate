@@ -17,8 +17,7 @@ func ParsePagination(r *http.Request, maxLimit int32) (page int32, limit int32) 
 	rawPage, _ := strconv.ParseInt(query.Get("page"), 10, 32)
 	rawLimit, _ := strconv.ParseInt(query.Get("limit"), 10, 32)
 
-	// clamp instead of trusting the client: a negative page or limit reached
-	// SQL as a negative OFFSET/LIMIT and turned into a 500
+	// clamp instead of trusting the client: a negative page or limit became a negative OFFSET/LIMIT and a 500
 	page = int32(rawPage)
 	if page < 1 {
 		page = 1

@@ -70,8 +70,7 @@ func saveWorkflowDraft(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-// publishWorkflow copies the draft (or the live definition when there is none)
-// into the live workflow and snapshots it as a version.
+// publishWorkflow copies the draft (or live definition when empty) into the live workflow and snapshots a version.
 func publishWorkflow(w http.ResponseWriter, r *http.Request) error {
 	userId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
 	workflowId, err := utils.StringToUuid(r.PathValue("workflowId"))
@@ -104,8 +103,7 @@ func publishWorkflow(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-// rollbackWorkflowVersion republishes an old version, appending a new version
-// instead of rewriting history.
+// rollbackWorkflowVersion republishes an old version, appending a new version instead of rewriting history.
 func rollbackWorkflowVersion(w http.ResponseWriter, r *http.Request) error {
 	userId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
 	workflowId, err := utils.StringToUuid(r.PathValue("workflowId"))
@@ -157,8 +155,7 @@ func listWorkflowVersions(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-// applyDefinition writes the definition to the live workflow, snapshots it and
-// clears the draft, all in one transaction.
+// applyDefinition writes the definition live, snapshots it and clears the draft, all in one transaction.
 func applyDefinition(ctx context.Context, queries *repository.Queries, pgConn *pgxpool.Pool, wf repository.Workflow, definition repository.WorkflowDefinition, userId uuid.UUID) (repository.WorkflowVersion, error) {
 	tx, err := pgConn.Begin(ctx)
 	if err != nil {

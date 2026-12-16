@@ -1,6 +1,4 @@
-// Package contracts holds the API shapes shared with the web client. Only
-// these types are serialized to clients, and their TypeScript mirror is
-// generated with tygo (`make types`) - never hand-edited.
+// Package contracts holds API shapes shared with the web client; its TypeScript mirror is tygo-generated, never edited.
 package contracts
 
 import "github.com/google/uuid"
@@ -11,8 +9,7 @@ type PublicConfig struct {
 	GoogleOauthEnabled bool `json:"googleOauthEnabled"`
 }
 
-// AssetUpload is one presigned direct upload: where to PUT the bytes, with
-// which headers, and the asset id the caller stores afterwards.
+// AssetUpload is one presigned direct upload: PUT URL, headers, and the asset id the caller stores afterwards.
 type AssetUpload struct {
 	AssetID   uuid.UUID         `json:"asset_id"`
 	UploadURL string            `json:"upload_url"`

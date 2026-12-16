@@ -68,8 +68,7 @@ func loadTaskDetail(ctx context.Context, queries *repository.Queries, task repos
 	return detail, nil
 }
 
-// loadTaskListItems adds the assignees and labels of one page in two queries
-// instead of two per task.
+// loadTaskListItems adds assignees and labels for a page in two queries instead of two per task.
 func loadTaskListItems(ctx context.Context, queries *repository.Queries, workspaceId uuid.UUID, tasks []repository.Task) ([]contracts.TaskListItem, error) {
 	items := make([]contracts.TaskListItem, 0, len(tasks))
 	ids := make([]uuid.UUID, 0, len(tasks))

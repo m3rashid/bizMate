@@ -1,5 +1,4 @@
-// Package roles owns the workspace role rules shared by the invite flow and
-// the agent tools: which role invitees receive and who may grant it.
+// Package roles owns the workspace role rules shared by invites and agent tools: who may grant what.
 package roles
 
 import (
@@ -20,12 +19,10 @@ const (
 	DefaultMemberRoleDescription = "Default role for invited workspace members"
 )
 
-// ErrInviteRoleNotGrantable refuses an invite role that carries powers the
-// inviter does not hold; invite-create must not become privilege escalation.
+// ErrInviteRoleNotGrantable refuses a role carrying powers the inviter lacks: invite-create must not escalate.
 var ErrInviteRoleNotGrantable = errors.New("invite role grants permissions the inviter does not hold")
 
-// Queries is the slice of repository.Queries invite role handling needs; both
-// the plain and transaction-bound queries satisfy it.
+// Queries is the slice of repository.Queries invite role handling needs; plain and tx-bound queries both satisfy it.
 type Queries interface {
 	GetAllRolesByWorkspaceId(context.Context, uuid.UUID) ([]repository.Role, error)
 	GetRolesByUserId(context.Context, repository.GetRolesByUserIdParams) ([]repository.Role, error)
@@ -34,8 +31,7 @@ type Queries interface {
 	AddUserToRole(context.Context, repository.AddUserToRoleParams) (int64, error)
 }
 
-// HeldPermissions is everything a user can exercise in a workspace: the
-// permissions of their roles plus any bare grants.
+// HeldPermissions is everything a user can exercise: their role permissions plus bare grants.
 func HeldPermissions(ctx context.Context, queries Queries, userId, workspaceId uuid.UUID) (repository.RolePermissions, error) {
 	userRoles, err := queries.GetRolesByUserId(ctx, repository.GetRolesByUserIdParams{
 		UserID:      userId,
@@ -68,8 +64,7 @@ func HeldPermissions(ctx context.Context, queries Queries, userId, workspaceId u
 	return held, nil
 }
 
-// RequireCanGrantRole refuses a role carrying powers the grantor does not
-// hold themselves, the same rule role creation and bare grants already follow.
+// RequireCanGrantRole refuses a role carrying powers the grantor lacks, the rule role creation and bare grants follow.
 func RequireCanGrantRole(ctx context.Context, queries Queries, grantorId, workspaceId uuid.UUID, rolePermissions repository.RolePermissions) error {
 	held, err := HeldPermissions(ctx, queries, grantorId, workspaceId)
 	if err != nil {
@@ -108,10 +103,7 @@ func DefaultMemberRolePermissions() repository.RolePermissions {
 	return perms
 }
 
-// EnsureMemberRole returns the workspace's "Member" role, creating it with
-// default read access and the inviter as creator when it does not exist. The
-// role is only handed out when the inviter could grant its permissions, so a
-// workspace role merely named "Member" cannot confer powers the inviter lacks.
+// EnsureMemberRole returns the workspace's "Member" role (creating it if missing) only if the inviter could grant it.
 func EnsureMemberRole(ctx context.Context, queries Queries, workspaceId, createdById uuid.UUID) (repository.Role, error) {
 	workspaceRoles, err := queries.GetAllRolesByWorkspaceId(ctx, workspaceId)
 	if err != nil {
@@ -158,16 +150,14 @@ func EnsureMemberRole(ctx context.Context, queries Queries, workspaceId, created
 	}, nil
 }
 
-// AssignDefaultMemberRole puts an accepting invitee into the Member role; it
-// runs in the acceptance transaction so a member never joins without a role.
+// AssignDefaultMemberRole puts an accepting invitee into Member, inside the acceptance tx so nobody joins roleless.
 func AssignDefaultMemberRole(ctx context.Context, queries Queries, invite repository.WorkspaceInvite, userId uuid.UUID) error {
 	role, err := EnsureMemberRole(ctx, queries, invite.WorkspaceID, invite.CreatedByID)
 	if err != nil {
 		return err
 	}
 
-	// a returning member may still hold the role from before; the relation
-	// primary key would reject the duplicate and roll back their acceptance
+	// a returning member may hold the role already; the duplicate would roll back their acceptance
 	userRoles, err := queries.GetRolesByUserId(ctx, repository.GetRolesByUserIdParams{
 		UserID:      userId,
 		WorkspaceID: invite.WorkspaceID,

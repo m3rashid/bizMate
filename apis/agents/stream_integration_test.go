@@ -24,8 +24,7 @@ func TestMain(m *testing.M) {
 	os.Exit(harness.Main(m))
 }
 
-// Reconnecting to the SSE stream with Last-Event-ID must replay only the
-// events after it and then end for a terminal run.
+// Reconnecting to the SSE stream with Last-Event-ID must replay only later events, then end for a terminal run.
 func TestStreamReplaysAfterLastEventID(t *testing.T) {
 	env := harness.Require(t)
 	ctx := context.Background()

@@ -34,8 +34,7 @@ export function FormResponsesTable(props: FormResponseTableProps) {
 	const [selectedResponseId, setSelectedResponseId] = useState<string | null>(props.initialResponseId ?? null);
 	const [detailOpen, setDetailOpen] = useState(!!props.initialResponseId);
 
-	// same-route navigation keeps the component mounted, so a deep link must
-	// re-open the detail when the response param changes
+	// same-route navigation keeps the component mounted: a deep link must re-open the detail when the param changes
 	useEffect(() => {
 		if (!props.initialResponseId) return;
 		setSelectedResponseId(props.initialResponseId);

@@ -1,8 +1,6 @@
 import type { FixturesData } from './fixtures';
 
-// A row pairs one role with the UI it should see and the API that backs the
-// same action. Both sides are asserted, so a control hidden in the UI while
-// its endpoint stays open (or the reverse) fails the row.
+// A row pairs one role with the UI it should see and the API backing the same action; both are asserted, so a control hidden in the UI while its endpoint stays open (or the reverse) fails.
 
 export type UiExpectation = 'rendered' | 'unauthorized' | 'workspace-not-found';
 
@@ -35,8 +33,7 @@ export type MatrixRow = {
 
 const memberRoles = ['owner', 'admin', 'member', 'viewer'];
 
-// Every workspace member can open these pages; the API behind each one must
-// answer for the same role.
+// Every workspace member can open these pages; the API behind each one must answer for the same role.
 const pages: Array<{
 	name: string;
 	path: (fixtures: FixturesData, role: string) => string;
@@ -108,8 +105,7 @@ export function buildMatrix(fixtures: FixturesData): MatrixRow[] {
 		}
 	}
 
-	// Analytics checks its own object type (MD-76): every default role may read
-	// the analysis of the seeded sample form.
+	// Analytics checks its own object type (MD-76): every default role may read the analysis of the seeded sample form.
 	for (const role of memberRoles) {
 		rows.push({
 			name: 'can read form analytics',
@@ -210,9 +206,7 @@ export function buildMatrix(fixtures: FixturesData): MatrixRow[] {
 		});
 	}
 
-	// The invitee exists but is not a workspace member yet. The Next
-	// middleware rewrites workspace paths the session is not a member of to
-	// the not-found page, and every workspace-scoped API refuses the session.
+	// The invitee exists but is not a workspace member yet: the Next middleware rewrites workspace paths to not-found and every workspace-scoped API refuses the session.
 	rows.push({
 		name: 'cannot see workspace data',
 		role: 'invitee',
@@ -229,8 +223,7 @@ export function buildMatrix(fixtures: FixturesData): MatrixRow[] {
 		api: { method: 'GET', path: `/api/${workspaceId}/permissions/all`, expectStatus: 401 },
 	});
 
-	// An id that exists as a UUID but not as a workspace is rewritten by the
-	// Next middleware to the workspace-not-found page.
+	// An id that exists as a UUID but not as a workspace is rewritten by the Next middleware to the workspace-not-found page.
 	rows.push({
 		name: 'unknown workspace ids render not-found',
 		role: 'member',

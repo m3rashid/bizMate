@@ -85,8 +85,7 @@ const emptyState: BuilderState = {
 	graph: { nodes: [], edges: [] },
 };
 
-// Mirrors the server rules so the builder can mark the offending field before
-// submitting. Error values are translation keys keyed by a dotted path.
+// mirrors server rules so the builder marks the offending field before submit; errors are translation keys by path
 function collectBuilderErrors(form: BuilderState): Record<string, string> {
 	const errors: Record<string, string> = {};
 	if (!form.name.trim()) errors.name = 'Name is required';
@@ -231,8 +230,7 @@ export function WorkflowEditor(props: { workspaceId: string; workflowId?: string
 
 	const isDirty = JSON.stringify(form) !== initialForm;
 
-	// the page has no close event, so only the explicit exits and the tab
-	// itself are guarded; browser back still drops the draft
+	// no close event exists: only explicit exits and the tab are guarded; browser back still drops the draft
 	function requestClose() {
 		if (isDirty) {
 			setDiscardOpen(true);
@@ -539,8 +537,7 @@ export function WorkflowEditor(props: { workspaceId: string; workflowId?: string
 							value={form.conditions}
 							onChange={(value) => set('conditions', value)}
 							fieldSuggestions={triggerConfigFields[form.triggerType]}
-							// shown immediately: an empty condition disables Create,
-							// so hiding the reason would leave a dead button
+							// shown immediately: an empty condition disables Create, so hiding the reason would leave a dead button
 							errors={errors}
 							pathPrefix='conditions'
 						/>
@@ -785,8 +782,7 @@ function sampleRows(trigger: WorkflowTriggerType) {
 	}));
 }
 
-// pairsToPayload turns dotted field paths back into the nested object shape the
-// trigger payload has, so "response.name" matches what the engine looks up.
+// turns dotted field paths into the nested trigger payload shape, so "response.name" matches what the engine looks up
 export function pairsToPayload(pairs: Array<{ key: string; value: string }>): Record<string, unknown> {
 	const payload: Record<string, unknown> = {};
 	for (const pair of pairs) {

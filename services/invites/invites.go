@@ -15,12 +15,10 @@ import (
 	"github.com/google/uuid"
 )
 
-// Create records the invite, makes sure the inviter can grant the Member role,
-// and emails the invite link. The email is best-effort.
+// Create records the invite, checks the inviter can grant Member, and emails the link (best-effort).
 func Create(ctx context.Context, queries *repository.Queries, workspaceID, inviterID uuid.UUID, email string) (uuid.UUID, error) {
 	email = NormalizeEmail(email)
-	// the agent tool passes the model's string straight through: a malformed
-	// address would create an invite nobody can accept and mail an invalid To
+	// the agent tool passes the model's string through: a malformed address means an unclaimable invite and invalid To
 	parsed, err := netmail.ParseAddress(email)
 	if err != nil {
 		return uuid.Nil, utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(ctx, "Invalid email address"))
@@ -35,8 +33,7 @@ func Create(ctx context.Context, queries *repository.Queries, workspaceID, invit
 		return uuid.Nil, err
 	}
 
-	// acceptance hands out the Member role, so the inviter must be able to
-	// grant it: invite-create alone must not become privilege escalation
+	// acceptance hands out Member, so the inviter must be able to grant it: invite-create must not escalate
 	if _, err := roles.EnsureMemberRole(ctx, queries, workspaceID, inviterID); err != nil {
 		return uuid.Nil, err
 	}
@@ -54,8 +51,7 @@ func Create(ctx context.Context, queries *repository.Queries, workspaceID, invit
 	return inviteID, nil
 }
 
-// Resend re-sends the invitation email for an existing invite with a fresh
-// token. The caller has already checked that the invite belongs to the user.
+// Resend re-sends the invite email with a fresh token; the caller already checked the invite belongs to the user.
 func Resend(ctx context.Context, queries *repository.Queries, invite repository.WorkspaceInvite) error {
 	token, err := GenerateToken(invite.ID, invite.WorkspaceID, invite.Email)
 	if err != nil {
@@ -76,8 +72,7 @@ func sendInviteEmail(queries *repository.Queries, workspaceID, inviterID uuid.UU
 		return
 	}
 	inviteeLang := i18n.English
-	// greet by name; an invitee without an account gets the local part, never
-	// the full address
+	// greet by name; an invitee without an account gets the local part, never the full address
 	recipientName := strings.SplitN(email, "@", 2)[0]
 	if invitee, err := queries.GetUserByEmail(ctx, email); err == nil {
 		inviteeLang = invitee.Locale

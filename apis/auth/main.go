@@ -130,8 +130,7 @@ func SetupHTTP(initialRoute string, mux *http.ServeMux) {
 		permissions.CheckPermission(repository.UserObjectType, repository.PermissionLevelRead),
 	)
 
-	// lightweight member lookup for pickers (assignee, recipients): any member
-	// can see names, without the user-management permission the list requires
+	// lightweight member lookup for pickers (assignee, recipients): any member sees names without user-management rights.
 	utils.Route(
 		mux,
 		"GET "+initialRoute+"/{workspaceId}/members",

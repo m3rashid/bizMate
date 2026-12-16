@@ -18,8 +18,7 @@ var (
 	metricsCollector *httpMetrics
 )
 
-// MetricsMiddleware records the same http_* metrics fiberprometheus exposed,
-// so existing dashboards keep working after the net/http migration.
+// MetricsMiddleware records the same http_* metrics fiberprometheus exposed, so existing dashboards keep working.
 func MetricsMiddleware(appName string) func(http.Handler) http.Handler {
 	metricsOnce.Do(func() {
 		metricsCollector = newHTTPMetrics(metricsRegistry, appName)
@@ -75,8 +74,7 @@ func newHTTPMetrics(registry prometheus.Registerer, appName string) *httpMetrics
 
 func (m *httpMetrics) middleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		// the method is a client-controlled token: normalize it or
-		// unauthenticated traffic can create unbounded gauge series
+		// the method is a client-controlled token: normalize it or unauthenticated traffic can create unbounded gauge series
 		method := r.Method
 		switch method {
 		case http.MethodGet, http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete, http.MethodHead, http.MethodOptions:
@@ -104,10 +102,7 @@ func (m *httpMetrics) middleware(next http.Handler) http.Handler {
 	})
 }
 
-// metricsPath is fiberprometheus' route path in net/http terms: the matched
-// ServeMux pattern without its method or host. Unmatched requests are skipped,
-// and traffic on a catch-all is bucketed under "/" rather than its raw path so
-// path parameters cannot explode the series count.
+// metricsPath is the ServeMux pattern without method/host; catch-alls bucket under "/" to keep series count bounded.
 func metricsPath(r *http.Request) string {
 	pattern := r.Pattern
 	if i := strings.IndexByte(pattern, ' '); i >= 0 {

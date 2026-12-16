@@ -6,11 +6,7 @@ import (
 	"strings"
 )
 
-// ClientIP mirrors Fiber's c.IP(): the proxy header is honored only when the
-// direct peer is in TRUSTED_PROXIES, so a client cannot spoof its address.
-// X-Forwarded-For is read right-to-left: each proxy appends the address it saw,
-// so the leftmost entry is whatever the client claimed and only the first
-// untrusted address walking backwards is real.
+// ClientIP trusts proxy headers only from TRUSTED_PROXIES, reading X-Forwarded-For right-to-left to prevent spoofing.
 func ClientIP(r *http.Request) string {
 	remote := hostPart(r.RemoteAddr)
 	if !isTrustedProxy(remote) {

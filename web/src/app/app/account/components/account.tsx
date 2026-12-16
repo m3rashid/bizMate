@@ -160,8 +160,7 @@ export function Account() {
 			await finishPasskeyRegistration.mutateAsync({ name: formData.name || 'Passkey', credential });
 			form.reset();
 		} catch {
-			// the browser prompt was cancelled or the ceremony failed; the mutation
-			// hooks already surfaced API errors
+			// prompt cancelled or ceremony failed; the mutation hooks already surfaced API errors
 		}
 	}
 

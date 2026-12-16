@@ -1,8 +1,6 @@
 -- +goose Up
 -- +goose StatementBegin
--- answers are short-lived and were keyed by id alone, so any connection that
--- learned an id could overwrite or pre-empt another's answer. Unbound rows
--- cannot be trusted: drop them.
+-- answers are short-lived and were keyed by id alone, so any connection that learned an id could overwrite or pre-empt another's answer; unbound rows cannot be trusted, so drop them
 DELETE FROM agent_elicitation_answers;
 ALTER TABLE agent_elicitation_answers ADD COLUMN connection_id uuid;
 ALTER TABLE agent_elicitation_answers ALTER COLUMN connection_id SET NOT NULL;

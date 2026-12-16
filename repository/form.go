@@ -171,9 +171,7 @@ var pageBreakProps = Props{
 	"previousText": formString,
 }
 
-// conditionalProps are valid on every input element: they drive the free-text
-// "Other" choice without a per-type schema. Conditional logic lives in the
-// structured "logic" prop shared by every element.
+// conditionalProps apply to every input element: the free-text "Other" choice; logic lives in the shared "logic" prop.
 var conditionalProps = Props{
 	"allowOther": formBoolean,
 }

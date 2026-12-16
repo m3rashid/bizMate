@@ -33,10 +33,7 @@ func ParseBodyAndValidateHTTP[T interface{}](r *http.Request, str *T) error {
 	return nil
 }
 
-// ParseBodyAndValidateWithFieldsHTTP is ParseBodyAndValidateHTTP plus the set
-// of top-level JSON keys that were present in the body. Update handlers use it
-// to tell an omitted field (keep the stored value) from one explicitly sent as
-// null or zero (clear it).
+// ParseBodyAndValidateWithFieldsHTTP also returns present top-level JSON keys, so updates tell omitted (keep) from null (clear).
 func ParseBodyAndValidateWithFieldsHTTP[T interface{}](r *http.Request, str *T) (map[string]json.RawMessage, error) {
 	body, err := io.ReadAll(r.Body)
 	if err != nil {

@@ -9,8 +9,7 @@ import (
 	"bizMate/utils"
 )
 
-// run applies middleware outermost-first, mirroring utils.Route for handlers
-// that are dispatched from inside another pattern.
+// run applies middleware outermost-first, like utils.Route, for handlers dispatched inside another pattern.
 func run(w http.ResponseWriter, r *http.Request, h utils.Handler, middleware ...func(http.Handler) http.Handler) {
 	var handler http.Handler = h
 	for i := len(middleware) - 1; i >= 0; i-- {
@@ -27,8 +26,7 @@ func uploadRateLimitKey(r *http.Request) string {
 	return "form-upload:" + r.PathValue("workspaceId") + ":" + utils.ClientIP(r)
 }
 
-// postFormAction is the dispatcher for the POST routes that collide with
-// /delete/{formId}; each action keeps its own middleware chain.
+// postFormAction dispatches POST routes that collide with /delete/{formId}; each action keeps its middleware chain.
 func postFormAction(w http.ResponseWriter, r *http.Request, uploadLimiter func(http.Handler) http.Handler) error {
 	switch r.PathValue("action") {
 	case "update-form-body":
@@ -81,14 +79,11 @@ func SetupHTTP(initialRoute string, mux *http.ServeMux) {
 
 	utils.Route(mux, "POST "+initialRoute+"/response/{formId}/submit", utils.Handler(submitFormResponse),
 		utils.CheckAuthButAllowUnauthorized,
-		// one bucket per form and client: a flood from one visitor cannot lock
-		// submissions for everyone, and the global limiter still caps each IP
+		// one bucket per form and client: one visitor's flood cannot lock everyone out; the global limiter still caps each IP
 		utils.RateLimit(60, time.Minute, submitRateLimitKey, utils.NewMemoryRateLimitStore()),
 	)
 
-	// file answers: the presigned upload URL is public like submitting a
-	// response, download is workspace-scoped because only members can read
-	// responses
+	// file answers: presigned upload is public like submitting, download is workspace-scoped since only members read responses
 	uploadLimiter := utils.RateLimit(20, time.Minute, uploadRateLimitKey, utils.NewMemoryRateLimitStore())
 
 	utils.Route(mux, "GET "+initialRoute+"/file/{assetId}", utils.Handler(downloadFormFile),
@@ -106,8 +101,7 @@ func SetupHTTP(initialRoute string, mux *http.ServeMux) {
 		permissions.CheckPermission(repository.FormResponsesObjectType, repository.PermissionLevelRead),
 	)
 
-	// drafts and the responder's own response are registered before the
-	// {responseId} routes; Go's mux prefers their literal segments too
+	// drafts and the responder's own response register before the {responseId} routes; Go's mux prefers literal segments too
 	utils.Route(mux, "GET "+initialRoute+"/response/{formId}/draft", utils.Handler(getFormDraft),
 		utils.CheckAuthButAllowUnauthorized,
 	)

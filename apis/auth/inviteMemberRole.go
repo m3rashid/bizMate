@@ -9,8 +9,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// The rules live in services/roles so the agent tools can use them too; these
-// wrappers keep the existing call sites and tests unchanged.
+// The rules live in services/roles so agent tools can share them; these wrappers keep existing call sites unchanged.
 
 var errInviteRoleNotGrantable = roles.ErrInviteRoleNotGrantable
 

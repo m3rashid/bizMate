@@ -275,8 +275,7 @@ func deleteAccount(w http.ResponseWriter, r *http.Request) error {
 	if err := queries.RevokeAllUserSessions(r.Context(), userId); err != nil {
 		go utils.LogError(delete_account, userEmail, uuid.Nil, repository.UserObjectType, repository.LogData{"error": err.Error()})
 	}
-	// external agent connections are not sessions: their OAuth tokens would
-	// survive the soft delete and keep acting for the deleted account
+	// external agent connections are not sessions: their OAuth tokens would survive the soft delete and keep acting.
 	oauthdomain.RevokeConnectionsForUser(r.Context(), queries, userId)
 
 	removeCookie(w)
@@ -351,8 +350,7 @@ func checkAccountPassword(r *http.Request, user repository.User, password string
 	if user.Provider != repository.PROVIDER_CREDENTIALS {
 		return nil
 	}
-	// the same lockout as login: a stolen session must not become an
-	// unthrottled password oracle through the reauth endpoints
+	// same lockout as login: a stolen session must not become an unthrottled password oracle through reauth.
 	if utils.IsLoginLocked(user.Email) {
 		return utils.NewError(http.StatusTooManyRequests, i18n.ToLocalStringCtx(r.Context(), "Too many attempts, try again in some time"))
 	}
@@ -364,9 +362,7 @@ func checkAccountPassword(r *http.Request, user repository.User, password string
 	return nil
 }
 
-// checkReauth proves the caller still controls the account before sensitive
-// changes: the password for credentials accounts, the second factor for OAuth
-// accounts that enabled one. OAuth accounts without 2FA have no local factor.
+// checkReauth proves control before sensitive changes: password for credentials, 2FA for OAuth with it enabled.
 func checkReauth(r *http.Request, queries *repository.Queries, user repository.User, proof string) error {
 	if user.Provider == repository.PROVIDER_CREDENTIALS {
 		return checkAccountPassword(r, user, proof)
@@ -518,8 +514,7 @@ func disableTwoFactor(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-// sendTwoFactorStatusEmail warns the account owner whenever 2FA changes; a
-// missing mailer must not break the change itself.
+// sendTwoFactorStatusEmail warns the owner on 2FA changes; a missing mailer must not break the change itself.
 func sendTwoFactorStatusEmail(user repository.User, enabled bool) {
 	if utils.Env.MailerEmail == "" {
 		return
@@ -533,9 +528,7 @@ func sendTwoFactorStatusEmail(user repository.User, enabled bool) {
 	}
 }
 
-// rotateRecoveryCodes atomically replaces every recovery code, optionally
-// enabling 2FA in the same transaction, so a failure can never leave an
-// account with 2FA on and no codes (or old codes still valid).
+// rotateRecoveryCodes atomically replaces recovery codes (2FA optional) so failure never leaves 2FA on with no codes.
 func rotateRecoveryCodes(ctx context.Context, pool *pgxpool.Pool, queries *repository.Queries, userId uuid.UUID, enable bool) ([]string, error) {
 	codes, err := generateRecoveryCodes()
 	if err != nil {

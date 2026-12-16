@@ -32,10 +32,7 @@ test.describe('workspace chooser', () => {
 		await dialog.getByLabel('Name').fill(name);
 		await dialog.getByLabel('Description').fill('created by the workspace spec');
 
-		// poll the API instead of the modal: its leave transition makes the
-		// dialog's own visibility unreliable right after the click. The click is
-		// only repeated while the row is missing, so a successful submit is
-		// never duplicated and a lost click is retried.
+		// poll the API instead of the modal, whose leave transition makes its visibility unreliable right after the click; the click repeats only while the row is missing, so a successful submit is never duplicated and a lost click retries.
 		const workspaceList = async () => (await (await owner.get('/api/auth/workspaces')).json()).data as Array<{ id: string; name: string }>;
 		let createdId: string | undefined;
 		await expect(async () => {
@@ -140,8 +137,7 @@ test.describe('workspace activity', () => {
 		await page.goto(`/app/${workspaceId}/admin?tab=activity`);
 		await expect(page.getByRole('heading', { name: 'Workspace Activity' })).toBeVisible();
 
-		// the activity row is written asynchronously: reload until the feed has
-		// a row with details instead of asserting on a stale empty page
+		// the activity row is written asynchronously: reload until the feed has a row with details instead of asserting on a stale empty page
 		await expect(async () => {
 			if ((await page.getByRole('button', { name: 'Details' }).count()) === 0) await page.reload();
 			await expect(page.getByRole('button', { name: 'Details' }).first()).toBeVisible({ timeout: 5_000 });

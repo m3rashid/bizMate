@@ -35,8 +35,7 @@ func CalendarEventParticipantsFromRows(rows []repository.GetCalendarEventPartici
 	return out
 }
 
-// CalendarEvent is one event row plus the people on it, so the UI can describe
-// a meeting without one request per event.
+// CalendarEvent is one event row plus the people on it, so the UI can describe a meeting without one request per event.
 type CalendarEvent struct {
 	ID              uuid.UUID                  `json:"id"`
 	Deleted         *bool                      `json:"deleted"`
@@ -115,14 +114,11 @@ type CreateCalendarEventReqBody struct {
 	AttendeeRoleIDs []uuid.UUID `json:"attendee_role_ids"`
 	// minutes before the event starts; 0 = no reminder
 	ReminderMinutes int32 `json:"reminder_minutes" validate:"omitempty,min=0,max=10080"`
-	// iCal-style rule, e.g. "FREQ=WEEKLY"; empty/absent = one-off event.
-	// shortcut: occurrence-level exceptions (skip/modify one date) are not
-	// implemented — editing or deleting acts on the whole series
+	// iCal-style rule "FREQ=WEEKLY"; empty = one-off. shortcut: no occurrence-level exceptions, edits act on the series
 	RecurrenceRule string `json:"recurrence_rule" validate:"max=500"`
 }
 
-// UpdateCalendarEventReqBody repeats the create fields flat because tygo does
-// not flatten embedded structs.
+// UpdateCalendarEventReqBody repeats the create fields flat because tygo does not flatten embedded structs.
 type UpdateCalendarEventReqBody struct {
 	Name            string      `json:"name" validate:"required,min=2,max=100"`
 	Description     string      `json:"description" validate:"max=2000"`

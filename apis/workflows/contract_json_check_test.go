@@ -48,8 +48,7 @@ func TestContractJSONEquivalence(t *testing.T) {
 		},
 	}
 	mustSameJSON(t, "workflow", wf, contracts.WorkflowFromModel(wf))
-	// created_at/updated_at are non-null columns; an invalid pgtype timestamp
-	// would marshal null while time.Time cannot, so the zero row is out of scope.
+	// created_at/updated_at are non-null: a zero pgtype timestamp marshals null (time.Time cannot), so the zero row is skipped.
 
 	run := repository.WorkflowRun{
 		ID: id, WorkflowID: uuid.New(), WorkspaceID: uuid.New(), Status: "failed", TriggerType: "task",
@@ -62,9 +61,7 @@ func TestContractJSONEquivalence(t *testing.T) {
 		OutcomeRecorded: true, RetryAttempt: 2,
 	}
 	mustSameJSON(t, "run", run, contracts.WorkflowRunFromModel(run))
-	// created_at/deadline_at are non-null columns; an invalid pgtype timestamp
-	// would marshal null while time.Time cannot, so the zero row is out of scope.
-	// Every other zero field is still checked.
+	// created_at/deadline_at are non-null: the zero row is skipped (pgtype marshals null), every other zero field is checked.
 	zeroRun := repository.WorkflowRun{CreatedAt: now, DeadlineAt: now}
 	mustSameJSON(t, "run zero", zeroRun, contracts.WorkflowRunFromModel(zeroRun))
 

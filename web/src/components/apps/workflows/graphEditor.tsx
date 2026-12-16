@@ -76,8 +76,7 @@ function FitOnResize(props: { detailsOpen: boolean; children: ReactNode }) {
 	return props.children;
 }
 
-// Layered layout for nodes that have no saved position: each dependency level
-// is a column, nodes within a level stack vertically.
+// layered layout for nodes with no saved position: each dependency level is a column, nodes stack vertically within it
 function layoutGraph(graph: WorkflowGraph): Array<{ x: number; y: number }> {
 	const indexById = new Map<string, number>();
 	graph.nodes.forEach((node, index) => {
@@ -119,8 +118,7 @@ export function GraphEditor(props: {
 	fieldSuggestions?: string[];
 }) {
 	const { t } = useTranslation();
-	// API-created workflows can carry null node or edge arrays: normalize once
-	// so layout and rendering always see lists
+	// API-created workflows can carry null node or edge arrays: normalize once so layout and rendering see lists
 	const graph = useMemo<WorkflowGraph>(() => ({ nodes: props.value?.nodes ?? [], edges: props.value?.edges ?? [] }), [props.value]);
 	const [nodes, setNodes] = useState<CanvasNode[]>([]);
 	const [edges, setEdges] = useState<CanvasEdge[]>([]);

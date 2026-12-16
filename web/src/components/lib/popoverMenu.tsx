@@ -23,8 +23,7 @@ export function PopoverMenu(props: PopoverMenuProps) {
 			<PopoverPanel
 				transition
 				anchor={{ to: props.position === 'left' ? 'bottom end' : props.position === 'right' ? 'bottom start' : 'bottom', gap: 6 }}
-				// elevation lives on the panel: the anchored panel gets an inline
-				// overflow and would clip a shadow painted by a child
+				// elevation lives on the panel: it gets an inline overflow and would clip a shadow painted by a child
 				className='ring-primary/25 z-10 flex rounded-lg bg-white text-sm leading-6 shadow-lg ring-1 transition data-[closed]:-translate-y-4 data-[closed]:opacity-0 data-[enter]:duration-200 data-[enter]:ease-out data-[leave]:duration-150 data-[leave]:ease-in'
 			>
 				<div className={cn('flex-auto overflow-hidden rounded-lg', props.popoverPanelClassName)}>{props.children}</div>

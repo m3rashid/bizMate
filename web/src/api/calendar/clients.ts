@@ -15,9 +15,7 @@ import { useTranslation } from 'react-i18next';
 export function useGetCalendarEventsQuery(workspaceId: string) {
 	const { calendar } = useCalendar();
 	const params = useParams();
-	// the [userId] route segment names whose calendar is open; the API answers
-	// public workspace events for anyone else and adds their private ones only
-	// when it is your own id
+	// [userId] names whose calendar is open: others get public events, your own id adds private ones
 	const requestedUserId = typeof params?.userId === 'string' ? params.userId : '';
 	// agenda lists the same range as the month grid; there is no /agenda route
 	const apiView = calendar.view === 'agenda' ? 'month' : calendar.view;

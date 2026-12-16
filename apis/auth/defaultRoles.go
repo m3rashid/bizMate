@@ -92,9 +92,7 @@ func defaultRoles() []defaultRole {
 	}
 }
 
-// seedDefaultRoles gives a new workspace its Owner, Admin, Member and Viewer
-// roles, and puts the creator in the Owner role, so the roles page is useful
-// from the first visit instead of empty.
+// seedDefaultRoles gives a new workspace Owner/Admin/Member/Viewer roles, creator as Owner, so the page isn't empty.
 func seedDefaultRoles(ctx context.Context, queries roleQueries, workspaceId, createdById uuid.UUID) error {
 	for _, role := range defaultRoles() {
 		roleId, err := utils.GenerateUuidV7()

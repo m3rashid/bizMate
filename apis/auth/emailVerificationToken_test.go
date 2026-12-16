@@ -64,8 +64,7 @@ func TestEmailVerificationTokenRejectsExpiredTamperedAndForeignTokens(t *testing
 	if err != nil {
 		t.Fatal(err)
 	}
-	// flip a char early in the signature: changing the last one can only touch
-	// base64 padding bits and leave the decoded signature intact
+	// flip a char early in the signature: the last one only touches base64 padding bits and decodes identically.
 	sigIndex := strings.LastIndex(token, ".") + 2
 	replacement := "A"
 	if token[sigIndex] == 'A' {

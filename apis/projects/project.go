@@ -40,8 +40,7 @@ func normalizeProjectName(name string) (string, bool) {
 	return name, true
 }
 
-// buildProjectProgress turns per-status task counts into a completion percent.
-// An empty project is 0%, not a division by zero.
+// buildProjectProgress turns per-status counts into a completion percent; empty is 0%, not division by zero.
 func buildProjectProgress(stats []repository.ListProjectTaskStatsRow) map[uuid.UUID]contracts.ProjectProgress {
 	progress := map[uuid.UUID]contracts.ProjectProgress{}
 	for _, stat := range stats {
@@ -172,8 +171,7 @@ func updateProject(w http.ResponseWriter, r *http.Request) error {
 		return utils.NewError(http.StatusInternalServerError)
 	}
 
-	// a field absent from the body keeps its stored value; a field that is
-	// present (even as null) replaces it
+	// a field absent from the body keeps its stored value; a field that is present (even as null) replaces it
 	status := existing.Status
 	if _, present := fields["status"]; present {
 		normalized, valid := normalizeProjectStatus(reqBody.Status)

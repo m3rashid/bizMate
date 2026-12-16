@@ -59,8 +59,7 @@ func TestVerificationEmailThrottleMapStaysBounded(t *testing.T) {
 		}
 	}
 
-	// at the cap a new email must be accepted by evicting one entry, not by
-	// rejecting it or by scanning the whole map
+	// at the cap a new email must be accepted by evicting one entry, not by rejecting it or by scanning the whole map
 	if !AllowVerificationEmail("at-cap@example.com") {
 		t.Fatal("a new email at the cap must still be allowed")
 	}

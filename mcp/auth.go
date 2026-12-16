@@ -17,8 +17,7 @@ import (
 
 var ErrUnauthorized = errors.New("unauthorized")
 
-// ResolveBearer turns an Authorization header into a session: token row,
-// connection, agent and workspace membership must all agree.
+// ResolveBearer turns the Authorization header into a session: token, connection, agent and membership must agree.
 func ResolveBearer(ctx context.Context, queries *repository.Queries, header string) (Session, error) {
 	if !strings.HasPrefix(header, "Bearer ") {
 		return Session{}, ErrUnauthorized
@@ -46,8 +45,7 @@ func ResolveBearer(ctx context.Context, queries *repository.Queries, header stri
 	if err != nil || connection.Status != "active" {
 		return Session{}, ErrUnauthorized
 	}
-	// the token names its own user, workspace and client: a token must never
-	// outlive or drift from the connection it was issued for
+	// the token names its own user, workspace and client: it must never outlive or drift from the connection it was issued for
 	if connection.UserID != row.UserID || connection.WorkspaceID != row.WorkspaceID || connection.ClientID != row.ClientID {
 		return Session{}, ErrUnauthorized
 	}
@@ -60,9 +58,7 @@ func ResolveBearer(ctx context.Context, queries *repository.Queries, header stri
 		return Session{}, ErrUnauthorized
 	}
 
-	// the workspace policy is checked on every call, not only at consent: an
-	// admin who disables agents or closes external access must cut live
-	// connections immediately, not when their tokens happen to expire
+	// the workspace policy is checked on every call, not only at consent: disabling agents must cut live connections now
 	if policy, err := queries.GetWorkspaceAgentPolicy(ctx, connection.WorkspaceID); err == nil {
 		if !policy.Enabled || policy.ExternalPolicy == "closed" {
 			return Session{}, ErrUnauthorized
@@ -76,9 +72,7 @@ func ResolveBearer(ctx context.Context, queries *repository.Queries, header stri
 		return Session{}, ErrUnauthorized
 	}
 
-	// authority comes from the presented token, not the connection row: a
-	// later re-consent rewrites the connection's scopes and must not widen
-	// tokens that were issued (and possibly leaked) under narrower ones
+	// authority comes from the token, not the connection row: re-consent must not widen tokens issued under narrower scopes
 	scopes := oauth.UnmarshalScopes(row.Scopes)
 	agentID := connection.AgentID
 	clientID := connection.ClientID

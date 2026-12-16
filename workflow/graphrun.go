@@ -16,13 +16,9 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-// Graph runs execute one node per queue message. workflow_run_nodes is the
-// ledger: the claim is per node, so branches can run in parallel and a crash
-// only replays the node that was in flight.
+// Graph runs: one node per message; node rows are the ledger, so branches parallelize and a crash replays one node.
 
-// executeGraphInline drives a graph run without SQS, for single-process dev and
-// tests. The queue is in-memory; the node handlers are the same ones the worker
-// uses.
+// executeGraphInline runs a graph without SQS (single-process dev, tests): in-memory queue, same handlers as worker.
 func executeGraphInline(ctx context.Context, queries *repository.Queries, wf repository.Workflow, run repository.WorkflowRun) {
 	queue := utils.NewMemoryQueue()
 	startGraphRun(ctx, queries, queue, run)
@@ -58,8 +54,7 @@ func executeGraphInline(ctx context.Context, queries *repository.Queries, wf rep
 	}
 }
 
-// startGraphRun prepares the node rows and queues the roots. Called once when
-// the run-level message is claimed.
+// startGraphRun prepares node rows and queues the roots; called once when the run-level message is claimed.
 func startGraphRun(ctx context.Context, queries *repository.Queries, queue utils.Queue, run repository.WorkflowRun) {
 	graph := run.GraphSnapshot
 	for _, node := range graph.Nodes {
@@ -206,8 +201,7 @@ func handleNodeMessage(ctx context.Context, queries *repository.Queries, queue u
 	_ = queue.Delete(ctx, message.ReceiptHandle)
 }
 
-// buildGraphContext exposes every finished node's output as
-// steps.<node_id>.<key>, so templates and edge conditions see earlier results.
+// buildGraphContext exposes finished nodes' output as steps.<node_id>.<key> for templates and edge conditions.
 func buildGraphContext(ctx context.Context, queries *repository.Queries, run repository.WorkflowRun) map[string]interface{} {
 	payload := run.TriggerPayload
 	nodes, err := queries.ListWorkflowRunNodes(ctx, run.ID)
@@ -246,8 +240,7 @@ func scheduleSuccessors(ctx context.Context, queries *repository.Queries, queue 
 	}
 }
 
-// nodeReady applies the target's join policy: all incoming sources must have
-// succeeded, or any one of them for join=any.
+// nodeReady applies the join policy: all incoming sources must have succeeded, or any one for join=any.
 func nodeReady(ctx context.Context, queries *repository.Queries, graph WorkflowGraph, runID uuid.UUID, nodeID string) bool {
 	incoming := graph.Incoming(nodeID)
 	if len(incoming) == 0 {
@@ -280,8 +273,7 @@ type nodeSummary struct {
 	earliestResume  pgtype.Timestamptz
 }
 
-// summarizeNodes classifies node rows: pending is deliberately not active, a
-// waiting node contributes its resume time.
+// summarizeNodes classifies node rows: pending is deliberately not active; waiting nodes contribute their resume time.
 func summarizeNodes(nodes []repository.WorkflowRunNode) nodeSummary {
 	summary := nodeSummary{}
 	for _, node := range nodes {
@@ -300,8 +292,7 @@ func summarizeNodes(nodes []repository.WorkflowRunNode) nodeSummary {
 	return summary
 }
 
-// refreshRunStatus derives the run status from its nodes. When nothing can
-// make progress anymore, leftover pending nodes are skipped and the run ends.
+// refreshRunStatus derives run status from nodes; when nothing can progress, pending nodes are skipped and it ends.
 func refreshRunStatus(ctx context.Context, queries *repository.Queries, runID uuid.UUID, workspaceID uuid.UUID) {
 	run, err := queries.GetWorkflowRunById(ctx, repository.GetWorkflowRunByIdParams{ID: runID, WorkspaceID: workspaceID})
 	if err != nil {
@@ -320,8 +311,7 @@ func refreshRunStatus(ctx context.Context, queries *repository.Queries, runID uu
 	if err != nil {
 		return
 	}
-	// pending is not active: a node whose edge condition never fired would
-	// keep the run "running" forever
+	// pending is not active: an unfired edge condition would keep the run "running" forever
 	summary := summarizeNodes(nodes)
 	active, waiting, failed := summary.active, summary.waiting, summary.failed
 	earliestResume := summary.earliestResume
@@ -343,8 +333,7 @@ func refreshRunStatus(ctx context.Context, queries *repository.Queries, runID uu
 			}
 		}
 
-		// atomic finalize: if a parallel node queued a successor after our read,
-		// the guard refuses and the run keeps going instead
+		// atomic finalize: if a parallel node queued a successor after our read, the guard refuses and the run keeps going
 		if _, err := queries.FinalizeWorkflowRunIfIdle(ctx, repository.FinalizeWorkflowRunIfIdleParams{
 			Status:      status,
 			Error:       errMsg,
@@ -367,8 +356,7 @@ func refreshRunStatus(ctx context.Context, queries *repository.Queries, runID uu
 	}
 
 	if active == 0 {
-		// only waiting nodes are left: park the run until the earliest one is
-		// due, so the scheduler (queue or inline) resumes it
+		// only waiting nodes are left: park the run until the earliest is due, so the scheduler (queue or inline) resumes it
 		if earliestResume.Valid {
 			_ = queries.SetWorkflowRunResumeAt(ctx, repository.SetWorkflowRunResumeAtParams{
 				ResumeAt:    earliestResume,
@@ -383,8 +371,7 @@ func refreshRunStatus(ctx context.Context, queries *repository.Queries, runID uu
 	setRunStatus(ctx, queries, runID, workspaceID, RunStatusRunning, nil)
 }
 
-// EnqueueNode sends one node job, used by the API when a failed node is
-// retried from run history.
+// EnqueueNode sends one node job, used by the API when a failed node is retried from run history.
 func EnqueueNode(runID uuid.UUID, workspaceID uuid.UUID, nodeID string) error {
 	if jobQueue == nil {
 		return errQueueNotConfigured
@@ -415,9 +402,7 @@ func ResumeDueWorkflowRunNodes(ctx context.Context, queries *repository.Queries)
 	}
 }
 
-// applyGraphConditions evaluates the workflow-level conditions once. It returns
-// false (and marks the run skipped) when they do not match, so a graph run
-// honors the same gate as a linear one.
+// applyGraphConditions evaluates workflow conditions once; on mismatch it returns false and marks the run skipped.
 func applyGraphConditions(ctx context.Context, queries *repository.Queries, wf repository.Workflow, run repository.WorkflowRun) bool {
 	if run.ConditionsMatched != nil {
 		return *run.ConditionsMatched
@@ -433,8 +418,7 @@ func applyGraphConditions(ctx context.Context, queries *repository.Queries, wf r
 	return false
 }
 
-// loadHeldPermissions is the permission ceiling shared by linear and graph
-// execution: the workflow owner's current access.
+// loadHeldPermissions is the permission ceiling for linear and graph runs: the workflow owner's current access.
 func loadHeldPermissions(ctx context.Context, queries *repository.Queries, wf repository.Workflow) (repository.RolePermissions, error) {
 	member, err := queries.IsUserWorkspaceMember(ctx, repository.IsUserWorkspaceMemberParams{
 		UserID: wf.CreatedByID, WorkspaceID: wf.WorkspaceID,

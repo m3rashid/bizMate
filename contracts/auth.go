@@ -133,8 +133,7 @@ func WorkspaceInviteFromRow(row repository.GetWorkspaceInviteByEmailRow) Workspa
 	}
 }
 
-// WorkspaceUser is one member row of the workspace user list: the member's
-// account fields plus the role they hold in the workspace.
+// WorkspaceUser is one member row of the workspace user list: account fields plus the role they hold.
 type WorkspaceUser struct {
 	ID          uuid.UUID `json:"id"`
 	Name        string    `json:"name"`
@@ -171,15 +170,13 @@ func WorkspaceUsersFromRows(rows []repository.PaginateUsersInWorkspaceRow) []Wor
 	return out
 }
 
-// WorkspaceMember is one workspace member as pickers see it: id and display
-// name only, so emails stay private.
+// WorkspaceMember is a member as pickers see it: id and display name only, so emails stay private.
 type WorkspaceMember struct {
 	ID   uuid.UUID `json:"id"`
 	Name string    `json:"name"`
 }
 
-// WorkspaceMembersFromRows keeps a nil list nil so the JSON payload is
-// unchanged (null stays null, a list stays a list).
+// WorkspaceMembersFromRows keeps a nil list nil so JSON stays unchanged (null stays null).
 func WorkspaceMembersFromRows(rows []repository.ListWorkspaceMembersRow) []WorkspaceMember {
 	if rows == nil {
 		return nil
@@ -209,8 +206,7 @@ type TwoFactorSetup struct {
 	OtpauthUri string `json:"otpauthUri"`
 }
 
-// RecoveryCodes are the one-time codes returned when 2FA is enabled or
-// regenerated.
+// RecoveryCodes are the one-time codes returned when 2FA is enabled or regenerated.
 type RecoveryCodes struct {
 	RecoveryCodes []string `json:"recoveryCodes"`
 }
@@ -286,8 +282,7 @@ type CreateWorkspaceReq struct {
 	Description string `json:"description" validate:"max=500"`
 }
 
-// AcceptOrRejectWorkspaceInviteReq answers a workspace invite. Token is only
-// required when accepting: it proves ownership of the invited email.
+// AcceptOrRejectWorkspaceInviteReq answers an invite; Token is only required when accepting: it proves email ownership.
 type AcceptOrRejectWorkspaceInviteReq struct {
 	InviteID uuid.UUID `json:"inviteId" validate:"required"`
 	Accepted *bool     `json:"accepted" validate:"required"`
@@ -299,8 +294,7 @@ type SendWorkspaceInviteReq struct {
 	Email string `json:"email" validate:"required,email"`
 }
 
-// ResendWorkspaceInviteReq re-sends the invitation email for a pending invite
-// addressed to the signed-in user.
+// ResendWorkspaceInviteReq re-sends the invite email for a pending invite addressed to the signed-in user.
 type ResendWorkspaceInviteReq struct {
 	InviteID uuid.UUID `json:"inviteId" validate:"required"`
 }

@@ -23,8 +23,7 @@ export type LogicOperator =
 export type LogicCondition = { field: string; operator: LogicOperator; value?: unknown };
 export type LogicGroup = { match: 'all' | 'any'; conditions: LogicCondition[] };
 export type LogicConditionSet = { match: 'all' | 'any'; groups: LogicGroup[] };
-// The generated domain types carry the stored JSON shape; the designer refines
-// the condition match/operator fields into its own literal unions.
+// the generated domain types carry the stored JSON shape; the designer refines match/operator into literal unions
 export type FormJump = Omit<Domain.FormJump, 'condition' | 'target'> & { condition: LogicConditionSet; target: number | 'end' };
 export type FormLogic = Omit<Domain.FormLogic, 'show' | 'require' | 'jumps'> & {
 	show?: LogicConditionSet;
@@ -51,8 +50,7 @@ export const logicOperators: LogicOperator[] = [
 
 export const operatorsWithoutValue: LogicOperator[] = ['exists', 'not_exists', 'is_empty'];
 
-// Notification rules travel as contract condition sets (match/operator are
-// plain strings there); the editor works with the literal designer unions.
+// notification rules travel as contract condition sets (plain-string match/operator); the editor uses literal unions
 export const toLogicConditionSet = (set: WorkflowConditionSet): LogicConditionSet => ({
 	match: set.match,
 	groups: set.groups.map((group) => ({
@@ -87,8 +85,7 @@ export function flattenFormBody(formBody: FormElementType[]): FormElementType[] 
 	return flat;
 }
 
-// lookupPath mirrors the server: a dotted path walks nested objects, and the
-// "trigger." prefix is ignored.
+// lookupPath mirrors the server: a dotted path walks nested objects, and the "trigger." prefix is ignored
 function lookupPath(payload: FormAnswers, path: string): { value: unknown; exists: boolean } {
 	const clean = path.trim().replace(/^trigger\./, '');
 	if (clean === '') return { value: payload, exists: true };
@@ -188,8 +185,7 @@ export function evaluateCondition(condition: LogicCondition, answers: FormAnswer
 	return false;
 }
 
-// evaluateConditionSet mirrors the server exactly: the root match joins
-// groups, each group's match joins its conditions, and no groups means true.
+// mirrors the server exactly: root match joins groups, each group's match joins conditions, no groups means true
 export function evaluateConditionSet(set: LogicConditionSet | undefined, answers: FormAnswers): boolean {
 	if (!set || !set.groups?.length) return true;
 	const any = (set.match || '').toLowerCase() === 'any';
@@ -235,8 +231,7 @@ function visibleElementCount(elements: FormElementType[], answers: FormAnswers):
 	return count;
 }
 
-// groupIntoPages keeps every element: page numbers are jump targets, so
-// hidden pages must not renumber the form. Rendering filters visibility.
+// keeps every element: page numbers are jump targets, so hidden pages must not renumber; rendering filters visibility
 export function groupIntoPages(formBody: FormElementType[]): FormPage[] {
 	const pages: FormPage[] = [{ elements: [] }];
 	for (const element of formBody) {
@@ -266,8 +261,7 @@ export function resolvePageIndex(pages: FormPage[], current: number, answers: Fo
 	return 0;
 }
 
-// nextPageIndex mirrors the server: the first matching jump wins, may move
-// forward or backward, and returns -1 when the form ends.
+// nextPageIndex mirrors the server: first matching jump wins, may move either way, and -1 means the form ends
 export function nextPageIndex(pages: FormPage[], current: number, answers: FormAnswers): number {
 	let target = current + 1;
 	let jumped = false;
@@ -309,8 +303,7 @@ export function prefillProps(element: FormElementType, initial: unknown): Record
 // elements that carry no answer and therefore need no name
 const layoutElements = new Set(['text', 'sectionHeading', 'divider', 'pageBreak', 'image', 'link', 'code', 'paragraph']);
 
-// native checkboxes submit 'on' and the stored body may already hold booleans:
-// normalize before sending so a re-save never flips required back to false
+// native checkboxes submit 'on' and the body may hold booleans: normalize so a re-save never flips required to false
 export function toFormBodyPayload(formBody: FormElementType[]): FormElementType[] {
 	return formBody.map((element) => {
 		const required = (element.props as Record<string, unknown>)?.required;
@@ -327,8 +320,7 @@ function conditionSets(logic: FormLogic): LogicConditionSet[] {
 	return sets;
 }
 
-// validateFormBody catches the mistakes that would otherwise only surface as
-// a backend error after a save round-trip.
+// validateFormBody catches mistakes that would otherwise only surface as a backend error after a save round-trip
 export function validateFormBody(formBody: FormElementType[], t: (key: string, options?: Record<string, unknown>) => string): string | null {
 	const elements = flattenFormBody(formBody);
 	const counts = new Map<string, number>();
@@ -375,8 +367,7 @@ export function validateFormBody(formBody: FormElementType[], t: (key: string, o
 
 export type LogicIssue = { severity: 'warning' | 'error'; message: string; elementId?: string };
 
-// lintLogic flags logic that is technically valid but will not behave as the
-// designer expects: cycles, conditions that can never match, and dead jumps.
+// flags logic that is valid but will not behave as expected: cycles, conditions that can never match, dead jumps
 export function lintLogic(formBody: FormElementType[]): LogicIssue[] {
 	const issues: LogicIssue[] = [];
 	const elements = flattenFormBody(formBody);

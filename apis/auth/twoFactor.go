@@ -43,8 +43,7 @@ var totpValidateOpts = totp.ValidateOpts{
 	Algorithm: otp.AlgorithmSHA1,
 }
 
-// deriveTwoFactorKey gives every use of the master 2FA key its own subkey, so
-// a trusted-device token can never be mistaken for a ciphertext or challenge.
+// deriveTwoFactorKey derives a per-purpose subkey so trusted-device tokens can't be mistaken for ciphertexts.
 func deriveTwoFactorKey(purpose string) []byte {
 	mac := hmac.New(sha256.New, []byte(utils.Env.TwoFactorEncryptionKey))
 	mac.Write([]byte(purpose))
@@ -55,8 +54,7 @@ func twoFactorKey() []byte {
 	return deriveTwoFactorKey("2fa-secret-encryption")
 }
 
-// twoFactorLegacyKey is the pre-migration key: sha256 of the session signing
-// secret. It only exists to read old secrets, challenges and nothing else.
+// twoFactorLegacyKey is the pre-migration key (sha256 of session secret); it only reads old secrets and challenges.
 func twoFactorLegacyKey() []byte {
 	sum := sha256.Sum256([]byte(utils.Env.SessionSecret))
 	return sum[:]
@@ -124,10 +122,7 @@ func isLegacyTwoFactorSecret(encrypted string) bool {
 	return !strings.HasPrefix(encrypted, twoFactorCipherPrefix)
 }
 
-// MigrateTwoFactorSecrets re-encrypts every secret still bound to the session
-// signing secret. It is idempotent and safe to run on every boot and from
-// several instances at once: the update only applies while the stored value is
-// still the one that was read.
+// MigrateTwoFactorSecrets re-encrypts session-secret-bound secrets; idempotent and concurrent-safe via compare-and-set.
 func MigrateTwoFactorSecrets() {
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
@@ -251,17 +246,14 @@ func generateTwoFactorChallenge(user repository.User) (string, error) {
 	return token.SignedString(twoFactorChallengeKey())
 }
 
-// twoFactorChallengeMatches rejects a challenge issued before an email, password
-// or verification change: the account's current state must still be the one the
-// challenge was minted for.
+// twoFactorChallengeMatches rejects challenges minted before an email, password or verification change.
 func twoFactorChallengeMatches(user repository.User, email string, tokenVersion int64) bool {
 	return user.TokenVersion == tokenVersion && normalizeEmail(user.Email) == normalizeEmail(email) && user.EmailVerified
 }
 
 func parseTwoFactorChallenge(token string) (uuid.UUID, string, int64, error) {
 	keys := [][]byte{twoFactorChallengeKey()}
-	// challenges minted before the dedicated key existed are signed with the
-	// session secret; accept them until they expire (five minutes)
+	// challenges minted before the dedicated key are signed with the session secret; accept them until they expire.
 	if legacy := twoFactorLegacyKey(); !hmac.Equal(legacy, keys[0]) {
 		keys = append(keys, legacy)
 	}

@@ -41,8 +41,7 @@ func TestNormalizeFileName(t *testing.T) {
 	}
 }
 
-// TestPresignedUploadAndDownload exercises the real S3 contract against
-// localstack; it skips unless a bucket and endpoint are provided.
+// TestPresignedUploadAndDownload exercises the S3 contract on localstack; skips unless a bucket and endpoint are set.
 func TestPresignedUploadAndDownload(t *testing.T) {
 	endpoint, bucket := os.Getenv("TEST_S3_ENDPOINT"), os.Getenv("TEST_S3_BUCKET")
 	if endpoint == "" || bucket == "" {

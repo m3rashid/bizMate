@@ -8,9 +8,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// EventHub fans Postgres NOTIFY signals out to SSE listeners in this process.
-// Every API instance listens on its own connection, so any instance can serve
-// the stream regardless of where the worker ran.
+// EventHub fans Postgres NOTIFY to SSE listeners; per-instance LISTEN lets any instance serve a run's stream.
 type EventHub struct {
 	mu   sync.Mutex
 	subs map[uuid.UUID]map[chan struct{}]struct{}
@@ -56,8 +54,7 @@ func (h *EventHub) Notify(runID uuid.UUID) {
 	}
 }
 
-// ListenForRunNotifications holds one pool connection and dispatches NOTIFY
-// payloads until the context is canceled.
+// ListenForRunNotifications holds one pool connection and dispatches NOTIFY payloads until ctx is canceled.
 func ListenForRunNotifications(ctx context.Context, pool *pgxpool.Pool) {
 	conn, err := pool.Acquire(ctx)
 	if err != nil {

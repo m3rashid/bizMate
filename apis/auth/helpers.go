@@ -34,8 +34,7 @@ const reject_workspace_invite = "reject_workspace_invite"
 const accept_workspace_invite = "accept_workspace_invite"
 const revoke_workspace_invite = "revoke_workspace_invite"
 
-// updateUserLocale keeps the stored language in sync with the UI so emails are
-// sent in the recipient's language.
+// updateUserLocale syncs the stored language with the UI so emails go out in the recipient's language.
 func updateUserLocale(r *http.Request, queries *repository.Queries, user *repository.User) {
 	lang := i18n.LangFromContext(r.Context())
 	if user.Locale == lang {
@@ -58,15 +57,12 @@ func updateUserLocale(r *http.Request, queries *repository.Queries, user *reposi
 	go addUserToCache(*user)
 }
 
-// normalizeEmail folds emails to their case-insensitive form (RFC 5321).
-// Mixed-case squatting (registering BOB@x against bob@x) used to defeat the
-// unique constraint and hijack workspace invites.
+// normalizeEmail lowercases emails (RFC 5321); mixed-case squatting defeated uniqueness and hijacked invites.
 func normalizeEmail(email string) string {
 	return strings.ToLower(strings.TrimSpace(email))
 }
 
-// bcrypt only reads the first 72 bytes and errors beyond them. The validator's
-// max tag counts characters, so multi-byte passwords need this byte check too.
+// bcrypt reads only 72 bytes; the validator counts characters, so multi-byte passwords need this byte check.
 func passwordExceedsBcryptLimit(password string) bool {
 	return len(password) > 72
 }
@@ -115,9 +111,7 @@ func removeCookie(w http.ResponseWriter) {
 	utils.ExpireTokenCookieHTTP(w)
 }
 
-// dummyPasswordHash equalizes the timing of the "no such account" and wrong
-// provider paths with a real bcrypt comparison, so login cannot be used to
-// enumerate accounts.
+// dummyPasswordHash equalizes timing of "no such account" and wrong-provider paths via bcrypt, preventing enumeration.
 const dummyPasswordHash = "$2a$14$Ujd6QmqLoQVlkssjby1N..XWg6bMxtPXgOQjE8OI8R2ichQfYFuqy"
 
 func comparePasswords(hashedPassword string, password string) bool {

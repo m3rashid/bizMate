@@ -7,8 +7,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// proposalDiff is what the approval card renders: the operation, the target
-// and the proposed state.
+// proposalDiff is what the approval card renders: the operation, the target and the proposed state.
 type proposalDiff struct {
 	Operation  string          `json:"operation"`
 	ObjectType string          `json:"object_type"`
@@ -16,16 +15,14 @@ type proposalDiff struct {
 	After      json.RawMessage `json:"after,omitempty"`
 }
 
-// undoPayload is stored with the action so an approved change can be reversed
-// inside its undo window.
+// undoPayload is stored with the action so an approved change can be reversed inside its undo window.
 type undoPayload struct {
 	Op         string          `json:"op"`
 	ObjectType string          `json:"object_type"`
 	ObjectID   uuid.UUID       `json:"object_id"`
 	Version    *time.Time      `json:"version,omitempty"`
 	Snapshot   json.RawMessage `json:"snapshot,omitempty"`
-	// Assignees is the task's assignee set before an update; restore puts it
-	// back because UpdateTask does not touch the join table.
+	// Assignees is the task's assignee set before an update; restore puts it back because UpdateTask skips the join table.
 	Assignees []uuid.UUID `json:"assignees,omitempty"`
 }
 

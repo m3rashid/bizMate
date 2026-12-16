@@ -8,9 +8,7 @@ import (
 	"testing"
 )
 
-// The expected headers are Fiber's cors behavior with one allowed origin and
-// credentials enabled, which the net/http port was verified against before
-// Fiber was removed.
+// Expected headers are Fiber's cors behavior for one origin with credentials; the net/http port was verified against it.
 func TestCORS(t *testing.T) {
 	const allowedOrigin = "https://app.example.com"
 

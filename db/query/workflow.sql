@@ -146,9 +146,7 @@ order by resume_at asc
 limit 50;
 
 -- name: ClaimWorkflowRun :one
--- the single point that makes an at-least-once queue safe: only one worker can
--- move a run out of queued (or a due waiting run) and execute it. A running run
--- whose worker died is reclaimed after 15 minutes, past the run time cap.
+-- the single point that makes an at-least-once queue safe: only one worker can move a run out of queued (or a due waiting run) and execute it; a running run whose worker died is reclaimed after 15 minutes, past the run time cap
 update workflow_runs set
 	status = 'running',
 	claimed_at = CURRENT_TIMESTAMP
@@ -184,8 +182,7 @@ where id = sqlc.arg(id) and workspace_id = sqlc.arg(workspace_id)
 	and status in ('queued', 'running', 'waiting');
 
 -- name: TouchWorkflowRun :exec
--- the worker's heartbeat keeps a live run from being reclaimed by a duplicate
--- message; a crashed worker stops touching and the claim takes the run back
+-- the worker's heartbeat keeps a live run from being reclaimed by a duplicate message; a crashed worker stops touching and the claim takes the run back
 update workflow_runs set claimed_at = CURRENT_TIMESTAMP
 where id = $1 and workspace_id = $2 and status = 'running';
 
@@ -200,9 +197,7 @@ select * from workflow_run_nodes where run_id = $1 and node_id = $2;
 select * from workflow_run_nodes where run_id = $1 order by node_id;
 
 -- name: ClaimWorkflowRunNode :one
--- one message per node: only the worker that flips queued to running executes it.
--- A running node older than the reclaim window is taken over: the worker that
--- claimed it is gone, and its redelivered message would otherwise be dropped.
+-- one message per node: only the worker that flips queued to running executes it; a running node older than the reclaim window is taken over because its worker is gone and its redelivered message would otherwise be dropped
 update workflow_run_nodes set
 	status = 'running',
 	attempt = attempt + 1,
@@ -284,9 +279,7 @@ where id = sqlc.arg(id) and workspace_id = sqlc.arg(workspace_id)
 	and (status not in ('success', 'failed', 'skipped', 'canceled') or status = sqlc.arg(status));
 
 -- name: FinalizeWorkflowRunIfIdle :one
--- atomically finalizes only when no node can still make progress: a successor
--- queued between the caller's read and this write makes it refuse instead of
--- marking the run done underneath it
+-- atomically finalizes only when no node can still make progress: a successor queued between the caller's read and this write makes it refuse instead of marking the run done underneath it
 update workflow_runs set
 	status = sqlc.arg(status),
 	error = sqlc.narg(error),

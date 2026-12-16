@@ -1,5 +1,4 @@
-// Package ratelimit is the shared per-user token bucket used by agent steps and
-// MCP calls.
+// Package ratelimit is the shared per-user token bucket used by agent steps and MCP calls.
 package ratelimit
 
 import (
@@ -23,8 +22,7 @@ type Limiter struct {
 	Burst     float64
 }
 
-// Allow consumes one token for the user. Every connection and agent of that
-// user in the workspace shares the same bucket.
+// Allow consumes one token for the user; every connection and agent of that user in the workspace shares the bucket.
 func (l Limiter) Allow(ctx context.Context, userID, workspaceID uuid.UUID) (bool, error) {
 	perMinute := l.PerMinute
 	if perMinute <= 0 {

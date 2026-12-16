@@ -2,9 +2,7 @@ package repository
 
 import "sort"
 
-// WorkflowGraph is the DAG form of a workflow: nodes are actions, edges carry
-// the order and optional conditions. It lives here because the sqlc models
-// reference it; validation is in the workflow package.
+// WorkflowGraph is the DAG form of a workflow (actions as nodes, edges for order/conditions); sqlc models reference it.
 type WorkflowGraph struct {
 	Nodes []WorkflowNode `json:"nodes"`
 	Edges []WorkflowEdge `json:"edges"`
@@ -21,8 +19,7 @@ type WorkflowNode struct {
 	Config map[string]interface{} `json:"config,omitempty"`
 	// Position is only for the builder canvas; the engine ignores it.
 	Position *WorkflowNodePosition `json:"position,omitempty"`
-	// Join decides when a node with several incoming edges runs: all (default)
-	// or any.
+	// Join decides when a node with several incoming edges runs: all (default) or any.
 	Join string `json:"join,omitempty"`
 }
 
@@ -81,8 +78,7 @@ func (graph WorkflowGraph) Roots() []string {
 	return roots
 }
 
-// WorkflowDefinition is the full editable definition: what a draft holds and
-// what a published version snapshots.
+// WorkflowDefinition is the full editable definition: what a draft holds and what a published version snapshots.
 type WorkflowDefinition struct {
 	TriggerType   string                `json:"trigger_type"`
 	TriggerConfig WorkflowTriggerConfig `json:"trigger_config"`

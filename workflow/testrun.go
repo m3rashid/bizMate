@@ -8,9 +8,7 @@ import (
 	"bizMate/repository"
 )
 
-// TestRunResult is what the builder shows for a dry run: whether conditions
-// matched and which actions would fire, with templates rendered against the
-// sample payload.
+// TestRunResult is what the builder shows for a dry run: condition match, actions that would fire, templates rendered.
 type TestRunResult struct {
 	ConditionsMatched bool             `json:"conditions_matched"`
 	FailedConditions  []ConditionCheck `json:"failed_conditions"`
@@ -24,8 +22,7 @@ type TestAction struct {
 	Note   string                 `json:"note,omitempty"`
 }
 
-// ConditionCheck explains one condition that did not match: what was compared
-// and what the payload actually held.
+// ConditionCheck explains one condition that did not match: what was compared and what the payload actually held.
 type ConditionCheck struct {
 	Field    string      `json:"field"`
 	Operator string      `json:"operator"`
@@ -53,9 +50,7 @@ func TestWorkflow(wf repository.Workflow, payload repository.WorkflowTriggerConf
 	return result
 }
 
-// simulateGraph walks the graph in topological order and lists what would run.
-// Edge guards and joins are noted but not fully decided: a test run has no
-// action outputs.
+// simulateGraph walks the graph topologically and lists what would run; guards and joins are noted, not decided.
 func simulateGraph(result *TestRunResult, graph WorkflowGraph, payload map[string]interface{}) {
 	indegree := map[string]int{}
 	for _, node := range graph.Nodes {
@@ -99,8 +94,7 @@ func simulateGraph(result *TestRunResult, graph WorkflowGraph, payload map[strin
 	}
 }
 
-// ExplainConditions lists the conditions that did not match, so a failed test
-// run can name the field, the operator, the expected and the actual value.
+// ExplainConditions lists unmatched conditions so a failed test run names field, operator, expected and actual value.
 func ExplainConditions(set repository.WorkflowConditionSet, payload map[string]interface{}) []ConditionCheck {
 	checks := []ConditionCheck{}
 	for _, group := range set.Groups {

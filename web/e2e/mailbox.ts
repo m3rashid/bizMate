@@ -1,8 +1,6 @@
 import { expect } from '@playwright/test';
 
-// The E2E stack catches SES mail in LocalStack (docker-compose.test.yml), so
-// reading the delivered email keeps auth flows black-box: no test-only token
-// minting. Delivery is asynchronous, so every read polls the mailbox.
+// The E2E stack catches SES mail in LocalStack (docker-compose.test.yml), so reading delivered email keeps auth flows black-box with no test-only token minting; delivery is async, so every read polls.
 const MAILBOX_URL = process.env.E2E_MAILBOX_URL ?? 'http://localstack:4566/_aws/ses';
 
 type Mail = {
@@ -17,8 +15,7 @@ async function readMailbox(): Promise<Mail[]> {
 	return ((await mailbox.json()).messages ?? []) as Mail[];
 }
 
-// Finds any delivered email to `email` whose body matches `pattern`; unlike the
-// latest mail, parallel tests sending other mail to the same inbox cannot hide it.
+// Finds any delivered email to `email` whose body matches `pattern`; unlike the latest mail, parallel tests sending other mail to the same inbox cannot hide it.
 export async function mailBodyTo(email: string, pattern: RegExp): Promise<string | undefined> {
 	const messages = await readMailbox();
 	const mail = [...messages]
@@ -29,8 +26,7 @@ export async function mailBodyTo(email: string, pattern: RegExp): Promise<string
 	return mail ? (mail.Body?.html_part ?? mail.Body?.text_part) : undefined;
 }
 
-// Counts the delivered emails to `email` whose body matches `pattern`, so a
-// throttle test can assert that a second request sent no second mail.
+// Counts delivered emails to `email` whose body matches `pattern`, so a throttle test can assert a second request sent no second mail.
 export async function mailCountTo(email: string, pattern: RegExp): Promise<number> {
 	const messages = await readMailbox();
 	return messages.filter(
@@ -38,15 +34,13 @@ export async function mailCountTo(email: string, pattern: RegExp): Promise<numbe
 	).length;
 }
 
-// Returns the first capture group of `pattern` from the newest email sent to
-// `email`, url-decoded (tokens are url-encoded in links).
+// Returns the first capture group of `pattern` from the newest email to `email`, url-decoded (tokens are url-encoded in links).
 export async function tokenFromMailbox(email: string, pattern: RegExp, timeout = 60_000): Promise<string> {
 	let token: string | undefined;
 	await expect
 		.poll(
 			async () => {
-				// any matching mail, not just the latest: a later notice to the same
-				// inbox must not hide the code
+				// any matching mail, not just the latest: a later notice to the same inbox must not hide the code
 				const messages = await readMailbox();
 				const mail = [...messages]
 					.reverse()
@@ -58,8 +52,7 @@ export async function tokenFromMailbox(email: string, pattern: RegExp, timeout =
 				token = html.match(pattern)?.[1];
 				return token;
 			},
-			// mail goes through the outbox worker, which can lag under a loaded
-			// stack (a failed SES send backs off a minute before retrying)
+			// mail goes through the outbox worker, which can lag under load (a failed SES send backs off a minute before retrying)
 			{ timeout, message: `no email matching ${pattern} delivered to ${email}` }
 		)
 		.toBeTruthy();

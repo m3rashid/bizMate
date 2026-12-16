@@ -1,6 +1,4 @@
--- Every rule is batched: one unbounded DELETE on a big table would trip the
--- pool's statement timeout and roll back the whole cleanup. Callers loop until
--- a batch returns fewer rows than the limit.
+-- Every rule is batched: one unbounded DELETE on a big table would trip the pool's statement timeout and roll back the whole cleanup; callers loop until a batch returns fewer rows than the limit
 
 -- name: ClearOldAgentRunPrompts :execrows
 update agent_runs set prompt = ''

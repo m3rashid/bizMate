@@ -12,8 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// Actor is whoever is asking: a user, or an agent acting for a user.
-// ClientID is set when the request comes through an external MCP connection.
+// Actor is whoever is asking: a user, or an agent acting for a user; ClientID is set for external MCP connections.
 type Actor struct {
 	UserID      uuid.UUID
 	WorkspaceID uuid.UUID
@@ -21,8 +20,7 @@ type Actor struct {
 	ClientID    *uuid.UUID
 }
 
-// Reason explains a decision. It is returned to the caller so the API can
-// localize the message and the audit log can record why something was denied.
+// Reason explains a decision, so the API can localize it and the audit log can record why something was denied.
 type Reason string
 
 const (
@@ -50,11 +48,7 @@ type PolicyAccess struct {
 	ForbiddenObjectTypes []string
 }
 
-// Evaluate is the pure decision function: an agent may do something only if it
-// is active, the workspace allows agents for that object type, the agent was
-// granted the scope, and the owner still holds the same permission. The agent
-// scope is never widened by the owner's permissions, and the owner's loss of a
-// permission immediately narrows the agent.
+// Evaluate is the pure decision: active agent, allowed type, granted scope, owner permission; owner never widens scope.
 func Evaluate(agent AgentAccess, policy PolicyAccess, ownerPermissions repository.RolePermissions, objectType repository.ObjectType, level repository.PermissionLevel) Reason {
 	if agent.Status != "active" {
 		return ReasonAgentInactive
@@ -85,8 +79,7 @@ func scopeAllows(scopes []repository.AgentScope, objectType repository.ObjectTyp
 	return false
 }
 
-// userAllows mirrors the HTTP permission middleware: workspace-scoped grants
-// only (object_id null), and a workspace admin grant passes every check.
+// userAllows mirrors the HTTP middleware: workspace-scoped grants only, and a workspace admin grant passes everything.
 func userAllows(permissions repository.RolePermissions, objectType repository.ObjectType, level repository.PermissionLevel) bool {
 	for _, permission := range permissions {
 		if permission.ObjectID != uuid.Nil {
@@ -102,10 +95,7 @@ func userAllows(permissions repository.RolePermissions, objectType repository.Ob
 	return false
 }
 
-// CanActor loads the data Evaluate needs and applies the check. It is used by
-// the HTTP layer, the agent executor and the MCP pipeline, so it must stay
-// fiber-free. objectID is accepted for future object-scoped grants; grants are
-// workspace-scoped today, matching the HTTP middleware.
+// CanActor loads what Evaluate needs and applies it; used by HTTP, agent executor and MCP, so it must stay fiber-free.
 func CanActor(ctx context.Context, actor Actor, objectType repository.ObjectType, objectID uuid.UUID, level repository.PermissionLevel) (Reason, error) {
 	if actor.UserID == uuid.Nil || actor.WorkspaceID == uuid.Nil {
 		return ReasonNotMember, nil
@@ -128,8 +118,7 @@ func CanActor(ctx context.Context, actor Actor, objectType repository.ObjectType
 		return ReasonNotMember, nil
 	}
 
-	// Management endpoints check the user's own RBAC; only agent actions go
-	// through the agent intersection.
+	// Management endpoints check the user's own RBAC; only agent actions go through the agent intersection.
 	if actor.AgentID == nil {
 		userPermissions, err := GetUserPermissionsUncached(ctx, actor.UserID, actor.WorkspaceID)
 		if err != nil {
@@ -141,8 +130,7 @@ func CanActor(ctx context.Context, actor Actor, objectType repository.ObjectType
 		return ReasonNotOwner, nil
 	}
 
-	// External callers must have a live connection for this client, user and
-	// workspace, pointing at the same agent. Scope tiers are checked by MCP.
+	// External callers need a live connection for this client, user and workspace, pointing at the same agent.
 	if actor.ClientID != nil {
 		connection, err := queries.GetActiveConnection(ctx, repository.GetActiveConnectionParams{
 			ClientID:    *actor.ClientID,

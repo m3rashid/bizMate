@@ -1,6 +1,4 @@
-// The queue types are the shared transport seam for background jobs: the SQS
-// implementation in production and the in-memory one in tests. Bodies are
-// opaque so different job kinds (workflow runs, agent runs) can share them.
+// Shared transport seam for background jobs (SQS prod, in-memory tests); opaque bodies let job kinds share them.
 
 package utils
 
@@ -22,8 +20,7 @@ type QueueMessage struct {
 	ReceiveCount  int
 }
 
-// Queue is the transport seam: the SQS implementation in production, the
-// in-memory one in tests.
+// Queue is the transport seam: SQS in production, in-memory in tests.
 type Queue interface {
 	Send(ctx context.Context, body []byte) error
 	Receive(ctx context.Context, max int) ([]QueueMessage, error)

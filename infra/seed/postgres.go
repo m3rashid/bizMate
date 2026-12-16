@@ -12,12 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// seedPostgres loads the dataset in two ways:
-//
-//   - the known fixtures (actors, workspace #1, its roles, grants and invites)
-//     go through the same repository queries the API uses, so they cannot
-//     drift from what registration/create-workspace/invite actually create;
-//   - everything else goes in with COPY, which is what makes 500× fast.
+// seedPostgres loads fixtures via the API's repository queries (no drift), everything else via COPY (fast at 500×).
 func seedPostgres(ctx context.Context, pool *pgxpool.Pool, ds *dataset) error {
 	queries := repository.New(pool)
 	workspace := ds.Workspaces[0]

@@ -17,8 +17,7 @@ const calendarReminderInterval = 15 * time.Minute
 // the longest reminder offered is one day before the event
 const maxCalendarReminderLead = 24 * time.Hour
 
-// StartCalendarReminderWorker sends event reminders on a tick. Reminders are
-// accurate to the tick, not the minute.
+// StartCalendarReminderWorker sends event reminders on a tick; accuracy is tick-level, not minute-level.
 func StartCalendarReminderWorker() {
 	go func() {
 		ticker := time.NewTicker(calendarReminderInterval)
@@ -33,8 +32,7 @@ func StartCalendarReminderWorker() {
 	}()
 }
 
-// SendCalendarReminders claims and sends each due reminder once. The claim row
-// is per event occurrence and recipient, so the tick can repeat safely.
+// SendCalendarReminders claims each due reminder once; claims are per occurrence and recipient, so ticks repeat safely.
 func SendCalendarReminders(ctx context.Context, queries *repository.Queries, now time.Time) {
 	windowEnd := now.Add(maxCalendarReminderLead + calendarReminderInterval)
 	events, err := queries.ListCalendarEventsForReminder(ctx, repository.ListCalendarEventsForReminderParams{
@@ -68,8 +66,7 @@ func SendCalendarReminders(ctx context.Context, queries *repository.Queries, now
 	}
 }
 
-// calendarReminderDue reports whether a reminder fires in this tick: its time
-// has passed but is not older than one tick (a longer outage skips it).
+// calendarReminderDue reports a reminder fires in this tick: time passed but not older than one tick (outages skip it).
 func calendarReminderDue(now, start time.Time, minutes int) bool {
 	if minutes <= 0 {
 		return false

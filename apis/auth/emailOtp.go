@@ -26,8 +26,7 @@ const (
 	emailOtpCooldown = 60 * time.Second
 )
 
-// shortcut: without REDIS_URL the cooldown is per-instance and resets on
-// restart; with Redis it is shared across instances.
+// shortcut: without REDIS_URL the cooldown is per-instance and resets on restart; with Redis it is shared.
 var emailOtpRequests = utils.NewCooldown(10_000)
 
 func claimEmailOtpRequest(userID uuid.UUID) bool {

@@ -11,9 +11,7 @@ import (
 	"golang.org/x/text/language"
 )
 
-// SafeNotificationLink keeps a stored notification link to an app-relative
-// path or an http(s) URL. javascript:/data: URLs would execute in the app origin
-// when the inbox renders them as an href, so anything else becomes "".
+// SafeNotificationLink keeps app-relative or http(s) links; javascript:/data: would execute in the app origin, so all else is "".
 func SafeNotificationLink(link string) string {
 	link = strings.TrimSpace(link)
 	if link == "" {
@@ -83,8 +81,7 @@ func UUIDsToStrings(ids []uuid.UUID) []string {
 	return out
 }
 
-// SafeFileName keeps a stored name from splitting response headers: path
-// segments, CR, LF, quotes, backslashes and control characters are dropped.
+// SafeFileName keeps a name from splitting headers: drops path segments, CR, LF, quotes, backslashes and control characters.
 func SafeFileName(name string) string {
 	name = strings.Map(func(r rune) rune {
 		if r == '"' || r == '\\' || r < 32 || r == 127 {

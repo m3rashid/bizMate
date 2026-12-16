@@ -13,8 +13,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// createTaskAttachmentUploadUrl reserves an asset and returns a presigned S3
-// URL; the browser uploads the bytes directly and then attaches the asset id.
+// createTaskAttachmentUploadUrl reserves an asset and presigns its S3 URL; browser uploads it, then attaches the id.
 func createTaskAttachmentUploadUrl(w http.ResponseWriter, r *http.Request) error {
 	userId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
 	if userId == uuid.Nil || workspaceId == uuid.Nil {
@@ -152,8 +151,7 @@ func downloadTaskAttachment(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-// downloadTaskAttachmentThumbnail serves the preview jpg: it redirects to a
-// short-lived signed S3 URL, exactly like the full download.
+// downloadTaskAttachmentThumbnail serves the preview jpg via a short-lived signed S3 redirect, like the full download.
 func downloadTaskAttachmentThumbnail(w http.ResponseWriter, r *http.Request) error {
 	_, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
 	if workspaceId == uuid.Nil {

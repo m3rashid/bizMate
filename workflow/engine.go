@@ -22,8 +22,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-// Seams kept as vars so unit tests can run without a database, the network or
-// the log pub/sub.
+// Seams kept as vars so unit tests can run without a database, the network or the log pub/sub.
 var (
 	logInfo    = utils.LogInfo
 	logWarning = utils.LogWarning
@@ -41,8 +40,7 @@ const (
 	runMaxLifetime    = 30 * 24 * time.Hour
 )
 
-// retry runs fn with exponential backoff until it succeeds, the attempts run
-// out, or the context is canceled.
+// retry runs fn with exponential backoff until it succeeds, the attempts run out, or the context is canceled.
 func retry(ctx context.Context, attempts int, fn func() error) error {
 	var err error
 	delay := retryBaseDelay
@@ -68,8 +66,7 @@ func retry(ctx context.Context, attempts int, fn func() error) error {
 
 const workflowWorkerInterval = 30 * time.Second
 
-// StartWorker resumes delayed runs and fires schedule triggers. Started once
-// from main next to the other workers.
+// StartWorker resumes delayed runs and fires schedule triggers; started once from main with the other workers.
 func StartWorker() {
 	go func() {
 		ticker := time.NewTicker(workflowWorkerInterval)
@@ -87,15 +84,12 @@ func StartWorker() {
 	}()
 }
 
-// Dispatch starts every enabled workflow matching a trigger. It is
-// best-effort: callers fire it in a goroutine after their write succeeded.
+// Dispatch starts every enabled workflow matching a trigger; best-effort, callers fire it after their write succeeds.
 func Dispatch(ctx context.Context, workspaceID uuid.UUID, triggerType string, payload repository.WorkflowTriggerConfig, idempotencyKey string) {
 	dispatch(ctx, workspaceID, triggerType, sourceFromTrigger(triggerType, payload), payload, idempotencyKey, 0)
 }
 
-// sourceFromTrigger links the run to the object in the trigger payload. The
-// payload is the canonical event data, so every dispatch site gets this without
-// passing the source again.
+// sourceFromTrigger links the run to the trigger payload's object; canonical payload means sites never pass the source.
 func sourceFromTrigger(triggerType string, payload repository.WorkflowTriggerConfig) Source {
 	key := map[string]string{
 		TriggerFormResponse:   "response_id",
@@ -112,8 +106,7 @@ func sourceFromTrigger(triggerType string, payload repository.WorkflowTriggerCon
 }
 
 func dispatch(ctx context.Context, workspaceID uuid.UUID, triggerType string, source Source, payload repository.WorkflowTriggerConfig, idempotencyKey string, depth int32) {
-	// loop protection: automation-created objects do not re-emit triggers, and
-	// anything that does chain is cut off after maxDepth hops
+	// loop protection: automation-created objects re-emit no triggers, and anything that chains stops after maxDepth hops
 	if depth > maxDepth {
 		logWarning("workflow_loop_guard", "", workspaceID, repository.WorkflowObjectType, repository.LogData{
 			"trigger": triggerType, "depth": depth,
@@ -147,11 +140,7 @@ func dispatch(ctx context.Context, workspaceID uuid.UUID, triggerType string, so
 	}
 }
 
-// executeOrEnqueue hands the run to the queue when one is configured, otherwise
-// executes it in this process. A run that could not be enqueued stays queued and
-// is re-sent by the reconciler, so it is never executed inline as a fallback.
-// inlineSlots caps the goroutines of inline execution to the same concurrency
-// the queue worker uses; a burst of triggers must not spawn runs without limit.
+// executeOrEnqueue queues or runs inline; a failed enqueue stays queued for the reconciler; slots cap goroutines.
 var (
 	inlineSlots     chan struct{}
 	inlineSlotsOnce sync.Once
@@ -181,8 +170,7 @@ func executeOrEnqueue(run repository.WorkflowRun, queries *repository.Queries, w
 	return nil
 }
 
-// safeExecuteRun is ExecuteRun with a recover: inline execution shares the API
-// process, and a panic in one run must not take every request down.
+// safeExecuteRun is ExecuteRun with a recover: inline runs share the API process, so a panic cannot take it down.
 func safeExecuteRun(queries *repository.Queries, wf repository.Workflow, run repository.WorkflowRun) {
 	defer func() {
 		if recovered := recover(); recovered != nil {
@@ -195,8 +183,7 @@ func safeExecuteRun(queries *repository.Queries, wf repository.Workflow, run rep
 	ExecuteRun(context.Background(), queries, wf, run)
 }
 
-// triggerMatches applies the workflow's trigger config (a form id, a task
-// event kind) to the payload.
+// triggerMatches applies the workflow's trigger config (a form id, a task event kind) to the payload.
 func triggerMatches(wf repository.Workflow, payload map[string]interface{}) bool {
 	switch wf.TriggerType {
 	case TriggerFormResponse, TriggerTask, TriggerCalendarEvent:
@@ -213,8 +200,7 @@ func triggerMatches(wf repository.Workflow, payload map[string]interface{}) bool
 	return true
 }
 
-// startRun enforces the per-workflow rate limit and idempotency, records the
-// run and returns it. A duplicate trigger returns nil.
+// startRun enforces the per-workflow rate limit and idempotency, recording the run; a duplicate trigger returns nil.
 func startRun(ctx context.Context, queries *repository.Queries, wf repository.Workflow, triggerType string, source Source, payload repository.WorkflowTriggerConfig, idempotencyKey string, depth int32) (*repository.WorkflowRun, error) {
 	recent, err := queries.CountWorkflowRunsSince(ctx, repository.CountWorkflowRunsSinceParams{
 		WorkflowID: wf.ID,
@@ -284,8 +270,7 @@ func RunNow(ctx context.Context, queries *repository.Queries, wf repository.Work
 	return run, nil
 }
 
-// RetryRun re-runs a finished run from the start with the same payload and
-// action snapshot, keeping a link to the original.
+// RetryRun re-runs a finished run from the start with the same payload and action snapshot, linked to the original.
 func RetryRun(ctx context.Context, queries *repository.Queries, wf repository.Workflow, original repository.WorkflowRun) (*repository.WorkflowRun, error) {
 	id, err := utils.GenerateUuidV7()
 	if err != nil {
@@ -327,8 +312,7 @@ func ResumeWaitingRuns(ctx context.Context, queries *repository.Queries) {
 			_ = enqueueRun(run)
 			continue
 		}
-		// claim first: every API instance lists the same due runs, and only the
-		// claim decides which one executes it
+		// claim first: every API instance lists the same due runs, and only the claim decides which one executes it
 		claimed, err := queries.ClaimWorkflowRun(ctx, repository.ClaimWorkflowRunParams{ID: run.ID, WorkspaceID: run.WorkspaceID})
 		if err != nil {
 			continue
@@ -337,8 +321,7 @@ func ResumeWaitingRuns(ctx context.Context, queries *repository.Queries) {
 		if err != nil {
 			continue
 		}
-		// off the ticker goroutine: one slow run must not stop scheduling for
-		// the whole process, and the claim already guarantees single execution
+		// off the ticker goroutine: one slow run must not stall scheduling, and the claim already guarantees single execution
 		go func(claimed repository.WorkflowRun, wf repository.Workflow) {
 			slots := inlineSemaphore()
 			slots <- struct{}{}
@@ -348,8 +331,7 @@ func ResumeWaitingRuns(ctx context.Context, queries *repository.Queries) {
 	}
 }
 
-// RunScheduledWorkflows fires schedule triggers that are due. The
-// idempotency key identifies the slot, so two ticks in one slot run once.
+// RunScheduledWorkflows fires due schedule triggers; idempotency key is the slot, so two ticks in one slot run once.
 func RunScheduledWorkflows(ctx context.Context, queries *repository.Queries) {
 	workflows, err := queries.ListEnabledScheduledWorkflows(ctx)
 	if err != nil {
@@ -371,10 +353,7 @@ func RunScheduledWorkflows(ctx context.Context, queries *repository.Queries) {
 	}
 }
 
-// scheduleSlot decides whether a scheduled workflow is due now and returns the
-// idempotency key of the slot it belongs to. Interval mode keeps the old
-// "every N minutes" behavior; daily/weekly run at a wall-clock time in a
-// timezone, at most once per slot.
+// scheduleSlot returns the slot key when a scheduled workflow is due: interval, or daily/weekly at a wall-clock time.
 func scheduleSlot(wf repository.Workflow, current time.Time) (string, bool) {
 	location := time.UTC
 	if tz := configString(wf.TriggerConfig, "timezone"); tz != "" {
@@ -450,15 +429,12 @@ type runContext struct {
 	actions  repository.WorkflowActionList
 	log      repository.WorkflowActionLogList
 	index    int32
-	// nodeID is set when one graph node executes; it names the command instead
-	// of the action index.
+	// nodeID is set when one graph node executes; it names the command instead of the action index.
 	nodeID string
 	held   repository.RolePermissions
 }
 
-// ExecuteRun evaluates conditions and executes the remaining actions of a
-// run. It is safe to call again for a waiting run: it resumes at the stored
-// action index.
+// ExecuteRun evaluates conditions and runs remaining actions; safe to re-call for a waiting run, resuming at its index.
 func ExecuteRun(ctx context.Context, queries *repository.Queries, wf repository.Workflow, run repository.WorkflowRun) {
 	if !run.GraphSnapshot.IsEmpty() {
 		if !applyGraphConditions(ctx, queries, wf, run) {
@@ -596,9 +572,7 @@ func (r *runContext) loop() {
 			r.index++
 			r.run.RetryAttempt = 0
 			if err := r.persist(RunStatusRunning, pgtype.Timestamptz{}, nil, false); err != nil {
-				// the run state is no longer durable: stop here instead of doing
-				// more side effects that a redelivery would replay from the last
-				// stored index
+				// state is no longer durable: stop instead of replaying more side effects from the last stored index on redelivery
 				return
 			}
 			emitChainedTrigger(r.ctx, r.workflow, r.run, action, output)
@@ -607,9 +581,7 @@ func (r *runContext) loop() {
 	r.succeed()
 }
 
-// splice replaces the branch action at the current index with the taken
-// branch's actions and stores the expanded list, so a delay inside the branch
-// resumes correctly.
+// splice substitutes the taken branch's actions at the index and stores the list, so a delay inside the branch resumes.
 func (r *runContext) splice(nested repository.WorkflowActionList) {
 	next := make(repository.WorkflowActionList, 0, len(r.actions)-1+len(nested))
 	next = append(next, r.actions[:r.index]...)
@@ -645,9 +617,7 @@ func (r *runContext) cancel() {
 	auditRun(r.ctx, r.queries, r.workflow, r.run, RunStatusCanceled, msg)
 }
 
-// retryLater parks a run that hit a transient action error and returns true.
-// The scheduler resumes it at the next tick after the backoff, keeping the
-// failed action at next_action_index so nothing before it replays.
+// retryLater parks a run on a transient error; the scheduler resumes after backoff, failed action still at its index.
 func (r *runContext) retryLater(actionType string, actionErr error) bool {
 	if !isRetryableAction(actionType, actionErr) {
 		return false
@@ -665,8 +635,7 @@ func (r *runContext) retryLater(actionType string, actionErr error) bool {
 	return true
 }
 
-// isRetryableAction separates transient failures from errors a retry cannot
-// fix (validation, permissions, unknown role).
+// isRetryableAction separates transient failures from retry-proof errors (validation, permissions, unknown role).
 func isRetryableAction(actionType string, err error) bool {
 	if actionType == ActionWebhook {
 		return true
@@ -725,9 +694,7 @@ func auditRun(ctx context.Context, queries *repository.Queries, wf repository.Wo
 	recordRunOutcome(ctx, queries, wf, run.ID, status, errMsg)
 }
 
-// recordRunOutcome tracks consecutive failures per workflow and alerts only at
-// thresholds, instead of one notification per failed run. The run is marked
-// first so a duplicate finalization cannot count twice.
+// recordRunOutcome tracks consecutive failures and alerts at thresholds, not per run; each is marked before counting.
 func recordRunOutcome(ctx context.Context, queries *repository.Queries, wf repository.Workflow, runID uuid.UUID, status string, errMsg string) {
 	if _, err := queries.MarkWorkflowRunOutcomeRecorded(ctx, repository.MarkWorkflowRunOutcomeRecordedParams{ID: runID, WorkspaceID: wf.WorkspaceID}); err != nil {
 		return
@@ -972,9 +939,7 @@ func (r *runContext) createEvent(config map[string]interface{}) (map[string]inte
 	return map[string]interface{}{"event_id": id.String(), "name": name, "start_time": start.Format(time.RFC3339)}, nil
 }
 
-// eventLocation is the zone for start times that carry no offset, mirroring the
-// schedule trigger's timezone config. Bad names fall back to UTC; validation
-// rejects them at save time.
+// eventLocation is the zone for offset-less start times, like the schedule trigger; bad names use UTC.
 func eventLocation(config map[string]interface{}) *time.Location {
 	if tz := configString(config, "timezone"); tz != "" {
 		if location, err := time.LoadLocation(tz); err == nil {
@@ -984,9 +949,7 @@ func eventLocation(config map[string]interface{}) *time.Location {
 	return time.UTC
 }
 
-// parseEventStart accepts what triggers usually carry: an RFC3339 timestamp, a
-// naive date and time, or a bare date, which books at 09:00. Naive values are
-// wall-clock in location.
+// parseEventStart accepts RFC3339, naive date-time or bare date (09:00); naive values are wall-clock in location.
 func parseEventStart(raw string, location *time.Location) (time.Time, error) {
 	raw = strings.TrimSpace(raw)
 	if parsed, err := time.Parse(time.RFC3339, raw); err == nil {
@@ -1095,9 +1058,7 @@ func (r *runContext) sendWebhook(config map[string]interface{}) (map[string]inte
 	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
 		return nil, errors.New("webhook url must be a valid http(s) url")
 	}
-	// literal private targets are refused here; hostnames are resolved and
-	// checked in safeDialContext, which binds the connection to the resolved
-	// public IP (no DNS-rebinding window)
+	// literal private targets are refused here; hostnames are checked in safeDialContext, which binds the resolved public IP
 	if isPrivateHost(parsed.Hostname()) {
 		return nil, errors.New("webhook host is not allowed")
 	}
@@ -1112,8 +1073,7 @@ func (r *runContext) sendWebhook(config map[string]interface{}) (map[string]inte
 		return nil, err
 	}
 
-	// transient network errors and 5xx/429 retry with backoff; the idempotency
-	// key lets receivers dedupe a repeated call
+	// transient network errors and 5xx/429 retry with backoff; the idempotency key lets receivers dedupe a repeated call
 	var resp *http.Response
 	err = retry(r.ctx, maxActionAttempts, func() error {
 		req, err := http.NewRequestWithContext(r.ctx, http.MethodPost, rawURL, bytes.NewReader(body))
@@ -1170,9 +1130,7 @@ func isPrivateAddress(ip net.IP) bool {
 	return ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsUnspecified()
 }
 
-// safeDialContext resolves the target itself and connects only to a public
-// address. Checking the hostname before dialing would leave a DNS-rebinding
-// window; binding the connection to the resolved IP closes it.
+// safeDialContext resolves the target and connects only to a public address, so DNS rebinding cannot redirect the dial.
 func safeDialContext(ctx context.Context, network, address string) (net.Conn, error) {
 	host, port, err := net.SplitHostPort(address)
 	if err != nil {

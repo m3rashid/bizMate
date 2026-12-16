@@ -13,8 +13,7 @@ import (
 
 const rateLimitKeyPrefix = "ratelimit:"
 
-// RateLimitStore mirrors the fiber.Storage methods the sliding-window limiter
-// uses, so the same keyspace can back either middleware.
+// RateLimitStore mirrors the fiber.Storage methods the sliding-window limiter uses, so both share one keyspace.
 type RateLimitStore interface {
 	Get(key string) ([]byte, error)
 	Set(key string, value []byte, expiration time.Duration) error
@@ -87,9 +86,7 @@ func (s *redisRateLimitStore) Set(key string, value []byte, expiration time.Dura
 	return s.client.Set(ctx, rateLimitKeyPrefix+key, value, expiration).Err()
 }
 
-// rateLimitTaker is implemented by stores that can read-modify-write a counter
-// atomically. Without it the middleware only serializes within one process, so
-// N instances would each allow the full budget.
+// rateLimitTaker is the atomic take store; without it N instances each allow the full budget.
 type rateLimitTaker interface {
 	Take(key string, max int, expiration, ts uint64) (remaining int, resetIn uint64, err error)
 }
@@ -118,8 +115,7 @@ func takeToken(item rateLimitItem, max int, expiration, ts uint64) (rateLimitIte
 	return item, remaining, resetInSec
 }
 
-// Take is the atomic in-memory step; its mutex also sweeps expired keys so an
-// attacker cannot grow the map without bound.
+// Take is the atomic in-memory step; its mutex also sweeps expired keys, bounding the map against an attacker.
 func (s *memoryRateLimitStore) Take(key string, max int, expiration, ts uint64) (int, uint64, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -148,8 +144,7 @@ func (s *memoryRateLimitStore) Take(key string, max int, expiration, ts uint64) 
 	return remaining, resetInSec, nil
 }
 
-// Take runs the read-modify-write under a Redis WATCH, retrying when another
-// instance changed the key first.
+// Take runs the read-modify-write under a Redis WATCH, retrying when another instance changed the key.
 func (s *redisRateLimitStore) Take(key string, max int, expiration, ts uint64) (int, uint64, error) {
 	ctx, cancel := redisCtx()
 	defer cancel()
@@ -182,8 +177,7 @@ func (s *redisRateLimitStore) Take(key string, max int, expiration, ts uint64) (
 	return 0, 0, redis.TxFailedErr
 }
 
-// rateLimitItem is the fiber limiter's stored entry. The msgp wire format is
-// kept compatible so counters already in Redis keep counting after the swap.
+// rateLimitItem keeps the fiber limiter's msgp wire format so counters already in Redis keep counting.
 type rateLimitItem struct {
 	currHits int
 	prevHits int
@@ -313,8 +307,7 @@ func readMsgpUint(b []byte) (uint64, []byte, bool) {
 	return 0, b, false
 }
 
-// RateLimit is the net/http port of Fiber's sliding-window limiter: same
-// headers, same 429, same weighted window over a shared store.
+// RateLimit is the net/http port of Fiber's sliding-window limiter: same headers, 429 and weighted window.
 func RateLimit(max int, window time.Duration, keyFn func(*http.Request) string, store RateLimitStore) func(http.Handler) http.Handler {
 	return rateLimit(max, window, keyFn, store, time.Now)
 }
@@ -328,8 +321,7 @@ func rateLimit(max int, window time.Duration, keyFn func(*http.Request) string, 
 		expiration = 1
 	}
 	var mu sync.Mutex
-	// when the shared store is unreachable, limits degrade to per-instance
-	// instead of failing open
+	// when the shared store is unreachable, limits degrade to per-instance instead of failing open
 	fallback := NewMemoryRateLimitStore()
 
 	return func(next http.Handler) http.Handler {

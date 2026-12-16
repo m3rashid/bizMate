@@ -2,8 +2,7 @@ import { expect, type APIRequestContext } from '@playwright/test';
 
 export type FormElement = { id: string; name: string; props: Record<string, unknown> };
 
-// One heading, one required input and one optional textarea: enough for the
-// fill/response/analytics flows without depending on a seeded form's body.
+// One heading, one required input and one optional textarea: enough for fill/response/analytics flows without depending on a seeded form's body.
 export const sampleFormBody: FormElement[] = [
 	{ id: 'e2e-heading', name: 'text', props: { text: 'E2E heading' } },
 	{ id: 'e2e-name', name: 'input', props: { name: 'fullName', label: 'Full name', required: true } },
@@ -26,9 +25,7 @@ export type CreateFormOptions = {
 	allowResponseUpdate?: boolean;
 };
 
-// Creates a form through the API and gives it a body. Specs then drive the
-// real designer/preview/fill/response pages for that form, so mutations never
-// touch the seeded sample form shared by the rest of the suite.
+// Creates a form via the API and gives it a body, so specs drive the real designer/preview/fill/response pages without mutating the seeded sample form shared by the suite.
 export async function createForm(api: APIRequestContext, workspaceId: string, options: CreateFormOptions): Promise<string> {
 	const response = await api.post(`/api/${workspaceId}/forms/create`, {
 		data: {

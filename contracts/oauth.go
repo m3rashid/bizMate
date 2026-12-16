@@ -21,23 +21,20 @@ type RegisterClientReqBody struct {
 	RedirectURIs []string `json:"redirect_uris"`
 }
 
-// OAuthError is the RFC 6749 error body shared by the authorize, token and
-// registration endpoints. The description is only present for some errors.
+// OAuthError is the RFC 6749 error body shared by authorize, token and registration; description is optional.
 type OAuthError struct {
 	Error            string  `json:"error"`
 	ErrorDescription *string `json:"error_description,omitempty"`
 }
 
-// OAuthProtectedResourceMetadata is the RFC 9728 document published by the MCP
-// resource: where it lives and which authorization server protects it.
+// OAuthProtectedResourceMetadata is the RFC 9728 document: where the MCP resource lives and who authorizes it.
 type OAuthProtectedResourceMetadata struct {
 	Resource               string   `json:"resource"`
 	AuthorizationServers   []string `json:"authorization_servers"`
 	BearerMethodsSupported []string `json:"bearer_methods_supported"`
 }
 
-// OAuthAuthorizationServerMetadata is the RFC 8414 document describing the
-// authorization server's endpoints and capabilities.
+// OAuthAuthorizationServerMetadata is the RFC 8414 document describing the authorization server's endpoints.
 type OAuthAuthorizationServerMetadata struct {
 	Issuer                            string   `json:"issuer"`
 	AuthorizationEndpoint             string   `json:"authorization_endpoint"`
@@ -51,8 +48,7 @@ type OAuthAuthorizationServerMetadata struct {
 	ScopesSupported                   []string `json:"scopes_supported"`
 }
 
-// OAuthClientRegistration is the RFC 7591 answer to a dynamic client
-// registration.
+// OAuthClientRegistration is the RFC 7591 answer to a dynamic client registration.
 type OAuthClientRegistration struct {
 	ClientID                string   `json:"client_id"`
 	ClientName              string   `json:"client_name"`

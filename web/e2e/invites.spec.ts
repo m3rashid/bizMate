@@ -2,8 +2,7 @@ import { registerUser } from './accounts';
 import { expect, test, uniqueSuffix } from './fixtures';
 import { tokenFromMailbox } from './mailbox';
 
-// Every scenario creates its own invitee email and invite row, so they are
-// safe under fullyParallel; nothing here mutates the seeded actors.
+// Every scenario creates its own invitee email and invite row, so they are safe under fullyParallel; nothing here mutates the seeded actors.
 
 test('@core an invited user accepts from the emailed link and joins with the Member role', async ({ fixtures, pageAs, apiAs, baseURL }, testInfo) => {
 	const suffix = uniqueSuffix(testInfo);

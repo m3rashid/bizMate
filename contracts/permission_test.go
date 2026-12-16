@@ -6,8 +6,7 @@ import (
 	"bizMate/repository"
 )
 
-// The contract constants exist only so tygo can emit the web unions; the
-// repository values stay canonical. This keeps the two lists from drifting.
+// The contract constants exist only for tygo's web unions; repository values are canonical, so the lists cannot drift.
 func TestPermissionConstantsMirrorRepository(t *testing.T) {
 	objectTypes := map[PermissionObjectType]repository.ObjectType{
 		PermissionObjectTypeUser:            repository.UserObjectType,

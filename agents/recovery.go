@@ -11,16 +11,12 @@ import (
 )
 
 const (
-	// reconcileAfter is how long a queued run or an approved action may sit
-	// without being picked up before its queue message is assumed lost.
+	// reconcileAfter is how long a queued run or approved action may sit before its queue message is assumed lost.
 	reconcileAfter = 2 * time.Minute
 	reconcileBatch = 50
 )
 
-// StartReconciler re-enqueues runs and approved actions whose queue message
-// was lost (a failed send, an SQS outage, a worker killed after deleting it)
-// and reaps work that died mid-flight. Every action is idempotent: execution
-// claims the row first, so a duplicate message is a no-op.
+// StartReconciler re-enqueues lost runs/actions and reaps dead work; actions are idempotent (execution claims first).
 func StartReconciler(ctx context.Context) {
 	go func() {
 		ticker := time.NewTicker(time.Minute)
@@ -59,8 +55,7 @@ func ReconcileOnce(ctx context.Context) {
 	reapStale(ctx, queries)
 }
 
-// reapStale fails actions and runs that stopped updating long after the run
-// timeout: their worker is gone, so nothing else will ever close them.
+// reapStale fails actions/runs idle long past the run timeout: their worker is gone, so nothing else will close them.
 func reapStale(ctx context.Context, queries *repository.Queries) {
 	timeout := utils.Env.AgentRunTimeout
 	if timeout <= 0 {

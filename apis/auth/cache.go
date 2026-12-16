@@ -9,12 +9,9 @@ import (
 	"github.com/google/uuid"
 )
 
-// Workspaces are not cached: an instance-local copy kept reporting deleted
-// workspaces as valid for up to 30 minutes on every other instance, and the
-// lookup it saved is one indexed query.
+// Workspaces are not cached: stale copies reported deleted workspaces as valid for 30 minutes on other instances.
 
-// Users are cached only briefly: instance-local entries are not invalidated by
-// updates handled elsewhere, so a short TTL bounds how long instances disagree.
+// Users are cached briefly: instance-local entries miss updates from elsewhere, so a short TTL bounds disagreement.
 const localUserCacheTTL = time.Minute
 
 var localUsersCache *utils.LocalCache[string, repository.User] = utils.NewLocalCache[string, repository.User](

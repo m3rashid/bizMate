@@ -48,8 +48,7 @@ update tasks set project_id = null, updated_at = CURRENT_TIMESTAMP
 where project_id = $1 and workspace_id = $2 and deleted = false;
 
 -- name: AddProjectMember :exec
--- a removed member keeps a soft-deleted workspace relation, so the FK alone
--- would let them back in: require an active membership
+-- a removed member keeps a soft-deleted workspace relation, so the FK alone would let them back in: require an active membership
 insert into project_members (project_id, user_id, workspace_id)
 select $1, $2, $3
 where exists (

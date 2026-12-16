@@ -35,8 +35,7 @@ func CanGrantPermissions(held, requested repository.RolePermissions) bool {
 	return permissionservice.CanGrantPermissions(held, requested)
 }
 
-// requireCanGrant fetches the caller's own permissions and refuses the request
-// unless every requested permission is within what they already hold.
+// requireCanGrant fetches the caller's permissions and refuses unless every requested permission is already held.
 func requireCanGrant(ctx context.Context, callerId uuid.UUID, workspaceId uuid.UUID, requested repository.RolePermissions) error {
 	held, err := getUserPermissionsHelper(ctx, callerId, workspaceId)
 	if err != nil {
@@ -48,8 +47,7 @@ func requireCanGrant(ctx context.Context, callerId uuid.UUID, workspaceId uuid.U
 	return nil
 }
 
-// requireCanChangeRole is the same rule for editing or deleting an existing
-// role: the caller must hold what the role currently grants.
+// requireCanChangeRole applies the same rule to editing or deleting a role: the caller must hold what it grants.
 func requireCanChangeRole(ctx context.Context, callerId uuid.UUID, workspaceId uuid.UUID, roleId uuid.UUID) error {
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
@@ -62,8 +60,7 @@ func requireCanChangeRole(ctx context.Context, callerId uuid.UUID, workspaceId u
 	return requireCanGrant(ctx, callerId, workspaceId, role.Permissions)
 }
 
-// localizeDefaultRole adds translated display labels for the stored default
-// member role. User-created role names are workspace content and stay as authored.
+// localizeDefaultRole translates labels for default roles; user-created names are workspace content, kept as authored.
 func localizeDefaultRole(ctx context.Context, role repository.Role) contracts.Role {
 	displayName := role.Name
 	for _, name := range []string{"Owner", "Admin", "Member", "Viewer"} {

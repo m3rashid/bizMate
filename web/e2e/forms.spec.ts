@@ -5,8 +5,7 @@ import { mailBodyTo } from './mailbox';
 test.use({ storageState: authFile('owner') });
 
 test.describe('forms list', () => {
-	// No search spec: the forms UI has no search control (the header search is
-	// commented out) and the pagination API accepts only page/limit.
+	// No search spec: the forms UI has no search control (the header search is commented out) and the pagination API takes only page/limit.
 	test('@core lists the workspace forms with their actions', async ({ page, fixtures }) => {
 		await page.goto(`/app/${fixtures.workspace.id}/forms?page=1`);
 
@@ -31,8 +30,7 @@ test.describe('forms list', () => {
 		const owner = await apiAs('owner');
 		const created: string[] = [];
 		try {
-			// page size is 15 and the seeded workspace has fewer forms: add enough
-			// rows so a second page definitely exists regardless of parallel writers
+			// page size is 15 and the seeded workspace has fewer forms: add enough rows so a second page exists regardless of parallel writers
 			for (let index = 0; index < 12; index++) {
 				created.push(await createForm(owner, fixtures.workspace.id, { title: `E2E Paginate ${index} ${suffix}` }));
 			}
@@ -64,9 +62,7 @@ test.describe('forms list', () => {
 		await expect(dialog.getByRole('heading', { name: 'Export Data' })).toBeVisible();
 		await expect(dialog.getByText('Select Columns to include')).toBeVisible();
 
-		// the format listbox starts with an empty submitted value, so pick CSV
-		// explicitly; the click is retried because WebKit sometimes drops the
-		// first one while the modal is still animating in
+		// the format listbox starts with an empty submitted value, so pick CSV explicitly; the click is retried because WebKit sometimes drops the first one while the modal animates in
 		const formatButton = dialog.locator('button[aria-haspopup="listbox"]').first();
 		await expect(async () => {
 			await formatButton.click();
@@ -189,11 +185,7 @@ test.describe('form responses and analytics', () => {
 
 			await page.getByLabel('Full name').fill(`E2E Filled ${suffix}`);
 			await page.getByLabel('Feedback').fill('filled by the E2E suite');
-			// The switch's accessible name comes from HeadlessUI's label
-			// registration, which can lag a render (a name-filtered locator then
-			// waits forever); the role alone is unique on this form. Retry the
-			// click on the checked state so a swallowed click is retried and an
-			// already-checked switch is never toggled back off.
+			// The switch's name can lag a render (a name locator then waits forever), so locate by the unique role and retry on the checked state: a swallowed click retries, an already-checked switch is never toggled off.
 			const subscribe = page.getByRole('switch');
 			await expect(async () => {
 				if (!(await subscribe.isChecked())) await subscribe.click();
@@ -618,8 +610,7 @@ test.describe('validation and abuse control', () => {
 			});
 			expect(bot.status()).toBe(400);
 
-			// a real submission through the UI, including the date widget's value:
-			// the picker starts empty, so the day is chosen explicitly
+			// a real submission through the UI, including the date widget's value: the picker starts empty, so the day is chosen explicitly
 			await page.goto(`/app/${fixtures.workspace.id}/forms/${formId}`);
 			await page.getByLabel('Email').fill(`limits-${suffix}@example.com`);
 			await page.getByLabel('Code').fill('ABC');
@@ -946,8 +937,7 @@ test.describe('response triage', () => {
 			const detail = page.getByRole('dialog');
 			await expect(detail.getByRole('heading', { name: 'Response details' })).toBeVisible();
 
-			// retried: a re-render can swallow the pill click; the pressed state comes
-			// from the refetched response, so it only shows once the save landed
+			// retried: a re-render can swallow the pill click; the pressed state comes from the refetched response, so it only shows once the save landed
 			const reviewed = detail.getByRole('button', { name: 'Reviewed' });
 			await expect(async () => {
 				if ((await reviewed.getAttribute('aria-pressed')) !== 'true') await reviewed.click();

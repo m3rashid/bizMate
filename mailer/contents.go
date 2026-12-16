@@ -19,8 +19,7 @@ var (
 	htmlTagPattern   = regexp.MustCompile(`(?s)<[^>]*>`)
 )
 
-// plainTextFromHtml reduces a mail partial to a readable text alternative,
-// keeping link targets so a text-only client can still act on the email.
+// plainTextFromHtml reduces a mail partial to text, keeping link targets so a text-only client can still act.
 func plainTextFromHtml(body string) string {
 	text := anchorTagPattern.ReplaceAllString(body, "$2 ($1)")
 	text = htmlTagPattern.ReplaceAllString(text, "\n")

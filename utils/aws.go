@@ -47,9 +47,7 @@ func GetSqsClient() (*sqs.Client, error) {
 	}), nil
 }
 
-// newS3Client points the client at an S3-compatible endpoint (localstack,
-// minio) when one is configured, using path-style addressing which those
-// implementations require. An empty endpoint means real AWS S3.
+// newS3Client points at an S3-compatible endpoint (localstack, minio) with path-style addressing; empty = real AWS.
 func newS3Client(endpoint string) (*s3.Client, error) {
 	cfg, err := newConfig()
 	if err != nil {
@@ -68,12 +66,9 @@ func GetS3Client() (*s3.Client, error) {
 	return newS3Client(Env.AwsS3Endpoint)
 }
 
-// PresignPutObject signs a direct browser upload for one object key. The
-// content type and length are part of the signature, so S3 refuses a different
-// file than the one the API authorized. The URL expires in 15 minutes.
+// PresignPutObject signs a browser upload: type and length are signed, so S3 refuses a different file; 15m TTL.
 func PresignPutObject(key, contentType string, contentLength int64) (string, http.Header, error) {
-	// presigning makes no network call, so the browser-facing endpoint is used
-	// only so the signed host is the one the browser will actually reach
+	// presigning makes no network call; the browser-facing endpoint only sets the signed host
 	client, err := newS3Client(Env.AwsS3PublicEndpoint)
 	if err != nil {
 		return "", nil, err
@@ -93,9 +88,7 @@ func PresignPutObject(key, contentType string, contentLength int64) (string, htt
 	return presigned.URL, headers, nil
 }
 
-// PresignGetObject signs a short-lived download. The disposition and type are
-// forced on the response so an uploaded HTML file can never render from the
-// bucket's origin.
+// PresignGetObject signs a short download, forcing attachment disposition and type so uploaded HTML cannot render from the bucket origin.
 func PresignGetObject(key, fileName, contentType string) (string, error) {
 	client, err := newS3Client(Env.AwsS3PublicEndpoint)
 	if err != nil {
@@ -116,9 +109,7 @@ func PresignGetObject(key, fileName, contentType string) (string, error) {
 	return presigned.URL, nil
 }
 
-// PresignGetInlineObject signs a download meant to render in the browser (an
-// <img> tag), so unlike PresignGetObject it does not force an attachment
-// disposition.
+// PresignGetInlineObject signs an inline download (<img>), unlike PresignGetObject it forces no attachment disposition.
 func PresignGetInlineObject(key, contentType string) (string, error) {
 	client, err := newS3Client(Env.AwsS3PublicEndpoint)
 	if err != nil {
@@ -138,8 +129,7 @@ func PresignGetInlineObject(key, contentType string) (string, error) {
 	return presigned.URL, nil
 }
 
-// GetS3Object reads one object into memory. Uploaded assets are capped at
-// 4MB, so a thumbnail job never holds more than that.
+// GetS3Object reads one object into memory; assets are capped at 4MB, so a thumbnail job never holds more.
 func GetS3Object(key string) ([]byte, string, error) {
 	client, err := GetS3Client()
 	if err != nil {

@@ -33,8 +33,7 @@ func tsOf(t time.Time) pgtype.Timestamptz {
 	return pgtype.Timestamptz{Time: t, Valid: true}
 }
 
-// calendarFeedToken is a signed, stateless subscribe token: it carries the
-// user and workspace and cannot be forged without the session secret.
+// calendarFeedToken is a signed, stateless subscribe token for user+workspace; unforgeable without the session secret.
 func calendarFeedToken(userId, workspaceId uuid.UUID) string {
 	payload := base64.RawURLEncoding.EncodeToString([]byte(userId.String() + ":" + workspaceId.String()))
 	mac := hmac.New(sha256.New, []byte(utils.Env.SessionSecret))
@@ -72,8 +71,7 @@ func parseCalendarFeedToken(token string) (uuid.UUID, uuid.UUID, error) {
 	return userId, workspaceId, nil
 }
 
-// calendarICS renders every event the user can see in the feed window as iCal,
-// with recurring events expanded and skipped occurrences removed.
+// calendarICS renders user-visible events in the feed window as iCal, with recurrences expanded and skips removed.
 func calendarICS(ctx context.Context, queries *repository.Queries, userId, workspaceId uuid.UUID, now time.Time) (string, error) {
 	startTime := tsOf(now.Add(-feedPastWindow))
 	endTime := tsOf(now.Add(feedFutureWindow))
@@ -127,8 +125,7 @@ func getCalendarFeedToken(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-// getCalendarFeed is public: Google Calendar and friends fetch it without a
-// session, so the signed token in the path is the credential.
+// getCalendarFeed is public: Google Calendar fetches it without a session, so the signed token is the credential.
 func getCalendarFeed(w http.ResponseWriter, r *http.Request) error {
 	userId, workspaceId, err := parseCalendarFeedToken(r.PathValue("token"))
 	if err != nil {
@@ -141,8 +138,7 @@ func getCalendarFeed(w http.ResponseWriter, r *http.Request) error {
 	}
 	queries := repository.New(pgConn)
 
-	// the token is long-lived: membership is re-checked on every fetch so a
-	// removed member's old feed URL stops working
+	// the token is long-lived: membership is re-checked on every fetch so a removed member's old feed URL stops working
 	member, err := queries.IsUserWorkspaceMember(r.Context(), repository.IsUserWorkspaceMemberParams{
 		UserID:      userId,
 		WorkspaceID: workspaceId,
@@ -238,8 +234,7 @@ func importCalendarICS(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-// parseICS reads the VEVENT blocks of an iCal file; anything it does not
-// understand is ignored rather than failing the whole import.
+// parseICS reads VEVENT blocks of an iCal file; unknown content is ignored rather than failing the whole import.
 func parseICS(raw string) []importedCalendarEvent {
 	events := []importedCalendarEvent{}
 	var props map[string]string
@@ -293,8 +288,7 @@ func importedEventFromProps(props map[string]string) (importedCalendarEvent, boo
 		EndTime:     tsOf(end),
 		AllDay:      allDay,
 	}
-	// shortcut: TZID parameters are ignored, floating times are read in the
-	// server's local zone
+	// shortcut: TZID parameters are ignored, floating times are read in the server's local zone
 	if rule := strings.TrimSpace(props["RRULE"]); rule != "" {
 		event.RecurrenceRule = &rule
 	}
@@ -319,8 +313,7 @@ func endTimeFromICS(raw string, start time.Time, allDay bool) (time.Time, bool) 
 	return end, true
 }
 
-// parseICSDate accepts the three forms iCal uses: a date, a floating local
-// time and a UTC time.
+// parseICSDate accepts the three forms iCal uses: a date, a floating local time and a UTC time.
 func parseICSDate(raw string) (time.Time, bool, bool) {
 	value := strings.TrimSpace(raw)
 	if value == "" {
@@ -352,8 +345,7 @@ func unfoldICSLines(raw string) []string {
 	return lines
 }
 
-// buildICS renders events as one VEVENT each; recurring series arrive already
-// expanded, so every occurrence gets its own stable UID.
+// buildICS renders one VEVENT per event; recurrences arrive expanded, so each occurrence gets its own stable UID.
 func buildICS(events []repository.CalendarEvent) string {
 	var b strings.Builder
 	b.WriteString("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//BizMate//Calendar//EN\r\nCALSCALE:GREGORIAN\r\nMETHOD:PUBLISH\r\n")
@@ -363,8 +355,7 @@ func buildICS(events []repository.CalendarEvent) string {
 		writeICSLine(&b, "UID", event.ID.String()+"-"+event.StartTime.Time.UTC().Format("20060102T150405")+"@bizmate")
 		writeICSLine(&b, "DTSTAMP", stamp)
 		if event.IsAllDay {
-			// all-day events are stored as instants, so their date is read in
-			// the server's timezone
+			// all-day events are stored as instants, so their date is read in the server's timezone
 			writeICSLine(&b, "DTSTART;VALUE=DATE", event.StartTime.Time.In(time.Local).Format("20060102"))
 			writeICSLine(&b, "DTEND;VALUE=DATE", event.EndTime.Time.In(time.Local).Add(time.Second).Format("20060102"))
 		} else {

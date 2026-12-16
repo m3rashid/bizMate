@@ -36,8 +36,7 @@ func getMongoDbConnection() (*mongo.Database, error) {
 		SetServerSelectionTimeout(5 * time.Second).
 		SetConnectTimeout(5 * time.Second)
 	// shortcut: no TLS bypass; if a self-signed Mongo needs it later, add an explicit opt-in env flag
-	// no driver logger: debug command logging flooded stderr with PII
-	// re-enable only behind an explicit env flag with a file sink
+	// no driver logger: debug command logging floods stderr with PII; re-enable only behind an env flag with a file sink
 
 	client, err := mongo.Connect(context.TODO(), clientOptions)
 	if err != nil {

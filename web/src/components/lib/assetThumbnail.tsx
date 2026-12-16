@@ -14,9 +14,7 @@ export type AssetThumbnailProps = {
 	className?: string;
 };
 
-// The preview is generated asynchronously after upload, so the first requests
-// can 404 while the worker is still rendering: retry a few times before
-// settling on the icon fallback.
+// the preview is generated asynchronously after upload, so early requests can 404: retry before the icon fallback
 const retryDelays = [2000, 5000, 10000];
 
 export function AssetThumbnail(props: AssetThumbnailProps) {

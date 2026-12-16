@@ -18,8 +18,7 @@ export const triggerOptions = (t: TFunction) =>
 		{ value: 'manual', label: t('Manual run only') },
 	] as Array<{ value: WorkflowTriggerType; label: string }>;
 
-// The Go contract types a condition match as string; the builder only knows
-// "all"/"any", so normalize at the boundary.
+// the Go contract types a condition match as string; the builder knows "all"/"any", so normalize at the boundary
 export const toWorkflowConditionSet = (set?: DomainWorkflowConditionSet | null): WorkflowConditionSet => ({
 	match: set?.match === 'any' ? 'any' : 'all',
 	groups: (set?.groups ?? []).map((group) => ({
@@ -28,8 +27,7 @@ export const toWorkflowConditionSet = (set?: DomainWorkflowConditionSet | null):
 	})),
 });
 
-// The Go contract types action kinds as string; the builder works with the
-// action union, so normalize API definitions at the boundary.
+// the Go contract types action kinds as string; the builder uses the action union, so normalize at the boundary
 export const toWorkflowActions = (actions?: DomainWorkflowActionList | null): WorkflowAction[] =>
 	(actions ?? []).map((action) => ({ type: action.type as WorkflowActionType, config: action.config ?? {} }));
 
@@ -66,8 +64,7 @@ export const actionOptions = (t: TFunction, allowBranch = true) =>
 
 export const actionLabel = (t: TFunction, action: string) => actionOptions(t).find((option) => option.value === action)?.label ?? action;
 
-// One-line summary of what a simulated action would do, from its rendered
-// config, instead of dumping raw internals.
+// one-line summary of what a simulated action would do, from its rendered config, instead of raw internals
 export const actionSummary = (action: { type: string; config?: Record<string, unknown> | null; note?: string | null }) => {
 	if (action.note) return action.note;
 	const config = action.config ?? {};
@@ -171,8 +168,7 @@ export const samplePayload = (trigger: WorkflowTriggerType): Record<string, stri
 	}
 };
 
-// Flattens a trigger payload into dotted sample rows, so the payload of a real
-// run can be replayed in the builder's test run.
+// flattens a trigger payload into dotted sample rows so a real run's payload can be replayed in the test run
 export const payloadRows = (payload: Record<string, unknown>): Array<{ key: string; value: string }> => {
 	const rows: Array<{ key: string; value: string }> = [];
 	const walk = (value: unknown, prefix: string) => {
@@ -192,8 +188,7 @@ export const payloadRows = (payload: Record<string, unknown>): Array<{ key: stri
 	return rows;
 };
 
-// Short human summary of a trigger's config, so two workflows with the same
-// trigger type are still distinguishable on a card.
+// short human summary of a trigger's config, so two workflows with the same trigger type differ on a card
 export const triggerSummary = (
 	t: TFunction,
 	triggerType: WorkflowTriggerType,
@@ -254,8 +249,7 @@ function timeZoneParts(date: Date, timeZone: string) {
 	};
 }
 
-// Converts a wall-clock time in a timezone to an instant, correcting for the
-// zone offset (and DST) by comparing what the zone shows for the guess.
+// wall-clock time in a timezone to an instant, correcting offset (and DST) by what the zone shows for the guess
 function zonedTimeToUtc(year: number, month: number, day: number, hour: number, minute: number, timeZone: string) {
 	const target = Date.UTC(year, month - 1, day, hour, minute);
 	let guess = target;
@@ -274,8 +268,7 @@ function isoWeekday(date: Date, timeZone: string) {
 	return ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].indexOf(short) + 1;
 }
 
-// Next occurrence of a daily/weekly schedule, for the builder preview. Null for
-// interval schedules, whose exact time depends on the worker.
+// next occurrence of a daily/weekly schedule; null for interval schedules, whose exact time depends on the worker
 export function nextScheduleRun(config: Record<string, unknown>, now: Date = new Date()): Date | null {
 	const mode = String(config.mode ?? 'interval');
 	if (mode !== 'daily' && mode !== 'weekly') return null;

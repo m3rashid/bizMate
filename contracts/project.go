@@ -78,8 +78,7 @@ func ProjectFromModel(project repository.Project, progress ProjectProgress) Proj
 	}
 }
 
-// ProjectDetail is the project document returned by the single-project
-// endpoints: the project row plus its members and progress.
+// ProjectDetail is the single-project document: the project row plus its members and progress.
 type ProjectDetail struct {
 	ID          uuid.UUID       `json:"id"`
 	WorkspaceID uuid.UUID       `json:"workspace_id"`

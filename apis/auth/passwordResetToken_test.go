@@ -19,8 +19,7 @@ import (
 
 func setPasswordResetTestEnv() {
 	isProduction := false
-	// keep values the handler harness already set: overwriting the session
-	// secret would invalidate every token minted before this helper ran
+	// keep values the harness already set: overwriting the session secret would invalidate every token minted before this.
 	if utils.Env.SessionSecret == "" {
 		utils.Env.SessionSecret = "0123456789abcdef0123456789abcdef"
 	}
@@ -79,8 +78,7 @@ func TestPasswordResetTokenRejectsExpiredTamperedAndForeignTokens(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	// flip a byte of the decoded signature: changing the last base64 character
-	// can leave the decoded bytes identical (unused bits)
+	// flip a byte of the decoded signature: the last base64 char can leave the decoded bytes identical (unused bits).
 	parts := strings.Split(token, ".")
 	if len(parts) != 3 {
 		t.Fatalf("unexpected token shape: %q", token)

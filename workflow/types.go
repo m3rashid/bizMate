@@ -9,8 +9,7 @@ import (
 	"bizMate/repository"
 )
 
-// Every core object emits one of these; schedule and manual are started by the
-// worker and the run endpoint instead of a request.
+// Every core object emits one of these; schedule and manual come from the worker and run endpoint, not a request.
 const (
 	TriggerFormResponse   = "form_response"
 	TriggerTask           = "task"
@@ -72,8 +71,7 @@ const (
 	maxWebhookTimeout = 10
 )
 
-// Source identifies the object that fired a trigger, so a run links back to
-// the form response, task, event or invite it came from.
+// Source identifies the object that fired a trigger, so a run links back to its form response, task, event or invite.
 type Source struct {
 	Type string
 	ID   string
@@ -97,8 +95,7 @@ func IsValidAction(action string) bool {
 	return false
 }
 
-// ValidateWorkflow rejects definitions the engine cannot execute, so a broken
-// workflow never reaches a trigger.
+// ValidateWorkflow rejects definitions the engine cannot execute, so a broken workflow never reaches a trigger.
 func ValidateWorkflow(triggerType string, triggerConfig repository.WorkflowTriggerConfig, conditions repository.WorkflowConditionSet, actions repository.WorkflowActionList) error {
 	if !IsValidTrigger(triggerType) {
 		return fmt.Errorf("unknown trigger %q", triggerType)

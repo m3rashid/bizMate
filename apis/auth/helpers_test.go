@@ -13,8 +13,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// The API must never serialize the user model: only the public fields may
-// reach a client, no matter what the model grows later.
+// The API must never serialize the user model: only public fields may reach a client, whatever the model grows later.
 func TestPartialUserExposesOnlyPublicFields(t *testing.T) {
 	encoded, err := json.Marshal(toPartialUser(repository.User{
 		ID:               uuid.Must(uuid.NewV7()),

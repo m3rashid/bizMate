@@ -9,16 +9,14 @@ import (
 	"bizMate/utils"
 )
 
-// Job is the whole message: the worker reads the run from Postgres, so the
-// queue only carries a pointer.
+// Job is the whole message: the worker reads the run from Postgres, so the queue carries only a pointer.
 type Job struct {
 	RunID       string `json:"run_id"`
 	WorkspaceID string `json:"workspace_id"`
 	NodeID      string `json:"node_id,omitempty"`
 }
 
-// jobQueue is set once at startup. When it is nil the engine executes inline,
-// which keeps single-process dev and tests working.
+// jobQueue is set once at startup; when nil the engine executes inline, keeping single-process dev and tests working.
 var jobQueue utils.Queue
 
 func SetQueue(q utils.Queue) {
@@ -32,9 +30,7 @@ func encodeJob(job Job) []byte {
 
 var errQueueNotConfigured = errors.New("workflow queue is not configured")
 
-// enqueueRun sends one run to the queue. Callers keep the run queued when the
-// send fails: the reconciler re-sends it, so falling back to inline execution
-// would risk running it twice.
+// enqueueRun sends one run to the queue; on failure it stays queued for the reconciler, never inline (would run twice).
 func enqueueRun(run repository.WorkflowRun) error {
 	if jobQueue == nil {
 		return errQueueNotConfigured

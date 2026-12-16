@@ -257,8 +257,7 @@ export function useUpdateWorkflowMutation(workspaceId: string, props: { onSucces
 	});
 }
 
-// Enabling/disabling is the most common workflow control, so it updates the
-// list optimistically and rolls back if the server refuses.
+// Most common workflow control: update the list optimistically and roll back if the server refuses.
 export function useToggleWorkflowMutation(workspaceId: string) {
 	const { t } = useTranslation();
 	return useMutation({

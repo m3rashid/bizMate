@@ -3,8 +3,7 @@ import { authFile, expect, findUserPage, test, uniqueSuffix, waitForSettled } fr
 import { tokenFromMailbox } from './mailbox';
 import type { Page } from '@playwright/test';
 
-// The Save button of the role form; retried because the just-closed permission
-// modal can still swallow the first click during its leave transition.
+// The Save button of the role form, retried because the just-closed permission modal can swallow the first click during its leave transition.
 async function saveRoleUntilList(page: Page) {
 	await expect(async () => {
 		if (!page.url().includes('tab=roles')) {
@@ -78,8 +77,7 @@ test.describe('hr as a workspace admin', () => {
 		try {
 			await page.goto(`/app/${fixtures.workspace.id}/hr?tab=roles&page=1`);
 			await expect(page.getByRole('heading', { name: 'Roles', exact: true })).toBeVisible();
-			// the header button can swallow its first click while the list page is
-			// still hydrating; retry until the add-role page is actually shown
+			// the header button can swallow its first click while the list page hydrates; retry until the add-role page is shown
 			await expect(async () => {
 				if (!page.url().includes('/hr/add-role')) {
 					await page.getByRole('button', { name: 'New role' }).click({ timeout: 5_000 });
@@ -114,9 +112,7 @@ test.describe('hr as a workspace admin', () => {
 			expect(created, 'created role is missing from the roles list').toBeTruthy();
 			roleId = created!.id;
 
-			// The roles list can still be navigating (it syncs ?page=1 into the
-			// URL) when this goto starts, which interrupts it; retry until the
-			// edit page actually sticks.
+			// The roles list can still be navigating (it syncs ?page=1 into the URL) when this goto starts, which interrupts it; retry until the edit page sticks.
 			await expect(async () => {
 				await page.goto(`/app/${fixtures.workspace.id}/hr/edit-role/${roleId}`);
 				await expect(page.getByRole('heading', { name: `Edit Role (${roleName})` })).toBeVisible({ timeout: 3_000 });
@@ -160,8 +156,7 @@ test.describe('hr as a workspace admin', () => {
 			await dialog.getByRole('button', { name: 'Save', exact: true }).click();
 			await expect(dialog).toBeHidden();
 
-			// fill after the dialog proves hydration: a fill before it is reset
-			// by the hydrating form
+			// fill after the dialog proves hydration: a fill before it is reset by the hydrating form
 			const description = page.getByLabel('Description');
 			await description.fill('updated by the HR spec');
 			await expect(description).toHaveValue('updated by the HR spec');
@@ -188,8 +183,7 @@ test.describe('hr as a workspace admin', () => {
 		const newUser = await registerUser(baseURL, { name: `E2E Perm ${suffix}`, email, password: fixtures.password });
 		const owner = await apiAs('owner');
 
-		// join the workspace through the real invite flow (mailbox token), so the
-		// user appears in HR and the permission mutation is isolated to this test
+		// join the workspace through the real invite flow (mailbox token), so the user appears in HR and the permission mutation is isolated to this test
 		const sent = await owner.post(`/api/auth/${fixtures.workspace.id}/invites/send`, { data: { email } });
 		expect(sent.status()).toBe(200);
 		const token = await tokenFromMailbox(email, /inviteToken=([^"&\s]+)/);
@@ -206,8 +200,7 @@ test.describe('hr as a workspace admin', () => {
 			userPage = await findUserPage(owner, fixtures.workspace.id, email);
 		}).toPass({ timeout: 30_000 });
 		await page.goto(`/app/${fixtures.workspace.id}/hr?tab=users&page=${userPage}`);
-		// retry only the opening click: once the dialog is open the row is
-		// covered by its overlay, so a blind re-click can never succeed
+		// retry only the opening click: once the dialog is open the row is covered by its overlay, so a blind re-click can never succeed
 		await expect(async () => {
 			if (!(await dialog.isVisible())) {
 				await page.getByRole('button', { name: newUser.name, exact: true }).click({ timeout: 3_000 });

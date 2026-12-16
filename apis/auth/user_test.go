@@ -10,8 +10,7 @@ import (
 	"bizMate/utils"
 )
 
-// credentialsRegister itself needs a database, so this covers the duplicate-email
-// response it sends: success-shaped, no session, and no confirmation of the account.
+// credentialsRegister needs a database; this covers duplicate-email: success-shaped, sessionless, no confirmation.
 func TestSendRegistrationEmailTakenDoesNotConfirmAccount(t *testing.T) {
 	mux := http.NewServeMux()
 	mux.Handle("POST /register", utils.Handler(sendRegistrationEmailTaken))

@@ -16,8 +16,7 @@ type logPubSub struct {
 
 var logsPs *logPubSub
 
-// logFlushTimeout bounds one Mongo write: a slow or unreachable database must
-// never hold the API.
+// logFlushTimeout bounds one Mongo write: a slow or unreachable database must never hold the API.
 const logFlushTimeout = 10 * time.Second
 
 func InitLogsLocalPubSub() {
@@ -35,8 +34,7 @@ func InitLogsLocalPubSub() {
 	go func() {
 		for {
 			time.Sleep(1 * time.Second)
-			// flush every pending log: waiting for a half-full buffer can strand
-			// the last few entries indefinitely on a quiet instance
+			// flush every pending log: waiting for a half-full buffer can strand the last entries indefinitely on a quiet instance
 			if len(logsPs.logs) > 0 {
 				insertLogsToDatabase()
 			}
@@ -44,8 +42,7 @@ func InitLogsLocalPubSub() {
 	}()
 }
 
-// pushLog never blocks the caller: when the buffer is full (a slow Mongo) the
-// oldest activity entry is dropped instead of stalling the request that logs it.
+// pushLog never blocks: when the buffer is full (slow Mongo) the oldest entry is dropped instead of stalling the request.
 func pushLog(log repository.Log) {
 	if logsPs == nil {
 		return

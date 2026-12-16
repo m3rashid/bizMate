@@ -8,8 +8,7 @@ export function cn(...inputs: ClassValue[]) {
 
 const SAFE_LINK_SCHEMES = ['http:', 'https:', 'mailto:', 'tel:'];
 
-// safeHref keeps a user-controlled link from becoming script: only app-relative
-// paths and known schemes pass; javascript:/data: render as no href at all.
+// safeHref: only app-relative paths and known schemes pass; javascript:/data: links render without an href
 export function safeHref(href?: string | null): string | undefined {
 	if (!href) return undefined;
 	const trimmed = href.trim();

@@ -49,8 +49,7 @@ type WorkflowRun = {
 	action_log: Array<{ index: number; type: string; output?: Record<string, unknown> | null }> | null;
 };
 
-// Conditions keep a workflow pinned to the one object its test created: the
-// workspace and its enabled workflows are shared by every parallel test.
+// Conditions keep a workflow pinned to the one object its test created: workspace and enabled workflows are shared by every parallel test.
 function conditionOn(field: string, value: string) {
 	return { match: 'all', groups: [{ match: 'all', conditions: [{ field, operator: 'equals', value }] }] };
 }
@@ -61,8 +60,7 @@ async function listWorkflowRuns(api: APIRequestContext, workspaceId: string, wor
 	return (await response.json()).data.docs as WorkflowRun[];
 }
 
-// Polls a freshly created workflow's run history until its first run reaches a
-// terminal status. Every caller creates the workflow itself, so runs[0] is its own.
+// Polls a freshly created workflow's run history until its first run reaches a terminal status; every caller creates the workflow itself, so runs[0] is its own.
 async function waitForRun(api: APIRequestContext, workspaceId: string, workflowId: string, timeout = 30_000) {
 	let run: WorkflowRun | undefined;
 	await expect
@@ -170,8 +168,7 @@ test.describe('workflows', () => {
 		const gallery = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: 'Workflow templates' }) });
 		await waitForSettled(gallery.getByRole('heading', { name: 'Workflow templates' }));
 
-		// the first card's heading is its template name (category headings are
-		// also headings, so read it from the card that owns the button)
+		// the first card's heading is its template name (category headings are also headings, so read it from the card that owns the button)
 		const useTemplate = gallery.getByRole('button', { name: 'Use template' }).first();
 		const templateName = await useTemplate.locator('../..').getByRole('heading').textContent();
 		await useTemplate.click();
@@ -197,8 +194,7 @@ test.describe('workflows', () => {
 		const confirmHeading = page.getByRole('heading', { name: 'Discard this workflow?' });
 		// the dialog root itself has no box (its children are fixed): assert its content
 		await expect(confirmHeading).toBeVisible();
-		// closing during the enter animation leaves the dialog stuck open in
-		// WebKit, making the page inert: wait until the panel stops moving
+		// closing during the enter animation leaves the dialog stuck open in WebKit, making the page inert: wait until the panel stops moving
 		await waitForSettled(confirmHeading);
 		await confirm.getByRole('button', { name: 'Keep editing' }).click();
 		await expect(confirmHeading).toBeHidden();
@@ -333,8 +329,7 @@ test.describe('workflows', () => {
 		await dialog.locator('#action-type-0').click();
 		await page.getByRole('option', { name: 'Branch on a condition', exact: true }).click();
 
-		// the branch starts with no condition rows: add a group inside it (the last
-		// "Add condition group" belongs to the nested editor)
+		// the branch starts with no condition rows: add a group inside it (the last "Add condition group" belongs to the nested editor)
 		await dialog.getByRole('button', { name: 'Add condition group' }).last().click();
 
 		// the condition editor nested in the branch gets the same datalist as the top level
@@ -357,8 +352,7 @@ test.describe('workflows', () => {
 			id = await createWorkflow(api, fixtures.workspace.id, {
 				...workflowBody(name),
 				enabled: true,
-				// an empty title fails immediately and is not retried; a webhook
-				// failure would spend minutes in retry backoff before "failed"
+				// an empty title fails immediately and is not retried; a webhook failure would spend minutes in retry backoff before "failed"
 				actions: [{ type: 'create_task', config: { title: '' } }],
 			});
 			const run = await api.post(`/api/${fixtures.workspace.id}/workflows/${id}/run`);
@@ -633,8 +627,7 @@ test.describe('workflows', () => {
 				trigger_type: 'schedule',
 				trigger_config: { mode: 'interval', interval_minutes: 5 },
 			});
-			// the scheduler ticks every 30 seconds; an interval workflow with no
-			// previous run is due on the first tick after it exists
+			// the scheduler ticks every 30 seconds; an interval workflow with no previous run is due on the first tick after it exists
 			const run = await waitForSuccessfulRun(api, fixtures.workspace.id, workflowId, 60_000);
 			expect(run.trigger_type).toBe('schedule');
 			expect(run.trigger_payload?.scheduled_at).toBeTruthy();

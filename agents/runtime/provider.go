@@ -1,6 +1,4 @@
-// Package runtime is the LLM-facing part of the agent system. Providers are
-// adapters behind one normalized streaming interface, so the run loop never
-// branches on a vendor.
+// Package runtime adapts LLM providers to one normalized streaming interface, so the loop never branches on a vendor.
 package runtime
 
 import (
@@ -18,8 +16,7 @@ const (
 	RoleTool      Role = "tool"
 )
 
-// Message is one normalized turn. Tool results carry ToolCallID and ToolName;
-// assistant turns may carry ToolCalls.
+// Message is one normalized turn. Tool results carry ToolCallID and ToolName; assistant turns may carry ToolCalls.
 type Message struct {
 	Role       Role       `json:"role"`
 	Content    string     `json:"content"`
@@ -35,8 +32,7 @@ type ToolSpec struct {
 	InputSchema json.RawMessage `json:"input_schema"`
 }
 
-// ToolCall is a model request to run a tool. ID is provider-assigned and must
-// be echoed back with the result.
+// ToolCall is a model request to run a tool. ID is provider-assigned and must be echoed back with the result.
 type ToolCall struct {
 	ID        string          `json:"id"`
 	Name      string          `json:"name"`
@@ -65,13 +61,11 @@ const (
 	EventToolCall  EventKind = "tool_call"
 	EventUsage     EventKind = "usage"
 	EventDone      EventKind = "done"
-	// EventError reports a failed stream; Text holds the message. Consumers
-	// must treat the turn as failed, not as a complete answer.
+	// EventError reports a failed stream; Text holds the message. Treat the turn as failed, not as a complete answer.
 	EventError EventKind = "error"
 )
 
-// Event is one normalized stream item. Errors before the stream starts are
-// returned by Stream; errors mid-stream arrive as EventError.
+// Event is one normalized stream item: pre-stream errors come from Stream; mid-stream errors arrive as EventError.
 type Event struct {
 	Kind     EventKind
 	Text     string
@@ -85,8 +79,7 @@ type Provider interface {
 	Stream(ctx context.Context, req Request) (<-chan Event, error)
 }
 
-// compactArguments normalizes accumulated tool-call JSON so every adapter
-// emits byte-identical arguments.
+// compactArguments normalizes accumulated tool-call JSON so every adapter emits byte-identical arguments.
 func compactArguments(raw string) json.RawMessage {
 	if strings.TrimSpace(raw) == "" {
 		return json.RawMessage("{}")

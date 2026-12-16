@@ -63,8 +63,7 @@ func activityFilters(filters ActivityFilters) bson.D {
 	if filters.LogLevel != nil {
 		filter = append(filter, bson.E{Key: "level", Value: *filters.LogLevel})
 	}
-	// one exact code wins over the allowed set: a bson document must not carry
-	// the same key twice
+	// one exact code wins over the allowed set: a bson document must not carry the same key twice
 	if filters.Code != "" {
 		filter = append(filter, bson.E{Key: "code", Value: filters.Code})
 	} else if len(filters.Codes) > 0 {
@@ -210,8 +209,7 @@ type PaginateUserActivityParams struct {
 	Filters   ActivityFilters
 }
 
-// PaginateUserActivity reads one user's log across every workspace, which is
-// what the personal security feed needs.
+// PaginateUserActivity reads one user's log across every workspace for the personal security feed.
 func PaginateUserActivity(ctx context.Context, db *mongo.Database, params PaginateUserActivityParams) ([]Log, error) {
 	cursor, err := db.Collection(LOG_COLLECTION_NAME).Find(
 		ctx,

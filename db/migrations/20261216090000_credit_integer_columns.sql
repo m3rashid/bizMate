@@ -1,8 +1,5 @@
 -- +goose Up
--- Credits are whole units. bigint instead of numeric keeps every balance and
--- delta an integer in Go too, so money arithmetic never runs through float64.
--- Fractional data is refused rather than silently rounded: the rounding policy
--- is a product decision, not a migration side effect.
+-- Credits are whole units: bigint instead of numeric keeps every balance and delta an integer in Go too, so money arithmetic never runs through float64. Fractional data is refused rather than silently rounded: the rounding policy is a product decision, not a migration side effect
 -- +goose StatementBegin
 DO $$
 DECLARE

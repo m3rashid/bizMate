@@ -14,8 +14,7 @@ import (
 
 const emailDigestInterval = 30 * time.Second
 
-// StartEmailDigestWorker sends queued notification emails in batches. Batching
-// is the digest throttle; a 30s tick keeps delivery within a minute.
+// StartEmailDigestWorker batches emails; batching is the digest throttle, a 30s tick keeps delivery within a minute.
 func StartEmailDigestWorker() {
 	if utils.Env.MailerEmail == "" {
 		return
@@ -34,10 +33,7 @@ func StartEmailDigestWorker() {
 	}()
 }
 
-// FlushPendingEmails sends one digest email per user and workspace. Every
-// recipient is handled in a transaction that locks its pending rows with SKIP
-// LOCKED, so two API instances never send the same digest twice; a failed send
-// rolls back and stays queued for the next tick.
+// FlushPendingEmails sends one digest per user/workspace; SKIP LOCKED prevents double sends, failures stay queued.
 func FlushPendingEmails(ctx context.Context, pool *pgxpool.Pool) {
 	queries := repository.New(pool)
 	recipients, err := queries.ListUsersWithPendingEmailNotifications(ctx)

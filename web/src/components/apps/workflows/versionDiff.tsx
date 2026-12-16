@@ -6,8 +6,7 @@ type DiffLine = { type: 'same' | 'added' | 'removed'; line: string };
 
 const MAX_LINES = 300;
 
-// Line diff over pretty-printed JSON. The inputs are workflow definitions, so
-// the line count is small enough for the O(n*m) table.
+// line diff over pretty-printed JSON: workflow definitions are small enough for the O(n*m) table
 export function diffLines(before: string, after: string): DiffLine[] {
 	const a = before.split('\n').slice(0, MAX_LINES);
 	const b = after.split('\n').slice(0, MAX_LINES);

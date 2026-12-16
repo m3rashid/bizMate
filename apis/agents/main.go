@@ -21,8 +21,7 @@ func SetupHTTP(initialRoute string, mux *http.ServeMux) {
 		utils.CheckAuthWithWorkspace,
 		permissions.CheckPermission(repository.AgentObjectType, repository.PermissionLevelRead))
 
-	// managing an agent you own needs only read (ownership is the gate);
-	// updating someone else's needs the manage level (update)
+	// managing your own agent needs only read (ownership is the gate); someone else's needs manage (update).
 	utils.Route(mux, "POST "+initialRoute+"/one/{agentId}/status", utils.Handler(updateAgentStatus),
 		utils.CheckAuthWithWorkspace,
 		permissions.CheckPermission(repository.AgentObjectType, repository.PermissionLevelRead))

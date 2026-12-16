@@ -9,8 +9,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// The token logic lives in services/invites so the agent tools can use it too;
-// these wrappers keep the existing call sites unchanged.
+// The token logic lives in services/invites so agent tools can share it; wrappers keep existing call sites unchanged.
 
 func SignWorkspaceInviteToken(inviteID, workspaceID uuid.UUID, email string, expiresAt time.Time) (string, error) {
 	return invites.SignToken(inviteID, workspaceID, email, expiresAt)

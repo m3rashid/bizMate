@@ -11,8 +11,7 @@ CREATE TABLE IF NOT EXISTS tasks (
   priority smallint NOT NULL DEFAULT 0,
   due_date timestamp with time zone,
   source_type VARCHAR(30) NOT NULL DEFAULT 'manual',
-  -- provenance can point at a form response (Mongo ObjectID hex), a calendar
-  -- event (uuid) or a workflow id, so the column holds any of them
+  -- provenance can point at a form response (Mongo ObjectID hex), a calendar event (uuid) or a workflow id, so the column holds any of them
   source_id text,
   created_by_id uuid NOT NULL,
   updated_by_id uuid,
@@ -110,8 +109,7 @@ ALTER TABLE ONLY task_attachments ADD CONSTRAINT fk_task_attachments_asset FOREI
 -- one attachment per asset: the same upload cannot be claimed twice
 CREATE UNIQUE INDEX IF NOT EXISTS task_attachments_asset_idx ON task_attachments (asset_id);
 
--- One row per task, user and reminder kind: a due-soon or overdue notice is
--- sent once, and a changed due date clears the rows so it can be sent again.
+-- One row per task, user and reminder kind: a due-soon or overdue notice is sent once, and a changed due date clears the rows so it can be sent again
 CREATE TABLE IF NOT EXISTS task_reminder_log (
   task_id uuid NOT NULL,
   user_id uuid NOT NULL,

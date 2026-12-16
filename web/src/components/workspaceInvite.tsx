@@ -112,8 +112,7 @@ export function WorkspaceInvites(props: { currentUserId: string; currentUserEmai
 	const claims = getInviteClaimsFromToken(props.inviteToken);
 	const verifiedInviteId = claims?.inviteId;
 
-	// the invite list only holds invitations for the signed-in address: tell the
-	// user when the link they opened belongs to a different account
+	// the invite list only holds invitations for the signed-in address: warn when the link belongs to another account
 	const inviteForOtherAccount = claims?.email && props.currentUserEmail && claims.email.toLowerCase() !== props.currentUserEmail.toLowerCase();
 
 	if (inviteForOtherAccount) {

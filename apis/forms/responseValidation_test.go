@@ -494,8 +494,7 @@ func TestHiddenPageIsSkipped(t *testing.T) {
 	}
 }
 
-// TestLogicFixtures runs the same cases as the web test: the fixture file is
-// the contract between the server evaluator and the browser preview.
+// TestLogicFixtures runs the web test's cases: fixtures are the contract between server evaluator and browser preview.
 func TestLogicFixtures(t *testing.T) {
 	raw, err := os.ReadFile("../../web/src/components/apps/forms/designer/logicFixtures.json")
 	if err != nil {

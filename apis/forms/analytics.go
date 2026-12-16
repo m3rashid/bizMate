@@ -89,8 +89,7 @@ func newFormAnalysis(form *repository.Form) []Analysis {
 	return fields
 }
 
-// analysisCounters collects the overview numbers while the responses are
-// streamed once for the per-question analysis.
+// analysisCounters collects overview numbers while responses stream once for per-question analysis.
 type analysisCounters struct {
 	responses int64
 	answered  map[string]int
@@ -124,10 +123,7 @@ func (counters *analysisCounters) add(response repository.FormResponseView, fiel
 	}
 }
 
-// completionRate is responses over views, rounded to one decimal and capped at
-// 100%: responses recorded before view tracking (or several per view) can
-// outnumber views. Without any view there is no rate to report: nil renders as
-// N/A instead of a misleading 0%.
+// completionRate = responses/views, one decimal, capped at 100%; nil when no views, rendering N/A not 0%.
 func completionRate(responses int64, views int64) *float64 {
 	if views <= 0 {
 		return nil
@@ -139,8 +135,7 @@ func completionRate(responses int64, views int64) *float64 {
 	return &rate
 }
 
-// summary turns the counters into completion rate and per-question drop-off
-// (people who reached a question but did not answer).
+// summary turns counters into completion rate and per-question drop-off (reached but unanswered).
 func (counters *analysisCounters) summary(views int64, sources, devices map[string]int, fields []Analysis) FormAnalysisSummary {
 	summary := FormAnalysisSummary{
 		Views:          views,
@@ -165,9 +160,7 @@ func (counters *analysisCounters) summary(views int64, sources, devices map[stri
 	return summary
 }
 
-// addShownToAnalysis replays each response through the form logic so branch
-// analytics can compare how often a field was shown with how often it was
-// answered.
+// addShownToAnalysis replays responses through form logic so branch analytics can compare shown vs answered per field.
 func addShownToAnalysis(fields []Analysis, formBody repository.FormBody, responses map[string]interface{}) {
 	reachable := reachableFieldNames(formBody, responses)
 	hiddenParents := hiddenByAncestor(formBody, responses)
@@ -193,9 +186,7 @@ func addShownToAnalysis(fields []Analysis, formBody repository.FormBody, respons
 	}
 }
 
-// addChoiceCount keeps Counts bounded: a known option increments, anything
-// else (an "Other" free-text answer) lands in one bucket instead of growing
-// the cached analysis map without limit.
+// addChoiceCount keeps Counts bounded: known options increment, anything else lands in one "Other" bucket.
 func addChoiceCount(counts map[string]int, value string) {
 	if _, known := counts[value]; known {
 		counts[value]++

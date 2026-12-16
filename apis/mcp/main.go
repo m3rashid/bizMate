@@ -21,8 +21,7 @@ import (
 
 var elicitations = agentmcp.NewElicitationBroker()
 
-// newElicitationID is a test seam so the SSE test knows the id before the
-// stream starts.
+// newElicitationID is a test seam so the SSE test knows the id before the stream starts.
 var newElicitationID = uuid.NewString
 
 func SetupHTTP(mux *http.ServeMux) {
@@ -212,8 +211,7 @@ func handle(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-// streamToolCall keeps the HTTP response open as an SSE stream so the server
-// can ask the client's user to approve a proposed write inline.
+// streamToolCall keeps the HTTP response open as SSE so the server can ask the user to approve a proposed write inline.
 func streamToolCall(w http.ResponseWriter, r *http.Request, server agentmcp.Server, session agentmcp.Session, body []byte) error {
 	response := server.Handle(r.Context(), session, body)
 
@@ -242,8 +240,7 @@ func streamToolCall(w http.ResponseWriter, r *http.Request, server agentmcp.Serv
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
 	flusher := http.NewResponseController(w)
-	// show what is being approved: an empty "Approve?" prompt gives the person
-	// (or an auto-accepting client) nothing to judge
+	// show what is being approved: an empty "Approve?" prompt gives the person (or auto-accepting client) nothing to judge
 	message := "Approve this agent action?"
 	var call struct {
 		Params struct {

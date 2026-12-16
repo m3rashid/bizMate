@@ -21,8 +21,7 @@ const maxImportRows = 1000
 
 var taskCsvColumns = []string{"title", "description", "status", "priority", "due_date", "project", "assignees", "labels"}
 
-// exportTasks writes every task of the workspace as CSV. Emails and labels are
-// joined with ";" so the file round-trips through import.
+// exportTasks writes every workspace task as CSV; emails and labels join with ";" so import can round-trip the file.
 func exportTasks(w http.ResponseWriter, r *http.Request) error {
 	_, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
 	if workspaceId == uuid.Nil {
@@ -124,8 +123,7 @@ type importTasksResult struct {
 	Skipped  int `json:"skipped"`
 }
 
-// importTasks reads the CSV export format back in. Unknown project or assignee
-// values are dropped instead of failing the whole file.
+// importTasks reads the CSV export format; unknown project or assignee values are dropped instead of failing the file.
 func importTasks(w http.ResponseWriter, r *http.Request) error {
 	userId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
 	if userId == uuid.Nil || workspaceId == uuid.Nil {

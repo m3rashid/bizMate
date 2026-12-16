@@ -39,8 +39,7 @@ func exportTable(w http.ResponseWriter, r *http.Request) error {
 		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "table data not exportable"))
 	}
 
-	// the object type depends on the requested table, so the permission check
-	// runs in the handler instead of a route middleware
+	// the object type depends on the table, so the permission check runs in the handler instead of a route middleware
 	if !permissions.HasPermissionRequest(r, table.objectType, repository.PermissionLevelExport) {
 		return utils.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Unauthorized"))
 	}
@@ -49,11 +48,7 @@ func exportTable(w http.ResponseWriter, r *http.Request) error {
 		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "unsupported format"))
 	}
 
-	// every export holds a generated file in memory (xlsx buffers the whole
-	// workbook); cap concurrent exports globally, per user and per workspace so
-	// parallel requests cannot stack RAM and one user or workspace cannot hold
-	// every slot. The global slot is given back once generation is done, before
-	// the response is streamed, so a slow download cannot hold the instance pool.
+	// exports buffer whole files in memory: cap globally/user/workspace and free the global slot before streaming to a slow client.
 	slot := acquireExportSlot(userId, workspaceId)
 	if slot == nil {
 		return utils.NewError(http.StatusTooManyRequests, i18n.ToLocalStringCtx(r.Context(), "Too many exports are already running — try again shortly"))
@@ -122,8 +117,7 @@ func getExportTableFields(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-// formInputElementNames flattens the form body into the response field names,
-// mirroring the key responses are submitted under.
+// formInputElementNames flattens the form body into field names, mirroring the keys responses are submitted under.
 func formInputElementNames(formBody repository.FormBody) []string {
 	names := []string{}
 	var walk func(elements repository.FormBody)
@@ -141,8 +135,7 @@ func formInputElementNames(formBody repository.FormBody) []string {
 	return names
 }
 
-// streamFormResponseRows exports one form's responses; the form is looked up
-// scoped to this workspace, so cross-workspace formIds resolve to nothing.
+// streamFormResponseRows exports a form's responses; lookup is workspace-scoped, so foreign formIds resolve to nothing.
 func streamFormResponseRows(
 	r *http.Request,
 	reqBody contracts.ExportTableReqBody,
@@ -189,8 +182,7 @@ func streamFormResponseRows(
 		return writeRow(row)
 	}
 
-	// a single-response export reuses the table pipeline: same permission,
-	// slot caps, column whitelist and CSV formula escaping
+	// a single-response export reuses the table pipeline: same permission, slot caps, column whitelist and CSV formula escaping
 	if reqBody.ResponseId != "" {
 		responseId, err := repository.ResolveFormResponseID(r.Context(), queries, form.ID, form.WorkspaceID, reqBody.ResponseId)
 		if err != nil {
@@ -231,8 +223,7 @@ func fetchUserRows(r *http.Request, reqBody contracts.ExportTableReqBody, worksp
 	}
 	queries := repository.New(pgConn)
 
-	// one page, big enough for any real workspace — shortcut: paginate if a
-	// workspace ever grows past this
+	// one page, big enough for any real workspace — shortcut: paginate if a workspace ever grows past this
 	users, err := queries.PaginateUsersInWorkspace(r.Context(), repository.PaginateUsersInWorkspaceParams{
 		WorkspaceID: workspaceId, Limit: 100000, Offset: 0,
 	})
@@ -296,8 +287,7 @@ func fetchFormRows(r *http.Request, reqBody contracts.ExportTableReqBody, worksp
 	return rows, nil
 }
 
-// validateFields refuses any requested column outside the table's schema —
-// otherwise a hand-crafted request could exfiltrate non-exportable columns
+// validateFields refuses columns outside the table's schema; otherwise a crafted request could leak hidden ones.
 func validateFields(r *http.Request, requested []string, allowed map[string]bool) error {
 	for _, field := range requested {
 		if !allowed[field] {
@@ -350,10 +340,7 @@ func (slots *exportSlotCounts) release(id uuid.UUID) {
 	slots.counts[id]--
 }
 
-// exportSlot is one export's claims on the global, per-workspace and per-user
-// pools. releaseGlobal gives back only the global claim so the caller can free
-// it once generation is done and before streaming to a possibly slow client;
-// release frees everything and is safe to call after releaseGlobal.
+// exportSlot is one export's global/workspace/user claims; releaseGlobal frees global early, release frees everything.
 type exportSlot struct {
 	userId      uuid.UUID
 	workspaceId uuid.UUID
@@ -389,8 +376,7 @@ func acquireExportSlot(userId, workspaceId uuid.UUID) *exportSlot {
 	}
 }
 
-// Excel caps a sheet at 1,048,576 rows; refuse oversized xlsx exports up
-// front instead of failing mid-stream — csv handles any size.
+// Excel caps at 1,048,576 rows; refuse oversized xlsx up front instead of failing mid-stream (csv handles any size).
 const maxExcelExportRows = 1000000
 
 func refuseOversizedExcelExport(r *http.Request, reqBody contracts.ExportTableReqBody, workspaceId uuid.UUID) error {

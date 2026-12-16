@@ -1,6 +1,5 @@
 #!/usr/bin/env node
-// Ratchets the Next.js First Load JS per route. Run `perf` to check, and
-// `perf:update` only when a budget change is deliberate.
+// Ratchets Next.js First Load JS per route; run `perf`, and `perf:update` only for a deliberate budget change.
 import { execSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';

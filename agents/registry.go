@@ -1,6 +1,4 @@
-// Package agents is the Fiber-free agent domain: principals, the tool
-// registry, scope enforcement and execution. It is shared by the HTTP API,
-// the MCP server and the agent worker.
+// Package agents is the Fiber-free agent domain: tools, scope enforcement, execution. Shared by API, MCP and worker.
 package agents
 
 import (
@@ -55,9 +53,7 @@ const (
 	UndoRestore UndoKind = "restore" // updated objects are restored from a snapshot
 )
 
-// ToolEnv is what a tool handler is allowed to use. Queries are workspace-aware
-// by argument, never by ambient state. ObjectID is the pre-generated id of the
-// object a proposed action will create or change.
+// ToolEnv: workspace-aware Queries (by argument, never ambient); ObjectID is the pre-generated id for a write.
 type ToolEnv struct {
 	Actor    permissionservice.Actor
 	RunID    uuid.UUID
@@ -75,9 +71,7 @@ type ToolResult struct {
 
 type Tool struct {
 	Name string
-	// Source is the fully-qualified function that implements the tool, filled
-	// by the tool factory. The manifest test compares it to the authoritative
-	// path per module so a second implementation cannot silently take over.
+	// Source is the fully-qualified implementing function; the manifest test ensures no second implementation takes over.
 	Source      string
 	Description string
 	InputSchema json.RawMessage
@@ -86,8 +80,7 @@ type Tool struct {
 	Risk        Risk
 	MCPTier     MCPTier
 	Undo        UndoKind
-	// TargetID resolves the existing object a write operates on. Create tools
-	// leave it nil and get a pre-generated id instead.
+	// TargetID resolves the object a write operates on; create tools leave it nil and get a pre-generated id.
 	TargetID func(input json.RawMessage) (uuid.UUID, error)
 	Handler  func(ctx context.Context, env ToolEnv, input json.RawMessage) (ToolResult, error)
 }
@@ -106,9 +99,7 @@ func (e *DeniedError) Error() string {
 	return "permission denied: " + string(e.Reason)
 }
 
-// Registry is the single capability list shared by the internal runtime and the
-// MCP server. Tools are registered once at startup; duplicates are a
-// programming error and panic.
+// Registry is the capability list shared by the runtime and MCP server; tools register once and duplicates panic.
 type Registry struct {
 	tools map[string]Tool
 }
@@ -176,9 +167,7 @@ func (r *Registry) Check(ctx context.Context, env ToolEnv, name string) (Tool, p
 	return tool, reason, nil
 }
 
-// Invoke enforces the actor's permission before running the tool. Every caller
-// (internal executor, MCP pipeline) goes through here, so a tool can never be
-// reached without the intersection check.
+// Invoke enforces the actor's permission before running a tool; all callers go through here, nothing runs unchecked.
 func (r *Registry) Invoke(ctx context.Context, env ToolEnv, name string, input json.RawMessage) (ToolResult, error) {
 	tool, reason, err := r.Check(ctx, env, name)
 	if err != nil {

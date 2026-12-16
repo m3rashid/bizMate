@@ -1,6 +1,4 @@
-# Full-app E2E stack: production builds behind Caddy with TLS, SES in LocalStack,
-# and Playwright running all browsers inside the network. No host ports.
-# Run: docker compose -f docker-compose.test.yml up --build --exit-code-from playwright
+# Full-app E2E stack: Caddy TLS, LocalStack SES, Playwright; run with docker compose -f docker-compose.test.yml up --build
 name: bizmate-test
 
 networks:

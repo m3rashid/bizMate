@@ -6,8 +6,7 @@ const fixtures = loadFixtures();
 const matrix = buildMatrix(fixtures);
 const roles = [...new Set(matrix.map((row) => row.role))];
 
-// One Playwright test per row: each test asserts the UI a role sees AND the
-// API behind the same action, so the two can never silently drift apart.
+// One test per row, asserting both the role's UI and the API behind the same action, so the two cannot silently drift apart.
 for (const role of roles) {
 	test.describe(`role: ${role}`, () => {
 		test.use({ storageState: authFile(role) });

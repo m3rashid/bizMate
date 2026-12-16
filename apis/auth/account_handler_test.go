@@ -15,8 +15,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// register without a mailer must refuse instead of creating an account whose
-// verification email can never be sent (MD-153).
+// register without a mailer must refuse, not create an account whose verification email can never be sent (MD-153).
 func TestRegisterRefusesWithoutAMailer(t *testing.T) {
 	env := harness.Require(t)
 	email := fmt.Sprintf("signup-%s@t.io", uuid.Must(uuid.NewV7()))
@@ -32,8 +31,7 @@ func TestRegisterRefusesWithoutAMailer(t *testing.T) {
 	}
 }
 
-// An OAuth account that enabled 2FA must prove it before disabling it; an
-// arbitrary password field is not proof (MD-159).
+// An OAuth account with 2FA must prove it before disabling it; a password field is not proof (MD-159).
 func TestOAuthTwoFactorDisableRequiresTheSecondFactor(t *testing.T) {
 	env := harness.Require(t)
 	ctx := context.Background()
@@ -86,8 +84,7 @@ func TestOAuthTwoFactorDisableRequiresTheSecondFactor(t *testing.T) {
 	}
 }
 
-// The 2FA challenge, minted by the OAuth callback or the credentials login,
-// only completes for the current account and a valid code (MD-158).
+// The 2FA challenge completes only for the account it was minted for and a valid code (MD-158).
 func TestTwoFactorLoginNeedsTheCurrentAccountAndCode(t *testing.T) {
 	env := harness.Require(t)
 	ctx := context.Background()
@@ -139,8 +136,7 @@ func TestTwoFactorLoginNeedsTheCurrentAccountAndCode(t *testing.T) {
 	}
 }
 
-// Regenerating recovery codes must atomically replace the old set: a leaked
-// old code can never work again (MD-217).
+// Regenerating recovery codes must atomically replace the old set: a leaked old code can never work again (MD-217).
 func TestRegeneratingRecoveryCodesInvalidatesTheOldOnes(t *testing.T) {
 	env := harness.Require(t)
 	ctx := context.Background()

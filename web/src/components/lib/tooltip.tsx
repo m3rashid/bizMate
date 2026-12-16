@@ -23,8 +23,7 @@ export function Tooltip(props: TooltipProps) {
 		};
 	}
 
-	// focus/blur bubble from the trigger, so keyboard users get the same hint
-	// mouse users do without adding another tab stop.
+	// focus/blur bubble from the trigger, so keyboard users get the same hint without another tab stop
 	return (
 		<div
 			onMouseEnter={() => setShow(true)}

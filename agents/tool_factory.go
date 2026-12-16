@@ -12,8 +12,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// functionName is the fully-qualified name of a function value, e.g.
-// "bizMate/services/tasks.Get". Closures report their enclosing file/function.
+// functionName is the fully-qualified name of a function value; closures report their enclosing function.
 func functionName(fn any) string {
 	if fn == nil {
 		return ""
@@ -26,13 +25,10 @@ func functionName(fn any) string {
 	return f.Name()
 }
 
-// Operation is the canonical service shape a tool binds to: transport-free,
-// actor-aware and typed. A service with this signature becomes a tool with
-// one declarative line.
+// Operation is the canonical service shape a tool binds to: transport-free, actor-aware, typed.
 type Operation[In, Out any] func(ctx context.Context, actor permissions.Actor, in In) (Out, error)
 
-// ToolOptions is everything the agent layer must decide and the service cannot:
-// how the model sees the capability and how risky it is.
+// ToolOptions is what the agent layer decides and the service cannot: model visibility and risk.
 type ToolOptions[In, Out any] struct {
 	Description string
 	Schema      json.RawMessage
@@ -43,22 +39,18 @@ type ToolOptions[In, Out any] struct {
 	Undo        UndoKind
 	TargetID    func(input json.RawMessage) (uuid.UUID, error)
 	Summary     func(Out) string
-	// Prepare lets a binding inject context the model must not provide (the
-	// proposed object id, provenance). It runs after decoding.
+	// Prepare injects context the model must not provide (proposed object id, provenance); runs after decoding.
 	Prepare func(*In, ToolEnv)
 }
 
-// NewTool binds a service operation to the agent interface. The handler is
-// pure plumbing: decode, call, summarize. Permission enforcement stays in
-// Registry.Invoke, and approval routing in the executor.
+// NewTool binds a service operation to the agent interface: decode, call, summarize; permissions in Registry.Invoke.
 func NewTool[In, Out any](name string, operation Operation[In, Out], options ToolOptions[In, Out]) Tool {
 	return buildTool(name, functionName(operation), options, func(ctx context.Context, env ToolEnv, in In) (Out, error) {
 		return operation(ctx, env.Actor, in)
 	})
 }
 
-// NewQueriesTool binds an operation that needs the request's database handle.
-// Use NewTool when the domain service can resolve its own dependencies.
+// NewQueriesTool binds ops needing the request's DB handle; use NewTool when services resolve their dependencies.
 func NewQueriesTool[In, Out any](name string, operation func(ctx context.Context, env ToolEnv, in In) (Out, error), options ToolOptions[In, Out]) Tool {
 	return buildTool(name, functionName(operation), options, operation)
 }

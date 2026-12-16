@@ -10,8 +10,7 @@ import (
 	"time"
 )
 
-// collectFormElements flattens the form body (including children) into a map
-// keyed by each input element's props.name — the key responses are submitted under.
+// collectFormElements flattens the form body into a map keyed by props.name, the key responses are submitted under.
 func collectFormElements(formBody repository.FormBody, elements map[string]repository.FormElementType) {
 	for _, element := range formBody {
 		if name, ok := element.Props["name"].(string); ok && name != "" {
@@ -63,8 +62,7 @@ func elementAllowsOther(element repository.FormElementType) bool {
 	return ok && allowOther
 }
 
-// optionValues normalizes an options prop: entries are either plain strings
-// or {name, value, label} objects — the submitted value is the string/value either way.
+// optionValues normalizes an options prop: strings or {name, value, label} objects both submit their value.
 func optionValues(rawOptions interface{}) map[string]bool {
 	options := map[string]bool{}
 	optionList, ok := rawOptions.([]interface{})
@@ -83,8 +81,7 @@ func optionValues(rawOptions interface{}) map[string]bool {
 	return options
 }
 
-// per-value caps: a response field is at most 100k chars — generous for
-// essays, yet one anonymous field cannot carry megabytes into storage
+// per-value caps: 100k chars is generous for essays, yet one anonymous field cannot carry megabytes into storage
 const (
 	maxResponseValueLength = 100000
 	maxResponseListLength  = 1000
@@ -95,8 +92,7 @@ func numberProp(value interface{}) (float64, bool) {
 	return number, ok
 }
 
-// validateScalarValue accepts the scalar shapes a response value may take and
-// caps string sizes. Empty string means valid, matching the file's style.
+// validateScalarValue accepts scalar response shapes and caps string sizes; empty string means valid.
 func validateScalarValue(lang, name string, value interface{}) string {
 	switch typedValue := value.(type) {
 	case string:
@@ -110,9 +106,7 @@ func validateScalarValue(lang, name string, value interface{}) string {
 	return ""
 }
 
-// validateWidgetValue checks widgets outside the backend element model
-// (dateInput, selectListInput): scalars or flat lists of scalars, capped —
-// arbitrary nested JSON would let anonymous submitters store junk in Mongo.
+// validateWidgetValue caps non-model widgets to scalars/flat lists, blocking nested JSON from anonymous input.
 func validateWidgetValue(lang, name string, value interface{}) string {
 	if list, isList := value.([]interface{}); isList {
 		if len(list) > maxResponseListLength {
@@ -147,8 +141,7 @@ func validateTextConstraints(lang, name string, element repository.FormElementTy
 	return errorArr
 }
 
-// submittedDayBefore reports whether date's calendar day is before bound's,
-// compared in date's own zone: the offset the respondent actually submitted.
+// submittedDayBefore reports if date's calendar day is before bound's, in date's own zone (the submitted offset).
 func submittedDayBefore(date, bound time.Time) bool {
 	zone := date.Location()
 	return time.Date(date.Year(), date.Month(), date.Day(), 0, 0, 0, 0, zone).Before(
@@ -176,8 +169,7 @@ type logicPage struct {
 	pageBreak *repository.FormElementType
 }
 
-// visibleElementCount matches the browser's page grouping, which drops
-// elements hidden by their conditions before deciding a page is empty.
+// visibleElementCount matches browser page grouping, dropping hidden elements before deciding emptiness.
 func visibleElementCount(elements []repository.FormElementType, responses map[string]interface{}) int {
 	count := 0
 	var walk func(items []repository.FormElementType)
@@ -193,9 +185,7 @@ func visibleElementCount(elements []repository.FormElementType, responses map[st
 	return count
 }
 
-// nextPageIndex mirrors the browser: the first matching jump on the page
-// break wins, may move forward or backward, and returns -1 to end the form.
-// Pages hidden by their own condition are skipped.
+// nextPageIndex mirrors the browser: first matching jump wins (forward or backward, -1 ends), skipping hidden pages.
 func nextPageIndex(pages []logicPage, current int, responses map[string]interface{}) int {
 	target := current + 1
 	jumped := false
@@ -221,8 +211,7 @@ func nextPageIndex(pages []logicPage, current int, responses map[string]interfac
 	if target > len(pages)-1 {
 		target = len(pages) - 1
 	}
-	// mirror the browser's page selection: skip empty or hidden pages,
-	// preferring the first one at or after the target
+	// mirror the browser's page selection: skip empty or hidden pages, preferring the first one at or after the target
 	for index := target; index < len(pages); index++ {
 		if pageIsDisplayable(pages[index], responses) {
 			return index
@@ -250,8 +239,7 @@ func formPages(formBody repository.FormBody) []logicPage {
 	return pages
 }
 
-// pageIsDisplayable: a page shows when its own page break is not hidden and
-// at least one of its elements is visible.
+// pageIsDisplayable: a page shows when its page break is not hidden and at least one element is visible.
 func pageIsDisplayable(page logicPage, responses map[string]interface{}) bool {
 	if page.pageBreak != nil {
 		logic := repository.ParseFormLogic(*page.pageBreak)
@@ -271,12 +259,7 @@ func firstPageIndex(pages []logicPage, responses map[string]interface{}) int {
 	return 0
 }
 
-// reachableFieldNames follows the page flow, including jumps and early ends,
-// from the submitted answers and returns the fields on the pages that were
-// visited. It returns nil for a form without page breaks, where everything is asked.
-// shortcut: a backward jump revisits a page with the same final answers, so the
-// walk stops there; answers from a later pass are pruned. Upgrade if respondents
-// need to change answers between passes.
+// reachableFieldNames follows the page flow; nil without page breaks. shortcut: backward jumps stop the walk.
 func reachableFieldNames(formBody repository.FormBody, responses map[string]interface{}) map[string]bool {
 	pages := formPages(formBody)
 	if len(pages) == 1 {
@@ -302,8 +285,7 @@ func reachableFieldNames(formBody repository.FormBody, responses map[string]inte
 	return reachable
 }
 
-// pruneUnreachableResponses drops answers to pages the branch skipped, so
-// values that never passed validation are not stored.
+// pruneUnreachableResponses drops answers to skipped pages, so unvalidated values are not stored.
 func pruneUnreachableResponses(formBody repository.FormBody, responses map[string]interface{}) {
 	reachable := reachableFieldNames(formBody, responses)
 	if reachable == nil {
@@ -316,8 +298,7 @@ func pruneUnreachableResponses(formBody repository.FormBody, responses map[strin
 	}
 }
 
-// hiddenByAncestor marks elements inside a hidden parent: hiding a section
-// hides everything it contains.
+// hiddenByAncestor marks elements inside a hidden parent: hiding a section hides everything in it.
 func hiddenByAncestor(formBody repository.FormBody, responses map[string]interface{}) map[string]bool {
 	hidden := map[string]bool{}
 	var walk func(items []repository.FormElementType, ancestorHidden bool)
@@ -335,10 +316,7 @@ func hiddenByAncestor(formBody repository.FormBody, responses map[string]interfa
 	return hidden
 }
 
-// validateFormResponses checks a submission against the form definition:
-// unknown fields are rejected, required fields must be present and non-empty,
-// and values must match their element type (booleans for togglers, a valid
-// option for single-select and radio, strings for the text inputs).
+// validateFormResponses rejects unknown fields, requires required ones non-empty, and type-checks values per element.
 func validateFormResponses(lang string, formBody repository.FormBody, responses map[string]interface{}) []string {
 	elements := map[string]repository.FormElementType{}
 	collectFormElements(formBody, elements)
@@ -356,8 +334,7 @@ func validateFormResponses(lang string, formBody repository.FormBody, responses 
 		if reachable != nil && !reachable[name] {
 			continue
 		}
-		// hidden fields are not asked for, but an answer given before the field
-		// hid is kept: validate it like any other answer, and never require it
+		// hidden fields are not asked for, but an answer given before hiding is kept: validate it, never require it
 		if !elementIsVisible(element, responses) && isEmptyResponse(value) {
 			continue
 		}
@@ -466,8 +443,7 @@ func validateFormResponses(lang string, formBody repository.FormBody, responses 
 			}
 			if minText, ok := element.Props["minDate"].(string); ok && minText != "" {
 				if min, err := parseFormDate(minText); err == nil {
-					// compare calendar days in the respondent's own zone: a
-					// UTC-midnight bound rejects a valid local pick east or west of UTC
+					// compare calendar days in the respondent's zone: a UTC-midnight bound rejects a valid local pick east or west of UTC
 					if len(minText) == 10 && submittedDayBefore(date, min) {
 						validationErrors = append(validationErrors, i18n.ToLocalStringInLang(lang, "field \"{{.Name}}\" must be on or after {{.Min}}", map[string]interface{}{"Name": name, "Min": minText}))
 					} else if len(minText) != 10 && date.Before(min) {
@@ -488,9 +464,7 @@ func validateFormResponses(lang string, formBody repository.FormBody, responses 
 				}
 			}
 		default:
-			// widgets outside the backend element model (dateInput, selectListInput):
-			// accept scalars and flat scalar lists so their submissions still work,
-			// but nothing nested or oversized
+			// widgets outside the element model (dateInput, selectListInput): accept scalars and flat lists, never nested or oversized
 			if err := validateWidgetValue(lang, name, value); err != "" {
 				validationErrors = append(validationErrors, err)
 			}
@@ -505,9 +479,7 @@ func validateFormResponses(lang string, formBody repository.FormBody, responses 
 		if hiddenParents[name] {
 			continue
 		}
-		// any element can be marked required by the designer, including widgets
-		// outside the backend element model; a condition can make it required
-		// only when another answer matches, and hidden fields are never required
+		// any element can be required, including out-of-model widgets; a condition can require it, hidden fields never are
 		if elementIsRequired(element, responses) {
 			if value, responded := responses[name]; !responded || isEmptyResponse(value) {
 				validationErrors = append(validationErrors, i18n.ToLocalStringInLang(lang, "missing required field: {{.Name}}", map[string]interface{}{"Name": name}))

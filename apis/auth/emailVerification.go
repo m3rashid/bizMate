@@ -76,8 +76,7 @@ func resendVerificationEmail(w http.ResponseWriter, r *http.Request) error {
 	email := normalizeEmail(reqBody.Email)
 	genericMessage := i18n.ToLocalStringCtx(r.Context(), "If an account with that email exists, a verification link has been sent")
 
-	// same generic response while cooling down, and checked before the lookup,
-	// so the throttle cannot be used to enumerate accounts
+	// same generic response while cooling down, checked before the lookup so the throttle cannot enumerate accounts.
 	if !utils.AllowVerificationEmail(email) {
 		utils.SendJSON(w, http.StatusOK, utils.SendResponse[any](nil, genericMessage))
 		return nil
@@ -129,8 +128,7 @@ func resendVerificationEmail(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-// sendEmailVerification is best-effort: mail failures are logged and never
-// change the response, so they cannot reveal whether the account exists.
+// sendEmailVerification is best-effort: failures are logged, never surfaced, so it cannot reveal account existence.
 func sendEmailVerification(user repository.User, token string, event string) {
 	go func() {
 		pgConn, err := utils.GetPostgresDB()
@@ -154,8 +152,7 @@ func sendEmailVerification(user repository.User, token string, event string) {
 	}()
 }
 
-// sendInvalidEmailVerificationLink answers every bad-token case identically, so
-// a caller cannot distinguish expiry, reuse, a deleted user, or a Google account.
+// sendInvalidEmailVerificationLink answers every bad-token case identically to hide expiry, reuse or deleted user.
 func sendInvalidEmailVerificationLink(w http.ResponseWriter, r *http.Request) error {
 	utils.SendJSON(w, http.StatusBadRequest, contracts.ApiResponse[any]{
 		Data:    nil,

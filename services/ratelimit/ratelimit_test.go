@@ -13,8 +13,7 @@ func TestMain(m *testing.M) {
 	os.Exit(harness.Main(m))
 }
 
-// TestLimiterAllowsOnlyTheBurst hammers one user's bucket concurrently: the
-// token bucket must hand out exactly the burst and no more.
+// TestLimiterAllowsOnlyTheBurst hammers one bucket concurrently: exactly the burst is handed out, no more.
 func TestLimiterAllowsOnlyTheBurst(t *testing.T) {
 	env := harness.Require(t)
 	ctx := context.Background()

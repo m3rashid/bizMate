@@ -6,9 +6,7 @@ import (
 	"bizMate/repository"
 )
 
-// subjectSafe strips CR/LF and control characters: subjects interpolate
-// user-controlled names (workspace, recipient), which would otherwise break the
-// SES request or allow header injection on a lenient gateway.
+// subjectSafe strips CR/LF and control chars: subjects embed user names, which could break SES or inject headers.
 func subjectSafe(subject string) string {
 	return strings.Map(func(r rune) rune {
 		if r < 0x20 || r == 0x7f {
@@ -18,8 +16,7 @@ func subjectSafe(subject string) string {
 	}, subject)
 }
 
-// newMail composes both alternatives from one partial: the HTML body and a
-// plain-text version for clients that do not render HTML.
+// newMail composes both alternatives from one partial: HTML plus plain text for clients that don't render HTML.
 func newMail(lang, recipientEmail, emailSubject, emailBody string) Mail {
 	emailSubject = subjectSafe(emailSubject)
 	return Mail{
@@ -123,8 +120,7 @@ type NotificationDigestItem struct {
 	Link  string
 }
 
-// NotificationDigestToUser batches every queued notification for one user into
-// a single email: the digest half of the notification throttle.
+// NotificationDigestToUser batches a user's queued notifications into one email: the digest half of the throttle.
 func NotificationDigestToUser(lang, recipientEmail, recipientName, workspaceName string, items []NotificationDigestItem) Mail {
 	emailSubject := tr(lang, "New notifications in {{.Workspace}}", map[string]interface{}{"Workspace": workspaceName})
 	emailBody := notificationDigestToUserPartial(lang, recipientName, workspaceName, items)

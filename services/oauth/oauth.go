@@ -1,5 +1,4 @@
-// Package oauth implements the OAuth 2.1 authorization server that external
-// agents use to connect to BizMate over MCP. It is Fiber-free.
+// Package oauth implements the OAuth 2.1 server external agents use to connect over MCP; it is Fiber-free.
 package oauth
 
 import (
@@ -108,8 +107,7 @@ func ValidateScopes(requested, allowed []string) error {
 	return nil
 }
 
-// RedirectURIMatches compares the requested URI against the registered list
-// exactly: no prefix or wildcard matching.
+// RedirectURIMatches compares the requested URI against the registered list exactly: no prefix or wildcard matching.
 func RedirectURIMatches(registered []string, candidate string) bool {
 	if candidate == "" {
 		return false
@@ -122,8 +120,7 @@ func RedirectURIMatches(registered []string, candidate string) bool {
 	return false
 }
 
-// ValidRedirectURI is the registration-time rule: an absolute URI, no
-// fragment, and https unless it is a loopback address.
+// ValidRedirectURI is the registration-time rule: an absolute URI, no fragment, https unless a loopback address.
 func ValidRedirectURI(raw string) bool {
 	parsed, err := url.Parse(raw)
 	if err != nil || parsed.Fragment != "" || parsed.Host == "" {
@@ -159,8 +156,7 @@ func MCPTierForScopes(scopes []string) string {
 	return tier
 }
 
-// agentObjectTypes are the domains a connected external agent can touch. They
-// mirror the registry's tools; permissions are still intersected at call time.
+// agentObjectTypes are the domains an external agent can touch; permissions are still intersected at call time.
 var agentObjectTypes = []repository.ObjectType{
 	repository.WorkspaceObjectType,
 	repository.FormObjectType,
@@ -173,9 +169,7 @@ var agentObjectTypes = []repository.ObjectType{
 	repository.AgentObjectType,
 }
 
-// AgentScopesForOAuth turns coarse OAuth scopes into the agent scope rows the
-// existing permission machinery understands. The OAuth scopes stay the outer
-// envelope checked by the MCP pipeline.
+// AgentScopesForOAuth maps coarse OAuth scopes to agent scope rows; OAuth scopes stay the outer envelope.
 func AgentScopesForOAuth(scopes []string) []repository.SingleRolePermission {
 	level := repository.PermissionLevel(0)
 	for _, scope := range scopes {

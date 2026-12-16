@@ -13,8 +13,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// activeFormFromUrl resolves the workspace from the URL and the form id from
-// the path, and refuses forms that no longer accept responses.
+// activeFormFromUrl resolves workspace and form from the URL and refuses forms that no longer accept responses.
 func activeFormFromUrl(r *http.Request) (repository.Form, error) {
 	workspaceId, err := uuid.Parse(r.PathValue("workspaceId"))
 	if err != nil {
@@ -43,9 +42,7 @@ func activeFormFromUrl(r *http.Request) (repository.Form, error) {
 	return form, nil
 }
 
-// createFormFileUploadUrl reserves an asset for one answer and returns a
-// presigned S3 URL. The browser uploads directly; the answer then stores the
-// asset id.
+// createFormFileUploadUrl reserves an asset and presigns its S3 URL; the browser uploads directly to it.
 func createFormFileUploadUrl(w http.ResponseWriter, r *http.Request) error {
 	form, err := activeFormFromUrl(r)
 	if err != nil {
@@ -138,8 +135,7 @@ func downloadFormFile(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-// downloadFormFileThumbnail serves the preview jpg for a file answer, scoped
-// to the workspace like the full download.
+// downloadFormFileThumbnail serves the preview jpg for a file answer, workspace-scoped like the full download.
 func downloadFormFileThumbnail(w http.ResponseWriter, r *http.Request) error {
 	_, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
 	if workspaceId == uuid.Nil {

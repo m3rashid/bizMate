@@ -12,8 +12,7 @@ import { FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 
-// the API verifies the signature on submit; expiry is readable here, so an
-// expired link is rejected before the user types a new password
+// the API verifies the signature on submit; expiry is readable here, so an expired link is rejected before typing
 function resetTokenExpired(token?: string) {
 	if (!token) return true;
 	try {

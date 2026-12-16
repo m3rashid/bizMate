@@ -118,8 +118,7 @@ export function FormResponseDetail(props: FormResponseDetailProps) {
 	const fileFields = useMemo(() => fileFieldNames(props.form.form_body), [props.form.form_body]);
 	const response = data?.data;
 	const answers = useMemo(() => parseResponseAnswers(response?.response) ?? {}, [response?.response]);
-	// answers to fields hidden by the submitted answers are kept: mark them so
-	// reviewers can tell them apart from what the respondent was asked
+	// answers to fields hidden by the submitted answers are kept: mark them so reviewers can tell them from what was asked
 	const hiddenFields = useMemo(() => {
 		const hidden = new Set<string>();
 		for (const element of flattenFormBody(props.form.form_body)) {

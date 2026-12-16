@@ -15,8 +15,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// WorkerOptions tunes one worker process. Zero values fall back to the
-// defaults below.
+// WorkerOptions tunes one worker process; zero values use the defaults below.
 type WorkerOptions struct {
 	Concurrency       int
 	VisibilityTimeout time.Duration
@@ -40,8 +39,7 @@ func (opts WorkerOptions) withDefaults() WorkerOptions {
 	return opts
 }
 
-// RunWorker consumes run jobs until ctx is canceled. Each message is claimed in
-// Postgres before it executes, so a redelivered message is a no-op.
+// RunWorker consumes run jobs until ctx is canceled; each message is claimed first, so redelivery is a no-op.
 func RunWorker(ctx context.Context, queries *repository.Queries, queue utils.Queue, opts WorkerOptions) {
 	opts = opts.withDefaults()
 	go runScheduler(ctx, queries)
@@ -133,9 +131,7 @@ func handleMessage(ctx context.Context, queries *repository.Queries, queue utils
 	run, err := queries.ClaimWorkflowRun(ctx, repository.ClaimWorkflowRunParams{ID: runID, WorkspaceID: workspaceID})
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			// already claimed or finished: a duplicate delivery. If the run is
-			// still alive elsewhere, retry the message once it may be stale
-			// instead of dropping it (a crashed worker leaves it running).
+			// already claimed or finished: a duplicate delivery. If the run is alive elsewhere, retry later instead of dropping it.
 			existing, getErr := queries.GetWorkflowRunById(ctx, repository.GetWorkflowRunByIdParams{ID: runID, WorkspaceID: workspaceID})
 			if getErr != nil || isTerminalRunStatus(existing.Status) {
 				_ = queue.Delete(ctx, message.ReceiptHandle)
@@ -190,9 +186,7 @@ func isTerminalRunStatus(status string) bool {
 // staleRunAfter must stay in sync with the reclaim interval in ClaimWorkflowRun.
 const staleRunAfter = 15 * time.Minute
 
-// startHeartbeat keeps the message invisible to other workers while the run
-// executes, refreshes the run's claimed_at so it is not reclaimed, and returns
-// a stop function.
+// startHeartbeat keeps the message invisible and claimed_at fresh while the run executes; returns a stop function.
 func startHeartbeat(ctx context.Context, queue utils.Queue, receiptHandle string, visibility time.Duration, touch func()) func() {
 	done := make(chan struct{})
 	every := visibility / 3
@@ -217,10 +211,7 @@ func startHeartbeat(ctx context.Context, queue utils.Queue, receiptHandle string
 	return func() { close(done) }
 }
 
-// runScheduler re-enqueues work that lives in Postgres rather than the queue:
-// waiting runs whose resume time passed, schedule slots and runs whose queue
-// message was lost. Every instance may tick; idempotency keys and the claim
-// make that safe.
+// runScheduler re-enqueues Postgres-resident work (due runs, schedules, lost messages); idempotency keeps it safe.
 func runScheduler(ctx context.Context, queries *repository.Queries) {
 	ticker := time.NewTicker(workflowWorkerInterval)
 	defer ticker.Stop()
@@ -237,8 +228,7 @@ func runScheduler(ctx context.Context, queries *repository.Queries) {
 	}
 }
 
-// ReconcileQueuedRuns re-sends runs stuck in queued, e.g. when the API created
-// the run but the SQS send failed.
+// ReconcileQueuedRuns re-sends runs stuck in queued, e.g. the API created the run but the SQS send failed.
 func ReconcileQueuedRuns(ctx context.Context, queries *repository.Queries) {
 	if jobQueue == nil {
 		return

@@ -14,12 +14,10 @@ import (
 	"go.mongodb.org/mongo-driver/mongo"
 )
 
-// maxDraftSize caps one saved draft: a partial answer set is small, and the
-// endpoint is anonymous.
+// maxDraftSize caps one draft: partial answer sets are small, and the endpoint is anonymous.
 const maxDraftSize = 100 * 1024
 
-// draftKey identifies whose draft this is: a member's account, or the random
-// token an anonymous responder keeps in their browser.
+// draftKey identifies the draft owner: a member's account, or an anonymous responder's browser token.
 func draftKey(r *http.Request, token string) string {
 	userId, _ := utils.UserAndWorkspaceIDsFromContext(r.Context())
 	if userId != uuid.Nil {
@@ -31,8 +29,7 @@ func draftKey(r *http.Request, token string) string {
 	return ""
 }
 
-// formFromUrl resolves the workspace from the URL and the form id from the
-// path, the same tenant scoping the public submit route uses.
+// formFromUrl resolves workspace from URL and form id from path, matching the public submit route's tenant scoping.
 func formFromUrl(r *http.Request) (repository.Form, error) {
 	formId, err := utils.StringToUuid(r.PathValue("formId"))
 	if err != nil {
@@ -160,9 +157,7 @@ func deleteFormDraft(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-// getMyFormResponse returns the signed-in responder's earlier answer: a form
-// that allows edits reopens it prefilled, and one that does not uses it to say
-// up front that this responder already answered.
+// getMyFormResponse returns the responder's earlier answer: editable forms reopen prefilled, others say so.
 func getMyFormResponse(w http.ResponseWriter, r *http.Request) error {
 	form, err := formFromUrl(r)
 	if err != nil {
@@ -202,8 +197,7 @@ func getMyFormResponse(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-// clearDraft removes a draft once its answers were submitted; failures are
-// harmless because the draft expires.
+// clearDraft removes a draft after submission; failures are harmless because drafts expire.
 func clearDraft(r *http.Request, form repository.Form, token string) {
 	key := draftKey(r, token)
 	if key == "" {

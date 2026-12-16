@@ -48,8 +48,7 @@ export function getCalendarUrlQuery(calendarParams: CalendarParams) {
 	const day = 'day' in calendarParams ? (calendarParams.day ?? defaultToday.day) : defaultToday.day;
 	const activeDate = new Date(year, month, day);
 
-	// send the exact local-time window: the server's UTC day/week would drop
-	// events that fall near midnight in the user's timezone
+	// send the exact local-time window: the server's UTC day/week would drop events near midnight in the user's timezone
 	let start = startOfDay(activeDate);
 	let end = endOfDay(activeDate);
 	let viewQuery = `view=day&year=${year}&month=${month + 1}&day=${day}`;

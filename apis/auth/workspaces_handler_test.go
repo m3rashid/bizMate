@@ -14,8 +14,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// newWorkspace seeds a workspace owned by the fixture user, with that user as
-// its only member.
+// newWorkspace seeds a workspace owned by the fixture user, with that user as its only member.
 func newWorkspace(t *testing.T, env *harness.Env) repository.Workspace {
 	t.Helper()
 	id := uuid.Must(uuid.NewV7())
@@ -66,8 +65,7 @@ func newInvite(t *testing.T, env *harness.Env, workspaceID uuid.UUID) uuid.UUID 
 	return id
 }
 
-// Transferring ownership must only change the owner: every member (the new
-// owner included) and pending invite stays reachable (MD-160).
+// Transferring ownership must only change the owner: all members and pending invites stay reachable (MD-160).
 func TestTransferOwnershipKeepsMembersAndInvites(t *testing.T) {
 	env := harness.Require(t)
 	ctx := context.Background()
@@ -95,9 +93,7 @@ func TestTransferOwnershipKeepsMembersAndInvites(t *testing.T) {
 	}
 }
 
-// Deleting a workspace removes access and closes its forms, and a cleanup
-// failure must roll the whole thing back instead of reporting success
-// (MD-157, MD-168).
+// Workspace delete is atomic: cleanup failure rolls back instead of reporting success (MD-157, MD-168).
 func TestWorkspaceDeleteIsAtomic(t *testing.T) {
 	env := harness.Require(t)
 	ctx := context.Background()

@@ -3,8 +3,7 @@ import { randomPassword, registerUser, totpCode, type RegisteredUser } from './a
 import { tokenFromMailbox } from './mailbox';
 import { request as playwrightRequest, type Page } from '@playwright/test';
 
-// Turns 2FA on through the API and returns the session, TOTP secret and the
-// one-time recovery codes.
+// Turns 2FA on via the API and returns the session, TOTP secret and one-time recovery codes.
 async function enableTwoFactor(baseURL: string | undefined, user: RegisteredUser) {
 	const api = await playwrightRequest.newContext({
 		baseURL,
@@ -95,8 +94,7 @@ test.describe('two-factor upgrades', () => {
 			// a later login from the same browser must go straight through
 			await page.request.post('/api/auth/logout', { headers: { Origin: originOf(baseURL) } });
 			await page.context().clearCookies({ name: 'token' });
-			// Firefox and WebKit abort this goto while the post-login redirect is
-			// still in flight; retry once the aborted navigation has settled
+			// Firefox and WebKit abort this goto while the post-login redirect is in flight; retry once the aborted navigation has settled
 			await page.goto('/auth/login').catch(async (error) => {
 				if (!/NS_BINDING_ABORTED|interrupted by another navigation/.test(String(error))) throw error;
 				await page.goto('/auth/login');

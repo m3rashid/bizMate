@@ -38,10 +38,7 @@ func handleCsvExportRows(
 		return utils.NewError(http.StatusInternalServerError)
 	}
 
-	// spool to disk first: a mid-stream DB error would otherwise append the
-	// error JSON after a partial attachment and deliver a silently truncated
-	// file. Only a complete file is ever sent, with a real Content-Length.
-	// shortcut: a crashed process leaks the temp file to the OS cleaner
+	// spool to disk: a mid-stream DB error must not truncate the attachment; shortcut: a crash leaks the temp file.
 	spool, err := os.CreateTemp("", "bizmate-export-*.csv")
 	if err != nil {
 		return utils.NewError(http.StatusInternalServerError)
@@ -102,8 +99,7 @@ func handleCsvExportRows(
 	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%s", csvFileName))
 	w.Header().Set("Content-Type", "text/csv")
 	w.Header().Set("Content-Length", fmt.Sprintf("%d", size))
-	// the file is complete: give back the global generation slot before the
-	// copy, which a slow client can drag out for the whole write timeout
+	// the file is complete: give back the global slot before the copy, which a slow client can drag out
 	releaseGlobal()
 	_, err = io.Copy(w, spool)
 	return err

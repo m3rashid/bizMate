@@ -14,8 +14,7 @@ export function getQueryClient(translate: (key: string) => string = (key) => key
 		// With SSR, we usually want to set some default staleTime above 0 to avoid refetching immediately on the client
 		return getQueryClientForServer();
 	} else {
-		// This is very important, so we don't re-make a new client if React suspends during the initial render.
-		// This may not be needed if we have a suspense boundary BELOW the creation of the query client
+		// important: don't remake the client if React suspends on the initial render (a suspense boundary below makes this moot)
 		if (!browserQueryClient) {
 			browserQueryClient = new QueryClient({
 				mutationCache: new MutationCache({
@@ -41,10 +40,7 @@ export function getQueryClient(translate: (key: string) => string = (key) => key
 
 export default function TanstackQueryProvider(props: PropsWithChildren) {
 	const { i18n } = useTranslation();
-	// NOTE: Avoid useState when initializing the query client if you don't
-	//       have a suspense boundary between this and the code that may
-	//       suspend because React will throw away the client on the initial
-	//       render if it suspends and there is no boundary
+	// NOTE: avoid useState to init the query client: without a suspense boundary above, React discards it on suspend
 	const queryClient = getQueryClient((key) => i18n.t(key));
 
 	return (

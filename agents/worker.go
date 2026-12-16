@@ -30,8 +30,7 @@ type Job struct {
 	WorkspaceID uuid.UUID `json:"workspace_id,omitempty"`
 }
 
-// agentQueue is set once at startup. When it is nil the API executes runs
-// inline, which keeps single-process dev working.
+// agentQueue is set once at startup; when nil the API executes runs inline, keeping single-process dev working.
 var agentQueue utils.Queue
 
 func SetQueue(q utils.Queue) {
@@ -136,9 +135,7 @@ func handleQueueMessage(ctx context.Context, q utils.Queue, message utils.QueueM
 		return
 	}
 
-	// keep the message invisible while the job works: one short extension is
-	// outlived by a long run, and the redelivered message could re-claim the
-	// run after an approval put it back to queued
+	// keep the message invisible while the job works: a long run outlives one extension, and a redelivery could re-claim it.
 	_ = q.Extend(ctx, message.ReceiptHandle, 2*time.Minute)
 	heartbeatDone := make(chan struct{})
 	go func() {
@@ -167,8 +164,7 @@ func handleQueueMessage(ctx context.Context, q utils.Queue, message utils.QueueM
 	_ = q.Delete(ctx, message.ReceiptHandle)
 }
 
-// notifyUndoOutcome tells the owner why an undo did not apply: the endpoint
-// only acknowledges the request, so the worker's result is otherwise invisible.
+// notifyUndoOutcome tells the owner why an undo failed; the endpoint only acknowledges and the result is invisible.
 func notifyUndoOutcome(ctx context.Context, queries *repository.Queries, actionID uuid.UUID, undoErr error) {
 	if undoErr != nil && !errors.Is(undoErr, ErrUndoConflict) {
 		return

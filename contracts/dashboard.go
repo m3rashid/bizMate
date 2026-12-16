@@ -20,8 +20,7 @@ type DashboardTaskPreview struct {
 	DueDate *time.Time `json:"due_date"`
 }
 
-// DashboardTaskSummary is the signed-in user's own work: open tasks, what is
-// due this week, what is already late, and the first few of this week's tasks.
+// DashboardTaskSummary is the user's own work: open, due this week, overdue, and the first few of this week's tasks.
 type DashboardTaskSummary struct {
 	Open        int64                  `json:"open"`
 	DueThisWeek int64                  `json:"dueThisWeek"`

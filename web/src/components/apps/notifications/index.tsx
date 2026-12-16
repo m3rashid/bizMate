@@ -33,8 +33,7 @@ export function NotificationsCenter(props: { workspaceId: string }) {
 	const markAllRead = useMarkAllNotificationsReadMutation(props.workspaceId);
 	const updatePreference = useUpdateNotificationPreferenceMutation(props.workspaceId);
 
-	// edits apply to a local copy first: two quick toggles must not each send
-	// the other switch's stale value from the last fetched row
+	// edits apply to a local copy first: two quick toggles must not each send the other switch's stale fetched value
 	const [localPreferences, setLocalPreferences] = useState<NotificationPreference[]>([]);
 	useEffect(() => {
 		if (preferences?.data) setLocalPreferences(preferences.data);

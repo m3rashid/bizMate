@@ -33,8 +33,7 @@ var (
 
 type langContextKey struct{}
 
-// WithLang stores the resolved request language for handlers that no longer
-// have a Fiber context.
+// WithLang stores the resolved request language for handlers without a Fiber context.
 func WithLang(ctx context.Context, lang string) context.Context {
 	return context.WithValue(ctx, langContextKey{}, lang)
 }
@@ -57,8 +56,7 @@ func ToLocalStringCtxWithParams(ctx context.Context, key string, data map[string
 	return ToLocalStringInLang(LangFromContext(ctx), key, data)
 }
 
-// Middleware resolves the request language once and stores it in the context,
-// mirroring what the fiberi18n middleware does for the Fiber chain.
+// Middleware resolves the request language once and stores it in the context, like fiberi18n does for Fiber.
 func Middleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		lang := r.URL.Query().Get("lang")
@@ -94,8 +92,7 @@ func ToLocalStringInLang(lang, key string, data map[string]interface{}) string {
 func getBundle() *goi18n.Bundle {
 	bundleOnce.Do(func() {
 		bundle = goi18n.NewBundle(language.English)
-		// YAML parses the JSON bundles and applies the same simple key/value layout
-		// the fiberi18n middleware already uses.
+		// YAML parses the JSON bundles with the same simple key/value layout fiberi18n uses.
 		bundle.RegisterUnmarshalFunc("json", yaml.Unmarshal)
 		for _, locale := range supportedLanguagesStr {
 			if _, err := bundle.ParseMessageFileBytes(mustReadBundle(locale+".json"), locale+".json"); err != nil {

@@ -9,8 +9,7 @@ import (
 	"github.com/redis/go-redis/v9"
 )
 
-// shortcut: without REDIS_URL the lock is per-instance and resets on restart;
-// with Redis it is shared, so N instances do not multiply the attempt budget.
+// shortcut: without REDIS_URL the lock resets on restart; with Redis N instances share one attempt budget.
 
 const (
 	loginMaxFailedAttempts = 5
@@ -33,9 +32,7 @@ func loginRedisKeys(email string) (failKey string, lockKey string) {
 	return "login:fail:" + key, "login:lock:" + key
 }
 
-// IsLoginLocked reports whether this email is temporarily locked after repeated
-// failures. Locking every email (existing or not) is deliberate: it prevents
-// account enumeration through the throttle response.
+// IsLoginLocked reports a temporary lock after repeated failures; locking every email prevents account enumeration.
 func IsLoginLocked(email string) bool {
 	if client := GetRedisClient(); client != nil {
 		_, lockKey := loginRedisKeys(email)
@@ -89,8 +86,7 @@ func RecordLoginFailure(email string) {
 	}
 }
 
-// recordLoginFailureRedis counts the failure and sets the lock atomically
-// enough: the lock wins even if two instances cross the threshold together.
+// recordLoginFailureRedis counts the failure and sets the lock; two instances crossing the threshold together still lock.
 func recordLoginFailureRedis(client *redis.Client, email string) bool {
 	failKey, lockKey := loginRedisKeys(email)
 	ctx, cancel := redisCtx()

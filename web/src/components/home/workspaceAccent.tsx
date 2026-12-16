@@ -5,8 +5,7 @@ import { CSSProperties, PropsWithChildren } from 'react';
 
 const hexColor = /^#[0-9a-f]{6}$/i;
 
-// exposes the workspace color as a CSS variable for workspace-scoped accents;
-// anything outside a workspace keeps the brand violet fallback
+// exposes the workspace color as a CSS variable for scoped accents; outside a workspace it falls back to brand violet
 export function WorkspaceAccent(props: PropsWithChildren<{ workspaceId: string }>) {
 	const { data } = useGetWorkspaceListQuery();
 	const color = data?.data.find((workspace) => workspace.id === props.workspaceId)?.color;

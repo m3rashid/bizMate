@@ -18,9 +18,7 @@ var (
 	ErrUndoConflict     = errors.New("undo conflict")
 )
 
-// ExecuteUndo reverses one completed action inside its undo window. It is
-// idempotent: an action that is no longer done is refused. The version check
-// and the mutation share one transaction with a row lock on the object.
+// ExecuteUndo reverses a completed action; idempotent, with version check and mutation in one row-locked transaction.
 func ExecuteUndo(ctx context.Context, queries *repository.Queries, workspaceID, actionID uuid.UUID) (repository.AgentAction, error) {
 	action, err := queries.GetAgentAction(ctx, actionID)
 	if err != nil {

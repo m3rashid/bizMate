@@ -63,8 +63,7 @@ export function CredentialsAuthForm(props: CredentialsAuthFormProps) {
 				headers: { 'Content-Type': 'application/json', 'Accept-Language': getCookieLanguage(document.cookie) ?? 'en' },
 			});
 
-			// a rate-limited or proxied response may not be JSON at all: never
-			// surface a parse error to the user
+			// a rate-limited or proxied response may not be JSON: never surface a parse error to the user
 			const data = await res.json().catch(() => null);
 			if (res.status === 429) throw new Error(t('Too many requests, please try again later'));
 			if (!data) throw new Error(t('Something went wrong, please try again'));
@@ -77,14 +76,11 @@ export function CredentialsAuthForm(props: CredentialsAuthFormProps) {
 				toast.success(props.type === 'login' ? t('Successfully Logged in') : t('Successfully Created account'));
 				router.refresh();
 			} else if (data && data.success) {
-				// no account was created and no session was set: the email may already
-				// be registered, so show the server's generic message instead of
-				// confirming it, with the login link below
+				// no account or session created: the email may be registered, so show the server's generic message, not a confirmation
 				setRegisterError(data.message);
 			} else throw new Error(data.message || t(props.type === 'login' ? 'Failed to login' : 'Failed to create account'));
 		} catch (err: any) {
-			// a dropped connection is not a login failure: name it instead of
-			// showing the browser's raw "Failed to fetch"
+			// a dropped connection is not a login failure: name it instead of the browser's raw "Failed to fetch"
 			const unreachable = err instanceof TypeError;
 			toast.error(
 				unreachable

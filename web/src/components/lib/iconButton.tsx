@@ -8,8 +8,7 @@ export type IconButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
 	icon: ReactNode;
 };
 
-// IconButton keeps icon-only actions named for screen readers and reachable
-// with the keyboard.
+// keeps icon-only actions named for screen readers and reachable with the keyboard
 export function IconButton({ label, icon, className, ...props }: IconButtonProps) {
 	return (
 		<button

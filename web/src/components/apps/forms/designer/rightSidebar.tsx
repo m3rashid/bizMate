@@ -15,8 +15,7 @@ function propsToFormBody({ _props, values, t }: PropsToFormBodyProps): FormEleme
 	const props = Object.entries(_props);
 	for (let i = 0; i < props.length; i++) {
 		const [key, [required, description, value]] = props[i];
-		// the field id is also its React key: it must stay stable while the form
-		// re-renders live on every keystroke, or the inputs remount and lose focus
+		// the field id is its React key: keep it stable across live re-renders, or inputs remount and lose focus
 		const id = key;
 		if (value === 'string') {
 			formBody.push({
@@ -108,8 +107,7 @@ export function RightSidebar() {
 		if (!form) return;
 
 		const formData = Object.fromEntries(new FormData(form).entries()) as any;
-		// native checkboxes submit 'on' and native numbers submit strings: convert
-		// every designer prop back to the type the form body stores
+		// native checkboxes submit 'on' and numbers strings: convert every designer prop back to what the form body stores
 		const { _props } = getSelectedNodeProps();
 		for (const [key, [, , valueType]] of Object.entries(_props || {})) {
 			if (valueType === 'boolean') formData[key] = formData[key] === 'on';
@@ -130,8 +128,7 @@ export function RightSidebar() {
 				formData.options = options;
 			}
 
-			// logic is edited by its own editor, not through FormData: keep it
-			// on the node when the rest of the props are re-saved
+			// logic is edited by its own editor, not through FormData: keep it on the node when the other props re-save
 			if (selectedNode.props.logic !== undefined) formData.logic = selectedNode.props.logic;
 			if (formData.allowOther !== undefined) formData.allowOther = formData.allowOther === 'on';
 
@@ -160,14 +157,12 @@ export function RightSidebar() {
 				</div>
 
 				<div className='flex min-h-0 grow flex-col gap-3 overflow-y-auto p-3'>
-					{/* remount on selection: the widgets are uncontrolled (defaultValue),
-					    so reusing the DOM inputs would show and save the previous element's props */}
+					{/* remount on selection: uncontrolled widgets (defaultValue) would otherwise show and save the previous props */}
 					<FormRenderer key={selectedNode?.id ?? 'root'} formBody={formBody} className='flex flex-col gap-3' />
 					{selectedNode ? (
 						<details className='rounded-md border border-gray-200 bg-white px-3 py-2' open>
 							<summary className='cursor-pointer text-sm font-medium text-gray-700 select-none'>{t('Logic')}</summary>
-							{/* logic edits keep their own state: without this the form-wide
-							    onChange would re-save the props captured before the edit */}
+							{/* logic edits keep their own state, or the form-wide onChange re-saves the props captured before the edit */}
 							<div className='mt-3 flex flex-col gap-4' onChange={(event) => event.stopPropagation()}>
 								<LogicEditor
 									value={elementLogic(selectedNode)}

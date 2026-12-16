@@ -1,9 +1,4 @@
-// Command migrate applies the embedded goose migrations to POSTGRES_URI.
-// It is meant to run as the Kubernetes migration Job before new pods roll out:
-//
-//	/app/migrate -command up
-//
-// goose commands such as up, down, status and version are accepted.
+// Command migrate applies the embedded goose migrations to POSTGRES_URI; up, down, status, version.
 package main
 
 import (

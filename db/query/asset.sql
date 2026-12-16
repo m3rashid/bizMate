@@ -28,8 +28,7 @@ where workspace_id = sqlc.arg(workspace_id)
 	and id = any(sqlc.arg(ids)::uuid[])
 	and expires_at is not null;
 
--- one hour of grace after expiry: a submission that validated the asset just
--- before it expired still gets to attach it
+-- one hour of grace after expiry: a submission that validated the asset just before it expired still gets to attach it
 -- name: ListExpiredAssets :many
 select * from assets where expires_at is not null and expires_at < now() - interval '1 hour' order by expires_at asc limit sqlc.arg(limit_count)::int;
 

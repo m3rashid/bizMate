@@ -1,7 +1,6 @@
 'use client';
 
-// Route-level boundary: a failed page keeps the shell (header, navigation)
-// usable instead of falling through to Next's bare error screen.
+// Route-level boundary: a failed page keeps the shell (header, navigation) usable instead of Next's bare error screen.
 export default function Error({ reset }: { error: Error & { digest?: string }; reset: () => void }) {
 	return (
 		<div className='flex min-h-96 flex-col items-center justify-center gap-4 p-6 text-center'>

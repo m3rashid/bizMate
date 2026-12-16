@@ -129,8 +129,7 @@ func limited(w http.ResponseWriter, r *http.Request, perMinute, burst float64) b
 	return true
 }
 
-// capScopesToUser drops scopes the user has no permission to exercise. The
-// workspace is chosen at decision time, so this can only run on POST.
+// capScopesToUser drops scopes the user cannot exercise; the workspace is chosen at decision time, so POST only.
 func capScopesToUser(scopes []string, permissions repository.RolePermissions) []string {
 	out := []string{}
 	for _, scope := range scopes {
@@ -182,9 +181,7 @@ func canUseAgents(permissions repository.RolePermissions) bool {
 	return false
 }
 
-// validateClient checks the client exists, is allowed to use this redirect URI,
-// and that the request is a PKCE authorization-code request for our MCP
-// resource.
+// validateClient checks the client exists, allows this redirect URI, and that it is PKCE for our MCP resource.
 func validateClient(r *http.Request, queries *repository.Queries, clientID uuid.UUID, redirectURI, responseType, challenge, challengeMethod, resource string) (repository.OauthClient, error) {
 	client, err := queries.GetOAuthClient(r.Context(), clientID)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -253,8 +250,7 @@ func getAuthorize(w http.ResponseWriter, r *http.Request) error {
 		return utils.NewError(http.StatusInternalServerError)
 	}
 
-	// only offer workspaces where this client is allowed and the user can
-	// actually exercise the requested scopes (PRD AC-8)
+	// only offer workspaces where this client is allowed and the user can exercise the requested scopes (PRD AC-8)
 	requested := oauthdomain.ParseScopes(query.Get("scope"))
 	workspaceViews := []contracts.OAuthConsentWorkspace{}
 	for _, workspace := range workspaces {
@@ -354,8 +350,7 @@ func decideAuthorize(w http.ResponseWriter, r *http.Request) error {
 	}); err != nil {
 		return utils.NewError(http.StatusInternalServerError)
 	}
-	// a dynamically registered client cannot obtain a code until an admin
-	// approves it (the claim above makes it visible in that workspace)
+	// a dynamically registered client gets no code until an admin approves it (the claim makes it visible in that workspace)
 	if client.Status != "approved" {
 		return oauthJSONError(w, r, http.StatusForbidden, "client_not_allowed", "This client is waiting for an admin to approve it")
 	}

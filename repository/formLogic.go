@@ -7,16 +7,14 @@ import (
 	"github.com/google/uuid"
 )
 
-// FormLogic is the conditional behavior stored on an element's "logic" prop.
-// Show and Require apply to any element; Jumps apply to a page break.
+// FormLogic is an element's conditional behavior; Show/Require apply anywhere, Jumps to a page break.
 type FormLogic struct {
 	Show    *WorkflowConditionSet `json:"show,omitempty"`
 	Require *WorkflowConditionSet `json:"require,omitempty"`
 	Jumps   []FormJump            `json:"jumps,omitempty"`
 }
 
-// FormJump routes the flow when its condition matches: Target is a 1-based
-// page number, or "end" to finish the form.
+// FormJump routes the flow when its condition matches: a 1-based page number, or "end" to finish.
 type FormJump struct {
 	Condition WorkflowConditionSet `json:"condition"`
 	Target    interface{}          `json:"target"`
@@ -24,8 +22,7 @@ type FormJump struct {
 
 const FormJumpEnd = "end"
 
-// FormNotificationRule routes a response to workspace members when its
-// condition matches the submitted answers.
+// FormNotificationRule notifies workspace members when its condition matches the submitted answers.
 type FormNotificationRule struct {
 	Condition WorkflowConditionSet `json:"condition"`
 	UserIDs   []string             `json:"user_ids"`
@@ -33,8 +30,7 @@ type FormNotificationRule struct {
 
 type FormNotificationRuleList []FormNotificationRule
 
-// ParseFormLogic decodes the element's logic prop. Absent or malformed logic
-// decodes to zero values, which means no conditions.
+// ParseFormLogic decodes the logic prop; absent or malformed logic means no conditions.
 func ParseFormLogic(element FormElementType) FormLogic {
 	logic := FormLogic{}
 	raw, ok := element.Props["logic"]
@@ -66,8 +62,7 @@ func (jump FormJump) TargetPage() int {
 	return 0
 }
 
-// ValidateNotificationRules checks rules before saving: every condition must
-// reference a field of the form, and every recipient must be a user id.
+// ValidateNotificationRules checks each condition references a form field and each recipient is a user id.
 func ValidateNotificationRules(lang string, rules FormNotificationRuleList, formBody FormBody) []string {
 	names := map[string]bool{}
 	collectElementNames(formBody, names)
@@ -112,8 +107,7 @@ func validateConditionSet(lang string, set *WorkflowConditionSet, names map[stri
 	return errorArr
 }
 
-// validateLogic checks the element's logic prop: conditions must reference
-// existing fields with known operators, and jumps must point at real pages.
+// validateLogic checks conditions reference known fields/operators and jumps point at real pages.
 func (el FormElementType) validateLogic(lang string, names map[string]bool, pageCount int) []string {
 	logic := FormLogic{}
 	if raw, ok := el.Props["logic"]; ok && raw != nil {

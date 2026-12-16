@@ -24,8 +24,7 @@ func TestNeedsHumanApproval(t *testing.T) {
 	}
 }
 
-// A tool that delivers attacker-influenceable content to another member must
-// keep a human in the loop even when the agent may act within its scope.
+// A tool sending attacker-influenceable content to another member must keep a human in the loop, even within scope.
 func TestNotificationSendNeedsApprovalWithinScope(t *testing.T) {
 	tool, ok := DefaultRegistry().Get("notifications.send")
 	if !ok {

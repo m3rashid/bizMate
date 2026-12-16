@@ -1,8 +1,7 @@
 import { getCalendarUrlQuery, getCalendarWeekParams } from './calendarHelpers';
 import { describe, expect, it } from 'vitest';
 
-// the local-time window follows the view parameters, so only the stable part
-// is asserted exactly here
+// the local-time window follows the view parameters, so only the stable part is asserted exactly here
 function viewQuery(query: string) {
 	return query.split('&start=')[0];
 }

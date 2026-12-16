@@ -16,10 +16,7 @@ func testTool(name string, tier MCPTier) Tool {
 	return Tool{Name: name, InputSchema: json.RawMessage(`{"type":"object"}`), MCPTier: tier, Handler: noopHandler}
 }
 
-// The registry may only read agent and approval state: no write tool may
-// target agents, approvals, permissions or roles. This is what keeps an agent
-// from approving itself or widening its own scope; deciding approvals is a
-// human-only endpoint.
+// No registry write may target agents, approvals, permissions or roles: that prevents self-approval and scope widening.
 func TestNoToolCanManageAgentsApprovalsOrPermissions(t *testing.T) {
 	for _, tool := range DefaultRegistry().List() {
 		if tool.Risk == RiskRead {

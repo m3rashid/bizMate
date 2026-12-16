@@ -13,8 +13,7 @@ export type CardAction = {
 	confirm?: { title: string; description: string };
 };
 
-// one action layout for every entity card: icon buttons in the top-right,
-// destructive actions styled as such, with confirmation when given
+// one action layout for entity cards: icon buttons top-right, destructive actions styled and confirmed when given
 export function CardActions(props: { actions: CardAction[] }) {
 	return (
 		<div className='absolute top-1 right-1 flex items-center gap-1'>

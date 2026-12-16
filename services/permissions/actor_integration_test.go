@@ -12,9 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-// TestCanActorIntersectsAgentOwnerAndPolicy covers the enforcement order:
-// scope, owner's current permissions, workspace cap, and the plain-RBAC branch
-// used by management endpoints.
+// TestCanActorIntersectsAgentOwnerAndPolicy covers the enforcement order: scope, owner, workspace cap and plain RBAC.
 func TestCanActorIntersectsAgentOwnerAndPolicy(t *testing.T) {
 	env := harness.Require(t)
 	ctx := context.Background()
@@ -33,8 +31,7 @@ func TestCanActorIntersectsAgentOwnerAndPolicy(t *testing.T) {
 		t.Fatalf("policy: %v", err)
 	}
 
-	// a non-admin member owns the agent: the fixture user is a workspace admin
-	// and would make every owner-bound check pass
+	// a non-admin member owns the agent: the fixture user is an admin and would make every owner-bound check pass
 	plain := env.AddMember(t, "Plain member")
 
 	if err := env.Queries.AddBarePermissionToUser(ctx, repository.AddBarePermissionToUserParams{
@@ -59,8 +56,7 @@ func TestCanActorIntersectsAgentOwnerAndPolicy(t *testing.T) {
 	agentID := agent.ID
 	agentActor := Actor{UserID: plain.User.ID, WorkspaceID: env.Workspace.ID, AgentID: &agentID}
 
-	// management endpoints use the user's own RBAC: the fixture user is a
-	// workspace admin, so everything is allowed
+	// management endpoints use the user's own RBAC: the fixture user is an admin, so everything is allowed
 	if reason, err := CanActor(ctx, Actor{UserID: env.User.ID, WorkspaceID: env.Workspace.ID}, repository.TaskObjectType, uuid.Nil, repository.PermissionLevelRead); err != nil || reason != ReasonAllowed {
 		t.Fatalf("management read = %s (%v), want allowed", reason, err)
 	}

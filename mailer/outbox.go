@@ -17,8 +17,7 @@ const (
 	outboxRetryBase   = time.Minute
 )
 
-// Enqueue stores the mail in the outbox instead of sending it inline, so the
-// request does not wait on SES and a failed send is retried instead of lost.
+// Enqueue stores mail in the outbox instead of sending inline, so requests don't wait on SES and failures retry.
 func Enqueue(ctx context.Context, queries *repository.Queries, mail Mail) error {
 	if utils.Env.MailerEmail == "" {
 		return errors.New("MAILER_EMAIL is not configured, skipping email")
@@ -40,8 +39,7 @@ func Enqueue(ctx context.Context, queries *repository.Queries, mail Mail) error 
 	return err
 }
 
-// StartOutboxWorker sends queued mail on a tick. Rows are claimed with
-// FOR UPDATE SKIP LOCKED, so every API instance can run this worker safely.
+// StartOutboxWorker sends queued mail on a tick; FOR UPDATE SKIP LOCKED lets every API instance run it safely.
 func StartOutboxWorker() {
 	if utils.Env.MailerEmail == "" {
 		return
@@ -60,8 +58,7 @@ func StartOutboxWorker() {
 	}()
 }
 
-// FlushEmailOutbox sends due queued emails and reschedules failures with
-// exponential backoff until outboxMaxAttempts.
+// FlushEmailOutbox sends due queued emails and reschedules failures with exponential backoff until outboxMaxAttempts.
 func FlushEmailOutbox(ctx context.Context, queries *repository.Queries) {
 	emails, err := queries.ClaimDueEmails(ctx, outboxBatchSize)
 	if err != nil {
@@ -86,8 +83,7 @@ func FlushEmailOutbox(ctx context.Context, queries *repository.Queries) {
 			})
 			continue
 		}
-		// the mail is out: a failed mark would re-send it after the lease, so
-		// retry the bookkeeping before giving up on it
+		// the mail is out: a failed mark would re-send it after the lease, so retry the bookkeeping
 		var markErr error
 		for attempt := 0; attempt < 3; attempt++ {
 			if markErr = queries.MarkEmailSent(ctx, email.ID); markErr == nil {

@@ -61,9 +61,7 @@ func main() {
 	agents.RunWorker(ctx, q, agents.WorkerOptions{Concurrency: utils.Env.AgentWorkerConcurrency})
 }
 
-// runCreditMaintenance releases leaked reservations and reports ledger drift.
-// Both are cheap enough to run hourly in every worker: the row locks serialize
-// concurrent instances.
+// runCreditMaintenance releases leaked reservations and reports ledger drift; row locks serialize concurrent workers.
 func runCreditMaintenance(ctx context.Context) {
 	run := func() {
 		if released, err := credits.ReleaseStaleReservations(ctx); err == nil && released > 0 {

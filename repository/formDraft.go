@@ -11,8 +11,7 @@ import (
 	"go.mongodb.org/mongo-driver/mongo/options"
 )
 
-// FormDraft keeps a partially filled response so an interruption does not
-// lose the answers. One document per form and draft key (user or token).
+// FormDraft keeps a partially filled response across interruptions; one document per form and draft key (user/token).
 type FormDraft struct {
 	ID          primitive.ObjectID     `json:"id" bson:"_id"`
 	FormID      string                 `json:"form_id" bson:"form_id"`

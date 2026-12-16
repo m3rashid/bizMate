@@ -8,10 +8,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// WorkflowDefinition is the editable setup of a workflow: the live definition,
-// a draft, or a published version snapshot. Rich JSON fields (trigger config,
-// conditions, actions, graph) are opaque here: the web app refines them with
-// its own union types.
+// WorkflowDefinition is a workflow's editable setup (live, draft or published); rich JSON stays opaque.
 type WorkflowDefinition struct {
 	TriggerType   string                           `json:"trigger_type"`
 	TriggerConfig repository.WorkflowTriggerConfig `json:"trigger_config"`
@@ -150,8 +147,7 @@ func WorkflowRunFromModel(run repository.WorkflowRun) WorkflowRun {
 	}
 }
 
-// WorkflowRunListItem is one row of the run list: the run plus the workflow
-// name the list query joins in.
+// WorkflowRunListItem is one row of the run list: the run plus the workflow name the list query joins in.
 type WorkflowRunListItem struct {
 	ID                uuid.UUID                        `json:"id"`
 	WorkflowID        uuid.UUID                        `json:"workflow_id"`
@@ -298,8 +294,7 @@ type WorkflowTemplate struct {
 	Actions       repository.WorkflowActionList    `json:"actions"`
 }
 
-// WorkflowMeta lists the trigger types, action types and condition operators
-// the builder can offer.
+// WorkflowMeta lists the trigger types, action types and condition operators the builder can offer.
 type WorkflowMeta struct {
 	Triggers  []string `json:"triggers"`
 	Actions   []string `json:"actions"`
@@ -323,8 +318,7 @@ type WorkflowAnalytics struct {
 	TopErrors  []WorkflowFailureReason `json:"top_errors"`
 }
 
-// WorkflowTestAction is one action of a dry run: what would run and whether it
-// would fire.
+// WorkflowTestAction is one action of a dry run: what would run and whether it would fire.
 type WorkflowTestAction struct {
 	Type   string                 `json:"type"`
 	Status string                 `json:"status"`
@@ -332,8 +326,7 @@ type WorkflowTestAction struct {
 	Note   string                 `json:"note,omitempty"`
 }
 
-// WorkflowTestConditionCheck explains one condition that did not match: what
-// was compared and what the payload actually held.
+// WorkflowTestConditionCheck explains a non-matching condition: what was compared vs what the payload held.
 type WorkflowTestConditionCheck struct {
 	Field    string      `json:"field"`
 	Operator string      `json:"operator"`

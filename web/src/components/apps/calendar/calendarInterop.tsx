@@ -12,8 +12,7 @@ import { ChangeEvent, useRef } from 'react';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
 
-// The API base points at the Go backend in dev and at /api in production, so
-// the same link works for both the download and the calendar subscription.
+// the API base is the Go backend in dev and /api in prod, so one link serves download and calendar subscription
 const apiBase = process.env.NEXT_PUBLIC_BACKEND_API || '';
 
 export function CalendarInterop(props: { open: boolean; setOpen: (open: boolean) => void }) {

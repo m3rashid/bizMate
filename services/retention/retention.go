@@ -1,5 +1,4 @@
-// Package retention deletes agent data once it is past its useful life. The
-// credit ledger is never touched.
+// Package retention deletes agent data once past its useful life; the credit ledger is never touched.
 package retention
 
 import (
@@ -23,8 +22,7 @@ type Config struct {
 	RunsAfter        time.Duration
 	ConnectionsAfter time.Duration
 	AccountsAfter    time.Duration
-	// DryRun runs every rule in a rolled-back transaction and reports what
-	// would be deleted.
+	// DryRun runs every rule in a rolled-back transaction and reports what would be deleted.
 	DryRun bool
 }
 
@@ -61,8 +59,7 @@ func cutoff(now time.Time, after time.Duration) pgtype.Timestamptz {
 	return pgtype.Timestamptz{Time: now.Add(-after), Valid: true}
 }
 
-// Run applies every retention rule once and returns what it removed. A
-// dry-run applies them inside a rolled-back transaction.
+// Run applies every retention rule once and returns what it removed; a dry-run rolls the transaction back.
 func Run(ctx context.Context, queries *repository.Queries, config Config) (Stats, error) {
 	if !config.DryRun {
 		return apply(ctx, queries, config, time.Now())
@@ -80,8 +77,7 @@ func Run(ctx context.Context, queries *repository.Queries, config Config) (Stats
 	return apply(ctx, queries.WithTx(tx), config, time.Now())
 }
 
-// retentionBatch bounds one DELETE: bigger batches mean fewer round trips,
-// smaller ones keep each statement far from the pool's statement timeout.
+// retentionBatch bounds one DELETE: big batches cut round trips, small ones stay far from the statement timeout.
 const retentionBatch = 500
 
 // drain runs one batched rule until a batch comes back short.
@@ -102,8 +98,7 @@ func drain(step func() (int64, error)) (int64, error) {
 func apply(ctx context.Context, queries *repository.Queries, config Config, now time.Time) (Stats, error) {
 	stats := Stats{}
 
-	// one failing rule (a timeout, a lock) must not stop the rest: log it and
-	// move on, the next pass retries it
+	// one failing rule (a timeout, a lock) must not stop the rest: log it and move on, the next pass retries it
 	rule := func(name string, step func() (int64, error)) int64 {
 		total, err := drain(step)
 		if err != nil {
@@ -131,9 +126,7 @@ func apply(ctx context.Context, queries *repository.Queries, config Config, now 
 	stats.CodesDeleted = rule("authorization codes", func() (int64, error) {
 		return queries.DeleteOldAuthorizationCodes(ctx, repository.DeleteOldAuthorizationCodesParams{ExpiresAt: cutoff(now, config.CodesAfter), Limit: retentionBatch})
 	})
-	// consent grants are immutable decision records: a new consent supersedes
-	// them and connection revocation is tracked on the connection, so they are
-	// pruned a year after they were made
+	// consent grants are immutable decision records, superseded by newer consent: prune them a year after creation
 	stats.ConsentDeleted = rule("consent grants", func() (int64, error) {
 		return queries.DeleteOldConsentGrants(ctx, repository.DeleteOldConsentGrantsParams{CreatedAt: cutoff(now, config.ApprovalsAfter), Limit: retentionBatch})
 	})

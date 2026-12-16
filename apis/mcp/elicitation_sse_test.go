@@ -37,9 +37,7 @@ func postMCP(server *httptest.Server, token, sessionID, body string) (*http.Requ
 	return req, nil
 }
 
-// TestStreamToolCallElicitsAndDeclines drives the real SSE path: a tools/call
-// that proposes a write keeps the response open, sends elicitation/create, and
-// a mock client's answer declines it and cancels the run.
+// TestStreamToolCallElicitsAndDeclines drives SSE: write tools/call stays open for elicitation; a decline cancels it.
 func TestStreamToolCallElicitsAndDeclines(t *testing.T) {
 	env := harness.Require(t)
 	ctx := context.Background()
@@ -147,8 +145,7 @@ func TestStreamToolCallElicitsAndDeclines(t *testing.T) {
 		done <- outcome{body: string(body), err: err}
 	}()
 
-	// a mock client answers the elicitation; resolving before the handler
-	// registers is safe because the answer is persisted and polled
+	// mock client answers the elicitation; resolving before registration is safe because answers are persisted and polled
 	time.Sleep(100 * time.Millisecond)
 	if !elicitations.Resolve(ctx, env.Queries, "sse-test-elicitation", connection.ID, agentmcp.ElicitationResponse{Action: "decline"}) {
 		t.Fatal("the elicitation answer was not accepted")

@@ -84,8 +84,7 @@ func ParseToken(token string) (*TokenClaims, error) {
 	return claims, nil
 }
 
-// VerifyToken binds the token from the invitation email to the exact invite
-// being accepted, so a matching email string alone grants nothing.
+// VerifyToken binds the email token to the exact invite accepted, so a matching email string alone grants nothing.
 func VerifyToken(token string, invite repository.WorkspaceInvite) error {
 	claims, err := ParseToken(token)
 	if err != nil {

@@ -1,9 +1,7 @@
 -- +goose Up
 -- +goose StatementBegin
 
--- Agent principals: an agent is owned by exactly one user and is never a
--- workspace member or a login identity. kind=external links it to an MCP
--- connection created by the OAuth flow (see the oauth migration).
+-- Agent principals: an agent is owned by exactly one user and is never a workspace member or a login identity; kind=external links it to an MCP connection created by the OAuth flow (see the oauth migration)
 CREATE TABLE IF NOT EXISTS agents (
   id uuid PRIMARY KEY,
   workspace_id uuid NOT NULL,
@@ -18,8 +16,7 @@ CREATE TABLE IF NOT EXISTS agents (
   updated_at timestamp with time zone NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
--- one live built-in agent per owner per workspace; external connections are
--- separate principals and are not capped here
+-- one live built-in agent per owner per workspace; external connections are separate principals and are not capped here
 CREATE UNIQUE INDEX IF NOT EXISTS agents_one_builtin_per_owner
   ON agents (workspace_id, owner_id)
   WHERE kind = 'builtin' AND status <> 'archived';
@@ -87,9 +84,7 @@ ALTER TABLE ONLY agent_runs ADD CONSTRAINT fk_agent_runs_agent FOREIGN KEY (agen
 ALTER TABLE ONLY agent_runs ADD CONSTRAINT fk_agent_runs_workspace FOREIGN KEY (workspace_id) REFERENCES workspaces(id) ON DELETE CASCADE;
 ALTER TABLE ONLY agent_runs ADD CONSTRAINT fk_agent_runs_owner FOREIGN KEY (owner_id) REFERENCES users(id) ON DELETE CASCADE;
 
--- one row per domain mutation the agent wants to make. object_id is chosen at
--- proposal time so execution is idempotent. approval_id is a plain uuid (no
--- FK) because approval_requests points back at this table.
+-- one row per domain mutation the agent wants to make: object_id is chosen at proposal time so execution is idempotent, and approval_id is a plain uuid (no FK) because approval_requests points back at this table
 CREATE TABLE IF NOT EXISTS agent_actions (
   id uuid PRIMARY KEY,
   run_id uuid NOT NULL,

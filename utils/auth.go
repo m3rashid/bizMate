@@ -50,8 +50,7 @@ type sessionSnapshot struct {
 	tokenVersion int64
 }
 
-// fetchSession is a var so unit tests can run without a database. A nil
-// workspace skips the membership join.
+// fetchSession is a var so unit tests run without a database; a nil workspace skips the membership join.
 var fetchSession = func(ctx context.Context, sessionID uuid.UUID, workspaceID uuid.UUID) (sessionSnapshot, error) {
 	pgConn, err := GetPostgresDB()
 	if err != nil {
@@ -99,8 +98,7 @@ func shouldTouchSession(lastSeenAt time.Time, now time.Time) bool {
 }
 
 func parseTokenToClaims(tokenString string) (*Claims, error) {
-	// Go serializes cookie values containing spaces quoted ("Bearer <jwt>"),
-	// and the frontend forwards the raw cookie as an Authorization header.
+	// Go quotes cookie values containing spaces ("Bearer <jwt>"), and the frontend forwards the raw cookie as Authorization.
 	tokenString = strings.Trim(strings.TrimSpace(tokenString), `"`)
 	if len(tokenString) < 7 {
 		return &Claims{}, nil
@@ -121,8 +119,7 @@ func parseTokenToClaims(tokenString string) (*Claims, error) {
 	return claims, nil
 }
 
-// ParseSessionFromToken returns the user and session ids carried by a raw
-// cookie token, for handlers that run without the auth middleware (logout).
+// ParseSessionFromToken returns the user and session ids from a raw cookie token, for handlers without auth middleware (logout).
 func ParseSessionFromToken(token string) (uuid.UUID, uuid.UUID) {
 	claims, err := parseTokenToClaims(token)
 	if err != nil || claims == nil {

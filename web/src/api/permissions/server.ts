@@ -10,8 +10,7 @@ export function getAllUserPermissions(workspaceId: string, sessionCookie: string
 export function prefetchUserPermissions(queryClient: QueryClient, sessionCookie?: string, workspaceId?: string) {
 	if (!workspaceId || !sessionCookie) return;
 	return queryClient.prefetchQuery({
-		// must match useGetUserPermissions exactly, or the hydrated data is never read
-		// and permission-gated pages render "Unauthorized" until the client fetch lands
+		// must match useGetUserPermissions exactly, or gated pages show "Unauthorized" until the client fetch lands
 		queryKey: [queryKeys.permissions, workspaceId],
 		queryFn: getAllUserPermissions(workspaceId, sessionCookie),
 	});

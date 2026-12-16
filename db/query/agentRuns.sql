@@ -16,8 +16,7 @@ order by created_at desc
 limit $2 offset $3;
 
 -- name: ClaimAgentRun :one
--- a run with an approved or executing action is resumed by the approval path,
--- never re-executed from its original prompt by a stale queue message
+-- a run with an approved or executing action is resumed by the approval path, never re-executed from its original prompt by a stale queue message
 update agent_runs set status = 'running', updated_at = now()
 where agent_runs.id = $1 and agent_runs.status = 'queued'
   and not exists (

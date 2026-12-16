@@ -9,8 +9,7 @@ import (
 	"bizMate/utils"
 )
 
-// securityEventCodes are the account-security events shown in the personal
-// feed; everything else in the activity log is workspace business.
+// securityEventCodes are the account-security events in the personal feed; everything else is workspace business.
 var securityEventCodes = []string{
 	user_login, user_logout, user_register,
 	forgot_password, reset_password, verify_email, resend_verification_email,

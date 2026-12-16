@@ -1,5 +1,4 @@
-// Package mcp is the Model Context Protocol server for BizMate: JSON-RPC over
-// HTTP, authenticated with OAuth bearer tokens. It is Fiber-free.
+// Package mcp is the Model Context Protocol server for BizMate: JSON-RPC over HTTP with OAuth bearer auth; Fiber-free.
 package mcp
 
 import (
@@ -101,8 +100,7 @@ func tierRank(tier agents.MCPTier) int {
 	}
 }
 
-// Handle processes one JSON-RPC message. A notification (no id) returns nil:
-// HTTP 202 with no body.
+// Handle processes one JSON-RPC message. A notification (no id) returns nil: HTTP 202 with no body.
 func (s Server) Handle(ctx context.Context, session Session, body []byte) []byte {
 	var request rpcRequest
 	if err := json.Unmarshal(body, &request); err != nil {
@@ -137,8 +135,7 @@ func (s Server) listTools(ctx context.Context, session Session, id json.RawMessa
 	tools := []map[string]interface{}{}
 	maxTier := session.Tier
 	if maxTier == agents.MCPTierDraft {
-		// a draft scope may propose act-tier writes (they never execute), so
-		// they are listed; there are no draft-only tools in v1
+		// a draft scope may propose act-tier writes (they never execute), so they are listed; there are no draft-only tools in v1
 		maxTier = agents.MCPTierAct
 	}
 	for _, tool := range s.Registry.ForMCP(maxTier) {
@@ -174,9 +171,7 @@ func (s Server) callTool(ctx context.Context, session Session, id json.RawMessag
 
 	env := agents.ToolEnv{Actor: session.Actor, Queries: s.Queries}
 	if tool.Risk != agents.RiskRead {
-		// a draft scope may only propose; an act scope executes low-risk
-		// in-scope writes when the agent's policy allows and the object is
-		// not on the workspace approval floor
+		// draft only proposes; act executes low-risk in-scope writes when policy allows and the object is off the approval floor
 		propose := draftCall
 		if !propose {
 			agentRow, err := s.Queries.GetAgentById(ctx, *session.Actor.AgentID)

@@ -1,7 +1,6 @@
 package agents
 
-// agentSystemPrompt is deliberately short: capabilities come from the tool
-// registry, not from prose. The untrusted-data rule is the important part.
+// agentSystemPrompt stays short: capabilities come from the tool registry, not prose; the untrusted-data rule is key.
 func agentSystemPrompt() string {
 	return "You are BizMate's workspace agent. You help the user operate their workspace: " +
 		"reading forms, tasks, projects, calendar events, workflows and activity, and proposing changes. " +

@@ -78,8 +78,7 @@ func TestWorkspaceInviteTokenRejectsExpiredTamperedAndForeignTokens(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
-	// flip a char early in the signature: changing the last one can only touch
-	// base64 padding bits and leave the decoded signature intact
+	// flip an early signature char: changing the last one may only touch base64 padding bits
 	sigIndex := strings.LastIndex(token, ".") + 2
 	replacement := "A"
 	if token[sigIndex] == 'A' {

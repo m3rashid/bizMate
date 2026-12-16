@@ -1,5 +1,4 @@
-// The workflow worker: pulls run jobs from SQS, claims each run in Postgres and
-// executes it. It never serves HTTP, so it has no public surface.
+// The workflow worker: pulls run jobs from SQS, claims each run in Postgres and executes it; it serves no HTTP.
 package main
 
 import (

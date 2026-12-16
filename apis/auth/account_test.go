@@ -24,8 +24,7 @@ func TestCheckReauthRequiresProofForCredentials(t *testing.T) {
 			t.Errorf("the correct password must be accepted, got %v", err)
 		}
 
-		// OAuth accounts have no local password: without a second factor there
-		// is nothing to re-check.
+		// OAuth accounts have no local password: without a second factor there is nothing to re-check.
 		oauth := repository.User{Provider: repository.PROVIDER_GOOGLE}
 		if err := checkReauth(r, nil, oauth, ""); err != nil {
 			t.Errorf("an OAuth account without 2FA must pass, got %v", err)

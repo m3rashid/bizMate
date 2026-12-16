@@ -31,8 +31,7 @@ type TaskNotification struct {
 	SubjectID   *string
 }
 
-// SendTaskNotification respects the recipient's per-category preferences and
-// drops a removed member. Best-effort: failures never affect the task itself.
+// SendTaskNotification respects per-category preferences, drops removed members, and is best-effort.
 func SendTaskNotification(ctx context.Context, queries *repository.Queries, notification TaskNotification) {
 	member, err := queries.IsUserWorkspaceMember(ctx, repository.IsUserWorkspaceMemberParams{
 		UserID:      notification.UserID,
@@ -91,8 +90,7 @@ func TaskLink(workspaceId, taskId uuid.UUID) string {
 	return fmt.Sprintf("/app/%s/tasks?task=%s", workspaceId, taskId)
 }
 
-// taskRecipients is everyone involved in a task: its assignees and creator,
-// de-duplicated, without the person who caused the notification.
+// taskRecipients is a task's assignees and creator, de-duplicated, minus whoever caused the notification.
 func taskRecipients(task repository.Task, assigneeIds []uuid.UUID, exclude uuid.UUID) []uuid.UUID {
 	seen := map[uuid.UUID]bool{}
 	recipients := make([]uuid.UUID, 0, len(assigneeIds)+1)
@@ -106,8 +104,7 @@ func taskRecipients(task repository.Task, assigneeIds []uuid.UUID, exclude uuid.
 	return recipients
 }
 
-// NotifyTaskAssigned tells each newly assigned member, not the person who
-// assigned them.
+// NotifyTaskAssigned tells each newly assigned member, not the person who assigned them.
 func NotifyTaskAssigned(ctx context.Context, queries *repository.Queries, task repository.Task, actorId uuid.UUID, assigneeIds []uuid.UUID) {
 	for _, assigneeId := range assigneeIds {
 		if assigneeId == actorId {
@@ -126,8 +123,7 @@ func NotifyTaskAssigned(ctx context.Context, queries *repository.Queries, task r
 	}
 }
 
-// NotifyTaskComment tells the assignees and the creator about a comment,
-// except the author.
+// NotifyTaskComment tells the assignees and the creator about a comment, except the author.
 func NotifyTaskComment(ctx context.Context, queries *repository.Queries, task repository.Task, actorId uuid.UUID, assigneeIds []uuid.UUID, commentId uuid.UUID) {
 	subjectID := commentId.String()
 	for _, recipientId := range taskRecipients(task, assigneeIds, actorId) {

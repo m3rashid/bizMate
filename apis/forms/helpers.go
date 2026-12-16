@@ -14,8 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
-// isDuplicateKey reports a Postgres unique-violation (23505), the equivalent
-// of the old Mongo duplicate-key error.
+// isDuplicateKey reports a Postgres unique violation (23505).
 func isDuplicateKey(err error) bool {
 	var pgErr *pgconn.PgError
 	return errors.As(err, &pgErr) && pgErr.Code == "23505"
@@ -32,8 +31,7 @@ func normalizeFormTitle(title string) (string, bool) {
 	return title, title != ""
 }
 
-// formFieldNames flattens the form body into response field names, mirroring
-// the keys responses are submitted under.
+// formFieldNames flattens the form body into field names, mirroring the keys responses are submitted under.
 func formFieldNames(formBody repository.FormBody) []string {
 	names := []string{}
 	var walk func(elements repository.FormBody)
@@ -82,8 +80,7 @@ func responseAssetIds(formBody repository.FormBody, response map[string]interfac
 	return ids
 }
 
-// responseAnswersHash fingerprints one answer set: encoding/json sorts map
-// keys, so the same answers always produce the same hash.
+// responseAnswersHash fingerprints an answer set: encoding/json sorts map keys, so equal answers hash equally.
 func responseAnswersHash(responses map[string]interface{}) string {
 	encoded, err := json.Marshal(responses)
 	if err != nil {
@@ -93,8 +90,7 @@ func responseAnswersHash(responses map[string]interface{}) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// findResponseEmail returns the normalized email answer used for
-// one-response-per-email, from the field named email or an email-typed input.
+// findResponseEmail returns the normalized email for one-response-per-email from an email field or email-typed input.
 func findResponseEmail(formBody repository.FormBody, responses map[string]interface{}) string {
 	email := ""
 	var walk func(elements repository.FormBody)
@@ -119,8 +115,7 @@ func findResponseEmail(formBody repository.FormBody, responses map[string]interf
 	return email
 }
 
-// parseResponseFilterTime accepts RFC3339 or YYYY-MM-DD; a date-only upper
-// bound covers the whole day instead of just midnight.
+// parseResponseFilterTime accepts RFC3339 or YYYY-MM-DD; a date-only upper bound covers the whole day, not midnight.
 func parseResponseFilterTime(raw string, isUpperBound bool) (*time.Time, error) {
 	if raw == "" {
 		return nil, nil
@@ -188,8 +183,7 @@ type Field struct {
 type Analysis struct {
 	Field
 	Counts map[string]int `json:"counts"`
-	// Shown and Answered count the responses where the field's logic
-	// displayed it, and where it was actually answered.
+	// Shown and Answered count the responses where the field's logic displayed it, and where it was actually answered.
 	Shown    int `json:"shown"`
 	Answered int `json:"answered"`
 }

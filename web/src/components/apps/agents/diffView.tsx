@@ -3,8 +3,7 @@
 import { useTranslation } from 'react-i18next';
 import { diffEntries, renderDiffValue } from './diffEntries';
 
-// DiffView renders the reviewable change stored with an action: the operation,
-// the target and the proposed fields.
+// renders the reviewable change stored with an action: the operation, target and proposed fields
 export function DiffView(props: { diff: Record<string, unknown> | undefined }) {
 	const { t } = useTranslation();
 	const diff = props.diff ?? {};

@@ -79,8 +79,7 @@ func allowClient(w http.ResponseWriter, r *http.Request) error {
 	defer tx.Rollback(r.Context())
 	txQueries := queries.WithTx(tx)
 
-	// a lowered maximum must not leave tokens issued under the wider scopes
-	// alive: tokens carry their own scope copy
+	// a lowered maximum must not leave tokens issued under the wider scopes alive: tokens carry their own scope copy
 	previous, err := txQueries.GetAllowedClient(r.Context(), repository.GetAllowedClientParams{WorkspaceID: workspaceId, ClientID: clientID})
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return utils.NewError(http.StatusInternalServerError)

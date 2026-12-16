@@ -47,8 +47,7 @@ type creditReservation struct {
 	stepID uuid.UUID
 }
 
-// Settle and Release use a background context: accounting must complete even
-// when the run was canceled.
+// Settle and Release use a background context: accounting must complete even if the run was canceled.
 func (r creditReservation) Settle(actual int) error {
 	return credits.Settle(context.Background(), r.stepID, int64(actual))
 }

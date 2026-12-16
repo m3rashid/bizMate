@@ -1,10 +1,4 @@
-// Package harness runs handler tests against a real Postgres and Mongo.
-//
-// A TestMain calls Main, which creates a throwaway database pair, runs the
-// goose migrations, points the app's global connections at it, and seeds one
-// admin user, workspace and session. Without TEST_POSTGRES_URI and
-// TEST_MONGO_URI the environment is skipped, so plain `go test ./...` stays
-// fast and offline.
+// Package harness runs handler tests against a real Postgres and Mongo; without TEST_*_URI env it is skipped.
 package harness
 
 import (
@@ -48,8 +42,7 @@ type Env struct {
 
 var current *Env
 
-// Main is the whole body of a package's TestMain. The optional setup runs once
-// the fixture exists, so it can register the package's handlers.
+// Main is a package's whole TestMain; optional setup runs once the fixture exists so it can register handlers.
 func Main(m *testing.M, setup ...func(*Env)) int {
 	baseURI := os.Getenv("TEST_POSTGRES_URI")
 	mongoURI := os.Getenv("TEST_MONGO_URI")
@@ -80,15 +73,13 @@ func RequireS3(t *testing.T) {
 	}
 }
 
-// Require returns the package fixture, or skips the test when the database
-// environment variables were not set.
+// Require returns the package fixture, or skips the test when the database environment variables were not set.
 func Require(t *testing.T) *Env {
 	t.Helper()
 	if current == nil {
 		t.Skip("TEST_POSTGRES_URI and TEST_MONGO_URI not set; skipping DB-backed handler test")
 	}
-	// plain unit tests in the same package swap utils.Env: point it back at
-	// the fixture and re-mint the token under the restored secret
+	// plain unit tests swap utils.Env: point it back at the fixture and re-mint the token
 	utils.Env.PostgresUrl = current.postgresURI
 	utils.Env.MongoUrl = current.mongoURI
 	utils.Env.MongoDatabaseName = current.Mongo.Name()

@@ -9,8 +9,7 @@ import (
 	"github.com/redis/go-redis/v9"
 )
 
-// Runs only when a throwaway Redis is available:
-// TEST_REDIS_URL=redis://localhost:6379 go test ./utils -run TestRedis
+// Runs only with a throwaway Redis: TEST_REDIS_URL=redis://localhost:6379 go test ./utils -run TestRedis
 func TestRedisClaimAndRateLimitStorage(t *testing.T) {
 	url := os.Getenv("TEST_REDIS_URL")
 	if url == "" {

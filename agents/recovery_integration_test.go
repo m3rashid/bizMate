@@ -28,8 +28,7 @@ func testAgent(t *testing.T, env *harness.Env, name string) repository.Agent {
 	return agentRow
 }
 
-// A stale run message must never re-execute a run whose approved action is
-// waiting to be resumed: only the approval path may claim it.
+// A stale run message must not re-execute a run with an approved action waiting: only the approval path may claim it.
 func TestStaleRunMessageCannotClaimARunWithAnApprovedAction(t *testing.T) {
 	env := harness.Require(t)
 	ctx := context.Background()
@@ -53,8 +52,7 @@ func TestStaleRunMessageCannotClaimARunWithAnApprovedAction(t *testing.T) {
 	}
 }
 
-// A scheduled run is metered against the background bucket, so the pre-run
-// budget gate must check that bucket, not the interactive pool.
+// A scheduled run is metered against the background bucket, so the budget gate must check that bucket, not the pool.
 func TestBudgetGateChecksTheRunsOwnBucket(t *testing.T) {
 	env := harness.Require(t)
 	ctx := context.Background()

@@ -67,8 +67,7 @@ export function AddEditEvent(props: CreateEditEventProps & { readOnly?: boolean;
 	const canUpdate = hasPermission('calendar_event', PERMISSION_UPDATE);
 	const canDelete = hasPermission('calendar_event', PERMISSION_DELETE);
 
-	// a clicked occurrence only carries its own times: for recurring events the
-	// master is fetched so the form edits the series definition, not one date
+	// an occurrence carries only its times: recurring events fetch the master so the form edits the series, not one date
 	const editingRecurring = !!calendar.editEvent?.recurrence_rule;
 	const { data: masterRes } = useGetCalendarEventByIdQuery(workspaceId, editingRecurring ? calendar.editEvent!.id : null);
 	const editSource: CalendarEvent | undefined = editingRecurring ? masterRes?.data : calendar.editEvent || undefined;
@@ -107,8 +106,7 @@ export function AddEditEvent(props: CreateEditEventProps & { readOnly?: boolean;
 	const [slotKey, setSlotKey] = useState(0);
 	const findTime = useFindCalendarTimeMutation(workspaceId);
 
-	// re-initialized for every modal open; the two Dates and the repeat rule
-	// live here because their widgets are not native form inputs
+	// re-initialized on each modal open: the Dates and repeat rule live here because their widgets are not native inputs
 	useEffect(() => {
 		if (!calendar.addEditModalOpen) return;
 		const source = editingRecurring ? masterRes?.data : calendar.editEvent;
@@ -122,8 +120,7 @@ export function AddEditEvent(props: CreateEditEventProps & { readOnly?: boolean;
 		setEditScope('all');
 		setReminderMinutes(String(source?.reminder_minutes || 0));
 		if (!source) {
-			// a new event starts at the clicked slot, not at page load time;
-			// a dragged range ends at endHour
+			// a new event starts at the clicked slot, not at page load; a dragged range ends at endHour
 			const start = getActiveDate();
 			setStartTime(start);
 			setEndTime(calendar.endHour && calendar.endHour > calendar.hour ? setHours(start, calendar.endHour) : addHours(start, 1));

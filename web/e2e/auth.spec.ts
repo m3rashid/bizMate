@@ -18,9 +18,7 @@ test.describe('registration', () => {
 		await page.getByLabel(/^Name/).fill(`E2E Register ${suffix}`);
 		await page.getByLabel(/^Email/).fill(email);
 		await page.getByLabel(/^Password/).fill(fixtures.password);
-		// retried while the form has not answered: a click can be lost while the
-		// page hydrates. A retried submit only gets the generic duplicate message,
-		// which still means the first attempt created the account.
+		// retried while the form has not answered: a click can be lost during hydration; a retried submit only gets the generic duplicate message, which still means the first attempt created the account.
 		await expect(async () => {
 			await page.getByRole('button', { name: 'Register', exact: true }).click({ timeout: 5_000 });
 			await expect(page.getByText(/Account created|If an account with that email exists/)).toBeVisible({ timeout: 5_000 });
@@ -61,8 +59,7 @@ test.describe('login', () => {
 		await page.goto('/auth/login');
 		await page.getByLabel(/^Email/).fill(fixtures.users.owner.email);
 		await page.getByLabel(/^Password/).fill(fixtures.password);
-		// retried while there is no session cookie: a click can be lost while the
-		// page hydrates
+		// retried while there is no session cookie: a click can be lost during hydration
 		await expect(async () => {
 			if (!(await hasSessionCookie(page))) await page.getByRole('button', { name: 'Login', exact: true }).click({ timeout: 5_000 });
 			await expect.poll(() => hasSessionCookie(page), { timeout: 5_000 }).toBe(true);
@@ -81,16 +78,14 @@ test.describe('login', () => {
 		await page.getByLabel(/^Password/).fill('definitely-not-the-password');
 		await page.getByRole('button', { name: 'Login', exact: true }).click();
 
-		// the 401 error toast is cleared by the global 401 interceptor reload, so
-		// assert the durable outcome: still on login, no session cookie
+		// the 401 toast is cleared by the global 401 interceptor reload, so assert the durable outcome: still on login, no session cookie
 		await expect(page.getByRole('heading', { name: 'Login to continue' })).toBeVisible();
 		await expect.poll(async () => (await page.context().cookies()).some((cookie) => cookie.name === 'token')).toBe(false);
 	});
 });
 
 test.describe('logout', () => {
-	// Deliberately not the shared storageState: logout revokes the session row,
-	// and every test reusing that token would be logged out too.
+	// Deliberately not the shared storageState: logout revokes the session row, so every test reusing that token would be logged out too.
 	test('@core logging out clears the session', async ({ page, fixtures, baseURL }) => {
 		const api = await playwrightRequest.newContext({ baseURL, ignoreHTTPSErrors: true });
 		const login = await api.post('/api/auth/login', {
@@ -231,8 +226,7 @@ test.describe('two-factor login', () => {
 	});
 });
 
-// Requests a reset email through the public API and reads its token from the
-// delivered mail, so every reset test starts from a real link.
+// Requests a reset email via the public API and reads its token from the delivered mail, so every reset test starts from a real link.
 async function resetTokenFor(baseURL: string | undefined, email: string): Promise<string> {
 	const api = await playwrightRequest.newContext({
 		baseURL,
@@ -399,18 +393,12 @@ test.describe('verify email link', () => {
 	});
 });
 
-// Drives the OAuth flow through the mock OIDC provider of the e2e stack. The
-// username is the subject and the claims JSON becomes the id_token/userinfo
-// claims, so each test gets its own account.
+// Drives the OAuth flow through the e2e stack's mock OIDC provider: the username is the subject and the claims JSON becomes the id_token/userinfo claims, so each test gets its own account.
 async function oauthLogin(page: Page, email: string) {
 	for (let attempt = 0; attempt < 3; attempt++) {
-		// a stale OAuth session cookie from a failed attempt poisons the next
-		// one, so every attempt starts from a clean jar
+		// a stale OAuth session cookie from a failed attempt poisons the next one, so every attempt starts from a clean jar
 		await page.context().clearCookies();
-		// the app redirects to the mock provider's login page; submit that form
-		// through the request context (the browser double-submits it, and the
-		// second callback would consume an already used code) and then follow
-		// the provider's redirect to the app callback exactly once
+		// submit the login form via the request context: the browser double-submits and the second callback would consume a used code; then follow the redirect once
 		await page.goto('/api/auth/openid-connect');
 		const authorizeUrl = page.url();
 		const submitted = await page.request.post(authorizeUrl, {
@@ -420,9 +408,7 @@ async function oauthLogin(page: Page, email: string) {
 		const location = submitted.headers()['location'];
 		expect(location, 'the mock provider must redirect back with a code').toBeTruthy();
 
-		// Firefox withholds the SameSite=Lax OAuth session cookie when the
-		// callback navigation starts from the provider's origin; a same-site
-		// page first makes the callback a same-site navigation.
+		// Firefox withholds the SameSite=Lax OAuth session cookie when the callback navigation starts from the provider's origin; a same-site page first makes it same-site.
 		await page.goto('/auth/login');
 		await page.goto(location);
 		// a completed login bounces from /auth/login to /app; a 2FA login stays
@@ -432,8 +418,7 @@ async function oauthLogin(page: Page, email: string) {
 	throw new Error('OAuth login kept failing');
 }
 
-// Turns 2FA on from the account page and returns the TOTP secret. OAuth
-// accounts have no password, so the setup form only asks for the code.
+// Turns 2FA on from the account page and returns the TOTP secret; OAuth accounts have no password, so the setup form only asks for the code.
 async function enableTwoFactorFromAccount(page: Page): Promise<string> {
 	await page.goto('/app/account');
 	const card = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Two-factor authentication' }) });
@@ -446,9 +431,7 @@ async function enableTwoFactorFromAccount(page: Page): Promise<string> {
 }
 
 test.describe('oauth security', () => {
-	// The mock OIDC provider's shared login state is not stable with several
-	// OAuth flows at once, and the redirect chain differs per engine. The
-	// product logic under test is browser-independent.
+	// The mock OIDC provider's shared login state is unstable with several OAuth flows at once and the redirect chain differs per engine; the product logic is browser-independent.
 	test.describe.configure({ mode: 'serial' });
 	test.skip(({ browserName }) => browserName !== 'chromium', 'mock OIDC provider is only stable for one serial flow');
 
@@ -458,8 +441,7 @@ test.describe('oauth security', () => {
 		await expect(page).toHaveURL(/\/app/);
 		const secret = await enableTwoFactorFromAccount(page);
 
-		// a fresh OAuth round: the provider proves the identity, the second
-		// factor must still be asked for
+		// a fresh OAuth round: the provider proves the identity, the second factor must still be asked for
 		await page.context().clearCookies();
 		await oauthLogin(page, email);
 		await expect(page).toHaveURL(/twoFactorRequired=true/);

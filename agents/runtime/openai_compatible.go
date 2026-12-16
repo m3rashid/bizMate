@@ -13,8 +13,7 @@ import (
 
 const defaultOpenAIBaseURL = "https://api.openai.com/v1"
 
-// OpenAICompatible talks the chat-completions protocol, which covers OpenAI
-// itself and most gateways and local servers.
+// OpenAICompatible speaks chat-completions, covering OpenAI itself plus most gateways and local servers.
 type OpenAICompatible struct {
 	BaseURL string
 	APIKey  string

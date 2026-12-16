@@ -50,8 +50,7 @@ func SessionIDFromContext(ctx context.Context) uuid.UUID {
 	return AuthFromContext(ctx).SessionID
 }
 
-// resolveSession validates the token, its session row, the user's token version
-// and (when a workspace is given) membership, mirroring getClaims.
+// resolveSession validates the token, session row, token version and (with a workspace) membership.
 func resolveSession(ctx context.Context, token string, workspaceID uuid.UUID) (AuthState, bool) {
 	claims, err := parseTokenToClaims(token)
 	if err != nil {
@@ -118,8 +117,7 @@ func CheckAuthWithWorkspace(next http.Handler) http.Handler {
 		token := tokenFromRequest(r)
 		state, ok := resolveSession(r.Context(), token, workspaceID)
 		if !ok {
-			// distinguish "not a member" (keep the cookie) from a dead
-			// session (expire it) only on the failure path
+			// distinguish "not a member" (keep the cookie) from a dead session (expire it) only on the failure path
 			if _, retry := resolveSession(r.Context(), token, uuid.Nil); !retry {
 				ExpireTokenCookieHTTP(w)
 			}

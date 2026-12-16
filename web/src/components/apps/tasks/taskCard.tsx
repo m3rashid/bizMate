@@ -16,8 +16,7 @@ export function TaskCard(
 		onOpen: () => void;
 		onEdit?: () => void;
 		canDelete?: boolean;
-		// selection (and the bulk action bar) is only wired on the dedicated
-		// Tasks page; project detail reuses the same card without it
+		// selection (and the bulk action bar) is only wired on the Tasks page; project detail reuses the card without it
 		selectable?: boolean;
 		selected?: boolean;
 		onSelect?: () => void;

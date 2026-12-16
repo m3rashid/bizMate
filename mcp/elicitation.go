@@ -27,8 +27,7 @@ type ElicitationResponse struct {
 	Content json.RawMessage `json:"content,omitempty"`
 }
 
-// AnswerStore persists answers across API instances. *repository.Queries
-// satisfies it; tests use a fake.
+// AnswerStore persists answers across API instances. *repository.Queries satisfies it; tests use a fake.
 type AnswerStore interface {
 	SaveElicitationAnswer(context.Context, repository.SaveElicitationAnswerParams) error
 	GetElicitationAnswer(context.Context, repository.GetElicitationAnswerParams) ([]byte, error)
@@ -40,10 +39,7 @@ type pendingElicitation struct {
 	channel      chan ElicitationResponse
 }
 
-// ElicitationBroker matches server-initiated elicitation requests with the
-// client's answer. Answers that arrive on another API instance are persisted
-// in the store and picked up by the waiting stream. Both paths are bound to
-// the connection that asked, so another connection cannot answer for it.
+// ElicitationBroker pairs requests with answers (persisted across instances), binding paths to the asking connection.
 type ElicitationBroker struct {
 	mu      sync.Mutex
 	pending map[string]pendingElicitation
@@ -67,8 +63,7 @@ func (b *ElicitationBroker) unregister(id string) {
 	delete(b.pending, id)
 }
 
-// Resolve delivers the client's answer. Without a local waiter it persists the
-// answer so the instance holding the stream can complete the request.
+// Resolve delivers the answer; without a local waiter it persists it for the instance holding the stream.
 func (b *ElicitationBroker) Resolve(ctx context.Context, store AnswerStore, id string, connectionID uuid.UUID, response ElicitationResponse) bool {
 	b.mu.Lock()
 	pending, ok := b.pending[id]

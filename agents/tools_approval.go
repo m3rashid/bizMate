@@ -19,9 +19,7 @@ type approvalStatus struct {
 	RunStatus    string `json:"run_status"`
 }
 
-// ApprovalStatusTool lets an agent (typically an external one) poll the
-// decision on an action it proposed. It only reveals approvals that belong to
-// the caller's own agent.
+// ApprovalStatusTool: an agent (typically external) polls its action's decision, seeing only its own approvals.
 func ApprovalStatusTool() Tool {
 	return NewQueriesTool("approvals.status", func(ctx context.Context, env ToolEnv, in approvalStatusInput) (approvalStatus, error) {
 		approvalID, err := uuid.Parse(in.ApprovalID)

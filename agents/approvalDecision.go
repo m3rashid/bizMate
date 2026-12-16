@@ -22,10 +22,7 @@ var (
 	ErrApprovalBudget   = errors.New("budget exhausted")
 )
 
-// BudgetExhausted reports whether the run can afford another step. A
-// scheduled run draws from the workspace background bucket only, everything
-// else from the pool plus the owner's allowance - the same split the meter
-// charges (services/credits ReserveFor).
+// BudgetExhausted reports whether the run can afford another step, with the same bucket split as ReserveFor.
 func BudgetExhausted(ctx context.Context, q *repository.Queries, run repository.AgentRun) (bool, error) {
 	policy, err := q.GetWorkspaceAgentPolicy(ctx, run.WorkspaceID)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -69,8 +66,7 @@ func BudgetExhausted(ctx context.Context, q *repository.Queries, run repository.
 	return err == nil && allowance.Used+allowance.Reserved >= allowance.Limit, nil
 }
 
-// ApproveAndResume re-checks the actor and budget, approves the pending action
-// and starts its execution. It never widens what the agent may do.
+// ApproveAndResume re-checks actor and budget, approves the pending action and starts it; never widens permissions.
 func ApproveAndResume(ctx context.Context, queries *repository.Queries, approvalID, approverID uuid.UUID, note string) (uuid.UUID, error) {
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
@@ -184,9 +180,7 @@ func ApproveAndResume(ctx context.Context, queries *repository.Queries, approval
 	return action.ID, nil
 }
 
-// cancelStaleDecision resolves a decision that is no longer valid: the
-// approval is canceled, the action failed and the run failed with a code, so
-// nothing is left waiting forever.
+// cancelStaleDecision resolves invalid decisions: approval canceled, action and run failed with code, no orphan waits.
 func cancelStaleDecision(ctx context.Context, q *repository.Queries, approvalID uuid.UUID, action repository.AgentAction, run repository.AgentRun, code string) error {
 	if _, err := q.DecideApprovalRequest(ctx, repository.DecideApprovalRequestParams{
 		ID: approvalID, Status: "canceled", DecisionNote: &code,

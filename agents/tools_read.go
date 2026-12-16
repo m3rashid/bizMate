@@ -48,8 +48,7 @@ func decodeInput(input json.RawMessage, target interface{}) error {
 	return nil
 }
 
-// ReadTools are the v1 read-only capabilities. They are exposed to the
-// internal runtime and to MCP clients at the read tier.
+// ReadTools are the v1 read-only capabilities, exposed to the runtime and MCP clients at the read tier.
 func ReadTools() []Tool {
 	return []Tool{
 		getTaskTool(),

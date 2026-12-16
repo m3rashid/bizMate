@@ -16,8 +16,7 @@ type FormResponseNote struct {
 	CreatedAt   time.Time `json:"created_at"`
 }
 
-// FormResponse is the response document the API returns. Internal columns
-// (single-response keys, answer hash, legacy id) never leave the server.
+// FormResponse is the response document; internal columns (keys, answer hash, legacy id) stay server-side.
 type FormResponse struct {
 	ID          uuid.UUID              `json:"id"`
 	FormID      string                 `json:"form_id"`

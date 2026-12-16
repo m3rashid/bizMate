@@ -18,8 +18,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-// enableAgentsFor turns the workspace policy on; the pool limit makes the
-// budget check pass without creating accounts.
+// enableAgentsFor turns the workspace policy on; the pool limit makes the budget check pass without creating accounts.
 func enableAgentsFor(t *testing.T, env *harness.Env, workspaceID uuid.UUID) {
 	t.Helper()
 	if _, err := env.Queries.UpsertWorkspaceAgentPolicy(context.Background(), repository.UpsertWorkspaceAgentPolicyParams{
@@ -51,9 +50,7 @@ func newScopedAgent(t *testing.T, env *harness.Env, ownerID uuid.UUID, level rep
 	return agentRow
 }
 
-// approvedCreate parks a tasks.create proposal, stamps the decision a human
-// would give (ApproveAndResume without its async resume), and returns the
-// action so the caller controls when execution happens.
+// approvedCreate parks a tasks.create proposal, stamps the human decision, and returns the unexecuted action.
 func approvedCreate(t *testing.T, env *harness.Env, agentRow repository.Agent, ownerID uuid.UUID) repository.AgentAction {
 	t.Helper()
 	ctx := context.Background()
@@ -119,9 +116,7 @@ func secondWorkspace(t *testing.T, env *harness.Env) repository.Workspace {
 	return workspace
 }
 
-// TestWorkspaceQueriesStayInsideTheTenant checks the query layer, not just the
-// permission layer: an actor who is legitimately an admin of workspace A must
-// still never reach B's rows, because every query is filtered by workspace.
+// TestWorkspaceQueriesStayInsideTheTenant: queries filter by workspace, so even an admin of A cannot reach B's rows.
 func TestWorkspaceQueriesStayInsideTheTenant(t *testing.T) {
 	env := harness.Require(t)
 	ctx := context.Background()
@@ -133,8 +128,7 @@ func TestWorkspaceQueriesStayInsideTheTenant(t *testing.T) {
 		t.Fatalf("task in B: %v", err)
 	}
 
-	// the fixture user is a workspace admin, so the permission check passes;
-	// only the tenant filter stands between them and B's data
+	// the fixture user is a workspace admin, so the permission check passes; only the tenant filter hides B's data.
 	actor := permissionservice.Actor{UserID: env.User.ID, WorkspaceID: env.Workspace.ID}
 	toolEnv := ToolEnv{Actor: actor, Queries: env.Queries}
 	registry := DefaultRegistry()
@@ -169,11 +163,7 @@ func TestWorkspaceQueriesStayInsideTheTenant(t *testing.T) {
 	}
 }
 
-// TestExecutionRechecksPermissionAfterApproval covers the window between a
-// human approving and the worker executing: the owner's permission is
-// re-evaluated at execution, not trusted from the proposal. The kept-permission
-// case is the control: if the re-check were removed, the denied cases would
-// execute and fail here.
+// TestExecutionRechecksPermissionAfterApproval: permission is re-evaluated at execution, not trusted from proposal.
 func TestExecutionRechecksPermissionAfterApproval(t *testing.T) {
 	env := harness.Require(t)
 	ctx := context.Background()
@@ -222,8 +212,7 @@ func TestExecutionRechecksPermissionAfterApproval(t *testing.T) {
 	}
 }
 
-// TestCreditsStayInTheirWorkspace: a reservation for workspace A must never
-// create or touch accounts of workspace B.
+// TestCreditsStayInTheirWorkspace: a reservation for workspace A must never create or touch accounts of workspace B.
 func TestCreditsStayInTheirWorkspace(t *testing.T) {
 	env := harness.Require(t)
 	ctx := context.Background()

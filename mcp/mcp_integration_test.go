@@ -16,8 +16,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-// TestMCPReadToolEndToEnd walks the whole external path: bearer token ->
-// connection -> agent -> CanActor -> registry -> tool -> activity-free read.
+// TestMCPReadToolEndToEnd: full external path, bearer -> connection -> agent -> CanActor -> registry -> tool -> read.
 func TestMCPReadToolEndToEnd(t *testing.T) {
 	env := harness.Require(t)
 	ctx := context.Background()

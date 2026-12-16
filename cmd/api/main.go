@@ -78,15 +78,13 @@ func main() {
 		if err != nil {
 			log.Fatal(err)
 		}
-		// the worker process owns execution and the scheduler; this process
-		// only enqueues, so one API instance never executes a run twice
+		// the worker owns execution and the scheduler; this process only enqueues, so no run executes twice
 		workflow.SetQueue(utils.NewSQSQueue(sqsClient, utils.Env.WorkflowJobsQueueUrl))
 	} else {
 		workflow.StartWorker()
 	}
 
-	// without a queue the API executes agent runs inline (single-process dev)
-	// and therefore also owns the scheduler
+	// without a queue the API executes agent runs inline (single-process dev) and therefore also owns the scheduler
 	if !utils.Env.AgentQueueEnabled {
 		agentdomain.StartScheduler(workflowCtx, nil)
 		agentdomain.StartReconciler(workflowCtx)
@@ -102,10 +100,7 @@ func main() {
 		agentdomain.SetQueue(utils.NewSQSQueue(sqsClient, utils.Env.AgentJobsQueueUrl))
 	}
 
-	// ServeMux has no regex, so a workspace wildcard and a literal first
-	// segment like "auth" cannot share one mux without conflicting. One mux
-	// per literal first segment reproduces Fiber's static-beats-wildcard
-	// routing.
+	// ServeMux has no regex: a workspace wildcard conflicts with a literal segment like "auth", so one mux per literal.
 	mux := http.NewServeMux()
 	workspaceMux := http.NewServeMux()
 	authMux := http.NewServeMux()
@@ -143,8 +138,7 @@ func main() {
 	}
 
 	var handler http.Handler = mux
-	// the request deadline matches the server write timeout; per-route tuning
-	// belongs to MD-254
+	// the request deadline matches the server write timeout; per-route tuning belongs to MD-254
 	handler = utils.Timeout(5 * time.Minute)(handler)
 	handler = utils.RateLimit(rateLimitMax, time.Minute, utils.ClientIP, rateLimitStore)(handler)
 	handler = utils.CSRF(utils.Env.FrontendOrigin)(handler)
@@ -159,8 +153,7 @@ func main() {
 	rootMux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 	})
-	// readiness, unlike liveness: a process whose database is unreachable
-	// must stop receiving traffic even though it is alive
+	// readiness, unlike liveness: an unreachable database must stop traffic even though the process is alive
 	rootMux.HandleFunc("GET /ready", func(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
 		defer cancel()
@@ -177,8 +170,7 @@ func main() {
 		}
 		w.WriteHeader(http.StatusOK)
 	})
-	// the scrape endpoint stays outside the rest of the chain: no rate limit,
-	// no CORS, no auth
+	// the scrape endpoint stays outside the rest of the chain: no rate limit, no CORS, no auth
 	rootMux.Handle("GET /metrics", utils.MetricsHandler())
 	rootMux.Handle("/", handler)
 
@@ -198,8 +190,7 @@ func main() {
 		}
 	}()
 
-	// SIGTERM/SIGINT: let in-flight requests finish (docker stop, k8s rollouts).
-	// 25s stays inside the k8s 30s grace period.
+	// SIGTERM/SIGINT: let in-flight requests finish; 25s stays inside the k8s 30s grace period.
 	quit := make(chan os.Signal, 1)
 	signal.Notify(quit, os.Interrupt, syscall.SIGTERM)
 	<-quit

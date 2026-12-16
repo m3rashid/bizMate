@@ -38,10 +38,7 @@ func TestRateLimitMaxFromEnv(t *testing.T) {
 	}
 }
 
-// A production server behind the proxy but without TRUSTED_PROXIES sees one IP
-// for every client, collapsing the rate limiter into a single bucket, so it
-// must refuse to start (MD-81). ValidateAPIEnv exits the process, hence the
-// re-executed test binary.
+// Without TRUSTED_PROXIES clients collapse to one IP, so ValidateAPIEnv must refuse to start (MD-81); it exits, hence re-exec.
 func TestProductionStartupRequiresTrustedProxies(t *testing.T) {
 	if os.Getenv("SETUP_ENV_HELPER") == "1" {
 		SetupEnv()
@@ -76,9 +73,7 @@ func TestProductionStartupRequiresTrustedProxies(t *testing.T) {
 	}
 }
 
-// 2FA secrets and challenges are keyed off TWO_FACTOR_ENCRYPTION_KEY: starting
-// without it would silently use predictable key material, so every environment
-// (development included) must refuse to start.
+// 2FA keys off TWO_FACTOR_ENCRYPTION_KEY: without it key material is predictable, so every environment must refuse to start.
 func TestStartupRequiresTwoFactorEncryptionKey(t *testing.T) {
 	if os.Getenv("SETUP_ENV_2FA_HELPER") == "1" {
 		SetupEnv()
@@ -112,8 +107,7 @@ func TestStartupRequiresTwoFactorEncryptionKey(t *testing.T) {
 	}
 }
 
-// Each binary passes its own env file, so SetupEnv must load every path it is
-// given and ignore a file that does not exist (deployment exports the vars).
+// Each binary passes its own env file, so SetupEnv must load every path and ignore missing ones (deployment exports vars).
 func TestSetupEnvLoadsGivenPaths(t *testing.T) {
 	t.Setenv("FRONTEND_URL", "http://localhost:3000")
 	envFile := filepath.Join(t.TempDir(), ".env.local")

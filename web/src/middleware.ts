@@ -43,8 +43,7 @@ type SessionCheck = {
 	staleCookie: string | null;
 };
 
-// One backend call answers both questions: is the session valid, and which
-// workspaces may it open. /auth/workspaces is the authenticated list it needs.
+// one backend call answers both: is the session valid, and which workspaces may it open, from /auth/workspaces
 async function checkSession(sessionCookie: string, language: string): Promise<SessionCheck> {
 	try {
 		const res = await fetch(`${process.env.NEXT_PUBLIC_BACKEND_API}/auth/workspaces`, {
@@ -139,8 +138,7 @@ export async function middleware(request: NextRequest) {
 			const loginUrl = new URL('/auth/login', request.url);
 			loginUrl.searchParams.set('next', path + request.nextUrl.search);
 			const redirect = NextResponse.redirect(loginUrl);
-			// the browser keeps its copy otherwise: deleting it on the request only
-			// hides it from this middleware pass
+			// the browser keeps its copy otherwise: deleting it on the request only hides it from this middleware pass
 			redirect.cookies.delete('token');
 			return redirect;
 		}

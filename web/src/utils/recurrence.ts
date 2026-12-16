@@ -1,6 +1,4 @@
-// The event builder edits only frequency, interval and end date of an iCal
-// RRULE; everything else (BYDAY, WKST, COUNT, ...) is kept from the stored rule
-// so a rename never silently changes when the event happens.
+// edits only frequency, interval and end date; the rest of the RRULE is kept so a rename never changes timing
 const editedParts = /^(FREQ|INTERVAL|UNTIL)=/;
 
 export function parseRepeatRule(rule: string): { frequency: string; interval: string; until: string } {

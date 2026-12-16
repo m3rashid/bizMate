@@ -14,8 +14,7 @@ import (
 	"github.com/pquerna/otp/totp"
 )
 
-// The RFC 6238 test key, base32("12345678901234567890"), built at runtime so
-// the repo holds no hardcoded credential-like literal. Not a real secret.
+// Test key base32("12345678901234567890") built at runtime so no credential-like literal is hardcoded; not a real secret.
 var rfc6238Secret = base32.StdEncoding.EncodeToString([]byte("12345678901234567890"))
 
 func withTwoFactorEnv(t *testing.T) {

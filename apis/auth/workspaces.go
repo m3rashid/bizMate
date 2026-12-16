@@ -335,8 +335,7 @@ func deleteWorkspace(w http.ResponseWriter, r *http.Request) error {
 		return utils.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Password is incorrect"))
 	}
 
-	// the soft delete and the access cleanup must commit together: a deleted
-	// workspace whose members still have access would be unrecoverable
+	// the soft delete and access cleanup must commit together: a deleted workspace with reachable members is unrecoverable.
 	tx, err := pgConn.Begin(r.Context())
 	if err != nil {
 		return utils.NewError(http.StatusInternalServerError)
@@ -353,8 +352,7 @@ func deleteWorkspace(w http.ResponseWriter, r *http.Request) error {
 		return utils.NewError(http.StatusNotFound)
 	}
 
-	// a soft delete alone would leave members and invites able to reach the
-	// workspace through the membership check, so drop both in the same request
+	// a soft delete alone leaves members and invites reaching the workspace; drop both in the same request.
 	if err := txQueries.RemoveAllUsersFromWorkspace(r.Context(), workspaceId); err != nil {
 		go utils.LogError(delete_workspace, userEmail, workspaceId, repository.WorkspaceObjectType, repository.LogData{"error": err.Error()})
 		return utils.NewError(http.StatusInternalServerError)
@@ -363,20 +361,17 @@ func deleteWorkspace(w http.ResponseWriter, r *http.Request) error {
 		go utils.LogError(delete_workspace, userEmail, workspaceId, repository.WorkspaceObjectType, repository.LogData{"error": err.Error()})
 		return utils.NewError(http.StatusInternalServerError)
 	}
-	// public form routes do not check membership: close the workspace's forms
-	// so existing anonymous links stop serving and accepting responses
+	// public form routes skip membership: close the workspace's forms so anonymous links stop serving and accepting
 	if err := txQueries.DeleteWorkspaceForms(r.Context(), workspaceId); err != nil {
 		go utils.LogError(delete_workspace, userEmail, workspaceId, repository.WorkspaceObjectType, repository.LogData{"error": err.Error()})
 		return utils.NewError(http.StatusInternalServerError)
 	}
-	// forms are soft-deleted, so the database cascade never fires: purge the
-	// stored responses in the same transaction or they outlive the workspace
+	// forms are soft-deleted, so no cascade fires: purge responses in the same transaction or they outlive the workspace
 	if err := txQueries.PurgeFormResponsesByWorkspace(r.Context(), workspaceId); err != nil {
 		go utils.LogError(delete_workspace, userEmail, workspaceId, repository.WorkspaceObjectType, repository.LogData{"error": err.Error()})
 		return utils.NewError(http.StatusInternalServerError)
 	}
-	// the agent estate must stop with the workspace: otherwise schedules keep
-	// creating runs that spend credits nobody can see or pause any more
+	// the agent estate must stop with the workspace: schedules would otherwise keep spending credits nobody can see.
 	if err := txQueries.PauseAllAgentsInWorkspace(r.Context(), workspaceId); err != nil {
 		go utils.LogError(delete_workspace, userEmail, workspaceId, repository.WorkspaceObjectType, repository.LogData{"error": err.Error()})
 		return utils.NewError(http.StatusInternalServerError)
@@ -464,9 +459,7 @@ func transferWorkspaceOwnership(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-// ensureWorkspaceAdmin grants the workspace-level admin bare permission when
-// the user does not already hold it directly. A role may already grant it; the
-// duplicate is harmless because permissions are additive.
+// ensureWorkspaceAdmin grants bare workspace admin if absent; role duplicates are harmless, permissions are additive.
 func ensureWorkspaceAdmin(ctx context.Context, queries *repository.Queries, userId, workspaceId uuid.UUID) error {
 	barePermissions, err := queries.GetUserBarePermissions(ctx, repository.GetUserBarePermissionsParams{
 		UserID:      userId,
@@ -525,10 +518,7 @@ func leaveWorkspace(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-// removeMemberAndGrants drops the membership together with the roles and bare
-// permissions it carried, so a later re-invite cannot restore old access.
-// pauseAgentsForDepartingMember stops everything a departing member's agents
-// could still do: runs fail closed on paused agents and connections are cut.
+// pauseAgentsForDepartingMember pauses a departing member's agents (runs fail closed) and cuts connections.
 func pauseAgentsForDepartingMember(ctx context.Context, queries *repository.Queries, userId, workspaceId uuid.UUID) {
 	agents, err := queries.ListAgentsByOwner(ctx, repository.ListAgentsByOwnerParams{WorkspaceID: workspaceId, OwnerID: userId})
 	if err == nil {
@@ -553,9 +543,7 @@ func pauseAgentsForDepartingMember(ctx context.Context, queries *repository.Quer
 }
 
 func removeMemberAndGrants(ctx context.Context, queries *repository.Queries, userId, workspaceId uuid.UUID) error {
-	// one transaction for the membership and everything it carried: a partial
-	// failure would either strand grants for a removed member or pause a
-	// member's agents while the membership stays
+	// one transaction for the membership and what it carried: a partial failure would strand grants or pause agents
 	pool, err := utils.GetPostgresDB()
 	if err != nil {
 		return err
@@ -603,8 +591,7 @@ func removeMemberAndGrants(ctx context.Context, queries *repository.Queries, use
 	return nil
 }
 
-// purgeMemberNotificationData drops what a removed member would otherwise keep
-// receiving: notification rows and their per-workspace preferences.
+// purgeMemberNotificationData drops a removed member's notification rows and per-workspace preferences.
 func purgeMemberNotificationData(ctx context.Context, queries *repository.Queries, userId, workspaceId uuid.UUID) error {
 	if err := queries.DeleteNotificationsForUserInWorkspace(ctx, repository.DeleteNotificationsForUserInWorkspaceParams{
 		UserID:      userId,

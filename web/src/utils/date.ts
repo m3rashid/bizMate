@@ -10,8 +10,7 @@ export type DateTimeFormatOptions = {
 const urduMonths = ['جنوری', 'فروری', 'مارچ', 'اپریل', 'مئی', 'جون', 'جولائی', 'اگست', 'ستمبر', 'اکتوبر', 'نومبر', 'دسمبر'];
 const urduDays = ['اتوار', 'پیر', 'منگل', 'بدھ', 'جمعرات', 'جمعہ', 'ہفتہ'];
 
-// date-fns ships no Urdu locale: reuse the English one and localize the names
-// the app actually formats (months, weekdays, day periods).
+// date-fns ships no Urdu locale: reuse English and localize the names the app formats (months, weekdays, day periods)
 const urdu: Locale = {
 	...enUS,
 	code: 'ur',

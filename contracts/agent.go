@@ -9,8 +9,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// stringListFromRaw decodes a jsonb string array; empty or malformed JSON
-// becomes an empty list, as the handlers did before.
+// stringListFromRaw decodes a jsonb string array; empty or malformed JSON becomes an empty list.
 func stringListFromRaw(raw []byte) []string {
 	out := []string{}
 	_ = json.Unmarshal(raw, &out)
@@ -65,8 +64,7 @@ func AgentScopeFromModel(scope repository.AgentScope) AgentScope {
 	return AgentScope{AgentID: scope.AgentID, ObjectType: scope.ObjectType, Level: scope.Level}
 }
 
-// AgentScopesFromModels keeps a nil list nil: the detail endpoint returned
-// null when an agent had no scopes.
+// AgentScopesFromModels keeps a nil list nil: the detail endpoint returned null when an agent had no scopes.
 func AgentScopesFromModels(scopes []repository.AgentScope) []AgentScope {
 	if scopes == nil {
 		return nil
@@ -78,8 +76,7 @@ func AgentScopesFromModels(scopes []repository.AgentScope) []AgentScope {
 	return out
 }
 
-// AgentDetail is the agent document plus its scopes. The agent fields are flat
-// because tygo does not flatten Go embedding.
+// AgentDetail is the agent document plus its scopes; fields are flat because tygo does not flatten Go embedding.
 type AgentDetail struct {
 	ID             uuid.UUID    `json:"id"`
 	WorkspaceID    uuid.UUID    `json:"workspace_id"`
@@ -152,8 +149,7 @@ func AgentRunsFromModels(runs []repository.AgentRun) []AgentRun {
 	return out
 }
 
-// AgentRunEvent is one stored event of a run. Payload stays bytes so the JSON
-// encoding (base64 in the run endpoint) is unchanged.
+// AgentRunEvent is one stored run event; Payload stays bytes so the JSON encoding (base64) is unchanged.
 type AgentRunEvent struct {
 	ID        int64     `json:"id"`
 	RunID     uuid.UUID `json:"run_id"`
@@ -438,8 +434,7 @@ func AgentUsageAgentsFromRows(rows []repository.ListAgentUsageForWorkspaceRow) [
 	return out
 }
 
-// AgentUsage is the credit usage report. The admin-only lists are pointers so
-// non-admins get no keys at all while admins still get [] when empty.
+// AgentUsage is the credit usage report; admin-only lists are pointers so non-admins get no keys, admins get [].
 type AgentUsage struct {
 	PeriodStart  string             `json:"period_start"`
 	ResetDate    string             `json:"reset_date"`

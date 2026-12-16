@@ -12,8 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-// The web client reads this row through the contract, so the contract must
-// serialize exactly like the sqlc row it replaces.
+// The web client reads this row through the contract, so it must serialize exactly like the sqlc row it replaces.
 func TestWorkspaceUserFromRowKeepsJSON(t *testing.T) {
 	roleID := uuid.MustParse("018f0000-0000-7000-8000-000000000001")
 	deactivated := true

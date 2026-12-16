@@ -6,9 +6,7 @@ import (
 	"bizMate/repository"
 )
 
-// emitChainedTrigger re-enters the trigger pipeline after a workflow-caused
-// write, so automation-created objects can start other workflows. depth bounds
-// the chain; the per-workflow rate limit bounds the rest.
+// emitChainedTrigger re-enters triggering after a workflow write so created objects can start workflows; depth caps it.
 func emitChainedTrigger(ctx context.Context, wf repository.Workflow, run repository.WorkflowRun, action repository.WorkflowAction, output map[string]interface{}) {
 	switch action.Type {
 	case ActionCreateTask:

@@ -38,8 +38,7 @@ func TestHasObjectScopedPermissions(t *testing.T) {
 }
 
 func TestCanGrantPermissions(t *testing.T) {
-	// the exact escalation from the audit: a bare permission-creator must not
-	// be able to mint a workspace-admin grant for themselves or anyone else
+	// the exact escalation from the audit: a bare permission-creator must not mint a workspace-admin grant for anyone
 	permissionCreatorOnly := repository.RolePermissions{{
 		ObjectType: repository.PermissionObjectType,
 		ObjectID:   uuid.Nil,

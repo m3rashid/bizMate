@@ -44,8 +44,7 @@ func webauthnInstance() (*webauthn.WebAuthn, error) {
 	})
 }
 
-// webauthnUser adapts a repository user plus its stored credentials to the
-// interface the WebAuthn library expects.
+// webauthnUser adapts a repository user plus its stored credentials to the interface the WebAuthn library expects.
 type webauthnUser struct {
 	user        repository.User
 	credentials []webauthn.Credential
@@ -244,9 +243,7 @@ func finishPasskeyRegistration(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return utils.NewError(http.StatusUnauthorized)
 	}
-	// the ceremony cookie alone is not authority: it must belong to the
-	// session that is registering the passkey (a shared browser can keep an
-	// old cookie for five minutes)
+	// the ceremony cookie is not authority: it must belong to the registering session (a shared browser can keep an old one).
 	if userID != utils.UserIDFromContext(r.Context()) {
 		return utils.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Invalid or expired passkey ceremony"))
 	}
@@ -468,8 +465,7 @@ func updatePasskeyCredential(r *http.Request, queries *repository.Queries, crede
 	})
 }
 
-// beginPasskeyPrimaryLogin starts a discoverable assertion: the user is not
-// known up front, the authenticator picks the passkey.
+// beginPasskeyPrimaryLogin starts a discoverable assertion: no user known up front, authenticator picks passkey.
 func beginPasskeyPrimaryLogin(w http.ResponseWriter, r *http.Request) error {
 	if !passkeysEnabled() {
 		return passkeyDenied(r)
@@ -552,8 +548,7 @@ func finishPasskeyPrimaryLogin(w http.ResponseWriter, r *http.Request) error {
 	}
 	clearCeremonyCookie(w)
 
-	// A user-verified passkey is already multi-factor; without user
-	// verification the passkey only proves possession, so 2FA still applies.
+	// A user-verified passkey is already multi-factor; without verification it only proves possession, so 2FA still applies.
 	userVerified := parsed.Response.AuthenticatorData.Flags.HasUserVerified()
 	if loggedInUser.TwoFactorEnabled && !userVerified {
 		challenge, err := generateTwoFactorChallenge(loggedInUser)
@@ -568,8 +563,7 @@ func finishPasskeyPrimaryLogin(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	if !loggedInUser.EmailVerified {
-		// same gate as password login: a passkey proves identity, not that the
-		// account's address is still the verified one
+		// same gate as password login: a passkey proves identity, not that the account's address is still the verified one
 		return utils.NewError(
 			http.StatusForbidden,
 			i18n.ToLocalStringCtx(r.Context(), "Please verify your email address before logging in. Check your inbox for the verification link."),

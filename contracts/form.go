@@ -9,9 +9,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-// Form mirrors the form row returned by the forms endpoints. Rich JSON fields
-// (the element tree, routing rules) are opaque here: the web app refines them
-// with its own union types.
+// Form mirrors the form row; rich JSON (element tree, routing rules) stays opaque, refined by the web app's unions.
 type Form struct {
 	ID                      uuid.UUID                           `json:"id"`
 	Deleted                 *bool                               `json:"deleted"`
@@ -76,8 +74,7 @@ func FormFromModel(form repository.Form) Form {
 	}
 }
 
-// FormSummary is one row of the forms list: the query leaves out the body and
-// routing rules, which only the single-form endpoint returns.
+// FormSummary is one forms-list row: no body or routing rules, which only the single-form endpoint returns.
 type FormSummary struct {
 	ID                      uuid.UUID  `json:"id"`
 	CreatedAt               time.Time  `json:"created_at"`
@@ -150,9 +147,7 @@ type CreateFormReqBody struct {
 	AllowResponseUpdate     bool       `json:"allow_response_update"`
 }
 
-// CreateFormWithBodyReqBody is the create request; a new form must start with
-// at least one element. The create fields are repeated flat because tygo does
-// not flatten embedded structs.
+// CreateFormWithBodyReqBody is the create request (min one element); fields are flat since tygo won't flatten embeds.
 type CreateFormWithBodyReqBody struct {
 	Title                   string              `json:"title" validate:"required,min=5,max=50"`
 	Description             string              `json:"description" validate:"max=50"`
@@ -173,8 +168,7 @@ type CreateFormWithBodyReqBody struct {
 	FormBody                repository.FormBody `json:"form_body" validate:"required,min=1"`
 }
 
-// UpdateFormReqBody is the update request. The create fields are repeated flat
-// because tygo does not flatten embedded structs.
+// UpdateFormReqBody is the update request; fields are flat because tygo does not flatten embedded structs.
 type UpdateFormReqBody struct {
 	Title                   string                              `json:"title" validate:"required,min=5,max=50"`
 	Description             string                              `json:"description" validate:"max=50"`

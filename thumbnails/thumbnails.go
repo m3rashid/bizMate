@@ -1,6 +1,4 @@
-// Package thumbnails renders uploaded assets to small jpeg previews. The API
-// only stores the result: generation runs in the thumbnail worker, fed by S3
-// object-created events, so no upload path has to know about it.
+// Package thumbnails renders assets to jpeg previews in the worker from S3 events; the API only stores the result.
 package thumbnails
 
 import (
@@ -44,8 +42,7 @@ const (
 	commandTimeout = 30 * time.Second
 )
 
-// ErrUnsupported means the file type has no preview; the asset keeps a null
-// thumbnail_key and the UI falls back to an icon.
+// ErrUnsupported means no preview: the asset keeps a null thumbnail_key and the UI shows an icon.
 var ErrUnsupported = errors.New("no thumbnail for this file type")
 
 // textTypes are file types that are text but do not use a text/* content type.
@@ -57,15 +54,12 @@ var textTypes = map[string]bool{
 	"application/csv":    true,
 }
 
-// Key is the S3 key of one asset's thumbnail. It lives under thumbnails/
-// while originals live under workspaces/, so the bucket notification that
-// feeds the worker can never re-trigger on a generated thumbnail.
+// Key is one asset's thumbnail S3 key under thumbnails/, so bucket notifications never re-trigger on it.
 func Key(workspaceID, assetID uuid.UUID) string {
 	return fmt.Sprintf("thumbnails/%s/%s.jpg", workspaceID, assetID)
 }
 
-// Generate renders one asset to a jpeg. It is deterministic for the same
-// bytes, so callers should not retry its errors.
+// Generate renders one asset to a jpeg; deterministic for the same bytes, so callers should not retry its errors.
 func Generate(ctx context.Context, contentType string, data []byte) ([]byte, error) {
 	mediaType, _, _ := mime.ParseMediaType(contentType)
 	switch {
@@ -85,9 +79,7 @@ func Generate(ctx context.Context, contentType string, data []byte) ([]byte, err
 	return nil, ErrUnsupported
 }
 
-// maxImagePixels bounds a decoded image: a 4MB upload can still be a
-// decompression bomb (a tiny PNG that decodes to gigabytes of pixels), and the
-// downscale happens only after Decode.
+// maxImagePixels bounds decoding: a 4MB upload can still be a decompression bomb, and downscale happens after Decode.
 const maxImagePixels = 50_000_000
 
 // decodeImageBounded checks the declared dimensions before decoding.
@@ -121,8 +113,7 @@ func fit(src image.Image) image.Image {
 	return dst
 }
 
-// canvas centers a fitted image on a white size x size square, for
-// document-like previews where cropping would hide content.
+// canvas centers a fitted image on a white square for document-like previews where cropping would hide content.
 func canvas(src image.Image) image.Image {
 	dst := image.NewRGBA(image.Rect(0, 0, size, size))
 	draw.Draw(dst, dst.Bounds(), image.White, image.Point{}, draw.Src)
@@ -171,9 +162,7 @@ func pdfThumbnail(ctx context.Context, data []byte) ([]byte, error) {
 	return encodeJPEG(canvas(img))
 }
 
-// videoThumbnail grabs a frame with ffmpeg. One second in avoids the black
-// fade-in frame; shorter clips produce no frame there, so it falls back to
-// the very first one.
+// videoThumbnail grabs an ffmpeg frame one second in (avoiding the black fade-in), falling back to the first frame.
 func videoThumbnail(ctx context.Context, data []byte) ([]byte, error) {
 	if _, err := exec.LookPath("ffmpeg"); err != nil {
 		return nil, fmt.Errorf("ffmpeg is not installed: %w", err)
@@ -234,8 +223,7 @@ func textThumbnail(data []byte) ([]byte, error) {
 	return encodeJPEG(dst)
 }
 
-// firstLines returns at most textLines lines from the start of a text file,
-// capped in bytes so a huge log never gets fully scanned.
+// firstLines returns at most textLines lines from a text file, byte-capped so a huge log is never fully scanned.
 func firstLines(data []byte) []string {
 	if len(data) > 4096 {
 		data = data[:4096]

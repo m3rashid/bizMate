@@ -10,21 +10,7 @@ import (
 	"bizMate/apis/auth"
 )
 
-// fixtures.json is the contract between the seeder and Playwright specs.
-// Schema (also documented in infra/seed/README.md):
-//
-//	{
-//	  "version": 1, "scale": 100, "seed": 20261208,
-//	  "password": "password123",
-//	  "fillerEmailPattern": "e2e-user-%04d@bizmate.test", "fillerUsers": 1995,
-//	  "workspace": {"id": "...", "name": "E2E Workspace 0001"},
-//	  "users": {"owner": {"id","name","email","password","role"}, ...,
-//	            "admin", "member", "viewer", "invitee"},
-//	  "invites": [{"target","id","workspaceId","email","token","acceptPath"}],
-//	  "passwordReset": {"userId","email","token","resetPath"},
-//	  "sampleFormId": "...", "sampleCalendarEventId": "...",
-//	  "counts": {"users","workspaces","projects","tasks","workflows","forms","formResponses","calendarEvents","activityLogs"}
-//	}
+// fixtures.json is the contract between the seeder and Playwright specs (schema in infra/seed/README.md).
 type fixtures struct {
 	Version            int                    `json:"version"`
 	Scale              int                    `json:"scale"`

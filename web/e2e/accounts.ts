@@ -3,8 +3,7 @@ import { tokenFromMailbox } from './mailbox';
 import { request as playwrightRequest } from '@playwright/test';
 import { createHmac, randomUUID } from 'node:crypto';
 
-// Throwaway password for e2e accounts, generated at runtime so the repo holds
-// no credential-like literal. The caller keeps it to log the account in.
+// Throwaway e2e password, generated at runtime so the repo holds no credential-like literal; callers keep it to log the account in.
 export function randomPassword() {
 	return randomUUID();
 }
@@ -17,10 +16,7 @@ export type RegisteredUser = {
 	state: StorageState;
 };
 
-// Registers a unique user through the public API, verifies the address from the
-// delivered email and logs in. Registration alone opens no session: the address
-// must be verified first. Used when a flow needs a fresh account (invitee,
-// password reset, extra workspace member) without a full UI registration.
+// Registers a unique user via the API, verifies the address from the delivered mail and logs in (registration alone opens no session), for flows needing a fresh account.
 export async function registerUser(baseURL: string | undefined, data: { name: string; email: string; password: string }): Promise<RegisteredUser> {
 	const context = await playwrightRequest.newContext({
 		baseURL,

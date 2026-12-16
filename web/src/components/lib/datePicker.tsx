@@ -67,8 +67,7 @@ function datePickerReducer(state: State, action: Action): State {
 		};
 	} else if (action.type === 'CHANGE_MONTH') {
 		const newMonth = months.indexOf(action.month);
-		// never mutate the Date in state, and pin the day to 1: Jan 31
-		// switching to February would otherwise roll into March
+		// never mutate the Date in state, and pin the day to 1: Jan 31 to February would otherwise roll into March
 		const newDate = new Date(state.currentMonth.getFullYear(), newMonth, 1);
 		return {
 			...state,
@@ -136,8 +135,7 @@ export const DatePicker = (props: DatePickerProps) => {
 	const locale = useDateLocale();
 	const { onDateChange } = props;
 
-	// only an explicit default/value preselects a day; otherwise the field is
-	// empty until the user picks one (a required date must not pass unseen)
+	// only an explicit default/value preselects a day; otherwise empty until picked (a required date must not pass unseen)
 	const initialDate = props.defaultValue ?? (props.value ? new Date(props.value) : null);
 	const initialHour = initialDate?.getHours() ?? 0;
 

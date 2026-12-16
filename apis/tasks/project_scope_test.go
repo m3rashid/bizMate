@@ -9,8 +9,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// A task must never reference a project outside the workspace: the write is
-// refused instead of storing a cross-tenant id.
+// A task must never reference a project outside the workspace: the write is refused, not stored as a cross-tenant id.
 func TestTaskProjectMustBelongToWorkspace(t *testing.T) {
 	env := harness.Require(t)
 

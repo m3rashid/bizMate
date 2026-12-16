@@ -10,8 +10,7 @@ import (
 
 var recoverLog io.Writer = os.Stderr
 
-// Recover renders a panic as the standard 500 envelope. The panic value and
-// stack only reach stderr, never the client.
+// Recover renders a panic as the 500 envelope; the panic value and stack reach stderr, never the client.
 func Recover(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		defer func() {

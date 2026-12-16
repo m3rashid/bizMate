@@ -121,8 +121,7 @@ func credentialsLogin(w http.ResponseWriter, r *http.Request) error {
 	queries := repository.New(pgConn)
 	user, err := queries.GetUserByEmail(r.Context(), reqBody.Email)
 	if err != nil {
-		// same bcrypt cost as a real check: an unknown email must not answer
-		// faster than a wrong password
+		// same bcrypt cost as a real check: an unknown email must not answer faster than a wrong password
 		_ = bcrypt.CompareHashAndPassword([]byte(dummyPasswordHash), []byte(reqBody.Password))
 		go utils.LogError(
 			user_login,
@@ -217,8 +216,7 @@ func credentialsRegister(w http.ResponseWriter, r *http.Request) error {
 		)
 	}
 
-	// signup needs a working mailer: without a sender the verification email is
-	// skipped and the account can never be verified, logged into or recovered
+	// signup needs a working mailer: without a sender the verification email is skipped and the account is unrecoverable.
 	if utils.Env.MailerEmail == "" {
 		go utils.LogError(
 			user_register,
@@ -290,9 +288,7 @@ func credentialsRegister(w http.ResponseWriter, r *http.Request) error {
 
 	go addUserToCache(user)
 
-	// a password signup has not proven it owns the address yet, so it gets no
-	// session: only the verification link sent to the address. Google signups
-	// arrive already verified from Google.
+	// a password signup has not proven the address: no session, only the verification link; Google arrivals are already verified.
 	if token, err := generateEmailVerificationToken(user.ID, user.Email, user.Password); err != nil {
 		go utils.LogError(
 			user_register,
@@ -313,10 +309,7 @@ func credentialsRegister(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-// sendRegistrationEmailTaken answers a duplicate signup without confirming that
-// the email already has an account: a distinct 409 lets anyone enumerate users
-// for phishing. The absent session cookie still gives it away; fully closing
-// that needs email verification.
+// sendRegistrationEmailTaken hides duplicate signups: a distinct 409 enables user enumeration for phishing.
 func sendRegistrationEmailTaken(w http.ResponseWriter, r *http.Request) error {
 	utils.SendJSON(w, http.StatusOK, utils.SendResponse[any](
 		nil,
@@ -371,8 +364,7 @@ func paginateWorkspaceUsers(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-// listWorkspaceMembers returns the distinct members of the workspace for
-// pickers. It needs only membership (the middleware), not user read access.
+// listWorkspaceMembers returns distinct workspace members for pickers; needs only membership, not user read access.
 func listWorkspaceMembers(w http.ResponseWriter, r *http.Request) error {
 	_, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
 

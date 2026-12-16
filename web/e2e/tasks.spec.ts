@@ -232,8 +232,7 @@ test.describe('tasks', () => {
 			await expect(async () => {
 				const before = await (await owner.get(`/api/${workspaceId}/tasks/one/${id}`)).json();
 				if (before.data.status === 'done') return;
-				// the card can sit below the fold in a long column: a drag outside
-				// the viewport hits nothing
+				// the card can sit below the fold in a long column: a drag outside the viewport hits nothing
 				await card.scrollIntoViewIfNeeded();
 				const cardBox = (await card.boundingBox())!;
 				const columnBox = (await doneColumn.boundingBox())!;
@@ -273,8 +272,7 @@ test.describe('tasks', () => {
 			await page.keyboard.press('Space');
 			await expect(card).toHaveClass(/opacity-40/);
 
-			// walk towards the Done column's center on the 25px arrow grid; the
-			// column rings while it is the drop target, so stop as soon as it does
+			// walk towards the Done column's center on the 25px arrow grid; the column rings while it is the drop target, so stop as soon as it does
 			const cardBox = (await card.boundingBox())!;
 			const doneBox = (await doneColumn.boundingBox())!;
 			const dx = doneBox.x + doneBox.width / 2 - (cardBox.x + cardBox.width / 2);
@@ -346,8 +344,7 @@ test.describe('tasks', () => {
 			await page.reload();
 			await expect(page.getByText('1/1 · 100%')).toBeVisible();
 
-			// deleting the project unassigns its tasks instead of deleting them.
-			// The delete action lives on the list card, not the detail page.
+			// deleting the project unassigns its tasks instead of deleting them; the delete action lives on the list card, not the detail page.
 			await page.goto(`/app/${workspaceId}/projects`);
 			const card = page.locator('div.relative.h-min', { hasText: projectName }).first();
 			await card.getByRole('button', { name: 'Delete project' }).click();

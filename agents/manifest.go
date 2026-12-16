@@ -2,10 +2,7 @@ package agents
 
 import "strings"
 
-// ToolSource declares where one tool family's implementation lives. The
-// registry test enforces it: a tool bound outside Authoritative fails unless
-// that exact tool is listed in Exceptions with a reason. This is what keeps a
-// module from growing a second, silently divergent implementation.
+// ToolSource declares where a tool family lives; the registry test enforces it to prevent divergent implementations.
 type ToolSource struct {
 	Module        string
 	Authoritative string
@@ -13,10 +10,7 @@ type ToolSource struct {
 	Exceptions map[string]string
 }
 
-// toolManifest is the single table of authoritative implementations. When a
-// module moves into a service, change its entry here first: every tool that
-// still bypasses the service then fails the test until it is migrated or
-// explicitly excepted.
+// toolManifest: the table of authoritative implementations; change it here first, bypassing tools fail until migrated.
 var toolManifest = []ToolSource{
 	{Module: "activity", Authoritative: "bizMate/agents"},
 	{Module: "approvals", Authoritative: "bizMate/agents"},

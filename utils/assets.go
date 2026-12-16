@@ -1,5 +1,4 @@
-// Uploaded files: one Postgres row per file and the S3 object it points at.
-// Consumers reference the row from their own records.
+// Uploaded files: one Postgres row per file and the S3 object it points at; consumers reference the row.
 
 package utils
 
@@ -20,13 +19,10 @@ import (
 )
 
 const (
-	// UnattachedTTL bounds an upload nobody used yet; DraftTTL keeps files a
-	// saved form draft still points at.
+	// UnattachedTTL bounds an unused upload; DraftTTL keeps files a saved form draft still points at.
 	UnattachedTTL = 24 * time.Hour
 	DraftTTL      = 30 * 24 * time.Hour
-	// MaxFileSize keeps the old 4MB ceiling. Presigned uploads no longer hit
-	// Fiber's body limit, so this is now a product limit.
-	// shortcut: fixed 4MB, make it per-workspace when storage plans exist.
+	// MaxFileSize is a product limit now that presigned uploads bypass the body limit; shortcut: fixed 4MB, per-workspace later.
 	MaxFileSize = 4 * 1024 * 1024
 
 	cleanupInterval = time.Hour
@@ -52,8 +48,7 @@ type Upload struct {
 	Headers   map[string]string
 }
 
-// ObjectKey is the S3 key of one asset. It is always generated here from
-// server-side ids, never accepted from the client.
+// ObjectKey is the S3 key of one asset, always generated from server-side ids, never accepted from the client.
 func ObjectKey(workspaceID, assetID uuid.UUID) string {
 	return fmt.Sprintf("workspaces/%s/assets/%s", workspaceID, assetID)
 }
@@ -98,9 +93,7 @@ func CreateUpload(ctx context.Context, q *repository.Queries, params CreateParam
 	return Upload{AssetID: asset.ID, UploadURL: uploadURL, Headers: flatHeaders}, nil
 }
 
-// ValidateForAttach resolves an asset a consumer wants to reference. The
-// object must exist in S3 with the size recorded at signing time, so a
-// client that skipped or tampered with the upload cannot attach a phantom file.
+// ValidateForAttach resolves a referenced asset; S3 must have the signed size, so a tampered upload cannot attach.
 func ValidateForAttach(ctx context.Context, q *repository.Queries, assetID, workspaceID uuid.UUID) (repository.Asset, error) {
 	asset, err := q.GetAsset(ctx, repository.GetAssetParams{ID: assetID, WorkspaceID: workspaceID})
 	if err != nil {
@@ -132,8 +125,7 @@ func AttachMany(ctx context.Context, q *repository.Queries, ids []uuid.UUID, wor
 	return firstErr
 }
 
-// ExtendForDraft keeps files referenced by a saved draft alive for the draft
-// window instead of the short unattached one.
+// ExtendForDraft keeps files referenced by a saved draft alive for the draft window, not the short unattached one.
 func ExtendForDraft(ctx context.Context, q *repository.Queries, ids []uuid.UUID, workspaceID uuid.UUID) error {
 	if len(ids) == 0 {
 		return nil
@@ -145,9 +137,7 @@ func ExtendForDraft(ctx context.Context, q *repository.Queries, ids []uuid.UUID,
 	})
 }
 
-// Delete removes the row first and the objects best effort: a failed S3
-// delete only leaves orphans, while the reverse order would leave a row
-// pointing at nothing.
+// Delete removes the row first: a failed S3 delete only orphans bytes, the reverse order would leave a dangling row.
 func Delete(ctx context.Context, q *repository.Queries, asset repository.Asset) error {
 	if err := q.DeleteAsset(ctx, repository.DeleteAssetParams{ID: asset.ID, WorkspaceID: asset.WorkspaceID}); err != nil {
 		return err
@@ -181,8 +171,7 @@ func SignedGetURL(asset repository.Asset) (string, error) {
 	return PresignGetObject(asset.ObjectKey, asset.Name, asset.ContentType)
 }
 
-// StartCleanupWorker deletes expired, never-attached uploads from Postgres
-// and S3. Mongo's TTL did this for the old file collections.
+// StartCleanupWorker deletes expired, never-attached uploads from Postgres and S3.
 func StartCleanupWorker() {
 	go func() {
 		ticker := time.NewTicker(cleanupInterval)

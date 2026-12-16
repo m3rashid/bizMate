@@ -57,8 +57,7 @@ func TestBuildDatasetCounts(t *testing.T) {
 		}
 	}
 
-	// workflows must be wired to a real form in their own workspace, and the
-	// E2E workspace must stay quiet: its dispatches would fire enabled flows
+	// workflows must point at a form in their own workspace; the E2E workspace stays quiet or dispatches fire flows
 	formsByID := map[string]seedForm{}
 	for _, form := range ds.Forms {
 		formsByID[form.ID.String()] = form

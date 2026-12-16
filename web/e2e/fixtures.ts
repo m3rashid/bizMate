@@ -12,8 +12,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
-// fixtures.json is written by infra/seed and mounted read-only into the
-// Playwright container (see docker-compose.test.yml).
+// fixtures.json is written by infra/seed and mounted read-only into the Playwright container (see docker-compose.test.yml).
 export const FIXTURES_PATH = process.env.E2E_FIXTURES_PATH ?? '/fixtures/fixtures.json';
 
 // Storage states are written once by global-setup and reused by every worker.
@@ -57,8 +56,7 @@ export function loadFixtures(): FixturesData {
 	return JSON.parse(fs.readFileSync(FIXTURES_PATH, 'utf8')) as FixturesData;
 }
 
-// Runs one statement against the stack's Postgres (psql ships in the e2e
-// image). Used to backdate rows a test cannot age through the clock.
+// Runs one statement against the stack's Postgres (psql ships in the e2e image), to backdate rows a test cannot age through the clock.
 export function runSql(sql: string) {
 	const uri = process.env.POSTGRES_URI;
 	if (!uri) throw new Error('POSTGRES_URI is not set');
@@ -82,8 +80,7 @@ export function originOf(baseURL?: string): string {
 	return (baseURL ?? 'https://bizmate.test').replace(/\/+$/, '');
 }
 
-// findUserPage scans the paginated users API for a member's email, so specs
-// never assume the new member landed on page 1.
+// findUserPage scans the paginated users API for a member's email, so specs never assume the new member landed on page 1.
 export async function findUserPage(api: APIRequestContext, workspaceId: string, email: string, limit = 15): Promise<number> {
 	for (let pageNo = 1; pageNo <= 100; pageNo++) {
 		const body = await (await api.get(`/api/auth/${workspaceId}/users/all?page=${pageNo}&limit=${limit}`)).json();
@@ -97,9 +94,7 @@ export async function findUserPage(api: APIRequestContext, workspaceId: string, 
 // One id per worker process, so reruns on the same stack never reuse rows.
 const runId = `${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`.slice(0, 6);
 
-// Unique per test invocation and per worker: safe to embed in names, emails
-// and other written entities so parallel tests never share a row. Kept short:
-// role names are limited to 50 characters in Postgres.
+// Unique per test invocation and per worker, safe to embed in names and emails so parallel tests never share a row; kept short because Postgres role names are limited to 50 characters.
 export function uniqueSuffix(testInfo: TestInfo): string {
 	const project = testInfo.project.name.replace(/[^a-zA-Z0-9]+/g, '').slice(0, 4);
 	// a retry must not collide with the rows its previous attempt created
@@ -107,9 +102,7 @@ export function uniqueSuffix(testInfo: TestInfo): string {
 	return `${project}-${testInfo.workerIndex}-${testInfo.testId.slice(0, 8)}-${runId}${retry}`;
 }
 
-// HeadlessUI dialogs animate in. Clicking a control while the panel is still
-// moving can land on the backdrop and dismiss the dialog instead, so specs wait
-// until the panel's bounding box stops changing before interacting with it.
+// HeadlessUI dialogs animate in, and clicking a moving panel can hit the backdrop and dismiss it, so wait until its bounding box stops changing.
 export async function waitForSettled(locator: Locator) {
 	await expect(locator).toBeVisible();
 	let previous: Awaited<ReturnType<Locator['boundingBox']>> = null;
@@ -149,8 +142,7 @@ export const test = base.extend<HarnessFixtures>({
 				baseURL,
 				ignoreHTTPSErrors: true,
 				storageState: resolveSession(session),
-				// cookie auth is CSRF-checked for unsafe methods: the backend
-				// requires the browser's Origin on every mutation
+				// cookie auth is CSRF-checked for unsafe methods: the backend requires the browser's Origin on every mutation
 				extraHTTPHeaders: { Origin: originOf(baseURL), 'Accept-Language': 'en' },
 			});
 			cache.set(key, context);

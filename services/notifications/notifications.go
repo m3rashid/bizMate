@@ -1,5 +1,4 @@
-// Package notifications holds notification delivery shared by HTTP handlers and
-// background workers. It must not import fiber: the workflow worker links it.
+// Package notifications is notification delivery shared by HTTP handlers and workers; it must not import fiber.
 package notifications
 
 import (
@@ -17,8 +16,7 @@ const (
 	AgentCategory    = "agent"
 )
 
-// ResolveNotificationDelivery applies the user's stored preference for a
-// category; no preference means both channels are on.
+// ResolveNotificationDelivery applies stored preferences per category; no preference means both channels on.
 func ResolveNotificationDelivery(stored []repository.NotificationPreference, category string) (inApp, email bool) {
 	for _, pref := range stored {
 		if pref.Category == category {
@@ -28,9 +26,7 @@ func ResolveNotificationDelivery(stored []repository.NotificationPreference, cat
 	return true, true
 }
 
-// NotifyWorkflowAction creates one inbox row per recipient for a workflow
-// action, honoring each user's notification preferences. Best-effort: a
-// failure never fails the workflow run.
+// NotifyWorkflowAction creates an inbox row per recipient honoring preferences; best-effort, never fails the run.
 func NotifyWorkflowAction(
 	ctx context.Context,
 	queries *repository.Queries,
@@ -96,9 +92,7 @@ func NotifyWorkflowAction(
 	}
 }
 
-// NotifyAgentUser creates one inbox row for a user about an agent event,
-// honoring their notification preferences. Best-effort: a failure never fails
-// the agent run.
+// NotifyAgentUser creates an inbox row about an agent event honoring preferences; best-effort, never fails the run.
 func NotifyAgentUser(
 	ctx context.Context,
 	queries *repository.Queries,

@@ -18,9 +18,7 @@ import (
 
 var ErrInvalidSchedule = errors.New("invalid schedule")
 
-// ParseSchedule supports "every <n>m", "every <n>h" and "daily HH:MM" in the
-// location of now. shortcut: no cron expressions yet; the workflow scheduler
-// owns richer schedules, upgrade here when agents need them.
+// ParseSchedule: "every <n>m|h" and "daily HH:MM" local to now. shortcut: no cron yet; upgrade when agents need it.
 func ParseSchedule(spec string, now time.Time) (time.Time, error) {
 	normalized := strings.ToLower(strings.TrimSpace(spec))
 
@@ -50,8 +48,7 @@ func ParseSchedule(spec string, now time.Time) (time.Time, error) {
 		}
 		next := time.Date(now.Year(), now.Month(), now.Day(), clock.Hour(), clock.Minute(), 0, 0, now.Location())
 		if !next.After(now) {
-			// re-derive from the date instead of adding 24h: across a DST
-			// change the wall clock must stay at HH:MM
+			// re-derive from the date instead of adding 24h: across a DST change the wall clock must stay at HH:MM
 			year, month, day := now.AddDate(0, 0, 1).Date()
 			next = time.Date(year, month, day, clock.Hour(), clock.Minute(), 0, 0, now.Location())
 		}
@@ -150,8 +147,7 @@ func runDueSchedules(ctx context.Context, q utils.Queue) {
 			next = now.Add(24 * time.Hour)
 		}
 
-		// a paused agent must not consume its slot: leave the schedule due so
-		// it fires once when the agent is resumed
+		// a paused agent must not consume its slot: leave the schedule due so it fires once when the agent is resumed
 		agentRow, agentErr := queries.GetAgentById(ctx, schedule.AgentID)
 		if agentErr != nil || agentRow.Status != "active" {
 			continue

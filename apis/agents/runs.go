@@ -34,8 +34,7 @@ func createAgentRun(w http.ResponseWriter, r *http.Request) error {
 	if agent.Status != "active" {
 		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "This agent is paused"))
 	}
-	// the workspace policy is the gate, not just the agent row: a paused
-	// workspace must not spend model calls or credits
+	// the workspace policy is the gate, not just the agent row: a paused workspace must not spend model calls or credits
 	policy, err := queries.GetWorkspaceAgentPolicy(r.Context(), agent.WorkspaceID)
 	if errors.Is(err, pgx.ErrNoRows) || (err == nil && !policy.Enabled) {
 		return utils.NewError(http.StatusForbidden, i18n.ToLocalStringCtx(r.Context(), "Agents are not enabled in this workspace"))
@@ -226,8 +225,7 @@ func streamAgentRun(w http.ResponseWriter, r *http.Request) error {
 			return nil
 		}
 
-		// poll as a fallback for a NOTIFY that arrived before subscribing;
-		// the wake channel makes the common case immediate
+		// poll as a fallback for a NOTIFY that arrived before subscribing; the wake channel makes the common case immediate
 		select {
 		case <-wake:
 		case <-time.After(500 * time.Millisecond):
@@ -244,8 +242,7 @@ func streamAgentRun(w http.ResponseWriter, r *http.Request) error {
 	}
 }
 
-// loadRunForActor returns a run in this workspace if the caller owns its agent
-// or can manage agents.
+// loadRunForActor returns a run in this workspace if the caller owns its agent or can manage agents.
 func loadRunForActor(r *http.Request, queries *repository.Queries) (repository.AgentRun, repository.Agent, error) {
 	userId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
 	if userId == uuid.Nil || workspaceId == uuid.Nil {

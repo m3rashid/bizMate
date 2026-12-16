@@ -32,8 +32,7 @@ func listApprovals(w http.ResponseWriter, r *http.Request) error {
 	}
 	queries := repository.New(pgConn)
 
-	// managers see the whole workspace's pending approvals; everyone else
-	// sees their own
+	// managers see the whole workspace's pending approvals; everyone else sees their own
 	ownerID := pgtype.UUID{Bytes: userId, Valid: true}
 	if permissions.HasPermissionRequest(r, repository.AgentObjectType, repository.PermissionLevelUpdate) {
 		ownerID = pgtype.UUID{}
@@ -254,8 +253,7 @@ func decideApproval(w http.ResponseWriter, r *http.Request) error {
 		action.Input = req.Input
 	}
 
-	// the proposal is re-checked at decision time: permissions may have been
-	// revoked while the approval was waiting
+	// the proposal is re-checked at decision time: permissions may have been revoked while the approval was waiting
 	registry := agentdomain.DefaultRegistry()
 	env := agentdomain.ActorEnv(queries, run)
 	_, reason, checkErr := registry.Check(r.Context(), env, action.ToolName)

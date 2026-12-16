@@ -140,8 +140,7 @@ func listAgents(w http.ResponseWriter, r *http.Request) error {
 	queries := repository.New(pgConn)
 
 	var agents []repository.Agent
-	// the manage level (update) sees the whole workspace; everyone else sees
-	// only their own agents
+	// the manage level (update) sees the whole workspace; everyone else sees only their own agents
 	if permissions.HasPermissionRequest(r, repository.AgentObjectType, repository.PermissionLevelUpdate) {
 		agents, err = queries.ListAgentsByWorkspace(r.Context(), workspaceId)
 	} else {
@@ -256,8 +255,7 @@ func updateAgentScopes(w http.ResponseWriter, r *http.Request) error {
 		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), err.Error()))
 	}
 
-	// validate against the owner's permissions, not the caller's: an admin
-	// managing someone else's agent cannot widen it past its owner
+	// validate against the owner's permissions, not the caller's: an admin cannot widen someone else's agent.
 	ownerPermissions, err := permissionservice.GetUserPermissions(r.Context(), agent.OwnerID, agent.WorkspaceID)
 	if err != nil {
 		return utils.NewError(http.StatusInternalServerError)
@@ -305,9 +303,7 @@ func updateAgentScopes(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-// loadManageableAgent returns an agent the caller owns, or one they can manage
-// with the agent manage level (update). It also enforces workspace membership
-// of the agent itself.
+// loadManageableAgent returns an agent the caller owns or can manage (update level), enforcing workspace membership.
 func loadManageableAgent(r *http.Request, queries *repository.Queries) (repository.Agent, error) {
 	userId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
 	if userId == uuid.Nil || workspaceId == uuid.Nil {

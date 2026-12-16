@@ -43,9 +43,7 @@ type UpdateInput struct {
 	ProjectID   *uuid.UUID `json:"project_id"`
 }
 
-// Update changes the editable fields of a task and dispatches the task trigger.
-// Nil fields are left untouched: the agent tool may send only what it means to
-// change, while the UI sends every field.
+// Update changes editable fields and dispatches the trigger; nil fields stay untouched for the agent, the UI sends all.
 func Update(ctx context.Context, actor permissions.Actor, input UpdateInput) (repository.Task, error) {
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {

@@ -6,8 +6,7 @@ import (
 	"testing"
 )
 
-// The worker must not depend on the HTTP layer: workflow code may never import
-// apis/*. Shared logic belongs in services/* instead.
+// The worker must not depend on the HTTP layer: workflow code never imports apis/*; shared logic lives in services/*.
 func TestWorkerHasNoAPIDependency(t *testing.T) {
 	out, err := exec.Command("go", "list", "-deps", ".").Output()
 	if err != nil {

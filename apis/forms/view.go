@@ -14,10 +14,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// formViewerKey identifies a viewer for de-duplication without storing their
-// IP: an HMAC of the IP keyed by the server secret. The user agent is
-// deliberately not part of the key: it is fully client-controlled and every
-// spoofed value used to create a new document.
+// formViewerKey identifies viewers without storing IP: an HMAC of the IP; user agent is excluded as spoofable.
 func formViewerKey(secret, ip string) string {
 	mac := hmac.New(sha256.New, []byte(secret))
 	mac.Write([]byte(ip))
@@ -36,8 +33,7 @@ func viewSource(referer string) string {
 	return parsed.Hostname()
 }
 
-// viewDevice classifies the user agent into the device families the analytics
-// page reports.
+// viewDevice classifies the user agent into the device families the analytics page reports.
 func viewDevice(userAgent string) string {
 	ua := strings.ToLower(userAgent)
 	switch {
@@ -50,9 +46,7 @@ func viewDevice(userAgent string) string {
 	}
 }
 
-// recordFormView stores one public view of a form for the form analytics
-// page; the caller is anonymous, so the form is resolved by URL and a failed
-// insert never blocks the form page.
+// recordFormView stores a public view; anonymous callers resolve the form by URL, and failures never block the page.
 func recordFormView(w http.ResponseWriter, r *http.Request) error {
 	formId, err := utils.StringToUuid(r.PathValue("formId"))
 	if err != nil {
@@ -73,8 +67,7 @@ func recordFormView(w http.ResponseWriter, r *http.Request) error {
 		return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown form"))
 	}
 
-	// mirror the page's display checks: a visitor who only sees "not accepting
-	// responses" or a login prompt must not count as a view
+	// mirror the page's display checks: a visitor seeing only "not accepting responses" or a login prompt is not a view
 	userId, _ := utils.UserAndWorkspaceIDsFromContext(r.Context())
 	if form.Active == nil || !*form.Active {
 		// inactive forms are members-only, matching getOneForm

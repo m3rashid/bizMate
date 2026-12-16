@@ -25,8 +25,7 @@ func forgotPassword(w http.ResponseWriter, r *http.Request) error {
 	email := normalizeEmail(reqBody.Email)
 	genericMessage := i18n.ToLocalStringCtx(r.Context(), "If an account with that email exists, a password reset link has been sent")
 
-	// same generic response while cooling down, and checked before the lookup,
-	// so the throttle cannot be used to enumerate accounts
+	// same generic response while cooling down, checked before the lookup so the throttle cannot enumerate accounts.
 	if !utils.AllowPasswordResetEmail(email) {
 		utils.SendJSON(w, http.StatusOK, utils.SendResponse[any](nil, genericMessage))
 		return nil
@@ -72,8 +71,7 @@ func forgotPassword(w http.ResponseWriter, r *http.Request) error {
 		return nil
 	}
 
-	// best-effort: mail failures stay invisible to the caller so account
-	// existence cannot be inferred from the response
+	// best-effort: mail failures stay invisible to the caller so account existence cannot be inferred from the response
 	go func() {
 		pgConn, err := utils.GetPostgresDB()
 		if err != nil {
@@ -156,19 +154,16 @@ func resetPassword(w http.ResponseWriter, r *http.Request) error {
 		)
 		return utils.NewError(http.StatusInternalServerError)
 	}
-	// another request already used this link (or the password changed) between
-	// the read and the update: the hash no longer matched, so nothing was written
+	// another request used this link (or changed the password) between read and update: the hash no longer matched.
 	if rows == 0 {
 		return sendInvalidPasswordResetLink(w, r)
 	}
 
-	// the version bump already invalidates old tokens; revoke the rows too so
-	// the account page does not keep listing them as active devices
+	// the version bump already invalidates old tokens; revoke the rows too so the account page stops listing them as devices.
 	if err := queries.RevokeAllUserSessions(r.Context(), user.ID); err != nil {
 		go utils.LogError(reset_password, user.Email, uuid.Nil, repository.UserObjectType, repository.LogData{"error": err.Error()})
 	}
-	// a credential change also kills external agent connections, whose OAuth
-	// tokens are not user sessions and would otherwise keep working
+	// a credential change also kills external agent connections: their OAuth tokens are not sessions and would keep working.
 	oauthdomain.RevokeConnectionsForUser(r.Context(), queries, user.ID)
 
 	utils.RecordLoginSuccess(user.Email)
@@ -177,8 +172,7 @@ func resetPassword(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-// sendInvalidPasswordResetLink answers every bad-token case identically, so a
-// caller cannot distinguish expiry, reuse, a deleted user, or a Google account.
+// sendInvalidPasswordResetLink answers every bad-token case identically to hide expiry, reuse or deleted user.
 func sendInvalidPasswordResetLink(w http.ResponseWriter, r *http.Request) error {
 	utils.SendJSON(w, http.StatusBadRequest, contracts.ApiResponse[any]{
 		Data:    nil,
@@ -188,9 +182,7 @@ func sendInvalidPasswordResetLink(w http.ResponseWriter, r *http.Request) error 
 	return nil
 }
 
-// canRecoverAccount reports whether a reset link may be sent: only a
-// credentials account whose address was proven may recover, otherwise a
-// mistyped signup address could hand the account to a stranger.
+// canRecoverAccount requires verified credentials, so a mistyped signup address cannot hand the account to a stranger.
 func canRecoverAccount(user repository.User) bool {
 	return user.Provider == repository.PROVIDER_CREDENTIALS && user.EmailVerified
 }

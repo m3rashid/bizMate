@@ -1,7 +1,4 @@
-// Command seed builds the deterministic dataset the E2E stack and local dev
-// run against: it applies the goose migrations, bulk-loads Postgres and Mongo,
-// writes fixtures.json for Playwright, and (when E2E_SEED_READY_FILE is set)
-// touches the seed container's ready marker.
+// Command seed builds the deterministic dataset: migrations, Postgres/Mongo bulk load, fixtures.json, ready marker.
 package main
 
 import (
@@ -27,9 +24,7 @@ func main() {
 	started := time.Now()
 	utils.SetupEnv("cmd/api/.env.local")
 
-	// the seeder applies migrations and inserts accounts with a known password:
-	// it must never touch a real deployment. The E2E/dev stacks point at local
-	// service names; anything else needs an explicit opt-in.
+	// the seeder inserts known-password accounts: it must never touch a real deployment, so non-local hosts need opt-in
 	if utils.Env.IsProduction != nil && *utils.Env.IsProduction {
 		log.Fatal("refusing to seed: SERVER_MODE=production. The seeder creates known-password accounts")
 	}
@@ -58,8 +53,7 @@ func main() {
 	if password == "" {
 		password = "password123"
 	}
-	// One hash shared by every seeded account: bcrypt at the app's cost (14)
-	// takes ~a second, and hashing 10k users individually would take hours.
+	// One hash shared by every seeded account: bcrypt cost 14 takes ~a second, so 10k hashes would take hours.
 	passwordHash, err := bcrypt.GenerateFromPassword([]byte(password), 14)
 	if err != nil {
 		log.Fatalf("hash seed password: %v", err)
@@ -143,8 +137,7 @@ func postgresHost(uri string) string {
 	return parsed.Hostname()
 }
 
-// isLocalDatabaseHost allows only the service names the dev and E2E compose
-// stacks use, so the seeder cannot reach a remote database by accident.
+// isLocalDatabaseHost allows only dev/E2E compose service names, so the seeder cannot reach a remote database.
 func isLocalDatabaseHost(host string) bool {
 	switch host {
 	case "localhost", "127.0.0.1", "::1", "postgres", "postgresdb":
