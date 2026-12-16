@@ -22,9 +22,9 @@ returning id, agent_id, workspace_id, owner_id, trigger, prompt, status, credits
 `
 
 type AddAgentRunCreditsParams struct {
-	ID              uuid.UUID      `json:"id"`
-	CreditsReserved pgtype.Numeric `json:"credits_reserved"`
-	CreditsSettled  pgtype.Numeric `json:"credits_settled"`
+	ID              uuid.UUID `json:"id"`
+	CreditsReserved int64     `json:"credits_reserved"`
+	CreditsSettled  int64     `json:"credits_settled"`
 }
 
 func (q *Queries) AddAgentRunCredits(ctx context.Context, arg AddAgentRunCreditsParams) (AgentRun, error) {
@@ -101,12 +101,43 @@ func (q *Queries) CancelAgentRun(ctx context.Context, id uuid.UUID) (AgentRun, e
 
 const claimAgentRun = `-- name: ClaimAgentRun :one
 update agent_runs set status = 'running', updated_at = now()
+where agent_runs.id = $1 and agent_runs.status = 'queued'
+  and not exists (
+    select 1 from agent_actions where agent_actions.run_id = agent_runs.id and agent_actions.status in ('approved', 'executing')
+  )
+returning id, agent_id, workspace_id, owner_id, trigger, prompt, status, credits_reserved, credits_settled, error_code, created_at, updated_at
+`
+
+// a run with an approved or executing action is resumed by the approval path,
+// never re-executed from its original prompt by a stale queue message
+func (q *Queries) ClaimAgentRun(ctx context.Context, id uuid.UUID) (AgentRun, error) {
+	row := q.db.QueryRow(ctx, claimAgentRun, id)
+	var i AgentRun
+	err := row.Scan(
+		&i.ID,
+		&i.AgentID,
+		&i.WorkspaceID,
+		&i.OwnerID,
+		&i.Trigger,
+		&i.Prompt,
+		&i.Status,
+		&i.CreditsReserved,
+		&i.CreditsSettled,
+		&i.ErrorCode,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const claimAgentRunForResume = `-- name: ClaimAgentRunForResume :one
+update agent_runs set status = 'running', updated_at = now()
 where id = $1 and status = 'queued'
 returning id, agent_id, workspace_id, owner_id, trigger, prompt, status, credits_reserved, credits_settled, error_code, created_at, updated_at
 `
 
-func (q *Queries) ClaimAgentRun(ctx context.Context, id uuid.UUID) (AgentRun, error) {
-	row := q.db.QueryRow(ctx, claimAgentRun, id)
+func (q *Queries) ClaimAgentRunForResume(ctx context.Context, id uuid.UUID) (AgentRun, error) {
+	row := q.db.QueryRow(ctx, claimAgentRunForResume, id)
 	var i AgentRun
 	err := row.Scan(
 		&i.ID,
@@ -165,6 +196,57 @@ func (q *Queries) CreateAgentRun(ctx context.Context, arg CreateAgentRunParams) 
 		&i.UpdatedAt,
 	)
 	return i, err
+}
+
+const failStaleAgentActions = `-- name: FailStaleAgentActions :exec
+update agent_actions a set status = 'failed', executed_at = now()
+from agent_runs r
+where a.run_id = r.id and a.status = 'executing'
+  and (r.status in ('failed', 'canceled') or r.updated_at < $1)
+`
+
+// reaper: work that died mid-flight (crash, lost worker)
+func (q *Queries) FailStaleAgentActions(ctx context.Context, updatedAt pgtype.Timestamptz) error {
+	_, err := q.db.Exec(ctx, failStaleAgentActions, updatedAt)
+	return err
+}
+
+const failStaleAgentRuns = `-- name: FailStaleAgentRuns :many
+update agent_runs set status = 'failed', error_code = 'run_timeout', updated_at = now()
+where status = 'running' and updated_at < $1
+returning id, workspace_id, agent_id, owner_id
+`
+
+type FailStaleAgentRunsRow struct {
+	ID          uuid.UUID `json:"id"`
+	WorkspaceID uuid.UUID `json:"workspace_id"`
+	AgentID     uuid.UUID `json:"agent_id"`
+	OwnerID     uuid.UUID `json:"owner_id"`
+}
+
+func (q *Queries) FailStaleAgentRuns(ctx context.Context, updatedAt pgtype.Timestamptz) ([]FailStaleAgentRunsRow, error) {
+	rows, err := q.db.Query(ctx, failStaleAgentRuns, updatedAt)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []FailStaleAgentRunsRow
+	for rows.Next() {
+		var i FailStaleAgentRunsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.WorkspaceID,
+			&i.AgentID,
+			&i.OwnerID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const getAgentRun = `-- name: GetAgentRun :one
@@ -342,6 +424,72 @@ func (q *Queries) ListExpiredAgentRuns(ctx context.Context, arg ListExpiredAgent
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listStaleApprovedAgentActions = `-- name: ListStaleApprovedAgentActions :many
+select a.id from agent_actions a
+join agent_runs r on r.id = a.run_id
+where a.status = 'approved' and r.status = 'queued' and r.updated_at < $1
+order by r.updated_at
+limit $2
+`
+
+type ListStaleApprovedAgentActionsParams struct {
+	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
+	Limit     int32              `json:"limit"`
+}
+
+func (q *Queries) ListStaleApprovedAgentActions(ctx context.Context, arg ListStaleApprovedAgentActionsParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listStaleApprovedAgentActions, arg.UpdatedAt, arg.Limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listStaleQueuedAgentRuns = `-- name: ListStaleQueuedAgentRuns :many
+select id from agent_runs
+where status = 'queued' and updated_at < $1
+order by updated_at
+limit $2
+`
+
+type ListStaleQueuedAgentRunsParams struct {
+	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
+	Limit     int32              `json:"limit"`
+}
+
+// reconciler: queued work whose queue message was lost
+func (q *Queries) ListStaleQueuedAgentRuns(ctx context.Context, arg ListStaleQueuedAgentRunsParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listStaleQueuedAgentRuns, arg.UpdatedAt, arg.Limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

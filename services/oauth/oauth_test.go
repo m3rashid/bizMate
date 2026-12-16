@@ -167,3 +167,47 @@ func TestOAuthCodeExchangeRotationAndRevocation(t *testing.T) {
 		t.Fatalf("family should be revoked, got %v", err)
 	}
 }
+
+func TestReconsentNarrowingRevokesOldTokens(t *testing.T) {
+	env := harness.Require(t)
+	ctx := context.Background()
+
+	clientID := uuid.New()
+	if _, err := env.Queries.CreateOAuthClient(ctx, repository.CreateOAuthClientParams{
+		ID:           clientID,
+		Name:         "Narrowing Client",
+		RedirectUris: []byte(`["https://client.test/cb"]`),
+		Status:       "approved",
+	}); err != nil {
+		t.Fatalf("client: %v", err)
+	}
+
+	service := Service{Queries: env.Queries}
+	verifier := "a-very-long-code-verifier-for-tests-1234567890"
+	sum := sha256.Sum256([]byte(verifier))
+	challenge := base64.RawURLEncoding.EncodeToString(sum[:])
+	const redirectURI, resource = "https://client.test/cb", "https://mcp.test"
+
+	exchange := func(scopes []string) Tokens {
+		code, err := service.CreateCode(ctx, env.User.ID, env.Workspace.ID, clientID, redirectURI, scopes, challenge, resource)
+		if err != nil {
+			t.Fatalf("create code: %v", err)
+		}
+		tokens, err := service.ExchangeCode(ctx, clientID, code, redirectURI, verifier, resource)
+		if err != nil {
+			t.Fatalf("exchange: %v", err)
+		}
+		return tokens
+	}
+
+	wide := exchange([]string{ScopeRead, ScopeAct})
+	narrow := exchange([]string{ScopeRead})
+
+	// narrowing must kill the wider token pair, not just relabel the connection
+	if _, err := service.Refresh(ctx, clientID, wide.RefreshToken); !errors.Is(err, ErrInvalidGrant) {
+		t.Fatalf("old refresh token error = %v, want ErrInvalidGrant", err)
+	}
+	if _, err := service.Refresh(ctx, clientID, narrow.RefreshToken); err != nil {
+		t.Fatalf("new refresh token: %v", err)
+	}
+}

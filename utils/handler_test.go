@@ -11,6 +11,7 @@ import (
 type bodyUnderTest struct {
 	Name  string `json:"name" validate:"required"`
 	Email string `json:"email" validate:"email"`
+	Nick  string `json:"nick"`
 }
 
 func TestParseBodyAndValidateHTTP(t *testing.T) {
@@ -41,6 +42,29 @@ func TestParseBodyAndValidateHTTP(t *testing.T) {
 			t.Fatal("expected an error for a missing required field")
 		}
 	})
+}
+
+func TestParseBodyAndValidateWithFieldsHTTP(t *testing.T) {
+	var parsed bodyUnderTest
+	fields, err := ParseBodyAndValidateWithFieldsHTTP(
+		httptest.NewRequest(http.MethodPost, "/", bytes.NewBufferString(`{"name":"a","email":"a@b.co","nick":null}`)),
+		&parsed,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if parsed.Name != "a" || parsed.Email != "a@b.co" {
+		t.Fatalf("unexpected parsed body: %+v", parsed)
+	}
+	if _, present := fields["name"]; !present {
+		t.Fatal("name should be reported as present")
+	}
+	if raw, present := fields["nick"]; !present || string(raw) != "null" {
+		t.Fatalf("nick should be present as null, got %q (present=%v)", raw, present)
+	}
+	if _, present := fields["missing"]; present {
+		t.Fatal("an omitted key must not be reported as present")
+	}
 }
 
 func TestRouteAppliesMiddlewareInOrder(t *testing.T) {

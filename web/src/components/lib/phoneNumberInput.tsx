@@ -1,6 +1,7 @@
 import { Input } from '@/components/lib/input';
 import { SingleSelectInput } from '@/components/lib/singleSelectInput';
 import { cn } from '@/utils/helpers';
+import { joinPhoneValue, splitPhoneValue } from '@/utils/phone';
 import { Option } from '@/utils/types';
 import { FC, useEffect, useReducer } from 'react';
 
@@ -21,7 +22,7 @@ const phoneOptions: Option[] = [
 ];
 
 function getPhoneNumber(phone: string, ext: string) {
-	return ext + ' ' + phone;
+	return joinPhoneValue(phone, ext);
 }
 
 const initialState = {
@@ -47,11 +48,12 @@ function phoneNumberReducer(state: State, action: Action): State {
 }
 
 function getDefaultValue(props: PhoneNumberInputProps): State {
-	if (!props.defaultValue) return initialState;
-	const [ext, phoneNumber] = props.defaultValue.split(' ');
-	const _phoneExt = phoneOptions.find((op) => op.value === ext);
-	const phoneExt = _phoneExt ? _phoneExt.value : initialState.phoneExt;
-	return { ...initialState, phoneNumber, phoneExt, phone: getPhoneNumber(phoneNumber, phoneExt) };
+	const { ext, number } = splitPhoneValue(
+		props.defaultValue ?? '',
+		phoneOptions.map((option) => option.value),
+		initialState.phoneExt
+	);
+	return { ...initialState, phoneNumber: number, phoneExt: ext, phone: getPhoneNumber(number, ext) };
 }
 
 export function PhoneNumberInput(props: PhoneNumberInputProps) {

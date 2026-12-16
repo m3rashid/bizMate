@@ -60,6 +60,17 @@ func ResolveBearer(ctx context.Context, queries *repository.Queries, header stri
 		return Session{}, ErrUnauthorized
 	}
 
+	// the workspace policy is checked on every call, not only at consent: an
+	// admin who disables agents or closes external access must cut live
+	// connections immediately, not when their tokens happen to expire
+	if policy, err := queries.GetWorkspaceAgentPolicy(ctx, connection.WorkspaceID); err == nil {
+		if !policy.Enabled || policy.ExternalPolicy == "closed" {
+			return Session{}, ErrUnauthorized
+		}
+	} else if !errors.Is(err, pgx.ErrNoRows) {
+		return Session{}, err
+	}
+
 	agentRow, err := queries.GetAgentById(ctx, connection.AgentID)
 	if err != nil || agentRow.OwnerID != connection.UserID || agentRow.Status != "active" {
 		return Session{}, ErrUnauthorized

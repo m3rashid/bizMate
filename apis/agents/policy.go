@@ -116,9 +116,14 @@ func updateWorkspacePolicy(w http.ResponseWriter, r *http.Request) error {
 	}
 	queries := repository.New(pgConn)
 
-	backgroundLimit, err := numericFromFloat(req.BackgroundLimit)
-	if err != nil {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid request body"))
+	// closing external access must also cut connections that were already
+	// authorized: their tokens carry the old consent and would keep working
+	// for up to a refresh-token lifetime. Revoked first so a failed save
+	// leaves nothing half-applied.
+	if req.ExternalPolicy == "closed" {
+		if err := queries.RevokeWorkspaceConnectionTokens(r.Context(), workspaceId); err != nil {
+			return utils.NewError(http.StatusInternalServerError)
+		}
 	}
 
 	row, err := queries.UpsertWorkspaceAgentPolicy(r.Context(), repository.UpsertWorkspaceAgentPolicyParams{
@@ -130,7 +135,7 @@ func updateWorkspacePolicy(w http.ResponseWriter, r *http.Request) error {
 		PoolLimit:            req.PoolLimit,
 		PeriodStart:          pgtype.Date{Time: periodStart, Valid: true},
 		BackgroundEnabled:    req.BackgroundEnabled,
-		BackgroundLimit:      backgroundLimit,
+		BackgroundLimit:      req.BackgroundLimit,
 	})
 	if err != nil {
 		return utils.NewError(http.StatusInternalServerError)

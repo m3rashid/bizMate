@@ -129,6 +129,15 @@ export function UsageView(props: { workspaceId: string }) {
 				</div>
 			) : null}
 
+			{usage.pool.limit <= 0 ? (
+				<div className='rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-800'>
+					{t('No credit pool is set for this workspace yet.')}{' '}
+					<Link className='underline' href={`/app/${props.workspaceId}/admin?tab=agents`}>
+						{t('Set one in Admin → Agents.')}
+					</Link>
+				</div>
+			) : null}
+
 			<div className='grid gap-3 md:grid-cols-2'>
 				<AccountCard title={t('Your allowance')} account={usage.my_allowance} />
 				<AccountCard title={t('Workspace pool')} account={usage.pool} />
@@ -149,7 +158,7 @@ export function UsageView(props: { workspaceId: string }) {
 				</div>
 			) : null}
 
-			{usage.users ? (
+			{usage.users?.length ? (
 				<div className='overflow-x-auto rounded-lg border border-gray-200'>
 					<table className='w-full text-start text-sm'>
 						<thead className='bg-gray-50 text-xs text-gray-500'>
@@ -185,7 +194,7 @@ export function UsageView(props: { workspaceId: string }) {
 				</div>
 			) : null}
 
-			{usage.agents ? (
+			{usage.agents?.length ? (
 				<div className='overflow-x-auto rounded-lg border border-gray-200'>
 					<table className='w-full text-start text-sm'>
 						<thead className='bg-gray-50 text-xs text-gray-500'>

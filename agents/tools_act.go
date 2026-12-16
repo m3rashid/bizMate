@@ -41,7 +41,13 @@ func createEventTool() Tool {
 			return nil, ErrInvalidInput
 		}
 		if env.ObjectID == uuid.Nil {
-			return nil, ErrInvalidInput
+			// act-within-scope and MCP act calls reach the handler without the
+			// pre-generated id the approval path provides
+			id, err := utils.GenerateUuidV7()
+			if err != nil {
+				return nil, err
+			}
+			env.ObjectID = id
 		}
 		if err := env.Queries.CreateCalendarEvent(ctx, repository.CreateCalendarEventParams{
 			WorkspaceID: env.Actor.WorkspaceID,
@@ -117,9 +123,12 @@ func sendNotificationTool() Tool {
 		Schema:      json.RawMessage(`{"type":"object","required":["user_id","title"],"properties":{"user_id":{"type":"string"},"title":{"type":"string"},"body":{"type":"string"},"link":{"type":"string"}}}`),
 		ObjectType:  repository.WorkspaceObjectType,
 		Level:       repository.PermissionLevelCreate,
-		Risk:        RiskLowWrite,
-		MCPTier:     MCPTierAct,
-		Summary:     func(out map[string]string) string { return "Sent notification " + out["id"] },
+		// high risk: the content can be steered by attacker-controlled input
+		// (form responses) and lands in another member's inbox, so it always
+		// needs a person even under act_within_scope
+		Risk:    RiskHighWrite,
+		MCPTier: MCPTierAct,
+		Summary: func(out map[string]string) string { return "Sent notification " + out["id"] },
 	})
 }
 

@@ -198,7 +198,7 @@ func ExecuteRun(ctx context.Context, queries *repository.Queries, runID uuid.UUI
 			switch {
 			case used >= c.account.Limit:
 				t = 100
-			case used >= c.account.Limit*0.8:
+			case used*5 >= c.account.Limit*4: // 80%, integer arithmetic
 				t = 80
 			}
 			if t > threshold {
@@ -228,7 +228,28 @@ func ExecuteRun(ctx context.Context, queries *repository.Queries, runID uuid.UUI
 			"/app/"+run.WorkspaceID.String()+"/usage", run.AgentID)
 	}
 
+	// streamed text is coalesced: one insert (and NOTIFY) per token would make
+	// Postgres the bottleneck of every answer. Other events flush the buffer
+	// first so the stored order still reads like the conversation.
+	textBuffer := textDeltaBuffer{threshold: textFlushThreshold}
+	flushText := func() {
+		text := textBuffer.take()
+		if text == "" {
+			return
+		}
+		_, _ = store.AppendEvent(persistCtx, runID, loopEventType(LoopEventTextDelta), map[string]interface{}{
+			"kind": LoopEventTextDelta, "text": text,
+		})
+	}
+
 	emit := func(event LoopEvent) {
+		if event.Kind == LoopEventTextDelta {
+			if _, ready := textBuffer.add(event.Text); ready {
+				flushText()
+			}
+			return
+		}
+		flushText()
 		payload := map[string]interface{}{"kind": event.Kind}
 		if event.Text != "" {
 			payload["text"] = event.Text
@@ -271,6 +292,7 @@ func ExecuteRun(ctx context.Context, queries *repository.Queries, runID uuid.UUI
 		[]agentruntime.Message{{Role: agentruntime.RoleUser, Content: run.Prompt}},
 		emit,
 	)
+	flushText()
 	if err != nil {
 		// the proposal already moved the run to waiting_approval
 		if errors.Is(err, ErrApprovalRequired) {
@@ -355,7 +377,7 @@ func ExecuteApprovedAction(ctx context.Context, queries *repository.Queries, act
 		fail("run_not_found")
 		return
 	}
-	claimedRun, err := queries.ClaimAgentRun(ctx, run.ID)
+	claimedRun, err := queries.ClaimAgentRunForResume(ctx, run.ID)
 	if err != nil {
 		// the run was canceled while the approval was pending: fail the action
 		// so nothing is left approved against a dead run

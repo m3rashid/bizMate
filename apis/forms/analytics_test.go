@@ -96,6 +96,9 @@ func TestAnalyticsCountsEveryFieldTypeAndSummarizes(t *testing.T) {
 	if noViews := completionRate(2, 0); noViews != nil {
 		t.Fatalf("completion rate without views should be nil, got %v", *noViews)
 	}
+	if capped := completionRate(17, 1); capped == nil || *capped != 100 {
+		t.Fatalf("completion rate should cap at 100, got %v", capped)
+	}
 	if len(summary.DropOff) != 6 || summary.DropOff[0].Answered != 1 || summary.DropOff[0].Dropped != 1 {
 		t.Fatalf("drop-off = %#v", summary.DropOff)
 	}

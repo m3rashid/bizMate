@@ -53,6 +53,10 @@ func Update(ctx context.Context, actor permissions.Actor, input UpdateInput) (re
 	}
 	queries := repository.New(pgConn)
 
+	if err := ValidateProjectID(ctx, queries, actor.WorkspaceID, input.ProjectID); err != nil {
+		return repository.Task{}, err
+	}
+
 	tx, err := pgConn.Begin(ctx)
 	if err != nil {
 		return repository.Task{}, err

@@ -3,8 +3,9 @@ import { Calendar } from '@/components/apps/calendar';
 import { PageNotFound } from '@/components/lib/notFound';
 import { PageContainer } from '@/components/pageContainer';
 import { CalendarPossibleQueryParams, getCalendarParams } from '@/hooks/calendarHelpers';
-import { isUuid } from '@/utils/helpers';
+import { createDefaultMeta, isUuid } from '@/utils/helpers';
 import { NextjsPageProps } from '@/utils/types';
+import { Metadata } from 'next';
 
 export default async function CalendarPage(props: NextjsPageProps<{ workspaceId: string; userId: string }, CalendarPossibleQueryParams>) {
 	const params = await props.params;
@@ -24,3 +25,5 @@ export default async function CalendarPage(props: NextjsPageProps<{ workspaceId:
 		</PageContainer>
 	);
 }
+
+export const metadata: Metadata = createDefaultMeta('Calendar', 'Manage your workspace calendar');

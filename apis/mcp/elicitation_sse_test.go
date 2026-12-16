@@ -3,7 +3,6 @@ package mcp
 import (
 	"context"
 	"io"
-	"math/big"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -53,7 +52,7 @@ func TestStreamToolCallElicitsAndDeclines(t *testing.T) {
 		WorkspaceID: env.Workspace.ID, Enabled: true, ExternalPolicy: "allowlist",
 		ForbiddenObjectTypes: []byte("[]"), ApprovalFloor: []byte("[]"), PoolLimit: 1000,
 		PeriodStart:     pgtype.Date{Time: time.Now(), Valid: true},
-		BackgroundLimit: pgtype.Numeric{Int: big.NewInt(0), Valid: true},
+		BackgroundLimit: 0,
 	}); err != nil {
 		t.Fatalf("policy: %v", err)
 	}
@@ -151,7 +150,7 @@ func TestStreamToolCallElicitsAndDeclines(t *testing.T) {
 	// a mock client answers the elicitation; resolving before the handler
 	// registers is safe because the answer is persisted and polled
 	time.Sleep(100 * time.Millisecond)
-	if !elicitations.Resolve(ctx, env.Queries, "sse-test-elicitation", agentmcp.ElicitationResponse{Action: "decline"}) {
+	if !elicitations.Resolve(ctx, env.Queries, "sse-test-elicitation", connection.ID, agentmcp.ElicitationResponse{Action: "decline"}) {
 		t.Fatal("the elicitation answer was not accepted")
 	}
 

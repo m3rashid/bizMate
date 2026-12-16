@@ -5,7 +5,6 @@ package credits
 import (
 	"context"
 	"errors"
-	"math"
 	"time"
 
 	"bizMate/repository"
@@ -73,12 +72,11 @@ func ensureAccounts(ctx context.Context, q *repository.Queries, workspaceID, use
 			if idErr != nil {
 				return repository.CreditAccount{}, repository.CreditAccount{}, idErr
 			}
-			backgroundLimit, _ := policy.BackgroundLimit.Float64Value()
 			if err := q.InsertBackgroundAccount(ctx, repository.InsertBackgroundAccountParams{
 				ID:          backgroundID,
 				WorkspaceID: workspaceID,
 				PeriodStart: period,
-				Limit:       backgroundLimit.Float64,
+				Limit:       policy.BackgroundLimit,
 			}); err != nil {
 				return repository.CreditAccount{}, repository.CreditAccount{}, err
 			}
@@ -134,7 +132,7 @@ func ensureAccounts(ctx context.Context, q *repository.Queries, workspaceID, use
 
 // ReserveFor reserves against the pool plus either the user's allowance or the
 // workspace background bucket.
-func ReserveFor(ctx context.Context, workspaceID, userID, runID, actionID uuid.UUID, amount float64, target Target) (uuid.UUID, error) {
+func ReserveFor(ctx context.Context, workspaceID, userID, runID, actionID uuid.UUID, amount int64, target Target) (uuid.UUID, error) {
 	if amount <= 0 {
 		return uuid.Nil, nil
 	}
@@ -207,7 +205,7 @@ func ReserveFor(ctx context.Context, workspaceID, userID, runID, actionID uuid.U
 
 // Settle closes a reservation with the actual cost. It is idempotent: a step
 // that is already settled or refunded is a no-op.
-func Settle(ctx context.Context, stepID uuid.UUID, actual float64) error {
+func Settle(ctx context.Context, stepID uuid.UUID, actual int64) error {
 	return closeReservation(ctx, stepID, "settle", actual)
 }
 
@@ -216,7 +214,7 @@ func Refund(ctx context.Context, stepID uuid.UUID) error {
 	return closeReservation(ctx, stepID, "refund", 0)
 }
 
-func closeReservation(ctx context.Context, stepID uuid.UUID, kind string, actual float64) error {
+func closeReservation(ctx context.Context, stepID uuid.UUID, kind string, actual int64) error {
 	if stepID == uuid.Nil {
 		return nil
 	}
@@ -369,10 +367,10 @@ func optionalUUID(id uuid.UUID) pgtype.UUID {
 // Drift is one account whose materialized balance disagrees with its ledger.
 type Drift struct {
 	AccountID        uuid.UUID
-	Reserved         float64
-	Used             float64
-	ExpectedReserved float64
-	ExpectedUsed     float64
+	Reserved         int64
+	Used             int64
+	ExpectedReserved int64
+	ExpectedUsed     int64
 }
 
 // Reconcile compares every account with the sum of its ledger entries.
@@ -392,15 +390,16 @@ func Reconcile(ctx context.Context) ([]Drift, error) {
 		return nil, err
 	}
 
-	expected := map[uuid.UUID]struct{ reserved, used float64 }{}
+	expected := map[uuid.UUID]struct{ reserved, used int64 }{}
 	for _, total := range totals {
-		expected[total.AccountID] = struct{ reserved, used float64 }{reserved: total.ReservedDelta, used: total.UsedDelta}
+		expected[total.AccountID] = struct{ reserved, used int64 }{reserved: total.ReservedDelta, used: total.UsedDelta}
 	}
 
 	drift := []Drift{}
 	for _, account := range accounts {
 		want := expected[account.ID]
-		if math.Abs(account.Reserved-want.reserved) > 1e-6 || math.Abs(account.Used-want.used) > 1e-6 {
+		// integer balances: any difference is drift, there is no tolerance band
+		if account.Reserved != want.reserved || account.Used != want.used {
 			drift = append(drift, Drift{
 				AccountID:        account.ID,
 				Reserved:         account.Reserved,

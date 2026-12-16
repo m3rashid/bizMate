@@ -7,8 +7,10 @@ import { PageContainer } from '@/components/pageContainer';
 import { TranslatedText } from '@/translations/translatedText';
 import { checkPermission } from '@/hooks/checkPermission';
 import { PERMISSION_CREATE } from '@/utils/constants';
+import { createDefaultMeta } from '@/utils/helpers';
 import { NextjsPageProps } from '@/utils/types';
 import { dehydrate, HydrationBoundary } from '@tanstack/react-query';
+import { Metadata } from 'next';
 
 export default async function AddRole(props: NextjsPageProps<{ workspaceId: string }>) {
 	const params = await props.params;
@@ -36,3 +38,5 @@ export default async function AddRole(props: NextjsPageProps<{ workspaceId: stri
 		</HydrationBoundary>
 	);
 }
+
+export const metadata: Metadata = createDefaultMeta('Add Role', 'Add a new role for this workspace');

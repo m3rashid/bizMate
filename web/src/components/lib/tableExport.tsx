@@ -65,7 +65,7 @@ export function TableExport(props: TableExportProps) {
 				) : (
 					<form className='flex w-full flex-col gap-4' onSubmit={handleSubmit}>
 						<div className='px-4'>
-							<SingleSelectInput name='format' label={t('Export format')} options={selectOptions} />
+							<SingleSelectInput name='format' label={t('Export format')} options={selectOptions} default={selectOptions[0].value} />
 						</div>
 
 						<label className='block px-4 text-sm leading-6 font-medium text-gray-900'>{t('Select Columns to include')}</label>

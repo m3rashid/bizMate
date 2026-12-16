@@ -83,6 +83,20 @@ type CreateInput struct {
 // Create is the one create-task path. It validates, persists the task with its
 // assignees and labels in one transaction, then notifies and dispatches the
 // workflow trigger after the commit.
+var ErrUnknownProject = errors.New("unknown project")
+
+// ValidateProjectID refuses a project that is not in the workspace: tasks only
+// filter on workspace_id, so an unchecked id would link two tenants' rows.
+func ValidateProjectID(ctx context.Context, queries *repository.Queries, workspaceID uuid.UUID, projectID *uuid.UUID) error {
+	if projectID == nil || *projectID == uuid.Nil {
+		return nil
+	}
+	if _, err := queries.GetProjectById(ctx, repository.GetProjectByIdParams{ID: *projectID, WorkspaceID: workspaceID}); err != nil {
+		return ErrUnknownProject
+	}
+	return nil
+}
+
 func Create(ctx context.Context, actor permissions.Actor, input CreateInput) (repository.Task, error) {
 	title, ok := NormalizeTaskTitle(input.Title)
 	if !ok {
@@ -107,6 +121,9 @@ func Create(ctx context.Context, actor permissions.Actor, input CreateInput) (re
 		if _, err := queries.GetTaskById(ctx, repository.GetTaskByIdParams{ID: *input.ParentID, WorkspaceID: actor.WorkspaceID}); err != nil {
 			return repository.Task{}, ErrUnknownParent
 		}
+	}
+	if err := ValidateProjectID(ctx, queries, actor.WorkspaceID, input.ProjectID); err != nil {
+		return repository.Task{}, err
 	}
 
 	id := input.ID

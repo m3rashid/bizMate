@@ -115,6 +115,7 @@ export function UserBarePermissions(props: { userId: string; workspaceId: string
 					label={t('Object Type')}
 					className='grow'
 					options={permissionObjectTypes.map((value) => ({ label: t(value), value }))}
+					default={permissionObjectTypes[0]}
 				/>
 
 				<SingleSelectInput
@@ -123,6 +124,7 @@ export function UserBarePermissions(props: { userId: string; workspaceId: string
 					label={t('Permission Level')}
 					className='max-w-40 grow'
 					options={Object.keys(permissionLevelStringToNumberMap).map((value) => ({ label: t(value), value }))}
+					default={Object.keys(permissionLevelStringToNumberMap)[0]}
 				/>
 
 				<Input name='object_id' label={t('Object ID')} rootClassName='max-w-48' />

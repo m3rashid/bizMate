@@ -80,47 +80,78 @@ func Run(ctx context.Context, queries *repository.Queries, config Config) (Stats
 	return apply(ctx, queries.WithTx(tx), config, time.Now())
 }
 
+// retentionBatch bounds one DELETE: bigger batches mean fewer round trips,
+// smaller ones keep each statement far from the pool's statement timeout.
+const retentionBatch = 500
+
+// drain runs one batched rule until a batch comes back short.
+func drain(step func() (int64, error)) (int64, error) {
+	var total int64
+	for {
+		rows, err := step()
+		if err != nil {
+			return total, err
+		}
+		total += rows
+		if rows < retentionBatch {
+			return total, nil
+		}
+	}
+}
+
 func apply(ctx context.Context, queries *repository.Queries, config Config, now time.Time) (Stats, error) {
 	stats := Stats{}
-	var err error
 
-	if stats.PromptsCleared, err = queries.ClearOldAgentRunPrompts(ctx, cutoff(now, config.PromptsAfter)); err != nil {
-		return stats, err
+	// one failing rule (a timeout, a lock) must not stop the rest: log it and
+	// move on, the next pass retries it
+	rule := func(name string, step func() (int64, error)) int64 {
+		total, err := drain(step)
+		if err != nil {
+			log.Printf("retention: %s failed after %d rows: %v", name, total, err)
+		}
+		return total
 	}
-	if stats.EventsDeleted, err = queries.DeleteOldAgentRunEvents(ctx, cutoff(now, config.EventsAfter)); err != nil {
-		return stats, err
-	}
-	if stats.PayloadsCleared, err = queries.ClearOldAgentActionPayloads(ctx, cutoff(now, config.PayloadsAfter)); err != nil {
-		return stats, err
-	}
-	if stats.ApprovalsDeleted, err = queries.DeleteOldApprovals(ctx, cutoff(now, config.ApprovalsAfter)); err != nil {
-		return stats, err
-	}
-	if stats.TokensDeleted, err = queries.DeleteOldOAuthTokens(ctx, cutoff(now, config.TokensAfter)); err != nil {
-		return stats, err
-	}
+
+	stats.PromptsCleared = rule("run prompts", func() (int64, error) {
+		return queries.ClearOldAgentRunPrompts(ctx, repository.ClearOldAgentRunPromptsParams{UpdatedAt: cutoff(now, config.PromptsAfter), Limit: retentionBatch})
+	})
+	stats.EventsDeleted = rule("run events", func() (int64, error) {
+		return queries.DeleteOldAgentRunEvents(ctx, repository.DeleteOldAgentRunEventsParams{CreatedAt: cutoff(now, config.EventsAfter), Limit: retentionBatch})
+	})
+	stats.PayloadsCleared = rule("action payloads", func() (int64, error) {
+		return queries.ClearOldAgentActionPayloads(ctx, repository.ClearOldAgentActionPayloadsParams{CreatedAt: cutoff(now, config.PayloadsAfter), Limit: retentionBatch})
+	})
+	stats.ApprovalsDeleted = rule("approvals", func() (int64, error) {
+		return queries.DeleteOldApprovals(ctx, repository.DeleteOldApprovalsParams{CreatedAt: cutoff(now, config.ApprovalsAfter), Limit: retentionBatch})
+	})
+	stats.TokensDeleted = rule("oauth tokens", func() (int64, error) {
+		return queries.DeleteOldOAuthTokens(ctx, repository.DeleteOldOAuthTokensParams{ExpiresAt: cutoff(now, config.TokensAfter), Limit: retentionBatch})
+	})
 	// a code is kept for a day after it expires, not deleted at expiry
-	if stats.CodesDeleted, err = queries.DeleteOldAuthorizationCodes(ctx, cutoff(now, config.CodesAfter)); err != nil {
-		return stats, err
-	}
+	stats.CodesDeleted = rule("authorization codes", func() (int64, error) {
+		return queries.DeleteOldAuthorizationCodes(ctx, repository.DeleteOldAuthorizationCodesParams{ExpiresAt: cutoff(now, config.CodesAfter), Limit: retentionBatch})
+	})
 	// consent grants are immutable decision records: a new consent supersedes
 	// them and connection revocation is tracked on the connection, so they are
 	// pruned a year after they were made
-	if stats.ConsentDeleted, err = queries.DeleteOldConsentGrants(ctx, cutoff(now, config.ApprovalsAfter)); err != nil {
-		return stats, err
-	}
-	if stats.RunsDeleted, err = queries.DeleteOldAgentRuns(ctx, cutoff(now, config.RunsAfter)); err != nil {
-		return stats, err
-	}
-	if stats.ConnectionsDeleted, err = queries.DeleteOldAgentConnections(ctx, cutoff(now, config.ConnectionsAfter)); err != nil {
-		return stats, err
-	}
-	if stats.AccountsDeleted, err = queries.DeleteOldCreditAccounts(ctx, pgtype.Date{Time: now.Add(-config.AccountsAfter), Valid: true}); err != nil {
-		return stats, err
-	}
-
-	stats.RateBucketsDeleted, _ = queries.DeleteStaleRateLimitBuckets(ctx, cutoff(now, 24*time.Hour))
-	stats.ElicitationsDeleted, _ = queries.DeleteOldElicitationAnswers(ctx, cutoff(now, 24*time.Hour))
+	stats.ConsentDeleted = rule("consent grants", func() (int64, error) {
+		return queries.DeleteOldConsentGrants(ctx, repository.DeleteOldConsentGrantsParams{CreatedAt: cutoff(now, config.ApprovalsAfter), Limit: retentionBatch})
+	})
+	stats.RunsDeleted = rule("agent runs", func() (int64, error) {
+		return queries.DeleteOldAgentRuns(ctx, repository.DeleteOldAgentRunsParams{CreatedAt: cutoff(now, config.RunsAfter), Limit: retentionBatch})
+	})
+	stats.ConnectionsDeleted = rule("agent connections", func() (int64, error) {
+		return queries.DeleteOldAgentConnections(ctx, repository.DeleteOldAgentConnectionsParams{RevokedAt: cutoff(now, config.ConnectionsAfter), Limit: retentionBatch})
+	})
+	stats.AccountsDeleted = rule("credit accounts", func() (int64, error) {
+		return queries.DeleteOldCreditAccounts(ctx, repository.DeleteOldCreditAccountsParams{PeriodStart: pgtype.Date{Time: now.Add(-config.AccountsAfter), Valid: true}, Limit: retentionBatch})
+	})
+	stats.RateBucketsDeleted = rule("rate buckets", func() (int64, error) {
+		return queries.DeleteStaleRateLimitBuckets(ctx, repository.DeleteStaleRateLimitBucketsParams{UpdatedAt: cutoff(now, 24*time.Hour), Limit: retentionBatch})
+	})
+	stats.ElicitationsDeleted = rule("elicitation answers", func() (int64, error) {
+		return queries.DeleteOldElicitationAnswers(ctx, repository.DeleteOldElicitationAnswersParams{CreatedAt: cutoff(now, 24*time.Hour), Limit: retentionBatch})
+	})
 
 	return stats, nil
 }

@@ -197,14 +197,14 @@ func getUsage(w http.ResponseWriter, r *http.Request) error {
 	if r.URL.Query().Get("format") == "csv" {
 		var b strings.Builder
 		b.WriteString("kind,id,name,limit,reserved,used\n")
-		fmt.Fprintf(&b, "pool,,,%f,%f,%f\n", pool.Limit, pool.Reserved, pool.Used)
-		fmt.Fprintf(&b, "allowance,%s,,%f,%f,%f\n", userId, allowance.Limit, allowance.Reserved, allowance.Used)
-		fmt.Fprintf(&b, "background,,,%f,%f,%f\n", background.Limit, background.Reserved, background.Used)
+		fmt.Fprintf(&b, "pool,,,%d,%d,%d\n", pool.Limit, pool.Reserved, pool.Used)
+		fmt.Fprintf(&b, "allowance,%s,,%d,%d,%d\n", userId, allowance.Limit, allowance.Reserved, allowance.Used)
+		fmt.Fprintf(&b, "background,,,%d,%d,%d\n", background.Limit, background.Reserved, background.Used)
 		for _, user := range memberRows {
-			fmt.Fprintf(&b, "user,%v,%s,%f,%f,%f\n", user.UserID, user.UserName, user.Limit, user.Reserved, user.Used)
+			fmt.Fprintf(&b, "user,%v,%s,%d,%d,%d\n", user.UserID, user.UserName, user.Limit, user.Reserved, user.Used)
 		}
 		for _, agent := range agentRows {
-			fmt.Fprintf(&b, "agent,%v,%s,,,%f\n", agent.AgentID, agent.AgentName, agent.Used)
+			fmt.Fprintf(&b, "agent,%v,%s,,,%d\n", agent.AgentID, agent.AgentName, agent.Used)
 		}
 		// written directly: utils.SendString would override the csv content type
 		w.Header().Set("Content-Type", "text/csv")

@@ -414,16 +414,28 @@ func (q *Queries) InsertFormResponse(ctx context.Context, arg InsertFormResponse
 const listAllFormResponses = `-- name: ListAllFormResponses :many
 select id, legacy_mongo_id, form_id, workspace_id, created_by_id, created_at, updated_at, deleted, device_ip, single_response_user_id, single_response_email, answers, answers_hash, duplicate_of, status, assignee_id, notes from form_responses
 where form_id = $1 and workspace_id = $2 and deleted = false
+  and (created_at, id) > ($3::timestamptz, $4::uuid)
 order by created_at asc, id asc
+limit $5
 `
 
 type ListAllFormResponsesParams struct {
-	FormID      uuid.UUID `json:"form_id"`
-	WorkspaceID uuid.UUID `json:"workspace_id"`
+	FormID         uuid.UUID          `json:"form_id"`
+	WorkspaceID    uuid.UUID          `json:"workspace_id"`
+	AfterCreatedAt pgtype.Timestamptz `json:"after_created_at"`
+	AfterID        uuid.UUID          `json:"after_id"`
+	PageLimit      int32              `json:"page_limit"`
 }
 
+// keyset page: exports walk a whole form without holding it in memory
 func (q *Queries) ListAllFormResponses(ctx context.Context, arg ListAllFormResponsesParams) ([]FormResponse, error) {
-	rows, err := q.db.Query(ctx, listAllFormResponses, arg.FormID, arg.WorkspaceID)
+	rows, err := q.db.Query(ctx, listAllFormResponses,
+		arg.FormID,
+		arg.WorkspaceID,
+		arg.AfterCreatedAt,
+		arg.AfterID,
+		arg.PageLimit,
+	)
 	if err != nil {
 		return nil, err
 	}

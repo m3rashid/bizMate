@@ -350,16 +350,15 @@ func GetUserFormResponsesCount(ctx context.Context, queries *Queries, params Get
 	})
 }
 
+const formResponsePageSize = 500
+
 func GetAllFormResponses(ctx context.Context, queries *Queries, params GetAllFormResponsesParams) ([]FormResponseView, error) {
-	rows, err := queries.ListAllFormResponses(ctx, ListAllFormResponsesParams{
-		FormID: params.FormID, WorkspaceID: params.WorkspaceID,
-	})
-	if err != nil {
+	responses := []FormResponseView{}
+	if err := ForEachFormResponse(ctx, queries, params, func(response FormResponseView) error {
+		responses = append(responses, response)
+		return nil
+	}); err != nil {
 		return nil, err
-	}
-	responses := make([]FormResponseView, 0, len(rows))
-	for _, row := range rows {
-		responses = append(responses, formResponseViewFromRow(row))
 	}
 	return responses, nil
 }
@@ -383,17 +382,36 @@ func GetFormResponsesByDay(ctx context.Context, queries *Queries, params GetAllF
 	return byDay, nil
 }
 
+// ForEachFormResponse visits a form's responses one keyset page at a time, so
+// an export never holds the whole form in memory.
 func ForEachFormResponse(ctx context.Context, queries *Queries, params GetAllFormResponsesParams, visit func(FormResponseView) error) error {
-	responses, err := GetAllFormResponses(ctx, queries, params)
-	if err != nil {
-		return err
-	}
-	for _, response := range responses {
-		if err := visit(response); err != nil {
+	// a valid zero time keeps the first page unbounded: a NULL would make the
+	// row comparison unknown and return nothing
+	afterCreatedAt := pgtype.Timestamptz{Time: time.Time{}, Valid: true}
+	afterID := uuid.Nil
+	for {
+		rows, err := queries.ListAllFormResponses(ctx, ListAllFormResponsesParams{
+			FormID:         params.FormID,
+			WorkspaceID:    params.WorkspaceID,
+			AfterCreatedAt: afterCreatedAt,
+			AfterID:        afterID,
+			PageLimit:      formResponsePageSize,
+		})
+		if err != nil {
 			return err
 		}
+		for _, row := range rows {
+			if err := visit(formResponseViewFromRow(row)); err != nil {
+				return err
+			}
+		}
+		if len(rows) < formResponsePageSize {
+			return nil
+		}
+		last := rows[len(rows)-1]
+		afterCreatedAt = last.CreatedAt
+		afterID = last.ID
 	}
-	return nil
 }
 
 func DeleteFormResponsesByFormId(ctx context.Context, queries *Queries, params GetAllFormResponsesParams) error {

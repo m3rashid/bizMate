@@ -119,9 +119,9 @@ WHERE ce.deleted = false
 		-- the window (their stored times are just the first occurrence)
 		ce.recurrence_rule IS NOT NULL AND ce.recurrence_rule <> ''
 		OR (
-			ce.start_time >= sqlc.arg(start_time)::TIMESTAMP WITH TIME ZONE -- yyyy-mm-dd format
-			AND ce.start_time <= sqlc.arg(end_time)::TIMESTAMP WITH TIME ZONE
+			-- overlap, not containment: an event spanning the window edges must
+			-- appear in every window it touches
+			ce.start_time <= sqlc.arg(end_time)::TIMESTAMP WITH TIME ZONE
 			AND ce.end_time >= sqlc.arg(start_time)::TIMESTAMP WITH TIME ZONE
-			AND ce.end_time <= sqlc.arg(end_time)::TIMESTAMP WITH TIME ZONE
 		)
 	);

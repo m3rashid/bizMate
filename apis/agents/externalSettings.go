@@ -79,6 +79,14 @@ func allowClient(w http.ResponseWriter, r *http.Request) error {
 	defer tx.Rollback(r.Context())
 	txQueries := queries.WithTx(tx)
 
+	// a lowered maximum must not leave tokens issued under the wider scopes
+	// alive: tokens carry their own scope copy
+	previous, err := txQueries.GetAllowedClient(r.Context(), repository.GetAllowedClientParams{WorkspaceID: workspaceId, ClientID: clientID})
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return utils.NewError(http.StatusInternalServerError)
+	}
+	narrowed := err == nil && narrowsScopes(oauthdomain.UnmarshalStrings(previous.MaxScopes), req.MaxScopes)
+
 	if client.Status != "approved" {
 		if _, err := txQueries.UpdateOAuthClientStatus(r.Context(), repository.UpdateOAuthClientStatusParams{ID: clientID, Status: "approved"}); err != nil {
 			return utils.NewError(http.StatusInternalServerError)
@@ -91,6 +99,20 @@ func allowClient(w http.ResponseWriter, r *http.Request) error {
 		RequireApproval: req.RequireApproval,
 	}); err != nil {
 		return utils.NewError(http.StatusInternalServerError)
+	}
+	if narrowed {
+		connections, err := txQueries.ListAgentConnectionsForWorkspace(r.Context(), workspaceId)
+		if err != nil {
+			return utils.NewError(http.StatusInternalServerError)
+		}
+		for _, connection := range connections {
+			if connection.ClientID != clientID || connection.Status != "active" {
+				continue
+			}
+			if err := txQueries.RevokeConnectionTokens(r.Context(), connection.ID); err != nil {
+				return utils.NewError(http.StatusInternalServerError)
+			}
+		}
 	}
 	if err := tx.Commit(r.Context()); err != nil {
 		return utils.NewError(http.StatusInternalServerError)
@@ -149,6 +171,20 @@ func removeAllowedClient(w http.ResponseWriter, r *http.Request) error {
 
 	utils.SendJSON(w, http.StatusOK, utils.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "External client removed")))
 	return nil
+}
+
+// narrowsScopes reports whether next drops a scope that previous allowed.
+func narrowsScopes(previous, next []string) bool {
+	nextSet := map[string]bool{}
+	for _, scope := range next {
+		nextSet[scope] = true
+	}
+	for _, scope := range previous {
+		if !nextSet[scope] {
+			return true
+		}
+	}
+	return false
 }
 
 func approvePendingClient(w http.ResponseWriter, r *http.Request) error {

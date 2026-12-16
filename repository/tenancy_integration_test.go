@@ -352,6 +352,19 @@ func TestTenantIsolation(t *testing.T) {
 			t.Fatalf("cross-workspace update must not change the form, title is %q", form.Title)
 		}
 
+		// omitted optional switches keep their stored value instead of NULLing
+		if err := queries.UpdateForm(ctx, UpdateFormParams{
+			ID: formID, WorkspaceID: workspaceA.ID, Title: "A private survey", Description: "cross-tenant probe",
+			NotificationRules: FormNotificationRuleList{},
+		}); err != nil {
+			t.Fatalf("partial update: %v", err)
+		}
+		if form, err := queries.GetFormById(ctx, GetFormByIdParams{ID: formID, WorkspaceID: workspaceA.ID}); err != nil {
+			t.Fatalf("re-read form: %v", err)
+		} else if form.Active == nil || !*form.Active {
+			t.Fatalf("a partial update must keep active=true, got %v", form.Active)
+		}
+
 		// same for delete
 		if err := queries.DeleteForm(ctx, DeleteFormParams{ID: formID, WorkspaceID: workspaceB.ID}); err != nil {
 			t.Fatalf("cross-workspace delete: %v", err)
@@ -427,6 +440,39 @@ func TestTenantIsolation(t *testing.T) {
 		if got := eventsInRange(workspaceA.ID, userB, false); got != 1 {
 			t.Fatalf("non-member viewer should see only the public event, got %d", got)
 		}
+
+		// an event spanning the window edge belongs to every window it touches
+		straddlingID := mustUuidV7(t)
+		if err := queries.CreateCalendarEvent(ctx, CreateCalendarEventParams{
+			WorkspaceID: workspaceA.ID, ID: straddlingID, Name: "Straddling event",
+			Description: &description,
+			StartTime:   ts(time.Date(2026, 12, 20, 9, 0, 0, 0, time.UTC)),
+			EndTime:     ts(time.Date(2027, 1, 5, 10, 0, 0, 0, time.UTC)),
+			IsPrivate:   &publicEvent, CreatedByID: userA,
+		}); err != nil {
+			t.Fatalf("seed straddling event: %v", err)
+		}
+		for _, window := range [][2]time.Time{
+			{time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC), time.Date(2026, 12, 31, 23, 59, 59, 0, time.UTC)},
+			{time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC), time.Date(2027, 1, 31, 23, 59, 59, 0, time.UTC)},
+		} {
+			events, err := queries.GetCalendarEventsInRangeByWorkspace(ctx, GetCalendarEventsInRangeByWorkspaceParams{
+				WorkspaceID: workspaceA.ID, UserID: userA, IsPrivate: true,
+				StartTime: ts(window[0]), EndTime: ts(window[1]),
+			})
+			if err != nil {
+				t.Fatalf("calendar range query: %v", err)
+			}
+			found := false
+			for _, event := range events {
+				if event.ID == straddlingID {
+					found = true
+				}
+			}
+			if !found {
+				t.Fatalf("event straddling %v - %v must be listed", window[0], window[1])
+			}
+		}
 	})
 
 	t.Run("bare permissions stay workspace-scoped", func(t *testing.T) {
@@ -458,6 +504,51 @@ func TestTenantIsolation(t *testing.T) {
 		}
 		if !isMember(userA, workspaceA.ID) {
 			t.Fatal("workspace A membership must be untouched")
+		}
+	})
+
+	t.Run("removed members drop out of projects", func(t *testing.T) {
+		userC := mustUuidV7(t)
+		if _, err := queries.CreateUser(ctx, CreateUserParams{
+			ID: userC, Email: "c-tenancy@test.local", Password: "x", Name: "User C",
+			Provider: "credentials", RefreshToken: "", Phone: "000", Avatar: "", EmailVerified: true,
+		}); err != nil {
+			t.Fatalf("seed user C: %v", err)
+		}
+		if err := queries.AddUserToWorkspace(ctx, AddUserToWorkspaceParams{UserID: userC, WorkspaceID: workspaceA.ID}); err != nil {
+			t.Fatalf("membership C: %v", err)
+		}
+		project, err := queries.CreateProject(ctx, CreateProjectParams{
+			ID: mustUuidV7(t), WorkspaceID: workspaceA.ID, Name: "Tenancy project",
+			Description: "member probe", Status: "active", CreatedByID: userA,
+		})
+		if err != nil {
+			t.Fatalf("seed project: %v", err)
+		}
+
+		memberParams := AddProjectMemberParams{ProjectID: project.ID, UserID: userC, WorkspaceID: workspaceA.ID}
+		if err := queries.AddProjectMember(ctx, memberParams); err != nil {
+			t.Fatalf("add member: %v", err)
+		}
+		listParams := ListProjectMembersParams{ProjectID: project.ID, WorkspaceID: workspaceA.ID}
+		if members, err := queries.ListProjectMembers(ctx, listParams); err != nil || len(members) != 1 {
+			t.Fatalf("active member should be listed, got %d, %v", len(members), err)
+		}
+
+		// leaving the workspace hides them, and the guard refuses to re-add them
+		if err := queries.RemoveUserFromWorkspace(ctx, RemoveUserFromWorkspaceParams{UserID: userC, WorkspaceID: workspaceA.ID}); err != nil {
+			t.Fatalf("remove membership: %v", err)
+		}
+		if err := queries.AddProjectMember(ctx, memberParams); err != nil {
+			t.Fatalf("re-add member: %v", err)
+		}
+		if members, err := queries.ListProjectMembers(ctx, listParams); err != nil || len(members) != 0 {
+			t.Fatalf("removed member must not be listed or re-added, got %d, %v", len(members), err)
+		}
+
+		// the removal path also deletes the row itself
+		if err := queries.RemoveUserFromAllProjects(ctx, RemoveUserFromAllProjectsParams{UserID: userC, WorkspaceID: workspaceA.ID}); err != nil {
+			t.Fatalf("clean projects: %v", err)
 		}
 	})
 
@@ -507,6 +598,35 @@ func TestTenantIsolation(t *testing.T) {
 			return nil
 		}); err != nil || iterated != 1 {
 			t.Fatalf("iteration should visit one active response, got %d, %v", iterated, err)
+		}
+
+		// a whole-form walk pages with keyset: every row exactly once, even when
+		// every row shares one created_at (the id breaks the tie)
+		pagingFormID := mustUuidV7(t)
+		if err := queries.CreateForm(ctx, CreateFormParams{
+			ID: pagingFormID, WorkspaceID: workspaceA.ID, CreatedByID: userA,
+			Title: "paging probe", Description: "keyset probe", FormBody: FormBody{},
+		}); err != nil {
+			t.Fatalf("seed paging form: %v", err)
+		}
+		seeded := formResponsePageSize + 2
+		if _, err := pool.Exec(ctx, `insert into form_responses (id, form_id, workspace_id, created_by_id, answers)
+			select gen_random_uuid(), $1, $2, $3, '{}'::jsonb from generate_series(1, $4)`,
+			pagingFormID, workspaceA.ID, userA, seeded); err != nil {
+			t.Fatalf("seed paging responses: %v", err)
+		}
+		visited := map[uuid.UUID]bool{}
+		if err := ForEachFormResponse(ctx, queries, GetAllFormResponsesParams{FormID: pagingFormID, WorkspaceID: workspaceA.ID}, func(response FormResponseView) error {
+			if visited[response.ID] {
+				return errors.New("response visited twice")
+			}
+			visited[response.ID] = true
+			return nil
+		}); err != nil {
+			t.Fatalf("paged iteration: %v", err)
+		}
+		if len(visited) != seeded {
+			t.Fatalf("paged iteration visited %d of %d responses", len(visited), seeded)
 		}
 
 		if responses, err := GetAllFormResponses(ctx, queries, GetAllFormResponsesParams{FormID: formBID, WorkspaceID: workspaceA.ID}); err != nil {

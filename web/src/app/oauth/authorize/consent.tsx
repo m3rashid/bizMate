@@ -4,6 +4,7 @@ import { apiClient, getApiErrorMessage } from '@/api/config';
 import { OAuthConsent, OAuthRedirect } from '@/api/generated/contracts';
 import { BrandLogo } from '@/components/lib/brandLogo';
 import { ApiResponse } from '@/utils/types';
+import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -77,7 +78,14 @@ export function AuthorizeConsent() {
 				<p className='text-lg font-semibold text-gray-900'>Bizmate</p>
 			</div>
 
-			{error ? <p className='mt-4 rounded-md bg-red-50 p-3 text-sm text-red-700'>{error}</p> : null}
+			{error ? (
+				<div className='mt-4 rounded-md bg-red-50 p-3 text-sm text-red-700'>
+					<p>{error}</p>
+					<Link href='/' className='mt-2 inline-block underline'>
+						{t('Go back home')}
+					</Link>
+				</div>
+			) : null}
 
 			{!details && !error ? <p className='mt-6 text-sm text-gray-500'>{t('Loading')}…</p> : null}
 

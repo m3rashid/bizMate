@@ -155,6 +155,16 @@ export function ListTasks(props: { workspaceId: string }) {
 		return () => clearTimeout(timer);
 	}, [searchInput]);
 
+	// the filters panel is not a modal, but Escape should still dismiss it
+	useEffect(() => {
+		if (!filtersOpen) return;
+		const onKeyDown = (event: KeyboardEvent) => {
+			if (event.key === 'Escape') setFiltersOpen(false);
+		};
+		window.addEventListener('keydown', onKeyDown);
+		return () => window.removeEventListener('keydown', onKeyDown);
+	}, [filtersOpen]);
+
 	function updateFilters(next: Partial<TaskFilters>) {
 		setFilters((prev) => ({ ...prev, ...next }));
 		setPage(1);

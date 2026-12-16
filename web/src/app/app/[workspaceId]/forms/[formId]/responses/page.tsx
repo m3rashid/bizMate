@@ -8,9 +8,10 @@ import { PageNotFound, UnAuthorizedPage } from '@/components/lib/notFound';
 import { PageContainer } from '@/components/pageContainer';
 import { checkPermission } from '@/hooks/checkPermission';
 import { PERMISSION_READ } from '@/utils/constants';
-import { isObjectId, isUuid } from '@/utils/helpers';
+import { isObjectId, isUuid, createDefaultMeta } from '@/utils/helpers';
 import { NextjsPageProps } from '@/utils/types';
 import { dehydrate, HydrationBoundary } from '@tanstack/react-query';
+import { Metadata } from 'next';
 
 export default async function FormResponses(props: NextjsPageProps<{ workspaceId: string; formId: string }, { response?: string }>) {
 	const params = await props.params;
@@ -40,3 +41,5 @@ export default async function FormResponses(props: NextjsPageProps<{ workspaceId
 		</HydrationBoundary>
 	);
 }
+
+export const metadata: Metadata = createDefaultMeta('Form Responses', 'Read and review submitted responses');

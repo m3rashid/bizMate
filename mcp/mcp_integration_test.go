@@ -3,7 +3,6 @@ package mcp
 import (
 	"context"
 	"errors"
-	"math/big"
 	"testing"
 	"time"
 
@@ -28,7 +27,7 @@ func TestMCPReadToolEndToEnd(t *testing.T) {
 		WorkspaceID: env.Workspace.ID, Enabled: true, ExternalPolicy: "allowlist",
 		ForbiddenObjectTypes: []byte("[]"), ApprovalFloor: []byte("[]"), PoolLimit: 1000,
 		PeriodStart:     pgtype.Date{Time: time.Now(), Valid: true},
-		BackgroundLimit: pgtype.Numeric{Int: big.NewInt(0), Valid: true},
+		BackgroundLimit: 0,
 	}); err != nil {
 		t.Fatalf("policy: %v", err)
 	}
@@ -178,6 +177,23 @@ func TestMCPReadToolEndToEnd(t *testing.T) {
 	result, _ = response.Result.(map[string]interface{})
 	if proposal, _ := result["structuredContent"].(map[string]interface{}); proposal["status"] == "approval_required" {
 		t.Fatalf("act-within-scope still parked the write: %+v", result)
+	}
+
+	// events.create also needs the object id outside the approval path
+	if err := env.Queries.AddBarePermissionToUser(ctx, repository.AddBarePermissionToUserParams{
+		ID: uuid.Must(uuid.NewV7()), UserID: env.User.ID, WorkspaceID: env.Workspace.ID,
+		ObjectType: repository.CalendarEventObjectType, ObjectID: uuid.Nil, Level: repository.PermissionLevelCreate,
+	}); err != nil {
+		t.Fatalf("owner calendar create: %v", err)
+	}
+	if err := env.Queries.AddAgentScope(ctx, repository.AddAgentScopeParams{
+		AgentID: agent.ID, ObjectType: string(repository.CalendarEventObjectType), Level: int32(repository.PermissionLevelCreate),
+	}); err != nil {
+		t.Fatalf("agent calendar scope: %v", err)
+	}
+	response = decodeResponse(t, server.Handle(ctx, session, []byte(`{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"events.create","arguments":{"name":"Direct event","start_time":"2026-12-16T09:00:00Z","end_time":"2026-12-16T10:00:00Z"}}}`)))
+	if response.Error != nil {
+		t.Fatalf("direct event create error: %+v", response.Error)
 	}
 
 	// a draft scope never executes: the same tool is proposed instead

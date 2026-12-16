@@ -579,6 +579,12 @@ func removeMemberAndGrants(ctx context.Context, queries *repository.Queries, use
 	}); err != nil {
 		return err
 	}
+	if err := txQueries.RemoveUserFromAllProjects(ctx, repository.RemoveUserFromAllProjectsParams{
+		UserID:      userId,
+		WorkspaceID: workspaceId,
+	}); err != nil {
+		return err
+	}
 	if err := txQueries.RemoveAllBarePermissionsForUser(ctx, repository.RemoveAllBarePermissionsForUserParams{
 		UserID:      userId,
 		WorkspaceID: workspaceId,

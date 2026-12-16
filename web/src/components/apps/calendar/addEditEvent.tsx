@@ -25,6 +25,7 @@ import { TogglerInput } from '@/components/lib/toggle';
 import { useCalendar } from '@/hooks/calendar';
 import { usePermission } from '@/hooks/permission';
 import { PERMISSION_CREATE, PERMISSION_DELETE, PERMISSION_UPDATE } from '@/utils/constants';
+import { buildRepeatRule, parseRepeatRule } from '@/utils/recurrence';
 import { CalendarEvent, Option } from '@/utils/types';
 import { endOfDay, startOfDay, addHours, setHours, addDays, addMinutes, eachDayOfInterval, format, parseISO } from 'date-fns';
 import { useParams } from 'next/navigation';
@@ -48,24 +49,6 @@ const reminderOptions: Option[] = [
 	{ label: '1 hour before', value: '60' },
 	{ label: '1 day before', value: '1440' },
 ];
-
-// stored rules are plain iCal strings; the builder edits the three parts it
-// shows and keeps the rest untouched by rebuilding from them
-function parseRepeatRule(rule: string) {
-	const frequency = (rule.match(/FREQ=([A-Z]+)/)?.[1] || '').toUpperCase();
-	const interval = rule.match(/INTERVAL=(\d+)/)?.[1] || '1';
-	const untilMatch = rule.match(/UNTIL=(\d{4})(\d{2})(\d{2})/);
-	return { frequency, interval, until: untilMatch ? `${untilMatch[1]}-${untilMatch[2]}-${untilMatch[3]}` : '' };
-}
-
-function buildRepeatRule(frequency: string, interval: string, until: string) {
-	if (!frequency) return '';
-	const parts = [`FREQ=${frequency}`];
-	const every = Number(interval);
-	if (every > 1) parts.push(`INTERVAL=${every}`);
-	if (until) parts.push(`UNTIL=${until.replace(/-/g, '')}T235959Z`);
-	return parts.join(';');
-}
 
 export function AddEditEvent(props: CreateEditEventProps & { readOnly?: boolean; currentUserId: string }) {
 	const { t } = useTranslation();
@@ -171,7 +154,7 @@ export function AddEditEvent(props: CreateEditEventProps & { readOnly?: boolean;
 			is_private: formData.is_private === 'on',
 			start_time: (isAllDay ? startOfDay(baseStart) : baseStart).toISOString(),
 			end_time: (isAllDay ? endOfDay(baseEnd) : baseEnd).toISOString(),
-			recurrence_rule: buildRepeatRule(repeatFrequency, repeatInterval, repeatUntil),
+			recurrence_rule: buildRepeatRule(repeatFrequency, repeatInterval, repeatUntil, editSource?.recurrence_rule || ''),
 			location: formData.location || '',
 			is_all_day: isAllDay,
 			color: formData.color || '',

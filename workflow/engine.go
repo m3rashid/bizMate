@@ -595,7 +595,12 @@ func (r *runContext) loop() {
 			r.payload = withStepResult(r.payload, entry.Index, entry.Output)
 			r.index++
 			r.run.RetryAttempt = 0
-			r.persist(RunStatusRunning, pgtype.Timestamptz{}, nil, false)
+			if err := r.persist(RunStatusRunning, pgtype.Timestamptz{}, nil, false); err != nil {
+				// the run state is no longer durable: stop here instead of doing
+				// more side effects that a redelivery would replay from the last
+				// stored index
+				return
+			}
 			emitChainedTrigger(r.ctx, r.workflow, r.run, action, output)
 		}
 	}
@@ -619,8 +624,8 @@ func (r *runContext) splice(nested repository.WorkflowActionList) {
 	})
 }
 
-func (r *runContext) persist(status string, resumeAt pgtype.Timestamptz, errMsg *string, finished bool) {
-	persistRun(r.ctx, r.queries, r.run, status, r.log, r.index, resumeAt, errMsg, finished)
+func (r *runContext) persist(status string, resumeAt pgtype.Timestamptz, errMsg *string, finished bool) error {
+	return persistRun(r.ctx, r.queries, r.run, status, r.log, r.index, resumeAt, errMsg, finished)
 }
 
 func (r *runContext) succeed() {
@@ -673,7 +678,7 @@ func retryBackoff(attempt int32) time.Duration {
 	return time.Duration(1<<(attempt-1)) * time.Minute
 }
 
-func persistRun(ctx context.Context, queries *repository.Queries, run repository.WorkflowRun, status string, actionLog repository.WorkflowActionLogList, index int32, resumeAt pgtype.Timestamptz, errMsg *string, finished bool) {
+func persistRun(ctx context.Context, queries *repository.Queries, run repository.WorkflowRun, status string, actionLog repository.WorkflowActionLogList, index int32, resumeAt pgtype.Timestamptz, errMsg *string, finished bool) error {
 	if actionLog == nil {
 		actionLog = repository.WorkflowActionLogList{}
 	}
@@ -681,7 +686,7 @@ func persistRun(ctx context.Context, queries *repository.Queries, run repository
 	if finished {
 		finishedAt = pgtype.Timestamptz{Time: now(), Valid: true}
 	}
-	_ = queries.UpdateWorkflowRun(ctx, repository.UpdateWorkflowRunParams{
+	err := queries.UpdateWorkflowRun(ctx, repository.UpdateWorkflowRunParams{
 		Status:            status,
 		ActionLog:         actionLog,
 		NextActionIndex:   index,
@@ -702,6 +707,7 @@ func persistRun(ctx context.Context, queries *repository.Queries, run repository
 			WorkspaceID:   run.WorkspaceID,
 		})
 	}
+	return err
 }
 
 func auditRun(ctx context.Context, queries *repository.Queries, wf repository.Workflow, run repository.WorkflowRun, status string, errMsg string) {

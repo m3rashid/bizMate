@@ -160,7 +160,9 @@ export function RightSidebar() {
 				</div>
 
 				<div className='flex min-h-0 grow flex-col gap-3 overflow-y-auto p-3'>
-					<FormRenderer formBody={formBody} className='flex flex-col gap-3' />
+					{/* remount on selection: the widgets are uncontrolled (defaultValue),
+					    so reusing the DOM inputs would show and save the previous element's props */}
+					<FormRenderer key={selectedNode?.id ?? 'root'} formBody={formBody} className='flex flex-col gap-3' />
 					{selectedNode ? (
 						<details className='rounded-md border border-gray-200 bg-white px-3 py-2' open>
 							<summary className='cursor-pointer text-sm font-medium text-gray-700 select-none'>{t('Logic')}</summary>

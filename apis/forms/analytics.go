@@ -124,13 +124,18 @@ func (counters *analysisCounters) add(response repository.FormResponseView, fiel
 	}
 }
 
-// completionRate is responses over views, rounded to one decimal. Without any
-// view there is no rate to report: nil renders as N/A instead of a misleading 0%.
+// completionRate is responses over views, rounded to one decimal and capped at
+// 100%: responses recorded before view tracking (or several per view) can
+// outnumber views. Without any view there is no rate to report: nil renders as
+// N/A instead of a misleading 0%.
 func completionRate(responses int64, views int64) *float64 {
 	if views <= 0 {
 		return nil
 	}
 	rate := math.Round(float64(responses)/float64(views)*1000) / 10
+	if rate > 100 {
+		rate = 100
+	}
 	return &rate
 }
 

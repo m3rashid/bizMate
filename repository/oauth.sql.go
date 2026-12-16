@@ -38,6 +38,17 @@ func (q *Queries) ClaimOAuthClientWorkspace(ctx context.Context, arg ClaimOAuthC
 	return i, err
 }
 
+const countActiveTokensInFamily = `-- name: CountActiveTokensInFamily :one
+select count(*) from oauth_tokens where family_id = $1 and revoked_at is null
+`
+
+func (q *Queries) CountActiveTokensInFamily(ctx context.Context, familyID uuid.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, countActiveTokensInFamily, familyID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const countRecentConnectionsForUser = `-- name: CountRecentConnectionsForUser :one
 select count(*) from agent_connections
 where user_id = $1 and workspace_id = $2 and created_at > $3
@@ -286,12 +297,33 @@ func (q *Queries) DeleteAllowedClient(ctx context.Context, arg DeleteAllowedClie
 	return err
 }
 
-const deleteOldElicitationAnswers = `-- name: DeleteOldElicitationAnswers :execrows
-delete from agent_elicitation_answers where created_at < $1
+const deleteElicitationAnswer = `-- name: DeleteElicitationAnswer :exec
+delete from agent_elicitation_answers where id = $1 and connection_id = $2
 `
 
-func (q *Queries) DeleteOldElicitationAnswers(ctx context.Context, createdAt pgtype.Timestamptz) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteOldElicitationAnswers, createdAt)
+type DeleteElicitationAnswerParams struct {
+	ID           string    `json:"id"`
+	ConnectionID uuid.UUID `json:"connection_id"`
+}
+
+func (q *Queries) DeleteElicitationAnswer(ctx context.Context, arg DeleteElicitationAnswerParams) error {
+	_, err := q.db.Exec(ctx, deleteElicitationAnswer, arg.ID, arg.ConnectionID)
+	return err
+}
+
+const deleteOldElicitationAnswers = `-- name: DeleteOldElicitationAnswers :execrows
+delete from agent_elicitation_answers where ctid in (
+  select old.ctid from agent_elicitation_answers old where old.created_at < $1 limit $2
+)
+`
+
+type DeleteOldElicitationAnswersParams struct {
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+	Limit     int32              `json:"limit"`
+}
+
+func (q *Queries) DeleteOldElicitationAnswers(ctx context.Context, arg DeleteOldElicitationAnswersParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteOldElicitationAnswers, arg.CreatedAt, arg.Limit)
 	if err != nil {
 		return 0, err
 	}
@@ -395,11 +427,16 @@ func (q *Queries) GetAuthorizationCodeForUpdate(ctx context.Context, codeHash st
 }
 
 const getElicitationAnswer = `-- name: GetElicitationAnswer :one
-select answer from agent_elicitation_answers where id = $1
+select answer from agent_elicitation_answers where id = $1 and connection_id = $2
 `
 
-func (q *Queries) GetElicitationAnswer(ctx context.Context, id string) ([]byte, error) {
-	row := q.db.QueryRow(ctx, getElicitationAnswer, id)
+type GetElicitationAnswerParams struct {
+	ID           string    `json:"id"`
+	ConnectionID uuid.UUID `json:"connection_id"`
+}
+
+func (q *Queries) GetElicitationAnswer(ctx context.Context, arg GetElicitationAnswerParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, getElicitationAnswer, arg.ID, arg.ConnectionID)
 	var answer []byte
 	err := row.Scan(&answer)
 	return answer, err
@@ -936,17 +973,18 @@ func (q *Queries) RevokeWorkspaceConnections(ctx context.Context, workspaceID uu
 }
 
 const saveElicitationAnswer = `-- name: SaveElicitationAnswer :exec
-insert into agent_elicitation_answers (id, answer) values ($1, $2)
-on conflict (id) do update set answer = excluded.answer
+insert into agent_elicitation_answers (id, connection_id, answer) values ($1, $2, $3)
+on conflict (id, connection_id) do update set answer = excluded.answer
 `
 
 type SaveElicitationAnswerParams struct {
-	ID     string `json:"id"`
-	Answer []byte `json:"answer"`
+	ID           string    `json:"id"`
+	ConnectionID uuid.UUID `json:"connection_id"`
+	Answer       []byte    `json:"answer"`
 }
 
 func (q *Queries) SaveElicitationAnswer(ctx context.Context, arg SaveElicitationAnswerParams) error {
-	_, err := q.db.Exec(ctx, saveElicitationAnswer, arg.ID, arg.Answer)
+	_, err := q.db.Exec(ctx, saveElicitationAnswer, arg.ID, arg.ConnectionID, arg.Answer)
 	return err
 }
 

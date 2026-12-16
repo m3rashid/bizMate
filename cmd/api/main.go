@@ -89,6 +89,7 @@ func main() {
 	// and therefore also owns the scheduler
 	if !utils.Env.AgentQueueEnabled {
 		agentdomain.StartScheduler(workflowCtx, nil)
+		agentdomain.StartReconciler(workflowCtx)
 	}
 	if utils.Env.AgentQueueEnabled {
 		if utils.Env.AgentJobsQueueUrl == "" {

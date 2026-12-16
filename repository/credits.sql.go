@@ -155,7 +155,7 @@ type InsertAllowanceAccountParams struct {
 	WorkspaceID uuid.UUID   `json:"workspace_id"`
 	UserID      pgtype.UUID `json:"user_id"`
 	PeriodStart pgtype.Date `json:"period_start"`
-	Limit       float64     `json:"limit"`
+	Limit       int64       `json:"limit"`
 }
 
 func (q *Queries) InsertAllowanceAccount(ctx context.Context, arg InsertAllowanceAccountParams) error {
@@ -179,7 +179,7 @@ type InsertBackgroundAccountParams struct {
 	ID          uuid.UUID   `json:"id"`
 	WorkspaceID uuid.UUID   `json:"workspace_id"`
 	PeriodStart pgtype.Date `json:"period_start"`
-	Limit       float64     `json:"limit"`
+	Limit       int64       `json:"limit"`
 }
 
 func (q *Queries) InsertBackgroundAccount(ctx context.Context, arg InsertBackgroundAccountParams) error {
@@ -205,8 +205,8 @@ type InsertCreditLedgerEntryParams struct {
 	RunID         pgtype.UUID `json:"run_id"`
 	ActionID      pgtype.UUID `json:"action_id"`
 	Kind          string      `json:"kind"`
-	ReservedDelta float64     `json:"reserved_delta"`
-	UsedDelta     float64     `json:"used_delta"`
+	ReservedDelta int64       `json:"reserved_delta"`
+	UsedDelta     int64       `json:"used_delta"`
 }
 
 func (q *Queries) InsertCreditLedgerEntry(ctx context.Context, arg InsertCreditLedgerEntryParams) (CreditLedger, error) {
@@ -245,7 +245,7 @@ type InsertPoolAccountParams struct {
 	ID          uuid.UUID   `json:"id"`
 	WorkspaceID uuid.UUID   `json:"workspace_id"`
 	PeriodStart pgtype.Date `json:"period_start"`
-	Limit       float64     `json:"limit"`
+	Limit       int64       `json:"limit"`
 }
 
 func (q *Queries) InsertPoolAccount(ctx context.Context, arg InsertPoolAccountParams) error {
@@ -259,7 +259,7 @@ func (q *Queries) InsertPoolAccount(ctx context.Context, arg InsertPoolAccountPa
 }
 
 const listAgentUsageForWorkspace = `-- name: ListAgentUsageForWorkspace :many
-select r.agent_id, coalesce(a.name, '')::text as agent_name, sum(cl.used_delta)::float8 as used
+select r.agent_id, coalesce(a.name, '')::text as agent_name, sum(cl.used_delta)::bigint as used
 from credit_ledger cl
 join credit_accounts ca on ca.id = cl.account_id
 left join agent_runs r on r.id = cl.run_id
@@ -277,7 +277,7 @@ type ListAgentUsageForWorkspaceParams struct {
 type ListAgentUsageForWorkspaceRow struct {
 	AgentID   pgtype.UUID `json:"agent_id"`
 	AgentName string      `json:"agent_name"`
-	Used      float64     `json:"used"`
+	Used      int64       `json:"used"`
 }
 
 func (q *Queries) ListAgentUsageForWorkspace(ctx context.Context, arg ListAgentUsageForWorkspaceParams) ([]ListAgentUsageForWorkspaceRow, error) {
@@ -316,9 +316,9 @@ type ListAllowanceAccountsForWorkspaceParams struct {
 type ListAllowanceAccountsForWorkspaceRow struct {
 	ID        uuid.UUID   `json:"id"`
 	UserID    pgtype.UUID `json:"user_id"`
-	Limit     float64     `json:"limit"`
-	Reserved  float64     `json:"reserved"`
-	Used      float64     `json:"used"`
+	Limit     int64       `json:"limit"`
+	Reserved  int64       `json:"reserved"`
+	Used      int64       `json:"used"`
 	UserName  string      `json:"user_name"`
 	UserEmail string      `json:"user_email"`
 }
@@ -385,14 +385,14 @@ func (q *Queries) ListCreditAccounts(ctx context.Context) ([]CreditAccount, erro
 }
 
 const listCreditLedgerTotals = `-- name: ListCreditLedgerTotals :many
-select account_id, sum(reserved_delta)::float8 as reserved_delta, sum(used_delta)::float8 as used_delta
+select account_id, sum(reserved_delta)::bigint as reserved_delta, sum(used_delta)::bigint as used_delta
 from credit_ledger group by account_id
 `
 
 type ListCreditLedgerTotalsRow struct {
 	AccountID     uuid.UUID `json:"account_id"`
-	ReservedDelta float64   `json:"reserved_delta"`
-	UsedDelta     float64   `json:"used_delta"`
+	ReservedDelta int64     `json:"reserved_delta"`
+	UsedDelta     int64     `json:"used_delta"`
 }
 
 func (q *Queries) ListCreditLedgerTotals(ctx context.Context) ([]ListCreditLedgerTotalsRow, error) {
@@ -569,7 +569,7 @@ where id = $2
 `
 
 type RefundCreditAccountParams struct {
-	ReservedAmount float64   `json:"reserved_amount"`
+	ReservedAmount int64     `json:"reserved_amount"`
 	ID             uuid.UUID `json:"id"`
 }
 
@@ -585,7 +585,7 @@ returning id, workspace_id, user_id, kind, period_start, "limit", reserved, used
 `
 
 type ReserveCreditAccountParams struct {
-	Amount float64   `json:"amount"`
+	Amount int64     `json:"amount"`
 	ID     uuid.UUID `json:"id"`
 }
 
@@ -612,8 +612,8 @@ where id = $3
 `
 
 type SettleCreditAccountParams struct {
-	ReservedAmount float64   `json:"reserved_amount"`
-	UsedAmount     float64   `json:"used_amount"`
+	ReservedAmount int64     `json:"reserved_amount"`
+	UsedAmount     int64     `json:"used_amount"`
 	ID             uuid.UUID `json:"id"`
 }
 
@@ -630,7 +630,7 @@ where workspace_id = $1 and user_id = $2 and kind = 'allowance' and period_start
 type UpdateAllowanceAccountLimitParams struct {
 	WorkspaceID uuid.UUID   `json:"workspace_id"`
 	UserID      pgtype.UUID `json:"user_id"`
-	Limit       float64     `json:"limit"`
+	Limit       int64       `json:"limit"`
 	PeriodStart pgtype.Date `json:"period_start"`
 }
 
@@ -652,7 +652,7 @@ where workspace_id = $1 and kind = $2 and period_start = $4 and user_id is null
 type UpdateWorkspaceAccountLimitParams struct {
 	WorkspaceID uuid.UUID   `json:"workspace_id"`
 	Kind        string      `json:"kind"`
-	Limit       float64     `json:"limit"`
+	Limit       int64       `json:"limit"`
 	PeriodStart pgtype.Date `json:"period_start"`
 }
 
@@ -677,7 +677,7 @@ type UpsertUserAllowanceParams struct {
 	WorkspaceID uuid.UUID   `json:"workspace_id"`
 	UserID      uuid.UUID   `json:"user_id"`
 	PeriodStart pgtype.Date `json:"period_start"`
-	Limit       float64     `json:"limit"`
+	Limit       int64       `json:"limit"`
 }
 
 func (q *Queries) UpsertUserAllowance(ctx context.Context, arg UpsertUserAllowanceParams) (UserAllowance, error) {
