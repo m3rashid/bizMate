@@ -440,6 +440,39 @@ func TestTenantIsolation(t *testing.T) {
 		if got := eventsInRange(workspaceA.ID, userB, false); got != 1 {
 			t.Fatalf("non-member viewer should see only the public event, got %d", got)
 		}
+
+		// an event spanning the window edge belongs to every window it touches
+		straddlingID := mustUuidV7(t)
+		if err := queries.CreateCalendarEvent(ctx, CreateCalendarEventParams{
+			WorkspaceID: workspaceA.ID, ID: straddlingID, Name: "Straddling event",
+			Description: &description,
+			StartTime:   ts(time.Date(2026, 12, 20, 9, 0, 0, 0, time.UTC)),
+			EndTime:     ts(time.Date(2027, 1, 5, 10, 0, 0, 0, time.UTC)),
+			IsPrivate:   &publicEvent, CreatedByID: userA,
+		}); err != nil {
+			t.Fatalf("seed straddling event: %v", err)
+		}
+		for _, window := range [][2]time.Time{
+			{time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC), time.Date(2026, 12, 31, 23, 59, 59, 0, time.UTC)},
+			{time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC), time.Date(2027, 1, 31, 23, 59, 59, 0, time.UTC)},
+		} {
+			events, err := queries.GetCalendarEventsInRangeByWorkspace(ctx, GetCalendarEventsInRangeByWorkspaceParams{
+				WorkspaceID: workspaceA.ID, UserID: userA, IsPrivate: true,
+				StartTime: ts(window[0]), EndTime: ts(window[1]),
+			})
+			if err != nil {
+				t.Fatalf("calendar range query: %v", err)
+			}
+			found := false
+			for _, event := range events {
+				if event.ID == straddlingID {
+					found = true
+				}
+			}
+			if !found {
+				t.Fatalf("event straddling %v - %v must be listed", window[0], window[1])
+			}
+		}
 	})
 
 	t.Run("bare permissions stay workspace-scoped", func(t *testing.T) {

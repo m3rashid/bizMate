@@ -349,10 +349,10 @@ WHERE ce.deleted = false
 		-- the window (their stored times are just the first occurrence)
 		ce.recurrence_rule IS NOT NULL AND ce.recurrence_rule <> ''
 		OR (
-			ce.start_time >= $4::TIMESTAMP WITH TIME ZONE -- yyyy-mm-dd format
-			AND ce.start_time <= $5::TIMESTAMP WITH TIME ZONE
-			AND ce.end_time >= $4::TIMESTAMP WITH TIME ZONE
-			AND ce.end_time <= $5::TIMESTAMP WITH TIME ZONE
+			-- overlap, not containment: an event spanning the window edges must
+			-- appear in every window it touches
+			ce.start_time <= $4::TIMESTAMP WITH TIME ZONE
+			AND ce.end_time >= $5::TIMESTAMP WITH TIME ZONE
 		)
 	)
 `
@@ -361,8 +361,8 @@ type GetCalendarEventsInRangeByWorkspaceParams struct {
 	WorkspaceID uuid.UUID          `json:"workspace_id"`
 	UserID      uuid.UUID          `json:"user_id"`
 	IsPrivate   bool               `json:"is_private"`
-	StartTime   pgtype.Timestamptz `json:"start_time"`
 	EndTime     pgtype.Timestamptz `json:"end_time"`
+	StartTime   pgtype.Timestamptz `json:"start_time"`
 }
 
 func (q *Queries) GetCalendarEventsInRangeByWorkspace(ctx context.Context, arg GetCalendarEventsInRangeByWorkspaceParams) ([]CalendarEvent, error) {
@@ -370,8 +370,8 @@ func (q *Queries) GetCalendarEventsInRangeByWorkspace(ctx context.Context, arg G
 		arg.WorkspaceID,
 		arg.UserID,
 		arg.IsPrivate,
-		arg.StartTime,
 		arg.EndTime,
+		arg.StartTime,
 	)
 	if err != nil {
 		return nil, err
