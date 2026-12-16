@@ -819,6 +819,8 @@
 	"Allow responders to update their response": "उत्तरदाताओं को अपना उत्तर अपडेट करने दें",
 	"Update response": "उत्तर अपडेट करें",
 	"You are editing your earlier response": "आप अपना पिछला उत्तर संपादित कर रहे हैं",
+	"You have already responded to this form": "आप पहले ही इस फ़ॉर्म का उत्तर दे चुके हैं",
+	"Your earlier response is saved. Contact the person who shared this form to change it.": "आपका पिछला उत्तर सुरक्षित है। इसे बदलने के लिए इस फ़ॉर्म को साझा करने वाले व्यक्ति से संपर्क करें।",
 	"Draft saved - you can resume later on this device": "ड्राफ़्ट सहेजा गया - आप बाद में इस डिवाइस पर जारी रख सकते हैं",
 	"Duplicate of": "इसका डुप्लिकेट",
 	"Views": "व्यू",

@@ -160,8 +160,9 @@ func deleteFormDraft(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-// getMyFormResponse returns the signed-in responder's earlier answer, so a form
-// that allows edits can reopen it prefilled.
+// getMyFormResponse returns the signed-in responder's earlier answer: a form
+// that allows edits reopens it prefilled, and one that does not uses it to say
+// up front that this responder already answered.
 func getMyFormResponse(w http.ResponseWriter, r *http.Request) error {
 	form, err := formFromUrl(r)
 	if err != nil {
@@ -176,9 +177,6 @@ func getMyFormResponse(w http.ResponseWriter, r *http.Request) error {
 	empty := func() error {
 		utils.SendJSON(w, http.StatusOK, utils.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "Response fetched successfully")))
 		return nil
-	}
-	if !form.AllowResponseUpdate {
-		return empty()
 	}
 
 	pgConn, err := utils.GetPostgresDB()

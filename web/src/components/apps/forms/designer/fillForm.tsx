@@ -250,6 +250,17 @@ export const FormFillup = (props: FormFillupProps) => {
 				</div>
 			)}
 		</div>
+	) : earlierResponse && !form?.allow_response_update ? (
+		// say it now instead of after the responder fills the form in again
+		<div className='flex h-[calc(100vh-48px)] items-center justify-center p-4 text-center'>
+			<div className='bg-successLight flex items-center gap-4 rounded-lg p-4 px-16'>
+				<HandThumbUpIcon className='h-8 w-8' />
+				<div className='text-start'>
+					<h1>{t('You have already responded to this form')}</h1>
+					<p className='mt-1 text-sm text-gray-600'>{t('Your earlier response is saved. Contact the person who shared this form to change it.')}</p>
+				</div>
+			</div>
+		</div>
 	) : (
 		<div className='flex w-full flex-col items-center gap-2'>
 			{form?.logo_url ? (
