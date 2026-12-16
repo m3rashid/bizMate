@@ -18,4 +18,6 @@ where least(
 returning tokens;
 
 -- name: DeleteStaleRateLimitBuckets :execrows
-delete from agent_rate_buckets where updated_at < $1;
+delete from agent_rate_buckets where ctid in (
+  select old.ctid from agent_rate_buckets old where old.updated_at < $1 limit $2
+);

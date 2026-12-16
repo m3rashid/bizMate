@@ -13,11 +13,18 @@ import (
 )
 
 const deleteStaleRateLimitBuckets = `-- name: DeleteStaleRateLimitBuckets :execrows
-delete from agent_rate_buckets where updated_at < $1
+delete from agent_rate_buckets where ctid in (
+  select old.ctid from agent_rate_buckets old where old.updated_at < $1 limit $2
+)
 `
 
-func (q *Queries) DeleteStaleRateLimitBuckets(ctx context.Context, updatedAt pgtype.Timestamptz) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteStaleRateLimitBuckets, updatedAt)
+type DeleteStaleRateLimitBucketsParams struct {
+	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
+	Limit     int32              `json:"limit"`
+}
+
+func (q *Queries) DeleteStaleRateLimitBuckets(ctx context.Context, arg DeleteStaleRateLimitBucketsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteStaleRateLimitBuckets, arg.UpdatedAt, arg.Limit)
 	if err != nil {
 		return 0, err
 	}

@@ -14,11 +14,23 @@ import (
 const clearOldAgentActionPayloads = `-- name: ClearOldAgentActionPayloads :execrows
 update agent_actions
 set input = '{}'::jsonb, diff = '{}'::jsonb, undo_payload = null
-where created_at < $1
+where id in (
+  select old.id from agent_actions old
+  where old.created_at < $1
+    -- only closed actions: an approved one may still be executed by the worker
+    and old.status in ('done', 'failed', 'undone', 'rejected')
+    and (old.input <> '{}'::jsonb or old.diff <> '{}'::jsonb or old.undo_payload is not null)
+  limit $2
+)
 `
 
-func (q *Queries) ClearOldAgentActionPayloads(ctx context.Context, createdAt pgtype.Timestamptz) (int64, error) {
-	result, err := q.db.Exec(ctx, clearOldAgentActionPayloads, createdAt)
+type ClearOldAgentActionPayloadsParams struct {
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+	Limit     int32              `json:"limit"`
+}
+
+func (q *Queries) ClearOldAgentActionPayloads(ctx context.Context, arg ClearOldAgentActionPayloadsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, clearOldAgentActionPayloads, arg.CreatedAt, arg.Limit)
 	if err != nil {
 		return 0, err
 	}
@@ -26,13 +38,26 @@ func (q *Queries) ClearOldAgentActionPayloads(ctx context.Context, createdAt pgt
 }
 
 const clearOldAgentRunPrompts = `-- name: ClearOldAgentRunPrompts :execrows
+
 update agent_runs set prompt = ''
-where prompt <> '' and updated_at < $1
-  and status in ('success', 'failed', 'canceled')
+where id in (
+  select old.id from agent_runs old
+  where old.prompt <> '' and old.updated_at < $1
+    and old.status in ('success', 'failed', 'canceled')
+  limit $2
+)
 `
 
-func (q *Queries) ClearOldAgentRunPrompts(ctx context.Context, updatedAt pgtype.Timestamptz) (int64, error) {
-	result, err := q.db.Exec(ctx, clearOldAgentRunPrompts, updatedAt)
+type ClearOldAgentRunPromptsParams struct {
+	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
+	Limit     int32              `json:"limit"`
+}
+
+// Every rule is batched: one unbounded DELETE on a big table would trip the
+// pool's statement timeout and roll back the whole cleanup. Callers loop until
+// a batch returns fewer rows than the limit.
+func (q *Queries) ClearOldAgentRunPrompts(ctx context.Context, arg ClearOldAgentRunPromptsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, clearOldAgentRunPrompts, arg.UpdatedAt, arg.Limit)
 	if err != nil {
 		return 0, err
 	}
@@ -40,12 +65,18 @@ func (q *Queries) ClearOldAgentRunPrompts(ctx context.Context, updatedAt pgtype.
 }
 
 const deleteOldAgentConnections = `-- name: DeleteOldAgentConnections :execrows
-delete from agent_connections
-where status = 'revoked' and revoked_at < $1
+delete from agent_connections where id in (
+  select old.id from agent_connections old where old.status = 'revoked' and old.revoked_at < $1 limit $2
+)
 `
 
-func (q *Queries) DeleteOldAgentConnections(ctx context.Context, revokedAt pgtype.Timestamptz) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteOldAgentConnections, revokedAt)
+type DeleteOldAgentConnectionsParams struct {
+	RevokedAt pgtype.Timestamptz `json:"revoked_at"`
+	Limit     int32              `json:"limit"`
+}
+
+func (q *Queries) DeleteOldAgentConnections(ctx context.Context, arg DeleteOldAgentConnectionsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteOldAgentConnections, arg.RevokedAt, arg.Limit)
 	if err != nil {
 		return 0, err
 	}
@@ -53,11 +84,18 @@ func (q *Queries) DeleteOldAgentConnections(ctx context.Context, revokedAt pgtyp
 }
 
 const deleteOldAgentRunEvents = `-- name: DeleteOldAgentRunEvents :execrows
-delete from agent_run_events where created_at < $1
+delete from agent_run_events where id in (
+  select old.id from agent_run_events old where old.created_at < $1 limit $2
+)
 `
 
-func (q *Queries) DeleteOldAgentRunEvents(ctx context.Context, createdAt pgtype.Timestamptz) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteOldAgentRunEvents, createdAt)
+type DeleteOldAgentRunEventsParams struct {
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+	Limit     int32              `json:"limit"`
+}
+
+func (q *Queries) DeleteOldAgentRunEvents(ctx context.Context, arg DeleteOldAgentRunEventsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteOldAgentRunEvents, arg.CreatedAt, arg.Limit)
 	if err != nil {
 		return 0, err
 	}
@@ -65,12 +103,20 @@ func (q *Queries) DeleteOldAgentRunEvents(ctx context.Context, createdAt pgtype.
 }
 
 const deleteOldAgentRuns = `-- name: DeleteOldAgentRuns :execrows
-delete from agent_runs
-where created_at < $1 and status in ('success', 'failed', 'canceled')
+delete from agent_runs where id in (
+  select old.id from agent_runs old
+  where old.created_at < $1 and old.status in ('success', 'failed', 'canceled')
+  limit $2
+)
 `
 
-func (q *Queries) DeleteOldAgentRuns(ctx context.Context, createdAt pgtype.Timestamptz) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteOldAgentRuns, createdAt)
+type DeleteOldAgentRunsParams struct {
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+	Limit     int32              `json:"limit"`
+}
+
+func (q *Queries) DeleteOldAgentRuns(ctx context.Context, arg DeleteOldAgentRunsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteOldAgentRuns, arg.CreatedAt, arg.Limit)
 	if err != nil {
 		return 0, err
 	}
@@ -78,12 +124,18 @@ func (q *Queries) DeleteOldAgentRuns(ctx context.Context, createdAt pgtype.Times
 }
 
 const deleteOldApprovals = `-- name: DeleteOldApprovals :execrows
-delete from approval_requests
-where created_at < $1 and status <> 'pending'
+delete from approval_requests where id in (
+  select old.id from approval_requests old where old.created_at < $1 and old.status <> 'pending' limit $2
+)
 `
 
-func (q *Queries) DeleteOldApprovals(ctx context.Context, createdAt pgtype.Timestamptz) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteOldApprovals, createdAt)
+type DeleteOldApprovalsParams struct {
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+	Limit     int32              `json:"limit"`
+}
+
+func (q *Queries) DeleteOldApprovals(ctx context.Context, arg DeleteOldApprovalsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteOldApprovals, arg.CreatedAt, arg.Limit)
 	if err != nil {
 		return 0, err
 	}
@@ -91,11 +143,18 @@ func (q *Queries) DeleteOldApprovals(ctx context.Context, createdAt pgtype.Times
 }
 
 const deleteOldAuthorizationCodes = `-- name: DeleteOldAuthorizationCodes :execrows
-delete from oauth_authorization_codes where expires_at < $1
+delete from oauth_authorization_codes where code_hash in (
+  select old.code_hash from oauth_authorization_codes old where old.expires_at < $1 limit $2
+)
 `
 
-func (q *Queries) DeleteOldAuthorizationCodes(ctx context.Context, expiresAt pgtype.Timestamptz) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteOldAuthorizationCodes, expiresAt)
+type DeleteOldAuthorizationCodesParams struct {
+	ExpiresAt pgtype.Timestamptz `json:"expires_at"`
+	Limit     int32              `json:"limit"`
+}
+
+func (q *Queries) DeleteOldAuthorizationCodes(ctx context.Context, arg DeleteOldAuthorizationCodesParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteOldAuthorizationCodes, arg.ExpiresAt, arg.Limit)
 	if err != nil {
 		return 0, err
 	}
@@ -103,11 +162,18 @@ func (q *Queries) DeleteOldAuthorizationCodes(ctx context.Context, expiresAt pgt
 }
 
 const deleteOldConsentGrants = `-- name: DeleteOldConsentGrants :execrows
-delete from consent_grants where created_at < $1
+delete from consent_grants where id in (
+  select old.id from consent_grants old where old.created_at < $1 limit $2
+)
 `
 
-func (q *Queries) DeleteOldConsentGrants(ctx context.Context, createdAt pgtype.Timestamptz) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteOldConsentGrants, createdAt)
+type DeleteOldConsentGrantsParams struct {
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+	Limit     int32              `json:"limit"`
+}
+
+func (q *Queries) DeleteOldConsentGrants(ctx context.Context, arg DeleteOldConsentGrantsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteOldConsentGrants, arg.CreatedAt, arg.Limit)
 	if err != nil {
 		return 0, err
 	}
@@ -115,13 +181,22 @@ func (q *Queries) DeleteOldConsentGrants(ctx context.Context, createdAt pgtype.T
 }
 
 const deleteOldCreditAccounts = `-- name: DeleteOldCreditAccounts :execrows
-delete from credit_accounts ca
-where ca.period_start < $1
-  and not exists (select 1 from credit_ledger cl where cl.account_id = ca.id)
+delete from credit_accounts
+where id in (
+  select account.id from credit_accounts account
+  where account.period_start < $1
+    and not exists (select 1 from credit_ledger entry where entry.account_id = account.id)
+  limit $2
+)
 `
 
-func (q *Queries) DeleteOldCreditAccounts(ctx context.Context, periodStart pgtype.Date) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteOldCreditAccounts, periodStart)
+type DeleteOldCreditAccountsParams struct {
+	PeriodStart pgtype.Date `json:"period_start"`
+	Limit       int32       `json:"limit"`
+}
+
+func (q *Queries) DeleteOldCreditAccounts(ctx context.Context, arg DeleteOldCreditAccountsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteOldCreditAccounts, arg.PeriodStart, arg.Limit)
 	if err != nil {
 		return 0, err
 	}
@@ -129,12 +204,20 @@ func (q *Queries) DeleteOldCreditAccounts(ctx context.Context, periodStart pgtyp
 }
 
 const deleteOldOAuthTokens = `-- name: DeleteOldOAuthTokens :execrows
-delete from oauth_tokens
-where expires_at < $1 or (revoked_at is not null and revoked_at < $1)
+delete from oauth_tokens where id in (
+  select old.id from oauth_tokens old
+  where old.expires_at < $1 or (old.revoked_at is not null and old.revoked_at < $1)
+  limit $2
+)
 `
 
-func (q *Queries) DeleteOldOAuthTokens(ctx context.Context, expiresAt pgtype.Timestamptz) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteOldOAuthTokens, expiresAt)
+type DeleteOldOAuthTokensParams struct {
+	ExpiresAt pgtype.Timestamptz `json:"expires_at"`
+	Limit     int32              `json:"limit"`
+}
+
+func (q *Queries) DeleteOldOAuthTokens(ctx context.Context, arg DeleteOldOAuthTokensParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteOldOAuthTokens, arg.ExpiresAt, arg.Limit)
 	if err != nil {
 		return 0, err
 	}

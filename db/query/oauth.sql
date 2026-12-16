@@ -169,7 +169,9 @@ select answer from agent_elicitation_answers where id = $1 and connection_id = $
 delete from agent_elicitation_answers where id = $1 and connection_id = $2;
 
 -- name: DeleteOldElicitationAnswers :execrows
-delete from agent_elicitation_answers where created_at < $1;
+delete from agent_elicitation_answers where ctid in (
+  select old.ctid from agent_elicitation_answers old where old.created_at < $1 limit $2
+);
 
 -- name: CreateConsentGrant :one
 insert into consent_grants (id, user_id, client_id, workspace_id, scopes, decision)
