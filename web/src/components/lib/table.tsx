@@ -61,7 +61,8 @@ export function Table<T extends DbRow>(props: TableProps<T>) {
 		refetch,
 		isFetching,
 	} = useQuery({
-		queryKey: [...props.queryKeys, page],
+		// workspace and URL belong in the key: the same queryKeys are reused across workspaces and endpoints
+		queryKey: [...props.queryKeys, props.workspaceId, props.paginateUrl, page],
 		queryFn: () =>
 			apiClient<ApiResponse<PaginationResponse<T>>>(
 				`${props.paginateUrl}${props.paginateUrl.includes('?') ? '&' : '?'}page=${page}&limit=${props.pageSize || 15}`

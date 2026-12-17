@@ -51,7 +51,8 @@ export function CardList<T extends DbRow>(props: CardListProps<T>) {
 		isFetching,
 		data: result,
 	} = useQuery({
-		queryKey: [...props.queryKeys, page, queryParams],
+		// workspace and URL belong in the key: the same queryKeys are reused across workspaces and endpoints
+		queryKey: [...props.queryKeys, props.workspaceId, props.paginateUrl, page, queryParams],
 		queryFn: () =>
 			apiClient<ApiResponse<PaginationResponse<T>>>(
 				`${props.paginateUrl}${props.paginateUrl.includes('?') ? '&' : '?'}page=${page}&limit=${props.pageSize || 15}${queryParams ? `&${queryParams}` : ''}`
