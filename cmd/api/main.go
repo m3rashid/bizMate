@@ -10,7 +10,7 @@ import (
 	"bizMate/apis/export"
 	"bizMate/apis/forms"
 	mcpapi "bizMate/apis/mcp"
-	"bizMate/apis/notifications"
+	notificationsapi "bizMate/apis/notifications"
 	oauthapi "bizMate/apis/oauth"
 	"bizMate/apis/permissions"
 	"bizMate/apis/projects"
@@ -23,6 +23,7 @@ import (
 	"bizMate/jobs"
 	"bizMate/mailer"
 	"bizMate/repository"
+	notificationservice "bizMate/services/notifications"
 	"bizMate/storage"
 	"bizMate/workflow"
 	"context"
@@ -61,8 +62,8 @@ func main() {
 
 	jobs.InitLogsLocalPubSub()
 	mailer.StartOutboxWorker()
-	notifications.StartEmailDigestWorker()
-	notifications.StartTaskReminderWorker()
+	notificationservice.StartEmailDigestWorker()
+	notificationservice.StartTaskReminderWorker()
 	calendar.StartCalendarReminderWorker()
 	storage.StartCleanupWorker()
 	workflowCtx, stopWorkflow := context.WithCancel(context.Background())
@@ -128,7 +129,7 @@ func main() {
 	mux.Handle("/api/", workspaceMux)
 
 	dashboard.SetupHTTP("/api/{workspaceId}/dashboard", workspaceMux)
-	notifications.SetupHTTP("/api/{workspaceId}/notifications", workspaceMux)
+	notificationsapi.SetupHTTP("/api/{workspaceId}/notifications", workspaceMux)
 	projects.SetupHTTP("/api/{workspaceId}/projects", workspaceMux)
 	export.SetupHTTP("/api/{workspaceId}/export", workspaceMux)
 	activity.SetupHTTP("/api/{workspaceId}/activity", workspaceMux)

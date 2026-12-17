@@ -6,7 +6,6 @@ import (
 
 	"bizMate/dbx"
 	"bizMate/repository"
-	notificationservice "bizMate/services/notifications"
 
 	"github.com/jackc/pgx/v5/pgtype"
 )
@@ -62,14 +61,14 @@ func SendTaskDueReminders(ctx context.Context, queries *repository.Queries, now 
 			if kind == "overdue" {
 				titleKey, bodyKey = "{{.Task}} is overdue", "This task is past its due date."
 			}
-			notificationservice.SendTaskNotification(ctx, queries, notificationservice.TaskNotification{
+			SendTaskNotification(ctx, queries, TaskNotification{
 				WorkspaceID: task.WorkspaceID,
 				UserID:      assignee.ID,
-				Category:    notificationservice.TaskDueCategory,
+				Category:    TaskDueCategory,
 				TitleKey:    titleKey,
 				BodyKey:     bodyKey,
 				Data:        map[string]interface{}{"Task": task.Title},
-				Link:        notificationservice.TaskLink(task.WorkspaceID, task.ID),
+				Link:        TaskLink(task.WorkspaceID, task.ID),
 				EntityID:    task.ID,
 			})
 		}

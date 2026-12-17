@@ -4,10 +4,9 @@ import (
 	notificationservice "bizMate/services/notifications"
 )
 
-const FormResponseCategory = "form_response"
+const FormResponseCategory = notificationservice.FormResponseCategory
+const CalendarEventCategory = notificationservice.CalendarEventCategory
 const WorkflowCategory = notificationservice.WorkflowCategory
-
-const notify_form_response = "notify_form_response"
 
 // NotificationCategories is every category a user can configure.
 var NotificationCategories = []string{FormResponseCategory, notificationservice.TaskAssignedCategory, notificationservice.TaskCommentCategory, notificationservice.TaskDueCategory, CalendarEventCategory, WorkflowCategory, notificationservice.AgentCategory}

@@ -1,7 +1,6 @@
 package forms
 
 import (
-	"bizMate/apis/notifications"
 	"bizMate/authn"
 	"bizMate/contracts"
 	"bizMate/dbx"
@@ -9,6 +8,7 @@ import (
 	"bizMate/i18n"
 	"bizMate/jobs"
 	"bizMate/repository"
+	"bizMate/services/notifications"
 	"bizMate/shared"
 	"bizMate/storage"
 	"bizMate/workflow"

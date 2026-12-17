@@ -8,12 +8,14 @@ import (
 	"bizMate/i18n"
 	"bizMate/jobs"
 	"bizMate/repository"
-	notificationservice "bizMate/services/notifications"
 	"bizMate/shared"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 )
+
+const FormResponseCategory = "form_response"
+const notify_form_response = "notify_form_response"
 
 // Anonymous submissions are public: cap notification rows per user per hour to bound inbox/digest. shortcut: fixed cap.
 const maxResponseNotificationsPerFormPerHour = 20
@@ -66,7 +68,7 @@ func notifyUserOfFormResponse(ctx context.Context, queries *repository.Queries, 
 		return
 	}
 
-	inApp, email := notificationservice.ResolveNotificationDelivery(stored, FormResponseCategory)
+	inApp, email := ResolveNotificationDelivery(stored, FormResponseCategory)
 	// the form's own toggle still gates email
 	if form.SendResponseEmail == nil || !*form.SendResponseEmail {
 		email = false
