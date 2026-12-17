@@ -51,7 +51,7 @@ func TestEveryToolBindsItsAuthoritativeSource(t *testing.T) {
 	}
 }
 
-// withinPackage is a package check, not a string prefix: bizMate/agents must not match bizMate/agentsX.
+// withinPackage is a package check, not a string prefix: bizMate/internal/domain/agents must not match bizMate/internal/domain/agentsX.
 func withinPackage(source, pkg string) bool {
 	return source == pkg || strings.HasPrefix(source, pkg+".")
 }
