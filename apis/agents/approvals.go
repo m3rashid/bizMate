@@ -8,15 +8,15 @@ import (
 
 	agentdomain "bizMate/agents"
 	"bizMate/apis/permissions"
+	"bizMate/authn"
 	"bizMate/contracts"
+	"bizMate/dbx"
+	"bizMate/httpx"
 	"bizMate/i18n"
+	"bizMate/jobs"
 	"bizMate/repository"
 	"bizMate/services/notifications"
 	permissionservice "bizMate/services/permissions"
-	"bizMate/authn"
-	"bizMate/dbx"
-	"bizMate/httpx"
-	"bizMate/jobs"
 	"bizMate/shared"
 
 	"github.com/google/uuid"
@@ -30,11 +30,7 @@ func listApprovals(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusUnauthorized)
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 
 	// managers see the whole workspace's pending approvals; everyone else sees their own
 	ownerID := pgtype.UUID{Bytes: userId, Valid: true}
@@ -66,11 +62,7 @@ func getApproval(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid approval ID"))
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 
 	approval, err := queries.GetApprovalRequest(r.Context(), approvalId)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -339,11 +331,7 @@ func undoAction(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid action ID"))
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 
 	action, err := queries.GetAgentAction(r.Context(), actionId)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -376,11 +364,7 @@ func undoRun(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusUnauthorized)
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 
 	run, _, err := loadRunForActor(r, queries)
 	if err != nil {

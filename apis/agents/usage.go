@@ -8,14 +8,14 @@ import (
 	"strings"
 
 	"bizMate/apis/permissions"
+	"bizMate/authn"
 	"bizMate/contracts"
+	"bizMate/dbx"
+	"bizMate/httpx"
 	"bizMate/i18n"
 	"bizMate/repository"
 	"bizMate/services/credits"
 	"bizMate/services/notifications"
-	"bizMate/authn"
-	"bizMate/dbx"
-	"bizMate/httpx"
 	"bizMate/shared"
 
 	"github.com/google/uuid"
@@ -96,11 +96,7 @@ func requestBudget(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusUnauthorized)
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 	workspace, err := queries.GetWorkspaceById(r.Context(), workspaceId)
 	if err != nil {
 		return httpx.NewError(http.StatusNotFound)
@@ -123,11 +119,7 @@ func getUsage(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusUnauthorized)
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 
 	period := pgtype.Date{Time: credits.CurrentPeriod(), Valid: true}
 

@@ -7,14 +7,14 @@ import (
 	"net/http"
 
 	"bizMate/apis/permissions"
-	"bizMate/contracts"
-	"bizMate/i18n"
-	"bizMate/repository"
-	"bizMate/services/notifications"
 	"bizMate/authn"
+	"bizMate/contracts"
 	"bizMate/dbx"
 	"bizMate/httpx"
+	"bizMate/i18n"
 	"bizMate/jobs"
+	"bizMate/repository"
+	"bizMate/services/notifications"
 	"bizMate/shared"
 
 	"github.com/google/uuid"
@@ -32,11 +32,7 @@ func listConnections(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusUnauthorized)
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 
 	views := []contracts.AgentConnection{}
 	if permissions.HasPermissionRequest(r, repository.AgentObjectType, repository.PermissionLevelUpdate) {
@@ -87,11 +83,7 @@ func approveConnection(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid connection ID"))
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 
 	connection, err := queries.GetAgentConnection(r.Context(), connectionId)
 	if errors.Is(err, pgx.ErrNoRows) || (err == nil && connection.WorkspaceID != workspaceId) {

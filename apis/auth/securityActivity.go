@@ -4,11 +4,11 @@ import (
 	"net/http"
 	"time"
 
-	"bizMate/i18n"
-	"bizMate/repository"
 	"bizMate/authn"
 	"bizMate/dbx"
 	"bizMate/httpx"
+	"bizMate/i18n"
+	"bizMate/repository"
 )
 
 // securityEventCodes are the account-security events in the personal feed; everything else is workspace business.
@@ -61,11 +61,7 @@ func getSecurityActivity(w http.ResponseWriter, r *http.Request) error {
 	}
 	filters.From, filters.To = from, to
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	user, err := repository.New(pgConn).GetUserById(r.Context(), userId)
+	user, err := httpx.QueriesFromContext(r.Context()).GetUserById(r.Context(), userId)
 	if err != nil {
 		return httpx.NewError(http.StatusNotFound)
 	}

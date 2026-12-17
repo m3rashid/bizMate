@@ -11,13 +11,12 @@ import (
 
 	agentdomain "bizMate/agents"
 	"bizMate/apis/permissions"
-	"bizMate/contracts"
-	"bizMate/i18n"
-	"bizMate/repository"
 	"bizMate/authn"
-	"bizMate/dbx"
+	"bizMate/contracts"
 	"bizMate/httpx"
+	"bizMate/i18n"
 	"bizMate/jobs"
+	"bizMate/repository"
 	"bizMate/shared"
 
 	"github.com/google/uuid"
@@ -25,11 +24,7 @@ import (
 )
 
 func createAgentRun(w http.ResponseWriter, r *http.Request) error {
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 
 	agent, err := loadManageableAgent(r, queries)
 	if err != nil {
@@ -85,11 +80,7 @@ func createAgentRun(w http.ResponseWriter, r *http.Request) error {
 }
 
 func cancelAgentRun(w http.ResponseWriter, r *http.Request) error {
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 
 	run, _, err := loadRunForActor(r, queries)
 	if err != nil {
@@ -114,11 +105,7 @@ func cancelAgentRun(w http.ResponseWriter, r *http.Request) error {
 }
 
 func listAgentRuns(w http.ResponseWriter, r *http.Request) error {
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 
 	agent, err := loadManageableAgent(r, queries)
 	if err != nil {
@@ -149,11 +136,7 @@ func listAgentRuns(w http.ResponseWriter, r *http.Request) error {
 }
 
 func getAgentRun(w http.ResponseWriter, r *http.Request) error {
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 
 	run, _, err := loadRunForActor(r, queries)
 	if err != nil {
@@ -171,11 +154,7 @@ func getAgentRun(w http.ResponseWriter, r *http.Request) error {
 }
 
 func streamAgentRun(w http.ResponseWriter, r *http.Request) error {
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 
 	run, _, err := loadRunForActor(r, queries)
 	if err != nil {

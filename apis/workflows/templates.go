@@ -5,13 +5,12 @@ import (
 	"net/http"
 	"strings"
 
-	"bizMate/contracts"
-	"bizMate/i18n"
-	"bizMate/repository"
 	"bizMate/authn"
-	"bizMate/dbx"
+	"bizMate/contracts"
 	"bizMate/httpx"
+	"bizMate/i18n"
 	"bizMate/jobs"
+	"bizMate/repository"
 	"bizMate/shared"
 	"bizMate/workflow"
 )
@@ -73,11 +72,7 @@ func createFromTemplate(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	created, err := repository.New(pgConn).CreateWorkflow(r.Context(), repository.CreateWorkflowParams{
+	created, err := httpx.QueriesFromContext(r.Context()).CreateWorkflow(r.Context(), repository.CreateWorkflowParams{
 		ID:            id,
 		WorkspaceID:   workspaceId,
 		Name:          name,

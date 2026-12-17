@@ -1,13 +1,13 @@
 package forms
 
 import (
-	"bizMate/contracts"
-	"bizMate/i18n"
-	"bizMate/repository"
 	"bizMate/authn"
+	"bizMate/contracts"
 	"bizMate/dbx"
 	"bizMate/httpx"
+	"bizMate/i18n"
 	"bizMate/jobs"
+	"bizMate/repository"
 	"bizMate/shared"
 	"bizMate/storage"
 	"encoding/json"
@@ -56,12 +56,7 @@ func createNewForm(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 	if err = queries.CreateForm(r.Context(), repository.CreateFormParams{
 		ID:                      id,
 		WorkspaceID:             workspaceId,
@@ -124,12 +119,7 @@ func paginateForms(w http.ResponseWriter, r *http.Request) error {
 		active = &parsed
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 	forms, err := queries.PaginateForms(r.Context(), repository.PaginateFormsParams{
 		WorkspaceID: workspaceId,
 		Limit:       paginationRes.Limit,
@@ -175,12 +165,7 @@ func getOneForm(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown workspace"))
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 	form, err := queries.GetFormById(r.Context(), repository.GetFormByIdParams{
 		ID:          formId,
 		WorkspaceID: workspaceId,
@@ -239,12 +224,7 @@ func updateFormById(w http.ResponseWriter, r *http.Request) error {
 		closesAt = pgtype.Timestamptz{Time: *reqBody.ClosesAt, Valid: true}
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 	form, err := queries.GetFormById(r.Context(), repository.GetFormByIdParams{ID: reqBody.ID, WorkspaceID: workspaceId})
 	if err != nil || form.ID == uuid.Nil {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Form not found"))
@@ -314,12 +294,7 @@ func deleteFormById(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 	// Read the body before the soft delete: afterwards the form is gone and the purged responses are the only link to their assets.
 	form, _ := queries.GetFormById(r.Context(), repository.GetFormByIdParams{
 		ID:          formId,

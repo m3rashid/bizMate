@@ -77,7 +77,7 @@ func resolveSession(ctx context.Context, token string, workspaceID uuid.UUID) (A
 
 	// keep the device list's "last seen" honest without a write per request
 	if snapshot.session.LastSeenAt.Valid && shouldTouchSession(snapshot.session.LastSeenAt.Time, time.Now()) {
-		go touchUserSession(context.Background(), sessionID)
+		go touchUserSession(context.Background(), httpx.QueriesFromContext(ctx), sessionID)
 	}
 
 	return AuthState{

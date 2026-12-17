@@ -4,15 +4,15 @@ import (
 	"context"
 	"net/http"
 
+	"bizMate/authn"
 	"bizMate/contracts"
+	"bizMate/dbx"
+	"bizMate/httpx"
 	"bizMate/i18n"
+	"bizMate/jobs"
 	"bizMate/mailer"
 	"bizMate/repository"
 	permissionservice "bizMate/services/permissions"
-	"bizMate/authn"
-	"bizMate/dbx"
-	"bizMate/httpx"
-	"bizMate/jobs"
 	"bizMate/shared"
 
 	"github.com/google/uuid"
@@ -40,12 +40,7 @@ func createRole(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 	if err := queries.CreateRole(r.Context(), repository.CreateRoleParams{
 		ID:          uuidv7,
 		Name:        reqBody.Name,
@@ -83,12 +78,8 @@ func getRoleById(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	_, workspaceId := authn.UserAndWorkspaceIDsFromContext(r.Context())
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
 
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 	role, err := queries.GetRoleById(r.Context(), repository.GetRoleByIdParams{
 		WorkspaceID: workspaceId,
 		ID:          roleIdUuidV7,
@@ -107,12 +98,7 @@ func getAllRolesByWorkspaceId(w http.ResponseWriter, r *http.Request) error {
 	paginationRes := httpx.PaginationResponse[contracts.Role]{}
 	paginationRes.ParseQueryHTTP(r, 50)
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 	roles, err := queries.GetAllRolesByWorkspaceId(r.Context(), workspaceId)
 	if err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
@@ -168,12 +154,7 @@ func updateRole(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 	if err := queries.UpdateRole(r.Context(), repository.UpdateRoleParams{
 		ID:          reqBody.RoleId,
 		Name:        reqBody.Name,
@@ -299,12 +280,7 @@ func addUserToRole(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusForbidden, i18n.ToLocalStringCtx(r.Context(), "Another member must assign roles to you"))
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 	role, err := queries.GetRoleById(r.Context(), repository.GetRoleByIdParams{
 		WorkspaceID: workspaceId,
 		ID:          reqBody.RoleId,
@@ -367,12 +343,7 @@ func removeUserFromRole(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid Role ID or User ID"))
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 	// removing a member strips role powers: the caller must hold what the role carries (members can always leave)
 	role, err := queries.GetRoleById(r.Context(), repository.GetRoleByIdParams{
 		WorkspaceID: workspaceId,
@@ -450,12 +421,7 @@ func addBarePermissionToUser(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 	// bare permissions only make sense for members: refuse non-members instead of creating permissions outside the workspace
 	if member, err := queries.IsUserWorkspaceMember(r.Context(), repository.IsUserWorkspaceMemberParams{
 		UserID:      reqBody.UserId,
@@ -527,11 +493,6 @@ func removeBarePermissionFromUser(w http.ResponseWriter, r *http.Request) error 
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid permission level"))
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-
 	// stripping someone else's permission needs the same power as granting it (a user can always remove their own)
 	if err := requireCanGrant(r.Context(), callerId, workspaceId, repository.RolePermissions{{
 		ObjectType: reqBody.ObjectType,
@@ -541,7 +502,7 @@ func removeBarePermissionFromUser(w http.ResponseWriter, r *http.Request) error 
 		return err
 	}
 
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 	// bare permissions only make sense for members: refuse non-members instead of creating permissions outside the workspace
 	if member, err := queries.IsUserWorkspaceMember(r.Context(), repository.IsUserWorkspaceMemberParams{
 		UserID:      reqBody.UserId,
@@ -597,12 +558,7 @@ func getUserRoles(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid User ID"))
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 	roles, err := queries.GetRolesByUserId(
 		r.Context(),
 		repository.GetRolesByUserIdParams{

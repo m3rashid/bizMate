@@ -9,15 +9,15 @@ import (
 	"sync"
 	"time"
 
+	"bizMate/authn"
 	"bizMate/contracts"
+	"bizMate/dbx"
+	"bizMate/env"
+	"bizMate/httpx"
 	"bizMate/i18n"
 	"bizMate/repository"
 	oauthdomain "bizMate/services/oauth"
 	permissionservice "bizMate/services/permissions"
-	"bizMate/authn"
-	"bizMate/dbx"
-	"bizMate/env"
-	"bizMate/httpx"
 	"bizMate/shared"
 
 	"github.com/google/uuid"
@@ -217,11 +217,7 @@ func getAuthorize(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusUnauthorized)
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 
 	query := r.URL.Query()
 	clientID, err := uuid.Parse(query.Get("client_id"))
@@ -324,11 +320,7 @@ func decideAuthorize(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest)
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 
 	member, err := queries.IsUserWorkspaceMember(r.Context(), repository.IsUserWorkspaceMemberParams{UserID: userId, WorkspaceID: workspaceID})
 	if err != nil || !member {

@@ -5,14 +5,14 @@ import (
 	"net/http"
 	"strings"
 
-	"bizMate/contracts"
-	"bizMate/i18n"
-	"bizMate/repository"
 	"bizMate/authn"
+	"bizMate/contracts"
 	"bizMate/dbx"
 	"bizMate/env"
 	"bizMate/httpx"
+	"bizMate/i18n"
 	"bizMate/jobs"
+	"bizMate/repository"
 	"bizMate/shared"
 
 	"github.com/google/uuid"
@@ -73,6 +73,7 @@ func checkAuth(w http.ResponseWriter, r *http.Request) error {
 func getUser(w http.ResponseWriter, r *http.Request) error {
 	userId, _ := authn.UserAndWorkspaceIDsFromContext(r.Context())
 	var user repository.User
+	var err error
 
 	user, ok := getUserFromCache(userId)
 	if ok {
@@ -80,12 +81,7 @@ func getUser(w http.ResponseWriter, r *http.Request) error {
 		return nil
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 	user, err = queries.GetUserById(r.Context(), userId)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -112,12 +108,7 @@ func credentialsLogin(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusTooManyRequests, i18n.ToLocalStringCtx(r.Context(), "Too many attempts, try again in some time"))
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 	user, err := queries.GetUserByEmail(r.Context(), reqBody.Email)
 	if err != nil {
 		// same bcrypt cost as a real check: an unknown email must not answer faster than a wrong password
@@ -237,12 +228,7 @@ func credentialsRegister(w http.ResponseWriter, r *http.Request) error {
 		EmailVerified: false,
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 	user, err := queries.CreateUser(r.Context(), newUser)
 	if err != nil {
 		go jobs.LogErrorFor(user_register, reqBody.Email, uuid.Nil, repository.UserObjectType, err)
@@ -287,17 +273,12 @@ func paginateWorkspaceUsers(w http.ResponseWriter, r *http.Request) error {
 	paginationRes := httpx.PaginationResponse[contracts.WorkspaceUser]{}
 	paginationRes.ParseQueryHTTP(r, 50)
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-
 	var search *string
 	if value := strings.TrimSpace(r.URL.Query().Get("search")); value != "" {
 		search = &value
 	}
 
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 	users, err := queries.PaginateUsersInWorkspace(r.Context(), repository.PaginateUsersInWorkspaceParams{
 		WorkspaceID: workspaceId,
 		Limit:       paginationRes.Limit,
@@ -331,12 +312,7 @@ func paginateWorkspaceUsers(w http.ResponseWriter, r *http.Request) error {
 func listWorkspaceMembers(w http.ResponseWriter, r *http.Request) error {
 	_, workspaceId := authn.UserAndWorkspaceIDsFromContext(r.Context())
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-
-	members, err := repository.New(pgConn).ListWorkspaceMembers(r.Context(), workspaceId)
+	members, err := httpx.QueriesFromContext(r.Context()).ListWorkspaceMembers(r.Context(), workspaceId)
 	if err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}

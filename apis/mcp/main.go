@@ -11,12 +11,11 @@ import (
 	"time"
 
 	"bizMate/agents"
+	"bizMate/env"
+	"bizMate/httpx"
 	agentmcp "bizMate/mcp"
 	"bizMate/repository"
 	"bizMate/services/ratelimit"
-	"bizMate/dbx"
-	"bizMate/env"
-	"bizMate/httpx"
 	"bizMate/shared"
 
 	"github.com/google/uuid"
@@ -138,11 +137,7 @@ func recordToolCall(ctx context.Context, queries *repository.Queries, connection
 }
 
 func handle(w http.ResponseWriter, r *http.Request) error {
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 
 	session, err := agentmcp.ResolveBearer(r.Context(), queries, r.Header.Get("Authorization"))
 	if err != nil {

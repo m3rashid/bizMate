@@ -6,15 +6,15 @@ import (
 	"fmt"
 	"net/http"
 
+	"bizMate/authn"
 	"bizMate/contracts"
+	"bizMate/dbx"
+	"bizMate/httpx"
 	"bizMate/i18n"
 	"bizMate/repository"
 	"bizMate/services/notifications"
 	permissionservice "bizMate/services/permissions"
 	taskservice "bizMate/services/tasks"
-	"bizMate/authn"
-	"bizMate/dbx"
-	"bizMate/httpx"
 	"bizMate/shared"
 	"bizMate/workflow"
 
@@ -55,11 +55,7 @@ func createTask(w http.ResponseWriter, r *http.Request) error {
 		}
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	detail, err := loadTaskDetail(r.Context(), repository.New(pgConn), created)
+	detail, err := loadTaskDetail(r.Context(), httpx.QueriesFromContext(r.Context()), created)
 	if err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
@@ -231,11 +227,7 @@ func updateTaskStatus(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid task status"))
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 	rows, err := queries.UpdateTaskStatus(r.Context(), repository.UpdateTaskStatusParams{
 		ID:          taskId,
 		WorkspaceID: workspaceId,
@@ -270,11 +262,7 @@ func deleteTask(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown task"))
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 
 	if _, err := queries.GetTaskById(r.Context(), repository.GetTaskByIdParams{ID: taskId, WorkspaceID: workspaceId}); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -311,11 +299,7 @@ func getTask(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown task"))
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 
 	task, err := queries.GetTaskById(r.Context(), repository.GetTaskByIdParams{ID: taskId, WorkspaceID: workspaceId})
 	if err != nil {
@@ -339,11 +323,7 @@ func paginateTasks(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 
 	params := taskFiltersFromQuery(r, userId)
 

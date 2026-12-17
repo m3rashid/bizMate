@@ -4,12 +4,11 @@ import (
 	"net/http"
 	"time"
 
+	"bizMate/authn"
 	"bizMate/contracts"
+	"bizMate/httpx"
 	"bizMate/i18n"
 	"bizMate/repository"
-	"bizMate/authn"
-	"bizMate/dbx"
-	"bizMate/httpx"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -21,12 +20,7 @@ func getWorkspaceDashboard(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 	var dashboardResponse contracts.DashboardResponse
 
 	formCounts, err := queries.CountFormsInWorkspace(r.Context(), workspaceId)

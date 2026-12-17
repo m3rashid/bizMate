@@ -11,13 +11,13 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"bizMate/contracts"
-	"bizMate/i18n"
-	"bizMate/repository"
 	"bizMate/authn"
+	"bizMate/contracts"
 	"bizMate/dbx"
 	"bizMate/env"
 	"bizMate/httpx"
+	"bizMate/i18n"
+	"bizMate/repository"
 	"bizMate/shared"
 
 	"github.com/google/uuid"
@@ -101,12 +101,7 @@ func exportCalendarICS(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-
-	ics, err := calendarICS(r.Context(), repository.New(pgConn), userId, workspaceId, time.Now())
+	ics, err := calendarICS(r.Context(), httpx.QueriesFromContext(r.Context()), userId, workspaceId, time.Now())
 	if err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
@@ -136,11 +131,7 @@ func getCalendarFeed(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown calendar feed"))
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 
 	// the token is long-lived: membership is re-checked on every fetch so a removed member's old feed URL stops working
 	member, err := queries.IsUserWorkspaceMember(r.Context(), repository.IsUserWorkspaceMemberParams{

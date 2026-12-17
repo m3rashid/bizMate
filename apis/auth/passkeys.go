@@ -8,14 +8,13 @@ import (
 	"net/http"
 	"time"
 
-	"bizMate/contracts"
-	"bizMate/i18n"
-	"bizMate/repository"
 	"bizMate/authn"
-	"bizMate/dbx"
+	"bizMate/contracts"
 	"bizMate/env"
 	"bizMate/httpx"
+	"bizMate/i18n"
 	"bizMate/jobs"
+	"bizMate/repository"
 	"bizMate/shared"
 
 	"github.com/go-webauthn/webauthn/protocol"
@@ -172,11 +171,7 @@ func listPasskeys(w http.ResponseWriter, r *http.Request) error {
 		return passkeyDenied(r)
 	}
 	userId, _ := authn.UserAndWorkspaceIDsFromContext(r.Context())
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	rows, err := repository.New(pgConn).ListUserPasskeys(r.Context(), userId)
+	rows, err := httpx.QueriesFromContext(r.Context()).ListUserPasskeys(r.Context(), userId)
 	if err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
@@ -202,11 +197,7 @@ func beginPasskeyRegistration(w http.ResponseWriter, r *http.Request) error {
 	if err := httpx.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
 		return httpx.NewError(http.StatusBadRequest, err.Error())
 	}
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 	user, err := queries.GetUserById(r.Context(), userId)
 	if err != nil {
 		return httpx.NewError(http.StatusNotFound)
@@ -252,11 +243,7 @@ func finishPasskeyRegistration(w http.ResponseWriter, r *http.Request) error {
 	if userID != authn.UserIDFromContext(r.Context()) {
 		return httpx.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Invalid or expired passkey ceremony"))
 	}
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 	user, err := queries.GetUserById(r.Context(), userID)
 	if err != nil || user.TokenVersion != claims.TokenVersion {
 		return httpx.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Invalid or expired passkey ceremony"))
@@ -327,11 +314,7 @@ func deletePasskey(w http.ResponseWriter, r *http.Request) error {
 	if err := httpx.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
 		return httpx.NewError(http.StatusBadRequest, err.Error())
 	}
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 	user, err := queries.GetUserById(r.Context(), userId)
 	if err != nil {
 		return httpx.NewError(http.StatusNotFound)
@@ -365,11 +348,7 @@ func beginPasskeyLogin(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return httpx.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Invalid or expired login challenge"))
 	}
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 	user, err := queries.GetUserById(r.Context(), userID)
 	if err != nil || !user.TwoFactorEnabled || !twoFactorChallengeMatches(user, email, tokenVersion) {
 		return httpx.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Invalid or expired login challenge"))
@@ -408,11 +387,7 @@ func finishPasskeyLogin(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return httpx.NewError(http.StatusUnauthorized)
 	}
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 	user, err := queries.GetUserById(r.Context(), userID)
 	if err != nil || !user.TwoFactorEnabled || user.TokenVersion != claims.TokenVersion {
 		return httpx.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Invalid or expired passkey ceremony"))
@@ -498,11 +473,7 @@ func finishPasskeyPrimaryLogin(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return httpx.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Invalid or expired passkey ceremony"))
 	}
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 	body, err := io.ReadAll(r.Body)
 	if err != nil {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid passkey response"))

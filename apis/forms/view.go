@@ -1,12 +1,12 @@
 package forms
 
 import (
-	"bizMate/i18n"
-	"bizMate/repository"
 	"bizMate/authn"
 	"bizMate/dbx"
 	"bizMate/env"
 	"bizMate/httpx"
+	"bizMate/i18n"
+	"bizMate/repository"
 	"bizMate/shared"
 	"crypto/hmac"
 	"crypto/sha256"
@@ -61,11 +61,7 @@ func recordFormView(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown workspace"))
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 	form, err := queries.GetFormById(r.Context(), repository.GetFormByIdParams{ID: formId, WorkspaceID: workspaceId})
 	if err != nil {
 		return httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown form"))

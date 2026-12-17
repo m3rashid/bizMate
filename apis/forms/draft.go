@@ -1,12 +1,12 @@
 package forms
 
 import (
-	"bizMate/contracts"
-	"bizMate/i18n"
-	"bizMate/repository"
 	"bizMate/authn"
+	"bizMate/contracts"
 	"bizMate/dbx"
 	"bizMate/httpx"
+	"bizMate/i18n"
+	"bizMate/repository"
 	"bizMate/shared"
 	"bizMate/storage"
 	"encoding/json"
@@ -43,11 +43,7 @@ func formFromUrl(r *http.Request) (repository.Form, error) {
 	if err != nil {
 		return repository.Form{}, httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown workspace"))
 	}
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return repository.Form{}, httpx.NewError(http.StatusInternalServerError)
-	}
-	form, err := repository.New(pgConn).GetFormById(r.Context(), repository.GetFormByIdParams{ID: formId, WorkspaceID: workspaceId})
+	form, err := httpx.QueriesFromContext(r.Context()).GetFormById(r.Context(), repository.GetFormByIdParams{ID: formId, WorkspaceID: workspaceId})
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return repository.Form{}, httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown form"))
@@ -93,12 +89,8 @@ func saveFormDraft(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	// keep files the draft still needs past the short unattached window
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
 	if assetIds := responseAssetIds(form.FormBody, reqBody.Response); len(assetIds) > 0 {
-		if err := storage.ExtendForDraft(r.Context(), repository.New(pgConn), assetIds, form.WorkspaceID); err != nil {
+		if err := storage.ExtendForDraft(r.Context(), httpx.QueriesFromContext(r.Context()), assetIds, form.WorkspaceID); err != nil {
 			return httpx.NewError(http.StatusInternalServerError)
 		}
 	}
@@ -178,11 +170,7 @@ func getMyFormResponse(w http.ResponseWriter, r *http.Request) error {
 		return nil
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	response, err := repository.FindLatestUserFormResponse(r.Context(), repository.New(pgConn), repository.GetAllFormResponsesParams{
+	response, err := repository.FindLatestUserFormResponse(r.Context(), httpx.QueriesFromContext(r.Context()), repository.GetAllFormResponsesParams{
 		FormID: form.ID, WorkspaceID: form.WorkspaceID,
 	}, userId)
 	if err != nil {

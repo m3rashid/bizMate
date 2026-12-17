@@ -5,12 +5,11 @@ import (
 	"sort"
 	"time"
 
+	"bizMate/authn"
 	"bizMate/contracts"
+	"bizMate/httpx"
 	"bizMate/i18n"
 	"bizMate/repository"
-	"bizMate/authn"
-	"bizMate/dbx"
-	"bizMate/httpx"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -64,11 +63,7 @@ func findCalendarTime(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, err.Error())
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 
 	attendeeIds, err := workspaceMemberIds(r.Context(), queries, workspaceId, reqBody.AttendeeIDs)
 	if err != nil {

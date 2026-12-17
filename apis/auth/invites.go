@@ -1,16 +1,16 @@
 package auth
 
 import (
+	"bizMate/authn"
 	"bizMate/contracts"
+	"bizMate/dbx"
+	"bizMate/httpx"
 	"bizMate/i18n"
+	"bizMate/jobs"
 	"bizMate/mailer"
 	"bizMate/repository"
 	"bizMate/services/invites"
 	"bizMate/services/roles"
-	"bizMate/authn"
-	"bizMate/dbx"
-	"bizMate/httpx"
-	"bizMate/jobs"
 	"bizMate/shared"
 	"bizMate/workflow"
 	"context"
@@ -226,11 +226,7 @@ func sendWorkspaceInvite(w http.ResponseWriter, r *http.Request) error {
 	}
 	reqBody.Email = normalizeEmail(reqBody.Email)
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 
 	if _, err := invites.Create(r.Context(), queries, workspaceId, userId, reqBody.Email); err != nil {
 		if errors.Is(err, roles.ErrInviteRoleNotGrantable) {
@@ -263,12 +259,7 @@ func revokeWorkspaceInvite(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "invite_id is required"))
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 	rowsAffected, err := queries.DeleteWorkspaceInvite(r.Context(), repository.DeleteWorkspaceInviteParams{
 		ID:          reqBody.InviteID,
 		WorkspaceID: workspaceId,
@@ -304,12 +295,7 @@ func resendWorkspaceInvite(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, err.Error())
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 	invite, err := queries.GetInviteById(r.Context(), reqBody.InviteID)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -351,12 +337,7 @@ func getWorkspaceInvitesForWorkspace(w http.ResponseWriter, r *http.Request) err
 		return httpx.NewError(http.StatusUnauthorized)
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-
-	invites, err := repository.New(pgConn).GetWorkspaceInvitesByWorkspaceId(r.Context(), workspaceId)
+	invites, err := httpx.QueriesFromContext(r.Context()).GetWorkspaceInvitesByWorkspaceId(r.Context(), workspaceId)
 	if err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
@@ -378,12 +359,7 @@ func getWorkspaceInvites(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusUnauthorized)
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 	user, err := queries.GetUserById(r.Context(), userId)
 	if err != nil {
 		return httpx.NewError(http.StatusInternalServerError)

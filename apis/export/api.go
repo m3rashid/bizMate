@@ -6,12 +6,11 @@ import (
 	"sync"
 
 	"bizMate/apis/permissions"
+	"bizMate/authn"
 	"bizMate/contracts"
+	"bizMate/httpx"
 	"bizMate/i18n"
 	"bizMate/repository"
-	"bizMate/authn"
-	"bizMate/dbx"
-	"bizMate/httpx"
 	"bizMate/shared"
 
 	"github.com/google/uuid"
@@ -150,11 +149,7 @@ func streamFormResponseRows(
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "formId is required for this export"))
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 
 	form, err := queries.GetFormById(r.Context(), repository.GetFormByIdParams{ID: formUid, WorkspaceID: workspaceId})
 	if err != nil {
@@ -220,11 +215,7 @@ func fetchUserRows(r *http.Request, reqBody contracts.ExportTableReqBody, worksp
 		return nil, err
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return nil, httpx.NewError(http.StatusInternalServerError)
-	}
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 
 	// one page, big enough for any real workspace — shortcut: paginate if a workspace ever grows past this
 	users, err := queries.PaginateUsersInWorkspace(r.Context(), repository.PaginateUsersInWorkspaceParams{
@@ -258,11 +249,7 @@ func fetchFormRows(r *http.Request, reqBody contracts.ExportTableReqBody, worksp
 		return nil, err
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return nil, httpx.NewError(http.StatusInternalServerError)
-	}
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 
 	forms, err := queries.PaginateForms(r.Context(), repository.PaginateFormsParams{
 		WorkspaceID: workspaceId, Limit: 100000, Offset: 0,
@@ -387,11 +374,7 @@ func refuseOversizedExcelExport(r *http.Request, reqBody contracts.ExportTableRe
 	if err != nil || formUid == uuid.Nil {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "formId is required for this export"))
 	}
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	count, err := repository.GetFormResponsesCount(r.Context(), repository.New(pgConn), repository.GetFormResponsesCountParams{
+	count, err := repository.GetFormResponsesCount(r.Context(), httpx.QueriesFromContext(r.Context()), repository.GetFormResponsesCountParams{
 		FormID:      formUid,
 		WorkspaceID: workspaceId,
 	})

@@ -5,15 +5,15 @@ import (
 	"errors"
 	"net/http"
 
-	"bizMate/contracts"
-	"bizMate/i18n"
-	"bizMate/repository"
-	oauthdomain "bizMate/services/oauth"
 	"bizMate/authn"
+	"bizMate/contracts"
 	"bizMate/dbx"
 	"bizMate/env"
 	"bizMate/httpx"
+	"bizMate/i18n"
 	"bizMate/jobs"
+	"bizMate/repository"
+	oauthdomain "bizMate/services/oauth"
 	"bizMate/shared"
 
 	"github.com/google/uuid"
@@ -23,11 +23,7 @@ import (
 func getExternalClients(w http.ResponseWriter, r *http.Request) error {
 	_, workspaceId := authn.UserAndWorkspaceIDsFromContext(r.Context())
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 
 	allowedRows, err := queries.ListAllowedClients(r.Context(), workspaceId)
 	if err != nil {
@@ -146,11 +142,7 @@ func removeAllowedClient(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid client ID"))
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 	if err := queries.DeleteAllowedClient(r.Context(), repository.DeleteAllowedClientParams{WorkspaceID: workspaceId, ClientID: clientID}); err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
@@ -264,11 +256,7 @@ func rejectPendingClient(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid client ID"))
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 	client, err := queries.GetOAuthClient(r.Context(), clientID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Client not found"))

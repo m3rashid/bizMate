@@ -7,13 +7,12 @@ import (
 	"strings"
 	"time"
 
+	"bizMate/authn"
 	"bizMate/contracts"
+	"bizMate/httpx"
 	"bizMate/i18n"
 	"bizMate/repository"
 	taskservice "bizMate/services/tasks"
-	"bizMate/authn"
-	"bizMate/dbx"
-	"bizMate/httpx"
 	"bizMate/shared"
 
 	"github.com/google/uuid"
@@ -31,11 +30,7 @@ func exportTasks(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 
 	// page until a short page: one capped query silently truncated the export
 	allTasks := []repository.Task{}
@@ -157,11 +152,7 @@ func importTasks(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "The CSV needs a title column"))
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 
 	projectIds := map[string]uuid.UUID{}
 	projects, err := queries.ListProjects(r.Context(), repository.ListProjectsParams{WorkspaceID: workspaceId, PageLimit: 10000, PageOffset: 0})

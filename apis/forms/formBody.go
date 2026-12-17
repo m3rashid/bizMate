@@ -1,13 +1,12 @@
 package forms
 
 import (
-	"bizMate/contracts"
-	"bizMate/i18n"
-	"bizMate/repository"
 	"bizMate/authn"
-	"bizMate/dbx"
+	"bizMate/contracts"
 	"bizMate/httpx"
+	"bizMate/i18n"
 	"bizMate/jobs"
+	"bizMate/repository"
 	"bizMate/shared"
 	"encoding/json"
 	"net/http"
@@ -38,12 +37,7 @@ func updateFormBody(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest)
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 	form, err := queries.GetFormById(r.Context(), repository.GetFormByIdParams{
 		ID:          formUuid,
 		WorkspaceID: workspaceId,

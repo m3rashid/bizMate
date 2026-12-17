@@ -11,15 +11,14 @@ import (
 	"strings"
 	"time"
 
-	"bizMate/contracts"
-	"bizMate/i18n"
-	"bizMate/mailer"
-	"bizMate/repository"
 	"bizMate/authn"
-	"bizMate/dbx"
+	"bizMate/contracts"
 	"bizMate/env"
 	"bizMate/httpx"
+	"bizMate/i18n"
 	"bizMate/jobs"
+	"bizMate/mailer"
+	"bizMate/repository"
 	"bizMate/shared"
 
 	"github.com/google/uuid"
@@ -63,11 +62,7 @@ func requestEmailOtp(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Invalid or expired login challenge"))
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 	user, err := queries.GetUserById(r.Context(), userID)
 	if err != nil || !user.TwoFactorEnabled || !twoFactorChallengeMatches(user, email, tokenVersion) {
 		return httpx.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Invalid or expired login challenge"))

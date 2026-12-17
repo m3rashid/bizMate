@@ -1,8 +1,8 @@
 package authn
 
 import (
-	"bizMate/dbx"
 	"bizMate/env"
+	"bizMate/httpx"
 	"context"
 	"strings"
 	"time"
@@ -54,11 +54,10 @@ type sessionSnapshot struct {
 
 // fetchSession is a var so unit tests run without a database; a nil workspace skips the membership join.
 var fetchSession = func(ctx context.Context, sessionID uuid.UUID, workspaceID uuid.UUID) (sessionSnapshot, error) {
-	pgConn, err := dbx.GetPostgresDB()
+	queries, err := httpx.QueriesFromContextErr(ctx)
 	if err != nil {
 		return sessionSnapshot{}, err
 	}
-	queries := repository.New(pgConn)
 
 	if workspaceID == uuid.Nil {
 		row, err := queries.GetUserSessionWithTokenVersion(ctx, sessionID)
@@ -85,12 +84,11 @@ var fetchSession = func(ctx context.Context, sessionID uuid.UUID, workspaceID uu
 }
 
 // touchUserSession is a var so unit tests can run without a database.
-var touchUserSession = func(ctx context.Context, sessionID uuid.UUID) {
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
+var touchUserSession = func(ctx context.Context, queries *repository.Queries, sessionID uuid.UUID) {
+	if queries == nil {
 		return
 	}
-	_ = repository.New(pgConn).TouchUserSession(ctx, sessionID)
+	_ = queries.TouchUserSession(ctx, sessionID)
 }
 
 const sessionTouchInterval = 5 * time.Minute

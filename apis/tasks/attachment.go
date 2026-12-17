@@ -5,12 +5,11 @@ import (
 	"errors"
 	"net/http"
 
+	"bizMate/authn"
 	"bizMate/contracts"
+	"bizMate/httpx"
 	"bizMate/i18n"
 	"bizMate/repository"
-	"bizMate/authn"
-	"bizMate/dbx"
-	"bizMate/httpx"
 	"bizMate/shared"
 	"bizMate/storage"
 
@@ -29,11 +28,7 @@ func createTaskAttachmentUploadUrl(w http.ResponseWriter, r *http.Request) error
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown task"))
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 	if _, err := queries.GetTaskById(r.Context(), repository.GetTaskByIdParams{ID: taskId, WorkspaceID: workspaceId}); err != nil {
 		return httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown task"))
 	}
@@ -81,11 +76,7 @@ func uploadTaskAttachment(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, err.Error())
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 	if _, err := queries.GetTaskById(r.Context(), repository.GetTaskByIdParams{ID: taskId, WorkspaceID: workspaceId}); err != nil {
 		return httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown task"))
 	}
@@ -131,11 +122,7 @@ func downloadTaskAttachment(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 	attachment, err := queries.GetTaskAttachment(r.Context(), repository.GetTaskAttachmentParams{ID: attachmentId, WorkspaceID: workspaceId})
 	if err != nil || attachment.TaskID != taskId {
 		return httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown file"))
@@ -167,11 +154,7 @@ func downloadTaskAttachmentThumbnail(w http.ResponseWriter, r *http.Request) err
 		return err
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 	attachment, err := queries.GetTaskAttachment(r.Context(), repository.GetTaskAttachmentParams{ID: attachmentId, WorkspaceID: workspaceId})
 	if err != nil || attachment.TaskID != taskId {
 		return httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown file"))
@@ -200,11 +183,7 @@ func deleteTaskAttachmentHandler(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 	attachment, err := queries.GetTaskAttachment(r.Context(), repository.GetTaskAttachmentParams{ID: attachmentId, WorkspaceID: workspaceId})
 	if err != nil || attachment.TaskID != taskId {
 		return httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown file"))

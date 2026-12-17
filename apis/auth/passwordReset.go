@@ -5,15 +5,15 @@ import (
 	"errors"
 	"net/http"
 
+	"bizMate/authn"
 	"bizMate/contracts"
+	"bizMate/dbx"
+	"bizMate/httpx"
 	"bizMate/i18n"
+	"bizMate/jobs"
 	"bizMate/mailer"
 	"bizMate/repository"
 	oauthdomain "bizMate/services/oauth"
-	"bizMate/authn"
-	"bizMate/dbx"
-	"bizMate/httpx"
-	"bizMate/jobs"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -101,12 +101,7 @@ func resetPassword(w http.ResponseWriter, r *http.Request) error {
 		return sendInvalidPasswordResetLink(w, r)
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 	user, err := queries.GetUserById(r.Context(), claims.userID())
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {

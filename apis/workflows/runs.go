@@ -4,14 +4,14 @@ import (
 	"errors"
 	"net/http"
 
-	"bizMate/contracts"
-	"bizMate/i18n"
-	"bizMate/repository"
 	"bizMate/authn"
+	"bizMate/contracts"
 	"bizMate/dbx"
 	"bizMate/env"
 	"bizMate/httpx"
+	"bizMate/i18n"
 	"bizMate/jobs"
+	"bizMate/repository"
 	"bizMate/shared"
 	"bizMate/workflow"
 
@@ -47,11 +47,7 @@ func listRuns(w http.ResponseWriter, r *http.Request) error {
 		params.Status = &raw
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 	runs, err := queries.ListWorkflowRuns(r.Context(), params)
 	if err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
@@ -79,11 +75,7 @@ func getRun(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid Run ID"))
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	run, err := repository.New(pgConn).GetWorkflowRunById(r.Context(), repository.GetWorkflowRunByIdParams{ID: runId, WorkspaceID: workspaceId})
+	run, err := httpx.QueriesFromContext(r.Context()).GetWorkflowRunById(r.Context(), repository.GetWorkflowRunByIdParams{ID: runId, WorkspaceID: workspaceId})
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Workflow run not found"))
@@ -101,11 +93,7 @@ func listRunNodes(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid Run ID"))
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 	// scoping through the run keeps the node list tenant-safe
 	if _, err := queries.GetWorkflowRunById(r.Context(), repository.GetWorkflowRunByIdParams{ID: runId, WorkspaceID: workspaceId}); err != nil {
 		return httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Workflow run not found"))
@@ -172,11 +160,7 @@ func cancelRun(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid Run ID"))
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	if err := repository.New(pgConn).RequestCancelWorkflowRun(r.Context(), repository.RequestCancelWorkflowRunParams{ID: runId, WorkspaceID: workspaceId}); err != nil {
+	if err := httpx.QueriesFromContext(r.Context()).RequestCancelWorkflowRun(r.Context(), repository.RequestCancelWorkflowRunParams{ID: runId, WorkspaceID: workspaceId}); err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
 	httpx.SendJSON(w, http.StatusOK, httpx.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "Workflow run canceled")))
@@ -191,11 +175,7 @@ func retryRun(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid Run ID"))
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 	run, err := queries.GetWorkflowRunById(r.Context(), repository.GetWorkflowRunByIdParams{ID: runId, WorkspaceID: workspaceId})
 	if err != nil {
 		return httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Workflow run not found"))

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log"
 	"sync"
 	"time"
@@ -38,52 +39,39 @@ func SetQueue(q jobs.Queue) {
 	agentQueue = q
 }
 
-func StartRun(ctx context.Context, queries *repository.Queries, runID uuid.UUID) {
+// sendJob runs inline when no queue is configured, otherwise enqueues the job for a worker.
+func sendJob(ctx context.Context, job Job, inline func()) {
 	if agentQueue == nil {
-		go ExecuteRun(context.Background(), queries, runID)
+		go inline()
 		return
 	}
 
-	body, err := json.Marshal(Job{Kind: JobKindRun, RunID: runID})
+	body, err := json.Marshal(job)
 	if err != nil {
 		return
 	}
 	if err := agentQueue.Send(ctx, body); err != nil {
 		// the run stays queued; a reconciler can re-send it later
-		log.Println("agent: enqueue run failed:", err)
+		log.Println("agent: enqueue "+string(job.Kind)+" failed:", err)
 	}
+}
+
+func StartRun(ctx context.Context, queries *repository.Queries, runID uuid.UUID) {
+	sendJob(ctx, Job{Kind: JobKindRun, RunID: runID}, func() {
+		ExecuteRun(context.Background(), queries, runID)
+	})
 }
 
 func StartApprovalResume(ctx context.Context, queries *repository.Queries, actionID uuid.UUID) {
-	if agentQueue == nil {
-		go ExecuteApprovedAction(context.Background(), queries, actionID)
-		return
-	}
-
-	body, err := json.Marshal(Job{Kind: JobKindApprovalResume, ActionID: actionID})
-	if err != nil {
-		return
-	}
-	if err := agentQueue.Send(ctx, body); err != nil {
-		log.Println("agent: enqueue approval resume failed:", err)
-	}
+	sendJob(ctx, Job{Kind: JobKindApprovalResume, ActionID: actionID}, func() {
+		ExecuteApprovedAction(context.Background(), queries, actionID)
+	})
 }
 
 func StartUndo(ctx context.Context, queries *repository.Queries, workspaceID, actionID uuid.UUID) {
-	if agentQueue == nil {
-		go func() {
-			_, _ = ExecuteUndo(context.Background(), queries, workspaceID, actionID)
-		}()
-		return
-	}
-
-	body, err := json.Marshal(Job{Kind: JobKindUndo, WorkspaceID: workspaceID, ActionID: actionID})
-	if err != nil {
-		return
-	}
-	if err := agentQueue.Send(ctx, body); err != nil {
-		log.Println("agent: enqueue undo failed:", err)
-	}
+	sendJob(ctx, Job{Kind: JobKindUndo, WorkspaceID: workspaceID, ActionID: actionID}, func() {
+		_, _ = ExecuteUndo(context.Background(), queries, workspaceID, actionID)
+	})
 }
 
 type WorkerOptions struct {
@@ -148,7 +136,7 @@ func handleQueueMessage(ctx context.Context, q jobs.Queue, message jobs.QueueMes
 		}
 	}()
 
-	err := processJob(ctx, job)
+	err := runJobSafely(ctx, job)
 	close(heartbeatDone)
 	if err != nil {
 		log.Println("agent: job failed:", err)
@@ -183,6 +171,16 @@ func notifyUndoOutcome(ctx context.Context, queries *repository.Queries, actionI
 		title, body = "Undo failed", agentName+"'s change could not be undone because the object changed."
 	}
 	notifications.NotifyAgentUser(ctx, queries, run.WorkspaceID, run.OwnerID, title, body, "/app/"+run.WorkspaceID.String()+"/approvals", actionID)
+}
+
+// runJobSafely keeps one bad tool or model response from killing the whole worker process.
+func runJobSafely(ctx context.Context, job Job) (err error) {
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			err = fmt.Errorf("panic: %v", recovered)
+		}
+	}()
+	return processJob(ctx, job)
 }
 
 func processJob(ctx context.Context, job Job) error {

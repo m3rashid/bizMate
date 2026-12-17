@@ -8,15 +8,15 @@ import (
 	"strings"
 
 	"bizMate/apis/permissions"
+	"bizMate/authn"
 	"bizMate/contracts"
+	"bizMate/dbx"
+	"bizMate/httpx"
 	"bizMate/i18n"
+	"bizMate/jobs"
 	"bizMate/repository"
 	"bizMate/services/notifications"
 	permissionservice "bizMate/services/permissions"
-	"bizMate/authn"
-	"bizMate/dbx"
-	"bizMate/httpx"
-	"bizMate/jobs"
 	"bizMate/shared"
 
 	"github.com/google/uuid"
@@ -175,11 +175,7 @@ func listAgents(w http.ResponseWriter, r *http.Request) error {
 }
 
 func getAgent(w http.ResponseWriter, r *http.Request) error {
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 
 	agent, err := loadManageableAgent(r, queries)
 	if err != nil {
@@ -198,11 +194,7 @@ func getAgent(w http.ResponseWriter, r *http.Request) error {
 }
 
 func updateAgentStatus(w http.ResponseWriter, r *http.Request) error {
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 
 	agent, err := loadManageableAgent(r, queries)
 	if err != nil {

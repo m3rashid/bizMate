@@ -94,10 +94,11 @@ func formatValidatorErrors(localize func(string) string, valErrors validator.Val
 }
 
 // Route registers handler under pattern, applying middleware outermost-first.
+// Queries is the outermost middleware, so auth and handlers share one repository handle per request.
 func Route(mux *http.ServeMux, pattern string, handler Handler, middleware ...func(http.Handler) http.Handler) {
 	var h http.Handler = handler
 	for i := len(middleware) - 1; i >= 0; i-- {
 		h = middleware[i](h)
 	}
-	mux.Handle(pattern, h)
+	mux.Handle(pattern, Queries(h))
 }

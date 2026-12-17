@@ -2,13 +2,13 @@ package forms
 
 import (
 	"bizMate/apis/notifications"
-	"bizMate/contracts"
-	"bizMate/i18n"
-	"bizMate/repository"
 	"bizMate/authn"
+	"bizMate/contracts"
 	"bizMate/dbx"
 	"bizMate/httpx"
+	"bizMate/i18n"
 	"bizMate/jobs"
+	"bizMate/repository"
 	"bizMate/shared"
 	"bizMate/storage"
 	"bizMate/workflow"
@@ -59,11 +59,7 @@ func submitFormResponse(w http.ResponseWriter, r *http.Request) error {
 
 	deviceIp := httpx.ClientIP(r)
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 
 	form, err := queries.GetFormById(r.Context(), repository.GetFormByIdParams{
 		ID:          formUid,
@@ -314,12 +310,8 @@ func getFormResponseCount(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	_, workspaceId := authn.UserAndWorkspaceIDsFromContext(r.Context())
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
 
-	formResponsesCount, err := repository.GetFormResponsesCount(r.Context(), repository.New(pgConn), repository.GetFormResponsesCountParams{
+	formResponsesCount, err := repository.GetFormResponsesCount(r.Context(), httpx.QueriesFromContext(r.Context()), repository.GetFormResponsesCountParams{
 		FormID:      formId,
 		WorkspaceID: workspaceId,
 	})
@@ -347,12 +339,7 @@ func getFormResponseAnalysis(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid form id"))
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-
-	query := repository.New(pgConn)
+	query := httpx.QueriesFromContext(r.Context())
 	form, err := query.GetFormById(r.Context(), repository.GetFormByIdParams{
 		ID:          formId,
 		WorkspaceID: workspaceId,
@@ -442,11 +429,7 @@ func paginateFormResponses(w http.ResponseWriter, r *http.Request) error {
 	paginationRes := httpx.PaginationResponse[contracts.FormResponse]{}
 	paginationRes.ParseQueryHTTP(r, 50)
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 	form, err := queries.GetFormById(r.Context(), repository.GetFormByIdParams{ID: formId, WorkspaceID: workspaceId})
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -517,11 +500,7 @@ func formResponseRef(r *http.Request) (repository.FormResponseRefParams, error) 
 		return repository.FormResponseRefParams{}, httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown workspace"))
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return repository.FormResponseRefParams{}, httpx.NewError(http.StatusInternalServerError)
-	}
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 	if _, err := queries.GetFormById(r.Context(), repository.GetFormByIdParams{ID: formId, WorkspaceID: workspaceId}); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return repository.FormResponseRefParams{}, httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown form"))
@@ -542,12 +521,7 @@ func getFormResponse(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-
-	response, err := repository.GetFormResponseById(r.Context(), repository.New(pgConn), ref)
+	response, err := repository.GetFormResponseById(r.Context(), httpx.QueriesFromContext(r.Context()), ref)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown response"))
@@ -566,11 +540,7 @@ func deleteFormResponse(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	// collect the files this response references before it is hidden
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 	form, err := queries.GetFormById(r.Context(), repository.GetFormByIdParams{ID: ref.FormID, WorkspaceID: ref.WorkspaceID})
 	if err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
@@ -646,11 +616,7 @@ func addFormResponseNote(w http.ResponseWriter, r *http.Request) error {
 		CreatedAt:   time.Now(),
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	added, err := repository.AddFormResponseNote(r.Context(), repository.New(pgConn), ref, note)
+	added, err := repository.AddFormResponseNote(r.Context(), httpx.QueriesFromContext(r.Context()), ref, note)
 	if err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
@@ -668,11 +634,7 @@ func deleteFormResponseNote(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	removed, err := repository.DeleteFormResponseNote(r.Context(), repository.New(pgConn), ref, r.PathValue("noteId"))
+	removed, err := repository.DeleteFormResponseNote(r.Context(), httpx.QueriesFromContext(r.Context()), ref, r.PathValue("noteId"))
 	if err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
@@ -698,11 +660,7 @@ func updateFormResponse(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Nothing to update"))
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 	if reqBody.AssigneeID != nil && *reqBody.AssigneeID != "" {
 		assigneeId, err := uuid.Parse(*reqBody.AssigneeID)
 		if err != nil {

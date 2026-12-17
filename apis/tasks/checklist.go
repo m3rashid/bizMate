@@ -4,12 +4,11 @@ import (
 	"net/http"
 	"strings"
 
+	"bizMate/authn"
 	"bizMate/contracts"
+	"bizMate/httpx"
 	"bizMate/i18n"
 	"bizMate/repository"
-	"bizMate/authn"
-	"bizMate/dbx"
-	"bizMate/httpx"
 	"bizMate/shared"
 
 	"github.com/google/uuid"
@@ -35,11 +34,7 @@ func addChecklistItem(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid checklist item"))
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 	if _, err := queries.GetTaskById(r.Context(), repository.GetTaskByIdParams{ID: taskId, WorkspaceID: workspaceId}); err != nil {
 		return httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown task"))
 	}
@@ -88,11 +83,7 @@ func updateChecklistItem(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid checklist item"))
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	if err := repository.New(pgConn).UpdateTaskChecklistItem(r.Context(), repository.UpdateTaskChecklistItemParams{
+	if err := httpx.QueriesFromContext(r.Context()).UpdateTaskChecklistItem(r.Context(), repository.UpdateTaskChecklistItemParams{
 		ID:          itemId,
 		TaskID:      taskId,
 		WorkspaceID: workspaceId,
@@ -122,11 +113,7 @@ func deleteChecklistItem(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown checklist item"))
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	if err := repository.New(pgConn).DeleteTaskChecklistItem(r.Context(), repository.DeleteTaskChecklistItemParams{
+	if err := httpx.QueriesFromContext(r.Context()).DeleteTaskChecklistItem(r.Context(), repository.DeleteTaskChecklistItemParams{
 		ID:          itemId,
 		TaskID:      taskId,
 		WorkspaceID: workspaceId,

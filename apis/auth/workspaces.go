@@ -1,14 +1,14 @@
 package auth
 
 import (
-	"bizMate/contracts"
-	"bizMate/i18n"
-	"bizMate/mailer"
-	"bizMate/repository"
 	"bizMate/authn"
+	"bizMate/contracts"
 	"bizMate/dbx"
 	"bizMate/httpx"
+	"bizMate/i18n"
 	"bizMate/jobs"
+	"bizMate/mailer"
+	"bizMate/repository"
 	"bizMate/shared"
 	"context"
 	"net/http"
@@ -31,12 +31,7 @@ func checkWorkspace(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 	if _, err := queries.GetWorkspaceById(r.Context(), workspaceUuid); err != nil {
 		return httpx.NewError(http.StatusBadRequest)
 	}
@@ -48,12 +43,8 @@ func checkWorkspace(w http.ResponseWriter, r *http.Request) error {
 
 func getWorkspaces(w http.ResponseWriter, r *http.Request) error {
 	userId, _ := authn.UserAndWorkspaceIDsFromContext(r.Context())
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
 
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 	workspaces, err := queries.GetCurrentUserWorkspaces(r.Context(), userId)
 	if err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
@@ -171,12 +162,7 @@ func removeUserFromWorkspace(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, err.Error())
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 	workspace, err := queries.GetWorkspaceById(r.Context(), workspaceId)
 	if err != nil {
 		return httpx.NewError(http.StatusNotFound)
@@ -230,12 +216,7 @@ func updateWorkspace(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, err.Error())
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 	workspace, err := queries.UpdateWorkspace(r.Context(), repository.UpdateWorkspaceParams{
 		ID:          workspaceId,
 		Name:        reqBody.Name,
@@ -371,12 +352,7 @@ func transferWorkspaceOwnership(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "You already own this workspace"))
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 	workspace, err := queries.GetWorkspaceById(r.Context(), workspaceId)
 	if err != nil {
 		return httpx.NewError(http.StatusNotFound)
@@ -455,12 +431,7 @@ func leaveWorkspace(w http.ResponseWriter, r *http.Request) error {
 	userId, workspaceId := authn.UserAndWorkspaceIDsFromContext(r.Context())
 	userEmail := authn.UserEmailFromContext(r.Context())
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 	workspace, err := queries.GetWorkspaceById(r.Context(), workspaceId)
 	if err != nil {
 		return httpx.NewError(http.StatusNotFound)

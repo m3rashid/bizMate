@@ -6,16 +6,16 @@ import (
 	"net/http"
 	"time"
 
-	"bizMate/contracts"
-	"bizMate/i18n"
-	"bizMate/mailer"
-	"bizMate/repository"
-	oauthdomain "bizMate/services/oauth"
 	"bizMate/authn"
+	"bizMate/contracts"
 	"bizMate/dbx"
 	"bizMate/env"
 	"bizMate/httpx"
+	"bizMate/i18n"
 	"bizMate/jobs"
+	"bizMate/mailer"
+	"bizMate/repository"
+	oauthdomain "bizMate/services/oauth"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -50,12 +50,8 @@ func toAccountUser(user repository.User) contracts.AccountUser {
 
 func getAccount(w http.ResponseWriter, r *http.Request) error {
 	userId, _ := authn.UserAndWorkspaceIDsFromContext(r.Context())
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
 
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 	user, err := queries.GetUserById(r.Context(), userId)
 	if err != nil {
 		return httpx.NewError(http.StatusNotFound)
@@ -82,12 +78,7 @@ func updateAccountProfile(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, err.Error())
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 	user, err := queries.UpdateUserProfile(r.Context(), repository.UpdateUserProfileParams{
 		ID:     userId,
 		Name:   reqBody.Name,
@@ -117,12 +108,7 @@ func changePassword(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Password must be at most 72 characters"))
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 	user, err := queries.GetUserById(r.Context(), userId)
 	if err != nil {
 		return httpx.NewError(http.StatusNotFound)
@@ -185,12 +171,7 @@ func changeEmail(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, err.Error())
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 	user, err := queries.GetUserById(r.Context(), userId)
 	if err != nil {
 		return httpx.NewError(http.StatusNotFound)
@@ -257,12 +238,7 @@ func deleteAccount(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, err.Error())
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 	user, err := queries.GetUserById(r.Context(), userId)
 	if err != nil {
 		return httpx.NewError(http.StatusNotFound)
@@ -297,12 +273,8 @@ func deleteAccount(w http.ResponseWriter, r *http.Request) error {
 
 func getAccountSessions(w http.ResponseWriter, r *http.Request) error {
 	userId, _ := authn.UserAndWorkspaceIDsFromContext(r.Context())
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
 
-	sessions, err := repository.New(pgConn).ListUserSessions(r.Context(), userId)
+	sessions, err := httpx.QueriesFromContext(r.Context()).ListUserSessions(r.Context(), userId)
 	if err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
@@ -332,12 +304,7 @@ func revokeAccountSession(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, err.Error())
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-
-	rows, err := repository.New(pgConn).RevokeUserSession(r.Context(), repository.RevokeUserSessionParams{
+	rows, err := httpx.QueriesFromContext(r.Context()).RevokeUserSession(r.Context(), repository.RevokeUserSessionParams{
 		ID:     reqBody.SessionId,
 		UserID: userId,
 	})
@@ -399,11 +366,7 @@ func setupTwoFactor(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, err.Error())
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 	user, err := queries.GetUserById(r.Context(), userId)
 	if err != nil {
 		return httpx.NewError(http.StatusNotFound)
@@ -489,11 +452,7 @@ func disableTwoFactor(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, err.Error())
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 	user, err := queries.GetUserById(r.Context(), userId)
 	if err != nil {
 		return httpx.NewError(http.StatusNotFound)
@@ -622,11 +581,7 @@ func twoFactorLogin(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusTooManyRequests, i18n.ToLocalStringCtx(r.Context(), "Too many attempts, try again in some time"))
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 	user, err := queries.GetUserById(r.Context(), userID)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {

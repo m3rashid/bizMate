@@ -6,12 +6,12 @@ import (
 	"errors"
 	"net/http"
 
-	"bizMate/contracts"
-	"bizMate/i18n"
-	"bizMate/repository"
 	"bizMate/authn"
+	"bizMate/contracts"
 	"bizMate/dbx"
 	"bizMate/httpx"
+	"bizMate/i18n"
+	"bizMate/repository"
 	"bizMate/shared"
 	"bizMate/workflow"
 
@@ -56,11 +56,7 @@ func saveWorkflowDraft(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, err.Error())
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 	if _, err := queries.GetWorkflowById(r.Context(), repository.GetWorkflowByIdParams{ID: workflowId, WorkspaceID: workspaceId}); err != nil {
 		return httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Workflow not found"))
 	}
@@ -146,11 +142,7 @@ func listWorkflowVersions(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid Workflow ID"))
 	}
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	versions, err := repository.New(pgConn).ListWorkflowVersions(r.Context(), repository.ListWorkflowVersionsParams{WorkflowID: workflowId, WorkspaceID: workspaceId})
+	versions, err := httpx.QueriesFromContext(r.Context()).ListWorkflowVersions(r.Context(), repository.ListWorkflowVersionsParams{WorkflowID: workflowId, WorkspaceID: workspaceId})
 	if err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}

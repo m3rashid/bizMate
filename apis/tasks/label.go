@@ -4,12 +4,11 @@ import (
 	"net/http"
 	"strings"
 
+	"bizMate/authn"
 	"bizMate/contracts"
+	"bizMate/httpx"
 	"bizMate/i18n"
 	"bizMate/repository"
-	"bizMate/authn"
-	"bizMate/dbx"
-	"bizMate/httpx"
 	"bizMate/shared"
 
 	"github.com/google/uuid"
@@ -21,11 +20,7 @@ func listTaskLabels(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	labels, err := repository.New(pgConn).ListTaskLabels(r.Context(), workspaceId)
+	labels, err := httpx.QueriesFromContext(r.Context()).ListTaskLabels(r.Context(), workspaceId)
 	if err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
@@ -54,11 +49,7 @@ func createTaskLabel(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	label, err := repository.New(pgConn).CreateTaskLabel(r.Context(), repository.CreateTaskLabelParams{
+	label, err := httpx.QueriesFromContext(r.Context()).CreateTaskLabel(r.Context(), repository.CreateTaskLabelParams{
 		ID:          id,
 		WorkspaceID: workspaceId,
 		Name:        name,
@@ -83,11 +74,7 @@ func deleteTaskLabel(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, err.Error())
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	if err := repository.New(pgConn).DeleteTaskLabel(r.Context(), repository.DeleteTaskLabelParams{ID: reqBody.ID, WorkspaceID: workspaceId}); err != nil {
+	if err := httpx.QueriesFromContext(r.Context()).DeleteTaskLabel(r.Context(), repository.DeleteTaskLabelParams{ID: reqBody.ID, WorkspaceID: workspaceId}); err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
 
@@ -101,11 +88,7 @@ func listTaskMemberOptions(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	members, err := repository.New(pgConn).ListWorkspaceMembers(r.Context(), workspaceId)
+	members, err := httpx.QueriesFromContext(r.Context()).ListWorkspaceMembers(r.Context(), workspaceId)
 	if err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}

@@ -5,14 +5,14 @@ import (
 	"errors"
 	"net/http"
 
-	"bizMate/contracts"
-	"bizMate/i18n"
-	"bizMate/mailer"
-	"bizMate/repository"
 	"bizMate/authn"
+	"bizMate/contracts"
 	"bizMate/dbx"
 	"bizMate/httpx"
+	"bizMate/i18n"
 	"bizMate/jobs"
+	"bizMate/mailer"
+	"bizMate/repository"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -29,12 +29,7 @@ func verifyEmail(w http.ResponseWriter, r *http.Request) error {
 		return sendInvalidEmailVerificationLink(w, r)
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 	user, err := queries.GetUserById(r.Context(), claims.userID())
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -79,12 +74,7 @@ func resendVerificationEmail(w http.ResponseWriter, r *http.Request) error {
 		return nil
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 	user, err := queries.GetUserByEmail(r.Context(), email)
 	if err != nil {
 		if !errors.Is(err, pgx.ErrNoRows) {

@@ -5,13 +5,12 @@ import (
 	"net/http"
 	"strings"
 
+	"bizMate/authn"
 	"bizMate/contracts"
+	"bizMate/httpx"
 	"bizMate/i18n"
 	"bizMate/repository"
 	taskservice "bizMate/services/tasks"
-	"bizMate/authn"
-	"bizMate/dbx"
-	"bizMate/httpx"
 	"bizMate/shared"
 
 	"github.com/google/uuid"
@@ -26,11 +25,7 @@ func listSavedViews(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	views, err := repository.New(pgConn).ListTaskSavedViews(r.Context(), repository.ListTaskSavedViewsParams{UserID: userId, WorkspaceID: workspaceId})
+	views, err := httpx.QueriesFromContext(r.Context()).ListTaskSavedViews(r.Context(), repository.ListTaskSavedViewsParams{UserID: userId, WorkspaceID: workspaceId})
 	if err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
@@ -62,11 +57,7 @@ func createSavedView(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	view, err := repository.New(pgConn).CreateTaskSavedView(r.Context(), repository.CreateTaskSavedViewParams{
+	view, err := httpx.QueriesFromContext(r.Context()).CreateTaskSavedView(r.Context(), repository.CreateTaskSavedViewParams{
 		ID:          id,
 		WorkspaceID: workspaceId,
 		UserID:      userId,
@@ -91,11 +82,7 @@ func deleteSavedView(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, err.Error())
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	if err := repository.New(pgConn).DeleteTaskSavedView(r.Context(), repository.DeleteTaskSavedViewParams{
+	if err := httpx.QueriesFromContext(r.Context()).DeleteTaskSavedView(r.Context(), repository.DeleteTaskSavedViewParams{
 		ID:          reqBody.ID,
 		UserID:      userId,
 		WorkspaceID: workspaceId,
@@ -120,13 +107,10 @@ func bulkUpdateTasks(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Select between 1 and 100 tasks"))
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 
 	var affected int64
+	var err error
 	switch reqBody.Action {
 	case "status":
 		status, ok := taskservice.NormalizeTaskStatus(reqBody.Status)
@@ -185,11 +169,7 @@ func bulkDeleteTasks(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Select between 1 and 100 tasks"))
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	affected, err := repository.New(pgConn).BulkDeleteTasks(r.Context(), repository.BulkDeleteTasksParams{
+	affected, err := httpx.QueriesFromContext(r.Context()).BulkDeleteTasks(r.Context(), repository.BulkDeleteTasksParams{
 		Column1:     reqBody.IDs,
 		WorkspaceID: workspaceId,
 	})

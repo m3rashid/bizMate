@@ -2,13 +2,13 @@ package calendar
 
 import (
 	"bizMate/apis/notifications"
-	"bizMate/contracts"
-	"bizMate/i18n"
-	"bizMate/repository"
 	"bizMate/authn"
+	"bizMate/contracts"
 	"bizMate/dbx"
 	"bizMate/httpx"
+	"bizMate/i18n"
 	"bizMate/jobs"
+	"bizMate/repository"
 	"bizMate/shared"
 	"bizMate/workflow"
 	"bytes"
@@ -56,12 +56,7 @@ func getCalendarEventsByMonth(w http.ResponseWriter, r *http.Request) error {
 	}
 	isPrivate := requestedUserId == userId
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 
 	events, err := queries.GetCalendarEventsInRangeByWorkspace(r.Context(), repository.GetCalendarEventsInRangeByWorkspaceParams{
 		IsPrivate:   isPrivate,
@@ -110,12 +105,7 @@ func getCalendarEventsByWeek(w http.ResponseWriter, r *http.Request) error {
 	}
 	isPrivate := requestedUserId == userId
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 	events, err := queries.GetCalendarEventsInRangeByWorkspace(r.Context(), repository.GetCalendarEventsInRangeByWorkspaceParams{
 		IsPrivate:   isPrivate,
 		WorkspaceID: workspaceId,
@@ -168,12 +158,7 @@ func getCalendarEventsByDay(w http.ResponseWriter, r *http.Request) error {
 	}
 	isPrivate := requestedUserId == userId
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 	events, err := queries.GetCalendarEventsInRangeByWorkspace(r.Context(), repository.GetCalendarEventsInRangeByWorkspaceParams{
 		IsPrivate:   isPrivate,
 		WorkspaceID: workspaceId,
@@ -204,12 +189,7 @@ func getSingleCalendarEventById(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid event id"))
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 	event, err := queries.GetCalendarEventById(r.Context(), repository.GetCalendarEventByIdParams{
 		ID:          eventIdUuid,
 		WorkspaceID: workspaceId,
@@ -551,12 +531,7 @@ func deleteCalendarEvent(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid event id"))
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 	meta, err := queries.GetCalendarEventMeta(r.Context(), repository.GetCalendarEventMetaParams{
 		ID:          eventIdUuid,
 		WorkspaceID: workspaceId,
@@ -662,12 +637,7 @@ func respondToCalendarInvite(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, err.Error())
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 	if _, err := queries.GetCalendarEventMeta(r.Context(), repository.GetCalendarEventMetaParams{
 		ID:          reqBody.EventId,
 		WorkspaceID: workspaceId,

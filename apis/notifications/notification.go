@@ -4,13 +4,12 @@ import (
 	"net/http"
 	"strconv"
 
+	"bizMate/authn"
 	"bizMate/contracts"
+	"bizMate/httpx"
 	"bizMate/i18n"
 	"bizMate/repository"
 	notificationservice "bizMate/services/notifications"
-	"bizMate/authn"
-	"bizMate/dbx"
-	"bizMate/httpx"
 	"bizMate/shared"
 
 	"github.com/google/uuid"
@@ -21,11 +20,7 @@ func notificationQueries(r *http.Request) (*repository.Queries, uuid.UUID, uuid.
 	if userId == uuid.Nil || workspaceId == uuid.Nil {
 		return nil, uuid.Nil, uuid.Nil, httpx.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Unauthorized"))
 	}
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return nil, uuid.Nil, uuid.Nil, httpx.NewError(http.StatusInternalServerError)
-	}
-	return repository.New(pgConn), userId, workspaceId, nil
+	return httpx.QueriesFromContext(r.Context()), userId, workspaceId, nil
 }
 
 func listNotifications(w http.ResponseWriter, r *http.Request) error {

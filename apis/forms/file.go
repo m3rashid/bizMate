@@ -1,12 +1,12 @@
 package forms
 
 import (
-	"bizMate/contracts"
-	"bizMate/i18n"
-	"bizMate/repository"
 	"bizMate/authn"
+	"bizMate/contracts"
 	"bizMate/dbx"
 	"bizMate/httpx"
+	"bizMate/i18n"
+	"bizMate/repository"
 	"bizMate/shared"
 	"bizMate/storage"
 	"errors"
@@ -28,11 +28,7 @@ func activeFormFromUrl(r *http.Request) (repository.Form, error) {
 		return repository.Form{}, httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown form"))
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return repository.Form{}, httpx.NewError(http.StatusInternalServerError)
-	}
-	form, err := repository.New(pgConn).GetFormById(r.Context(), repository.GetFormByIdParams{ID: formId, WorkspaceID: workspaceId})
+	form, err := httpx.QueriesFromContext(r.Context()).GetFormById(r.Context(), repository.GetFormByIdParams{ID: formId, WorkspaceID: workspaceId})
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return repository.Form{}, httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown form"))
@@ -123,11 +119,7 @@ func downloadFormFile(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid file id"))
 	}
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	asset, err := repository.New(pgConn).GetAsset(r.Context(), repository.GetAssetParams{ID: assetId, WorkspaceID: workspaceId})
+	asset, err := httpx.QueriesFromContext(r.Context()).GetAsset(r.Context(), repository.GetAssetParams{ID: assetId, WorkspaceID: workspaceId})
 	if err != nil {
 		return httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown file"))
 	}
@@ -150,11 +142,7 @@ func downloadFormFileThumbnail(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid file id"))
 	}
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	asset, err := repository.New(pgConn).GetAsset(r.Context(), repository.GetAssetParams{ID: assetId, WorkspaceID: workspaceId})
+	asset, err := httpx.QueriesFromContext(r.Context()).GetAsset(r.Context(), repository.GetAssetParams{ID: assetId, WorkspaceID: workspaceId})
 	if err != nil || asset.ThumbnailKey == nil || *asset.ThumbnailKey == "" {
 		return httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown file"))
 	}
