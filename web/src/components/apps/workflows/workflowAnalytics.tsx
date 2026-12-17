@@ -38,7 +38,7 @@ export function WorkflowAnalyticsDrawer(props: { open: boolean; setOpen: (open: 
 									<span className='font-medium'>{names[row.workflow_id] ?? row.workflow_id}</span>
 									<span className='text-disabled text-xs'>{t('{{count}} runs', { count: row.total_runs })}</span>
 								</div>
-								<div className='mt-2 grid grid-cols-2 gap-2 text-xs sm:grid-cols-4'>
+								<div className='@vsm:grid-cols-4 mt-2 grid grid-cols-2 gap-2 text-xs'>
 									<span>
 										{t('Success rate')}: {rate}%
 									</span>

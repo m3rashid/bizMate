@@ -13,7 +13,7 @@ func TestWorkerHasNoAPIDependency(t *testing.T) {
 		t.Fatalf("go list: %v", err)
 	}
 	for _, dep := range strings.Split(string(out), "\n") {
-		if strings.HasPrefix(dep, "bizMate/apis/") {
+		if strings.HasPrefix(dep, "bizMate/internal/api/") {
 			t.Errorf("worker depends on %s; move the shared logic to services/", dep)
 		}
 	}

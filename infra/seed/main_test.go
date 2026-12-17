@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"bizMate/utils"
+	"bizMate/internal/platform/env"
 )
 
 func testDataset(scale int) *dataset {
@@ -120,7 +120,7 @@ func TestStableIDsAcrossScales(t *testing.T) {
 }
 
 func TestBuildFixturesSignsTokens(t *testing.T) {
-	utils.Env.SessionSecret = strings.Repeat("s", 32)
+	env.Env.SessionSecret = strings.Repeat("s", 32)
 	ds := testDataset(1)
 
 	values, err := buildFixtures(ds)

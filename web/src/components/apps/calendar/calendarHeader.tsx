@@ -30,7 +30,7 @@ export function CalendarHeader(props: { readOnly?: boolean }) {
 	const [interopOpen, setInteropOpen] = useState(false);
 
 	return (
-		<div className='flex flex-col items-center justify-between gap-4 p-2 sm:flex-row sm:p-3'>
+		<div className='@vsm:flex-row @vsm:p-3 flex flex-col items-center justify-between gap-4 p-2'>
 			<div className='flex flex-wrap items-center gap-4'>
 				<h1 className='me-4 text-xl font-semibold'>{t('Calendar Events')}</h1>
 

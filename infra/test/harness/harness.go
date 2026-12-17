@@ -11,8 +11,12 @@ import (
 	"strings"
 	"testing"
 
-	"bizMate/repository"
-	"bizMate/utils"
+	"bizMate/internal/data/dbx"
+	"bizMate/internal/data/mongostore"
+	"bizMate/internal/data/repository"
+	"bizMate/internal/platform/authn"
+	"bizMate/internal/platform/env"
+	"bizMate/internal/platform/jobs"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -79,11 +83,11 @@ func Require(t *testing.T) *Env {
 	if current == nil {
 		t.Skip("TEST_POSTGRES_URI and TEST_MONGO_URI not set; skipping DB-backed handler test")
 	}
-	// plain unit tests swap utils.Env: point it back at the fixture and re-mint the token
-	utils.Env.PostgresUrl = current.postgresURI
-	utils.Env.MongoUrl = current.mongoURI
-	utils.Env.MongoDatabaseName = current.Mongo.Name()
-	token, err := utils.GenerateJWT(current.User.ID, current.User.Email, current.User.Avatar, 0, current.SessionID)
+	// plain unit tests swap env.Env: point it back at the fixture and re-mint the token
+	env.Env.PostgresUrl = current.postgresURI
+	env.Env.MongoUrl = current.mongoURI
+	env.Env.MongoDatabaseName = current.Mongo.Name()
+	token, err := authn.GenerateJWT(current.User.ID, current.User.Email, current.User.Avatar, 0, current.SessionID)
 	if err != nil {
 		t.Fatalf("mint token: %v", err)
 	}
@@ -136,11 +140,10 @@ func newEnv(baseURI, mongoURI string) (*Env, func(), error) {
 	}
 
 	// point the app globals at the scratch databases before anything connects
-	isProduction := false
-	utils.Env = utils.Environment{
+	env.Env = env.Environment{
 		AppName:                "bizMate-test",
 		ServerMode:             "test",
-		IsProduction:           &isProduction,
+		IsProduction:           false,
 		PostgresUrl:            scratchURI,
 		MongoUrl:               mongoURI,
 		MongoDatabaseName:      scratch,
@@ -158,13 +161,13 @@ func newEnv(baseURI, mongoURI string) (*Env, func(), error) {
 		AwsS3PublicEndpoint: os.Getenv("TEST_S3_ENDPOINT"),
 	}
 
-	pool, err := utils.GetPostgresDB()
+	pool, err := dbx.GetPostgresDB()
 	if err != nil {
 		return nil, cleanup, fmt.Errorf("connect scratch db: %w", err)
 	}
 	cleanups = append(cleanups, pool.Close)
 
-	mongoDB, err := utils.GetMongoDB()
+	mongoDB, err := dbx.GetMongoDB()
 	if err != nil {
 		return nil, cleanup, fmt.Errorf("connect mongo: %w", err)
 	}
@@ -172,11 +175,11 @@ func newEnv(baseURI, mongoURI string) (*Env, func(), error) {
 		_ = mongoDB.Client().Disconnect(ctx)
 		_ = mongoDB.Drop(ctx)
 	})
-	if err := repository.CreateMongoCollectionIndices(ctx, mongoDB); err != nil {
+	if err := mongostore.CreateMongoCollectionIndices(ctx, mongoDB); err != nil {
 		return nil, cleanup, fmt.Errorf("mongo indices: %w", err)
 	}
 	// handlers log through the local pubsub; without it a log send panics
-	utils.InitLogsLocalPubSub()
+	jobs.InitLogsLocalPubSub()
 
 	env := &Env{Pool: pool, Queries: repository.New(pool), Mongo: mongoDB, postgresURI: scratchURI, mongoURI: mongoURI}
 	if err := seed(ctx, env); err != nil {
@@ -226,7 +229,7 @@ func seed(ctx context.Context, env *Env) error {
 	if err := env.Queries.CreateUserSession(ctx, repository.CreateUserSessionParams{ID: sessionID, UserID: userID, UserAgent: "harness", Ip: "127.0.0.1"}); err != nil {
 		return fmt.Errorf("seed session: %w", err)
 	}
-	token, err := utils.GenerateJWT(userID, user.Email, user.Avatar, 0, sessionID)
+	token, err := authn.GenerateJWT(userID, user.Email, user.Avatar, 0, sessionID)
 	if err != nil {
 		return fmt.Errorf("mint token: %w", err)
 	}
@@ -274,7 +277,7 @@ func (e *Env) AddMemberTo(t *testing.T, workspaceID uuid.UUID, name string) Memb
 	if err := e.Queries.CreateUserSession(context.Background(), repository.CreateUserSessionParams{ID: sessionID, UserID: userID, UserAgent: "harness", Ip: "127.0.0.1"}); err != nil {
 		t.Fatalf("create member session: %v", err)
 	}
-	token, err := utils.GenerateJWT(userID, user.Email, user.Avatar, 0, sessionID)
+	token, err := authn.GenerateJWT(userID, user.Email, user.Avatar, 0, sessionID)
 	if err != nil {
 		t.Fatalf("mint member token: %v", err)
 	}

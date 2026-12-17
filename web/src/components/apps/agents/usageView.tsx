@@ -26,7 +26,7 @@ function AccountCard(props: { title: string; account: AgentAccountUsage }) {
 					style={{ width: `${percent}%` }}
 				/>
 			</div>
-			<dl className='mt-3 grid grid-cols-2 gap-2 text-xs sm:grid-cols-4'>
+			<dl className='@vsm:grid-cols-4 mt-3 grid grid-cols-2 gap-2 text-xs'>
 				{[
 					['Limit', props.account.limit],
 					['Reserved', props.account.reserved],
@@ -138,7 +138,7 @@ export function UsageView(props: { workspaceId: string }) {
 				</div>
 			) : null}
 
-			<div className='grid gap-3 md:grid-cols-2'>
+			<div className='@vmd:grid-cols-2 grid gap-3'>
 				<AccountCard title={t('Your allowance')} account={usage.my_allowance} />
 				<AccountCard title={t('Workspace pool')} account={usage.pool} />
 				<AccountCard title={t('Background runs')} account={usage.background} />

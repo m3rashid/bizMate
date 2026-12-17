@@ -31,8 +31,8 @@ export function AlertDialog(props: AlertDialogProps) {
 
 	return (
 		<>
-			<Modal title={props.title} {...{ open, setOpen }} className='max-w-xs sm:max-w-sm md:max-w-md'>
-				<div className='p-2 sm:p-4'>
+			<Modal title={props.title} {...{ open, setOpen }} className='@vsm:max-w-sm @vmd:max-w-md max-w-xs'>
+				<div className='@vsm:p-4 p-2'>
 					<div>{props.description}</div>
 
 					<ModalFooter className='mt-8'>

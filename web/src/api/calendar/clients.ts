@@ -69,7 +69,7 @@ export function useCreateCalendarEventMutation(workspaceId: string) {
 			if (data && data.success) {
 				toast.success(data.message || t('Event created successfully'));
 				getQueryClient().invalidateQueries({ queryKey: [queryKeys.calendarEvents] });
-			} else toast.error(data.message || t('Could not create event'));
+			} else toast.error(data?.message || t('Could not create event'));
 		},
 	});
 }
@@ -102,7 +102,7 @@ export function useUpdateCalendarEventMutation(workspaceId: string) {
 			if (data && data.success) {
 				toast.success(data.message || t('Event updated successfully'));
 				getQueryClient().invalidateQueries({ queryKey: [queryKeys.calendarEvents] });
-			} else toast.error(data.message || t('Could not update event'));
+			} else toast.error(data?.message || t('Could not update event'));
 		},
 	});
 }
@@ -132,7 +132,7 @@ export function useImportCalendarICSMutation(workspaceId: string) {
 			if (data && data.success) {
 				toast.success(data.message || t('Calendar events imported successfully'));
 				getQueryClient().invalidateQueries({ queryKey: [queryKeys.calendarEvents] });
-			} else toast.error(data.message || t('Could not import events'));
+			} else toast.error(data?.message || t('Could not import events'));
 		},
 	});
 }
@@ -146,7 +146,7 @@ export function useRespondToCalendarInviteMutation(workspaceId: string) {
 			if (data && data.success) {
 				toast.success(data.message || t('Invite response saved'));
 				getQueryClient().invalidateQueries({ queryKey: [queryKeys.calendarEvents] });
-			} else toast.error(data.message || t('Could not save invite response'));
+			} else toast.error(data?.message || t('Could not save invite response'));
 		},
 	});
 }
@@ -163,7 +163,7 @@ export function useDeleteCalendarEventMutation(workspaceId: string) {
 			if (data && data.success) {
 				toast.success(data.message || t('Event deleted successfully'));
 				getQueryClient().invalidateQueries({ queryKey: [queryKeys.calendarEvents] });
-			} else toast.error(data.message || t('Could not delete event'));
+			} else toast.error(data?.message || t('Could not delete event'));
 		},
 	});
 }

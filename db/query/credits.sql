@@ -101,6 +101,16 @@ where workspace_id = $1 and user_id = $2 and kind = 'allowance' and period_start
 update credit_accounts set "limit" = $3
 where workspace_id = $1 and kind = $2 and period_start = $4 and user_id is null;
 
+-- name: SyncDefaultAllowanceLimits :exec
+-- allowances without an explicit per-user override follow the pool limit; the guard keeps the account invariant
+update credit_accounts ca set "limit" = sqlc.arg(new_limit)
+where ca.workspace_id = sqlc.arg(workspace_id) and ca.period_start = sqlc.arg(period_start) and ca.kind = 'allowance'
+	and ca.reserved + ca.used <= sqlc.arg(new_limit)
+	and not exists (
+		select 1 from user_allowances ua
+		where ua.workspace_id = ca.workspace_id and ua.user_id = ca.user_id and ua.period_start = ca.period_start
+	);
+
 -- name: ListAgentUsageForWorkspace :many
 select r.agent_id, coalesce(a.name, '')::text as agent_name, sum(cl.used_delta)::bigint as used
 from credit_ledger cl

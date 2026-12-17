@@ -165,7 +165,7 @@ export function Account() {
 	}
 
 	return (
-		<div className='flex max-w-2xl flex-col gap-8 p-2 sm:p-4'>
+		<div className='@vsm:p-4 flex max-w-2xl flex-col gap-8 p-2'>
 			<div>
 				<h1 className='text-2xl font-bold'>{t('Account Settings')}</h1>
 				<p className='text-disabled text-sm'>{t('Manage your profile, security and sessions')}</p>
@@ -227,7 +227,7 @@ export function Account() {
 					</>
 				) : setupData ? (
 					<>
-						<div className='flex flex-col items-start gap-4 sm:flex-row sm:items-center'>
+						<div className='@vsm:flex-row @vsm:items-center flex flex-col items-start gap-4'>
 							<div className='rounded-lg bg-white p-2 ring-1 ring-gray-100'>
 								<QRCodeSVG value={setupData.otpauthUri} size={144} />
 							</div>
@@ -260,7 +260,7 @@ export function Account() {
 				{account.twoFactorEnabled && (recoveryCodes || newRecoveryCodes) ? (
 					<div className='bg-warning/10 flex flex-col gap-2 rounded-md p-3'>
 						<p className='text-sm font-semibold'>{t('Save these recovery codes. Each code works once.')}</p>
-						<div className='grid grid-cols-2 gap-1 font-mono text-sm sm:grid-cols-4'>
+						<div className='@vsm:grid-cols-4 grid grid-cols-2 gap-1 font-mono text-sm'>
 							{(newRecoveryCodes ?? recoveryCodes)!.map((code) => (
 								<span key={code}>{code}</span>
 							))}

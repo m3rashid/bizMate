@@ -1,6 +1,6 @@
 import { serverApiClient } from '@/api/serverConfig';
 import { queryKeys } from '@/api/queryKeys';
-import { Analysis } from '@/components/apps/forms/designer/analyticsCard';
+import type { Analysis } from '@/api/forms/types';
 import { ApiResponse, Form } from '@/utils/types';
 import { QueryClient } from '@tanstack/react-query';
 

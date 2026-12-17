@@ -117,7 +117,7 @@ export function WorkspaceInvites(props: { currentUserId: string; currentUserEmai
 
 	if (inviteForOtherAccount) {
 		return (
-			<div className='w-full grow rounded-lg border border-dashed border-gray-300 p-8 text-center sm:min-w-80 md:max-w-lg'>
+			<div className='@vsm:min-w-80 @vmd:max-w-lg w-full grow rounded-lg border border-dashed border-gray-300 p-8 text-center'>
 				<UserPlusIcon className='mx-auto h-7 w-7 text-gray-400' />
 				<span className='mt-2 block text-sm font-semibold text-gray-900'>{t('This invitation is for {{email}}', { email: claims.email })}</span>
 				<p className='mt-1 text-sm text-gray-500'>
@@ -144,7 +144,7 @@ export function WorkspaceInvites(props: { currentUserId: string; currentUserEmai
 	if (!workspaceInvites) return <PingLoader className='mt-8 h-12 w-12 border-8' />;
 	if (workspaceInvites.data.length === 0) {
 		return (
-			<div className='w-full grow cursor-not-allowed rounded-lg border border-dashed border-gray-300 p-8 text-center sm:min-w-80 md:max-w-lg'>
+			<div className='@vsm:min-w-80 @vmd:max-w-lg w-full grow cursor-not-allowed rounded-lg border border-dashed border-gray-300 p-8 text-center'>
 				<UserPlusIcon className='mx-auto h-7 w-7 text-gray-400' />
 				<span className='mt-2 block text-sm font-semibold text-gray-900'>{t('No pending invitations')}</span>
 			</div>
@@ -152,7 +152,7 @@ export function WorkspaceInvites(props: { currentUserId: string; currentUserEmai
 	}
 
 	return (
-		<div className='min-w-72 grow md:max-w-lg'>
+		<div className='@vmd:max-w-lg min-w-72 grow'>
 			<div className='flex items-center justify-between'>
 				<h2 className='mb-4 font-semibold'>{t('Your invitations')}</h2>
 				<Tooltip label={t('Users')} />
@@ -184,7 +184,7 @@ export function WorkspacePendingInvites() {
 	if (isLoading) return <PingLoader className='mt-8 h-12 w-12 border-8' />;
 
 	return (
-		<div className='w-full grow md:max-w-lg'>
+		<div className='@vmd:max-w-lg w-full grow'>
 			<h2 className='my-4 font-semibold'>{t('Pending invitations')}</h2>
 			{pending.length === 0 ? (
 				<div className='w-full rounded-lg border border-dashed border-gray-300 p-8 text-center'>
@@ -237,10 +237,10 @@ export function SendWorkspaceInvite() {
 	if (!hasPermission('workspace_invite', PERMISSION_CREATE)) return <UnAuthorized />;
 	if (!params.workspaceId) return null;
 	return (
-		<div className='w-full grow md:max-w-md'>
+		<div className='@vmd:max-w-md w-full grow'>
 			<h2 className='my-4 font-semibold'>{t('Invite a member to your workspace')}</h2>
 			<p className='mb-4 text-sm text-gray-500'>{t('New members join with the Member role (read access). You can change their role later in HR.')}</p>
-			<form className='flex flex-col items-end justify-center gap-4 sm:max-w-xl lg:flex-row' onSubmit={onSubmit} ref={formRef}>
+			<form className='@vsm:max-w-xl @vlg:flex-row flex flex-col items-end justify-center gap-4' onSubmit={onSubmit} ref={formRef}>
 				<Input name='email' type='email' label={t('Member email')} placeholder='rashid@bizmate.com' required className='w-full grow' />
 				<Button
 					size='small'

@@ -85,14 +85,14 @@ export function flattenFormBody(formBody: FormElementType[]): FormElementType[] 
 	return flat;
 }
 
-// lookupPath mirrors the server: a dotted path walks nested objects, and the "trigger." prefix is ignored
+// lookupPath mirrors the server: a dotted path walks nested objects (never arrays), and the "trigger." prefix is ignored
 function lookupPath(payload: FormAnswers, path: string): { value: unknown; exists: boolean } {
 	const clean = path.trim().replace(/^trigger\./, '');
 	if (clean === '') return { value: payload, exists: true };
 	let current: unknown = payload;
 	for (const part of clean.split('.')) {
-		if (typeof current !== 'object' || current === null) return { value: undefined, exists: false };
-		if (!(part in (current as Record<string, unknown>))) return { value: undefined, exists: false };
+		if (typeof current !== 'object' || current === null || Array.isArray(current)) return { value: undefined, exists: false };
+		if (!Object.prototype.hasOwnProperty.call(current, part)) return { value: undefined, exists: false };
 		current = (current as Record<string, unknown>)[part];
 	}
 	return { value: current, exists: true };

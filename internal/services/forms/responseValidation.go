@@ -1,0 +1,490 @@
+package forms
+
+import (
+	"bizMate/internal/domain/model"
+	"bizMate/internal/domain/workflow"
+	"bizMate/internal/platform/i18n"
+	"fmt"
+	"math"
+	"regexp"
+	"time"
+)
+
+// CollectFormElements flattens the form body into a map keyed by props.name, the key responses are submitted under.
+func CollectFormElements(formBody model.FormBody, elements map[string]model.FormElementType) {
+	for _, element := range formBody {
+		if name, ok := element.Props["name"].(string); ok && name != "" {
+			elements[name] = element
+		}
+		if len(element.Children) > 0 {
+			CollectFormElements(element.Children, elements)
+		}
+	}
+}
+
+func isEmptyResponse(value interface{}) bool {
+	switch typedValue := value.(type) {
+	case nil:
+		return true
+	case string:
+		return typedValue == ""
+	case []interface{}:
+		return len(typedValue) == 0
+	default:
+		return false
+	}
+}
+
+func ElementIsVisible(element model.FormElementType, responses map[string]interface{}) bool {
+	logic := model.ParseFormLogic(element)
+	if logic.Show == nil {
+		return true
+	}
+	return workflow.EvaluateConditions(*logic.Show, responses)
+}
+
+func elementIsRequired(element model.FormElementType, responses map[string]interface{}) bool {
+	if !ElementIsVisible(element, responses) {
+		return false
+	}
+	if required, ok := element.Props["required"].(bool); ok && required {
+		return true
+	}
+	logic := model.ParseFormLogic(element)
+	if logic.Require == nil {
+		return false
+	}
+	return workflow.EvaluateConditions(*logic.Require, responses)
+}
+
+func elementAllowsOther(element model.FormElementType) bool {
+	allowOther, ok := element.Props["allowOther"].(bool)
+	return ok && allowOther
+}
+
+// optionValues normalizes an options prop: strings or {name, value, label} objects both submit their value.
+func optionValues(rawOptions interface{}) map[string]bool {
+	options := map[string]bool{}
+	optionList, ok := rawOptions.([]interface{})
+	if !ok {
+		return options
+	}
+	for _, option := range optionList {
+		if optionString, isString := option.(string); isString {
+			options[optionString] = true
+		} else if optionMap, isMap := option.(map[string]interface{}); isMap {
+			if optionValue, isString := optionMap["value"].(string); isString {
+				options[optionValue] = true
+			}
+		}
+	}
+	return options
+}
+
+// per-value caps: 100k chars is generous for essays, yet one anonymous field cannot carry megabytes into storage
+const (
+	maxResponseValueLength = 100000
+	maxResponseListLength  = 1000
+)
+
+func numberProp(value interface{}) (float64, bool) {
+	number, ok := value.(float64)
+	return number, ok
+}
+
+// validateScalarValue accepts scalar response shapes and caps string sizes; empty string means valid.
+func validateScalarValue(lang, name string, value interface{}) string {
+	switch typedValue := value.(type) {
+	case string:
+		if len(typedValue) > maxResponseValueLength {
+			return i18n.ToLocalStringInLang(lang, "field \"{{.Name}}\" exceeds the maximum length of {{.Max}} characters", map[string]interface{}{"Name": name, "Max": maxResponseValueLength})
+		}
+	case float64, bool, nil:
+	default:
+		return i18n.ToLocalStringInLang(lang, "field \"{{.Name}}\" has an unsupported value type", map[string]interface{}{"Name": name})
+	}
+	return ""
+}
+
+// validateWidgetValue caps non-model widgets to scalars/flat lists, blocking nested JSON from anonymous input.
+func validateWidgetValue(lang, name string, value interface{}) string {
+	if list, isList := value.([]interface{}); isList {
+		if len(list) > maxResponseListLength {
+			return i18n.ToLocalStringInLang(lang, "field \"{{.Name}}\" exceeds the maximum of {{.Max}} list items", map[string]interface{}{"Name": name, "Max": maxResponseListLength})
+		}
+		for _, item := range list {
+			if err := validateScalarValue(lang, name, item); err != "" {
+				return err
+			}
+		}
+		return ""
+	}
+	return validateScalarValue(lang, name, value)
+}
+
+// validateTextConstraints enforces the designer's length and pattern rules.
+func validateTextConstraints(lang, name string, element model.FormElementType, text string) []string {
+	errorArr := []string{}
+	length := float64(len([]rune(text)))
+	if minLength, ok := numberProp(element.Props["minLength"]); ok && length < minLength {
+		errorArr = append(errorArr, i18n.ToLocalStringInLang(lang, "field \"{{.Name}}\" must be at least {{.Min}} characters", map[string]interface{}{"Name": name, "Min": minLength}))
+	}
+	if maxLength, ok := numberProp(element.Props["maxLength"]); ok && length > maxLength {
+		errorArr = append(errorArr, i18n.ToLocalStringInLang(lang, "field \"{{.Name}}\" must be at most {{.Max}} characters", map[string]interface{}{"Name": name, "Max": maxLength}))
+	}
+	if pattern, ok := element.Props["pattern"].(string); ok && pattern != "" {
+		// Go's regexp is RE2: a hostile pattern cannot backtrack forever
+		if compiled, err := regexp.Compile(pattern); err == nil && !compiled.MatchString(text) {
+			errorArr = append(errorArr, i18n.ToLocalStringInLang(lang, "field \"{{.Name}}\" does not match the expected format", map[string]interface{}{"Name": name}))
+		}
+	}
+	return errorArr
+}
+
+// submittedDayBefore reports if date's calendar day is before bound's, in date's own zone (the submitted offset).
+func submittedDayBefore(date, bound time.Time) bool {
+	zone := date.Location()
+	return time.Date(date.Year(), date.Month(), date.Day(), 0, 0, 0, 0, zone).Before(
+		time.Date(bound.Year(), bound.Month(), bound.Day(), 0, 0, 0, 0, zone))
+}
+
+func submittedDayAfter(date, bound time.Time) bool {
+	zone := date.Location()
+	return time.Date(date.Year(), date.Month(), date.Day(), 0, 0, 0, 0, zone).After(
+		time.Date(bound.Year(), bound.Month(), bound.Day(), 0, 0, 0, 0, zone))
+}
+
+func parseFormDate(value string) (time.Time, error) {
+	for _, layout := range []string{time.RFC3339, "2006-01-02", "2006-01-02T15:04"} {
+		if parsed, err := time.Parse(layout, value); err == nil {
+			return parsed, nil
+		}
+	}
+	return time.Time{}, fmt.Errorf("invalid date %q", value)
+}
+
+type logicPage struct {
+	elements  []model.FormElementType
+	pageBreak *model.FormElementType
+}
+
+// visibleElementCount matches browser page grouping, dropping hidden elements before deciding emptiness.
+func visibleElementCount(elements []model.FormElementType, responses map[string]interface{}) int {
+	count := 0
+	var walk func(items []model.FormElementType)
+	walk = func(items []model.FormElementType) {
+		for _, element := range items {
+			if ElementIsVisible(element, responses) {
+				count++
+			}
+			walk(element.Children)
+		}
+	}
+	walk(elements)
+	return count
+}
+
+// nextPageIndex mirrors the browser: first matching jump wins (forward or backward, -1 ends), skipping hidden pages.
+func nextPageIndex(pages []logicPage, current int, responses map[string]interface{}) int {
+	target := current + 1
+	jumped := false
+	if pageBreak := pages[current].pageBreak; pageBreak != nil {
+		for _, jump := range model.ParseFormLogic(*pageBreak).Jumps {
+			if !workflow.EvaluateConditions(jump.Condition, responses) {
+				continue
+			}
+			if jump.EndForm() {
+				return -1
+			}
+			target = jump.TargetPage() - 1
+			jumped = true
+			break
+		}
+	}
+	if jumped && target == current {
+		target = current + 1
+	}
+	if target < 0 {
+		target = 0
+	}
+	if target > len(pages)-1 {
+		target = len(pages) - 1
+	}
+	// mirror the browser's page selection: skip empty or hidden pages, preferring the first one at or after the target
+	for index := target; index < len(pages); index++ {
+		if pageIsDisplayable(pages[index], responses) {
+			return index
+		}
+	}
+	for index := target - 1; index >= 0; index-- {
+		if pageIsDisplayable(pages[index], responses) {
+			return index
+		}
+	}
+	return current
+}
+
+func formPages(formBody model.FormBody) []logicPage {
+	pages := []logicPage{{}}
+	for index := range formBody {
+		element := formBody[index]
+		if element.Name == model.PageBreak {
+			pages[len(pages)-1].pageBreak = &formBody[index]
+			pages = append(pages, logicPage{})
+			continue
+		}
+		pages[len(pages)-1].elements = append(pages[len(pages)-1].elements, element)
+	}
+	return pages
+}
+
+// pageIsDisplayable: a page shows when its page break is not hidden and at least one element is visible.
+func pageIsDisplayable(page logicPage, responses map[string]interface{}) bool {
+	if page.pageBreak != nil {
+		logic := model.ParseFormLogic(*page.pageBreak)
+		if logic.Show != nil && !workflow.EvaluateConditions(*logic.Show, responses) {
+			return false
+		}
+	}
+	return visibleElementCount(page.elements, responses) > 0
+}
+
+func firstPageIndex(pages []logicPage, responses map[string]interface{}) int {
+	for index := 0; index < len(pages); index++ {
+		if pageIsDisplayable(pages[index], responses) {
+			return index
+		}
+	}
+	return 0
+}
+
+// ReachableFieldNames follows the page flow; nil without page breaks. shortcut: backward jumps stop the walk.
+func ReachableFieldNames(formBody model.FormBody, responses map[string]interface{}) map[string]bool {
+	pages := formPages(formBody)
+	if len(pages) == 1 {
+		return nil
+	}
+
+	reachable := map[string]bool{}
+	var collect func(elements []model.FormElementType)
+	collect = func(elements []model.FormElementType) {
+		for _, element := range elements {
+			if name, ok := element.Props["name"].(string); ok && name != "" {
+				reachable[name] = true
+			}
+			collect(element.Children)
+		}
+	}
+
+	visited := map[int]bool{}
+	for page := firstPageIndex(pages, responses); page >= 0 && !visited[page]; page = nextPageIndex(pages, page, responses) {
+		visited[page] = true
+		collect(pages[page].elements)
+	}
+	return reachable
+}
+
+// PruneUnreachableResponses drops answers to skipped pages, so unvalidated values are not stored.
+func PruneUnreachableResponses(formBody model.FormBody, responses map[string]interface{}) {
+	reachable := ReachableFieldNames(formBody, responses)
+	if reachable == nil {
+		return
+	}
+	for name := range responses {
+		if !reachable[name] {
+			delete(responses, name)
+		}
+	}
+}
+
+// HiddenByAncestor marks elements inside a hidden parent: hiding a section hides everything in it.
+func HiddenByAncestor(formBody model.FormBody, responses map[string]interface{}) map[string]bool {
+	hidden := map[string]bool{}
+	var walk func(items []model.FormElementType, ancestorHidden bool)
+	walk = func(items []model.FormElementType, ancestorHidden bool) {
+		for _, element := range items {
+			if ancestorHidden {
+				if name, ok := element.Props["name"].(string); ok && name != "" {
+					hidden[name] = true
+				}
+			}
+			walk(element.Children, ancestorHidden || !ElementIsVisible(element, responses))
+		}
+	}
+	walk(formBody, false)
+	return hidden
+}
+
+// ValidateFormResponses rejects unknown fields, requires required ones non-empty, and type-checks values per element.
+func ValidateFormResponses(lang string, formBody model.FormBody, responses map[string]interface{}) []string {
+	elements := map[string]model.FormElementType{}
+	CollectFormElements(formBody, elements)
+
+	validationErrors := []string{}
+	// fields on a page the branch skipped are never asked
+	reachable := ReachableFieldNames(formBody, responses)
+
+	for name, value := range responses {
+		element, known := elements[name]
+		if !known {
+			validationErrors = append(validationErrors, i18n.ToLocalStringInLang(lang, "unknown field: {{.Name}}", map[string]interface{}{"Name": name}))
+			continue
+		}
+		if reachable != nil && !reachable[name] {
+			continue
+		}
+		// hidden fields are not asked for, but an answer given before hiding is kept: validate it, never require it
+		if !ElementIsVisible(element, responses) && isEmptyResponse(value) {
+			continue
+		}
+
+		switch element.Name {
+		case model.TogglerInput:
+			if _, isBool := value.(bool); !isBool {
+				validationErrors = append(validationErrors, i18n.ToLocalStringInLang(lang, "field \"{{.Name}}\" must be a boolean", map[string]interface{}{"Name": name}))
+			}
+		case model.SingleSelectInput, model.RadioInput:
+			option, isString := value.(string)
+			if !isString || option == "" {
+				validationErrors = append(validationErrors, i18n.ToLocalStringInLang(lang, "field \"{{.Name}}\" must be a non-empty string", map[string]interface{}{"Name": name}))
+				continue
+			}
+			if !optionValues(element.Props["options"])[option] && !elementAllowsOther(element) {
+				validationErrors = append(validationErrors, i18n.ToLocalStringInLang(lang, "field \"{{.Name}}\": \"{{.Option}}\" is not one of its options", map[string]interface{}{"Name": name, "Option": option}))
+			}
+		case model.MultiSelectInput:
+			selected, isList := value.([]interface{})
+			if !isList {
+				validationErrors = append(validationErrors, i18n.ToLocalStringInLang(lang, "field \"{{.Name}}\" must be a list", map[string]interface{}{"Name": name}))
+				continue
+			}
+			if len(selected) > maxResponseListLength {
+				validationErrors = append(validationErrors, i18n.ToLocalStringInLang(lang, "field \"{{.Name}}\" exceeds the maximum of {{.Max}} list items", map[string]interface{}{"Name": name, "Max": maxResponseListLength}))
+				continue
+			}
+			options := optionValues(element.Props["options"])
+			for _, item := range selected {
+				option, isString := item.(string)
+				if !isString || (!options[option] && !elementAllowsOther(element)) {
+					validationErrors = append(validationErrors, i18n.ToLocalStringInLang(lang, "field \"{{.Name}}\": \"{{.Option}}\" is not one of its options", map[string]interface{}{"Name": name, "Option": item}))
+					break
+				}
+			}
+			if minSelections, ok := numberProp(element.Props["minSelections"]); ok && float64(len(selected)) < minSelections {
+				validationErrors = append(validationErrors, i18n.ToLocalStringInLang(lang, "field \"{{.Name}}\" needs at least {{.Min}} selections", map[string]interface{}{"Name": name, "Min": minSelections}))
+			}
+			if maxSelections, ok := numberProp(element.Props["maxSelections"]); ok && float64(len(selected)) > maxSelections {
+				validationErrors = append(validationErrors, i18n.ToLocalStringInLang(lang, "field \"{{.Name}}\" allows at most {{.Max}} selections", map[string]interface{}{"Name": name, "Max": maxSelections}))
+			}
+		case model.NumberInput:
+			if text, ok := value.(string); ok && text == "" {
+				continue
+			}
+			number, isNumber := value.(float64)
+			if !isNumber {
+				validationErrors = append(validationErrors, i18n.ToLocalStringInLang(lang, "field \"{{.Name}}\" must be a number", map[string]interface{}{"Name": name}))
+				continue
+			}
+			if min, ok := numberProp(element.Props["min"]); ok && number < min {
+				validationErrors = append(validationErrors, i18n.ToLocalStringInLang(lang, "field \"{{.Name}}\" must be at least {{.Min}}", map[string]interface{}{"Name": name, "Min": min}))
+			}
+			if max, ok := numberProp(element.Props["max"]); ok && number > max {
+				validationErrors = append(validationErrors, i18n.ToLocalStringInLang(lang, "field \"{{.Name}}\" must be at most {{.Max}}", map[string]interface{}{"Name": name, "Max": max}))
+			}
+		case model.RatingInput:
+			if text, ok := value.(string); ok && text == "" {
+				continue
+			}
+			number, isNumber := value.(float64)
+			max := 5.0
+			if configured, ok := numberProp(element.Props["max"]); ok && configured >= 1 {
+				max = configured
+			}
+			if !isNumber || number != math.Trunc(number) || number < 1 || number > max {
+				validationErrors = append(validationErrors, i18n.ToLocalStringInLang(lang, "field \"{{.Name}}\" must be a rating from 1 to {{.Max}}", map[string]interface{}{"Name": name, "Max": max}))
+			}
+		case model.FileUploadInput:
+			fileId, isString := value.(string)
+			if !isString {
+				validationErrors = append(validationErrors, i18n.ToLocalStringInLang(lang, "field \"{{.Name}}\" must be a string", map[string]interface{}{"Name": name}))
+			} else if len(fileId) > maxResponseValueLength {
+				validationErrors = append(validationErrors, i18n.ToLocalStringInLang(lang, "field \"{{.Name}}\" exceeds the maximum length of {{.Max}} characters", map[string]interface{}{"Name": name, "Max": maxResponseValueLength}))
+			}
+		case model.HiddenInput:
+			if _, isString := value.(string); !isString {
+				validationErrors = append(validationErrors, i18n.ToLocalStringInLang(lang, "field \"{{.Name}}\" must be a string", map[string]interface{}{"Name": name}))
+			}
+		case model.Input, model.TextareaInput, model.PhoneNumberInput, model.RichTextInput:
+			text, isString := value.(string)
+			if !isString {
+				validationErrors = append(validationErrors, i18n.ToLocalStringInLang(lang, "field \"{{.Name}}\" must be a string", map[string]interface{}{"Name": name}))
+				continue
+			}
+			if err := validateScalarValue(lang, name, value); err != "" {
+				validationErrors = append(validationErrors, err)
+			}
+			if element.Name == model.Input || element.Name == model.TextareaInput {
+				validationErrors = append(validationErrors, validateTextConstraints(lang, name, element, text)...)
+			}
+		case model.DateInput:
+			dateText, isString := value.(string)
+			if !isString {
+				validationErrors = append(validationErrors, i18n.ToLocalStringInLang(lang, "field \"{{.Name}}\" must be a string", map[string]interface{}{"Name": name}))
+				continue
+			}
+			if dateText == "" {
+				break
+			}
+			date, err := parseFormDate(dateText)
+			if err != nil {
+				validationErrors = append(validationErrors, i18n.ToLocalStringInLang(lang, "field \"{{.Name}}\" must be a valid date", map[string]interface{}{"Name": name}))
+				continue
+			}
+			if minText, ok := element.Props["minDate"].(string); ok && minText != "" {
+				if min, err := parseFormDate(minText); err == nil {
+					// compare calendar days in the respondent's zone: a UTC-midnight bound rejects a valid local pick east or west of UTC
+					if len(minText) == 10 && submittedDayBefore(date, min) {
+						validationErrors = append(validationErrors, i18n.ToLocalStringInLang(lang, "field \"{{.Name}}\" must be on or after {{.Min}}", map[string]interface{}{"Name": name, "Min": minText}))
+					} else if len(minText) != 10 && date.Before(min) {
+						validationErrors = append(validationErrors, i18n.ToLocalStringInLang(lang, "field \"{{.Name}}\" must be on or after {{.Min}}", map[string]interface{}{"Name": name, "Min": minText}))
+					}
+				}
+			}
+			if maxText, ok := element.Props["maxDate"].(string); ok && maxText != "" {
+				if max, err := parseFormDate(maxText); err == nil {
+					// a date-only bound means the whole day, and the picker submits a timestamp
+					if len(maxText) == 10 {
+						if submittedDayAfter(date, max) {
+							validationErrors = append(validationErrors, i18n.ToLocalStringInLang(lang, "field \"{{.Name}}\" must be on or before {{.Max}}", map[string]interface{}{"Name": name, "Max": maxText}))
+						}
+					} else if date.After(max) {
+						validationErrors = append(validationErrors, i18n.ToLocalStringInLang(lang, "field \"{{.Name}}\" must be on or before {{.Max}}", map[string]interface{}{"Name": name, "Max": maxText}))
+					}
+				}
+			}
+		default:
+			// widgets outside the element model (dateInput, selectListInput): accept scalars and flat lists, never nested or oversized
+			if err := validateWidgetValue(lang, name, value); err != "" {
+				validationErrors = append(validationErrors, err)
+			}
+		}
+	}
+
+	hiddenParents := HiddenByAncestor(formBody, responses)
+	for name, element := range elements {
+		if reachable != nil && !reachable[name] {
+			continue
+		}
+		if hiddenParents[name] {
+			continue
+		}
+		// any element can be required, including out-of-model widgets; a condition can require it, hidden fields never are
+		if elementIsRequired(element, responses) {
+			if value, responded := responses[name]; !responded || isEmptyResponse(value) {
+				validationErrors = append(validationErrors, i18n.ToLocalStringInLang(lang, "missing required field: {{.Name}}", map[string]interface{}{"Name": name}))
+			}
+		}
+	}
+
+	return validationErrors
+}

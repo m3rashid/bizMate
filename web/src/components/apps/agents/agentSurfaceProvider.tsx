@@ -1,27 +1,23 @@
 'use client';
 
-import { useCreateAgentRunMutation, useGetAgentUsageQuery, useGetAgentsQuery, useUpdateAgentStatusMutation } from '@/api/agents/client';
+import { useCreateAgentRunMutation, useGetAgentRunQuery, useGetAgentUsageQuery, useGetAgentsQuery, useUpdateAgentStatusMutation } from '@/api/agents/client';
 import { baseUrl, getApiErrorMessage } from '@/api/config';
 import { usePermission } from '@/hooks/permission';
-import { PERMISSION_READ } from '@/utils/constants';
+import { readStored, usePersistentState, writeStored } from '@/hooks/usePersistentState';
+import { PERMISSION_READ, PERMISSION_UPDATE } from '@/utils/constants';
 import { Agent, AgentAccountUsage, AgentStreamEvent } from '@/utils/types';
 import { createContext, PropsWithChildren, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-
-export type AgentChatMessage = {
-	id: string;
-	role: 'user' | 'assistant' | 'tool' | 'error';
-	text: string;
-	toolName?: string;
-	approvalId?: string;
-};
+import { AgentChatMessage, applyStreamEvent, newId, runDetailToMessages } from './transcript';
 
 type AgentSurfaceValue = {
 	canUseAgent: boolean;
+	isManager: boolean;
 	agentsLoading: boolean;
 	agent: Agent | undefined;
 	open: boolean;
 	openAgent: (prompt?: string) => void;
 	closeAgent: () => void;
+	resumeRun: (runId: string) => void;
 	messages: AgentChatMessage[];
 	prompt: string;
 	setPrompt: (value: string) => void;
@@ -29,32 +25,35 @@ type AgentSurfaceValue = {
 	streaming: boolean;
 	sessionUsage: { input: number; output: number };
 	budget: AgentAccountUsage;
+	pool: AgentAccountUsage;
 	budgetExhausted: boolean;
 	budgetWarning: boolean;
+	usageLoaded: boolean;
 	toggleAgentStatus: () => void;
 	statusPending: boolean;
 };
 
 const AgentSurfaceContext = createContext<AgentSurfaceValue | null>(null);
 
-function newId() {
-	if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID();
-	return Math.random().toString(36).slice(2);
-}
+const emptyAccount: AgentAccountUsage = { limit: 0, reserved: 0, used: 0, remaining: 0 };
 
 export function AgentSurfaceProvider(props: PropsWithChildren<{ workspaceId: string; userId: string }>) {
 	const { hasPermission } = usePermission();
 	const canUseAgent = hasPermission('agent', PERMISSION_READ);
-	const [open, setOpen] = useState(false);
+	const isManager = hasPermission('agent', PERMISSION_UPDATE);
+	// survives reloads and page changes; applied after mount so hydration always matches
+	const [open, setOpen] = usePersistentState(`bizmate:agent:open:${props.workspaceId}`, false);
 
 	const { data: agentsResponse, isPending: agentsLoading } = useGetAgentsQuery(props.workspaceId, canUseAgent);
 	// the panel polls while open only: a closed panel must not spend requests every 30 s
 	const { data: usageResponse } = useGetAgentUsageQuery(props.workspaceId, canUseAgent && open);
 	const usage = usageResponse?.data;
-	const budget = useMemo<AgentAccountUsage>(() => usage?.my_allowance ?? { limit: 0, reserved: 0, used: 0, remaining: 0 }, [usage]);
-	const budgetExhausted = budget.limit <= 0 || budget.remaining <= 0;
+	const pool = useMemo<AgentAccountUsage>(() => usage?.pool ?? emptyAccount, [usage]);
+	const budget = useMemo<AgentAccountUsage>(() => usage?.my_allowance ?? emptyAccount, [usage]);
+	const budgetExhausted = pool.limit <= 0 || budget.remaining <= 0;
 	const budgetPercent = budget.limit > 0 ? ((budget.used + budget.reserved) / budget.limit) * 100 : 100;
 	const budgetWarning = !budgetExhausted && budgetPercent >= 80;
+	const usageLoaded = !!usageResponse;
 	const agents = agentsResponse?.data ?? [];
 	const agent = agents.find((item) => item.owner_id === props.userId && item.kind === 'builtin');
 
@@ -68,14 +67,38 @@ export function AgentSurfaceProvider(props: PropsWithChildren<{ workspaceId: str
 	const [sessionUsage, setSessionUsage] = useState({ input: 0, output: 0 });
 
 	const sourceRef = useRef<EventSource | null>(null);
-	const assistantIdRef = useRef<string | null>(null);
 
-	const openAgent = useCallback((initialPrompt?: string) => {
-		if (initialPrompt) setPendingPrompt(initialPrompt);
-		setOpen(true);
-	}, []);
+	const openAgent = useCallback(
+		(initialPrompt?: string) => {
+			if (initialPrompt) setPendingPrompt(initialPrompt);
+			setOpen(true);
+		},
+		[setOpen]
+	);
 
-	const closeAgent = useCallback(() => setOpen(false), []);
+	const closeAgent = useCallback(() => setOpen(false), [setOpen]);
+
+	// the transcript is restored after mount and saved again whenever a run goes
+	// idle; mid-stream partial text is not worth a storage write per delta
+	const historyKey = `bizmate:agent:messages:${props.workspaceId}`;
+	const historyHydrated = useRef(false);
+	useEffect(() => {
+		const storage = window.localStorage;
+		if (!historyHydrated.current) {
+			historyHydrated.current = true;
+			const raw = readStored(storage, historyKey);
+			if (raw !== null) {
+				try {
+					setMessages(JSON.parse(raw) as AgentChatMessage[]);
+				} catch {
+					// a corrupt transcript falls back to an empty chat
+				}
+			}
+			return;
+		}
+		if (streaming) return;
+		writeStored(storage, historyKey, JSON.stringify(messages.slice(-100)));
+	}, [historyKey, messages, streaming]);
 
 	// a prompt handed over by the command bar lands in the composer
 	useEffect(() => {
@@ -100,48 +123,12 @@ export function AgentSurfaceProvider(props: PropsWithChildren<{ workspaceId: str
 				}
 				const payload = parsed.payload ?? {};
 
+				setMessages((prev) => applyStreamEvent(prev, parsed));
+
 				switch (parsed.type) {
-					case 'text.delta': {
-						const text = String(payload.text ?? '');
-						if (!text) break;
-						if (!assistantIdRef.current) {
-							assistantIdRef.current = newId();
-							const id = assistantIdRef.current;
-							setMessages((prev) => [...prev, { id, role: 'assistant', text }]);
-						} else {
-							const id = assistantIdRef.current;
-							setMessages((prev) => prev.map((message) => (message.id === id ? { ...message, text: message.text + text } : message)));
-						}
-						break;
-					}
-					case 'tool.proposed': {
-						setMessages((prev) => [...prev, { id: newId(), role: 'tool', toolName: String(payload.tool ?? ''), text: 'running…' }]);
-						break;
-					}
-					case 'approval.required': {
-						setMessages((prev) => [
-							...prev,
-							{
-								id: newId(),
-								role: 'tool',
-								toolName: String(payload.tool ?? ''),
-								text: 'Approval required',
-								approvalId: String(payload.approvalId ?? ''),
-							},
-						]);
-						break;
-					}
-					case 'tool.result': {
-						setMessages((prev) => [...prev, { id: newId(), role: 'tool', toolName: String(payload.tool ?? ''), text: String(payload.result ?? '') }]);
-						break;
-					}
 					case 'usage': {
 						const usage = payload.usage as { input_tokens?: number; output_tokens?: number } | undefined;
 						setSessionUsage((prev) => ({ input: prev.input + (usage?.input_tokens ?? 0), output: prev.output + (usage?.output_tokens ?? 0) }));
-						break;
-					}
-					case 'budget.warning': {
-						setMessages((prev) => [...prev, { id: newId(), role: 'tool', toolName: 'Budget', text: '80% of the allowance is used' }]);
 						break;
 					}
 					case 'run.completed': {
@@ -150,8 +137,6 @@ export function AgentSurfaceProvider(props: PropsWithChildren<{ workspaceId: str
 						break;
 					}
 					case 'run.failed': {
-						const code = payload.code ? String(payload.code) : '';
-						setMessages((prev) => [...prev, { id: newId(), role: 'error', text: code ? `Run failed: ${code}` : 'Run failed' }]);
 						setStreaming(false);
 						source.close();
 						break;
@@ -167,6 +152,17 @@ export function AgentSurfaceProvider(props: PropsWithChildren<{ workspaceId: str
 		[props.workspaceId]
 	);
 
+	// past runs are replayed from the stored event log into the same transcript
+	const [resumeRunId, setResumeRunId] = useState<string | undefined>(undefined);
+	const runDetail = useGetAgentRunQuery(props.workspaceId, resumeRunId);
+	const resumeRun = useCallback((runId: string) => setResumeRunId(runId), []);
+
+	useEffect(() => {
+		if (!runDetail.data) return;
+		setMessages(runDetailToMessages(runDetail.data.data));
+		setSessionUsage({ input: 0, output: 0 });
+	}, [runDetail.data]);
+
 	const sendPrompt = useCallback(async () => {
 		const text = prompt.trim();
 		if (!text || !agent || streaming) return;
@@ -174,7 +170,6 @@ export function AgentSurfaceProvider(props: PropsWithChildren<{ workspaceId: str
 		setPrompt('');
 		setMessages((prev) => [...prev, { id: newId(), role: 'user', text }]);
 		setStreaming(true);
-		assistantIdRef.current = null;
 
 		try {
 			const created = await createRun.mutateAsync({ agentId: agent.id, prompt: text });
@@ -197,11 +192,13 @@ export function AgentSurfaceProvider(props: PropsWithChildren<{ workspaceId: str
 	const value = useMemo<AgentSurfaceValue>(
 		() => ({
 			canUseAgent,
+			isManager,
 			agentsLoading,
 			agent,
 			open,
 			openAgent,
 			closeAgent,
+			resumeRun,
 			messages,
 			prompt,
 			setPrompt,
@@ -209,26 +206,32 @@ export function AgentSurfaceProvider(props: PropsWithChildren<{ workspaceId: str
 			streaming,
 			sessionUsage,
 			budget,
+			pool,
 			budgetExhausted,
 			budgetWarning,
+			usageLoaded,
 			toggleAgentStatus,
 			statusPending: updateStatus.isPending,
 		}),
 		[
 			canUseAgent,
+			isManager,
 			agentsLoading,
 			agent,
 			open,
 			openAgent,
 			closeAgent,
+			resumeRun,
 			messages,
 			prompt,
 			sendPrompt,
 			streaming,
 			sessionUsage,
 			budget,
+			pool,
 			budgetExhausted,
 			budgetWarning,
+			usageLoaded,
 			toggleAgentStatus,
 			updateStatus.isPending,
 		]

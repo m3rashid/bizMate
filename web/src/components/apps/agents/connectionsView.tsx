@@ -1,11 +1,17 @@
 'use client';
 
-import { useApproveConnectionMutation, useGetConnectionsQuery, useRevokeConnectionMutation } from '@/api/agents/client';
+import {
+	useApproveConnectionMutation,
+	useGetConnectionsQuery,
+	useGetExternalClientsQuery,
+	useRevokeConnectionMutation,
+} from '@/api/agents/client';
 import { EmptyState } from '@/components/lib/emptyState';
 import { usePermission } from '@/hooks/permission';
 import { UnAuthorizedPage } from '@/components/lib/notFound';
 import { PERMISSION_READ, PERMISSION_UPDATE } from '@/utils/constants';
 import { cn } from '@/utils/helpers';
+import Link from 'next/link';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 
@@ -13,8 +19,10 @@ export function ConnectionsView(props: { workspaceId: string }) {
 	const { t } = useTranslation();
 	const { hasPermission } = usePermission();
 	const { data, isPending } = useGetConnectionsQuery(props.workspaceId);
+	const { data: clientsData } = useGetExternalClientsQuery(props.workspaceId);
 	const revoke = useRevokeConnectionMutation(props.workspaceId);
 	const approve = useApproveConnectionMutation(props.workspaceId);
+	const mcpUrl = clientsData?.data.mcp_url;
 
 	if (!hasPermission('agent', PERMISSION_READ)) return <UnAuthorizedPage />;
 
@@ -25,6 +33,21 @@ export function ConnectionsView(props: { workspaceId: string }) {
 			<div>
 				<h1 className='text-2xl leading-6 font-semibold text-gray-900'>{t('Connections')}</h1>
 				<p className='mt-2 text-sm text-gray-700'>{t('External agents you connect will appear here.')}</p>
+			</div>
+
+			<div className='rounded-lg border border-gray-200 p-3 text-sm'>
+				<p className='font-medium text-gray-900'>{t('Connect an MCP client')}</p>
+				<p className='mt-1 text-xs text-gray-500'>
+					{t('In Claude, Cursor or any MCP client, add the server URL below and sign in on the consent screen.')}
+				</p>
+				{mcpUrl ? <code className='mt-2 block truncate rounded bg-gray-100 px-2 py-1 text-xs text-gray-800'>{mcpUrl}</code> : null}
+				<p className='mt-1 text-xs text-gray-500'>
+					{t('Clients must be allowed in')}{' '}
+					<Link href={`/app/${props.workspaceId}/admin?tab=agents`} className='underline'>
+						{t('Workspace Settings')}
+					</Link>
+					.
+				</p>
 			</div>
 
 			{isPending ? <p className='text-sm text-gray-500'>{t('Loading')}…</p> : null}

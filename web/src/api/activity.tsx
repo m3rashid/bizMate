@@ -37,12 +37,3 @@ export function useGetWorkspaceActivityQuery(workspaceId: string, page: number, 
 	});
 }
 
-export function useGetSingleUserActivity(workspaceId: string, userEmail: string, page: number, limit: number) {
-	return useQuery({
-		queryKey: [queryKeys.userActivity, workspaceId, userEmail, page],
-		queryFn: () => apiClient<ApiResponse<Activity[]>>(`/${workspaceId}/activity/user/${userEmail}/all?page=${page}&limit=${limit}`),
-		staleTime: 0,
-		refetchOnMount: 'always',
-		refetchOnWindowFocus: true,
-	});
-}

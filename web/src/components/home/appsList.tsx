@@ -11,6 +11,9 @@ import UsersIcon from '@heroicons/react/24/outline/UsersIcon';
 import ClipboardDocumentCheckIcon from '@heroicons/react/24/outline/ClipboardDocumentCheckIcon';
 import FolderIcon from '@heroicons/react/24/outline/FolderIcon';
 import BoltIcon from '@heroicons/react/24/outline/BoltIcon';
+import InboxIcon from '@heroicons/react/24/outline/InboxIcon';
+import ChartBarIcon from '@heroicons/react/24/outline/ChartBarIcon';
+import LinkIcon from '@heroicons/react/24/outline/LinkIcon';
 import { FC } from 'react';
 
 export type Route = {
@@ -120,6 +123,36 @@ export const apps: App[] = [
 				hideInSidebar: false,
 				description: 'Build and run automations',
 				link: `/app/${workspaceKey}/workflows?page=1`,
+			},
+		],
+	},
+	{
+		name: 'Agent',
+		description: 'Your AI workspace agent and its connections',
+		routes: [
+			{
+				name: 'Approvals',
+				objectType: 'agent',
+				icon: InboxIcon,
+				hideInSidebar: false,
+				description: 'Review actions the agent wants to take',
+				link: `/app/${workspaceKey}/approvals`,
+			},
+			{
+				name: 'Usage',
+				objectType: 'agent',
+				icon: ChartBarIcon,
+				hideInSidebar: false,
+				description: 'Agent budget and usage',
+				link: `/app/${workspaceKey}/usage`,
+			},
+			{
+				name: 'Connections',
+				objectType: 'agent',
+				icon: LinkIcon,
+				hideInSidebar: false,
+				description: 'External agents connected to this workspace',
+				link: `/app/${workspaceKey}/connections`,
 			},
 		],
 	},

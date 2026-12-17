@@ -49,7 +49,7 @@ export function ListForms(props: { workspaceId: string }) {
 			<TemplateGallery open={templatesOpen} setOpen={setTemplatesOpen} workspaceId={props.workspaceId} />
 
 			<div className='mb-3 flex flex-wrap items-center gap-2'>
-				<div className='w-full sm:w-64'>
+				<div className='@vsm:w-64 w-full'>
 					<Input name='search' placeholder={t('Search forms')} value={searchInput} onChange={(e) => setSearchInput(e.target.value)} />
 				</div>
 				<PillGroup>

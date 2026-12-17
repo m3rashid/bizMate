@@ -12,7 +12,6 @@ import {
 	WorkflowAnalytics,
 	WorkflowDefinition,
 	WorkflowGraph,
-	WorkflowMeta,
 	WorkflowRun,
 	WorkflowRunNode,
 	WorkflowVersion,
@@ -77,13 +76,6 @@ export function useGetWorkflow(workspaceId: string, workflowId?: string | null) 
 	});
 }
 
-export function useGetWorkflowMeta(workspaceId: string) {
-	return useQuery({
-		queryKey: [queryKeys.workflowMeta, workspaceId],
-		queryFn: () => apiClient<ApiResponse<WorkflowMeta>>(`/${workspaceId}/workflows/meta`),
-	});
-}
-
 export function useGetWorkflowAnalytics(workspaceId: string, workflowId?: string, enabled = true) {
 	return useQuery({
 		queryKey: [queryKeys.workflowRuns, workspaceId, 'analytics', workflowId],
@@ -115,14 +107,6 @@ export function useGetWorkflowRuns(workspaceId: string, filters: WorkflowRunFilt
 		queryFn: () => apiClient<ApiResponse<PaginationResponse<WorkflowRun>>>(`/${workspaceId}/workflows/runs/all?${params.toString()}`),
 		staleTime: 0,
 		refetchOnMount: 'always',
-	});
-}
-
-export function useGetWorkflowRun(workspaceId: string, runId?: string | null) {
-	return useQuery({
-		queryKey: [queryKeys.workflowRun, workspaceId, runId],
-		enabled: !!runId,
-		queryFn: () => apiClient<ApiResponse<WorkflowRun>>(`/${workspaceId}/workflows/runs/one/${runId}`),
 	});
 }
 

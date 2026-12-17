@@ -19,7 +19,7 @@ export default async function CalendarPage(props: NextjsPageProps<{ workspaceId:
 
 	// no server prefetch: the events query sets refetchOnMount 'always', so anything dehydrated here is refetched on mount
 	return (
-		<PageContainer workspaceId={params.workspaceId} bodyClassName='overflow-hidden p-0 sm:p-0'>
+		<PageContainer workspaceId={params.workspaceId} bodyClassName='overflow-hidden p-0 @vsm:p-0'>
 			<Calendar {...calendarParams} currentUserId={user.userId} />
 		</PageContainer>
 	);

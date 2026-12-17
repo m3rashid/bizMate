@@ -51,7 +51,8 @@ export function CardList<T extends DbRow>(props: CardListProps<T>) {
 		isFetching,
 		data: result,
 	} = useQuery({
-		queryKey: [...props.queryKeys, page, queryParams],
+		// workspace and URL belong in the key: the same queryKeys are reused across workspaces and endpoints
+		queryKey: [...props.queryKeys, props.workspaceId, props.paginateUrl, page, queryParams],
 		queryFn: () =>
 			apiClient<ApiResponse<PaginationResponse<T>>>(
 				`${props.paginateUrl}${props.paginateUrl.includes('?') ? '&' : '?'}page=${page}&limit=${props.pageSize || 15}${queryParams ? `&${queryParams}` : ''}`
@@ -83,7 +84,7 @@ export function CardList<T extends DbRow>(props: CardListProps<T>) {
 				<MasonryGrid
 					columnsCountBreakPoints={{ 350: 1, 700: 2, 1050: 3, 1400: 4, 1750: 5 }}
 					{...props.masonryProps}
-					className={cn('col-span-1 md:col-span-2 lg:col-span-3', props.masonryProps?.className)}
+					className={cn('col-span-1 @vmd:col-span-2 @vlg:col-span-3', props.masonryProps?.className)}
 					gutter='1rem'
 					masonryClassName='mb-4'
 				>

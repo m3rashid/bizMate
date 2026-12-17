@@ -24,7 +24,7 @@ export function TemplateGallery({ open, setOpen, workspaceId }: TemplateGalleryP
 
 	return (
 		<Modal open={open} setOpen={setOpen} title={t('Start from a template')}>
-			<div className='grid max-h-[70vh] grid-cols-1 gap-3 overflow-y-auto p-4 sm:grid-cols-2 md:grid-cols-3'>
+			<div className='@vsm:grid-cols-2 @vmd:grid-cols-3 grid max-h-[70vh] grid-cols-1 gap-3 overflow-y-auto p-4'>
 				{formTemplates.map((template) => (
 					<button
 						key={template.name}

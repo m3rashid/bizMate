@@ -7,7 +7,8 @@ import (
 	"path/filepath"
 	"time"
 
-	"bizMate/apis/auth"
+	"bizMate/internal/services/invites"
+	"bizMate/internal/services/usertokens"
 )
 
 // fixtures.json is the contract between the seeder and Playwright specs (schema in infra/seed/README.md).
@@ -110,7 +111,7 @@ func buildFixtures(ds *dataset) (fixtures, error) {
 	}
 
 	for _, invite := range ds.Invites {
-		token, err := auth.SignWorkspaceInviteToken(invite.ID, invite.WorkspaceID, invite.Email, ds.Now.Add(7*24*time.Hour))
+		token, err := invites.SignToken(invite.ID, invite.WorkspaceID, invite.Email, ds.Now.Add(7*24*time.Hour))
 		if err != nil {
 			return fixtures{}, err
 		}
@@ -125,7 +126,7 @@ func buildFixtures(ds *dataset) (fixtures, error) {
 	}
 
 	member := ds.Actors["member"]
-	resetToken, err := auth.SignPasswordResetToken(member.ID, member.Email, ds.PasswordHash, ds.Now.Add(30*time.Minute))
+	resetToken, err := usertokens.SignPasswordReset(member.ID, member.Email, ds.PasswordHash, ds.Now.Add(30*time.Minute))
 	if err != nil {
 		return fixtures{}, err
 	}

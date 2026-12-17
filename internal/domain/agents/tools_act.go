@@ -1,0 +1,320 @@
+package agents
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"strings"
+	"time"
+
+	"bizMate/internal/data/repository"
+	"bizMate/internal/platform/shared"
+	"bizMate/internal/services/invites"
+	"bizMate/internal/services/taskcore"
+	"bizMate/internal/services/tasks"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
+)
+
+// CreateTools are the v1 write capabilities: all go through the executor's approval policy; none changes permissions.
+type createEventInput struct {
+	Name      string `json:"name"`
+	StartTime string `json:"start_time" desc:"RFC3339"`
+	EndTime   string `json:"end_time" desc:"RFC3339"`
+	Location  string `json:"location" optional:"true"`
+	IsAllDay  bool   `json:"is_all_day" optional:"true"`
+	IsPrivate *bool  `json:"is_private"`
+}
+
+func createEventTool() Tool {
+	return NewQueriesTool("events.create", func(ctx context.Context, env ToolEnv, in createEventInput) (map[string]string, error) {
+		name := strings.TrimSpace(in.Name)
+		if name == "" || len(name) > 200 {
+			return nil, ErrInvalidInput
+		}
+		start, err := time.Parse(time.RFC3339, in.StartTime)
+		if err != nil {
+			return nil, ErrInvalidInput
+		}
+		end, err := time.Parse(time.RFC3339, in.EndTime)
+		if err != nil || !end.After(start) {
+			return nil, ErrInvalidInput
+		}
+		if env.ObjectID == uuid.Nil {
+			// act-within-scope and MCP act calls reach the handler without the pre-generated id the approval path provides
+			id, err := shared.GenerateUuidV7()
+			if err != nil {
+				return nil, err
+			}
+			env.ObjectID = id
+		}
+		isPrivate := false
+		if in.IsPrivate != nil {
+			isPrivate = *in.IsPrivate
+		}
+		if err := env.Queries.CreateCalendarEvent(ctx, repository.CreateCalendarEventParams{
+			WorkspaceID: env.Actor.WorkspaceID,
+			ID:          env.ObjectID,
+			Name:        name,
+			StartTime:   pgtype.Timestamptz{Time: start, Valid: true},
+			EndTime:     pgtype.Timestamptz{Time: end, Valid: true},
+			CreatedByID: env.Actor.UserID,
+			Location:    optionalString(in.Location),
+			IsAllDay:    in.IsAllDay,
+			IsPrivate:   &isPrivate,
+		}); err != nil {
+			return nil, err
+		}
+		// the creator is a participant, or a private event would be invisible to the person who made it
+		if err := env.Queries.AddCalendarEventParticipant(ctx, repository.AddCalendarEventParticipantParams{
+			UserID: env.Actor.UserID, EventID: env.ObjectID,
+		}); err != nil {
+			return nil, err
+		}
+		return map[string]string{"id": env.ObjectID.String()}, nil
+	}, ToolOptions[createEventInput, map[string]string]{
+		Description: "Create a calendar event. The change is proposed and needs approval unless the agent may act within scope.",
+		ObjectType:  repository.CalendarEventObjectType,
+		Level:       repository.PermissionLevelCreate,
+		Risk:        RiskLowWrite,
+		MCPTier:     MCPTierAct,
+		Summary:     func(out map[string]string) string { return "Created event " + out["id"] },
+	})
+}
+
+type sendNotificationInput struct {
+	UserID string `json:"user_id"`
+	Title  string `json:"title"`
+	Body   string `json:"body" optional:"true"`
+	Link   string `json:"link" optional:"true"`
+}
+
+func sendNotificationTool() Tool {
+	return NewQueriesTool("notifications.send", func(ctx context.Context, env ToolEnv, in sendNotificationInput) (map[string]string, error) {
+		userID, err := uuid.Parse(in.UserID)
+		if err != nil || strings.TrimSpace(in.Title) == "" {
+			return nil, ErrInvalidInput
+		}
+		member, err := env.Queries.IsUserWorkspaceMember(ctx, repository.IsUserWorkspaceMemberParams{
+			UserID: userID, WorkspaceID: env.Actor.WorkspaceID,
+		})
+		if err != nil {
+			return nil, err
+		}
+		if !member {
+			return nil, ErrInvalidInput
+		}
+
+		id, err := shared.GenerateUuidV7()
+		if err != nil {
+			return nil, err
+		}
+		// the model supplies the link: only app-relative or http(s) may be stored
+		link := shared.SafeNotificationLink(in.Link)
+		if link == "" {
+			link = "/app/" + env.Actor.WorkspaceID.String()
+		}
+		if _, err := env.Queries.CreateNotification(ctx, repository.CreateNotificationParams{
+			ID:          id,
+			WorkspaceID: env.Actor.WorkspaceID,
+			UserID:      userID,
+			Category:    "agent",
+			Title:       in.Title,
+			Body:        in.Body,
+			Link:        link,
+			InApp:       true,
+		}); err != nil {
+			return nil, err
+		}
+		return map[string]string{"id": id.String()}, nil
+	}, ToolOptions[sendNotificationInput, map[string]string]{
+		Description: "Send an in-app notification to a member of this workspace.",
+		ObjectType:  repository.WorkspaceObjectType,
+		Level:       repository.PermissionLevelCreate,
+		// high risk: attacker-steerable content lands in another member's inbox, so it needs a person even under act_within_scope.
+		Risk:    RiskHighWrite,
+		MCPTier: MCPTierAct,
+		Summary: func(out map[string]string) string { return "Sent notification " + out["id"] },
+	})
+}
+
+type publishWorkflowInput struct {
+	WorkflowID string `json:"workflow_id"`
+}
+
+func publishWorkflowTool() Tool {
+	return NewQueriesTool("workflows.publish", func(ctx context.Context, env ToolEnv, in publishWorkflowInput) (map[string]string, error) {
+		id, err := uuid.Parse(in.WorkflowID)
+		if err != nil {
+			return nil, ErrInvalidInput
+		}
+		workflow, err := env.Queries.GetWorkflowById(ctx, repository.GetWorkflowByIdParams{ID: id, WorkspaceID: env.Actor.WorkspaceID})
+		if err != nil {
+			return nil, err
+		}
+		if err := env.Queries.UpdateWorkflow(ctx, repository.UpdateWorkflowParams{
+			ID:            workflow.ID,
+			WorkspaceID:   workflow.WorkspaceID,
+			Name:          workflow.Name,
+			Description:   workflow.Description,
+			Enabled:       true,
+			TriggerType:   workflow.TriggerType,
+			TriggerConfig: workflow.TriggerConfig,
+			Conditions:    workflow.Conditions,
+			Actions:       workflow.Actions,
+			Graph:         workflow.Graph,
+			UpdatedByID:   pgtype.UUID{Bytes: env.Actor.UserID, Valid: true},
+		}); err != nil {
+			return nil, err
+		}
+		return map[string]string{"id": workflow.ID.String()}, nil
+	}, ToolOptions[publishWorkflowInput, map[string]string]{
+		Description: "Publish (enable) a workflow after reviewing it. Requires approval.",
+		ObjectType:  repository.WorkflowObjectType,
+		Level:       repository.PermissionLevelUpdate,
+		Risk:        RiskHighWrite,
+		MCPTier:     MCPTierAct,
+		Summary:     func(out map[string]string) string { return "Published workflow " + out["id"] },
+	})
+}
+
+type publishFormInput struct {
+	FormID string `json:"form_id"`
+}
+
+func publishFormTool() Tool {
+	return NewQueriesTool("forms.publish", func(ctx context.Context, env ToolEnv, in publishFormInput) (map[string]string, error) {
+		id, err := uuid.Parse(in.FormID)
+		if err != nil {
+			return nil, ErrInvalidInput
+		}
+		form, err := env.Queries.GetFormById(ctx, repository.GetFormByIdParams{ID: id, WorkspaceID: env.Actor.WorkspaceID})
+		if err != nil {
+			return nil, err
+		}
+		activeValue := true
+		if err := updateFormRow(ctx, env.Queries, form, &activeValue); err != nil {
+			return nil, err
+		}
+		return map[string]string{"id": form.ID.String()}, nil
+	}, ToolOptions[publishFormInput, map[string]string]{
+		Description: "Publish (activate) a form after reviewing it. Requires approval.",
+		ObjectType:  repository.FormObjectType,
+		Level:       repository.PermissionLevelUpdate,
+		Risk:        RiskHighWrite,
+		MCPTier:     MCPTierAct,
+		Summary:     func(out map[string]string) string { return "Published form " + out["id"] },
+	})
+}
+
+func taskIDFromInput(input json.RawMessage) (uuid.UUID, error) {
+	var in struct {
+		ID string `json:"id"`
+	}
+	if err := json.Unmarshal(input, &in); err != nil {
+		return uuid.Nil, ErrInvalidInput
+	}
+	id, err := uuid.Parse(in.ID)
+	if err != nil {
+		return uuid.Nil, ErrInvalidInput
+	}
+	return id, nil
+}
+
+type inviteMemberInput struct {
+	Email string `json:"email" format:"email"`
+}
+
+func inviteMemberTool() Tool {
+	return NewQueriesTool("members.invite", func(ctx context.Context, env ToolEnv, in inviteMemberInput) (map[string]string, error) {
+		id, err := invites.Create(ctx, env.Queries, env.Actor.WorkspaceID, env.Actor.UserID, in.Email)
+		if err != nil {
+			return nil, err
+		}
+		return map[string]string{"id": id.String()}, nil
+	}, ToolOptions[inviteMemberInput, map[string]string]{
+		Description: "Invite a person to this workspace by email. Requires approval.",
+		ObjectType:  repository.WorkspaceInviteObjectType,
+		Level:       repository.PermissionLevelCreate,
+		Risk:        RiskHighWrite,
+		MCPTier:     MCPTierAct,
+		Summary:     func(out map[string]string) string { return "Invited member " + out["id"] },
+	})
+}
+
+func CreateTools() []Tool {
+	return []Tool{
+		createEventTool(),
+		sendNotificationTool(),
+		publishWorkflowTool(),
+		publishFormTool(),
+		inviteMemberTool(),
+		NewTool("tasks.create", tasks.Create, ToolOptions[taskcore.CreateInput, repository.Task]{
+			Description: "Create a task in the workspace. The change is proposed and needs approval unless the agent may act within scope.",
+			Schema:      json.RawMessage(`{"type":"object","required":["title"],"properties":{"title":{"type":"string"},"description":{"type":"string"},"status":{"type":"string","enum":["todo","in_progress","done","canceled"]},"priority":{"type":"integer","minimum":0,"maximum":4},"due_date":{"type":"string","description":"RFC3339 timestamp"},"project_id":{"type":"string"},"parent_id":{"type":"string"},"assignees":{"type":"array","items":{"type":"string"}},"label_ids":{"type":"array","items":{"type":"string"}}}}`),
+			ObjectType:  repository.TaskObjectType,
+			Level:       repository.PermissionLevelCreate,
+			Risk:        RiskLowWrite,
+			MCPTier:     MCPTierAct,
+			Undo:        UndoDelete,
+			Summary: func(task repository.Task) string {
+				return fmt.Sprintf("Created task %q.", task.Title)
+			},
+			Prepare: func(input *taskcore.CreateInput, env ToolEnv) {
+				// the approval stored this id: the created task must carry it so undo can find the object
+				input.ID = env.ObjectID
+				if input.SourceType == "" {
+					input.SourceType = "agent"
+				}
+				if env.RunID != uuid.Nil {
+					sourceID := env.RunID.String()
+					input.SourceID = &sourceID
+				}
+			},
+		}),
+		NewTool("tasks.update", tasks.Update, ToolOptions[tasks.UpdateInput, repository.Task]{
+			Description: "Update a task's title, description, priority, due date or project.",
+			Schema:      json.RawMessage(`{"type":"object","required":["id"],"properties":{"id":{"type":"string"},"title":{"type":"string"},"description":{"type":"string"},"priority":{"type":"integer","minimum":0,"maximum":4},"due_date":{"type":"string","description":"RFC3339 timestamp"},"project_id":{"type":"string"}}}`),
+			ObjectType:  repository.TaskObjectType,
+			Level:       repository.PermissionLevelUpdate,
+			Risk:        RiskLowWrite,
+			MCPTier:     MCPTierAct,
+			Undo:        UndoRestore,
+			TargetID:    taskIDFromInput,
+			Summary:     func(task repository.Task) string { return fmt.Sprintf("Updated task %q.", task.Title) },
+		}),
+		NewTool("tasks.status", tasks.UpdateStatus, ToolOptions[tasks.StatusInput, repository.Task]{
+			Description: "Change a task's status.",
+			Schema:      json.RawMessage(`{"type":"object","required":["id","status"],"properties":{"id":{"type":"string"},"status":{"type":"string","enum":["todo","in_progress","done","canceled"]}}}`),
+			ObjectType:  repository.TaskObjectType,
+			Level:       repository.PermissionLevelUpdate,
+			Risk:        RiskLowWrite,
+			MCPTier:     MCPTierAct,
+			Undo:        UndoRestore,
+			TargetID:    taskIDFromInput,
+			Summary:     func(task repository.Task) string { return fmt.Sprintf("Task %q is now %s.", task.Title, task.Status) },
+		}),
+		NewTool("tasks.assign", tasks.Assign, ToolOptions[tasks.AssignInput, repository.Task]{
+			Description: "Replace the assignees of a task.",
+			Schema:      json.RawMessage(`{"type":"object","required":["id","assignees"],"properties":{"id":{"type":"string"},"assignees":{"type":"array","items":{"type":"string"}}}}`),
+			ObjectType:  repository.TaskObjectType,
+			Level:       repository.PermissionLevelUpdate,
+			Risk:        RiskLowWrite,
+			MCPTier:     MCPTierAct,
+			Undo:        UndoRestore,
+			TargetID:    taskIDFromInput,
+			Summary:     func(task repository.Task) string { return fmt.Sprintf("Reassigned task %q.", task.Title) },
+		}),
+		NewTool("tasks.comment", tasks.Comment, ToolOptions[tasks.CommentInput, repository.TaskComment]{
+			Description: "Add a comment to a task.",
+			Schema:      json.RawMessage(`{"type":"object","required":["id","body"],"properties":{"id":{"type":"string"},"body":{"type":"string"}}}`),
+			ObjectType:  repository.TaskObjectType,
+			Level:       repository.PermissionLevelUpdate,
+			Risk:        RiskLowWrite,
+			MCPTier:     MCPTierAct,
+			Undo:        UndoNone,
+			Summary:     func(comment repository.TaskComment) string { return "Comment added." },
+		}),
+	}
+}

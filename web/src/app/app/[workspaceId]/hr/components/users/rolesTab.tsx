@@ -30,7 +30,7 @@ export function UserRoles(props: { userId: string; workspaceId: string }) {
 
 	if ((allRoles.data.docs || []).length === 0) {
 		return (
-			<div className='flex h-52 flex-col items-center justify-center gap-4 px-2 pb-2 sm:px-4 sm:pb-4'>
+			<div className='@vsm:px-4 @vsm:pb-4 flex h-52 flex-col items-center justify-center gap-4 px-2 pb-2'>
 				<div className='text-center'>
 					<h3 className='text-lg font-semibold text-gray-800'>{t('No roles yet')}</h3>
 					<p className='text-sm text-gray-500'>{t('Roles grant workspace access, so create one to get started.')}</p>
@@ -66,7 +66,7 @@ export function UserRoles(props: { userId: string; workspaceId: string }) {
 	}
 
 	return (
-		<div className='px-2 pb-2 sm:px-4 sm:pb-4'>
+		<div className='@vsm:px-4 @vsm:pb-4 px-2 pb-2'>
 			{(userRoles.data || []).length === 0 ? <p className='px-2 pt-2 text-sm text-gray-500'>{t('No role assigned. Assign a role below.')}</p> : null}
 
 			{acceptedRoles.map((role) => (

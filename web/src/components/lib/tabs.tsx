@@ -54,7 +54,7 @@ export function Tabs<T = any>(props: TabProps<T>) {
 	if (props.tabs.length === 0) return null;
 	return (
 		<div className={cn('flex flex-col items-center', props.rootClassName)}>
-			<div className='mb-4 flex min-w-full items-center justify-center sm:hidden'>
+			<div className='@vsm:hidden mb-4 flex min-w-full items-center justify-center'>
 				<SingleSelectInput
 					className='w-full'
 					value={props.selectedTab}
@@ -65,7 +65,7 @@ export function Tabs<T = any>(props: TabProps<T>) {
 				/>
 			</div>
 
-			<PillGroup className={cn('mb-4 hidden w-full sm:flex', props.tabClassName)}>
+			<PillGroup className={cn('mb-4 hidden w-full @vsm:flex', props.tabClassName)}>
 				{props.tabs.map((tab) => (
 					<PillButton key={tab.id} active={tab.id === props.selectedTab} onClick={() => props.setSelectedTab(tab.id)}>
 						{tab.label ?? tab.id}

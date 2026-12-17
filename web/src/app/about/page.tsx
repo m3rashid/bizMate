@@ -10,13 +10,13 @@ const teamImage =
 
 export default function AboutPage() {
 	return (
-		<PageContainer bodyClassName='p-0 sm:p-0 hide-scrollbar isolate'>
+		<PageContainer bodyClassName='p-0 @vsm:p-0 hide-scrollbar isolate'>
 			<HeroSection />
 			<VisionMissionSection />
 
-			<div className='mt-16 sm:mt-24 xl:mx-auto xl:max-w-7xl xl:px-8'>
+			<div className='@vsm:mt-24 @vxl:mx-auto @vxl:max-w-7xl @vxl:px-8 mt-16'>
 				{/* eslint-disable-next-line @next/next/no-img-element */}
-				<img alt='' src={teamImage} className='aspect-[5/2] w-full object-cover xl:rounded-3xl' />
+				<img alt='' src={teamImage} className='@vxl:rounded-3xl aspect-[5/2] w-full object-cover' />
 			</div>
 
 			<Footer currentRoute='/about' />

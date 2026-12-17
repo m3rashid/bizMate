@@ -202,8 +202,12 @@ export const DatePicker = (props: DatePickerProps) => {
 
 						<div className='relative w-full'>
 							<ListboxButton className='relative w-full rounded-md shadow-xs'>
-								<div className='placeholder:text-disabled block w-full rounded-md border-0 px-3 py-1.5 pe-10 text-gray-900 ring-1 ring-gray-300 ring-inset sm:text-sm sm:leading-6'>
-									{state.selectedDate ? format(state.selectedDate, 'EEEE, dd MMM yyyy', { locale }) : <span className='text-disabled'>{t('Pick a date')}</span>}
+								<div className='placeholder:text-disabled @vsm:text-sm @vsm:leading-6 block w-full rounded-md border-0 px-3 py-1.5 pe-10 text-gray-900 ring-1 ring-gray-300 ring-inset'>
+									{state.selectedDate ? (
+										format(state.selectedDate, 'EEEE, dd MMM yyyy', { locale })
+									) : (
+										<span className='text-disabled'>{t('Pick a date')}</span>
+									)}
 								</div>
 
 								<div className='pointer-events-none absolute inset-y-0 end-0 flex items-center pe-3'>
@@ -212,8 +216,8 @@ export const DatePicker = (props: DatePickerProps) => {
 							</ListboxButton>
 
 							<Transition show={open} as={Fragment} leave='transition ease-in duration-100' leaveFrom='opacity-100' leaveTo='opacity-0'>
-								<ListboxOptions className='absolute z-10 mt-1 w-fit min-w-[300px] overflow-auto rounded-md bg-white text-base shadow-lg ring-1 ring-black/5 focus:outline-hidden sm:text-sm'>
-									<div className={cn('h-fit w-full bg-white p-2 sm:p-3', props.className)}>
+								<ListboxOptions className='@vsm:text-sm absolute z-10 mt-1 w-fit min-w-[300px] overflow-auto rounded-md bg-white text-base shadow-lg ring-1 ring-black/5 focus:outline-hidden'>
+									<div className={cn('h-fit w-full bg-white p-2 @vsm:p-3', props.className)}>
 										<div className='mb-3 flex items-center justify-between py-2'>
 											<button
 												onClick={(e) => {
@@ -273,7 +277,7 @@ export const DatePicker = (props: DatePickerProps) => {
 					{({ open }) => (
 						<div className='relative min-w-28'>
 							<ListboxButton className='relative rounded-md shadow-xs'>
-								<div className='placeholder:text-disabled block rounded-md border-0 px-3 py-1.5 text-gray-900 ring-1 ring-gray-300 ring-inset sm:text-sm sm:leading-6'>
+								<div className='placeholder:text-disabled @vsm:text-sm @vsm:leading-6 block rounded-md border-0 px-3 py-1.5 text-gray-900 ring-1 ring-gray-300 ring-inset'>
 									{`${state.selectedHour}:${state.selectedMinute}${props.hour24Clock ? '' : ' ' + t(state.selectedAmPm)}`}
 								</div>
 							</ListboxButton>
@@ -281,7 +285,7 @@ export const DatePicker = (props: DatePickerProps) => {
 							<Transition show={open} as={Fragment} leave='transition ease-in duration-100' leaveFrom='opacity-100' leaveTo='opacity-0'>
 								<div
 									className={cn(
-										'absolute z-10 mt-1 flex w-fit select-none rounded-md bg-white px-3 py-2 text-base shadow-lg ring-1 ring-black/5 focus:outline-hidden sm:text-sm',
+										'absolute z-10 mt-1 flex w-fit select-none rounded-md bg-white px-3 py-2 text-base shadow-lg ring-1 ring-black/5 focus:outline-hidden @vsm:text-sm',
 										props.hour24Clock ? 'w-32' : 'w-48'
 									)}
 								>

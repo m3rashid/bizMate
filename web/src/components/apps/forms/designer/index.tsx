@@ -78,8 +78,8 @@ export function FormDesignerComponentInner(form: Form) {
 
 	return (
 		<DndContext sensors={sensors} collisionDetection={closestCorners} onDragEnd={handleDragEnd}>
-			<div className='flex h-full flex-col overflow-auto lg:flex-row lg:overflow-hidden'>
-				<div className='w-full shrink-0 overflow-y-auto bg-gray-100 p-2.5 drop-shadow-xs lg:max-w-72 lg:min-w-64'>
+			<div className='@vlg:flex-row @vlg:overflow-hidden flex h-full flex-col overflow-auto'>
+				<div className='@vlg:max-w-72 @vlg:min-w-64 w-full shrink-0 overflow-y-auto bg-gray-100 p-2.5 drop-shadow-xs'>
 					<Link
 						href={`/app/${form.workspace_id}/forms`}
 						className='hover:text-primary mb-2 inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-sm font-medium text-gray-600 hover:bg-white'

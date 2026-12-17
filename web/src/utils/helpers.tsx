@@ -43,10 +43,6 @@ export function snakeCaseToSentenceCase(str: string) {
 	return toSentenceCase(result);
 }
 
-export function filterBykeys(obj: Record<string, any>, keys: string[]): Record<string, any> {
-	return Object.keys(obj).reduce((acc, key) => ({ ...acc, ...(!keys.includes(key) ? { [key]: obj[key] } : {}) }), {});
-}
-
 export function getUniqueObjectsByKey<T extends Record<string, any>>(arr: Array<T>, key: string) {
 	const keyMap = new Map<string, boolean>();
 	return arr.filter((obj) => {
@@ -81,11 +77,6 @@ export function shuffleArray(arr: Array<any>) {
 	const newArr = [...arr];
 	return newArr.sort(() => Math.random() - 0.5);
 }
-
-export const mimeTypes = {
-	pdf: 'application/pdf',
-	image: 'image/*',
-};
 
 export function isUuid(id: string) {
 	const regex = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;

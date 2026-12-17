@@ -47,7 +47,7 @@ rollout.
 - Replace `bizmate:latest` (or the kustomize `newTag`) with a real tag.
 - Put an ingress/load balancer with TLS in front of `bizmate-api`.
 - Set `TRUSTED_PROXIES` to the ingress pod CIDR so rate limiting sees real
-  client IPs (`utils/config.go` refuses to start in production without it).
+  client IPs (`internal/platform/env/config.go` refuses to start in production without it).
 - Keep `REDIS_URL` set: rate limits, throttles and OAuth handshakes are shared
   across replicas through it.
 - Prefer IRSA / workload identity over static AWS keys in the secret.

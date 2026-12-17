@@ -33,8 +33,6 @@ import { FormEvent, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
 
-export type CreateEditEventProps = {};
-
 const repeatOptions: Option[] = [
 	{ label: 'Does not repeat', value: '' },
 	{ label: 'Daily', value: 'DAILY' },
@@ -50,7 +48,7 @@ const reminderOptions: Option[] = [
 	{ label: '1 day before', value: '1440' },
 ];
 
-export function AddEditEvent(props: CreateEditEventProps & { readOnly?: boolean; currentUserId: string }) {
+export function AddEditEvent(props: { readOnly?: boolean; currentUserId: string }) {
 	const { t } = useTranslation();
 	const { calendar, clearEditEvent, closeAddEditModal, getActiveDate } = useCalendar();
 	const params = useParams();
@@ -242,7 +240,7 @@ export function AddEditEvent(props: CreateEditEventProps & { readOnly?: boolean;
 							placeholder={t('Analysis for product-market fit')}
 						/>
 
-						<div className='flex flex-col gap-4 sm:flex-row'>
+						<div className='@vsm:flex-row flex flex-col gap-4'>
 							<Input
 								name='location'
 								type='text'
@@ -297,7 +295,7 @@ export function AddEditEvent(props: CreateEditEventProps & { readOnly?: boolean;
 						{attendeeIds.length ? (
 							<div className='border-borderColor flex flex-col gap-2 rounded-md border p-3'>
 								<p className='font-medium'>{t('Find a time')}</p>
-								<div className='flex flex-col gap-2 sm:flex-row'>
+								<div className='@vsm:flex-row flex flex-col gap-2'>
 									<Input name='find_from' type='date' label={t('From')} value={findFrom} onChange={(e) => setFindFrom(e.target.value)} />
 									<Input name='find_to' type='date' label={t('To')} value={findTo} onChange={(e) => setFindTo(e.target.value)} />
 									<Input
@@ -344,7 +342,7 @@ export function AddEditEvent(props: CreateEditEventProps & { readOnly?: boolean;
 							onChange={(value) => setRepeatFrequency(value as string)}
 						/>
 						{repeatFrequency ? (
-							<div className='flex flex-col gap-4 sm:flex-row'>
+							<div className='@vsm:flex-row flex flex-col gap-4'>
 								<Input
 									name='repeat_interval'
 									type='number'
@@ -370,7 +368,7 @@ export function AddEditEvent(props: CreateEditEventProps & { readOnly?: boolean;
 							/>
 						) : null}
 
-						<div className='flex flex-col gap-4 sm:flex-row'>
+						<div className='@vsm:flex-row flex flex-col gap-4'>
 							<DatePicker
 								key={`start-${slotKey}`}
 								defaultValue={startTime}

@@ -85,7 +85,7 @@ export function MultiSelectInput(props: MultiSelectInputProps) {
 						<ListboxButton
 							id={props.name}
 							aria-label={props.label || props.name}
-							className='text-labelColor focus:ring-primary relative min-h-9 w-full cursor-default rounded-md bg-white py-1 ps-3 pe-10 text-start shadow-xs ring-1 ring-gray-300 ring-inset focus:ring-2 focus:outline-hidden sm:text-sm sm:leading-6'
+							className='text-labelColor focus:ring-primary @vsm:text-sm @vsm:leading-6 relative min-h-9 w-full cursor-default rounded-md bg-white py-1 ps-3 pe-10 text-start shadow-xs ring-1 ring-gray-300 ring-inset focus:ring-2 focus:outline-hidden'
 						>
 							<div className='flex flex-wrap gap-1'>
 								{props.selectedRender ? (
@@ -113,7 +113,7 @@ export function MultiSelectInput(props: MultiSelectInputProps) {
 						<Transition show={open} as={Fragment} leave='transition ease-in duration-100' leaveFrom='opacity-100' leaveTo='opacity-0'>
 							<ListboxOptions
 								anchor='bottom'
-								className='absolute z-20 mt-1 max-h-60 w-[var(--button-width)] overflow-hidden rounded-md bg-white py-1 text-base shadow-lg ring-1 ring-black/5 hover:overflow-auto focus:outline-hidden sm:text-sm'
+								className='@vsm:text-sm absolute z-20 mt-1 max-h-60 w-[var(--button-width)] overflow-hidden rounded-md bg-white py-1 text-base shadow-lg ring-1 ring-black/5 hover:overflow-auto focus:outline-hidden'
 							>
 								{allOptions.map((option) => (
 									<ListboxOption
@@ -154,7 +154,7 @@ export function MultiSelectInput(props: MultiSelectInputProps) {
 							name={`${props.name}__other`}
 							required={props.required}
 							placeholder={t('Other')}
-							className='mt-1 block w-full rounded-md border-0 px-3 py-1.5 text-gray-900 ring-1 ring-gray-300 ring-inset placeholder:text-gray-400 sm:text-sm sm:leading-6'
+							className='@vsm:text-sm @vsm:leading-6 mt-1 block w-full rounded-md border-0 px-3 py-1.5 text-gray-900 ring-1 ring-gray-300 ring-inset placeholder:text-gray-400'
 						/>
 					) : null}
 

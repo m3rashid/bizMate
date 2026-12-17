@@ -105,7 +105,10 @@ export function ActivityTab(props: { workspaceId: string }) {
 			</div>
 
 			<div
-				className={cn('grid grid-cols-1 items-end gap-3 rounded-lg p-3 ring-1 ring-gray-100 sm:grid-cols-2 lg:grid-cols-6', !filtersOpen && 'hidden')}
+				className={cn(
+					'grid grid-cols-1 items-end gap-3 rounded-lg p-3 ring-1 ring-gray-100 @vsm:grid-cols-2 @vlg:grid-cols-6',
+					!filtersOpen && 'hidden'
+				)}
 			>
 				<Input
 					name='userEmail'

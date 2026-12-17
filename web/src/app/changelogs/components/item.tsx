@@ -13,7 +13,7 @@ export const ChangelogItem = memo(function ChangelogItem(props: { item: ChangeLo
 		year: 'numeric',
 	}).format(new Date(props.item.date));
 	return (
-		<div className='w-full min-w-[300px] sm:min-w-[500px] md:min-w-[700px]'>
+		<div className='@vsm:min-w-[500px] @vmd:min-w-[700px] w-full min-w-[300px]'>
 			<div className='mb-1 flex items-center gap-2'>
 				<div className='z-50 rounded-full bg-gray-200 p-2'>
 					<ClockIcon className='h-6 w-6 text-yellow-500' />

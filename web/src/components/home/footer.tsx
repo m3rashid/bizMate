@@ -16,8 +16,8 @@ export function Footer(props: { currentRoute: FooterLink }) {
 	const { t } = useTranslation();
 	return (
 		<footer>
-			<div className='mx-auto max-w-7xl overflow-hidden px-6 py-12 sm:py-16 lg:px-8'>
-				<nav aria-label={t('Footer')} className='-mb-6 columns-2 sm:flex sm:justify-center sm:space-x-12'>
+			<div className='@vsm:py-16 @vlg:px-8 mx-auto max-w-7xl overflow-hidden px-6 py-12'>
+				<nav aria-label={t('Footer')} className='@vsm:flex @vsm:justify-center @vsm:space-x-12 -mb-6 columns-2'>
 					{footerLinks
 						.filter((x) => x.href != props.currentRoute)
 						.map((item) => (

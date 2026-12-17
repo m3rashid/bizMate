@@ -1,6 +1,6 @@
 # Generates the TypeScript mirror of bizMate/contracts; run: make types (CI fails when stale).
 packages:
-  - path: 'bizMate/contracts'
+  - path: 'bizMate/internal/data/contracts'
     output_path: 'web/src/api/generated/contracts.ts'
     # union keeps the web client's string/number literal unions for Go const groups
     enum_style: 'union'
@@ -12,22 +12,21 @@ packages:
       time.Time: 'string'
       '*uuid.UUID': 'uuid | null'
       '*time.Time': 'string | null'
-      repository.FormBody: 'Domain.FormBody'
-      repository.FormElementType: 'Domain.FormElementType'
-      repository.FormNotificationRuleList: 'Domain.FormNotificationRuleList'
-      repository.WorkflowTriggerConfig: 'Domain.WorkflowTriggerConfig'
-      repository.WorkflowConditionSet: 'Domain.WorkflowConditionSet'
-      repository.WorkflowActionList: 'Domain.WorkflowActionList'
-      repository.WorkflowActionLogList: 'Domain.WorkflowActionLogList'
-      repository.WorkflowGraph: 'Domain.WorkflowGraph'
-      repository.WorkflowDefinition: 'Domain.WorkflowDefinition'
+      model.FormBody: 'Domain.FormBody'
+      model.FormElementType: 'Domain.FormElementType'
+      model.FormNotificationRuleList: 'Domain.FormNotificationRuleList'
+      model.WorkflowTriggerConfig: 'Domain.WorkflowTriggerConfig'
+      model.WorkflowConditionSet: 'Domain.WorkflowConditionSet'
+      model.WorkflowActionList: 'Domain.WorkflowActionList'
+      model.WorkflowActionLogList: 'Domain.WorkflowActionLogList'
+      model.WorkflowGraph: 'Domain.WorkflowGraph'
+      model.WorkflowDefinition: 'Domain.WorkflowDefinition'
     frontmatter: |
       /* oxlint-disable */
       export type uuid = string;
       import type * as Domain from './domain';
   # The hand-written domain JSON types (form elements, workflow graph, logic).
-  # bson-only types (formDraft.go, formView.go) and the sqlc models stay out.
-  - path: 'bizMate/repository'
+  - path: 'bizMate/internal/domain/model'
     output_path: 'web/src/api/generated/domain.ts'
     include_files:
       - 'form.go'

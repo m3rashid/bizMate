@@ -47,7 +47,7 @@ export function NotificationsCenter(props: { workspaceId: string }) {
 	const docs = data?.data.docs ?? [];
 
 	return (
-		<div className='mx-auto flex max-w-3xl flex-col gap-6 p-2 sm:p-4'>
+		<div className='@vsm:p-4 mx-auto flex max-w-3xl flex-col gap-6 p-2'>
 			<div className='flex flex-wrap items-center justify-between gap-2'>
 				<div>
 					<h1 className='text-2xl font-bold'>{t('Notifications')}</h1>

@@ -3,6 +3,7 @@
 import { Button } from '@/components/lib/button';
 import { Tooltip } from '@/components/lib/tooltip';
 import { cn } from '@/utils/helpers';
+import type { Analysis } from '@/api/forms/types';
 import ArrowsPointingOutIcon from '@heroicons/react/24/outline/ArrowsPointingOutIcon';
 import ChartBarIcon from '@heroicons/react/24/outline/ChartBarIcon';
 import ChartPieIcon from '@heroicons/react/24/outline/ChartPieIcon';
@@ -12,7 +13,6 @@ import { Bar, Pie } from 'react-chartjs-2';
 import { useTranslation } from 'react-i18next';
 
 export type ChartType = 'pie' | 'bar';
-export type Analysis = { name: string; label: string; counts: Record<string, number>; shown?: number; answered?: number };
 
 type AnalyticsCardProps = {
 	analytics: Analysis;

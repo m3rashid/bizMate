@@ -5,10 +5,10 @@ import { useTranslation } from 'react-i18next';
 export function VisionMissionSection() {
 	const { t } = useTranslation();
 	return (
-		<div className='mx-auto mt-16 flex max-w-7xl flex-col gap-8 px-6 sm:mt-24 md:flex-row lg:px-8'>
-			<div className='mx-auto max-w-7xl px-6 lg:px-8'>
-				<div className='mx-auto max-w-2xl lg:mx-0'>
-					<h2 className='text-3xl font-bold tracking-tight text-gray-900 sm:text-4xl'>{t('Our Vision')}</h2>
+		<div className='@vsm:mt-24 @vmd:flex-row @vlg:px-8 mx-auto mt-16 flex max-w-7xl flex-col gap-8 px-6'>
+			<div className='@vlg:px-8 mx-auto max-w-7xl px-6'>
+				<div className='@vlg:mx-0 mx-auto max-w-2xl'>
+					<h2 className='@vsm:text-4xl text-3xl font-bold tracking-tight text-gray-900'>{t('Our Vision')}</h2>
 					<p className='mt-6 text-lg leading-8 text-gray-600'>
 						{t(
 							'To empower businesses of all sizes with a unified platform that simplifies management, enhances productivity, and drives growth through intuitive tools and actionable insights.'
@@ -17,10 +17,10 @@ export function VisionMissionSection() {
 				</div>
 			</div>
 
-			<div className='mx-auto max-w-7xl px-6 lg:px-8'>
-				<div className='mx-auto max-w-2xl lg:mx-0'>
-					<h2 className='text-3xl font-bold tracking-tight text-gray-900 sm:text-4xl'>{t('Our mission')}</h2>
-					<div className='mt-6 lg:w-full lg:max-w-2xl lg:flex-auto'>
+			<div className='@vlg:px-8 mx-auto max-w-7xl px-6'>
+				<div className='@vlg:mx-0 mx-auto max-w-2xl'>
+					<h2 className='@vsm:text-4xl text-3xl font-bold tracking-tight text-gray-900'>{t('Our mission')}</h2>
+					<div className='@vlg:w-full @vlg:max-w-2xl @vlg:flex-auto mt-6'>
 						<p className='text-xl leading-8 text-gray-600'>
 							{t('Our mission is to deliver an all-in-one business management solution that evolves with your needs.')}
 						</p>

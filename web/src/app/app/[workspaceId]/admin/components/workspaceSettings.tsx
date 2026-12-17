@@ -57,7 +57,7 @@ export function WorkspaceSettingsTab(props: { workspaceId: string; currentUserId
 	}
 
 	return (
-		<div className='flex max-w-2xl flex-col gap-6 p-2 sm:p-4'>
+		<div className='@vsm:p-4 flex max-w-2xl flex-col gap-6 p-2'>
 			<Card
 				title={t('Workspace settings')}
 				description={canUpdate ? t('Rename, recolor or describe this workspace') : t('You do not have permission to update this workspace')}

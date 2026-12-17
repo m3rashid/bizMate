@@ -6,9 +6,7 @@ import {
 	TaskFilters,
 	useBulkDeleteTasksMutation,
 	useBulkUpdateTasksMutation,
-	useCreateTaskLabelMutation,
 	useCreateTaskSavedViewMutation,
-	useDeleteTaskLabelMutation,
 	useDeleteTaskSavedViewMutation,
 	useGetTaskLabels,
 	useGetTaskMembers,
@@ -30,6 +28,7 @@ import { EmptyState } from '@/components/lib/emptyState';
 import { SkeletonCardList } from '@/components/lib/loaders';
 import { Modal } from '@/components/lib/modal';
 import { ModalFooter } from '@/components/lib/modalFooter';
+import { LabelsModal } from './labelsModal';
 import { Pagination } from '@/components/lib/pagination';
 import { SingleSelectInput } from '@/components/lib/singleSelectInput';
 import { PillButton, PillGroup } from '@/components/lib/tabs';
@@ -38,54 +37,9 @@ import { PERMISSION_CREATE, PERMISSION_DELETE, PERMISSION_EXPORT, PERMISSION_UPD
 import { Task, TaskDetail } from '@/utils/types';
 import TableCellsIcon from '@heroicons/react/24/outline/TableCellsIcon';
 import { useSearchParams } from 'next/navigation';
+import { useDebouncedEffect } from '@/hooks/useDebouncedEffect';
 import { FormEvent, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-
-function LabelsModal(props: { open: boolean; setOpen: (open: boolean) => void; workspaceId: string }) {
-	const { t } = useTranslation();
-	const { data } = useGetTaskLabels(props.workspaceId);
-	const { mutate: createLabel } = useCreateTaskLabelMutation(props.workspaceId);
-	const { mutate: deleteLabel } = useDeleteTaskLabelMutation(props.workspaceId);
-	const [name, setName] = useState('');
-
-	function submit(e: FormEvent<HTMLFormElement>) {
-		e.preventDefault();
-		const trimmed = name.trim();
-		if (!trimmed) return;
-		createLabel({ name: trimmed }, { onSuccess: () => setName('') });
-	}
-
-	return (
-		<Modal open={props.open} setOpen={props.setOpen} title={t('Labels')}>
-			<div className='p-4'>
-				<div className='flex flex-col gap-1'>
-					{(data?.data || []).length === 0 ? <span className='text-disabled text-sm'>{t('No labels yet')}</span> : null}
-					{(data?.data || []).map((label) => (
-						<div key={label.id} className='bg-pageBg flex items-center justify-between rounded-md px-2 py-1 text-sm'>
-							<span>{label.name}</span>
-							<AlertDialog title={t('Are you sure?')} description={t('This action cannot be undone.')} confirmAction={() => deleteLabel(label.id)}>
-								<button
-									type='button'
-									aria-label={`${t('Delete')} ${label.name}`}
-									className='text-disabled hover:bg-dangerLight hover:text-danger rounded-md px-2'
-								>
-									&times;
-								</button>
-							</AlertDialog>
-						</div>
-					))}
-				</div>
-
-				<form className='mt-3 flex items-end gap-2' onSubmit={submit}>
-					<Input name='label_name' label={t('Label name')} value={name} onChange={(e) => setName(e.target.value)} />
-					<Button type='submit' size='small' variant='simple'>
-						{t('Add')}
-					</Button>
-				</form>
-			</div>
-		</Modal>
-	);
-}
 
 export function ListTasks(props: { workspaceId: string }) {
 	const { t } = useTranslation();
@@ -147,12 +101,9 @@ export function ListTasks(props: { workspaceId: string }) {
 	}, []);
 
 	// typing must not fire a request per keystroke
-	useEffect(() => {
-		const timer = setTimeout(() => {
-			setFilters((prev) => ({ ...prev, search: searchInput || undefined }));
-			setPage(1);
-		}, 300);
-		return () => clearTimeout(timer);
+	useDebouncedEffect(() => {
+		setFilters((prev) => ({ ...prev, search: searchInput || undefined }));
+		setPage(1);
 	}, [searchInput]);
 
 	// the filters panel is not a modal, but Escape should still dismiss it
@@ -327,14 +278,14 @@ export function ListTasks(props: { workspaceId: string }) {
 								{activeFilterCount ? `${t('Filters')} (${activeFilterCount})` : t('Filters')}
 							</PillButton>
 						</PillGroup>
-						<div className='w-full sm:w-64'>
+						<div className='@vsm:w-64 w-full'>
 							<Input name='search' placeholder={t('Search tasks')} value={searchInput} onChange={(e) => setSearchInput(e.target.value)} />
 						</div>
 					</div>
 				</div>
 
 				{filtersOpen ? (
-					<div className='grid grid-cols-2 gap-2 rounded-lg border border-gray-200 p-3 lg:grid-cols-4'>
+					<div className='@vlg:grid-cols-4 grid grid-cols-2 gap-2 rounded-lg border border-gray-200 p-3'>
 						<SingleSelectInput
 							name='status_filter'
 							label={t('Status')}
@@ -455,7 +406,7 @@ export function ListTasks(props: { workspaceId: string }) {
 						}
 					/>
 				) : (
-					<div className='grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3'>
+					<div className='@vmd:grid-cols-2 @vxl:grid-cols-3 grid grid-cols-1 gap-4'>
 						{tasks.map((task) => (
 							<TaskCard
 								key={task.id}

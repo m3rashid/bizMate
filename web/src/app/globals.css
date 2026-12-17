@@ -35,6 +35,14 @@
 
 	--color-skeletonLight: #e5e7eb; /* gray-200 */
 	--color-skeletonDark: #d1d5db; /* gray-300 */
+
+	/* container sizes matching the viewport breakpoints (40rem = sm, 48 = md, 64 = lg, 80 = xl, 96 = 2xl)
+	   so migrating `sm:` to `@vsm:` keeps today's behavior at full width and adapts when a panel takes space */
+	--container-vsm: 40rem;
+	--container-vmd: 48rem;
+	--container-vlg: 64rem;
+	--container-vxl: 80rem;
+	--container-v2xl: 96rem;
 }
 
 @layer base {
@@ -63,6 +71,13 @@
 .hide-scrollbar::-webkit-scrollbar {
 	height: 0;
 	width: 0;
+}
+
+/* the agent panel grows out of the right edge and pushes the page left */
+@keyframes agentPanelIn {
+	from {
+		width: 0;
+	}
 }
 
 /* Respect the OS setting: no animation or transition, including view transitions. */

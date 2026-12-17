@@ -7,7 +7,8 @@ import (
 	"math/rand"
 	"time"
 
-	"bizMate/repository"
+	"bizMate/internal/data/mongostore"
+	"bizMate/internal/data/repository"
 
 	"github.com/brianvoe/gofakeit/v7"
 	"github.com/google/uuid"
@@ -87,7 +88,7 @@ func seedActivityLogs(ctx context.Context, db *mongo.Database, ds *dataset, rnd 
 		if len(batch) == 0 {
 			return nil
 		}
-		if err := repository.InsertLogs(ctx, db, batch); err != nil {
+		if err := mongostore.InsertLogs(ctx, db, batch); err != nil {
 			return fmt.Errorf("insert activity logs: %w", err)
 		}
 		batch = batch[:0]
@@ -100,11 +101,11 @@ func seedActivityLogs(ctx context.Context, db *mongo.Database, ds *dataset, rnd 
 		user := ds.UsersByID[members[rnd.Intn(len(members))]]
 		event := events[i%len(events)]
 
-		batch = append(batch, repository.Log{
+		batch = append(batch, mongostore.Log{
 			ID:          stableObjectID("activity-log", i),
 			Time:        ds.Now.Add(-time.Duration(rnd.Intn(30*24)) * time.Hour),
 			UserEmail:   user.Email,
-			LogLevel:    repository.LogLevelInfo,
+			LogLevel:    mongostore.LogLevelInfo,
 			WorkspaceID: workspace.ID.String(),
 			ObjectType:  string(event.objectType),
 			Code:        event.code,

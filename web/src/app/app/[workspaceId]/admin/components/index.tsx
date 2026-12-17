@@ -31,7 +31,7 @@ export function AdminTabs(props: { currentUserId: string; workspaceId: string })
 				id: 'agents',
 				label: t('Agents'),
 				Component: AgentsSettingsTab,
-				componentProps: { workspaceId: props.workspaceId },
+				componentProps: { workspaceId: props.workspaceId, currentUserId: props.currentUserId },
 			},
 		],
 		// eslint-disable-next-line react-hooks/exhaustive-deps

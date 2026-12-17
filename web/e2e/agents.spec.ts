@@ -25,7 +25,8 @@ test.describe('agents', () => {
 		await page.getByPlaceholder('Search or ask').fill('summarize my week');
 		await page.keyboard.press('Enter');
 
-		const panel = page.getByLabel('Agent');
+		// the panel is the aside: getByLabel('Agent') also matches the "Ask the agent" and "Agent settings" buttons
+		const panel = page.getByRole('complementary', { name: 'Agent' });
 		await expect(panel).toBeVisible();
 		// another spec may already have created an agent for this user: both the explanatory state and the composer are valid panel content
 		await expect(panel.getByText('No agent yet').or(panel.getByPlaceholder('Ask a question or describe a task')).first()).toBeVisible();

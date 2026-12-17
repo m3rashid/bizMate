@@ -22,7 +22,7 @@ export function ShowRichText(props: ShowRichTextProps) {
 			theme='light'
 			editor={editor}
 			editable={false}
-			className={cn('my-4 block w-full rounded-md border-0 text-gray-900 shadow-md sm:text-sm sm:leading-6', props.className)}
+			className={cn('my-4 block w-full rounded-md border-0 text-gray-900 shadow-md @vsm:text-sm @vsm:leading-6', props.className)}
 		/>
 	);
 }

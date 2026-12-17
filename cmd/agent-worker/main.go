@@ -8,57 +8,65 @@ import (
 	"syscall"
 	"time"
 
-	"bizMate/agents"
-	"bizMate/repository"
-	"bizMate/services/credits"
-	"bizMate/services/retention"
-	"bizMate/utils"
+	"bizMate/internal/data/dbx"
+	"bizMate/internal/data/mongostore"
+	"bizMate/internal/data/repository"
+	"bizMate/internal/domain/agents"
+	"bizMate/internal/platform/env"
+	"bizMate/internal/platform/jobs"
+	"bizMate/internal/platform/storage"
+	"bizMate/internal/services/credits"
+	"bizMate/internal/services/retention"
 )
 
 func main() {
-	utils.SetupEnv("cmd/agent-worker/.env.local")
+	env.SetupEnv("cmd/agent-worker/.env.local")
+	if !env.Env.AgentsEnabled {
+		log.Println("AGENTS_ENABLED=false: agent worker exiting")
+		return
+	}
 
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
 		log.Fatal(err)
 	}
 	defer pgConn.Close()
 
-	mongoDB, err := utils.GetMongoDB()
+	mongoDB, err := dbx.GetMongoDB()
 	if err != nil {
 		log.Fatal(err)
 	}
-	if err := repository.CreateMongoCollectionIndices(context.Background(), mongoDB); err != nil {
+	if err := mongostore.CreateMongoCollectionIndices(context.Background(), mongoDB); err != nil {
 		log.Fatal("create MongoDB indexes: ", err)
 	}
-	if err := repository.EnsureActivityTTL(context.Background(), mongoDB, utils.Env.RetentionEnabled); err != nil {
+	if err := mongostore.EnsureActivityTTL(context.Background(), mongoDB, env.Env.RetentionEnabled); err != nil {
 		log.Fatal("configure activity retention: ", err)
 	}
 
-	utils.InitLogsLocalPubSub()
+	jobs.InitLogsLocalPubSub()
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
 	agents.ListenForRunNotifications(ctx, pgConn)
-	if utils.Env.RetentionEnabled {
+	if env.Env.RetentionEnabled {
 		retention.StartWorker(ctx, repository.New(pgConn), retention.DefaultConfig())
 	}
 	go runCreditMaintenance(ctx)
 
-	if !utils.Env.AgentQueueEnabled {
+	if !env.Env.AgentQueueEnabled {
 		log.Fatal("AGENT_QUEUE_ENABLED must be true for the agent worker")
 	}
-	if utils.Env.AgentJobsQueueUrl == "" {
+	if env.Env.AgentJobsQueueUrl == "" {
 		log.Fatal("AGENT_JOBS_QUEUE_URL must be set when AGENT_QUEUE_ENABLED=true")
 	}
-	sqsClient, err := utils.GetSqsClient()
+	sqsClient, err := storage.GetSqsClient()
 	if err != nil {
 		log.Fatal(err)
 	}
-	q := utils.NewSQSQueue(sqsClient, utils.Env.AgentJobsQueueUrl)
+	q := jobs.NewSQSQueue(sqsClient, env.Env.AgentJobsQueueUrl)
 
-	agents.RunWorker(ctx, q, agents.WorkerOptions{Concurrency: utils.Env.AgentWorkerConcurrency})
+	agents.RunWorker(ctx, q, agents.WorkerOptions{Concurrency: env.Env.AgentWorkerConcurrency})
 }
 
 // runCreditMaintenance releases leaked reservations and reports ledger drift; row locks serialize concurrent workers.

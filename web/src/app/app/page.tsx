@@ -29,13 +29,13 @@ export default async function ChooseWorkspace(props: NextjsPageProps<{}, { invit
 				<h1 className='mb-8 text-2xl font-bold'>
 					<TranslatedText text='Choose Workspace' />
 				</h1>
-				<div className='flex flex-col justify-between gap-8 md:flex-row'>
+				<div className='@vmd:flex-row flex flex-col justify-between gap-8'>
 					<div className='flex flex-wrap items-center gap-4'>
 						<WorkspaceList />
 						<CreateWorkspace />
 					</div>
 
-					<div className='hover:ring-primary m-1 flex h-full max-h-[500px] min-w-72 items-center justify-center overflow-hidden overflow-x-hidden rounded-lg bg-white p-4 shadow-xs ring-1 ring-gray-100 hover:overflow-auto sm:min-w-96 md:max-w-lg'>
+					<div className='hover:ring-primary @vsm:min-w-96 @vmd:max-w-lg m-1 flex h-full max-h-[500px] min-w-72 items-center justify-center overflow-hidden overflow-x-hidden rounded-lg bg-white p-4 shadow-xs ring-1 ring-gray-100 hover:overflow-auto'>
 						<WorkspaceInvites currentUserId={user?.userId} currentUserEmail={user?.email} inviteToken={inviteToken} />
 					</div>
 				</div>

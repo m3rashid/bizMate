@@ -127,7 +127,7 @@ export function TaskFormModal(props: {
 					onChange={(e) => set('description', e.target.value)}
 				/>
 
-				<div className='grid grid-cols-1 gap-4 sm:grid-cols-2'>
+				<div className='@vsm:grid-cols-2 grid grid-cols-1 gap-4'>
 					<SingleSelectInput
 						label={t('Status')}
 						name='status'
@@ -144,7 +144,7 @@ export function TaskFormModal(props: {
 					/>
 				</div>
 
-				<div className='grid grid-cols-1 gap-4 sm:grid-cols-2'>
+				<div className='@vsm:grid-cols-2 grid grid-cols-1 gap-4'>
 					<Input name='due_date' type='datetime-local' label={t('Due date')} value={form.dueDate} onChange={(e) => set('dueDate', e.target.value)} />
 					<SingleSelectInput
 						label={t('Project')}

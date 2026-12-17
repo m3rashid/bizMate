@@ -1,0 +1,93 @@
+package workflow
+
+// Graph execution on a real DB: dependency order, steps context for later nodes, joins wait, status from the ledger.
+
+import (
+	"context"
+	"testing"
+
+	"bizMate/infra/test/harness"
+	"bizMate/internal/data/repository"
+	"bizMate/internal/domain/model"
+
+	"github.com/google/uuid"
+)
+
+func TestGraphRunExecutesInOrder(t *testing.T) {
+	env := harness.Require(t)
+	ctx := context.Background()
+	newID := func() uuid.UUID {
+		id, err := uuid.NewV7()
+		if err != nil {
+			t.Fatalf("uuid: %v", err)
+		}
+		return id
+	}
+
+	graph := model.WorkflowGraph{
+		Nodes: []model.WorkflowNode{
+			{ID: "notify", Type: ActionNotify, Config: map[string]interface{}{"title": "hello"}},
+			{ID: "task", Type: ActionCreateTask, Config: map[string]interface{}{"title": "{{steps.notify.notified}} reminder"}},
+		},
+		Edges: []model.WorkflowEdge{{From: "notify", To: "task"}},
+	}
+
+	wf, err := env.Queries.CreateWorkflow(ctx, repository.CreateWorkflowParams{
+		ID:            newID(),
+		WorkspaceID:   env.Workspace.ID,
+		Name:          "graph run test",
+		TriggerType:   TriggerManual,
+		TriggerConfig: model.WorkflowTriggerConfig{},
+		Conditions:    model.WorkflowConditionSet{Match: "all"},
+		Actions:       model.WorkflowActionList{},
+		Graph:         graph,
+		CreatedByID:   env.User.ID,
+	})
+	if err != nil {
+		t.Fatalf("create workflow: %v", err)
+	}
+	runs, err := env.Queries.CreateWorkflowRun(ctx, repository.CreateWorkflowRunParams{
+		ID:              newID(),
+		WorkflowID:      wf.ID,
+		WorkspaceID:     env.Workspace.ID,
+		Status:          RunStatusQueued,
+		TriggerType:     TriggerManual,
+		TriggerPayload:  model.WorkflowTriggerConfig{"triggered_by": env.User.ID.String()},
+		ActionsSnapshot: model.WorkflowActionList{},
+		GraphSnapshot:   graph,
+	})
+	if err != nil || len(runs) != 1 {
+		t.Fatalf("create run: %v", err)
+	}
+	run := runs[0]
+
+	executeGraphInline(ctx, env.Queries, wf, run)
+
+	finished, err := env.Queries.GetWorkflowRunById(ctx, repository.GetWorkflowRunByIdParams{ID: run.ID, WorkspaceID: run.WorkspaceID})
+	if err != nil {
+		t.Fatalf("load run: %v", err)
+	}
+	if finished.Status != RunStatusSuccess {
+		t.Fatalf("run status = %q, want success", finished.Status)
+	}
+
+	taskNode, err := env.Queries.GetWorkflowRunNode(ctx, repository.GetWorkflowRunNodeParams{RunID: run.ID, NodeID: "task"})
+	if err != nil || taskNode.Status != "success" {
+		t.Fatalf("task node not finished: %+v, %v", taskNode, err)
+	}
+	taskID := toString(taskNode.Output["task_id"])
+	if taskID == "" {
+		t.Fatalf("task node has no task_id: %+v", taskNode.Output)
+	}
+	parsed, err := uuid.Parse(taskID)
+	if err != nil {
+		t.Fatalf("task id: %v", err)
+	}
+	task, err := env.Queries.GetTaskById(ctx, repository.GetTaskByIdParams{ID: parsed, WorkspaceID: env.Workspace.ID})
+	if err != nil {
+		t.Fatalf("load task: %v", err)
+	}
+	if task.Title != "1 reminder" {
+		t.Fatalf("steps context did not reach the task title: %q", task.Title)
+	}
+}
