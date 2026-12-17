@@ -10,17 +10,17 @@ func TestSelectFormElementsRequireValidOptions(t *testing.T) {
 			"name": "choice", "label": "Choice",
 		},
 	}
-	if errs := base.validateFormElementInstance("en"); len(errs) == 0 {
+	if errs := base.validateFormElementInstance(); len(errs) == 0 {
 		t.Fatal("missing options should be rejected")
 	}
 
 	base.Props["options"] = []interface{}{42}
-	if errs := base.validateFormElementInstance("en"); len(errs) == 0 {
+	if errs := base.validateFormElementInstance(); len(errs) == 0 {
 		t.Fatal("malformed options should be rejected")
 	}
 
 	base.Props["options"] = []interface{}{"one", map[string]interface{}{"value": "two", "label": "Two"}}
-	if errs := base.validateFormElementInstance("en"); len(errs) != 0 {
+	if errs := base.validateFormElementInstance(); len(errs) != 0 {
 		t.Fatalf("valid options should pass, got %v", errs)
 	}
 }
@@ -33,21 +33,21 @@ func TestPageJumpMustTargetAnExistingPage(t *testing.T) {
 		}}},
 		{ID: "c", Name: Input, Props: map[string]interface{}{"name": "c"}},
 	}
-	if errs := ValidateFormBodyMeta("en", body); len(errs) == 0 {
+	if errs := ValidateFormBodyMeta(body); len(errs) == 0 {
 		t.Fatal("a jump past the last page must be rejected")
 	}
 
 	body[1].Props["logic"] = map[string]interface{}{
 		"jumps": []interface{}{map[string]interface{}{"condition": map[string]interface{}{}, "target": float64(2)}},
 	}
-	if errs := ValidateFormBodyMeta("en", body); len(errs) != 0 {
+	if errs := ValidateFormBodyMeta(body); len(errs) != 0 {
 		t.Fatalf("a jump to the second page must pass, got %v", errs)
 	}
 
 	body[1].Props["logic"] = map[string]interface{}{
 		"jumps": []interface{}{map[string]interface{}{"condition": map[string]interface{}{}, "target": "end"}},
 	}
-	if errs := ValidateFormBodyMeta("en", body); len(errs) != 0 {
+	if errs := ValidateFormBodyMeta(body); len(errs) != 0 {
 		t.Fatalf("ending the form must pass, got %v", errs)
 	}
 }
@@ -65,7 +65,7 @@ func TestLogicConditionsMustReferenceExistingFields(t *testing.T) {
 			},
 		}}},
 	}
-	if errs := ValidateFormBodyMeta("en", body); len(errs) == 0 {
+	if errs := ValidateFormBodyMeta(body); len(errs) == 0 {
 		t.Fatal("a condition on a missing field must be rejected")
 	}
 
@@ -78,7 +78,7 @@ func TestLogicConditionsMustReferenceExistingFields(t *testing.T) {
 			}},
 		},
 	}
-	if errs := ValidateFormBodyMeta("en", body); len(errs) != 0 {
+	if errs := ValidateFormBodyMeta(body); len(errs) != 0 {
 		t.Fatalf("a condition on an existing field must pass, got %v", errs)
 	}
 
@@ -89,7 +89,7 @@ func TestLogicConditionsMustReferenceExistingFields(t *testing.T) {
 			"conditions": []interface{}{map[string]interface{}{"field": "a", "operator": "bogus"}},
 		}},
 	}
-	if errs := ValidateFormBodyMeta("en", body); len(errs) == 0 {
+	if errs := ValidateFormBodyMeta(body); len(errs) == 0 {
 		t.Fatal("an unknown operator must be rejected")
 	}
 }

@@ -1,7 +1,6 @@
 package repository
 
 import (
-	"bizMate/i18n"
 	"encoding/json"
 
 	"github.com/google/uuid"
@@ -63,44 +62,42 @@ func (jump FormJump) TargetPage() int {
 }
 
 // ValidateNotificationRules checks each condition references a form field and each recipient is a user id.
-func ValidateNotificationRules(lang string, rules FormNotificationRuleList, formBody FormBody) []string {
+func ValidateNotificationRules(rules FormNotificationRuleList, formBody FormBody) []FormValidationError {
 	names := map[string]bool{}
 	collectElementNames(formBody, names)
-	errorArr := []string{}
+	errorArr := []FormValidationError{}
 	for _, rule := range rules {
 		ruleCondition := rule.Condition
-		errorArr = append(errorArr, validateConditionSet(lang, &ruleCondition, names)...)
+		errorArr = append(errorArr, validateConditionSet(&ruleCondition, names)...)
 		for _, userID := range rule.UserIDs {
 			if _, err := uuid.Parse(userID); err != nil {
-				errorArr = append(errorArr, i18n.ToLocalStringInLang(lang, "invalid notification recipient", nil))
+				errorArr = append(errorArr, FormValidationError{Key: "invalid notification recipient"})
 			}
 		}
 	}
 	return errorArr
 }
 
-func validateConditionSet(lang string, set *WorkflowConditionSet, names map[string]bool) []string {
+func validateConditionSet(set *WorkflowConditionSet, names map[string]bool) []FormValidationError {
 	if set == nil {
 		return nil
 	}
-	errorArr := []string{}
+	errorArr := []FormValidationError{}
 	if set.Match != "" && set.Match != "all" && set.Match != "any" {
-		errorArr = append(errorArr, i18n.ToLocalStringInLang(lang, "condition match must be all or any", nil))
+		errorArr = append(errorArr, FormValidationError{Key: "condition match must be all or any"})
 	}
 	for _, group := range set.Groups {
 		if group.Match != "" && group.Match != "all" && group.Match != "any" {
-			errorArr = append(errorArr, i18n.ToLocalStringInLang(lang, "condition match must be all or any", nil))
+			errorArr = append(errorArr, FormValidationError{Key: "condition match must be all or any"})
 		}
 		for _, condition := range group.Conditions {
 			if condition.Field == "" {
-				errorArr = append(errorArr, i18n.ToLocalStringInLang(lang, "a condition needs a field", nil))
+				errorArr = append(errorArr, FormValidationError{Key: "a condition needs a field"})
 			} else if !names[condition.Field] {
-				errorArr = append(errorArr, i18n.ToLocalStringInLang(lang, "a condition references unknown field {{.Field}}",
-					map[string]interface{}{"Field": condition.Field}))
+				errorArr = append(errorArr, FormValidationError{Key: "a condition references unknown field {{.Field}}", Params: map[string]interface{}{"Field": condition.Field}})
 			}
 			if !IsValidConditionOperator(condition.Operator) {
-				errorArr = append(errorArr, i18n.ToLocalStringInLang(lang, "unknown condition operator {{.Operator}}",
-					map[string]interface{}{"Operator": condition.Operator}))
+				errorArr = append(errorArr, FormValidationError{Key: "unknown condition operator {{.Operator}}", Params: map[string]interface{}{"Operator": condition.Operator}})
 			}
 		}
 	}
@@ -108,36 +105,36 @@ func validateConditionSet(lang string, set *WorkflowConditionSet, names map[stri
 }
 
 // validateLogic checks conditions reference known fields/operators and jumps point at real pages.
-func (el FormElementType) validateLogic(lang string, names map[string]bool, pageCount int) []string {
+func (el FormElementType) validateLogic(names map[string]bool, pageCount int) []FormValidationError {
 	logic := FormLogic{}
 	if raw, ok := el.Props["logic"]; ok && raw != nil {
 		encoded, _ := json.Marshal(raw)
 		if err := json.Unmarshal(encoded, &logic); err != nil {
-			return []string{i18n.ToLocalStringInLang(lang, "invalid logic for {{.Element}}", map[string]interface{}{"Element": el.ID})}
+			return []FormValidationError{FormValidationError{Key: "invalid logic for {{.Element}}", Params: map[string]interface{}{"Element": el.ID}}}
 		}
 	}
 
-	errorArr := validateConditionSet(lang, logic.Show, names)
-	errorArr = append(errorArr, validateConditionSet(lang, logic.Require, names)...)
+	errorArr := validateConditionSet(logic.Show, names)
+	errorArr = append(errorArr, validateConditionSet(logic.Require, names)...)
 	for _, jump := range logic.Jumps {
 		jumpCondition := jump.Condition
-		errorArr = append(errorArr, validateConditionSet(lang, &jumpCondition, names)...)
+		errorArr = append(errorArr, validateConditionSet(&jumpCondition, names)...)
 		if jump.EndForm() {
 			continue
 		}
 		target := jump.TargetPage()
 		if target < 1 {
-			errorArr = append(errorArr, i18n.ToLocalStringInLang(lang, "a jump needs a page number or an end target", nil))
+			errorArr = append(errorArr, FormValidationError{Key: "a jump needs a page number or an end target"})
 		} else if target > pageCount {
-			errorArr = append(errorArr, i18n.ToLocalStringInLang(lang, "a jump must point at an existing page", nil))
+			errorArr = append(errorArr, FormValidationError{Key: "a jump must point at an existing page"})
 		}
 	}
 	if len(logic.Jumps) > 0 && el.Name != PageBreak {
-		errorArr = append(errorArr, i18n.ToLocalStringInLang(lang, "only a page break can jump", nil))
+		errorArr = append(errorArr, FormValidationError{Key: "only a page break can jump"})
 	}
 
 	for _, child := range el.Children {
-		errorArr = append(errorArr, child.validateLogic(lang, names, pageCount)...)
+		errorArr = append(errorArr, child.validateLogic(names, pageCount)...)
 	}
 	return errorArr
 }

@@ -1,7 +1,6 @@
 package repository
 
 import (
-	"bizMate/i18n"
 	"fmt"
 	"reflect"
 )
@@ -264,6 +263,12 @@ func (elName FormElementName) GetSupportedProps() Props {
 	return val
 }
 
+// FormValidationError is a validation failure as a message key plus template params; the API localizes it.
+type FormValidationError struct {
+	Key    string                 `json:"key"`
+	Params map[string]interface{} `json:"params,omitempty"`
+}
+
 func isNumberProp(value interface{}) bool {
 	switch value.(type) {
 	case int, int32, int64, float32, float64:
@@ -272,18 +277,18 @@ func isNumberProp(value interface{}) bool {
 	return false
 }
 
-func (el FormElementType) validateFormElementInstance(lang string) []string {
-	errorArr := []string{}
+func (el FormElementType) validateFormElementInstance() []FormValidationError {
+	errorArr := []FormValidationError{}
 	elementProps := el.Props
 	supportedProps := el.Name.GetSupportedProps()
 
 	if _, ok := el.Props["name"]; el.Name.IsFormInputElement() && !ok {
-		errorArr = append(errorArr, i18n.ToLocalStringInLang(lang, "name attribute not present in {{.Element}}", map[string]interface{}{"Element": el.ID + "_" + string(el.Name)}))
+		errorArr = append(errorArr, FormValidationError{Key: "name attribute not present in {{.Element}}", Params: map[string]interface{}{"Element": el.ID + "_" + string(el.Name)}})
 	}
 
 	if len(el.Children) > 0 {
 		for _, formElement := range el.Children {
-			errorArr = append(errorArr, formElement.validateFormElementInstance(lang)...)
+			errorArr = append(errorArr, formElement.validateFormElementInstance()...)
 		}
 	}
 
@@ -293,21 +298,21 @@ func (el FormElementType) validateFormElementInstance(lang string) []string {
 		}
 
 		if (propValueType == formString || propValueType == formTextarea) && reflect.TypeOf(elementProps[propName]) != reflect.TypeOf("") {
-			errorArr = append(errorArr, i18n.ToLocalStringInLang(lang, "invalid data type for {{.Prop}}", map[string]interface{}{"Prop": propName}))
+			errorArr = append(errorArr, FormValidationError{Key: "invalid data type for {{.Prop}}", Params: map[string]interface{}{"Prop": propName}})
 		} else if propValueType == formNumber && !isNumberProp(elementProps[propName]) {
-			errorArr = append(errorArr, i18n.ToLocalStringInLang(lang, "invalid data type for {{.Prop}}", map[string]interface{}{"Prop": propName}))
+			errorArr = append(errorArr, FormValidationError{Key: "invalid data type for {{.Prop}}", Params: map[string]interface{}{"Prop": propName}})
 		} else if propValueType == formBoolean && reflect.TypeOf(elementProps[propName]) != reflect.TypeOf(true) {
-			errorArr = append(errorArr, i18n.ToLocalStringInLang(lang, "invalid data type for {{.Prop}}", map[string]interface{}{"Prop": propName}))
+			errorArr = append(errorArr, FormValidationError{Key: "invalid data type for {{.Prop}}", Params: map[string]interface{}{"Prop": propName}})
 		} else if propValueType == formStringArray && reflect.TypeOf(elementProps[propName]) != reflect.TypeOf([]interface{}{}) {
 			fmt.Println(propValueType, reflect.TypeOf(elementProps[propName]))
-			errorArr = append(errorArr, i18n.ToLocalStringInLang(lang, "invalid data type for {{.Prop}}", map[string]interface{}{"Prop": propName}))
+			errorArr = append(errorArr, FormValidationError{Key: "invalid data type for {{.Prop}}", Params: map[string]interface{}{"Prop": propName}})
 		}
 	}
 
 	if el.Name == SingleSelectInput || el.Name == RadioInput || el.Name == MultiSelectInput {
 		options, ok := elementProps["options"].([]interface{})
 		if !ok || len(options) == 0 {
-			errorArr = append(errorArr, i18n.ToLocalStringInLang(lang, "options are required for {{.Element}}", map[string]interface{}{"Element": el.ID + "_" + string(el.Name)}))
+			errorArr = append(errorArr, FormValidationError{Key: "options are required for {{.Element}}", Params: map[string]interface{}{"Element": el.ID + "_" + string(el.Name)}})
 		} else {
 			for _, option := range options {
 				if value, ok := option.(string); ok && value != "" {
@@ -318,7 +323,7 @@ func (el FormElementType) validateFormElementInstance(lang string) []string {
 						continue
 					}
 				}
-				errorArr = append(errorArr, i18n.ToLocalStringInLang(lang, "invalid option for {{.Element}}", map[string]interface{}{"Element": el.ID + "_" + string(el.Name)}))
+				errorArr = append(errorArr, FormValidationError{Key: "invalid option for {{.Element}}", Params: map[string]interface{}{"Element": el.ID + "_" + string(el.Name)}})
 				break
 			}
 		}
@@ -352,16 +357,16 @@ func countPages(els []FormElementType) int {
 	return pages
 }
 
-func ValidateFormBodyMeta(lang string, els []FormElementType) [][]string {
-	validationErrors := [][]string{}
+func ValidateFormBodyMeta(els []FormElementType) [][]FormValidationError {
+	validationErrors := [][]FormValidationError{}
 
 	names := map[string]bool{}
 	collectElementNames(els, names)
 	pageCount := countPages(els)
 
 	for _, elementInstance := range els {
-		validErr := elementInstance.validateFormElementInstance(lang)
-		validErr = append(validErr, elementInstance.validateLogic(lang, names, pageCount)...)
+		validErr := elementInstance.validateFormElementInstance()
+		validErr = append(validErr, elementInstance.validateLogic(names, pageCount)...)
 		if len(validErr) > 0 {
 			validationErrors = append(validationErrors, validErr)
 		}

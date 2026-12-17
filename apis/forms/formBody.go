@@ -47,9 +47,9 @@ func updateFormBody(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Form not found"))
 	}
 
-	validationErrors := repository.ValidateFormBodyMeta(i18n.LangFromContext(r.Context()), reqBody.FormBody)
+	validationErrors := repository.ValidateFormBodyMeta(reqBody.FormBody)
 	if len(validationErrors) > 0 {
-		jsonStr, err := json.Marshal(validationErrors)
+		jsonStr, err := json.Marshal(localizeFormValidationErrors(r.Context(), validationErrors))
 		go jobs.LogError(
 			update_form_body,
 			userEmail,

@@ -1,7 +1,9 @@
 package forms
 
 import (
+	"bizMate/i18n"
 	"bizMate/repository"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -177,4 +179,21 @@ type Analysis struct {
 	// Shown and Answered count the responses where the field's logic displayed it, and where it was actually answered.
 	Shown    int `json:"shown"`
 	Answered int `json:"answered"`
+}
+
+// localizeFormValidationErrors turns repository validation keys into the localized strings the API returns.
+func localizeFormValidationErrors(ctx context.Context, groups [][]repository.FormValidationError) [][]string {
+	localized := make([][]string, len(groups))
+	for i, group := range groups {
+		localized[i] = localizeFormValidationErrorList(ctx, group)
+	}
+	return localized
+}
+
+func localizeFormValidationErrorList(ctx context.Context, group []repository.FormValidationError) []string {
+	localized := make([]string, len(group))
+	for i, validationError := range group {
+		localized[i] = i18n.ToLocalStringCtxWithParams(ctx, validationError.Key, validationError.Params)
+	}
+	return localized
 }

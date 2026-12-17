@@ -43,8 +43,8 @@ func createNewForm(w http.ResponseWriter, r *http.Request) error {
 		closesAt = pgtype.Timestamptz{Time: *reqBody.ClosesAt, Valid: true}
 	}
 
-	if validationErrors := repository.ValidateFormBodyMeta(i18n.LangFromContext(r.Context()), reqBody.FormBody); len(validationErrors) > 0 {
-		jsonStr, err := json.Marshal(validationErrors)
+	if validationErrors := repository.ValidateFormBodyMeta(reqBody.FormBody); len(validationErrors) > 0 {
+		jsonStr, err := json.Marshal(localizeFormValidationErrors(r.Context(), validationErrors))
 		if err != nil {
 			return httpx.NewError(http.StatusInternalServerError)
 		}
@@ -234,8 +234,8 @@ func updateFormById(w http.ResponseWriter, r *http.Request) error {
 		// an older client may omit the rules: keep what the form already has
 		rules = form.NotificationRules
 	}
-	if validationErrors := repository.ValidateNotificationRules(i18n.LangFromContext(r.Context()), rules, form.FormBody); len(validationErrors) > 0 {
-		jsonStr, _ := json.Marshal(validationErrors)
+	if validationErrors := repository.ValidateNotificationRules(rules, form.FormBody); len(validationErrors) > 0 {
+		jsonStr, _ := json.Marshal(localizeFormValidationErrorList(r.Context(), validationErrors))
 		return httpx.NewError(http.StatusBadRequest, string(jsonStr))
 	}
 	if err = queries.UpdateForm(r.Context(), repository.UpdateFormParams{

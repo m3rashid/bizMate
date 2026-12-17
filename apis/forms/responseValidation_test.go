@@ -315,7 +315,7 @@ func TestValidateFormBodyMetaRejectsUnknownLogicField(t *testing.T) {
 			"logic": map[string]interface{}{"show": allOf(condition("missing", "equals", "x"))},
 		}},
 	}
-	if errs := repository.ValidateFormBodyMeta("en", body); len(errs) == 0 {
+	if errs := repository.ValidateFormBodyMeta(body); len(errs) == 0 {
 		t.Fatal("a condition referencing a missing field must be rejected")
 	}
 }
