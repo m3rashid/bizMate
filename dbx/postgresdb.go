@@ -57,7 +57,6 @@ func getPostgresDbConnection() (*pgxpool.Pool, error) {
 		return nil, err
 	}
 
-	// explicit sizing: the pgx default (max(4, NumCPU)) starves a server that runs several queries per request
 	// explicit sizing: the pgx default (max(4, NumCPU)) starves a server that runs several queries per request.
 	// Tests build Environment literals without these fields, so fall back to the documented defaults.
 	maxConns, minConns := env.Env.PostgresMaxConns, env.Env.PostgresMinConns

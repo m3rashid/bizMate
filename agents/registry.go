@@ -188,3 +188,10 @@ func ToolSpecs(tools []Tool) []agentruntime.ToolSpec {
 	}
 	return out
 }
+
+// DefaultRegistry is the v1 capability set: read tools, approval-gated writes and approval polling.
+func DefaultRegistry() *Registry {
+	tools := append(ReadTools(), CreateTools()...)
+	tools = append(tools, ApprovalStatusTool())
+	return NewRegistry(tools...)
+}
