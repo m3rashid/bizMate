@@ -16,6 +16,19 @@ const (
 	AgentCategory    = "agent"
 )
 
+// Categories is every notification category a user can configure.
+var Categories = []string{FormResponseCategory, TaskAssignedCategory, TaskCommentCategory, TaskDueCategory, CalendarEventCategory, WorkflowCategory, AgentCategory}
+
+// IsCategory reports whether category is one a user can configure.
+func IsCategory(category string) bool {
+	for _, known := range Categories {
+		if known == category {
+			return true
+		}
+	}
+	return false
+}
+
 // ResolveNotificationDelivery applies stored preferences per category; no preference means both channels on.
 func ResolveNotificationDelivery(stored []repository.NotificationPreference, category string) (inApp, email bool) {
 	for _, pref := range stored {

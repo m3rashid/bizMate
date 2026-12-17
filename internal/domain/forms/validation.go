@@ -106,6 +106,22 @@ func countPages(els []model.FormElementType) int {
 	return pages
 }
 
+// FieldNames flattens the form body into field names, mirroring the keys responses are submitted under.
+func FieldNames(formBody model.FormBody) []string {
+	names := []string{}
+	var walk func(model.FormBody)
+	walk = func(elements model.FormBody) {
+		for _, element := range elements {
+			if name, ok := element.Props["name"].(string); ok && name != "" {
+				names = append(names, name)
+			}
+			walk(element.Children)
+		}
+	}
+	walk(formBody)
+	return names
+}
+
 func ValidateFormBodyMeta(els []model.FormElementType) [][]model.FormValidationError {
 	validationErrors := [][]model.FormValidationError{}
 

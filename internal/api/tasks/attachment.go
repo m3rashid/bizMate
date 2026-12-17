@@ -1,7 +1,6 @@
 package tasks
 
 import (
-	"context"
 	"errors"
 	"net/http"
 
@@ -205,16 +204,6 @@ func deleteTaskAttachmentHandler(w http.ResponseWriter, r *http.Request) error {
 
 	httpx.SendJSON(w, http.StatusOK, httpx.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "File deleted successfully")))
 	return nil
-}
-
-func deleteTaskAttachmentFiles(ctx context.Context, queries *repository.Queries, workspaceId uuid.UUID, attachments []repository.TaskAttachment) {
-	for _, attachment := range attachments {
-		if asset, err := queries.GetAsset(ctx, repository.GetAssetParams{
-			ID: attachment.AssetID, WorkspaceID: workspaceId,
-		}); err == nil {
-			_ = storage.Delete(ctx, queries, asset)
-		}
-	}
 }
 
 func taskAndAttachmentIds(r *http.Request) (uuid.UUID, uuid.UUID, error) {

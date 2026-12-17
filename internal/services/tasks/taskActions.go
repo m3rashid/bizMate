@@ -11,6 +11,7 @@ import (
 	"bizMate/internal/domain/model"
 	"bizMate/internal/domain/workflow"
 	"bizMate/internal/platform/shared"
+	"bizMate/internal/platform/storage"
 	"bizMate/internal/services/notifications"
 	"bizMate/internal/services/permissions"
 	"bizMate/internal/services/taskcore"
@@ -21,6 +22,8 @@ import (
 
 var ErrTaskNotFound = errors.New("task not found")
 var ErrInvalidComment = errors.New("invalid comment")
+var ErrInvalidChecklist = errors.New("invalid checklist item")
+var ErrInvalidLabel = errors.New("invalid label")
 
 type GetInput struct {
 	ID uuid.UUID `json:"id" validate:"required"`
@@ -299,4 +302,173 @@ func Comment(ctx context.Context, actor permissions.Actor, input CommentInput) (
 	}
 
 	return comment, nil
+}
+
+type DeleteInput struct {
+	ID uuid.UUID `json:"id" validate:"required"`
+}
+
+func Delete(ctx context.Context, actor permissions.Actor, input DeleteInput) (uuid.UUID, error) {
+	pgConn, err := dbx.GetPostgresDB()
+	if err != nil {
+		return uuid.Nil, err
+	}
+	queries := repository.New(pgConn)
+
+	if _, err := queries.GetTaskById(ctx, repository.GetTaskByIdParams{ID: input.ID, WorkspaceID: actor.WorkspaceID}); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return uuid.Nil, ErrTaskNotFound
+		}
+		return uuid.Nil, err
+	}
+	if err := queries.DeleteTask(ctx, repository.DeleteTaskParams{ID: input.ID, WorkspaceID: actor.WorkspaceID}); err != nil {
+		return uuid.Nil, err
+	}
+
+	attachments, err := queries.ListTaskAttachments(ctx, repository.ListTaskAttachmentsParams{TaskID: input.ID, WorkspaceID: actor.WorkspaceID})
+	if err == nil {
+		for _, attachment := range attachments {
+			if asset, err := queries.GetAsset(ctx, repository.GetAssetParams{ID: attachment.AssetID, WorkspaceID: actor.WorkspaceID}); err == nil {
+				_ = storage.Delete(ctx, queries, asset)
+			}
+			_ = queries.DeleteTaskAttachment(ctx, repository.DeleteTaskAttachmentParams{ID: attachment.ID, TaskID: input.ID, WorkspaceID: actor.WorkspaceID})
+		}
+	}
+	return input.ID, nil
+}
+
+type CommentDeleteInput struct {
+	TaskID    uuid.UUID `json:"task_id" validate:"required"`
+	CommentID uuid.UUID `json:"comment_id" validate:"required"`
+}
+
+func DeleteComment(ctx context.Context, actor permissions.Actor, input CommentDeleteInput) (uuid.UUID, error) {
+	pgConn, err := dbx.GetPostgresDB()
+	if err != nil {
+		return uuid.Nil, err
+	}
+	return input.CommentID, repository.New(pgConn).DeleteTaskComment(ctx, repository.DeleteTaskCommentParams{
+		ID: input.CommentID, TaskID: input.TaskID, WorkspaceID: actor.WorkspaceID,
+	})
+}
+
+const MaxChecklistTextLength = 500
+
+// NormalizeChecklistText trims and bounds a checklist label.
+func NormalizeChecklistText(text string) (string, bool) {
+	text = strings.TrimSpace(text)
+	if text == "" || len([]rune(text)) > MaxChecklistTextLength {
+		return "", false
+	}
+	return text, true
+}
+
+type ChecklistAddInput struct {
+	TaskID   uuid.UUID `json:"task_id" validate:"required"`
+	Text     string    `json:"text" validate:"required"`
+	Position int32     `json:"position"`
+}
+
+func AddChecklistItem(ctx context.Context, actor permissions.Actor, input ChecklistAddInput) (repository.TaskChecklistItem, error) {
+	text, ok := NormalizeChecklistText(input.Text)
+	if !ok {
+		return repository.TaskChecklistItem{}, ErrInvalidChecklist
+	}
+	pgConn, err := dbx.GetPostgresDB()
+	if err != nil {
+		return repository.TaskChecklistItem{}, err
+	}
+	queries := repository.New(pgConn)
+	if _, err := queries.GetTaskById(ctx, repository.GetTaskByIdParams{ID: input.TaskID, WorkspaceID: actor.WorkspaceID}); err != nil {
+		return repository.TaskChecklistItem{}, ErrTaskNotFound
+	}
+	id, err := shared.GenerateUuidV7()
+	if err != nil {
+		return repository.TaskChecklistItem{}, err
+	}
+	return queries.CreateTaskChecklistItem(ctx, repository.CreateTaskChecklistItemParams{
+		ID: id, TaskID: input.TaskID, WorkspaceID: actor.WorkspaceID,
+		Text: text, Done: false, Position: input.Position,
+	})
+}
+
+type ChecklistUpdateInput struct {
+	TaskID   uuid.UUID `json:"task_id" validate:"required"`
+	ItemID   uuid.UUID `json:"item_id" validate:"required"`
+	Text     string    `json:"text" validate:"required"`
+	Done     bool      `json:"done"`
+	Position int32     `json:"position"`
+}
+
+func UpdateChecklistItem(ctx context.Context, actor permissions.Actor, input ChecklistUpdateInput) (uuid.UUID, error) {
+	text, ok := NormalizeChecklistText(input.Text)
+	if !ok {
+		return uuid.Nil, ErrInvalidChecklist
+	}
+	pgConn, err := dbx.GetPostgresDB()
+	if err != nil {
+		return uuid.Nil, err
+	}
+	return input.ItemID, repository.New(pgConn).UpdateTaskChecklistItem(ctx, repository.UpdateTaskChecklistItemParams{
+		ID: input.ItemID, TaskID: input.TaskID, WorkspaceID: actor.WorkspaceID,
+		Text: text, Done: input.Done, Position: input.Position,
+	})
+}
+
+type ChecklistDeleteInput struct {
+	TaskID uuid.UUID `json:"task_id" validate:"required"`
+	ItemID uuid.UUID `json:"item_id" validate:"required"`
+}
+
+func DeleteChecklistItem(ctx context.Context, actor permissions.Actor, input ChecklistDeleteInput) (uuid.UUID, error) {
+	pgConn, err := dbx.GetPostgresDB()
+	if err != nil {
+		return uuid.Nil, err
+	}
+	return input.ItemID, repository.New(pgConn).DeleteTaskChecklistItem(ctx, repository.DeleteTaskChecklistItemParams{
+		ID: input.ItemID, TaskID: input.TaskID, WorkspaceID: actor.WorkspaceID,
+	})
+}
+
+type LabelCreateInput struct {
+	Name  string `json:"name" validate:"required"`
+	Color string `json:"color"`
+}
+
+func CreateLabel(ctx context.Context, actor permissions.Actor, input LabelCreateInput) (repository.TaskLabel, error) {
+	name := strings.TrimSpace(input.Name)
+	if name == "" || len([]rune(name)) > 50 {
+		return repository.TaskLabel{}, ErrInvalidLabel
+	}
+	pgConn, err := dbx.GetPostgresDB()
+	if err != nil {
+		return repository.TaskLabel{}, err
+	}
+	id, err := shared.GenerateUuidV7()
+	if err != nil {
+		return repository.TaskLabel{}, err
+	}
+	return repository.New(pgConn).CreateTaskLabel(ctx, repository.CreateTaskLabelParams{
+		ID: id, WorkspaceID: actor.WorkspaceID, Name: name, Color: strings.TrimSpace(input.Color),
+	})
+}
+
+type LabelDeleteInput struct {
+	ID uuid.UUID `json:"id" validate:"required"`
+}
+
+func DeleteLabel(ctx context.Context, actor permissions.Actor, input LabelDeleteInput) (uuid.UUID, error) {
+	pgConn, err := dbx.GetPostgresDB()
+	if err != nil {
+		return uuid.Nil, err
+	}
+	return input.ID, repository.New(pgConn).DeleteTaskLabel(ctx, repository.DeleteTaskLabelParams{ID: input.ID, WorkspaceID: actor.WorkspaceID})
+}
+
+func ListLabels(ctx context.Context, actor permissions.Actor, _ struct{}) ([]repository.TaskLabel, error) {
+	pgConn, err := dbx.GetPostgresDB()
+	if err != nil {
+		return nil, err
+	}
+	return repository.New(pgConn).ListTaskLabels(ctx, actor.WorkspaceID)
 }

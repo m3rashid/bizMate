@@ -1,15 +1,15 @@
 package tasks
 
 import (
+	"errors"
 	"net/http"
-	"strings"
 
 	"bizMate/internal/data/contracts"
-	"bizMate/internal/data/repository"
 	"bizMate/internal/platform/authn"
 	"bizMate/internal/platform/httpx"
 	"bizMate/internal/platform/i18n"
-	"bizMate/internal/platform/shared"
+	permissionservice "bizMate/internal/services/permissions"
+	taskservice "bizMate/internal/services/tasks"
 
 	"github.com/google/uuid"
 )
@@ -30,7 +30,7 @@ func listTaskLabels(w http.ResponseWriter, r *http.Request) error {
 }
 
 func createTaskLabel(w http.ResponseWriter, r *http.Request) error {
-	_, workspaceId := authn.UserAndWorkspaceIDsFromContext(r.Context())
+	userId, workspaceId := authn.UserAndWorkspaceIDsFromContext(r.Context())
 	if workspaceId == uuid.Nil {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
 	}
@@ -39,23 +39,14 @@ func createTaskLabel(w http.ResponseWriter, r *http.Request) error {
 	if err := httpx.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
 		return httpx.NewError(http.StatusBadRequest, err.Error())
 	}
-	name := strings.TrimSpace(reqBody.Name)
-	if name == "" || len([]rune(name)) > 50 {
-		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid label name"))
-	}
 
-	id, err := shared.GenerateUuidV7()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-
-	label, err := httpx.QueriesFromContext(r.Context()).CreateTaskLabel(r.Context(), repository.CreateTaskLabelParams{
-		ID:          id,
-		WorkspaceID: workspaceId,
-		Name:        name,
-		Color:       strings.TrimSpace(reqBody.Color),
+	label, err := taskservice.CreateLabel(r.Context(), permissionservice.Actor{UserID: userId, WorkspaceID: workspaceId}, taskservice.LabelCreateInput{
+		Name: reqBody.Name, Color: reqBody.Color,
 	})
 	if err != nil {
+		if errors.Is(err, taskservice.ErrInvalidLabel) {
+			return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid label name"))
+		}
 		return httpx.NewError(http.StatusInternalServerError)
 	}
 
@@ -64,7 +55,7 @@ func createTaskLabel(w http.ResponseWriter, r *http.Request) error {
 }
 
 func deleteTaskLabel(w http.ResponseWriter, r *http.Request) error {
-	_, workspaceId := authn.UserAndWorkspaceIDsFromContext(r.Context())
+	userId, workspaceId := authn.UserAndWorkspaceIDsFromContext(r.Context())
 	if workspaceId == uuid.Nil {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
 	}
@@ -74,7 +65,7 @@ func deleteTaskLabel(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, err.Error())
 	}
 
-	if err := httpx.QueriesFromContext(r.Context()).DeleteTaskLabel(r.Context(), repository.DeleteTaskLabelParams{ID: reqBody.ID, WorkspaceID: workspaceId}); err != nil {
+	if _, err := taskservice.DeleteLabel(r.Context(), permissionservice.Actor{UserID: userId, WorkspaceID: workspaceId}, taskservice.LabelDeleteInput{ID: reqBody.ID}); err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
 

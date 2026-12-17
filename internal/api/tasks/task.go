@@ -248,7 +248,7 @@ func updateTaskStatus(w http.ResponseWriter, r *http.Request) error {
 }
 
 func deleteTask(w http.ResponseWriter, r *http.Request) error {
-	_, workspaceId := authn.UserAndWorkspaceIDsFromContext(r.Context())
+	userId, workspaceId := authn.UserAndWorkspaceIDsFromContext(r.Context())
 	if workspaceId == uuid.Nil {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
 	}
@@ -258,26 +258,11 @@ func deleteTask(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown task"))
 	}
 
-	queries := httpx.QueriesFromContext(r.Context())
-
-	if _, err := queries.GetTaskById(r.Context(), repository.GetTaskByIdParams{ID: taskId, WorkspaceID: workspaceId}); err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
+	if _, err := taskservice.Delete(r.Context(), permissionservice.Actor{UserID: userId, WorkspaceID: workspaceId}, taskservice.DeleteInput{ID: taskId}); err != nil {
+		if errors.Is(err, taskservice.ErrTaskNotFound) {
 			return httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown task"))
 		}
 		return httpx.NewError(http.StatusInternalServerError)
-	}
-
-	if err := queries.DeleteTask(r.Context(), repository.DeleteTaskParams{ID: taskId, WorkspaceID: workspaceId}); err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-
-	// attachments are files outside Postgres: remove them with the task
-	attachments, err := queries.ListTaskAttachments(r.Context(), repository.ListTaskAttachmentsParams{TaskID: taskId, WorkspaceID: workspaceId})
-	if err == nil && len(attachments) > 0 {
-		deleteTaskAttachmentFiles(r.Context(), queries, workspaceId, attachments)
-		for _, attachment := range attachments {
-			_ = queries.DeleteTaskAttachment(r.Context(), repository.DeleteTaskAttachmentParams{ID: attachment.ID, TaskID: taskId, WorkspaceID: workspaceId})
-		}
 	}
 
 	httpx.SendJSON(w, http.StatusOK, httpx.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "Task deleted successfully")))

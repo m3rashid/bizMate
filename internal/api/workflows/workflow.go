@@ -32,33 +32,11 @@ const (
 
 func normalizeSaveWorkflow(req *contracts.SaveWorkflowReqBody) {
 	req.Name = strings.TrimSpace(req.Name)
-	if req.Conditions.Match == "" {
-		req.Conditions.Match = "all"
-	}
-	if req.Conditions.Groups == nil {
-		req.Conditions.Groups = []model.WorkflowConditionGroup{}
-	}
-	if req.TriggerConfig == nil {
-		req.TriggerConfig = model.WorkflowTriggerConfig{}
-	}
-	for i := range req.Conditions.Groups {
-		if req.Conditions.Groups[i].Match == "" {
-			req.Conditions.Groups[i].Match = "all"
-		}
-	}
+	workflow.NormalizeDefinition(&req.TriggerConfig, &req.Conditions)
 }
 
 func validateSaveWorkflow(req contracts.SaveWorkflowReqBody) error {
-	if req.Name == "" {
-		return errors.New("name is required")
-	}
-	if !req.Graph.IsEmpty() {
-		if len(req.Actions) > 0 {
-			return errors.New("a workflow uses actions or a graph, not both")
-		}
-		return workflow.ValidateGraphWorkflow(req.TriggerType, req.TriggerConfig, req.Conditions, req.Graph)
-	}
-	return workflow.ValidateWorkflow(req.TriggerType, req.TriggerConfig, req.Conditions, req.Actions)
+	return workflow.ValidateDefinition(req.Name, req.TriggerType, req.TriggerConfig, req.Conditions, req.Actions, req.Graph)
 }
 
 func listWorkflows(w http.ResponseWriter, r *http.Request) error {

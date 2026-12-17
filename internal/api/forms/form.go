@@ -2,8 +2,6 @@ package forms
 
 import (
 	"bizMate/internal/data/contracts"
-	"bizMate/internal/data/dbx"
-	"bizMate/internal/data/mongostore"
 	"bizMate/internal/data/repository"
 	formdomain "bizMate/internal/domain/forms"
 	"bizMate/internal/platform/authn"
@@ -11,7 +9,6 @@ import (
 	"bizMate/internal/platform/i18n"
 	"bizMate/internal/platform/jobs"
 	"bizMate/internal/platform/shared"
-	"bizMate/internal/platform/storage"
 	formservice "bizMate/internal/services/forms"
 	"encoding/json"
 	"net/http"
@@ -297,68 +294,9 @@ func deleteFormById(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
 
-	queries := httpx.QueriesFromContext(r.Context())
-	// Read the body before the soft delete: afterwards the form is gone and the purged responses are the only link to their assets.
-	form, _ := queries.GetFormById(r.Context(), repository.GetFormByIdParams{
-		ID:          formId,
-		WorkspaceID: workspaceId,
-	})
-	// Mark the form deleted first: GetFormById filters deleted rows, stopping new submissions before the purge.
-	if err = queries.DeleteForm(r.Context(), repository.DeleteFormParams{
-		ID:          formId,
-		WorkspaceID: workspaceId,
-	}); err != nil {
+	if err := formservice.DeleteForm(r.Context(), httpx.QueriesFromContext(r.Context()), workspaceId, formId, purgeFormResponsesByFormId); err != nil {
 		go jobs.LogErrorFor(delete_form, userEmail, workspaceId, repository.FormObjectType, err, repository.LogData{"formId": formId.String()})
 		return httpx.NewError(http.StatusInternalServerError)
-	}
-
-	// Purge after the soft delete; a late submission re-checks the form and removes itself, and both steps are idempotent.
-
-	// collect the assets the responses reference before the purge removes them
-	assetIds := map[uuid.UUID]bool{}
-	if err := repository.ForEachFormResponse(r.Context(), queries, repository.GetAllFormResponsesParams{
-		FormID:      formId,
-		WorkspaceID: workspaceId,
-	}, func(response repository.FormResponseView) error {
-		for _, id := range formservice.ResponseAssetIDs(form.FormBody, response.Response) {
-			assetIds[id] = true
-		}
-		return nil
-	}); err != nil {
-		go jobs.LogError(delete_form, userEmail, workspaceId, repository.FormObjectType, repository.LogData{"error": "collecting assets of responses failed: " + err.Error(), "formId": formId.String()})
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-
-	if err := purgeFormResponsesByFormId(r.Context(), queries, repository.GetAllFormResponsesParams{
-		FormID:      formId,
-		WorkspaceID: workspaceId,
-	}); err != nil {
-		go jobs.LogError(delete_form, userEmail, workspaceId, repository.FormObjectType, repository.LogData{"error": "cascade delete of responses failed: " + err.Error(), "formId": formId.String()})
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-
-	// assets are generic uploads: delete the ones the purged responses referenced, row and S3 object together
-	for id := range assetIds {
-		asset, err := queries.GetAsset(r.Context(), repository.GetAssetParams{ID: id, WorkspaceID: workspaceId})
-		if err != nil {
-			continue
-		}
-		if err := storage.Delete(r.Context(), queries, asset); err != nil {
-			go jobs.LogError(delete_form, userEmail, workspaceId, repository.FormObjectType, repository.LogData{"error": "cascade delete of asset failed: " + err.Error(), "formId": formId.String(), "assetId": id.String()})
-		}
-	}
-
-	// Mongo cleanup is best-effort: the form is already deleted in Postgres, so a failure here must not report an error.
-	if mongoDb, err := dbx.GetMongoDB(); err == nil {
-		if err := mongostore.DeleteFormDraftsByFormId(r.Context(), mongoDb, repository.GetAllFormResponsesParams{
-			FormID:      formId,
-			WorkspaceID: workspaceId,
-		}); err != nil {
-			go jobs.LogError(delete_form, userEmail, workspaceId, repository.FormObjectType, repository.LogData{"error": "cascade delete of drafts failed: " + err.Error(), "formId": formId.String()})
-		}
-		if err := mongostore.DeleteFormViewsByFormId(r.Context(), mongoDb, formId); err != nil {
-			go jobs.LogError(delete_form, userEmail, workspaceId, repository.FormObjectType, repository.LogData{"error": "cascade delete of views failed: " + err.Error(), "formId": formId.String()})
-		}
 	}
 
 	go jobs.LogInfo(delete_form,

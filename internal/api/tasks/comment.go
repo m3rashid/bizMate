@@ -11,6 +11,8 @@ import (
 	"bizMate/internal/platform/i18n"
 	"bizMate/internal/platform/shared"
 	"bizMate/internal/services/notifications"
+	permissionservice "bizMate/internal/services/permissions"
+	taskservice "bizMate/internal/services/tasks"
 
 	"github.com/google/uuid"
 )
@@ -70,7 +72,7 @@ func addTaskComment(w http.ResponseWriter, r *http.Request) error {
 }
 
 func deleteTaskComment(w http.ResponseWriter, r *http.Request) error {
-	_, workspaceId := authn.UserAndWorkspaceIDsFromContext(r.Context())
+	userId, workspaceId := authn.UserAndWorkspaceIDsFromContext(r.Context())
 	if workspaceId == uuid.Nil {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
 	}
@@ -84,11 +86,7 @@ func deleteTaskComment(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown comment"))
 	}
 
-	if err := httpx.QueriesFromContext(r.Context()).DeleteTaskComment(r.Context(), repository.DeleteTaskCommentParams{
-		ID:          commentId,
-		TaskID:      taskId,
-		WorkspaceID: workspaceId,
-	}); err != nil {
+	if _, err := taskservice.DeleteComment(r.Context(), permissionservice.Actor{UserID: userId, WorkspaceID: workspaceId}, taskservice.CommentDeleteInput{TaskID: taskId, CommentID: commentId}); err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
 

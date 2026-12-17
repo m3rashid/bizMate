@@ -1,6 +1,7 @@
 package forms
 
 import (
+	formdomain "bizMate/internal/domain/forms"
 	"bizMate/internal/domain/model"
 	"bizMate/internal/platform/i18n"
 	"context"
@@ -21,20 +22,7 @@ func normalizeFormTitle(title string) (string, bool) {
 
 // formFieldNames flattens the form body into field names, mirroring the keys responses are submitted under.
 func formFieldNames(formBody model.FormBody) []string {
-	names := []string{}
-	var walk func(elements model.FormBody)
-	walk = func(elements model.FormBody) {
-		for _, element := range elements {
-			if name, ok := element.Props["name"].(string); ok && name != "" {
-				names = append(names, name)
-			}
-			if len(element.Children) > 0 {
-				walk(element.Children)
-			}
-		}
-	}
-	walk(formBody)
-	return names
+	return formdomain.FieldNames(formBody)
 }
 
 // parseResponseFilterTime accepts RFC3339 or YYYY-MM-DD; a date-only upper bound covers the whole day, not midnight.

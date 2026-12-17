@@ -10,8 +10,6 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const maxChecklistTextLength = 500
-
 const create_task = "create_task"
 const update_task = "update_task"
 const delete_task = "delete_task"

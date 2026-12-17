@@ -114,6 +114,38 @@ func ValidateWorkflow(triggerType string, triggerConfig model.WorkflowTriggerCon
 	return validateActions(actions, 1)
 }
 
+// NormalizeDefinition fills the defaults the HTTP form and the agent tool both rely on.
+func NormalizeDefinition(triggerConfig *model.WorkflowTriggerConfig, conditions *model.WorkflowConditionSet) {
+	if conditions.Match == "" {
+		conditions.Match = "all"
+	}
+	if conditions.Groups == nil {
+		conditions.Groups = []model.WorkflowConditionGroup{}
+	}
+	if *triggerConfig == nil {
+		*triggerConfig = model.WorkflowTriggerConfig{}
+	}
+	for i := range conditions.Groups {
+		if conditions.Groups[i].Match == "" {
+			conditions.Groups[i].Match = "all"
+		}
+	}
+}
+
+// ValidateDefinition checks a saved workflow: a name, and either actions or a graph.
+func ValidateDefinition(name, triggerType string, triggerConfig model.WorkflowTriggerConfig, conditions model.WorkflowConditionSet, actions model.WorkflowActionList, graph model.WorkflowGraph) error {
+	if strings.TrimSpace(name) == "" {
+		return fmt.Errorf("name is required")
+	}
+	if !graph.IsEmpty() {
+		if len(actions) > 0 {
+			return fmt.Errorf("a workflow uses actions or a graph, not both")
+		}
+		return ValidateGraphWorkflow(triggerType, triggerConfig, conditions, graph)
+	}
+	return ValidateWorkflow(triggerType, triggerConfig, conditions, actions)
+}
+
 func validateScheduleConfig(config model.WorkflowTriggerConfig) error {
 	mode := configString(config, "mode")
 	switch mode {
