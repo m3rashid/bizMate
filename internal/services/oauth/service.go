@@ -7,7 +7,6 @@ import (
 	"strings"
 	"time"
 
-	"bizMate/internal/data/dbx"
 	"bizMate/internal/data/repository"
 	"bizMate/internal/platform/jobs"
 	"bizMate/internal/platform/shared"
@@ -326,70 +325,70 @@ func issueTokens(ctx context.Context, q *repository.Queries, connection reposito
 
 // Refresh rotates the pair; presenting an already-rotated refresh token is theft: family and connection are revoked.
 func (s Service) Refresh(ctx context.Context, clientID uuid.UUID, refreshToken string) (Tokens, error) {
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return Tokens{}, err
-	}
-	tx, err := pgConn.Begin(ctx)
-	if err != nil {
-		return Tokens{}, err
-	}
-	defer tx.Rollback(ctx)
-	q := s.Queries.WithTx(tx)
+	var tokens Tokens
+	var resultErr error
+	var revoked *repository.AgentConnection
+	var revokeCause string
 
-	row, err := q.GetOAuthTokenByHashForUpdate(ctx, HashSecret(refreshToken))
-	if errors.Is(err, pgx.ErrNoRows) {
-		return Tokens{}, ErrInvalidGrant
-	}
-	if err != nil {
-		return Tokens{}, err
-	}
-	if row.Kind != "refresh" || row.ClientID != clientID {
-		return Tokens{}, ErrInvalidGrant
-	}
-	if row.RevokedAt.Valid {
-		// reuse is theft only while the family is live: a deliberately revoked token (re-consent, policy) must just fail
-		active, _ := q.CountActiveTokensInFamily(ctx, row.FamilyID)
-		if active > 0 {
-			connection, _ := q.GetAgentConnection(ctx, row.ConnectionID)
+	err := s.Queries.WithinTx(ctx, func(q *repository.Queries) error {
+		row, err := q.GetOAuthTokenByHashForUpdate(ctx, HashSecret(refreshToken))
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrInvalidGrant
+		}
+		if err != nil {
+			return err
+		}
+		if row.Kind != "refresh" || row.ClientID != clientID {
+			return ErrInvalidGrant
+		}
+		if row.RevokedAt.Valid {
+			// reuse is theft only while the family is live: a deliberately revoked token (re-consent, policy) must just fail
+			active, _ := q.CountActiveTokensInFamily(ctx, row.FamilyID)
+			if active > 0 {
+				connection, _ := q.GetAgentConnection(ctx, row.ConnectionID)
+				_ = q.RevokeTokenFamily(ctx, row.FamilyID)
+				_, _ = q.RevokeAgentConnection(ctx, row.ConnectionID)
+				// commit the revocation, then report the invalid grant (the original committed before returning)
+				revoked, revokeCause, resultErr = &connection, "refresh_reuse", ErrInvalidGrant
+				return nil
+			}
+			return ErrInvalidGrant
+		}
+		if !row.ExpiresAt.Valid || time.Now().After(row.ExpiresAt.Time) {
+			return ErrInvalidGrant
+		}
+
+		connection, err := q.GetAgentConnection(ctx, row.ConnectionID)
+		if err != nil || connection.Status != "active" {
+			return ErrInvalidGrant
+		}
+		// idle means no use of the connection: MCP calls touch it, so a busy connection must never expire under the user
+		lastUsed := row.LastUsedAt
+		if connection.LastUsedAt.Valid {
+			lastUsed = connection.LastUsedAt
+		}
+		if lastUsed.Valid && time.Since(lastUsed.Time) > RefreshTokenTTL*time.Second {
 			_ = q.RevokeTokenFamily(ctx, row.FamilyID)
 			_, _ = q.RevokeAgentConnection(ctx, row.ConnectionID)
-			_ = tx.Commit(ctx)
-			logConnectionRevoked(connection.WorkspaceID, connection.AgentID, connection.UserID, connection.ID, "refresh_reuse")
+			revoked, revokeCause, resultErr = &connection, "idle_expiry", ErrInvalidGrant
+			return nil
 		}
-		return Tokens{}, ErrInvalidGrant
-	}
-	if !row.ExpiresAt.Valid || time.Now().After(row.ExpiresAt.Time) {
-		return Tokens{}, ErrInvalidGrant
-	}
 
-	connection, err := q.GetAgentConnection(ctx, row.ConnectionID)
-	if err != nil || connection.Status != "active" {
-		return Tokens{}, ErrInvalidGrant
-	}
-	// idle means no use of the connection: MCP calls touch it, so a busy connection must never expire under the user
-	lastUsed := row.LastUsedAt
-	if connection.LastUsedAt.Valid {
-		lastUsed = connection.LastUsedAt
-	}
-	if lastUsed.Valid && time.Since(lastUsed.Time) > RefreshTokenTTL*time.Second {
-		_ = q.RevokeTokenFamily(ctx, row.FamilyID)
-		_, _ = q.RevokeAgentConnection(ctx, row.ConnectionID)
-		_ = tx.Commit(ctx)
-		logConnectionRevoked(connection.WorkspaceID, connection.AgentID, connection.UserID, connection.ID, "idle_expiry")
-		return Tokens{}, ErrInvalidGrant
-	}
-
-	_ = q.TouchOAuthToken(ctx, row.ID)
-	if err := q.RevokeOAuthToken(ctx, row.ID); err != nil {
-		return Tokens{}, err
-	}
-	tokens, err := issueTokens(ctx, q, connection, row.FamilyID, UnmarshalScopes(row.Scopes), row.Resource)
+		_ = q.TouchOAuthToken(ctx, row.ID)
+		if err := q.RevokeOAuthToken(ctx, row.ID); err != nil {
+			return err
+		}
+		tokens, err = issueTokens(ctx, q, connection, row.FamilyID, UnmarshalScopes(row.Scopes), row.Resource)
+		return err
+	})
 	if err != nil {
 		return Tokens{}, err
 	}
-	if err := tx.Commit(ctx); err != nil {
-		return Tokens{}, err
+	if revoked != nil {
+		logConnectionRevoked(revoked.WorkspaceID, revoked.AgentID, revoked.UserID, revoked.ID, revokeCause)
+	}
+	if resultErr != nil {
+		return Tokens{}, resultErr
 	}
 	return tokens, nil
 }
