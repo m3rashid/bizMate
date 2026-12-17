@@ -8,7 +8,7 @@ import (
 	"bizMate/i18n"
 	"bizMate/jobs"
 	"bizMate/repository"
-	"bizMate/services/notifications"
+	formservice "bizMate/services/forms"
 	"bizMate/shared"
 	"bizMate/storage"
 	"bizMate/workflow"
@@ -268,28 +268,8 @@ func submitFormResponse(w http.ResponseWriter, r *http.Request) error {
 	// live analytics: a fresh response must not be served from the cached analysis
 	go invalidateFormAnalyticsCache(form.ID)
 
-	// notify the owner and every member matched by the form's routing rules; never blocks the save
-	extraRecipients := []uuid.UUID{}
-	for _, rule := range form.NotificationRules {
-		if !workflow.EvaluateConditions(rule.Condition, reqBody.Responses) {
-			continue
-		}
-		for _, rawUserID := range rule.UserIDs {
-			if userID, err := uuid.Parse(rawUserID); err == nil {
-				extraRecipients = append(extraRecipients, userID)
-			}
-		}
-	}
-	notifications.NotifyFormResponse(r.Context(), queries, form, responseID.String(), extraRecipients)
-	go workflow.Dispatch(context.Background(), form.WorkspaceID, workflow.TriggerFormResponse, repository.WorkflowTriggerConfig{
-		"event":           "created",
-		"form_id":         form.ID.String(),
-		"form_title":      form.Title,
-		"response_id":     responseID.String(),
-		"response":        reqBody.Responses,
-		"workspace_id":    form.WorkspaceID.String(),
-		"submitted_by_id": userId.String(),
-	}, "form_response:"+responseID.String())
+	// notify routed recipients and fire the form_response trigger
+	formservice.AfterResponseCreated(r.Context(), queries, form, responseID, reqBody.Responses, userId)
 
 	go jobs.LogInfo(
 		create_form_response,
