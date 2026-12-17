@@ -12,8 +12,7 @@ import (
 func setProjectsTestEnv(t *testing.T) {
 	t.Helper()
 	original := utils.Env
-	isProduction := false
-	utils.Env = utils.Environment{IsProduction: &isProduction, CookieDomain: ".example.com"}
+	utils.Env = utils.Environment{IsProduction: false, CookieDomain: ".example.com"}
 	t.Cleanup(func() { utils.Env = original })
 }
 

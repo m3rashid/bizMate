@@ -59,8 +59,7 @@ func TestRemoveCookieExpiresTheExactCookieSetTokenCookieCreated(t *testing.T) {
 			domain = "domain=example.com"
 		}
 		t.Run(name, func(t *testing.T) {
-			isProduction := production
-			utils.Env = utils.Environment{IsProduction: &isProduction, CookieDomain: ".example.com"}
+			utils.Env = utils.Environment{IsProduction: production, CookieDomain: ".example.com"}
 
 			mux := http.NewServeMux()
 			mux.HandleFunc("/set", func(w http.ResponseWriter, _ *http.Request) {

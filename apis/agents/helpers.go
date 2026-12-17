@@ -11,7 +11,6 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -102,8 +101,7 @@ func ensureDefaultAgent(ctx context.Context, pgConn *pgxpool.Pool, userId, works
 		ApprovalPolicy: "ask",
 	})
 	if err != nil {
-		var pgErr *pgconn.PgError
-		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+		if utils.IsUniqueViolation(err) {
 			return nil, nil // another request created it first
 		}
 		return nil, err

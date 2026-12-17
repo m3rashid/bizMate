@@ -17,6 +17,10 @@ import (
 
 func main() {
 	utils.SetupEnv("cmd/agent-worker/.env.local")
+	if !utils.Env.AgentsEnabled {
+		log.Println("AGENTS_ENABLED=false: agent worker exiting")
+		return
+	}
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {

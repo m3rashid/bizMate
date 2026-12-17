@@ -11,9 +11,8 @@ import (
 )
 
 func TestWorkspaceHomeRouteRequiresAuth(t *testing.T) {
-	isProduction := false
 	original := utils.Env
-	utils.Env.IsProduction = &isProduction
+	utils.Env.IsProduction = false
 	t.Cleanup(func() { utils.Env = original })
 
 	mux := http.NewServeMux()

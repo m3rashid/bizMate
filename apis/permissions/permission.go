@@ -1,7 +1,6 @@
 package permissions
 
 import (
-	"context"
 	"net/http"
 
 	"bizMate/contracts"
@@ -56,17 +55,13 @@ func getUserBarePermissionsOnly(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-func getUserPermissionsHelper(ctx context.Context, userId uuid.UUID, workspaceId uuid.UUID) (repository.RolePermissions, error) {
-	return permissionservice.GetUserPermissions(ctx, userId, workspaceId)
-}
-
 func getUserPermissions(w http.ResponseWriter, r *http.Request) error {
 	userId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
 	if userId == uuid.Nil || workspaceId == uuid.Nil {
 		return utils.NewError(http.StatusUnauthorized)
 	}
 
-	permissions, err := getUserPermissionsHelper(r.Context(), userId, workspaceId)
+	permissions, err := permissionservice.GetUserPermissions(r.Context(), userId, workspaceId)
 	if err != nil {
 		return utils.NewError(http.StatusInternalServerError)
 	}

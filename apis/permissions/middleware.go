@@ -4,48 +4,26 @@ import (
 	"net/http"
 
 	"bizMate/repository"
+	permissionservice "bizMate/services/permissions"
 	"bizMate/utils"
 
 	"github.com/google/uuid"
 )
 
-type CheckPermissionMiddlewareConfig struct {
-	AllowWithoutWorkspace bool
-	AllowWithoutUser      bool
-}
-
 // CheckPermission relies on the auth middleware having stored the identity in the request context.
 func CheckPermission(
 	objectType repository.ObjectType,
 	permissionLevel repository.PermissionLevel,
-	_config ...CheckPermissionMiddlewareConfig,
 ) func(http.Handler) http.Handler {
-	config := CheckPermissionMiddlewareConfig{}
-	if len(_config) > 0 {
-		config = _config[0]
-	}
-
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			userID, workspaceID := utils.UserAndWorkspaceIDsFromContext(r.Context())
-			if userID == uuid.Nil {
-				if config.AllowWithoutUser {
-					next.ServeHTTP(w, r)
-					return
-				}
-				utils.WriteError(w, r, utils.NewError(http.StatusUnauthorized))
-				return
-			}
-			if workspaceID == uuid.Nil {
-				if config.AllowWithoutWorkspace {
-					next.ServeHTTP(w, r)
-					return
-				}
+			if userID == uuid.Nil || workspaceID == uuid.Nil {
 				utils.WriteError(w, r, utils.NewError(http.StatusUnauthorized))
 				return
 			}
 
-			permissions, err := getUserPermissionsHelper(r.Context(), userID, workspaceID)
+			permissions, err := permissionservice.GetUserPermissions(r.Context(), userID, workspaceID)
 			if err != nil {
 				utils.WriteError(w, r, utils.NewError(http.StatusInternalServerError))
 				return
@@ -77,7 +55,7 @@ func HasPermissionRequest(r *http.Request, objectType repository.ObjectType, lev
 	if userID == uuid.Nil || workspaceID == uuid.Nil {
 		return false
 	}
-	permissions, err := getUserPermissionsHelper(r.Context(), userID, workspaceID)
+	permissions, err := permissionservice.GetUserPermissions(r.Context(), userID, workspaceID)
 	if err != nil {
 		return false
 	}

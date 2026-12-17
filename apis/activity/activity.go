@@ -81,9 +81,7 @@ func paginateWorkspaceActivity(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	paginationRes := utils.PaginationResponse[contracts.Activity]{}
-	if err := paginationRes.ParseQueryHTTP(r, 50); err != nil {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Incorrect Parameters"))
-	}
+	paginationRes.ParseQueryHTTP(r, 50)
 
 	filters, err := parseActivityFilters(r)
 	if err != nil {
@@ -133,9 +131,7 @@ func paginateSingleUserActivity(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	paginationRes := utils.PaginationResponse[contracts.Activity]{}
-	if err := paginationRes.ParseQueryHTTP(r, 50); err != nil {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Incorrect Parameters"))
-	}
+	paginationRes.ParseQueryHTTP(r, 50)
 
 	mongoConn, err := utils.GetMongoDB()
 	if err != nil {

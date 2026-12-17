@@ -2,18 +2,24 @@ package utils
 
 import (
 	"context"
+	"errors"
 	"sync"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
+
+// IsUniqueViolation reports a Postgres unique constraint violation (23505).
+func IsUniqueViolation(err error) bool {
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && pgErr.Code == "23505"
+}
 
 var (
 	postgresDbPool *pgxpool.Pool
 	postgresMu     sync.Mutex
 )
-
-const NoRowsInResultSet = "no rows in result set"
 
 // defaultStatementTimeout bounds every SQL statement, so a slow query never holds a pool connection forever.
 const defaultStatementTimeout = "30s"

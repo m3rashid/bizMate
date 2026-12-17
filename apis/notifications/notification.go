@@ -7,6 +7,7 @@ import (
 	"bizMate/contracts"
 	"bizMate/i18n"
 	"bizMate/repository"
+	notificationservice "bizMate/services/notifications"
 	"bizMate/utils"
 
 	"github.com/google/uuid"
@@ -165,7 +166,7 @@ func getNotificationPreferences(w http.ResponseWriter, r *http.Request) error {
 
 	preferences := make([]contracts.NotificationPreference, 0, len(NotificationCategories))
 	for _, category := range NotificationCategories {
-		inApp, email := resolveNotificationDelivery(stored, category)
+		inApp, email := notificationservice.ResolveNotificationDelivery(stored, category)
 		preferences = append(preferences, contracts.NotificationPreference{Category: category, InApp: inApp, Email: email})
 	}
 

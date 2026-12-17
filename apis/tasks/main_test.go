@@ -10,8 +10,7 @@ import (
 
 func TestSetupHTTPRegistersRoutesBehindAuth(t *testing.T) {
 	original := utils.Env
-	isProduction := false
-	utils.Env = utils.Environment{IsProduction: &isProduction, CookieDomain: ".example.com"}
+	utils.Env = utils.Environment{IsProduction: false, CookieDomain: ".example.com"}
 	t.Cleanup(func() { utils.Env = original })
 
 	mux := http.NewServeMux()

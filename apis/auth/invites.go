@@ -115,7 +115,7 @@ func acceptOrRejectWorkspaceInvite(w http.ResponseWriter, r *http.Request) error
 		}
 
 		// accepting an invite must also grant a role, or the new member lands in the workspace with no permissions.
-		if err := assignDefaultMemberRole(r.Context(), txQueries, invite, userId); err != nil {
+		if err := roles.AssignDefaultMemberRole(r.Context(), txQueries, invite, userId); err != nil {
 			go utils.LogError(
 				accept_workspace_invite,
 				userEmail,
@@ -124,7 +124,7 @@ func acceptOrRejectWorkspaceInvite(w http.ResponseWriter, r *http.Request) error
 				repository.LogData{"error": err.Error(), "invite_id": invite.ID.String()},
 			)
 			tx.Rollback(r.Context())
-			if errors.Is(err, errInviteRoleNotGrantable) {
+			if errors.Is(err, roles.ErrInviteRoleNotGrantable) {
 				return utils.NewError(http.StatusForbidden, i18n.ToLocalStringCtx(r.Context(), "You can only grant permissions you hold yourself"))
 			}
 			return utils.NewError(http.StatusInternalServerError)

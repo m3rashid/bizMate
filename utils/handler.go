@@ -93,10 +93,6 @@ func formatValidatorErrors(localize func(string) string, valErrors validator.Val
 	return strings.Join(allErrors, "\n")
 }
 
-func GetDeviceIPHTTP(r *http.Request) string {
-	return ClientIP(r)
-}
-
 // Route registers handler under pattern, applying middleware outermost-first.
 func Route(mux *http.ServeMux, pattern string, handler Handler, middleware ...func(http.Handler) http.Handler) {
 	var h http.Handler = handler

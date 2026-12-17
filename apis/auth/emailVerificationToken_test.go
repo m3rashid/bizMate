@@ -91,11 +91,11 @@ func TestEmailVerificationTokenRejectsExpiredTamperedAndForeignTokens(t *testing
 		t.Fatal("a password reset token must not be usable as a verification token")
 	}
 
-	unsigned, err := jwt.NewWithClaims(jwt.SigningMethodNone, emailVerificationTokenClaims{
+	unsigned, err := jwt.NewWithClaims(jwt.SigningMethodNone, userActionTokenClaims{
 		Purpose:     emailVerificationTokenPurpose,
 		Fingerprint: emailVerificationFingerprint(user.Email, user.Password),
 		RegisteredClaims: jwt.RegisteredClaims{
-			Issuer:    emailVerificationTokenIssuer,
+			Issuer:    userActionTokenIssuer,
 			Subject:   user.ID.String(),
 			ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Hour)),
 		},

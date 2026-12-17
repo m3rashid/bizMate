@@ -97,11 +97,11 @@ func ExpireTokenCookieHTTP(w http.ResponseWriter) {
 		Name:     "token",
 		Value:    "",
 		Path:     "/",
-		Domain:   Ternary(*Env.IsProduction, Env.CookieDomain, "localhost"),
+		Domain:   Ternary(Env.IsProduction, Env.CookieDomain, "localhost"),
 		MaxAge:   -1,
 		Expires:  time.Now().Add(-time.Hour),
 		HttpOnly: true,
-		Secure:   *Env.IsProduction,
+		Secure:   Env.IsProduction,
 		SameSite: http.SameSiteLaxMode,
 	})
 }

@@ -136,11 +136,10 @@ func newEnv(baseURI, mongoURI string) (*Env, func(), error) {
 	}
 
 	// point the app globals at the scratch databases before anything connects
-	isProduction := false
 	utils.Env = utils.Environment{
 		AppName:                "bizMate-test",
 		ServerMode:             "test",
-		IsProduction:           &isProduction,
+		IsProduction:           false,
 		PostgresUrl:            scratchURI,
 		MongoUrl:               mongoURI,
 		MongoDatabaseName:      scratch,

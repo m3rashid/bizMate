@@ -18,7 +18,6 @@ import (
 )
 
 func setPasswordResetTestEnv() {
-	isProduction := false
 	// keep values the harness already set: overwriting the session secret would invalidate every token minted before this.
 	if utils.Env.SessionSecret == "" {
 		utils.Env.SessionSecret = "0123456789abcdef0123456789abcdef"
@@ -26,7 +25,7 @@ func setPasswordResetTestEnv() {
 	if utils.Env.FrontendUrl == "" {
 		utils.Env.FrontendUrl = "http://localhost:3000"
 	}
-	utils.Env.IsProduction = &isProduction
+	utils.Env.IsProduction = false
 }
 
 func testPasswordResetUser(passwordHash string) repository.User {
@@ -104,11 +103,11 @@ func TestPasswordResetTokenRejectsExpiredTamperedAndForeignTokens(t *testing.T) 
 		t.Fatal("a session JWT must not be usable as a reset token")
 	}
 
-	wrongPurpose, err := jwt.NewWithClaims(jwt.SigningMethodHS256, passwordResetTokenClaims{
+	wrongPurpose, err := jwt.NewWithClaims(jwt.SigningMethodHS256, userActionTokenClaims{
 		Purpose:     invites.TokenPurpose,
 		Fingerprint: passwordResetFingerprint(user.Email, user.Password),
 		RegisteredClaims: jwt.RegisteredClaims{
-			Issuer:    passwordResetTokenIssuer,
+			Issuer:    userActionTokenIssuer,
 			Subject:   user.ID.String(),
 			IssuedAt:  jwt.NewNumericDate(time.Now()),
 			ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Hour)),
@@ -121,11 +120,11 @@ func TestPasswordResetTokenRejectsExpiredTamperedAndForeignTokens(t *testing.T) 
 		t.Fatal("a token with another purpose must be rejected")
 	}
 
-	unsigned, err := jwt.NewWithClaims(jwt.SigningMethodNone, passwordResetTokenClaims{
+	unsigned, err := jwt.NewWithClaims(jwt.SigningMethodNone, userActionTokenClaims{
 		Purpose:     passwordResetTokenPurpose,
 		Fingerprint: passwordResetFingerprint(user.Email, user.Password),
 		RegisteredClaims: jwt.RegisteredClaims{
-			Issuer:    passwordResetTokenIssuer,
+			Issuer:    userActionTokenIssuer,
 			Subject:   user.ID.String(),
 			ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Hour)),
 		},

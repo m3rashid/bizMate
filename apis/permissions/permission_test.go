@@ -8,6 +8,7 @@ import (
 	"bizMate/contracts"
 	"bizMate/i18n"
 	"bizMate/repository"
+	permissionservice "bizMate/services/permissions"
 
 	"github.com/google/uuid"
 )
@@ -44,7 +45,7 @@ func TestCanGrantPermissions(t *testing.T) {
 		ObjectID:   uuid.Nil,
 		Level:      repository.PermissionLevelCreate,
 	}}
-	if CanGrantPermissions(permissionCreatorOnly, repository.RolePermissions{{
+	if permissionservice.CanGrantPermissions(permissionCreatorOnly, repository.RolePermissions{{
 		ObjectType: repository.WorkspaceObjectType,
 		ObjectID:   uuid.Nil,
 		Level:      repository.PermissionLevelAdmin,
@@ -52,7 +53,7 @@ func TestCanGrantPermissions(t *testing.T) {
 		t.Fatal("permission-create holder must not be able to grant workspace admin")
 	}
 
-	if !CanGrantPermissions(permissionCreatorOnly, repository.RolePermissions{{
+	if !permissionservice.CanGrantPermissions(permissionCreatorOnly, repository.RolePermissions{{
 		ObjectType: repository.PermissionObjectType,
 		ObjectID:   uuid.Nil,
 		Level:      repository.PermissionLevelCreate,
@@ -65,7 +66,7 @@ func TestCanGrantPermissions(t *testing.T) {
 		ObjectID:   uuid.Nil,
 		Level:      repository.PermissionLevelCreate,
 	}}
-	if CanGrantPermissions(formCreatorOnly, repository.RolePermissions{{
+	if permissionservice.CanGrantPermissions(formCreatorOnly, repository.RolePermissions{{
 		ObjectType: repository.FormObjectType,
 		ObjectID:   uuid.Nil,
 		Level:      repository.PermissionLevelCreate | repository.PermissionLevelUpdate,
@@ -78,7 +79,7 @@ func TestCanGrantPermissions(t *testing.T) {
 		ObjectID:   uuid.Nil,
 		Level:      repository.PermissionLevelAdmin,
 	})
-	if !CanGrantPermissions(workspaceAdmin, repository.RolePermissions{{
+	if !permissionservice.CanGrantPermissions(workspaceAdmin, repository.RolePermissions{{
 		ObjectType: repository.CalendarEventObjectType,
 		ObjectID:   uuid.Nil,
 		Level:      repository.PermissionLevelAll,
@@ -86,7 +87,7 @@ func TestCanGrantPermissions(t *testing.T) {
 		t.Fatal("workspace admin must be able to grant any level")
 	}
 
-	if CanGrantPermissions(workspaceAdmin, repository.RolePermissions{{ObjectID: uuid.New()}}) {
+	if permissionservice.CanGrantPermissions(workspaceAdmin, repository.RolePermissions{{ObjectID: uuid.New()}}) {
 		t.Fatal("object-scoped grants are not supported and must be refused")
 	}
 }

@@ -2,6 +2,7 @@ package auth
 
 import (
 	"bizMate/contracts"
+	"bizMate/utils"
 	"errors"
 	"strings"
 	"testing"
@@ -12,13 +13,13 @@ import (
 )
 
 func TestIsUniqueViolation(t *testing.T) {
-	if !isUniqueViolation(&pgconn.PgError{Code: "23505"}) {
+	if !utils.IsUniqueViolation(&pgconn.PgError{Code: "23505"}) {
 		t.Fatal("a Postgres unique violation (23505) must be detected")
 	}
-	if isUniqueViolation(&pgconn.PgError{Code: "23503"}) {
+	if utils.IsUniqueViolation(&pgconn.PgError{Code: "23503"}) {
 		t.Fatal("a foreign key violation must not be treated as a duplicate email")
 	}
-	if isUniqueViolation(errors.New("connection reset")) {
+	if utils.IsUniqueViolation(errors.New("connection reset")) {
 		t.Fatal("a non-Postgres error must not be treated as a duplicate email")
 	}
 }

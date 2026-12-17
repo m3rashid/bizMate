@@ -4,11 +4,12 @@ import (
 	"testing"
 
 	"bizMate/repository"
+	notificationservice "bizMate/services/notifications"
 )
 
 func TestResolveNotificationDelivery(t *testing.T) {
 	t.Run("defaults to both media when nothing is stored", func(t *testing.T) {
-		inApp, email := resolveNotificationDelivery(nil, FormResponseCategory)
+		inApp, email := notificationservice.ResolveNotificationDelivery(nil, FormResponseCategory)
 		if !inApp || !email {
 			t.Fatalf("default delivery = (%v, %v), want (true, true)", inApp, email)
 		}
@@ -19,7 +20,7 @@ func TestResolveNotificationDelivery(t *testing.T) {
 			{Category: "other", InApp: true, Email: false},
 			{Category: FormResponseCategory, InApp: false, Email: true},
 		}
-		inApp, email := resolveNotificationDelivery(stored, FormResponseCategory)
+		inApp, email := notificationservice.ResolveNotificationDelivery(stored, FormResponseCategory)
 		if inApp || !email {
 			t.Fatalf("stored delivery = (%v, %v), want (false, true)", inApp, email)
 		}
@@ -27,7 +28,7 @@ func TestResolveNotificationDelivery(t *testing.T) {
 
 	t.Run("ignores rows of other categories", func(t *testing.T) {
 		stored := []repository.NotificationPreference{{Category: "other", InApp: false, Email: false}}
-		inApp, email := resolveNotificationDelivery(stored, FormResponseCategory)
+		inApp, email := notificationservice.ResolveNotificationDelivery(stored, FormResponseCategory)
 		if !inApp || !email {
 			t.Fatalf("delivery = (%v, %v), want defaults (true, true)", inApp, email)
 		}

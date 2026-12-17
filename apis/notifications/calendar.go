@@ -6,6 +6,7 @@ import (
 
 	"bizMate/i18n"
 	"bizMate/repository"
+	notificationservice "bizMate/services/notifications"
 	"bizMate/utils"
 
 	"github.com/google/uuid"
@@ -49,7 +50,7 @@ func sendCalendarNotification(ctx context.Context, queries *repository.Queries, 
 	if err != nil {
 		return
 	}
-	inApp, email := resolveNotificationDelivery(stored, CalendarEventCategory)
+	inApp, email := notificationservice.ResolveNotificationDelivery(stored, CalendarEventCategory)
 	if !inApp && !email {
 		return
 	}

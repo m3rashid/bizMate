@@ -5,8 +5,8 @@ import (
 	"math/rand"
 	"time"
 
-	"bizMate/apis/auth"
 	"bizMate/repository"
+	"bizMate/services/roles"
 	"bizMate/workflow"
 
 	"github.com/brianvoe/gofakeit/v7"
@@ -296,7 +296,7 @@ func buildDataset(scale int, seed int64, now time.Time, password, passwordHash s
 	}
 
 	// roles: the default Member role the invite flow creates everywhere, plus Admin/Viewer roles in the known workspace
-	memberPermissions := auth.DefaultMemberRolePermissions()
+	memberPermissions := roles.DefaultMemberRolePermissions()
 	adminPermissions := permissionsWithLevel(memberPermissions, repository.PermissionLevelRead|repository.PermissionLevelCreate|repository.PermissionLevelUpdate|repository.PermissionLevelDelete|repository.PermissionLevelExport)
 	viewerPermissions := permissionsWithLevel(memberPermissions, repository.PermissionLevelRead)
 

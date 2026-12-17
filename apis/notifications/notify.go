@@ -7,6 +7,7 @@ import (
 
 	"bizMate/i18n"
 	"bizMate/repository"
+	notificationservice "bizMate/services/notifications"
 	"bizMate/utils"
 
 	"github.com/google/uuid"
@@ -64,7 +65,7 @@ func notifyUserOfFormResponse(ctx context.Context, queries *repository.Queries, 
 		return
 	}
 
-	inApp, email := resolveNotificationDelivery(stored, FormResponseCategory)
+	inApp, email := notificationservice.ResolveNotificationDelivery(stored, FormResponseCategory)
 	// the form's own toggle still gates email
 	if form.SendResponseEmail == nil || !*form.SendResponseEmail {
 		email = false

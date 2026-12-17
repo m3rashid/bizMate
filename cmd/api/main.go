@@ -84,20 +84,23 @@ func main() {
 		workflow.StartWorker()
 	}
 
-	// without a queue the API executes agent runs inline (single-process dev) and therefore also owns the scheduler
-	if !utils.Env.AgentQueueEnabled {
-		agentdomain.StartScheduler(workflowCtx, nil)
-		agentdomain.StartReconciler(workflowCtx)
-	}
-	if utils.Env.AgentQueueEnabled {
-		if utils.Env.AgentJobsQueueUrl == "" {
-			log.Fatal("AGENT_JOBS_QUEUE_URL must be set when AGENT_QUEUE_ENABLED=true")
+	// AGENTS_ENABLED is the global kill switch: without it no agent routes, scheduler or queue are wired at all.
+	if utils.Env.AgentsEnabled {
+		// without a queue the API executes agent runs inline (single-process dev) and therefore also owns the scheduler
+		if !utils.Env.AgentQueueEnabled {
+			agentdomain.StartScheduler(workflowCtx, nil)
+			agentdomain.StartReconciler(workflowCtx)
 		}
-		sqsClient, err := utils.GetSqsClient()
-		if err != nil {
-			log.Fatal(err)
+		if utils.Env.AgentQueueEnabled {
+			if utils.Env.AgentJobsQueueUrl == "" {
+				log.Fatal("AGENT_JOBS_QUEUE_URL must be set when AGENT_QUEUE_ENABLED=true")
+			}
+			sqsClient, err := utils.GetSqsClient()
+			if err != nil {
+				log.Fatal(err)
+			}
+			agentdomain.SetQueue(utils.NewSQSQueue(sqsClient, utils.Env.AgentJobsQueueUrl))
 		}
-		agentdomain.SetQueue(utils.NewSQSQueue(sqsClient, utils.Env.AgentJobsQueueUrl))
 	}
 
 	// ServeMux has no regex: a workspace wildcard conflicts with a literal segment like "auth", so one mux per literal.
@@ -122,7 +125,9 @@ func main() {
 	export.SetupHTTP("/api/{workspaceId}/export", workspaceMux)
 	activity.SetupHTTP("/api/{workspaceId}/activity", workspaceMux)
 	calendar.SetupHTTP("/api/{workspaceId}/calendar", workspaceMux)
-	agents.SetupHTTP("/api/{workspaceId}/agents", workspaceMux)
+	if utils.Env.AgentsEnabled {
+		agents.SetupHTTP("/api/{workspaceId}/agents", workspaceMux)
+	}
 	tasks.SetupHTTP("/api/{workspaceId}/tasks", workspaceMux)
 	workflows.SetupHTTP("/api/{workspaceId}/workflows", workspaceMux)
 	forms.SetupHTTP("/api/{workspaceId}/forms", workspaceMux)

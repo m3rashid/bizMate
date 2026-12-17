@@ -18,7 +18,7 @@ type Environment struct {
 	Port         string
 	AppName      string
 	ServerMode   string
-	IsProduction *bool
+	IsProduction bool
 
 	PostgresUrl       string
 	MongoUrl          string
@@ -26,8 +26,6 @@ type Environment struct {
 	// RedisUrl enables shared short-lived state (rate limits, throttles) across API instances; empty keeps everything in-process.
 	RedisUrl string
 
-	GmailPassword           string
-	GmailAddress            string
 	GoogleOauthCallbackUrl  string
 	GoogleOauthClientId     string
 	GoogleOauthClientSecret string
@@ -38,10 +36,8 @@ type Environment struct {
 	FrontendOrigin     string
 	MailerEmail        string
 
-	AwsRegion          string
-	AwsBucketName      string
-	AwsAccessKeyId     string
-	AwsSecretAccessKey string
+	AwsRegion     string
+	AwsBucketName string
 	// AwsSqsEndpoint points the SQS client at localstack in dev; empty means the real AWS endpoint from the region.
 	AwsSqsEndpoint string
 	// AwsS3Endpoint is the server-side S3 endpoint (localstack/minio in dev).
@@ -161,15 +157,13 @@ func SetupEnv(paths ...string) {
 		Port:         getEnv("PORT", "4000"),
 		AppName:      getEnv("APP_NAME", "bizMate"),
 		ServerMode:   serverMode,
-		IsProduction: &isProduction,
+		IsProduction: isProduction,
 
 		PostgresUrl:       getEnv("POSTGRES_URI", "postgres://genos:genos@postgresdb:5432/bizmatedb"),
 		MongoUrl:          getEnv("MONGO_URI", "mongodb://genos:genos@mongodb:27017/bizmatedb?ssl=false&authSource=admin"),
 		MongoDatabaseName: getEnv("MONGO_DATABASE_NAME", "bizmatedb"),
 		RedisUrl:          getEnv("REDIS_URL"),
 
-		GmailPassword:           getEnv("GMAIL_PASSWORD"),
-		GmailAddress:            getEnv("GMAIL_ADDRESS"),
 		GoogleOauthCallbackUrl:  getEnv("GOOGLE_OAUTH_CALLBACK_URL", "http://localhost:4000/auth/google/callback"),
 		GoogleOauthClientId:     getEnv("GOOGLE_OAUTH_CLIENT_ID"),
 		GoogleOauthClientSecret: getEnv("GOOGLE_OAUTH_CLIENT_SECRET"),
@@ -181,8 +175,6 @@ func SetupEnv(paths ...string) {
 
 		AwsRegion:           getEnv("AWS_REGION"),
 		AwsBucketName:       getEnv("AWS_BUCKET_NAME"),
-		AwsAccessKeyId:      getEnv("AWS_ACCESS_KEY_ID"),
-		AwsSecretAccessKey:  getEnv("AWS_SECRET_ACCESS_KEY"),
 		AwsSqsEndpoint:      getEnv("AWS_ENDPOINT_URL_SQS"),
 		AwsS3Endpoint:       getEnv("AWS_ENDPOINT_URL_S3", getEnv("AWS_ENDPOINT_URL")),
 		AwsS3PublicEndpoint: getEnv("AWS_S3_PUBLIC_ENDPOINT", getEnv("AWS_ENDPOINT_URL_S3", getEnv("AWS_ENDPOINT_URL"))),
@@ -245,7 +237,7 @@ func ValidateAPIEnv() {
 
 	// an empty trusted-proxy list behind a proxy means every client shares its IP: one rate-limit bucket for all
 	if len(Env.TrustedProxies) == 0 {
-		if *Env.IsProduction {
+		if Env.IsProduction {
 			log.Fatal("TRUSTED_PROXIES must be set in production to the reverse proxy's IP or CIDR (e.g. 127.0.0.1) — without it every client shares one rate-limit bucket")
 		}
 		log.Println("WARNING: TRUSTED_PROXIES is empty — if the server runs behind a reverse proxy, all clients share one rate-limit bucket. Set TRUSTED_PROXIES to the proxy's IP or CIDR.")
@@ -253,7 +245,7 @@ func ValidateAPIEnv() {
 
 	// signup verification and password recovery depend on email; without a sender those flows silently do nothing
 	if Env.MailerEmail == "" {
-		if *Env.IsProduction {
+		if Env.IsProduction {
 			log.Fatal("MAILER_EMAIL must be set in production: without it signup verification and password recovery emails are never sent")
 		}
 		log.Println("WARNING: MAILER_EMAIL is empty — verification and password recovery emails will not be sent, and registration is refused")

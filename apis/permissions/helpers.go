@@ -30,18 +30,13 @@ func hasObjectScopedPermissions(permissions repository.RolePermissions) bool {
 	return false
 }
 
-// CanGrantPermissions delegates to the shared, fiber-free implementation.
-func CanGrantPermissions(held, requested repository.RolePermissions) bool {
-	return permissionservice.CanGrantPermissions(held, requested)
-}
-
 // requireCanGrant fetches the caller's permissions and refuses unless every requested permission is already held.
 func requireCanGrant(ctx context.Context, callerId uuid.UUID, workspaceId uuid.UUID, requested repository.RolePermissions) error {
-	held, err := getUserPermissionsHelper(ctx, callerId, workspaceId)
+	held, err := permissionservice.GetUserPermissions(ctx, callerId, workspaceId)
 	if err != nil {
 		return utils.NewError(http.StatusInternalServerError)
 	}
-	if !CanGrantPermissions(held, requested) {
+	if !permissionservice.CanGrantPermissions(held, requested) {
 		return utils.NewError(http.StatusForbidden, i18n.ToLocalStringCtx(ctx, "You can only grant permissions you hold yourself"))
 	}
 	return nil

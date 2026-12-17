@@ -57,9 +57,8 @@ func doAs(t *testing.T, member harness.Member, method, path string, body any) ha
 func TestLogoutIsPostAndRejectsForeignOrigin(t *testing.T) {
 	prevEnv := utils.Env
 	t.Cleanup(func() { utils.Env = prevEnv })
-	isProduction := false
 	utils.Env = utils.Environment{
-		IsProduction:   &isProduction,
+		IsProduction:   false,
 		FrontendOrigin: "https://app.example.com",
 	}
 

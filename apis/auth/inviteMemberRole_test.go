@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"bizMate/repository"
+	"bizMate/services/roles"
 
 	"github.com/google/uuid"
 )
@@ -70,7 +71,7 @@ func TestDefaultMemberRolePermissionsCoverEveryObjectType(t *testing.T) {
 		repository.AgentObjectType,
 	}
 
-	permissions := DefaultMemberRolePermissions()
+	permissions := roles.DefaultMemberRolePermissions()
 	if len(permissions) != len(objectTypes) {
 		t.Fatalf("got %d permissions, want one per object type (%d)", len(permissions), len(objectTypes))
 	}
@@ -103,11 +104,11 @@ func TestAssignDefaultMemberRoleFailsWhenAssignmentAddsNoRow(t *testing.T) {
 		CreatedByID: uuid.New(),
 	}
 	queries := &fakeRoleQueries{
-		roles:       []repository.Role{{ID: uuid.New(), Name: defaultMemberRoleName}},
+		roles:       []repository.Role{{ID: uuid.New(), Name: roles.DefaultMemberRoleName}},
 		assignNoRow: true,
 	}
 
-	if err := assignDefaultMemberRole(context.Background(), queries, invite, uuid.New()); err == nil {
+	if err := roles.AssignDefaultMemberRole(context.Background(), queries, invite, uuid.New()); err == nil {
 		t.Fatal("a role assignment that adds no row must fail acceptance")
 	}
 }
@@ -118,13 +119,13 @@ func TestAssignDefaultMemberRoleSkipsAnExistingAssignment(t *testing.T) {
 		WorkspaceID: uuid.New(),
 		CreatedByID: uuid.New(),
 	}
-	memberRole := repository.Role{ID: uuid.New(), Name: defaultMemberRoleName}
+	memberRole := repository.Role{ID: uuid.New(), Name: roles.DefaultMemberRoleName}
 	queries := &fakeRoleQueries{
 		roles:     []repository.Role{memberRole},
 		userRoles: []repository.Role{memberRole},
 	}
 
-	if err := assignDefaultMemberRole(context.Background(), queries, invite, uuid.New()); err != nil {
+	if err := roles.AssignDefaultMemberRole(context.Background(), queries, invite, uuid.New()); err != nil {
 		t.Fatal(err)
 	}
 	if len(queries.assigned) != 0 {
@@ -139,10 +140,10 @@ func TestAssignDefaultMemberRoleAssignsTheMemberRole(t *testing.T) {
 		CreatedByID: uuid.New(),
 	}
 	userId := uuid.New()
-	memberRole := repository.Role{ID: uuid.New(), Name: defaultMemberRoleName}
+	memberRole := repository.Role{ID: uuid.New(), Name: roles.DefaultMemberRoleName}
 	queries := &fakeRoleQueries{roles: []repository.Role{memberRole}}
 
-	if err := assignDefaultMemberRole(context.Background(), queries, invite, userId); err != nil {
+	if err := roles.AssignDefaultMemberRole(context.Background(), queries, invite, userId); err != nil {
 		t.Fatal(err)
 	}
 	if len(queries.assigned) != 1 {
@@ -156,7 +157,7 @@ func TestAssignDefaultMemberRoleAssignsTheMemberRole(t *testing.T) {
 func elevatedMemberRole() repository.Role {
 	return repository.Role{
 		ID:   uuid.New(),
-		Name: defaultMemberRoleName,
+		Name: roles.DefaultMemberRoleName,
 		Permissions: repository.RolePermissions{{
 			ObjectType: repository.WorkspaceObjectType,
 			Level:      repository.PermissionLevelAdmin,
@@ -172,8 +173,8 @@ func TestAssignDefaultMemberRoleRefusesAnElevatedMemberRole(t *testing.T) {
 	}
 	queries := &fakeRoleQueries{roles: []repository.Role{elevatedMemberRole()}}
 
-	if err := assignDefaultMemberRole(context.Background(), queries, invite, uuid.New()); !errors.Is(err, errInviteRoleNotGrantable) {
-		t.Fatalf("err = %v, want %v", err, errInviteRoleNotGrantable)
+	if err := roles.AssignDefaultMemberRole(context.Background(), queries, invite, uuid.New()); !errors.Is(err, roles.ErrInviteRoleNotGrantable) {
+		t.Fatalf("err = %v, want %v", err, roles.ErrInviteRoleNotGrantable)
 	}
 	if len(queries.assigned) != 0 {
 		t.Fatalf("assigned %d roles from an ungrantable invite, want 0", len(queries.assigned))

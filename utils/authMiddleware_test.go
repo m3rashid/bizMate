@@ -14,9 +14,8 @@ import (
 func setHTTPAuthTestEnv(t *testing.T) {
 	t.Helper()
 	original := Env
-	isProduction := false
 	Env = Environment{
-		IsProduction:  &isProduction,
+		IsProduction:  false,
 		CookieDomain:  ".example.com",
 		SessionSecret: "0123456789abcdef0123456789abcdef",
 	}

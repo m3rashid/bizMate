@@ -17,7 +17,6 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
 )
 
 func createAgent(w http.ResponseWriter, r *http.Request) error {
@@ -90,8 +89,7 @@ func createAgent(w http.ResponseWriter, r *http.Request) error {
 		ApprovalPolicy: approvalPolicy,
 	})
 	if err != nil {
-		var pgErr *pgconn.PgError
-		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+		if utils.IsUniqueViolation(err) {
 			return utils.NewError(http.StatusConflict, i18n.ToLocalStringCtx(r.Context(), "You already have an agent in this workspace"))
 		}
 		return utils.NewError(http.StatusInternalServerError)

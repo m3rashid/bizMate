@@ -32,9 +32,8 @@ func ParsePagination(r *http.Request, maxLimit int32) (page int32, limit int32) 
 	return page, limit
 }
 
-func (pgRes *PaginationResponse[T]) ParseQueryHTTP(r *http.Request, maxLimit int32) error {
+func (pgRes *PaginationResponse[T]) ParseQueryHTTP(r *http.Request, maxLimit int32) {
 	pgRes.Page, pgRes.Limit = ParsePagination(r, maxLimit)
-	return nil
 }
 
 func (pgRes *PaginationResponse[T]) BuildPaginationResponse() {

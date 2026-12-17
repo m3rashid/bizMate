@@ -18,7 +18,7 @@ func startSession(w http.ResponseWriter, r *http.Request, queries *repository.Qu
 		ID:        sessionId,
 		UserID:    user.ID,
 		UserAgent: r.Header.Get("User-Agent"),
-		Ip:        utils.GetDeviceIPHTTP(r),
+		Ip:        utils.ClientIP(r),
 	}); err != nil {
 		return err
 	}

@@ -7,12 +7,10 @@ import (
 	"bizMate/i18n"
 	"bizMate/repository"
 	"bizMate/utils"
-	"errors"
 	"fmt"
 	"strings"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5/pgconn"
 	"golang.org/x/crypto/bcrypt"
 )
 
@@ -67,12 +65,6 @@ func passwordExceedsBcryptLimit(password string) bool {
 	return len(password) > 72
 }
 
-// isUniqueViolation reports a Postgres unique constraint violation (23505).
-func isUniqueViolation(err error) bool {
-	var pgErr *pgconn.PgError
-	return errors.As(err, &pgErr) && pgErr.Code == "23505"
-}
-
 const remove_user_from_workspace = "remove_user_from_workspace"
 
 func toPartialUser(user repository.User) contracts.PartialUser {
@@ -91,9 +83,9 @@ func setAuthCookie(w http.ResponseWriter, name, value string, maxAge int) {
 		Name:     name,
 		Value:    value,
 		Path:     "/",
-		Domain:   utils.Ternary(*utils.Env.IsProduction, utils.Env.CookieDomain, "localhost"),
+		Domain:   utils.Ternary(utils.Env.IsProduction, utils.Env.CookieDomain, "localhost"),
 		MaxAge:   maxAge,
-		Secure:   *utils.Env.IsProduction,
+		Secure:   utils.Env.IsProduction,
 		HttpOnly: true,
 		SameSite: http.SameSiteLaxMode,
 	})

@@ -58,7 +58,7 @@ func submitFormResponse(w http.ResponseWriter, r *http.Request) error {
 	}
 	delete(reqBody.Responses, "_hp")
 
-	deviceIp := utils.GetDeviceIPHTTP(r)
+	deviceIp := utils.ClientIP(r)
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {
@@ -143,7 +143,7 @@ func submitFormResponse(w http.ResponseWriter, r *http.Request) error {
 				ResponseID: existing.ID, FormID: form.ID, WorkspaceID: form.WorkspaceID,
 			}, reqBody.Responses, answersHash, updatedEmail)
 			if err != nil {
-				if isDuplicateKey(err) {
+				if utils.IsUniqueViolation(err) {
 					return utils.NewError(http.StatusConflict, i18n.ToLocalStringCtx(r.Context(), "You have already responded to this form"))
 				}
 				return utils.NewError(http.StatusInternalServerError)
@@ -244,7 +244,7 @@ func submitFormResponse(w http.ResponseWriter, r *http.Request) error {
 
 	savedResponse, err := repository.CreateFormResponse(r.Context(), queries, formResponse)
 	if err != nil {
-		if isDuplicateKey(err) {
+		if utils.IsUniqueViolation(err) {
 			return utils.NewError(http.StatusConflict, i18n.ToLocalStringCtx(r.Context(), "You have already responded to this form"))
 		}
 		go utils.LogError(
@@ -465,9 +465,7 @@ func paginateFormResponses(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	paginationRes := utils.PaginationResponse[contracts.FormResponse]{}
-	if err := paginationRes.ParseQueryHTTP(r, 50); err != nil {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Incorrect Parameters"))
-	}
+	paginationRes.ParseQueryHTTP(r, 50)
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {

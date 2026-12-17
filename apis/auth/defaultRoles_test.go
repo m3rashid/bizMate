@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"bizMate/repository"
+	"bizMate/services/roles"
 )
 
 func permissionsOf(role defaultRole) map[repository.ObjectType]repository.PermissionLevel {
@@ -15,13 +16,13 @@ func permissionsOf(role defaultRole) map[repository.ObjectType]repository.Permis
 }
 
 func TestDefaultRolesExplainThemselves(t *testing.T) {
-	roles := defaultRoles()
-	if len(roles) != 4 {
-		t.Fatalf("expected 4 default roles, got %d", len(roles))
+	defaults := defaultRoles()
+	if len(defaults) != 4 {
+		t.Fatalf("expected 4 default roles, got %d", len(defaults))
 	}
 
 	byName := map[string]defaultRole{}
-	for _, role := range roles {
+	for _, role := range defaults {
 		byName[role.name] = role
 	}
 
@@ -33,12 +34,12 @@ func TestDefaultRolesExplainThemselves(t *testing.T) {
 		t.Fatalf("Owner must hold workspace admin, got level %d", got)
 	}
 
-	member, ok := byName[defaultMemberRoleName]
+	member, ok := byName[roles.DefaultMemberRoleName]
 	if !ok {
 		t.Fatal("missing Member role")
 	}
-	if len(member.permissions) != len(DefaultMemberRolePermissions()) {
-		t.Fatalf("Member must match the role invitees receive: %d permissions, want %d", len(member.permissions), len(DefaultMemberRolePermissions()))
+	if len(member.permissions) != len(roles.DefaultMemberRolePermissions()) {
+		t.Fatalf("Member must match the role invitees receive: %d permissions, want %d", len(member.permissions), len(roles.DefaultMemberRolePermissions()))
 	}
 
 	viewer, ok := byName[defaultViewerRoleName]

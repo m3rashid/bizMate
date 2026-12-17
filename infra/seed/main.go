@@ -25,7 +25,7 @@ func main() {
 	utils.SetupEnv("cmd/api/.env.local")
 
 	// the seeder inserts known-password accounts: it must never touch a real deployment, so non-local hosts need opt-in
-	if utils.Env.IsProduction != nil && *utils.Env.IsProduction {
+	if utils.Env.IsProduction {
 		log.Fatal("refusing to seed: SERVER_MODE=production. The seeder creates known-password accounts")
 	}
 	if os.Getenv("E2E_SEED_ALLOW_REMOTE") != "true" {

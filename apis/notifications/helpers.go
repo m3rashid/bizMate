@@ -1,7 +1,6 @@
 package notifications
 
 import (
-	"bizMate/repository"
 	notificationservice "bizMate/services/notifications"
 )
 
@@ -12,11 +11,6 @@ const notify_form_response = "notify_form_response"
 
 // NotificationCategories is every category a user can configure.
 var NotificationCategories = []string{FormResponseCategory, notificationservice.TaskAssignedCategory, notificationservice.TaskCommentCategory, notificationservice.TaskDueCategory, CalendarEventCategory, WorkflowCategory, notificationservice.AgentCategory}
-
-// resolveNotificationDelivery returns a user's media for a category; a missing row falls back to in-app and email.
-func resolveNotificationDelivery(stored []repository.NotificationPreference, category string) (inApp, email bool) {
-	return notificationservice.ResolveNotificationDelivery(stored, category)
-}
 
 func isNotificationCategory(category string) bool {
 	for _, known := range NotificationCategories {

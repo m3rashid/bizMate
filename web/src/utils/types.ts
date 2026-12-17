@@ -24,7 +24,6 @@ import { ReactNode } from 'react';
 
 export type { TaskStatus, ProjectStatus } from '@/api/generated/contracts';
 
-export type UnionOfObject<T> = T[keyof T];
 
 export type ID = string;
 export type StringBoolean = 'on' | 'off';
@@ -32,7 +31,6 @@ export type ExplicitAndAll<Universe, Partical> = Partical & Exclude<Universe, Pa
 export type ExplicitAndAllObject<Partical> = Record<ExplicitAndAll<string, Partical>, any>;
 
 export type DbRow = ExplicitAndAllObject<'id'>;
-export type PageSearchParams = { page: number };
 export type Option = { value: string; label: ReactNode };
 
 export type NextjsPageProps<Params = {}, SearchParams = {}> = {

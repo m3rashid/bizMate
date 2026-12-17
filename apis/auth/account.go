@@ -209,7 +209,7 @@ func changeEmail(w http.ResponseWriter, r *http.Request) error {
 		Password: user.Password,
 	})
 	if err != nil {
-		if isUniqueViolation(err) {
+		if utils.IsUniqueViolation(err) {
 			return utils.NewError(http.StatusConflict, i18n.ToLocalStringCtx(r.Context(), "That email address is already in use"))
 		}
 		return utils.NewError(http.StatusInternalServerError)

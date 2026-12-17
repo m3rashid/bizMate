@@ -16,7 +16,6 @@ export function ConditionSetEditor(props: {
 	value?: WorkflowConditionSet;
 	onChange: (value: WorkflowConditionSet) => void;
 	fieldSuggestions?: string[];
-	compact?: boolean;
 	errors?: Record<string, string>;
 	pathPrefix?: string;
 }) {

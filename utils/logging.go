@@ -20,7 +20,7 @@ var logsPs *logPubSub
 const logFlushTimeout = 10 * time.Second
 
 func InitLogsLocalPubSub() {
-	max_logs_cache_size := Ternary(*Env.IsProduction, 10, 1)
+	max_logs_cache_size := Ternary(Env.IsProduction, 10, 1)
 
 	if _, err := GetMongoDB(); err != nil {
 		fmt.Println("Failed to initialize log-pubsub, mongo connection error", err)

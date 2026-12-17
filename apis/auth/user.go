@@ -277,7 +277,7 @@ func credentialsRegister(w http.ResponseWriter, r *http.Request) error {
 			repository.UserObjectType,
 			repository.LogData{"error": err.Error()},
 		)
-		if isUniqueViolation(err) {
+		if utils.IsUniqueViolation(err) {
 			return sendRegistrationEmailTaken(w, r)
 		}
 		return utils.NewError(

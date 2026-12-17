@@ -125,9 +125,7 @@ func getAllRolesByWorkspaceId(w http.ResponseWriter, r *http.Request) error {
 	_, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
 
 	paginationRes := utils.PaginationResponse[contracts.Role]{}
-	if err := paginationRes.ParseQueryHTTP(r, 50); err != nil {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Incorrect Parameters"))
-	}
+	paginationRes.ParseQueryHTTP(r, 50)
 
 	pgConn, err := utils.GetPostgresDB()
 	if err != nil {

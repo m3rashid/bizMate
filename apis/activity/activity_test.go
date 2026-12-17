@@ -84,8 +84,7 @@ func TestParseActivityFilters(t *testing.T) {
 
 func TestSetupHTTPRejectsUnauthenticatedRequests(t *testing.T) {
 	originalEnv := utils.Env
-	isProduction := false
-	utils.Env = utils.Environment{IsProduction: &isProduction}
+	utils.Env = utils.Environment{IsProduction: false}
 	t.Cleanup(func() { utils.Env = originalEnv })
 
 	mux := http.NewServeMux()
