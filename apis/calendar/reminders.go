@@ -5,8 +5,8 @@ import (
 	"time"
 
 	"bizMate/apis/notifications"
-	"bizMate/repository"
 	"bizMate/dbx"
+	"bizMate/repository"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"

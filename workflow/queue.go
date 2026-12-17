@@ -5,8 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 
-	"bizMate/repository"
 	"bizMate/jobs"
+	"bizMate/repository"
 )
 
 // Job is the whole message: the worker reads the run from Postgres, so the queue carries only a pointer.

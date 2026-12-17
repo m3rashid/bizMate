@@ -3,9 +3,9 @@ package permissions
 import (
 	"net/http"
 
-	"bizMate/repository"
 	"bizMate/authn"
 	"bizMate/httpx"
+	"bizMate/repository"
 )
 
 func SetupHTTP(initialRoute string, mux *http.ServeMux) {

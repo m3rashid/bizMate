@@ -2,15 +2,15 @@ package invites
 
 import (
 	"context"
-	netmail "net/mail"
 	"net/http"
+	netmail "net/mail"
 	"strings"
 
+	"bizMate/httpx"
 	"bizMate/i18n"
 	"bizMate/mailer"
 	"bizMate/repository"
 	"bizMate/services/roles"
-	"bizMate/httpx"
 	"bizMate/shared"
 
 	"github.com/google/uuid"

@@ -3,12 +3,12 @@ package auth
 import (
 	"net/http"
 
-	"bizMate/contracts"
-	"bizMate/i18n"
-	"bizMate/repository"
 	"bizMate/authn"
+	"bizMate/contracts"
 	"bizMate/env"
+	"bizMate/i18n"
 	"bizMate/jobs"
+	"bizMate/repository"
 	"bizMate/shared"
 	"fmt"
 	"strings"

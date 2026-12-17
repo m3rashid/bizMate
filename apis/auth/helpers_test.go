@@ -1,8 +1,8 @@
 package auth
 
 import (
-	"bizMate/repository"
 	"bizMate/env"
+	"bizMate/repository"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"

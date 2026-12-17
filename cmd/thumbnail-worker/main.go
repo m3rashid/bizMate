@@ -8,11 +8,11 @@ import (
 	"os/signal"
 	"syscall"
 
-	"bizMate/repository"
-	"bizMate/thumbnails"
 	"bizMate/dbx"
 	"bizMate/env"
+	"bizMate/repository"
 	"bizMate/storage"
+	"bizMate/thumbnails"
 )
 
 func main() {

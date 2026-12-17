@@ -5,8 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 
-	"bizMate/repository"
 	"bizMate/dbx"
+	"bizMate/repository"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"

@@ -4,9 +4,9 @@ import (
 	"context"
 	"time"
 
+	"bizMate/dbx"
 	"bizMate/repository"
 	notificationservice "bizMate/services/notifications"
-	"bizMate/dbx"
 
 	"github.com/jackc/pgx/v5/pgtype"
 )

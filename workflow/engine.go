@@ -8,10 +8,10 @@ import (
 	"sync"
 	"time"
 
+	"bizMate/jobs"
 	"bizMate/repository"
 	notificationservice "bizMate/services/notifications"
 	permissionservice "bizMate/services/permissions"
-	"bizMate/jobs"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"

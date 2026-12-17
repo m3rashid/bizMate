@@ -6,8 +6,8 @@ import (
 	"log"
 	"time"
 
-	"bizMate/repository"
 	"bizMate/dbx"
+	"bizMate/repository"
 
 	"github.com/jackc/pgx/v5/pgtype"
 )

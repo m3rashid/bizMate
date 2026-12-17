@@ -3,10 +3,10 @@ package permissions
 import (
 	"net/http"
 
-	"bizMate/repository"
-	permissionservice "bizMate/services/permissions"
 	"bizMate/authn"
 	"bizMate/httpx"
+	"bizMate/repository"
+	permissionservice "bizMate/services/permissions"
 
 	"github.com/google/uuid"
 )

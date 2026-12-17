@@ -4,10 +4,10 @@ import (
 	"context"
 	"time"
 
-	"bizMate/mailer"
-	"bizMate/repository"
 	"bizMate/dbx"
 	"bizMate/env"
+	"bizMate/mailer"
+	"bizMate/repository"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"

@@ -9,11 +9,11 @@ import (
 	"testing"
 	"time"
 
-	"bizMate/repository"
-	"bizMate/services/invites"
 	"bizMate/authn"
 	"bizMate/env"
 	"bizMate/httpx"
+	"bizMate/repository"
+	"bizMate/services/invites"
 
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
