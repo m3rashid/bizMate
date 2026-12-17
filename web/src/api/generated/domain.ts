@@ -34,6 +34,13 @@ export interface FormElementType {
   props: { [key: string]: any};
   children: FormElementType[];
 }
+/**
+ * FormValidationError is a validation failure as a message key plus template params; the API localizes it.
+ */
+export interface FormValidationError {
+  key: string;
+  params?: { [key: string]: any};
+}
 export type FormBody = FormElementType[];
 
 //////////
