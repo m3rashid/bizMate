@@ -64,7 +64,7 @@ func Evaluate(agent AgentAccess, policy PolicyAccess, ownerPermissions repositor
 	if !scopeAllows(agent.Scopes, objectType, level) {
 		return ReasonOutOfScope
 	}
-	if !userAllows(ownerPermissions, objectType, level) {
+	if !Allows(ownerPermissions, objectType, level) {
 		return ReasonOwnerLostPermission
 	}
 	return ReasonAllowed
@@ -73,22 +73,6 @@ func Evaluate(agent AgentAccess, policy PolicyAccess, ownerPermissions repositor
 func scopeAllows(scopes []repository.AgentScope, objectType repository.ObjectType, level repository.PermissionLevel) bool {
 	for _, scope := range scopes {
 		if scope.ObjectType == string(objectType) && scope.Level&int32(level) != 0 {
-			return true
-		}
-	}
-	return false
-}
-
-// userAllows mirrors the HTTP middleware: workspace-scoped grants only, and a workspace admin grant passes everything.
-func userAllows(permissions repository.RolePermissions, objectType repository.ObjectType, level repository.PermissionLevel) bool {
-	for _, permission := range permissions {
-		if permission.ObjectID != uuid.Nil {
-			continue
-		}
-		if permission.ObjectType == repository.WorkspaceObjectType && permission.Level == repository.PermissionLevelAdmin {
-			return true
-		}
-		if permission.ObjectType == objectType && permission.Level&level != 0 {
 			return true
 		}
 	}
@@ -124,7 +108,7 @@ func CanActor(ctx context.Context, actor Actor, objectType repository.ObjectType
 		if err != nil {
 			return "", err
 		}
-		if userAllows(userPermissions, objectType, level) {
+		if Allows(userPermissions, objectType, level) {
 			return ReasonAllowed, nil
 		}
 		return ReasonNotOwner, nil

@@ -152,28 +152,6 @@ func TestTriggerMatches(t *testing.T) {
 	}
 }
 
-func TestHasPermissionLevel(t *testing.T) {
-	held := repository.RolePermissions{
-		{ObjectType: repository.TaskObjectType, Level: repository.PermissionLevelCreate | repository.PermissionLevelUpdate},
-	}
-	if !hasPermissionLevel(held, repository.TaskObjectType, repository.PermissionLevelCreate) {
-		t.Fatal("combined level should cover create")
-	}
-	if hasPermissionLevel(held, repository.TaskObjectType, repository.PermissionLevelDelete) {
-		t.Fatal("delete was not granted")
-	}
-	if hasPermissionLevel(held, repository.CalendarEventObjectType, repository.PermissionLevelCreate) {
-		t.Fatal("other object type was not granted")
-	}
-
-	admin := repository.RolePermissions{
-		{ObjectType: repository.WorkspaceObjectType, Level: repository.PermissionLevelAdmin},
-	}
-	if !hasPermissionLevel(admin, repository.CalendarEventObjectType, repository.PermissionLevelDelete) {
-		t.Fatal("workspace admin passes every check")
-	}
-}
-
 func TestIsPrivateHost(t *testing.T) {
 	private := []string{"localhost", "127.0.0.1", "10.1.2.3", "192.168.1.1", "172.16.0.1", "169.254.1.1", "::1", "0.0.0.0"}
 	for _, host := range private {

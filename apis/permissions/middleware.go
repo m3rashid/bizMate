@@ -29,18 +29,7 @@ func CheckPermission(
 				return
 			}
 
-			permitted := false
-			for _, permission := range permissions {
-				if permission.ObjectID == uuid.Nil && permission.ObjectType == repository.WorkspaceObjectType && permission.Level == repository.PermissionLevelAdmin {
-					permitted = true
-					break
-				}
-				if permissionMatches(permission, objectType, permissionLevel) {
-					permitted = true
-					break
-				}
-			}
-			if permitted {
+			if permissionservice.Allows(permissions, objectType, permissionLevel) {
 				next.ServeHTTP(w, r)
 				return
 			}
@@ -59,13 +48,5 @@ func HasPermissionRequest(r *http.Request, objectType repository.ObjectType, lev
 	if err != nil {
 		return false
 	}
-	for _, permission := range permissions {
-		if permission.ObjectID == uuid.Nil && permission.ObjectType == repository.WorkspaceObjectType && permission.Level == repository.PermissionLevelAdmin {
-			return true
-		}
-		if permissionMatches(permission, objectType, level) {
-			return true
-		}
-	}
-	return false
+	return permissionservice.Allows(permissions, objectType, level)
 }

@@ -12,12 +12,6 @@ import (
 	"github.com/google/uuid"
 )
 
-func permissionMatches(permission repository.SingleRolePermission, objectType repository.ObjectType, level repository.PermissionLevel) bool {
-	return permission.ObjectID == uuid.Nil &&
-		permission.ObjectType == objectType &&
-		permission.Level&level != 0
-}
-
 func getUserBarePermissionsOnly(w http.ResponseWriter, r *http.Request) error {
 	_, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
 	if workspaceId == uuid.Nil {

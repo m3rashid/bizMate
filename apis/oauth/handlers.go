@@ -156,9 +156,11 @@ func userCanAny(permissions repository.RolePermissions, level repository.Permiss
 		if permission.ObjectID != uuid.Nil {
 			continue
 		}
-		if permission.ObjectType == repository.WorkspaceObjectType && permission.Level == repository.PermissionLevelAdmin {
+		if permission.ObjectType == repository.WorkspaceObjectType && permission.Level&repository.PermissionLevelAdmin != 0 {
 			return true
 		}
+		// scopes are verbs, not object types: any object type holding the level is enough here;
+		// the object-level check happens later in CanActor.
 		if permission.Level&level != 0 {
 			return true
 		}
@@ -167,18 +169,7 @@ func userCanAny(permissions repository.RolePermissions, level repository.Permiss
 }
 
 func canUseAgents(permissions repository.RolePermissions) bool {
-	for _, permission := range permissions {
-		if permission.ObjectID != uuid.Nil {
-			continue
-		}
-		if permission.ObjectType == repository.WorkspaceObjectType && permission.Level == repository.PermissionLevelAdmin {
-			return true
-		}
-		if permission.ObjectType == repository.AgentObjectType && permission.Level&repository.PermissionLevelRead != 0 {
-			return true
-		}
-	}
-	return false
+	return permissionservice.Allows(permissions, repository.AgentObjectType, repository.PermissionLevelRead)
 }
 
 // validateClient checks the client exists, allows this redirect URI, and that it is PKCE for our MCP resource.

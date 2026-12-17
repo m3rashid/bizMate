@@ -735,25 +735,10 @@ func (r *runContext) perform(action repository.WorkflowAction) (map[string]inter
 
 // require refuses an action the workflow builder could not perform themselves.
 func (r *runContext) require(objectType repository.ObjectType, level repository.PermissionLevel) error {
-	if hasPermissionLevel(r.held, objectType, level) {
+	if permissionservice.Allows(r.held, objectType, level) {
 		return nil
 	}
 	return fmt.Errorf("workflow owner does not have permission to %s %s", permissionLevelName(level), objectType)
-}
-
-func hasPermissionLevel(held repository.RolePermissions, objectType repository.ObjectType, level repository.PermissionLevel) bool {
-	for _, permission := range held {
-		if permission.ObjectID != uuid.Nil {
-			continue
-		}
-		if permission.ObjectType == repository.WorkspaceObjectType && permission.Level&repository.PermissionLevelAdmin != 0 {
-			return true
-		}
-		if permission.ObjectType == objectType && permission.Level&level != 0 {
-			return true
-		}
-	}
-	return false
 }
 
 func permissionLevelName(level repository.PermissionLevel) string {
