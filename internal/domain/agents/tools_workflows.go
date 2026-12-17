@@ -122,7 +122,6 @@ func deleteWorkflowTool() Tool {
 		return map[string]string{"id": id.String()}, nil
 	}, ToolOptions[getWorkflowInput, map[string]string]{
 		Description: "Delete an automation. Requires approval.",
-		Schema:      json.RawMessage(`{"type":"object","required":["id"],"properties":{"id":{"type":"string"}}}`),
 		ObjectType:  repository.WorkflowObjectType,
 		Level:       repository.PermissionLevelDelete,
 		Risk:        RiskHighWrite,
@@ -152,7 +151,6 @@ func runWorkflowTool() Tool {
 		return map[string]string{"id": run.ID.String()}, nil
 	}, ToolOptions[getWorkflowInput, map[string]string]{
 		Description: "Run a workflow now with its configured trigger payload. Requires approval: actions may reach outside the workspace.",
-		Schema:      json.RawMessage(`{"type":"object","required":["id"],"properties":{"id":{"type":"string"}}}`),
 		ObjectType:  repository.WorkflowObjectType,
 		Level:       repository.PermissionLevelUpdate,
 		Risk:        RiskHighWrite,

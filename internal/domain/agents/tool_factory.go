@@ -31,14 +31,16 @@ type Operation[In, Out any] func(ctx context.Context, actor permissions.Actor, i
 // ToolOptions is what the agent layer decides and the service cannot: model visibility and risk.
 type ToolOptions[In, Out any] struct {
 	Description string
-	Schema      json.RawMessage
-	ObjectType  repository.ObjectType
-	Level       repository.PermissionLevel
-	Risk        Risk
-	MCPTier     MCPTier
-	Undo        UndoKind
-	TargetID    func(input json.RawMessage) (uuid.UUID, error)
-	Summary     func(Out) string
+	// Schema is only for In types owned by a service or contracts package; agents-local
+	// inputs get their schema from tool_schemas_gen.go (see schema_gen_test.go).
+	Schema     json.RawMessage
+	ObjectType repository.ObjectType
+	Level      repository.PermissionLevel
+	Risk       Risk
+	MCPTier    MCPTier
+	Undo       UndoKind
+	TargetID   func(input json.RawMessage) (uuid.UUID, error)
+	Summary    func(Out) string
 	// Prepare injects context the model must not provide (proposed object id, provenance); runs after decoding.
 	Prepare func(*In, ToolEnv)
 }
@@ -56,10 +58,9 @@ func NewQueriesTool[In, Out any](name string, operation func(ctx context.Context
 }
 
 // NewReadTool is the read-only preset of NewQueriesTool.
-func NewReadTool[In, Out any](name, description string, schema json.RawMessage, objectType repository.ObjectType, summary func(Out) string, operation func(ctx context.Context, env ToolEnv, in In) (Out, error)) Tool {
+func NewReadTool[In, Out any](name, description string, objectType repository.ObjectType, summary func(Out) string, operation func(ctx context.Context, env ToolEnv, in In) (Out, error)) Tool {
 	return NewQueriesTool(name, operation, ToolOptions[In, Out]{
 		Description: description,
-		Schema:      schema,
 		ObjectType:  objectType,
 		Level:       repository.PermissionLevelRead,
 		Risk:        RiskRead,
@@ -68,12 +69,19 @@ func NewReadTool[In, Out any](name, description string, schema json.RawMessage, 
 	})
 }
 
+// toolSchemas holds the generated input schemas, filled by tool_schemas_gen.go.
+var toolSchemas map[string]json.RawMessage
+
 func buildTool[In, Out any](name, source string, options ToolOptions[In, Out], call func(ctx context.Context, env ToolEnv, in In) (Out, error)) Tool {
+	schema := options.Schema
+	if schema == nil {
+		schema = toolSchemas[name]
+	}
 	return Tool{
 		Name:        name,
 		Source:      source,
 		Description: options.Description,
-		InputSchema: options.Schema,
+		InputSchema: schema,
 		ObjectType:  options.ObjectType,
 		Level:       options.Level,
 		Risk:        options.Risk,

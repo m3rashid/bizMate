@@ -2,7 +2,6 @@ package agents
 
 import (
 	"context"
-	"encoding/json"
 
 	"bizMate/internal/data/repository"
 
@@ -46,7 +45,6 @@ func ApprovalStatusTool() Tool {
 		return approvalStatus{Status: approval.Status, ActionStatus: action.Status, RunStatus: run.Status}, nil
 	}, ToolOptions[approvalStatusInput, approvalStatus]{
 		Description: "Check whether a proposed action is still pending, approved, rejected or executed.",
-		Schema:      json.RawMessage(`{"type":"object","required":["approval_id"],"properties":{"approval_id":{"type":"string"}}}`),
 		ObjectType:  repository.AgentObjectType,
 		Level:       repository.PermissionLevelRead,
 		Risk:        RiskRead,

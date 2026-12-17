@@ -2,7 +2,6 @@ package agents
 
 import (
 	"context"
-	"encoding/json"
 	"strings"
 	"time"
 
@@ -73,9 +72,9 @@ func replaceProjectMembers(ctx context.Context, queries *repository.Queries, pro
 
 type createProjectInput struct {
 	Name        string      `json:"name"`
-	Description string      `json:"description"`
-	Status      string      `json:"status"`
-	TargetDate  *time.Time  `json:"target_date"`
+	Description string      `json:"description" optional:"true"`
+	Status      string      `json:"status" enum:"active|paused|completed|archived" optional:"true"`
+	TargetDate  *time.Time  `json:"target_date" desc:"RFC3339"`
 	Members     []uuid.UUID `json:"members"`
 }
 
@@ -118,7 +117,6 @@ func createProjectTool() Tool {
 		return map[string]string{"id": id.String()}, nil
 	}, ToolOptions[createProjectInput, map[string]string]{
 		Description: "Create a project, optionally with members. The change is proposed and needs approval unless the agent may act within scope.",
-		Schema:      json.RawMessage(`{"type":"object","required":["name"],"properties":{"name":{"type":"string"},"description":{"type":"string"},"status":{"type":"string","enum":["active","paused","completed","archived"]},"target_date":{"type":"string","description":"RFC3339"},"members":{"type":"array","items":{"type":"string"}}}}`),
 		ObjectType:  repository.ProjectObjectType,
 		Level:       repository.PermissionLevelCreate,
 		Risk:        RiskLowWrite,
@@ -132,8 +130,8 @@ type updateProjectInput struct {
 	ID          string      `json:"id"`
 	Name        string      `json:"name"`
 	Description *string     `json:"description"`
-	Status      *string     `json:"status"`
-	TargetDate  *time.Time  `json:"target_date"`
+	Status      *string     `json:"status" enum:"active|paused|completed|archived"`
+	TargetDate  *time.Time  `json:"target_date" desc:"RFC3339"`
 	Members     []uuid.UUID `json:"members"`
 }
 
@@ -190,7 +188,6 @@ func updateProjectTool() Tool {
 		return map[string]string{"id": existing.ID.String()}, nil
 	}, ToolOptions[updateProjectInput, map[string]string]{
 		Description: "Update a project's name and optionally its description, status, target date or members.",
-		Schema:      json.RawMessage(`{"type":"object","required":["id","name"],"properties":{"id":{"type":"string"},"name":{"type":"string"},"description":{"type":"string"},"status":{"type":"string","enum":["active","paused","completed","archived"]},"target_date":{"type":"string","description":"RFC3339"},"members":{"type":"array","items":{"type":"string"}}}}`),
 		ObjectType:  repository.ProjectObjectType,
 		Level:       repository.PermissionLevelUpdate,
 		Risk:        RiskLowWrite,
@@ -221,7 +218,6 @@ func deleteProjectTool() Tool {
 		return map[string]string{"id": id.String()}, nil
 	}, ToolOptions[getProjectInput, map[string]string]{
 		Description: "Delete a project. Its tasks are kept and become unassigned. Requires approval.",
-		Schema:      json.RawMessage(`{"type":"object","required":["id"],"properties":{"id":{"type":"string"}}}`),
 		ObjectType:  repository.ProjectObjectType,
 		Level:       repository.PermissionLevelDelete,
 		Risk:        RiskHighWrite,

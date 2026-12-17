@@ -2,7 +2,6 @@ package agents
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"strings"
 
@@ -59,7 +58,6 @@ type getCalendarEventInput struct {
 
 func getCalendarEventTool() Tool {
 	return NewReadTool("events.get", "Get one calendar event by id, if it is visible to you.",
-		json.RawMessage(`{"type":"object","required":["id"],"properties":{"id":{"type":"string"}}}`),
 		repository.CalendarEventObjectType,
 		func(event repository.CalendarEvent) string { return "Event " + event.Name },
 		func(ctx context.Context, env ToolEnv, in getCalendarEventInput) (repository.CalendarEvent, error) {
@@ -76,14 +74,14 @@ func getCalendarEventTool() Tool {
 type updateCalendarEventInput struct {
 	EventID         string `json:"event_id"`
 	Name            string `json:"name"`
-	StartTime       string `json:"start_time"`
-	EndTime         string `json:"end_time"`
-	Description     string `json:"description"`
-	Location        string `json:"location"`
-	IsAllDay        bool   `json:"is_all_day"`
+	StartTime       string `json:"start_time" desc:"RFC3339"`
+	EndTime         string `json:"end_time" desc:"RFC3339"`
+	Description     string `json:"description" optional:"true"`
+	Location        string `json:"location" optional:"true"`
+	IsAllDay        bool   `json:"is_all_day" optional:"true"`
 	IsPrivate       *bool  `json:"is_private"`
-	Color           string `json:"color"`
-	ReminderMinutes int32  `json:"reminder_minutes"`
+	Color           string `json:"color" optional:"true"`
+	ReminderMinutes int32  `json:"reminder_minutes" optional:"true"`
 }
 
 func updateCalendarEventTool() Tool {
@@ -122,17 +120,12 @@ func updateCalendarEventTool() Tool {
 		return map[string]string{"id": meta.ID.String()}, nil
 	}, ToolOptions[updateCalendarEventInput, map[string]string]{
 		Description: "Update a non-recurring calendar event you created (or any event as a workspace admin).",
-		Schema: json.RawMessage(`{"type":"object","required":["event_id","name","start_time","end_time"],"properties":{
-			"event_id":{"type":"string"},"name":{"type":"string"},
-			"start_time":{"type":"string","description":"RFC3339"},"end_time":{"type":"string","description":"RFC3339"},
-			"description":{"type":"string"},"location":{"type":"string"},"is_all_day":{"type":"boolean"},
-			"is_private":{"type":"boolean"},"color":{"type":"string"},"reminder_minutes":{"type":"integer"}}}`),
-		ObjectType: repository.CalendarEventObjectType,
-		Level:      repository.PermissionLevelUpdate,
-		Risk:       RiskLowWrite,
-		MCPTier:    MCPTierAct,
-		Undo:       UndoNone,
-		Summary:    func(out map[string]string) string { return "Updated event " + out["id"] },
+		ObjectType:  repository.CalendarEventObjectType,
+		Level:       repository.PermissionLevelUpdate,
+		Risk:        RiskLowWrite,
+		MCPTier:     MCPTierAct,
+		Undo:        UndoNone,
+		Summary:     func(out map[string]string) string { return "Updated event " + out["id"] },
 	})
 }
 
@@ -148,7 +141,6 @@ func deleteCalendarEventTool() Tool {
 		return map[string]string{"id": meta.ID.String()}, nil
 	}, ToolOptions[getCalendarEventInput, map[string]string]{
 		Description: "Delete a non-recurring calendar event you created (or any event as a workspace admin). Requires approval.",
-		Schema:      json.RawMessage(`{"type":"object","required":["id"],"properties":{"id":{"type":"string"}}}`),
 		ObjectType:  repository.CalendarEventObjectType,
 		Level:       repository.PermissionLevelDelete,
 		Risk:        RiskHighWrite,

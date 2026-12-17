@@ -81,7 +81,6 @@ func deleteChecklistItemTool() Tool {
 func listTaskLabelsTool() Tool {
 	return NewTool("tasks.labels.list", tasks.ListLabels, ToolOptions[struct{}, []repository.TaskLabel]{
 		Description: "List the task labels of the workspace.",
-		Schema:      json.RawMessage(`{"type":"object","properties":{}}`),
 		ObjectType:  repository.TaskObjectType,
 		Level:       repository.PermissionLevelRead,
 		Risk:        RiskRead,

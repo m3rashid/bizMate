@@ -84,15 +84,14 @@ func getTaskTool() Tool {
 }
 
 type listTasksInput struct {
-	Status    string `json:"status"`
-	ProjectID string `json:"project_id"`
-	Search    string `json:"search"`
-	Limit     int    `json:"limit"`
+	Status    string `json:"status" desc:"Task status filter" optional:"true"`
+	ProjectID string `json:"project_id" desc:"Project UUID" optional:"true"`
+	Search    string `json:"search" optional:"true"`
+	Limit     int    `json:"limit" min:"1" max:"50" optional:"true"`
 }
 
 func listTasksTool() Tool {
 	return NewReadTool("tasks.list", "List tasks in the workspace, optionally filtered by status, project or search text.",
-		json.RawMessage(`{"type":"object","properties":{"status":{"type":"string","description":"Task status filter"},"project_id":{"type":"string","description":"Project UUID"},"search":{"type":"string"},"limit":{"type":"integer","minimum":1,"maximum":50}}}`),
 		repository.TaskObjectType,
 		func(rows []repository.Task) string { return fmt.Sprintf("Found %d tasks.", len(rows)) },
 		func(ctx context.Context, env ToolEnv, in listTasksInput) ([]repository.Task, error) {
@@ -120,7 +119,6 @@ type getProjectInput struct {
 
 func getProjectTool() Tool {
 	return NewReadTool("projects.get", "Read one project by id.",
-		json.RawMessage(`{"type":"object","required":["id"],"properties":{"id":{"type":"string"}}}`),
 		repository.ProjectObjectType,
 		func(project repository.Project) string { return "Project: " + project.Name },
 		func(ctx context.Context, env ToolEnv, in getProjectInput) (repository.Project, error) {
@@ -133,14 +131,13 @@ func getProjectTool() Tool {
 }
 
 type listProjectsInput struct {
-	Status string `json:"status"`
-	Search string `json:"search"`
-	Limit  int    `json:"limit"`
+	Status string `json:"status" optional:"true"`
+	Search string `json:"search" optional:"true"`
+	Limit  int    `json:"limit" min:"1" max:"50" optional:"true"`
 }
 
 func listProjectsTool() Tool {
 	return NewReadTool("projects.list", "List projects in the workspace, optionally filtered by status or search text.",
-		json.RawMessage(`{"type":"object","properties":{"status":{"type":"string"},"search":{"type":"string"},"limit":{"type":"integer","minimum":1,"maximum":50}}}`),
 		repository.ProjectObjectType,
 		func(rows []repository.Project) string { return fmt.Sprintf("Found %d projects.", len(rows)) },
 		func(ctx context.Context, env ToolEnv, in listProjectsInput) ([]repository.Project, error) {
@@ -160,7 +157,6 @@ type getWorkflowInput struct {
 
 func getWorkflowTool() Tool {
 	return NewReadTool("workflows.get", "Read one workflow (automation) by id, including its trigger and actions.",
-		json.RawMessage(`{"type":"object","required":["id"],"properties":{"id":{"type":"string"}}}`),
 		repository.WorkflowObjectType,
 		func(workflow repository.Workflow) string { return "Workflow: " + workflow.Name },
 		func(ctx context.Context, env ToolEnv, in getWorkflowInput) (repository.Workflow, error) {
@@ -174,13 +170,12 @@ func getWorkflowTool() Tool {
 
 type listWorkflowsInput struct {
 	Enabled *bool  `json:"enabled"`
-	Search  string `json:"search"`
-	Limit   int    `json:"limit"`
+	Search  string `json:"search" optional:"true"`
+	Limit   int    `json:"limit" min:"1" max:"50" optional:"true"`
 }
 
 func listWorkflowsTool() Tool {
 	return NewReadTool("workflows.list", "List automations (workflows) in the workspace with their trigger and enabled state.",
-		json.RawMessage(`{"type":"object","properties":{"enabled":{"type":"boolean"},"search":{"type":"string"},"limit":{"type":"integer","minimum":1,"maximum":50}}}`),
 		repository.WorkflowObjectType,
 		func(rows []repository.Workflow) string { return fmt.Sprintf("Found %d workflows.", len(rows)) },
 		func(ctx context.Context, env ToolEnv, in listWorkflowsInput) ([]repository.Workflow, error) {
@@ -195,14 +190,13 @@ func listWorkflowsTool() Tool {
 }
 
 type listWorkflowRunsInput struct {
-	WorkflowID string `json:"workflow_id"`
-	Status     string `json:"status"`
-	Limit      int    `json:"limit"`
+	WorkflowID string `json:"workflow_id" desc:"Workflow UUID" optional:"true"`
+	Status     string `json:"status" optional:"true"`
+	Limit      int    `json:"limit" min:"1" max:"50" optional:"true"`
 }
 
 func listWorkflowRunsTool() Tool {
 	return NewReadTool("workflows.runs.list", "List recent workflow runs, optionally filtered by workflow or status.",
-		json.RawMessage(`{"type":"object","properties":{"workflow_id":{"type":"string","description":"Workflow UUID"},"status":{"type":"string"},"limit":{"type":"integer","minimum":1,"maximum":50}}}`),
 		repository.WorkflowObjectType,
 		func(rows []repository.ListWorkflowRunsRow) string {
 			return fmt.Sprintf("Found %d workflow runs.", len(rows))
@@ -228,14 +222,13 @@ func listWorkflowRunsTool() Tool {
 }
 
 type listFormsInput struct {
-	Search string `json:"search"`
+	Search string `json:"search" optional:"true"`
 	Active *bool  `json:"active"`
-	Limit  int    `json:"limit"`
+	Limit  int    `json:"limit" min:"1" max:"50" optional:"true"`
 }
 
 func listFormsTool() Tool {
 	return NewReadTool("forms.list", "List forms in the workspace, optionally filtered by search text or active state.",
-		json.RawMessage(`{"type":"object","properties":{"search":{"type":"string"},"active":{"type":"boolean"},"limit":{"type":"integer","minimum":1,"maximum":50}}}`),
 		repository.FormObjectType,
 		func(rows []repository.PaginateFormsRow) string { return fmt.Sprintf("Found %d forms.", len(rows)) },
 		func(ctx context.Context, env ToolEnv, in listFormsInput) ([]repository.PaginateFormsRow, error) {
@@ -255,7 +248,6 @@ type getFormInput struct {
 
 func getFormTool() Tool {
 	return NewReadTool("forms.get", "Get one form by id.",
-		json.RawMessage(`{"type":"object","required":["form_id"],"properties":{"form_id":{"type":"string"}}}`),
 		repository.FormObjectType,
 		func(form repository.Form) string { return "Form " + form.Title },
 		func(ctx context.Context, env ToolEnv, in getFormInput) (repository.Form, error) {
@@ -269,12 +261,12 @@ func getFormTool() Tool {
 
 type listFormResponsesInput struct {
 	FormID     string `json:"form_id"`
-	Search     string `json:"search"`
-	Status     string `json:"status"`
-	AssigneeID string `json:"assignee_id"`
-	From       string `json:"from"`
-	To         string `json:"to"`
-	Limit      int    `json:"limit"`
+	Search     string `json:"search" optional:"true"`
+	Status     string `json:"status" enum:"new|reviewed|archived" optional:"true"`
+	AssigneeID string `json:"assignee_id" desc:"a user id, or unassigned" optional:"true"`
+	From       string `json:"from" desc:"RFC3339 or YYYY-MM-DD" optional:"true"`
+	To         string `json:"to" desc:"RFC3339 or YYYY-MM-DD" optional:"true"`
+	Limit      int    `json:"limit" min:"1" max:"50" optional:"true"`
 }
 
 // parseFilterTime accepts RFC3339 or YYYY-MM-DD; a date-only upper bound covers the whole day.
@@ -298,7 +290,6 @@ func parseFilterTime(raw string, isUpperBound bool) (*time.Time, error) {
 
 func listFormResponsesTool() Tool {
 	return NewReadTool("forms.responses.list", "List responses submitted to a form, newest first, optionally filtered by text, status, assignee or date range.",
-		json.RawMessage(`{"type":"object","required":["form_id"],"properties":{"form_id":{"type":"string"},"search":{"type":"string"},"status":{"type":"string","enum":["new","reviewed","archived"]},"assignee_id":{"type":"string","description":"a user id, or unassigned"},"from":{"type":"string","description":"RFC3339 or YYYY-MM-DD"},"to":{"type":"string","description":"RFC3339 or YYYY-MM-DD"},"limit":{"type":"integer","minimum":1,"maximum":50}}}`),
 		repository.FormResponsesObjectType,
 		func(rows []repository.FormResponseView) string { return fmt.Sprintf("Found %d responses.", len(rows)) },
 		func(ctx context.Context, env ToolEnv, in listFormResponsesInput) ([]repository.FormResponseView, error) {
@@ -347,7 +338,6 @@ func listFormResponsesTool() Tool {
 
 func listWorkspaceMembersTool() Tool {
 	return NewReadTool("workspace.members", "List the people in the workspace.",
-		json.RawMessage(`{"type":"object","properties":{}}`),
 		repository.WorkspaceObjectType,
 		func(rows []repository.ListWorkspaceMembersRow) string {
 			return fmt.Sprintf("Found %d members.", len(rows))
@@ -358,13 +348,12 @@ func listWorkspaceMembersTool() Tool {
 }
 
 type listCalendarInput struct {
-	From string `json:"from"`
-	To   string `json:"to"`
+	From string `json:"from" desc:"RFC3339 start" optional:"true"`
+	To   string `json:"to" desc:"RFC3339 end" optional:"true"`
 }
 
 func listCalendarEventsTool() Tool {
 	return NewReadTool("calendar.list", "List calendar events visible to you between two RFC3339 timestamps (default: the next seven days).",
-		json.RawMessage(`{"type":"object","properties":{"from":{"type":"string","description":"RFC3339 start"},"to":{"type":"string","description":"RFC3339 end"}}}`),
 		repository.CalendarEventObjectType,
 		func(rows []repository.CalendarEvent) string { return fmt.Sprintf("Found %d events.", len(rows)) },
 		func(ctx context.Context, env ToolEnv, in listCalendarInput) ([]repository.CalendarEvent, error) {
@@ -398,7 +387,7 @@ func listCalendarEventsTool() Tool {
 
 type searchInput struct {
 	Query string `json:"query"`
-	Limit int    `json:"limit"`
+	Limit int    `json:"limit" min:"1" max:"20" optional:"true"`
 }
 
 type searchResults struct {
@@ -410,7 +399,6 @@ type searchResults struct {
 
 func searchWorkspaceTool() Tool {
 	return NewReadTool("workspace.search", "Search tasks, projects, workflows and forms by text.",
-		json.RawMessage(`{"type":"object","required":["query"],"properties":{"query":{"type":"string"},"limit":{"type":"integer","minimum":1,"maximum":20}}}`),
 		repository.WorkspaceObjectType,
 		func(out searchResults) string {
 			return fmt.Sprintf("Found %d tasks, %d projects, %d workflows, %d forms.", len(out.Tasks), len(out.Projects), len(out.Workflows), len(out.Forms))
@@ -447,14 +435,13 @@ func searchWorkspaceTool() Tool {
 }
 
 type listActivityInput struct {
-	ObjectType string `json:"object_type"`
-	AgentID    string `json:"agent_id"`
-	Limit      int    `json:"limit"`
+	ObjectType string `json:"object_type" optional:"true"`
+	AgentID    string `json:"agent_id" optional:"true"`
+	Limit      int    `json:"limit" min:"1" max:"50" optional:"true"`
 }
 
 func listActivityTool() Tool {
 	return NewReadTool("activity.list", "List recent activity in the workspace, optionally filtered by object type or agent.",
-		json.RawMessage(`{"type":"object","properties":{"object_type":{"type":"string"},"agent_id":{"type":"string"},"limit":{"type":"integer","minimum":1,"maximum":50}}}`),
 		repository.ActivityObjectType,
 		func(rows []mongostore.Log) string { return fmt.Sprintf("Found %d activity entries.", len(rows)) },
 		func(ctx context.Context, env ToolEnv, in listActivityInput) ([]mongostore.Log, error) {
@@ -475,13 +462,12 @@ func listActivityTool() Tool {
 }
 
 type listNotificationsInput struct {
-	Category string `json:"category"`
-	Limit    int    `json:"limit"`
+	Category string `json:"category" optional:"true"`
+	Limit    int    `json:"limit" min:"1" max:"50" optional:"true"`
 }
 
 func listNotificationsTool() Tool {
 	return NewReadTool("notifications.list", "List your notifications in this workspace, newest first, optionally by category.",
-		json.RawMessage(`{"type":"object","properties":{"category":{"type":"string"},"limit":{"type":"integer","minimum":1,"maximum":50}}}`),
 		repository.WorkspaceObjectType,
 		func(rows []repository.Notification) string { return fmt.Sprintf("Found %d notifications.", len(rows)) },
 		func(ctx context.Context, env ToolEnv, in listNotificationsInput) ([]repository.Notification, error) {

@@ -20,10 +20,10 @@ import (
 // CreateTools are the v1 write capabilities: all go through the executor's approval policy; none changes permissions.
 type createEventInput struct {
 	Name      string `json:"name"`
-	StartTime string `json:"start_time"`
-	EndTime   string `json:"end_time"`
-	Location  string `json:"location"`
-	IsAllDay  bool   `json:"is_all_day"`
+	StartTime string `json:"start_time" desc:"RFC3339"`
+	EndTime   string `json:"end_time" desc:"RFC3339"`
+	Location  string `json:"location" optional:"true"`
+	IsAllDay  bool   `json:"is_all_day" optional:"true"`
 	IsPrivate *bool  `json:"is_private"`
 }
 
@@ -75,7 +75,6 @@ func createEventTool() Tool {
 		return map[string]string{"id": env.ObjectID.String()}, nil
 	}, ToolOptions[createEventInput, map[string]string]{
 		Description: "Create a calendar event. The change is proposed and needs approval unless the agent may act within scope.",
-		Schema:      json.RawMessage(`{"type":"object","required":["name","start_time","end_time"],"properties":{"name":{"type":"string"},"start_time":{"type":"string","description":"RFC3339"},"end_time":{"type":"string","description":"RFC3339"},"location":{"type":"string"},"is_all_day":{"type":"boolean"},"is_private":{"type":"boolean"}}}`),
 		ObjectType:  repository.CalendarEventObjectType,
 		Level:       repository.PermissionLevelCreate,
 		Risk:        RiskLowWrite,
@@ -87,8 +86,8 @@ func createEventTool() Tool {
 type sendNotificationInput struct {
 	UserID string `json:"user_id"`
 	Title  string `json:"title"`
-	Body   string `json:"body"`
-	Link   string `json:"link"`
+	Body   string `json:"body" optional:"true"`
+	Link   string `json:"link" optional:"true"`
 }
 
 func sendNotificationTool() Tool {
@@ -131,7 +130,6 @@ func sendNotificationTool() Tool {
 		return map[string]string{"id": id.String()}, nil
 	}, ToolOptions[sendNotificationInput, map[string]string]{
 		Description: "Send an in-app notification to a member of this workspace.",
-		Schema:      json.RawMessage(`{"type":"object","required":["user_id","title"],"properties":{"user_id":{"type":"string"},"title":{"type":"string"},"body":{"type":"string"},"link":{"type":"string"}}}`),
 		ObjectType:  repository.WorkspaceObjectType,
 		Level:       repository.PermissionLevelCreate,
 		// high risk: attacker-steerable content lands in another member's inbox, so it needs a person even under act_within_scope.
@@ -173,7 +171,6 @@ func publishWorkflowTool() Tool {
 		return map[string]string{"id": workflow.ID.String()}, nil
 	}, ToolOptions[publishWorkflowInput, map[string]string]{
 		Description: "Publish (enable) a workflow after reviewing it. Requires approval.",
-		Schema:      json.RawMessage(`{"type":"object","required":["workflow_id"],"properties":{"workflow_id":{"type":"string"}}}`),
 		ObjectType:  repository.WorkflowObjectType,
 		Level:       repository.PermissionLevelUpdate,
 		Risk:        RiskHighWrite,
@@ -203,7 +200,6 @@ func publishFormTool() Tool {
 		return map[string]string{"id": form.ID.String()}, nil
 	}, ToolOptions[publishFormInput, map[string]string]{
 		Description: "Publish (activate) a form after reviewing it. Requires approval.",
-		Schema:      json.RawMessage(`{"type":"object","required":["form_id"],"properties":{"form_id":{"type":"string"}}}`),
 		ObjectType:  repository.FormObjectType,
 		Level:       repository.PermissionLevelUpdate,
 		Risk:        RiskHighWrite,
@@ -227,7 +223,7 @@ func taskIDFromInput(input json.RawMessage) (uuid.UUID, error) {
 }
 
 type inviteMemberInput struct {
-	Email string `json:"email"`
+	Email string `json:"email" format:"email"`
 }
 
 func inviteMemberTool() Tool {
@@ -239,7 +235,6 @@ func inviteMemberTool() Tool {
 		return map[string]string{"id": id.String()}, nil
 	}, ToolOptions[inviteMemberInput, map[string]string]{
 		Description: "Invite a person to this workspace by email. Requires approval.",
-		Schema:      json.RawMessage(`{"type":"object","required":["email"],"properties":{"email":{"type":"string","format":"email"}}}`),
 		ObjectType:  repository.WorkspaceInviteObjectType,
 		Level:       repository.PermissionLevelCreate,
 		Risk:        RiskHighWrite,
