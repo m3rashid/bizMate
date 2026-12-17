@@ -90,7 +90,7 @@ func main() {
 		if err != nil {
 			log.Fatal(err)
 		}
-		workflow.StartScheduler(workflowCtx, repository.New(pgConn))
+		go workflow.StartScheduler(workflowCtx, repository.New(pgConn))
 	}
 
 	// AGENTS_ENABLED is the global kill switch: without it no agent routes, scheduler or queue are wired at all.
