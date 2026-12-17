@@ -93,12 +93,6 @@ func notifyUserOfFormResponse(ctx context.Context, queries *repository.Queries, 
 		InApp:        inApp,
 		PendingEmail: email,
 	}); err != nil {
-		go utils.LogError(
-			notify_form_response,
-			user.Email,
-			form.WorkspaceID,
-			repository.FormResponsesObjectType,
-			repository.LogData{"error": "could not create response notification: " + err.Error(), "form_id": form.ID.String()},
-		)
+		go utils.LogError(notify_form_response, user.Email, form.WorkspaceID, repository.FormResponsesObjectType, repository.LogData{"error": "could not create response notification: " + err.Error(), "form_id": form.ID.String()})
 	}
 }

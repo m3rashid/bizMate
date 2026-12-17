@@ -23,13 +23,7 @@ func createNewForm(w http.ResponseWriter, r *http.Request) error {
 
 	reqBody := contracts.CreateFormWithBodyReqBody{}
 	if err := utils.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
-		go utils.LogError(
-			create_form,
-			userEmail,
-			workspaceId,
-			repository.FormObjectType,
-			repository.LogData{"error": err.Error()},
-		)
+		go utils.LogErrorFor(create_form, userEmail, workspaceId, repository.FormObjectType, err)
 		return utils.NewError(http.StatusBadRequest, err.Error())
 	}
 
@@ -85,13 +79,7 @@ func createNewForm(w http.ResponseWriter, r *http.Request) error {
 		OneResponsePerEmail:     reqBody.OneResponsePerEmail,
 		AllowResponseUpdate:     reqBody.AllowResponseUpdate,
 	}); err != nil {
-		go utils.LogError(
-			create_form,
-			userEmail,
-			workspaceId,
-			repository.FormObjectType,
-			repository.LogData{"error": err.Error()},
-		)
+		go utils.LogErrorFor(create_form, userEmail, workspaceId, repository.FormObjectType, err)
 		return utils.NewError(http.StatusInternalServerError)
 	}
 
@@ -231,13 +219,7 @@ func updateFormById(w http.ResponseWriter, r *http.Request) error {
 
 	reqBody := contracts.UpdateFormReqBody{}
 	if err := utils.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
-		go utils.LogError(
-			update_form,
-			userEmail,
-			workspaceId,
-			repository.FormObjectType,
-			repository.LogData{"error": err.Error()},
-		)
+		go utils.LogErrorFor(update_form, userEmail, workspaceId, repository.FormObjectType, err)
 		return utils.NewError(http.StatusBadRequest, err.Error())
 	}
 
@@ -292,13 +274,7 @@ func updateFormById(w http.ResponseWriter, r *http.Request) error {
 		AllowResponseUpdate:     reqBody.AllowResponseUpdate,
 		NotificationRules:       rules,
 	}); err != nil {
-		go utils.LogError(
-			update_form,
-			userEmail,
-			workspaceId,
-			repository.FormObjectType,
-			repository.LogData{"error": err.Error()},
-		)
+		go utils.LogErrorFor(update_form, userEmail, workspaceId, repository.FormObjectType, err)
 		return utils.NewError(http.StatusBadRequest)
 	}
 
@@ -349,13 +325,7 @@ func deleteFormById(w http.ResponseWriter, r *http.Request) error {
 		ID:          formId,
 		WorkspaceID: workspaceId,
 	}); err != nil {
-		go utils.LogError(
-			delete_form,
-			userEmail,
-			workspaceId,
-			repository.FormObjectType,
-			repository.LogData{"error": err.Error(), "formId": formId.String()},
-		)
+		go utils.LogErrorFor(delete_form, userEmail, workspaceId, repository.FormObjectType, err, repository.LogData{"formId": formId.String()})
 		return utils.NewError(http.StatusInternalServerError)
 	}
 
@@ -372,13 +342,7 @@ func deleteFormById(w http.ResponseWriter, r *http.Request) error {
 		}
 		return nil
 	}); err != nil {
-		go utils.LogError(
-			delete_form,
-			userEmail,
-			workspaceId,
-			repository.FormObjectType,
-			repository.LogData{"error": "collecting assets of responses failed: " + err.Error(), "formId": formId.String()},
-		)
+		go utils.LogError(delete_form, userEmail, workspaceId, repository.FormObjectType, repository.LogData{"error": "collecting assets of responses failed: " + err.Error(), "formId": formId.String()})
 		return utils.NewError(http.StatusInternalServerError)
 	}
 
@@ -386,13 +350,7 @@ func deleteFormById(w http.ResponseWriter, r *http.Request) error {
 		FormID:      formId,
 		WorkspaceID: workspaceId,
 	}); err != nil {
-		go utils.LogError(
-			delete_form,
-			userEmail,
-			workspaceId,
-			repository.FormObjectType,
-			repository.LogData{"error": "cascade delete of responses failed: " + err.Error(), "formId": formId.String()},
-		)
+		go utils.LogError(delete_form, userEmail, workspaceId, repository.FormObjectType, repository.LogData{"error": "cascade delete of responses failed: " + err.Error(), "formId": formId.String()})
 		return utils.NewError(http.StatusInternalServerError)
 	}
 
@@ -403,13 +361,7 @@ func deleteFormById(w http.ResponseWriter, r *http.Request) error {
 			continue
 		}
 		if err := utils.Delete(r.Context(), queries, asset); err != nil {
-			go utils.LogError(
-				delete_form,
-				userEmail,
-				workspaceId,
-				repository.FormObjectType,
-				repository.LogData{"error": "cascade delete of asset failed: " + err.Error(), "formId": formId.String(), "assetId": id.String()},
-			)
+			go utils.LogError(delete_form, userEmail, workspaceId, repository.FormObjectType, repository.LogData{"error": "cascade delete of asset failed: " + err.Error(), "formId": formId.String(), "assetId": id.String()})
 		}
 	}
 
@@ -421,13 +373,7 @@ func deleteFormById(w http.ResponseWriter, r *http.Request) error {
 		FormID:      formId,
 		WorkspaceID: workspaceId,
 	}); err != nil {
-		go utils.LogError(
-			delete_form,
-			userEmail,
-			workspaceId,
-			repository.FormObjectType,
-			repository.LogData{"error": "cascade delete of drafts failed: " + err.Error(), "formId": formId.String()},
-		)
+		go utils.LogError(delete_form, userEmail, workspaceId, repository.FormObjectType, repository.LogData{"error": "cascade delete of drafts failed: " + err.Error(), "formId": formId.String()})
 		return utils.NewError(http.StatusInternalServerError)
 	}
 

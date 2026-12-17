@@ -71,13 +71,7 @@ func createWorkspace(w http.ResponseWriter, r *http.Request) error {
 	}
 	reqBody := contracts.CreateWorkspaceReq{}
 	if err := utils.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
-		go utils.LogError(
-			create_workspace,
-			userEmail,
-			uuid.Nil,
-			repository.WorkspaceObjectType,
-			repository.LogData{"error": err.Error()},
-		)
+		go utils.LogErrorFor(create_workspace, userEmail, uuid.Nil, repository.WorkspaceObjectType, err)
 		return utils.NewError(http.StatusBadRequest, err.Error())
 	}
 
@@ -113,13 +107,7 @@ func createWorkspace(w http.ResponseWriter, r *http.Request) error {
 	})
 
 	if err != nil {
-		go utils.LogError(
-			create_workspace,
-			userEmail,
-			newWorkspaceId,
-			repository.WorkspaceObjectType,
-			repository.LogData{"error": err.Error()},
-		)
+		go utils.LogErrorFor(create_workspace, userEmail, newWorkspaceId, repository.WorkspaceObjectType, err)
 		_ = tx.Rollback(r.Context())
 		return utils.NewError(http.StatusInternalServerError)
 	}
@@ -128,13 +116,7 @@ func createWorkspace(w http.ResponseWriter, r *http.Request) error {
 		UserID:      userId,
 		WorkspaceID: newWorkspaceId,
 	}); err != nil {
-		go utils.LogError(
-			create_workspace,
-			userEmail,
-			newWorkspaceId,
-			repository.WorkspaceObjectType,
-			repository.LogData{"error": err.Error()},
-		)
+		go utils.LogErrorFor(create_workspace, userEmail, newWorkspaceId, repository.WorkspaceObjectType, err)
 		_ = tx.Rollback(r.Context())
 		return utils.NewError(http.StatusInternalServerError)
 	}
@@ -146,38 +128,20 @@ func createWorkspace(w http.ResponseWriter, r *http.Request) error {
 		ObjectType:  repository.WorkspaceObjectType,
 		Level:       repository.PermissionLevelAdmin,
 	}); err != nil {
-		go utils.LogError(
-			create_workspace,
-			userEmail,
-			newWorkspaceId,
-			repository.WorkspaceObjectType,
-			repository.LogData{"error": err.Error()},
-		)
+		go utils.LogErrorFor(create_workspace, userEmail, newWorkspaceId, repository.WorkspaceObjectType, err)
 		_ = tx.Rollback(r.Context())
 		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	if err := seedDefaultRoles(r.Context(), txQueries, newWorkspaceId, userId); err != nil {
-		go utils.LogError(
-			create_workspace,
-			userEmail,
-			newWorkspaceId,
-			repository.WorkspaceObjectType,
-			repository.LogData{"error": err.Error()},
-		)
+		go utils.LogErrorFor(create_workspace, userEmail, newWorkspaceId, repository.WorkspaceObjectType, err)
 		_ = tx.Rollback(r.Context())
 		return utils.NewError(http.StatusInternalServerError)
 	}
 
 	err = tx.Commit(r.Context())
 	if err != nil {
-		go utils.LogError(
-			create_workspace,
-			userEmail,
-			newWorkspaceId,
-			repository.WorkspaceObjectType,
-			repository.LogData{"error": err.Error()},
-		)
+		go utils.LogErrorFor(create_workspace, userEmail, newWorkspaceId, repository.WorkspaceObjectType, err)
 		return utils.NewError(http.StatusInternalServerError)
 	}
 	go utils.LogInfo(
@@ -199,13 +163,7 @@ func removeUserFromWorkspace(w http.ResponseWriter, r *http.Request) error {
 	}
 	reqBody := contracts.RemoveUserFromWorkspaceReqBody{}
 	if err := utils.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
-		go utils.LogError(
-			remove_user_from_workspace,
-			userEmail,
-			workspaceId,
-			repository.WorkspaceObjectType,
-			repository.LogData{"error": err.Error()},
-		)
+		go utils.LogErrorFor(remove_user_from_workspace, userEmail, workspaceId, repository.WorkspaceObjectType, err)
 		return utils.NewError(http.StatusBadRequest, err.Error())
 	}
 
@@ -223,13 +181,7 @@ func removeUserFromWorkspace(w http.ResponseWriter, r *http.Request) error {
 		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Transfer workspace ownership before removing the owner"))
 	}
 	if err := removeMemberAndGrants(r.Context(), queries, reqBody.UserID, workspaceId); err != nil {
-		go utils.LogError(
-			remove_user_from_workspace,
-			userEmail,
-			workspaceId,
-			repository.WorkspaceObjectType,
-			repository.LogData{"error": err.Error()},
-		)
+		go utils.LogErrorFor(remove_user_from_workspace, userEmail, workspaceId, repository.WorkspaceObjectType, err)
 		return utils.NewError(http.StatusInternalServerError)
 	}
 
@@ -258,13 +210,7 @@ func removeUserFromWorkspace(w http.ResponseWriter, r *http.Request) error {
 			removedUser.Name,
 			workspace.Name,
 		)); err != nil {
-			utils.LogError(
-				remove_user_from_workspace,
-				userEmail,
-				workspaceId,
-				repository.WorkspaceObjectType,
-				repository.LogData{"error": err.Error()},
-			)
+			utils.LogErrorFor(remove_user_from_workspace, userEmail, workspaceId, repository.WorkspaceObjectType, err)
 		}
 	}()
 	utils.SendJSON(w, http.StatusOK, utils.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "User removed from workspace successfully")))

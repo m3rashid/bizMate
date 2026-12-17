@@ -40,13 +40,7 @@ func forgotPassword(w http.ResponseWriter, r *http.Request) error {
 	user, err := queries.GetUserByEmail(r.Context(), email)
 	if err != nil {
 		if !errors.Is(err, pgx.ErrNoRows) {
-			go utils.LogError(
-				forgot_password,
-				email,
-				uuid.Nil,
-				repository.UserObjectType,
-				repository.LogData{"error": err.Error()},
-			)
+			go utils.LogErrorFor(forgot_password, email, uuid.Nil, repository.UserObjectType, err)
 			return utils.NewError(http.StatusInternalServerError)
 		}
 		utils.SendJSON(w, http.StatusOK, utils.SendResponse[any](nil, genericMessage))
@@ -60,13 +54,7 @@ func forgotPassword(w http.ResponseWriter, r *http.Request) error {
 
 	token, err := generatePasswordResetToken(user.ID, user.Email, user.Password)
 	if err != nil {
-		go utils.LogError(
-			forgot_password,
-			user.Email,
-			uuid.Nil,
-			repository.UserObjectType,
-			repository.LogData{"error": err.Error()},
-		)
+		go utils.LogErrorFor(forgot_password, user.Email, uuid.Nil, repository.UserObjectType, err)
 		utils.SendJSON(w, http.StatusOK, utils.SendResponse[any](nil, genericMessage))
 		return nil
 	}
@@ -83,13 +71,7 @@ func forgotPassword(w http.ResponseWriter, r *http.Request) error {
 			user.Name,
 			passwordResetLink(token),
 		)); err != nil {
-			utils.LogError(
-				forgot_password,
-				user.Email,
-				uuid.Nil,
-				repository.UserObjectType,
-				repository.LogData{"error": err.Error()},
-			)
+			utils.LogErrorFor(forgot_password, user.Email, uuid.Nil, repository.UserObjectType, err)
 		}
 	}()
 
@@ -145,13 +127,7 @@ func resetPassword(w http.ResponseWriter, r *http.Request) error {
 		OldPassword: user.Password,
 	})
 	if err != nil {
-		go utils.LogError(
-			reset_password,
-			user.Email,
-			uuid.Nil,
-			repository.UserObjectType,
-			repository.LogData{"error": err.Error()},
-		)
+		go utils.LogErrorFor(reset_password, user.Email, uuid.Nil, repository.UserObjectType, err)
 		return utils.NewError(http.StatusInternalServerError)
 	}
 	// another request used this link (or changed the password) between read and update: the hash no longer matched.

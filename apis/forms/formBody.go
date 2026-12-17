@@ -26,13 +26,7 @@ func updateFormBody(w http.ResponseWriter, r *http.Request) error {
 
 	reqBody := contracts.FormBodyReqBody{}
 	if err := utils.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
-		go utils.LogError(
-			update_form_body,
-			userEmail,
-			workspaceId,
-			repository.FormObjectType,
-			repository.LogData{"error": err.Error()},
-		)
+		go utils.LogErrorFor(update_form_body, userEmail, workspaceId, repository.FormObjectType, err)
 		return utils.NewError(http.StatusBadRequest, err.Error())
 	}
 
@@ -51,13 +45,7 @@ func updateFormBody(w http.ResponseWriter, r *http.Request) error {
 		WorkspaceID: workspaceId,
 	})
 	if err != nil || form.ID == uuid.Nil {
-		go utils.LogError(
-			update_form_body,
-			userEmail,
-			workspaceId,
-			repository.FormObjectType,
-			repository.LogData{"error": err.Error()},
-		)
+		go utils.LogErrorFor(update_form_body, userEmail, workspaceId, repository.FormObjectType, err)
 		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Form not found"))
 	}
 
@@ -85,13 +73,7 @@ func updateFormBody(w http.ResponseWriter, r *http.Request) error {
 		SubmitText:  reqBody.SubmitText,
 		CancelText:  reqBody.CancelText,
 	}); err != nil {
-		go utils.LogError(
-			update_form_body,
-			userEmail,
-			workspaceId,
-			repository.FormObjectType,
-			repository.LogData{"error": err.Error(), "formId": form.ID.String()},
-		)
+		go utils.LogErrorFor(update_form_body, userEmail, workspaceId, repository.FormObjectType, err, repository.LogData{"formId": form.ID.String()})
 		return utils.NewError(http.StatusInternalServerError)
 	}
 

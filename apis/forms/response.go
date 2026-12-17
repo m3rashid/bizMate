@@ -42,13 +42,7 @@ func submitFormResponse(w http.ResponseWriter, r *http.Request) error {
 
 	reqBody := contracts.FormResponseReqBody{}
 	if err := utils.ParseBodyAndValidateHTTP(r, &reqBody); err != nil || formId == "" {
-		go utils.LogError(
-			create_form_response,
-			userEmail,
-			uuid.Nil,
-			repository.FormResponsesObjectType,
-			repository.LogData{"error": err.Error()},
-		)
+		go utils.LogErrorFor(create_form_response, userEmail, uuid.Nil, repository.FormResponsesObjectType, err)
 		return utils.NewError(http.StatusBadRequest, err.Error())
 	}
 
@@ -74,13 +68,7 @@ func submitFormResponse(w http.ResponseWriter, r *http.Request) error {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown form"))
 		}
-		go utils.LogError(
-			create_form_response,
-			userEmail,
-			uuid.Nil,
-			repository.FormResponsesObjectType,
-			repository.LogData{"error": err.Error()},
-		)
+		go utils.LogErrorFor(create_form_response, userEmail, uuid.Nil, repository.FormResponsesObjectType, err)
 		utils.SendStatus(w, http.StatusInternalServerError)
 		return nil
 	}
@@ -247,13 +235,7 @@ func submitFormResponse(w http.ResponseWriter, r *http.Request) error {
 		if utils.IsUniqueViolation(err) {
 			return utils.NewError(http.StatusConflict, i18n.ToLocalStringCtx(r.Context(), "You have already responded to this form"))
 		}
-		go utils.LogError(
-			create_form_response,
-			userEmail,
-			form.WorkspaceID,
-			repository.FormResponsesObjectType,
-			repository.LogData{"error": err.Error(), "form_id": form.ID.String()},
-		)
+		go utils.LogErrorFor(create_form_response, userEmail, form.WorkspaceID, repository.FormResponsesObjectType, err, repository.LogData{"form_id": form.ID.String()})
 		return utils.NewError(http.StatusInternalServerError, i18n.ToLocalStringCtx(r.Context(), "Could not save response"))
 	}
 
@@ -274,24 +256,12 @@ func submitFormResponse(w http.ResponseWriter, r *http.Request) error {
 				FormID:      form.ID,
 				WorkspaceID: form.WorkspaceID,
 			}); cleanupErr != nil {
-				go utils.LogError(
-					create_form_response,
-					userEmail,
-					form.WorkspaceID,
-					repository.FormResponsesObjectType,
-					repository.LogData{"error": "cleanup of response for a deleted form failed: " + cleanupErr.Error(), "form_id": form.ID.String()},
-				)
+				go utils.LogError(create_form_response, userEmail, form.WorkspaceID, repository.FormResponsesObjectType, repository.LogData{"error": "cleanup of response for a deleted form failed: " + cleanupErr.Error(), "form_id": form.ID.String()})
 			}
 			return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown form"))
 		}
 		// The response is already saved: a failed re-check must not turn it into an error the user retries into a duplicate.
-		go utils.LogError(
-			create_form_response,
-			userEmail,
-			form.WorkspaceID,
-			repository.FormResponsesObjectType,
-			repository.LogData{"error": "could not re-check form after saving response: " + err.Error(), "form_id": form.ID.String()},
-		)
+		go utils.LogError(create_form_response, userEmail, form.WorkspaceID, repository.FormResponsesObjectType, repository.LogData{"error": "could not re-check form after saving response: " + err.Error(), "form_id": form.ID.String()})
 	}
 
 	// live analytics: a fresh response must not be served from the cached analysis

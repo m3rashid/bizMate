@@ -20,15 +20,7 @@ func createRole(w http.ResponseWriter, r *http.Request) error {
 
 	reqBody := contracts.CreateRoleReqBody{}
 	if err := utils.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
-		go utils.LogError(
-			create_role,
-			userEmail,
-			workspaceId,
-			repository.RoleObjectType,
-			repository.LogData{
-				"error": err.Error(),
-			},
-		)
+		go utils.LogErrorFor(create_role, userEmail, workspaceId, repository.RoleObjectType, err)
 		return utils.NewError(http.StatusBadRequest, err.Error())
 	}
 	if hasObjectScopedPermissions(reqBody.Permissions) {
@@ -40,15 +32,7 @@ func createRole(w http.ResponseWriter, r *http.Request) error {
 
 	uuidv7, err := utils.GenerateUuidV7()
 	if err != nil {
-		go utils.LogError(
-			create_role,
-			userEmail,
-			workspaceId,
-			repository.RoleObjectType,
-			repository.LogData{
-				"error": err.Error(),
-			},
-		)
+		go utils.LogErrorFor(create_role, userEmail, workspaceId, repository.RoleObjectType, err)
 		return utils.NewError(http.StatusInternalServerError)
 	}
 
@@ -66,15 +50,7 @@ func createRole(w http.ResponseWriter, r *http.Request) error {
 		Permissions: reqBody.Permissions,
 		CreatedByID: userId,
 	}); err != nil {
-		go utils.LogError(
-			create_role,
-			userEmail,
-			workspaceId,
-			repository.RoleObjectType,
-			repository.LogData{
-				"error": err.Error(),
-			},
-		)
+		go utils.LogErrorFor(create_role, userEmail, workspaceId, repository.RoleObjectType, err)
 		return utils.NewError(http.StatusInternalServerError)
 	}
 
@@ -161,15 +137,7 @@ func updateRole(w http.ResponseWriter, r *http.Request) error {
 
 	reqBody := contracts.UpdateRoleReqBody{}
 	if err := utils.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
-		go utils.LogError(
-			update_role,
-			userEmail,
-			workspaceId,
-			repository.RoleObjectType,
-			repository.LogData{
-				"error": err.Error(),
-			},
-		)
+		go utils.LogErrorFor(update_role, userEmail, workspaceId, repository.RoleObjectType, err)
 		return utils.NewError(http.StatusBadRequest, err.Error())
 	}
 	if hasObjectScopedPermissions(reqBody.Permissions) {
@@ -209,15 +177,7 @@ func updateRole(w http.ResponseWriter, r *http.Request) error {
 		Permissions: reqBody.Permissions,
 		WorkspaceID: workspaceId,
 	}); err != nil {
-		go utils.LogError(
-			update_role,
-			userEmail,
-			workspaceId,
-			repository.RoleObjectType,
-			repository.LogData{
-				"error": err.Error(),
-			},
-		)
+		go utils.LogErrorFor(update_role, userEmail, workspaceId, repository.RoleObjectType, err)
 		return utils.NewError(http.StatusInternalServerError)
 	}
 
@@ -240,15 +200,7 @@ func deleteRole(w http.ResponseWriter, r *http.Request) error {
 
 	reqBody := contracts.DeleteRoleReqBody{}
 	if err := utils.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
-		go utils.LogError(
-			delete_role,
-			userEmail,
-			workspaceId,
-			repository.RoleObjectType,
-			repository.LogData{
-				"error": err.Error(),
-			},
-		)
+		go utils.LogErrorFor(delete_role, userEmail, workspaceId, repository.RoleObjectType, err)
 		return utils.NewError(http.StatusBadRequest, err.Error())
 	}
 
@@ -293,15 +245,7 @@ func deleteRole(w http.ResponseWriter, r *http.Request) error {
 		WorkspaceID: workspaceId,
 		ID:          reqBody.RoleId,
 	}); err != nil {
-		go utils.LogError(
-			delete_role,
-			userEmail,
-			workspaceId,
-			repository.RoleObjectType,
-			repository.LogData{
-				"error": err.Error(),
-			},
-		)
+		go utils.LogErrorFor(delete_role, userEmail, workspaceId, repository.RoleObjectType, err)
 		return utils.NewError(http.StatusInternalServerError)
 	}
 	if err := tx.Commit(r.Context()); err != nil {
@@ -330,15 +274,7 @@ func addUserToRole(w http.ResponseWriter, r *http.Request) error {
 
 	reqBody := contracts.AddRemoveUserToRoleReqBody{}
 	if err := utils.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
-		go utils.LogError(
-			add_user_to_role,
-			userEmail,
-			workspaceId,
-			repository.RoleObjectType,
-			repository.LogData{
-				"error": err.Error(),
-			},
-		)
+		go utils.LogErrorFor(add_user_to_role, userEmail, workspaceId, repository.RoleObjectType, err)
 		return utils.NewError(http.StatusBadRequest, err.Error())
 	}
 
@@ -381,15 +317,7 @@ func addUserToRole(w http.ResponseWriter, r *http.Request) error {
 		WorkspaceID: workspaceId,
 	})
 	if err != nil {
-		go utils.LogError(
-			add_user_to_role,
-			userEmail,
-			workspaceId,
-			repository.RoleObjectType,
-			repository.LogData{
-				"error": err.Error(),
-			},
-		)
+		go utils.LogErrorFor(add_user_to_role, userEmail, workspaceId, repository.RoleObjectType, err)
 		return utils.NewError(http.StatusInternalServerError)
 	}
 	if rowsAffected == 0 {
@@ -418,15 +346,7 @@ func removeUserFromRole(w http.ResponseWriter, r *http.Request) error {
 
 	reqBody := contracts.AddRemoveUserToRoleReqBody{}
 	if err := utils.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
-		go utils.LogError(
-			remove_user_from_role,
-			userEmail,
-			workspaceId,
-			repository.RoleObjectType,
-			repository.LogData{
-				"error": err.Error(),
-			},
-		)
+		go utils.LogErrorFor(remove_user_from_role, userEmail, workspaceId, repository.RoleObjectType, err)
 		return utils.NewError(http.StatusBadRequest, err.Error())
 	}
 
@@ -465,15 +385,7 @@ func removeUserFromRole(w http.ResponseWriter, r *http.Request) error {
 		RoleID:      reqBody.RoleId,
 		WorkspaceID: workspaceId,
 	}); err != nil {
-		go utils.LogError(
-			remove_user_from_role,
-			userEmail,
-			workspaceId,
-			repository.RoleObjectType,
-			repository.LogData{
-				"error": err.Error(),
-			},
-		)
+		go utils.LogErrorFor(remove_user_from_role, userEmail, workspaceId, repository.RoleObjectType, err)
 		return utils.NewError(http.StatusInternalServerError)
 	}
 	permissionservice.InvalidateUserPermissions(reqBody.UserId, workspaceId)
@@ -499,15 +411,7 @@ func addBarePermissionToUser(w http.ResponseWriter, r *http.Request) error {
 
 	reqBody := contracts.AddBarePermissionReqBody{}
 	if err := utils.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
-		go utils.LogError(
-			add_bare_permission_to_user,
-			userEmail,
-			workspaceId,
-			repository.RoleObjectType,
-			repository.LogData{
-				"error": err.Error(),
-			},
-		)
+		go utils.LogErrorFor(add_bare_permission_to_user, userEmail, workspaceId, repository.RoleObjectType, err)
 		return utils.NewError(http.StatusBadRequest, err.Error())
 	}
 
@@ -570,15 +474,7 @@ func addBarePermissionToUser(w http.ResponseWriter, r *http.Request) error {
 		ObjectID:    reqBody.ObjectId,
 		Level:       reqBody.Level,
 	}); err != nil {
-		go utils.LogError(
-			add_bare_permission_to_user,
-			userEmail,
-			workspaceId,
-			repository.RoleObjectType,
-			repository.LogData{
-				"error": err.Error(),
-			},
-		)
+		go utils.LogErrorFor(add_bare_permission_to_user, userEmail, workspaceId, repository.RoleObjectType, err)
 		return utils.NewError(http.StatusInternalServerError)
 	}
 	permissionservice.InvalidateUserPermissions(reqBody.UserId, workspaceId)
@@ -606,15 +502,7 @@ func removeBarePermissionFromUser(w http.ResponseWriter, r *http.Request) error 
 
 	reqBody := contracts.AddBarePermissionReqBody{}
 	if err := utils.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
-		go utils.LogError(
-			remove_bare_permission_from_user,
-			userEmail,
-			workspaceId,
-			repository.RoleObjectType,
-			repository.LogData{
-				"error": err.Error(),
-			},
-		)
+		go utils.LogErrorFor(remove_bare_permission_from_user, userEmail, workspaceId, repository.RoleObjectType, err)
 		return utils.NewError(http.StatusBadRequest, err.Error())
 	}
 
@@ -667,15 +555,7 @@ func removeBarePermissionFromUser(w http.ResponseWriter, r *http.Request) error 
 		ObjectType:  reqBody.ObjectType,
 		ObjectID:    reqBody.ObjectId,
 	}); err != nil {
-		go utils.LogError(
-			remove_bare_permission_from_user,
-			userEmail,
-			workspaceId,
-			repository.RoleObjectType,
-			repository.LogData{
-				"error": err.Error(),
-			},
-		)
+		go utils.LogErrorFor(remove_bare_permission_from_user, userEmail, workspaceId, repository.RoleObjectType, err)
 		return utils.NewError(http.StatusInternalServerError)
 	}
 	permissionservice.InvalidateUserPermissions(reqBody.UserId, workspaceId)

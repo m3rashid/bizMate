@@ -238,13 +238,7 @@ func createCalendarEvent(w http.ResponseWriter, r *http.Request) error {
 
 	reqBody := contracts.CreateCalendarEventReqBody{}
 	if err := utils.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
-		go utils.LogError(
-			create_event,
-			userEmail,
-			workspaceId,
-			repository.CalendarEventObjectType,
-			repository.LogData{"error": err.Error()},
-		)
+		go utils.LogErrorFor(create_event, userEmail, workspaceId, repository.CalendarEventObjectType, err)
 		return utils.NewError(http.StatusBadRequest, err.Error())
 	}
 
@@ -278,23 +272,11 @@ func createCalendarEvent(w http.ResponseWriter, r *http.Request) error {
 		workspaceId, id, userId, reqBody, startTime, endTime,
 		utils.Ternary(reqBody.RecurrenceRule != "", &reqBody.RecurrenceRule, (*string)(nil)),
 	), attendeeIds); err != nil {
-		go utils.LogError(
-			create_event,
-			userEmail,
-			workspaceId,
-			repository.CalendarEventObjectType,
-			repository.LogData{"error": err.Error()},
-		)
+		go utils.LogErrorFor(create_event, userEmail, workspaceId, repository.CalendarEventObjectType, err)
 		return utils.NewError(http.StatusInternalServerError)
 	}
 	if err := tx.Commit(r.Context()); err != nil {
-		go utils.LogError(
-			create_event,
-			userEmail,
-			workspaceId,
-			repository.CalendarEventObjectType,
-			repository.LogData{"error": err.Error()},
-		)
+		go utils.LogErrorFor(create_event, userEmail, workspaceId, repository.CalendarEventObjectType, err)
 		return utils.NewError(http.StatusInternalServerError)
 	}
 
@@ -336,13 +318,7 @@ func updateCalendarEvent(w http.ResponseWriter, r *http.Request) error {
 
 	reqBody := contracts.UpdateCalendarEventReqBody{}
 	if err := utils.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
-		go utils.LogError(
-			update_event,
-			userEmail,
-			workspaceId,
-			repository.CalendarEventObjectType,
-			repository.LogData{"error": err.Error()},
-		)
+		go utils.LogErrorFor(update_event, userEmail, workspaceId, repository.CalendarEventObjectType, err)
 		return utils.NewError(http.StatusBadRequest, err.Error())
 	}
 
@@ -488,13 +464,7 @@ func updateCalendarEvent(w http.ResponseWriter, r *http.Request) error {
 		Color:           utils.Ternary(reqBody.Color != "", &reqBody.Color, (*string)(nil)),
 		ReminderMinutes: reqBody.ReminderMinutes,
 	}); err != nil {
-		go utils.LogError(
-			update_event,
-			userEmail,
-			workspaceId,
-			repository.CalendarEventObjectType,
-			repository.LogData{"error": err.Error(), "event_id": reqBody.EventId.String()},
-		)
+		go utils.LogErrorFor(update_event, userEmail, workspaceId, repository.CalendarEventObjectType, err, repository.LogData{"event_id": reqBody.EventId.String()})
 		return utils.NewError(http.StatusInternalServerError)
 	}
 
@@ -503,13 +473,7 @@ func updateCalendarEvent(w http.ResponseWriter, r *http.Request) error {
 		return utils.NewError(http.StatusInternalServerError)
 	}
 	if err := saveCalendarParticipants(r.Context(), txQueries, reqBody.EventId, userId, append(attendeeIds, meta.CreatedByID)); err != nil {
-		go utils.LogError(
-			update_event,
-			userEmail,
-			workspaceId,
-			repository.CalendarEventObjectType,
-			repository.LogData{"error": err.Error(), "event_id": reqBody.EventId.String()},
-		)
+		go utils.LogErrorFor(update_event, userEmail, workspaceId, repository.CalendarEventObjectType, err, repository.LogData{"event_id": reqBody.EventId.String()})
 		return utils.NewError(http.StatusInternalServerError)
 	}
 	if err := txQueries.DeleteCalendarEventInvitesExcept(r.Context(), repository.DeleteCalendarEventInvitesExceptParams{
@@ -658,13 +622,7 @@ func deleteCalendarEvent(w http.ResponseWriter, r *http.Request) error {
 		ID:          eventIdUuid,
 		WorkspaceID: workspaceId,
 	}); err != nil {
-		go utils.LogError(
-			delete_event,
-			userEmail,
-			workspaceId,
-			repository.CalendarEventObjectType,
-			repository.LogData{"error": err.Error(), "event_id": eventId},
-		)
+		go utils.LogErrorFor(delete_event, userEmail, workspaceId, repository.CalendarEventObjectType, err, repository.LogData{"event_id": eventId})
 		return utils.NewError(http.StatusInternalServerError)
 	}
 

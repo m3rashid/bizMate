@@ -42,13 +42,7 @@ func updateUserLocale(r *http.Request, queries *repository.Queries, user *reposi
 		ID:     user.ID,
 		Locale: lang,
 	}); err != nil {
-		go utils.LogError(
-			user_login,
-			user.Email,
-			uuid.Nil,
-			repository.UserObjectType,
-			repository.LogData{"error": err.Error()},
-		)
+		go utils.LogErrorFor(user_login, user.Email, uuid.Nil, repository.UserObjectType, err)
 		return
 	}
 	user.Locale = lang

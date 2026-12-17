@@ -28,13 +28,7 @@ func acceptOrRejectWorkspaceInvite(w http.ResponseWriter, r *http.Request) error
 
 	reqBody := contracts.AcceptOrRejectWorkspaceInviteReq{}
 	if err := utils.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
-		go utils.LogError(
-			user_login,
-			userEmail,
-			uuid.Nil,
-			repository.UserObjectType,
-			repository.LogData{"error": err.Error()},
-		)
+		go utils.LogErrorFor(user_login, userEmail, uuid.Nil, repository.UserObjectType, err)
 		return utils.NewError(http.StatusBadRequest, err.Error())
 	}
 
@@ -55,13 +49,7 @@ func acceptOrRejectWorkspaceInvite(w http.ResponseWriter, r *http.Request) error
 
 	user, err := queries.GetUserById(r.Context(), userId)
 	if err != nil {
-		go utils.LogError(
-			user_login,
-			userEmail,
-			uuid.Nil,
-			repository.UserObjectType,
-			repository.LogData{"error": err.Error()},
-		)
+		go utils.LogErrorFor(user_login, userEmail, uuid.Nil, repository.UserObjectType, err)
 		return utils.NewError(http.StatusInternalServerError)
 	}
 
@@ -103,26 +91,14 @@ func acceptOrRejectWorkspaceInvite(w http.ResponseWriter, r *http.Request) error
 			WorkspaceID: invite.WorkspaceID,
 		}); err != nil {
 			fmt.Println("error adding user to workspace", err)
-			go utils.LogError(
-				accept_workspace_invite,
-				userEmail,
-				uuid.Nil,
-				repository.WorkspaceInviteObjectType,
-				repository.LogData{"error": err.Error()},
-			)
+			go utils.LogErrorFor(accept_workspace_invite, userEmail, uuid.Nil, repository.WorkspaceInviteObjectType, err)
 			tx.Rollback(r.Context())
 			return utils.NewError(http.StatusInternalServerError)
 		}
 
 		// accepting an invite must also grant a role, or the new member lands in the workspace with no permissions.
 		if err := roles.AssignDefaultMemberRole(r.Context(), txQueries, invite, userId); err != nil {
-			go utils.LogError(
-				accept_workspace_invite,
-				userEmail,
-				uuid.Nil,
-				repository.WorkspaceInviteObjectType,
-				repository.LogData{"error": err.Error(), "invite_id": invite.ID.String()},
-			)
+			go utils.LogErrorFor(accept_workspace_invite, userEmail, uuid.Nil, repository.WorkspaceInviteObjectType, err, repository.LogData{"invite_id": invite.ID.String()})
 			tx.Rollback(r.Context())
 			if errors.Is(err, roles.ErrInviteRoleNotGrantable) {
 				return utils.NewError(http.StatusForbidden, i18n.ToLocalStringCtx(r.Context(), "You can only grant permissions you hold yourself"))
@@ -135,13 +111,7 @@ func acceptOrRejectWorkspaceInvite(w http.ResponseWriter, r *http.Request) error
 			WorkspaceID: invite.WorkspaceID,
 		})
 		if err != nil {
-			go utils.LogError(
-				accept_workspace_invite,
-				userEmail,
-				uuid.Nil,
-				repository.WorkspaceInviteObjectType,
-				repository.LogData{"error": err.Error()},
-			)
+			go utils.LogErrorFor(accept_workspace_invite, userEmail, uuid.Nil, repository.WorkspaceInviteObjectType, err)
 			tx.Rollback(r.Context())
 			return utils.NewError(http.StatusInternalServerError)
 		}
@@ -151,13 +121,7 @@ func acceptOrRejectWorkspaceInvite(w http.ResponseWriter, r *http.Request) error
 		}
 
 		if err := tx.Commit(r.Context()); err != nil {
-			go utils.LogError(
-				accept_workspace_invite,
-				userEmail,
-				uuid.Nil,
-				repository.WorkspaceInviteObjectType,
-				repository.LogData{"error": err.Error()},
-			)
+			go utils.LogErrorFor(accept_workspace_invite, userEmail, uuid.Nil, repository.WorkspaceInviteObjectType, err)
 			tx.Rollback(r.Context())
 			return utils.NewError(http.StatusInternalServerError)
 		}
@@ -196,13 +160,7 @@ func acceptOrRejectWorkspaceInvite(w http.ResponseWriter, r *http.Request) error
 			WorkspaceID: invite.WorkspaceID,
 		})
 		if err != nil {
-			go utils.LogError(
-				reject_workspace_invite,
-				userEmail,
-				uuid.Nil,
-				repository.WorkspaceInviteObjectType,
-				repository.LogData{"error": err.Error()},
-			)
+			go utils.LogErrorFor(reject_workspace_invite, userEmail, uuid.Nil, repository.WorkspaceInviteObjectType, err)
 			return utils.NewError(http.StatusInternalServerError)
 		}
 		if rowsAffected == 0 {
@@ -259,13 +217,7 @@ func sendWorkspaceInvite(w http.ResponseWriter, r *http.Request) error {
 
 	reqBody := contracts.SendWorkspaceInviteReq{}
 	if err := utils.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
-		go utils.LogError(
-			send_workspace_invite,
-			userEmail,
-			workspaceId,
-			repository.WorkspaceInviteObjectType,
-			repository.LogData{"error": err.Error()},
-		)
+		go utils.LogErrorFor(send_workspace_invite, userEmail, workspaceId, repository.WorkspaceInviteObjectType, err)
 		return utils.NewError(http.StatusBadRequest, err.Error())
 	}
 	reqBody.Email = normalizeEmail(reqBody.Email)
@@ -299,13 +251,7 @@ func revokeWorkspaceInvite(w http.ResponseWriter, r *http.Request) error {
 	userEmail := utils.UserEmailFromContext(r.Context())
 	reqBody := contracts.RevokeWorkspaceInviteReq{}
 	if err := utils.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
-		go utils.LogError(
-			revoke_workspace_invite,
-			userEmail,
-			workspaceId,
-			repository.WorkspaceInviteObjectType,
-			repository.LogData{"error": err.Error()},
-		)
+		go utils.LogErrorFor(revoke_workspace_invite, userEmail, workspaceId, repository.WorkspaceInviteObjectType, err)
 		return utils.NewError(http.StatusBadRequest, err.Error())
 	}
 
@@ -324,13 +270,7 @@ func revokeWorkspaceInvite(w http.ResponseWriter, r *http.Request) error {
 		WorkspaceID: workspaceId,
 	})
 	if err != nil {
-		go utils.LogError(
-			revoke_workspace_invite,
-			userEmail,
-			workspaceId,
-			repository.WorkspaceInviteObjectType,
-			repository.LogData{"error": err.Error()},
-		)
+		go utils.LogErrorFor(revoke_workspace_invite, userEmail, workspaceId, repository.WorkspaceInviteObjectType, err)
 		return utils.NewError(http.StatusInternalServerError)
 	}
 	if rowsAffected == 0 {
@@ -386,13 +326,7 @@ func resendWorkspaceInvite(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	if err := invites.Resend(r.Context(), queries, invite); err != nil {
-		go utils.LogError(
-			resend_workspace_invite,
-			userEmail,
-			invite.WorkspaceID,
-			repository.WorkspaceInviteObjectType,
-			repository.LogData{"error": err.Error()},
-		)
+		go utils.LogErrorFor(resend_workspace_invite, userEmail, invite.WorkspaceID, repository.WorkspaceInviteObjectType, err)
 		return utils.NewError(http.StatusInternalServerError)
 	}
 

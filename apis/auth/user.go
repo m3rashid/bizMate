@@ -97,13 +97,7 @@ func getUser(w http.ResponseWriter, r *http.Request) error {
 func credentialsLogin(w http.ResponseWriter, r *http.Request) error {
 	reqBody := contracts.LoginBodyReq{}
 	if err := utils.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
-		go utils.LogError(
-			user_login,
-			"",
-			uuid.Nil,
-			repository.UserObjectType,
-			repository.LogData{"error": err.Error()},
-		)
+		go utils.LogErrorFor(user_login, "", uuid.Nil, repository.UserObjectType, err)
 		return utils.NewError(http.StatusBadRequest, err.Error())
 	}
 
@@ -123,13 +117,7 @@ func credentialsLogin(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		// same bcrypt cost as a real check: an unknown email must not answer faster than a wrong password
 		_ = bcrypt.CompareHashAndPassword([]byte(dummyPasswordHash), []byte(reqBody.Password))
-		go utils.LogError(
-			user_login,
-			reqBody.Email,
-			uuid.Nil,
-			repository.UserObjectType,
-			repository.LogData{"error": err.Error(), "email": reqBody.Email},
-		)
+		go utils.LogErrorFor(user_login, reqBody.Email, uuid.Nil, repository.UserObjectType, err, repository.LogData{"email": reqBody.Email})
 		// same response as a wrong password: no account enumeration
 		utils.RecordLoginFailure(reqBody.Email)
 		return utils.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Invalid credentials"))
@@ -178,13 +166,7 @@ func credentialsLogin(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	if err := startSession(w, r, queries, user); err != nil {
-		utils.LogError(
-			user_login,
-			user.Email,
-			uuid.Nil,
-			repository.UserObjectType,
-			repository.LogData{"error": err.Error()},
-		)
+		utils.LogErrorFor(user_login, user.Email, uuid.Nil, repository.UserObjectType, err)
 		return utils.NewError(http.StatusInternalServerError)
 	}
 	utils.RecordLoginSuccess(reqBody.Email)
@@ -197,13 +179,7 @@ func credentialsLogin(w http.ResponseWriter, r *http.Request) error {
 func credentialsRegister(w http.ResponseWriter, r *http.Request) error {
 	reqBody := contracts.RegisterBodyReq{}
 	if err := utils.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
-		go utils.LogError(
-			user_register,
-			"",
-			uuid.Nil,
-			repository.UserObjectType,
-			repository.LogData{"error": err.Error()},
-		)
+		go utils.LogErrorFor(user_register, "", uuid.Nil, repository.UserObjectType, err)
 		return utils.NewError(http.StatusBadRequest, err.Error())
 	}
 
@@ -233,13 +209,7 @@ func credentialsRegister(w http.ResponseWriter, r *http.Request) error {
 
 	password, err := hashPassword(reqBody.Password)
 	if err != nil {
-		go utils.LogError(
-			user_register,
-			reqBody.Email,
-			uuid.Nil,
-			repository.UserObjectType,
-			repository.LogData{"error": err.Error()},
-		)
+		go utils.LogErrorFor(user_register, reqBody.Email, uuid.Nil, repository.UserObjectType, err)
 		return utils.NewError(http.StatusInternalServerError)
 	}
 
@@ -270,13 +240,7 @@ func credentialsRegister(w http.ResponseWriter, r *http.Request) error {
 	queries := repository.New(pgConn)
 	user, err := queries.CreateUser(r.Context(), newUser)
 	if err != nil {
-		go utils.LogError(
-			user_register,
-			reqBody.Email,
-			uuid.Nil,
-			repository.UserObjectType,
-			repository.LogData{"error": err.Error()},
-		)
+		go utils.LogErrorFor(user_register, reqBody.Email, uuid.Nil, repository.UserObjectType, err)
 		if utils.IsUniqueViolation(err) {
 			return sendRegistrationEmailTaken(w, r)
 		}
@@ -290,13 +254,7 @@ func credentialsRegister(w http.ResponseWriter, r *http.Request) error {
 
 	// a password signup has not proven the address: no session, only the verification link; Google arrivals are already verified.
 	if token, err := generateEmailVerificationToken(user.ID, user.Email, user.Password); err != nil {
-		go utils.LogError(
-			user_register,
-			user.Email,
-			uuid.Nil,
-			repository.UserObjectType,
-			repository.LogData{"error": err.Error()},
-		)
+		go utils.LogErrorFor(user_register, user.Email, uuid.Nil, repository.UserObjectType, err)
 	} else {
 		sendEmailVerification(user, token, user_register)
 	}

@@ -47,13 +47,7 @@ func verifyEmail(w http.ResponseWriter, r *http.Request) error {
 	// conditional update: two concurrent clicks can only verify once
 	rows, err := queries.MarkUserEmailVerified(r.Context(), user.ID)
 	if err != nil {
-		go utils.LogError(
-			verify_email,
-			user.Email,
-			uuid.Nil,
-			repository.UserObjectType,
-			repository.LogData{"error": err.Error()},
-		)
+		go utils.LogErrorFor(verify_email, user.Email, uuid.Nil, repository.UserObjectType, err)
 		return utils.NewError(http.StatusInternalServerError)
 	}
 	if rows == 0 {
@@ -91,13 +85,7 @@ func resendVerificationEmail(w http.ResponseWriter, r *http.Request) error {
 	user, err := queries.GetUserByEmail(r.Context(), email)
 	if err != nil {
 		if !errors.Is(err, pgx.ErrNoRows) {
-			go utils.LogError(
-				resend_verification_email,
-				email,
-				uuid.Nil,
-				repository.UserObjectType,
-				repository.LogData{"error": err.Error()},
-			)
+			go utils.LogErrorFor(resend_verification_email, email, uuid.Nil, repository.UserObjectType, err)
 			return utils.NewError(http.StatusInternalServerError)
 		}
 		utils.SendJSON(w, http.StatusOK, utils.SendResponse[any](nil, genericMessage))
@@ -111,13 +99,7 @@ func resendVerificationEmail(w http.ResponseWriter, r *http.Request) error {
 
 	token, err := generateEmailVerificationToken(user.ID, user.Email, user.Password)
 	if err != nil {
-		go utils.LogError(
-			resend_verification_email,
-			user.Email,
-			uuid.Nil,
-			repository.UserObjectType,
-			repository.LogData{"error": err.Error()},
-		)
+		go utils.LogErrorFor(resend_verification_email, user.Email, uuid.Nil, repository.UserObjectType, err)
 		utils.SendJSON(w, http.StatusOK, utils.SendResponse[any](nil, genericMessage))
 		return nil
 	}
@@ -141,13 +123,7 @@ func sendEmailVerification(user repository.User, token string, event string) {
 			user.Name,
 			emailVerificationLink(token),
 		)); err != nil {
-			utils.LogError(
-				event,
-				user.Email,
-				uuid.Nil,
-				repository.UserObjectType,
-				repository.LogData{"error": err.Error()},
-			)
+			utils.LogErrorFor(event, user.Email, uuid.Nil, repository.UserObjectType, err)
 		}
 	}()
 }

@@ -148,3 +148,22 @@ func LogError(
 	log := createLog(repository.LogLevelError, userEmail, workspaceId, objectType, code, data...)
 	pushLog(log)
 }
+
+// LogErrorFor records an error with an explicit identity: background work, public routes, or a workspace other than the request's.
+func LogErrorFor(
+	code string,
+	userEmail string,
+	workspaceId uuid.UUID,
+	objectType repository.ObjectType,
+	err error,
+	data ...repository.LogData,
+) {
+	payload := repository.LogData{}
+	for _, entry := range data {
+		for key, value := range entry {
+			payload[key] = value
+		}
+	}
+	payload["error"] = err.Error()
+	LogError(code, userEmail, workspaceId, objectType, payload)
+}

@@ -267,13 +267,7 @@ func authCallback(w http.ResponseWriter, r *http.Request) error {
 
 		newUser, err := queries.CreateUser(r.Context(), _newUser)
 		if err != nil {
-			go utils.LogError(
-				user_register,
-				authCallbackUser.Email,
-				uuid.Nil,
-				repository.UserObjectType,
-				repository.LogData{"provider": "google", "error": err.Error()},
-			)
+			go utils.LogErrorFor(user_register, authCallbackUser.Email, uuid.Nil, repository.UserObjectType, err, repository.LogData{"provider": "google"})
 			http.Redirect(w, r, getRedirectUrl(false, "error=internal_server_error"), http.StatusFound)
 			return nil
 		}

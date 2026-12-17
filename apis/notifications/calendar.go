@@ -72,13 +72,7 @@ func sendCalendarNotification(ctx context.Context, queries *repository.Queries, 
 		InApp:        inApp,
 		PendingEmail: email,
 	}); err != nil {
-		go utils.LogError(
-			notify_calendar,
-			user.Email,
-			notification.WorkspaceID,
-			repository.CalendarEventObjectType,
-			repository.LogData{"error": "could not create calendar notification: " + err.Error(), "event_id": notification.EntityID.String()},
-		)
+		go utils.LogError(notify_calendar, user.Email, notification.WorkspaceID, repository.CalendarEventObjectType, repository.LogData{"error": "could not create calendar notification: " + err.Error(), "event_id": notification.EntityID.String()})
 	}
 }
 
