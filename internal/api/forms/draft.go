@@ -189,5 +189,3 @@ func getMyFormResponse(w http.ResponseWriter, r *http.Request) error {
 	}, i18n.ToLocalStringCtx(r.Context(), "Response fetched successfully")))
 	return nil
 }
-
-// clearDraft removes a draft after submission; failures are harmless because drafts expire.

@@ -1,4 +1,3 @@
-// Package forms is the form domain shared by HTTP handlers and workers.
 package forms
 
 import (
