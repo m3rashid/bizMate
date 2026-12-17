@@ -10,7 +10,8 @@ import (
 	"bizMate/repository"
 	"bizMate/services/notifications"
 	"bizMate/services/permissions"
-	"bizMate/utils"
+	"bizMate/dbx"
+	"bizMate/shared"
 	"bizMate/workflow"
 
 	"github.com/google/uuid"
@@ -105,7 +106,7 @@ func Create(ctx context.Context, actor permissions.Actor, input CreateInput) (re
 		return repository.Task{}, ErrInvalidPriority
 	}
 
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
 		return repository.Task{}, err
 	}
@@ -122,7 +123,7 @@ func Create(ctx context.Context, actor permissions.Actor, input CreateInput) (re
 
 	id := input.ID
 	if id == uuid.Nil {
-		id, err = utils.GenerateUuidV7()
+		id, err = shared.GenerateUuidV7()
 		if err != nil {
 			return repository.Task{}, err
 		}
@@ -213,7 +214,7 @@ func TaskTriggerPayload(event string, task repository.Task, assignees []uuid.UUI
 		"title":        task.Title,
 		"status":       task.Status,
 		"priority":     int(task.Priority),
-		"assignee_ids": utils.UUIDsToStrings(assignees),
+		"assignee_ids": shared.UUIDsToStrings(assignees),
 		"workspace_id": task.WorkspaceID.String(),
 	}
 	if task.ProjectID.Valid {

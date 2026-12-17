@@ -11,7 +11,11 @@ import (
 	"bizMate/mailer"
 	"bizMate/repository"
 	oauthdomain "bizMate/services/oauth"
-	"bizMate/utils"
+	"bizMate/authn"
+	"bizMate/dbx"
+	"bizMate/env"
+	"bizMate/httpx"
+	"bizMate/jobs"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -45,42 +49,42 @@ func toAccountUser(user repository.User) contracts.AccountUser {
 }
 
 func getAccount(w http.ResponseWriter, r *http.Request) error {
-	userId, _ := utils.UserAndWorkspaceIDsFromContext(r.Context())
-	pgConn, err := utils.GetPostgresDB()
+	userId, _ := authn.UserAndWorkspaceIDsFromContext(r.Context())
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
 	queries := repository.New(pgConn)
 	user, err := queries.GetUserById(r.Context(), userId)
 	if err != nil {
-		return utils.NewError(http.StatusNotFound)
+		return httpx.NewError(http.StatusNotFound)
 	}
 
 	account := toAccountUser(user)
-	account.PasskeysEnabled = utils.Env.PasskeysEnabled
+	account.PasskeysEnabled = env.Env.PasskeysEnabled
 	if user.TwoFactorEnabled {
 		if remaining, err := queries.CountUnusedRecoveryCodes(r.Context(), userId); err == nil {
 			account.RecoveryCodesRemaining = remaining
 		}
 	}
 
-	utils.SendJSON(w, http.StatusOK, utils.SendResponse(account, i18n.ToLocalStringCtx(r.Context(), "Account fetched successfully")))
+	httpx.SendJSON(w, http.StatusOK, httpx.SendResponse(account, i18n.ToLocalStringCtx(r.Context(), "Account fetched successfully")))
 	return nil
 }
 
 func updateAccountProfile(w http.ResponseWriter, r *http.Request) error {
-	userId, _ := utils.UserAndWorkspaceIDsFromContext(r.Context())
-	userEmail := utils.UserEmailFromContext(r.Context())
+	userId, _ := authn.UserAndWorkspaceIDsFromContext(r.Context())
+	userEmail := authn.UserEmailFromContext(r.Context())
 
 	reqBody := contracts.UpdateAccountProfileReq{}
-	if err := utils.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
-		return utils.NewError(http.StatusBadRequest, err.Error())
+	if err := httpx.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
+		return httpx.NewError(http.StatusBadRequest, err.Error())
 	}
 
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
 	queries := repository.New(pgConn)
@@ -92,47 +96,47 @@ func updateAccountProfile(w http.ResponseWriter, r *http.Request) error {
 		Locale: i18n.MatchLang(reqBody.Locale),
 	})
 	if err != nil {
-		go utils.LogError(update_profile, userEmail, uuid.Nil, repository.UserObjectType, repository.LogData{"error": err.Error()})
-		return utils.NewError(http.StatusInternalServerError)
+		go jobs.LogError(update_profile, userEmail, uuid.Nil, repository.UserObjectType, repository.LogData{"error": err.Error()})
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
 	go addUserToCache(user)
-	utils.SendJSON(w, http.StatusOK, utils.SendResponse(toAccountUser(user), i18n.ToLocalStringCtx(r.Context(), "Profile updated successfully")))
+	httpx.SendJSON(w, http.StatusOK, httpx.SendResponse(toAccountUser(user), i18n.ToLocalStringCtx(r.Context(), "Profile updated successfully")))
 	return nil
 }
 
 func changePassword(w http.ResponseWriter, r *http.Request) error {
-	userId, _ := utils.UserAndWorkspaceIDsFromContext(r.Context())
-	userEmail := utils.UserEmailFromContext(r.Context())
+	userId, _ := authn.UserAndWorkspaceIDsFromContext(r.Context())
+	userEmail := authn.UserEmailFromContext(r.Context())
 
 	reqBody := contracts.ChangePasswordReq{}
-	if err := utils.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
-		return utils.NewError(http.StatusBadRequest, err.Error())
+	if err := httpx.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
+		return httpx.NewError(http.StatusBadRequest, err.Error())
 	}
 	if passwordExceedsBcryptLimit(reqBody.NewPassword) {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Password must be at most 72 characters"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Password must be at most 72 characters"))
 	}
 
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
 	queries := repository.New(pgConn)
 	user, err := queries.GetUserById(r.Context(), userId)
 	if err != nil {
-		return utils.NewError(http.StatusNotFound)
+		return httpx.NewError(http.StatusNotFound)
 	}
 	if user.Provider != repository.PROVIDER_CREDENTIALS {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "This account does not use a password"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "This account does not use a password"))
 	}
 	if !comparePasswords(user.Password, reqBody.CurrentPassword) {
-		return utils.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Current password is incorrect"))
+		return httpx.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Current password is incorrect"))
 	}
 
 	password, err := hashPassword(reqBody.NewPassword)
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
 	rows, err := queries.UpdateUserPassword(r.Context(), repository.UpdateUserPasswordParams{
@@ -141,66 +145,66 @@ func changePassword(w http.ResponseWriter, r *http.Request) error {
 		OldPassword: user.Password,
 	})
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	if rows == 0 {
-		return utils.NewError(http.StatusConflict, i18n.ToLocalStringCtx(r.Context(), "Password changed meanwhile, try again"))
+		return httpx.NewError(http.StatusConflict, i18n.ToLocalStringCtx(r.Context(), "Password changed meanwhile, try again"))
 	}
 
 	// revoke every other device; the current one keeps working with a re-minted token
 	if err := queries.RevokeOtherUserSessions(r.Context(), repository.RevokeOtherUserSessionsParams{
 		UserID: userId,
-		ID:     utils.SessionIDFromContext(r.Context()),
+		ID:     authn.SessionIDFromContext(r.Context()),
 	}); err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	oauthdomain.RevokeConnectionsForUser(r.Context(), queries, userId)
 
 	updated, err := queries.GetUserById(r.Context(), userId)
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	go addUserToCache(updated)
-	token, err := utils.GenerateJWT(updated.ID, updated.Email, updated.Avatar, updated.TokenVersion, utils.SessionIDFromContext(r.Context()))
+	token, err := authn.GenerateJWT(updated.ID, updated.Email, updated.Avatar, updated.TokenVersion, authn.SessionIDFromContext(r.Context()))
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	setTokenCookie(w, token)
 
-	go utils.LogInfo(change_password, userEmail, uuid.Nil, repository.UserObjectType)
-	utils.SendJSON(w, http.StatusOK, utils.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "Password changed successfully")))
+	go jobs.LogInfo(change_password, userEmail, uuid.Nil, repository.UserObjectType)
+	httpx.SendJSON(w, http.StatusOK, httpx.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "Password changed successfully")))
 	return nil
 }
 
 func changeEmail(w http.ResponseWriter, r *http.Request) error {
-	userId, _ := utils.UserAndWorkspaceIDsFromContext(r.Context())
-	userEmail := utils.UserEmailFromContext(r.Context())
+	userId, _ := authn.UserAndWorkspaceIDsFromContext(r.Context())
+	userEmail := authn.UserEmailFromContext(r.Context())
 
 	reqBody := contracts.ChangeEmailReq{}
-	if err := utils.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
-		return utils.NewError(http.StatusBadRequest, err.Error())
+	if err := httpx.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
+		return httpx.NewError(http.StatusBadRequest, err.Error())
 	}
 
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
 	queries := repository.New(pgConn)
 	user, err := queries.GetUserById(r.Context(), userId)
 	if err != nil {
-		return utils.NewError(http.StatusNotFound)
+		return httpx.NewError(http.StatusNotFound)
 	}
 	if user.Provider != repository.PROVIDER_CREDENTIALS {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "This account does not use a password"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "This account does not use a password"))
 	}
 	if !comparePasswords(user.Password, reqBody.Password) {
-		return utils.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Password is incorrect"))
+		return httpx.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Password is incorrect"))
 	}
 
 	newEmail := normalizeEmail(reqBody.Email)
 	if newEmail == user.Email {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "This is already your email address"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "This is already your email address"))
 	}
 
 	rows, err := queries.UpdateUserEmail(r.Context(), repository.UpdateUserEmailParams{
@@ -209,24 +213,24 @@ func changeEmail(w http.ResponseWriter, r *http.Request) error {
 		Password: user.Password,
 	})
 	if err != nil {
-		if utils.IsUniqueViolation(err) {
-			return utils.NewError(http.StatusConflict, i18n.ToLocalStringCtx(r.Context(), "That email address is already in use"))
+		if dbx.IsUniqueViolation(err) {
+			return httpx.NewError(http.StatusConflict, i18n.ToLocalStringCtx(r.Context(), "That email address is already in use"))
 		}
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	if rows == 0 {
-		return utils.NewError(http.StatusConflict, i18n.ToLocalStringCtx(r.Context(), "Password changed meanwhile, try again"))
+		return httpx.NewError(http.StatusConflict, i18n.ToLocalStringCtx(r.Context(), "Password changed meanwhile, try again"))
 	}
 
 	// activity logs are keyed by email: re-key them so the history survives the change. Best-effort, never blocks the change.
-	if mongoConn, err := utils.GetMongoDB(); err == nil {
+	if mongoConn, err := dbx.GetMongoDB(); err == nil {
 		if err := repository.UpdateActivityUserEmail(r.Context(), mongoConn, user.Email, newEmail); err != nil {
-			go utils.LogError(change_email, userEmail, uuid.Nil, repository.UserObjectType, repository.LogData{"error": "activity email re-key failed: " + err.Error()})
+			go jobs.LogError(change_email, userEmail, uuid.Nil, repository.UserObjectType, repository.LogData{"error": "activity email re-key failed: " + err.Error()})
 		}
 	}
 
 	if err := queries.RevokeAllUserSessions(r.Context(), userId); err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	removeCookie(w)
 
@@ -239,29 +243,29 @@ func changeEmail(w http.ResponseWriter, r *http.Request) error {
 		}
 	}
 
-	go utils.LogInfo(change_email, userEmail, uuid.Nil, repository.UserObjectType, repository.LogData{"new_email": newEmail})
-	utils.SendJSON(w, http.StatusOK, utils.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "Check your new inbox to verify the address, then log in again")))
+	go jobs.LogInfo(change_email, userEmail, uuid.Nil, repository.UserObjectType, repository.LogData{"new_email": newEmail})
+	httpx.SendJSON(w, http.StatusOK, httpx.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "Check your new inbox to verify the address, then log in again")))
 	return nil
 }
 
 func deleteAccount(w http.ResponseWriter, r *http.Request) error {
-	userId, _ := utils.UserAndWorkspaceIDsFromContext(r.Context())
-	userEmail := utils.UserEmailFromContext(r.Context())
+	userId, _ := authn.UserAndWorkspaceIDsFromContext(r.Context())
+	userEmail := authn.UserEmailFromContext(r.Context())
 
 	reqBody := contracts.DeleteAccountReq{}
-	if err := utils.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
-		return utils.NewError(http.StatusBadRequest, err.Error())
+	if err := httpx.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
+		return httpx.NewError(http.StatusBadRequest, err.Error())
 	}
 
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
 	queries := repository.New(pgConn)
 	user, err := queries.GetUserById(r.Context(), userId)
 	if err != nil {
-		return utils.NewError(http.StatusNotFound)
+		return httpx.NewError(http.StatusNotFound)
 	}
 	if err := checkReauth(r, queries, user, reqBody.Password); err != nil {
 		return err
@@ -269,41 +273,41 @@ func deleteAccount(w http.ResponseWriter, r *http.Request) error {
 
 	ownedWorkspaces, err := queries.CountWorkspacesOwnedByUser(r.Context(), userId)
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	if ownedWorkspaces > 0 {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Transfer or delete the workspaces you own first"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Transfer or delete the workspaces you own first"))
 	}
 
 	if rows, err := queries.SoftDeleteUser(r.Context(), userId); err != nil || rows == 0 {
-		go utils.LogError(delete_account, userEmail, uuid.Nil, repository.UserObjectType, repository.LogData{"error": "could not delete user"})
-		return utils.NewError(http.StatusInternalServerError)
+		go jobs.LogError(delete_account, userEmail, uuid.Nil, repository.UserObjectType, repository.LogData{"error": "could not delete user"})
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	if err := queries.RevokeAllUserSessions(r.Context(), userId); err != nil {
-		go utils.LogError(delete_account, userEmail, uuid.Nil, repository.UserObjectType, repository.LogData{"error": err.Error()})
+		go jobs.LogError(delete_account, userEmail, uuid.Nil, repository.UserObjectType, repository.LogData{"error": err.Error()})
 	}
 	// external agent connections are not sessions: their OAuth tokens would survive the soft delete and keep acting.
 	oauthdomain.RevokeConnectionsForUser(r.Context(), queries, userId)
 
 	removeCookie(w)
-	go utils.LogInfo(delete_account, userEmail, uuid.Nil, repository.UserObjectType)
-	utils.SendJSON(w, http.StatusOK, utils.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "Account deleted")))
+	go jobs.LogInfo(delete_account, userEmail, uuid.Nil, repository.UserObjectType)
+	httpx.SendJSON(w, http.StatusOK, httpx.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "Account deleted")))
 	return nil
 }
 
 func getAccountSessions(w http.ResponseWriter, r *http.Request) error {
-	userId, _ := utils.UserAndWorkspaceIDsFromContext(r.Context())
-	pgConn, err := utils.GetPostgresDB()
+	userId, _ := authn.UserAndWorkspaceIDsFromContext(r.Context())
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
 	sessions, err := repository.New(pgConn).ListUserSessions(r.Context(), userId)
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
-	currentSessionId := utils.SessionIDFromContext(r.Context())
+	currentSessionId := authn.SessionIDFromContext(r.Context())
 	result := make([]contracts.AccountSession, len(sessions))
 	for i, session := range sessions {
 		result[i] = contracts.AccountSession{
@@ -316,21 +320,21 @@ func getAccountSessions(w http.ResponseWriter, r *http.Request) error {
 		}
 	}
 
-	utils.SendJSON(w, http.StatusOK, utils.SendResponse(result, i18n.ToLocalStringCtx(r.Context(), "Sessions fetched successfully")))
+	httpx.SendJSON(w, http.StatusOK, httpx.SendResponse(result, i18n.ToLocalStringCtx(r.Context(), "Sessions fetched successfully")))
 	return nil
 }
 
 func revokeAccountSession(w http.ResponseWriter, r *http.Request) error {
-	userId, _ := utils.UserAndWorkspaceIDsFromContext(r.Context())
+	userId, _ := authn.UserAndWorkspaceIDsFromContext(r.Context())
 
 	reqBody := contracts.RevokeSessionReq{}
-	if err := utils.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
-		return utils.NewError(http.StatusBadRequest, err.Error())
+	if err := httpx.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
+		return httpx.NewError(http.StatusBadRequest, err.Error())
 	}
 
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
 	rows, err := repository.New(pgConn).RevokeUserSession(r.Context(), repository.RevokeUserSessionParams{
@@ -338,18 +342,18 @@ func revokeAccountSession(w http.ResponseWriter, r *http.Request) error {
 		UserID: userId,
 	})
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	if rows == 0 {
-		return utils.NewError(http.StatusNotFound)
+		return httpx.NewError(http.StatusNotFound)
 	}
 
-	if reqBody.SessionId == utils.SessionIDFromContext(r.Context()) {
+	if reqBody.SessionId == authn.SessionIDFromContext(r.Context()) {
 		removeCookie(w)
 	}
 
-	go utils.LogInfo(revoke_session, utils.UserEmailFromContext(r.Context()), uuid.Nil, repository.UserObjectType, repository.LogData{"session_id": reqBody.SessionId.String()})
-	utils.SendJSON(w, http.StatusOK, utils.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "Session revoked")))
+	go jobs.LogInfo(revoke_session, authn.UserEmailFromContext(r.Context()), uuid.Nil, repository.UserObjectType, repository.LogData{"session_id": reqBody.SessionId.String()})
+	httpx.SendJSON(w, http.StatusOK, httpx.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "Session revoked")))
 	return nil
 }
 
@@ -358,14 +362,14 @@ func checkAccountPassword(r *http.Request, user repository.User, password string
 		return nil
 	}
 	// same lockout as login: a stolen session must not become an unthrottled password oracle through reauth.
-	if utils.IsLoginLocked(user.Email) {
-		return utils.NewError(http.StatusTooManyRequests, i18n.ToLocalStringCtx(r.Context(), "Too many attempts, try again in some time"))
+	if authn.IsLoginLocked(user.Email) {
+		return httpx.NewError(http.StatusTooManyRequests, i18n.ToLocalStringCtx(r.Context(), "Too many attempts, try again in some time"))
 	}
 	if !comparePasswords(user.Password, password) {
-		utils.RecordLoginFailure(user.Email)
-		return utils.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Password is incorrect"))
+		authn.RecordLoginFailure(user.Email)
+		return httpx.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Password is incorrect"))
 	}
-	utils.RecordLoginSuccess(user.Email)
+	authn.RecordLoginSuccess(user.Email)
 	return nil
 }
 
@@ -375,37 +379,37 @@ func checkReauth(r *http.Request, queries *repository.Queries, user repository.U
 		return checkAccountPassword(r, user, proof)
 	}
 	if user.TwoFactorEnabled {
-		if utils.IsLoginLocked(user.Email) {
-			return utils.NewError(http.StatusTooManyRequests, i18n.ToLocalStringCtx(r.Context(), "Too many attempts, try again in some time"))
+		if authn.IsLoginLocked(user.Email) {
+			return httpx.NewError(http.StatusTooManyRequests, i18n.ToLocalStringCtx(r.Context(), "Too many attempts, try again in some time"))
 		}
 		if !verifyTwoFactor(r.Context(), queries, user, proof) {
-			utils.RecordLoginFailure(user.Email)
-			return utils.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Invalid two-factor code"))
+			authn.RecordLoginFailure(user.Email)
+			return httpx.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Invalid two-factor code"))
 		}
-		utils.RecordLoginSuccess(user.Email)
+		authn.RecordLoginSuccess(user.Email)
 	}
 	return nil
 }
 
 func setupTwoFactor(w http.ResponseWriter, r *http.Request) error {
-	userId, _ := utils.UserAndWorkspaceIDsFromContext(r.Context())
+	userId, _ := authn.UserAndWorkspaceIDsFromContext(r.Context())
 
 	reqBody := contracts.TwoFactorPasswordReq{}
-	if err := utils.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
-		return utils.NewError(http.StatusBadRequest, err.Error())
+	if err := httpx.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
+		return httpx.NewError(http.StatusBadRequest, err.Error())
 	}
 
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 	user, err := queries.GetUserById(r.Context(), userId)
 	if err != nil {
-		return utils.NewError(http.StatusNotFound)
+		return httpx.NewError(http.StatusNotFound)
 	}
 	if user.TwoFactorEnabled {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Two-factor authentication is already enabled"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Two-factor authentication is already enabled"))
 	}
 	if err := checkAccountPassword(r, user, reqBody.Password); err != nil {
 		return err
@@ -413,56 +417,56 @@ func setupTwoFactor(w http.ResponseWriter, r *http.Request) error {
 
 	secret, uri, err := generateTwoFactorSecret(user.Email)
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	encrypted, err := encryptTwoFactorSecret(secret)
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	if err := queries.SetUserTwoFactorSecret(r.Context(), repository.SetUserTwoFactorSecretParams{
 		ID:              userId,
 		TwoFactorSecret: &encrypted,
 	}); err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
-	go utils.LogInfo(setup_2fa, user.Email, uuid.Nil, repository.UserObjectType)
-	utils.SendJSON(w, http.StatusOK, utils.SendResponse(contracts.TwoFactorSetup{Secret: secret, OtpauthUri: uri}, i18n.ToLocalStringCtx(r.Context(), "Scan or enter the secret in your authenticator app")))
+	go jobs.LogInfo(setup_2fa, user.Email, uuid.Nil, repository.UserObjectType)
+	httpx.SendJSON(w, http.StatusOK, httpx.SendResponse(contracts.TwoFactorSetup{Secret: secret, OtpauthUri: uri}, i18n.ToLocalStringCtx(r.Context(), "Scan or enter the secret in your authenticator app")))
 	return nil
 }
 
 func enableTwoFactor(w http.ResponseWriter, r *http.Request) error {
-	userId, _ := utils.UserAndWorkspaceIDsFromContext(r.Context())
+	userId, _ := authn.UserAndWorkspaceIDsFromContext(r.Context())
 
 	reqBody := contracts.TwoFactorCodeReq{}
-	if err := utils.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
-		return utils.NewError(http.StatusBadRequest, err.Error())
+	if err := httpx.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
+		return httpx.NewError(http.StatusBadRequest, err.Error())
 	}
 
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 	user, err := queries.GetUserById(r.Context(), userId)
 	if err != nil {
-		return utils.NewError(http.StatusNotFound)
+		return httpx.NewError(http.StatusNotFound)
 	}
 	if user.TwoFactorEnabled {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Two-factor authentication is already enabled"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Two-factor authentication is already enabled"))
 	}
 	if user.TwoFactorSecret == nil {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Start the two-factor setup first"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Start the two-factor setup first"))
 	}
 
 	secret, err := decryptTwoFactorSecret(*user.TwoFactorSecret)
 	if err != nil || !verifyTOTP(secret, reqBody.Code, time.Now()) {
-		return utils.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Invalid two-factor code"))
+		return httpx.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Invalid two-factor code"))
 	}
 
 	codes, err := rotateRecoveryCodes(r.Context(), pgConn, queries, userId, true)
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
 	updated, err := queries.GetUserById(r.Context(), userId)
@@ -472,40 +476,40 @@ func enableTwoFactor(w http.ResponseWriter, r *http.Request) error {
 
 	oauthdomain.RevokeConnectionsForUser(r.Context(), queries, userId)
 	go sendTwoFactorStatusEmail(user, true)
-	go utils.LogInfo(enable_2fa, user.Email, uuid.Nil, repository.UserObjectType)
-	utils.SendJSON(w, http.StatusOK, utils.SendResponse(contracts.RecoveryCodes{RecoveryCodes: codes}, i18n.ToLocalStringCtx(r.Context(), "Two-factor authentication enabled")))
+	go jobs.LogInfo(enable_2fa, user.Email, uuid.Nil, repository.UserObjectType)
+	httpx.SendJSON(w, http.StatusOK, httpx.SendResponse(contracts.RecoveryCodes{RecoveryCodes: codes}, i18n.ToLocalStringCtx(r.Context(), "Two-factor authentication enabled")))
 	return nil
 }
 
 func disableTwoFactor(w http.ResponseWriter, r *http.Request) error {
-	userId, _ := utils.UserAndWorkspaceIDsFromContext(r.Context())
+	userId, _ := authn.UserAndWorkspaceIDsFromContext(r.Context())
 
 	reqBody := contracts.TwoFactorPasswordReq{}
-	if err := utils.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
-		return utils.NewError(http.StatusBadRequest, err.Error())
+	if err := httpx.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
+		return httpx.NewError(http.StatusBadRequest, err.Error())
 	}
 
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 	user, err := queries.GetUserById(r.Context(), userId)
 	if err != nil {
-		return utils.NewError(http.StatusNotFound)
+		return httpx.NewError(http.StatusNotFound)
 	}
 	if err := checkReauth(r, queries, user, reqBody.Password); err != nil {
 		return err
 	}
 	if !user.TwoFactorEnabled {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Two-factor authentication is not enabled"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Two-factor authentication is not enabled"))
 	}
 
 	if err := queries.DisableUserTwoFactor(r.Context(), userId); err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	if err := queries.DeleteRecoveryCodes(r.Context(), userId); err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	removeTrustedDeviceCookie(w)
 
@@ -516,22 +520,22 @@ func disableTwoFactor(w http.ResponseWriter, r *http.Request) error {
 
 	oauthdomain.RevokeConnectionsForUser(r.Context(), queries, userId)
 	go sendTwoFactorStatusEmail(user, false)
-	go utils.LogInfo(disable_2fa, user.Email, uuid.Nil, repository.UserObjectType)
-	utils.SendJSON(w, http.StatusOK, utils.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "Two-factor authentication disabled")))
+	go jobs.LogInfo(disable_2fa, user.Email, uuid.Nil, repository.UserObjectType)
+	httpx.SendJSON(w, http.StatusOK, httpx.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "Two-factor authentication disabled")))
 	return nil
 }
 
 // sendTwoFactorStatusEmail warns the owner on 2FA changes; a missing mailer must not break the change itself.
 func sendTwoFactorStatusEmail(user repository.User, enabled bool) {
-	if utils.Env.MailerEmail == "" {
+	if env.Env.MailerEmail == "" {
 		return
 	}
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
 		return
 	}
 	if err := mailer.Enqueue(context.Background(), repository.New(pgConn), mailer.EmailTwoFactorStatusToUser(user.Locale, user.Email, user.Name, enabled)); err != nil {
-		utils.LogError(two_factor_login, user.Email, uuid.Nil, repository.UserObjectType, repository.LogData{"error": err.Error()})
+		jobs.LogError(two_factor_login, user.Email, uuid.Nil, repository.UserObjectType, repository.LogData{"error": err.Error()})
 	}
 }
 
@@ -571,24 +575,24 @@ func rotateRecoveryCodes(ctx context.Context, pool *pgxpool.Pool, queries *repos
 }
 
 func regenerateRecoveryCodes(w http.ResponseWriter, r *http.Request) error {
-	userId, _ := utils.UserAndWorkspaceIDsFromContext(r.Context())
+	userId, _ := authn.UserAndWorkspaceIDsFromContext(r.Context())
 
 	reqBody := contracts.TwoFactorPasswordReq{}
-	if err := utils.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
-		return utils.NewError(http.StatusBadRequest, err.Error())
+	if err := httpx.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
+		return httpx.NewError(http.StatusBadRequest, err.Error())
 	}
 
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 	user, err := queries.GetUserById(r.Context(), userId)
 	if err != nil {
-		return utils.NewError(http.StatusNotFound)
+		return httpx.NewError(http.StatusNotFound)
 	}
 	if !user.TwoFactorEnabled {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Two-factor authentication is not enabled"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Two-factor authentication is not enabled"))
 	}
 	if err := checkReauth(r, queries, user, reqBody.Password); err != nil {
 		return err
@@ -596,51 +600,51 @@ func regenerateRecoveryCodes(w http.ResponseWriter, r *http.Request) error {
 
 	codes, err := rotateRecoveryCodes(r.Context(), pgConn, queries, userId, false)
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
-	go utils.LogInfo(regenerate_recovery_codes, user.Email, uuid.Nil, repository.UserObjectType)
-	utils.SendJSON(w, http.StatusOK, utils.SendResponse(contracts.RecoveryCodes{RecoveryCodes: codes}, i18n.ToLocalStringCtx(r.Context(), "Recovery codes regenerated")))
+	go jobs.LogInfo(regenerate_recovery_codes, user.Email, uuid.Nil, repository.UserObjectType)
+	httpx.SendJSON(w, http.StatusOK, httpx.SendResponse(contracts.RecoveryCodes{RecoveryCodes: codes}, i18n.ToLocalStringCtx(r.Context(), "Recovery codes regenerated")))
 	return nil
 }
 
 func twoFactorLogin(w http.ResponseWriter, r *http.Request) error {
 	reqBody := contracts.TwoFactorLoginReq{}
-	if err := utils.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
-		return utils.NewError(http.StatusBadRequest, err.Error())
+	if err := httpx.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
+		return httpx.NewError(http.StatusBadRequest, err.Error())
 	}
 
 	userID, email, tokenVersion, err := parseTwoFactorChallenge(reqBody.Challenge)
 	if err != nil {
-		return utils.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Invalid or expired login challenge"))
+		return httpx.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Invalid or expired login challenge"))
 	}
-	if utils.IsLoginLocked(email) {
-		return utils.NewError(http.StatusTooManyRequests, i18n.ToLocalStringCtx(r.Context(), "Too many attempts, try again in some time"))
+	if authn.IsLoginLocked(email) {
+		return httpx.NewError(http.StatusTooManyRequests, i18n.ToLocalStringCtx(r.Context(), "Too many attempts, try again in some time"))
 	}
 
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 	user, err := queries.GetUserById(r.Context(), userID)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return utils.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Invalid or expired login challenge"))
+			return httpx.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Invalid or expired login challenge"))
 		}
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	if !user.TwoFactorEnabled {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Two-factor authentication is not enabled"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Two-factor authentication is not enabled"))
 	}
 	if !twoFactorChallengeMatches(user, email, tokenVersion) {
-		return utils.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Invalid or expired login challenge"))
+		return httpx.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Invalid or expired login challenge"))
 	}
 
 	if !verifyTwoFactor(r.Context(), queries, user, reqBody.Code) && !verifyEmailOtp(r, queries, user, reqBody.Code) {
-		utils.RecordLoginFailure(email)
-		go utils.LogError(two_factor_login, user.Email, uuid.Nil, repository.UserObjectType)
-		return utils.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Invalid two-factor code"))
+		authn.RecordLoginFailure(email)
+		go jobs.LogError(two_factor_login, user.Email, uuid.Nil, repository.UserObjectType)
+		return httpx.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Invalid two-factor code"))
 	}
 
 	if reqBody.RememberDevice {
@@ -651,12 +655,12 @@ func twoFactorLogin(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	if err := startSession(w, r, queries, user); err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
-	utils.RecordLoginSuccess(user.Email)
+	authn.RecordLoginSuccess(user.Email)
 	updateUserLocale(r, queries, &user)
-	go utils.LogInfo(user_login, user.Email, uuid.Nil, repository.UserObjectType)
-	utils.SendJSON(w, http.StatusOK, utils.SendResponse(toPartialUser(user), i18n.ToLocalStringCtx(r.Context(), "User logged in successfully")))
+	go jobs.LogInfo(user_login, user.Email, uuid.Nil, repository.UserObjectType)
+	httpx.SendJSON(w, http.StatusOK, httpx.SendResponse(toPartialUser(user), i18n.ToLocalStringCtx(r.Context(), "User logged in successfully")))
 	return nil
 }

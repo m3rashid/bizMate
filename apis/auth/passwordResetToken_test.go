@@ -11,7 +11,9 @@ import (
 
 	"bizMate/repository"
 	"bizMate/services/invites"
-	"bizMate/utils"
+	"bizMate/authn"
+	"bizMate/env"
+	"bizMate/httpx"
 
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
@@ -19,13 +21,13 @@ import (
 
 func setPasswordResetTestEnv() {
 	// keep values the harness already set: overwriting the session secret would invalidate every token minted before this.
-	if utils.Env.SessionSecret == "" {
-		utils.Env.SessionSecret = "0123456789abcdef0123456789abcdef"
+	if env.Env.SessionSecret == "" {
+		env.Env.SessionSecret = "0123456789abcdef0123456789abcdef"
 	}
-	if utils.Env.FrontendUrl == "" {
-		utils.Env.FrontendUrl = "http://localhost:3000"
+	if env.Env.FrontendUrl == "" {
+		env.Env.FrontendUrl = "http://localhost:3000"
 	}
-	utils.Env.IsProduction = false
+	env.Env.IsProduction = false
 }
 
 func testPasswordResetUser(passwordHash string) repository.User {
@@ -95,7 +97,7 @@ func TestPasswordResetTokenRejectsExpiredTamperedAndForeignTokens(t *testing.T) 
 		t.Fatal("a tampered reset token must be rejected")
 	}
 
-	sessionToken, err := utils.GenerateJWT(user.ID, user.Email, "", 0, uuid.New())
+	sessionToken, err := authn.GenerateJWT(user.ID, user.Email, "", 0, uuid.New())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -112,7 +114,7 @@ func TestPasswordResetTokenRejectsExpiredTamperedAndForeignTokens(t *testing.T) 
 			IssuedAt:  jwt.NewNumericDate(time.Now()),
 			ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Hour)),
 		},
-	}).SignedString([]byte(utils.Env.SessionSecret))
+	}).SignedString([]byte(env.Env.SessionSecret))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -136,7 +138,7 @@ func TestPasswordResetTokenRejectsExpiredTamperedAndForeignTokens(t *testing.T) 
 		t.Fatal("a token with a non-HS256 algorithm must be rejected")
 	}
 
-	utils.Env.SessionSecret = "ffffffffffffffffffffffffffffffff"
+	env.Env.SessionSecret = "ffffffffffffffffffffffffffffffff"
 	if _, err := parsePasswordResetToken(token); err == nil {
 		t.Fatal("a token signed with another secret must be rejected")
 	}
@@ -185,10 +187,10 @@ func TestPasswordResetTokenIsNotAcceptedAsASession(t *testing.T) {
 	}
 
 	app := http.NewServeMux()
-	utils.Route(app, "GET /protected", utils.Handler(func(w http.ResponseWriter, r *http.Request) error {
-		utils.SendStatus(w, http.StatusOK)
+	httpx.Route(app, "GET /protected", httpx.Handler(func(w http.ResponseWriter, r *http.Request) error {
+		httpx.SendStatus(w, http.StatusOK)
 		return nil
-	}), utils.CheckAuthWithoutWorkspace)
+	}), authn.CheckAuthWithoutWorkspace)
 
 	req := httptest.NewRequest(http.MethodGet, "/protected", nil)
 	req.Header.Set("Authorization", "Bearer "+token)
@@ -216,7 +218,7 @@ func TestPasswordResetLinkCarriesTheToken(t *testing.T) {
 func TestResetPasswordRejectsInvalidTokensWithoutLeakingData(t *testing.T) {
 	setPasswordResetTestEnv()
 	mux := http.NewServeMux()
-	mux.Handle("POST /reset-password", utils.Handler(resetPassword))
+	mux.Handle("POST /reset-password", httpx.Handler(resetPassword))
 
 	for _, token := range []string{"", "not-a-token"} {
 		body := `{"token":"` + token + `","password":"new-password"}`

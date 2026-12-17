@@ -9,7 +9,7 @@ import (
 	"bizMate/repository"
 	notificationservice "bizMate/services/notifications"
 	permissionservice "bizMate/services/permissions"
-	"bizMate/utils"
+	"bizMate/shared"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -97,7 +97,7 @@ func (r *runContext) createTask(config map[string]interface{}) (map[string]inter
 		dueDate = pgtype.Timestamptz{Time: now().AddDate(0, 0, days), Valid: true}
 	}
 
-	id, err := utils.GenerateUuidV7()
+	id, err := shared.GenerateUuidV7()
 	if err != nil {
 		return nil, err
 	}
@@ -162,7 +162,7 @@ func (r *runContext) createEvent(config map[string]interface{}) (map[string]inte
 	}
 	end := start.Add(time.Duration(duration) * time.Minute)
 
-	id, err := utils.GenerateUuidV7()
+	id, err := shared.GenerateUuidV7()
 	if err != nil {
 		return nil, err
 	}
@@ -263,7 +263,7 @@ func (r *runContext) assignPermission(config map[string]interface{}) (map[string
 	if !member {
 		return nil, errors.New("user is not a member of this workspace")
 	}
-	id, err := utils.GenerateUuidV7()
+	id, err := shared.GenerateUuidV7()
 	if err != nil {
 		return nil, err
 	}

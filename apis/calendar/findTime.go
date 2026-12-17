@@ -8,7 +8,9 @@ import (
 	"bizMate/contracts"
 	"bizMate/i18n"
 	"bizMate/repository"
-	"bizMate/utils"
+	"bizMate/authn"
+	"bizMate/dbx"
+	"bizMate/httpx"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -52,28 +54,28 @@ func overlapsBusy(busy []timeRange, start, end time.Time) bool {
 
 // findCalendarTime suggests slots across attendees' calendars in requested windows (per day, user's timezone).
 func findCalendarTime(w http.ResponseWriter, r *http.Request) error {
-	userId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
+	userId, workspaceId := authn.UserAndWorkspaceIDsFromContext(r.Context())
 	if userId == uuid.Nil || workspaceId == uuid.Nil {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
 	}
 
 	reqBody := contracts.FindTimeReqBody{}
-	if err := utils.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
-		return utils.NewError(http.StatusBadRequest, err.Error())
+	if err := httpx.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
+		return httpx.NewError(http.StatusBadRequest, err.Error())
 	}
 
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 
 	attendeeIds, err := workspaceMemberIds(r.Context(), queries, workspaceId, reqBody.AttendeeIDs)
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	if len(attendeeIds) == 0 {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "No attendees"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "No attendees"))
 	}
 
 	duration := time.Duration(reqBody.DurationMinutes) * time.Minute
@@ -81,11 +83,11 @@ func findCalendarTime(w http.ResponseWriter, r *http.Request) error {
 	for _, window := range reqBody.Windows {
 		from, err := time.Parse(time.RFC3339, window.From)
 		if err != nil {
-			return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid date range"))
+			return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid date range"))
 		}
 		to, err := time.Parse(time.RFC3339, window.To)
 		if err != nil || !to.After(from) || to.Sub(from) > maxFindTimeWindow {
-			return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid date range"))
+			return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid date range"))
 		}
 		windows = append(windows, timeRange{Start: from, End: to})
 	}
@@ -104,7 +106,7 @@ func findCalendarTime(w http.ResponseWriter, r *http.Request) error {
 				EndTime:     queryEnd,
 			})
 			if err != nil {
-				return utils.NewError(http.StatusInternalServerError)
+				return httpx.NewError(http.StatusInternalServerError)
 			}
 			expanded := expandCalendarEvents(events, skippedOccurrences(r.Context(), queries, events), queryStart, queryEnd)
 			for _, event := range expanded {
@@ -122,8 +124,8 @@ func findCalendarTime(w http.ResponseWriter, r *http.Request) error {
 		}
 	}
 
-	utils.SendJSON(w, http.StatusOK,
-		utils.SendResponse(slots, i18n.ToLocalStringCtx(r.Context(), "Free slots found")),
+	httpx.SendJSON(w, http.StatusOK,
+		httpx.SendResponse(slots, i18n.ToLocalStringCtx(r.Context(), "Free slots found")),
 	)
 	return nil
 }

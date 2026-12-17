@@ -1,7 +1,7 @@
 package mailer
 
 import (
-	"bizMate/utils"
+	"bizMate/env"
 	"context"
 	"errors"
 	"fmt"
@@ -35,7 +35,7 @@ func getSESClient() (*ses.Client, error) {
 	if sesClient != nil {
 		return sesClient, nil
 	}
-	cfg, err := config.LoadDefaultConfig(context.TODO(), config.WithRegion(utils.Env.AwsRegion), config.WithSharedConfigProfile(""))
+	cfg, err := config.LoadDefaultConfig(context.TODO(), config.WithRegion(env.Env.AwsRegion), config.WithSharedConfigProfile(""))
 	if err != nil {
 		return nil, fmt.Errorf("failed to load AWS configuration: %w", err)
 	}
@@ -44,7 +44,7 @@ func getSESClient() (*ses.Client, error) {
 }
 
 func (mail Mail) Send() error {
-	if utils.Env.MailerEmail == "" {
+	if env.Env.MailerEmail == "" {
 		return errors.New("MAILER_EMAIL is not configured, skipping email")
 	}
 
@@ -61,7 +61,7 @@ func (mail Mail) Send() error {
 				Charset: aws.String(charSet),
 			},
 		},
-		Source: aws.String(utils.Env.MailerEmail),
+		Source: aws.String(env.Env.MailerEmail),
 	}
 
 	// one Body with both alternatives: assigning parts separately dropped text when HTML was present

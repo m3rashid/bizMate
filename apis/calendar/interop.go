@@ -14,7 +14,11 @@ import (
 	"bizMate/contracts"
 	"bizMate/i18n"
 	"bizMate/repository"
-	"bizMate/utils"
+	"bizMate/authn"
+	"bizMate/dbx"
+	"bizMate/env"
+	"bizMate/httpx"
+	"bizMate/shared"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -36,7 +40,7 @@ func tsOf(t time.Time) pgtype.Timestamptz {
 // calendarFeedToken is a signed, stateless subscribe token for user+workspace; unforgeable without the session secret.
 func calendarFeedToken(userId, workspaceId uuid.UUID) string {
 	payload := base64.RawURLEncoding.EncodeToString([]byte(userId.String() + ":" + workspaceId.String()))
-	mac := hmac.New(sha256.New, []byte(utils.Env.SessionSecret))
+	mac := hmac.New(sha256.New, []byte(env.Env.SessionSecret))
 	mac.Write([]byte(payload))
 	return payload + "." + base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
 }
@@ -46,7 +50,7 @@ func parseCalendarFeedToken(token string) (uuid.UUID, uuid.UUID, error) {
 	if len(parts) != 2 {
 		return uuid.Nil, uuid.Nil, errors.New("invalid token")
 	}
-	mac := hmac.New(sha256.New, []byte(utils.Env.SessionSecret))
+	mac := hmac.New(sha256.New, []byte(env.Env.SessionSecret))
 	mac.Write([]byte(parts[0]))
 	expected := base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
 	if !hmac.Equal([]byte(expected), []byte(parts[1])) {
@@ -92,19 +96,19 @@ func calendarICS(ctx context.Context, queries *repository.Queries, userId, works
 }
 
 func exportCalendarICS(w http.ResponseWriter, r *http.Request) error {
-	userId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
+	userId, workspaceId := authn.UserAndWorkspaceIDsFromContext(r.Context())
 	if userId == uuid.Nil || workspaceId == uuid.Nil {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
 	}
 
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
 	ics, err := calendarICS(r.Context(), repository.New(pgConn), userId, workspaceId, time.Now())
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
 	w.Header().Set("Content-Type", icsContentType)
@@ -115,12 +119,12 @@ func exportCalendarICS(w http.ResponseWriter, r *http.Request) error {
 }
 
 func getCalendarFeedToken(w http.ResponseWriter, r *http.Request) error {
-	userId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
+	userId, workspaceId := authn.UserAndWorkspaceIDsFromContext(r.Context())
 	if userId == uuid.Nil || workspaceId == uuid.Nil {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
 	}
-	utils.SendJSON(w, http.StatusOK,
-		utils.SendResponse(contracts.CalendarFeedToken{Token: calendarFeedToken(userId, workspaceId)}, i18n.ToLocalStringCtx(r.Context(), "Calendar feed ready")),
+	httpx.SendJSON(w, http.StatusOK,
+		httpx.SendResponse(contracts.CalendarFeedToken{Token: calendarFeedToken(userId, workspaceId)}, i18n.ToLocalStringCtx(r.Context(), "Calendar feed ready")),
 	)
 	return nil
 }
@@ -129,12 +133,12 @@ func getCalendarFeedToken(w http.ResponseWriter, r *http.Request) error {
 func getCalendarFeed(w http.ResponseWriter, r *http.Request) error {
 	userId, workspaceId, err := parseCalendarFeedToken(r.PathValue("token"))
 	if err != nil {
-		return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown calendar feed"))
+		return httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown calendar feed"))
 	}
 
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 
@@ -144,12 +148,12 @@ func getCalendarFeed(w http.ResponseWriter, r *http.Request) error {
 		WorkspaceID: workspaceId,
 	})
 	if err != nil || !member {
-		return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown calendar feed"))
+		return httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown calendar feed"))
 	}
 
 	ics, err := calendarICS(r.Context(), queries, userId, workspaceId, time.Now())
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
 	w.Header().Set("Content-Type", icsContentType)
@@ -170,41 +174,41 @@ type importedCalendarEvent struct {
 }
 
 func importCalendarICS(w http.ResponseWriter, r *http.Request) error {
-	userId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
+	userId, workspaceId := authn.UserAndWorkspaceIDsFromContext(r.Context())
 	if userId == uuid.Nil || workspaceId == uuid.Nil {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
 	}
 
 	reqBody := contracts.ImportCalendarICSReqBody{}
-	if err := utils.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
-		return utils.NewError(http.StatusBadRequest, err.Error())
+	if err := httpx.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
+		return httpx.NewError(http.StatusBadRequest, err.Error())
 	}
 
 	events := parseICS(reqBody.ICS)
 	if len(events) == 0 {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "No events found in the file"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "No events found in the file"))
 	}
 	if len(events) > maxImportEvents {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Too many events in the file"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Too many events in the file"))
 	}
 
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 	tx, err := pgConn.Begin(r.Context())
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	defer tx.Rollback(r.Context())
 	txQueries := queries.WithTx(tx)
 
 	imported := 0
 	for _, event := range events {
-		id, err := utils.GenerateUuidV7()
+		id, err := shared.GenerateUuidV7()
 		if err != nil {
-			return utils.NewError(http.StatusInternalServerError)
+			return httpx.NewError(http.StatusInternalServerError)
 		}
 		isPrivate := false
 		if err := createCalendarEventRow(r.Context(), txQueries, repository.CreateCalendarEventParams{
@@ -217,19 +221,19 @@ func importCalendarICS(w http.ResponseWriter, r *http.Request) error {
 			IsPrivate:      &isPrivate,
 			RecurrenceRule: event.RecurrenceRule,
 			CreatedByID:    userId,
-			Location:       utils.Ternary(event.Location != "", &event.Location, (*string)(nil)),
+			Location:       shared.Ternary(event.Location != "", &event.Location, (*string)(nil)),
 			IsAllDay:       event.AllDay,
 		}, nil); err != nil {
-			return utils.NewError(http.StatusInternalServerError)
+			return httpx.NewError(http.StatusInternalServerError)
 		}
 		imported++
 	}
 	if err := tx.Commit(r.Context()); err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
-	utils.SendJSON(w, http.StatusOK,
-		utils.SendResponse(imported, i18n.ToLocalStringCtx(r.Context(), "Calendar events imported successfully")),
+	httpx.SendJSON(w, http.StatusOK,
+		httpx.SendResponse(imported, i18n.ToLocalStringCtx(r.Context(), "Calendar events imported successfully")),
 	)
 	return nil
 }

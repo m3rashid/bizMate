@@ -9,7 +9,10 @@ import (
 	"bizMate/contracts"
 	"bizMate/i18n"
 	"bizMate/repository"
-	"bizMate/utils"
+	"bizMate/authn"
+	"bizMate/dbx"
+	"bizMate/httpx"
+	"bizMate/jobs"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -40,61 +43,61 @@ func firstOfMonth() time.Time {
 }
 
 func getWorkspacePolicy(w http.ResponseWriter, r *http.Request) error {
-	_, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
+	_, workspaceId := authn.UserAndWorkspaceIDsFromContext(r.Context())
 	if workspaceId == uuid.Nil {
-		return utils.NewError(http.StatusUnauthorized)
+		return httpx.NewError(http.StatusUnauthorized)
 	}
 
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 
 	row, err := queries.GetWorkspaceAgentPolicy(r.Context(), workspaceId)
 	if errors.Is(err, pgx.ErrNoRows) {
-		utils.SendJSON(w, http.StatusOK,
-			utils.SendResponse(defaultPolicyResponse(workspaceId), i18n.ToLocalStringCtx(r.Context(), "Agent policy fetched successfully")),
+		httpx.SendJSON(w, http.StatusOK,
+			httpx.SendResponse(defaultPolicyResponse(workspaceId), i18n.ToLocalStringCtx(r.Context(), "Agent policy fetched successfully")),
 		)
 		return nil
 	}
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
-	utils.SendJSON(w, http.StatusOK,
-		utils.SendResponse(contracts.WorkspaceAgentPolicyFromModel(row), i18n.ToLocalStringCtx(r.Context(), "Agent policy fetched successfully")),
+	httpx.SendJSON(w, http.StatusOK,
+		httpx.SendResponse(contracts.WorkspaceAgentPolicyFromModel(row), i18n.ToLocalStringCtx(r.Context(), "Agent policy fetched successfully")),
 	)
 	return nil
 }
 
 func updateWorkspacePolicy(w http.ResponseWriter, r *http.Request) error {
-	userId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
+	userId, workspaceId := authn.UserAndWorkspaceIDsFromContext(r.Context())
 	if userId == uuid.Nil || workspaceId == uuid.Nil {
-		return utils.NewError(http.StatusUnauthorized)
+		return httpx.NewError(http.StatusUnauthorized)
 	}
 
 	var req contracts.UpdateWorkspacePolicyRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid request body"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid request body"))
 	}
 	if req.ExternalPolicy == "" {
 		req.ExternalPolicy = "allowlist"
 	}
 	if !validExternalPolicies[req.ExternalPolicy] {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid external connections policy"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid external connections policy"))
 	}
 	if req.PoolLimit < 0 {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Credit pool cannot be negative"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Credit pool cannot be negative"))
 	}
 	for _, objectType := range req.ForbiddenObjectTypes {
 		if !knownObjectTypes[objectType] {
-			return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown object type"))
+			return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown object type"))
 		}
 	}
 	for _, objectType := range req.ApprovalFloor {
 		if !knownObjectTypes[objectType] {
-			return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown object type"))
+			return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown object type"))
 		}
 	}
 
@@ -103,23 +106,23 @@ func updateWorkspacePolicy(w http.ResponseWriter, r *http.Request) error {
 
 	forbidden, err := json.Marshal(append([]string{}, req.ForbiddenObjectTypes...))
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	floor, err := json.Marshal(append([]string{}, req.ApprovalFloor...))
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 
 	// closing external access also cuts live connections: tokens carry the old consent for a refresh lifetime; revoke first.
 	if req.ExternalPolicy == "closed" {
 		if err := queries.RevokeWorkspaceConnectionTokens(r.Context(), workspaceId); err != nil {
-			return utils.NewError(http.StatusInternalServerError)
+			return httpx.NewError(http.StatusInternalServerError)
 		}
 	}
 
@@ -135,7 +138,7 @@ func updateWorkspacePolicy(w http.ResponseWriter, r *http.Request) error {
 		BackgroundLimit:      req.BackgroundLimit,
 	})
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
 	// existing accounts for the period must see the new pool limit immediately
@@ -158,15 +161,15 @@ func updateWorkspacePolicy(w http.ResponseWriter, r *http.Request) error {
 		WorkspaceID: workspaceId,
 		PeriodStart: period,
 	}); err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
-	go utils.LogInfo(repository.AgentEventPolicyUpdated, utils.UserEmailFromContext(r.Context()), workspaceId, repository.AgentObjectType, repository.LogData{
+	go jobs.LogInfo(repository.AgentEventPolicyUpdated, authn.UserEmailFromContext(r.Context()), workspaceId, repository.AgentObjectType, repository.LogData{
 		"enabled": req.Enabled,
 	})
 
-	utils.SendJSON(w, http.StatusOK,
-		utils.SendResponse(contracts.WorkspaceAgentPolicyFromModel(row), i18n.ToLocalStringCtx(r.Context(), "Agent policy updated successfully")),
+	httpx.SendJSON(w, http.StatusOK,
+		httpx.SendResponse(contracts.WorkspaceAgentPolicyFromModel(row), i18n.ToLocalStringCtx(r.Context(), "Agent policy updated successfully")),
 	)
 	return nil
 }

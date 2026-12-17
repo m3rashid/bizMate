@@ -15,7 +15,12 @@ import (
 
 	"bizMate/i18n"
 	"bizMate/repository"
-	"bizMate/utils"
+	"bizMate/authn"
+	"bizMate/dbx"
+	"bizMate/env"
+	"bizMate/httpx"
+	"bizMate/jobs"
+	"bizMate/shared"
 
 	"github.com/google/uuid"
 	"golang.org/x/oauth2"
@@ -46,13 +51,13 @@ var oauthProviders = map[string]oauthProvider{}
 
 // initOAuthProviders registers Google or OIDC (OAUTH_ISSUER_URL); issuer-derived URLs avoid startup discovery.
 func initOAuthProviders() {
-	if utils.Env.OAuthIssuerUrl != "" {
-		issuer := strings.TrimRight(utils.Env.OAuthIssuerUrl, "/")
+	if env.Env.OAuthIssuerUrl != "" {
+		issuer := strings.TrimRight(env.Env.OAuthIssuerUrl, "/")
 		oauthProviders["openid-connect"] = oauthProvider{
 			config: &oauth2.Config{
-				ClientID:     utils.Env.GoogleOauthClientId,
-				ClientSecret: utils.Env.GoogleOauthClientSecret,
-				RedirectURL:  utils.Env.GoogleOauthCallbackUrl,
+				ClientID:     env.Env.GoogleOauthClientId,
+				ClientSecret: env.Env.GoogleOauthClientSecret,
+				RedirectURL:  env.Env.GoogleOauthCallbackUrl,
 				Endpoint:     oauth2.Endpoint{AuthURL: issuer + "/authorize", TokenURL: issuer + "/token"},
 				Scopes:       []string{"openid", "email", "profile"},
 			},
@@ -63,9 +68,9 @@ func initOAuthProviders() {
 
 	oauthProviders["google"] = oauthProvider{
 		config: &oauth2.Config{
-			ClientID:     utils.Env.GoogleOauthClientId,
-			ClientSecret: utils.Env.GoogleOauthClientSecret,
-			RedirectURL:  utils.Env.GoogleOauthCallbackUrl,
+			ClientID:     env.Env.GoogleOauthClientId,
+			ClientSecret: env.Env.GoogleOauthClientSecret,
+			RedirectURL:  env.Env.GoogleOauthCallbackUrl,
 			Endpoint: oauth2.Endpoint{
 				AuthURL:  "https://accounts.google.com/o/oauth2/v2/auth",
 				TokenURL: "https://oauth2.googleapis.com/token",
@@ -83,7 +88,7 @@ func oauthProviderByName(name string) (oauthProvider, bool) {
 
 // signOAuthState binds the state cookie to the server secret so a sibling-origin cookie cannot drive login CSRF.
 func signOAuthState(payload string) string {
-	mac := hmac.New(sha256.New, []byte(utils.Env.SessionSecret))
+	mac := hmac.New(sha256.New, []byte(env.Env.SessionSecret))
 	mac.Write([]byte("oauth-state:" + payload))
 	return hex.EncodeToString(mac.Sum(nil))
 }
@@ -123,12 +128,12 @@ func oauthStateNonce(state string) string {
 func beginAuth(w http.ResponseWriter, r *http.Request) error {
 	provider, ok := oauthProviderByName(r.PathValue("provider"))
 	if !ok {
-		return utils.NewError(http.StatusNotFound)
+		return httpx.NewError(http.StatusNotFound)
 	}
 
 	state, err := newOAuthState()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	setAuthCookie(w, oauthStateCookie, state, int(oauthStateTTL.Seconds()))
 
@@ -155,7 +160,7 @@ func fetchOAuthUser(ctx context.Context, provider oauthProvider, code string) (o
 	}
 	defer res.Body.Close()
 	if res.StatusCode != http.StatusOK {
-		return oauthUser{}, utils.NewError(http.StatusUnauthorized)
+		return oauthUser{}, httpx.NewError(http.StatusUnauthorized)
 	}
 
 	user := oauthUser{}
@@ -167,7 +172,7 @@ func fetchOAuthUser(ctx context.Context, provider oauthProvider, code string) (o
 }
 
 func getRedirectUrl(success bool, other ...string) string {
-	url := utils.Env.AuthClientCallback + utils.Ternary(success, "?success=true", "?success=false")
+	url := env.Env.AuthClientCallback + shared.Ternary(success, "?success=true", "?success=false")
 	for _, str := range other {
 		url = url + "&" + str
 	}
@@ -177,7 +182,7 @@ func getRedirectUrl(success bool, other ...string) string {
 func authCallback(w http.ResponseWriter, r *http.Request) error {
 	provider, ok := oauthProviderByName(r.PathValue("provider"))
 	if !ok {
-		return utils.NewError(http.StatusNotFound)
+		return httpx.NewError(http.StatusNotFound)
 	}
 
 	state := r.URL.Query().Get("state")
@@ -204,7 +209,7 @@ func authCallback(w http.ResponseWriter, r *http.Request) error {
 
 	toCreateNewUser := false
 
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
 		http.Redirect(w, r, getRedirectUrl(false, "error=internal_server_error"), http.StatusFound)
 		return nil
@@ -222,7 +227,7 @@ func authCallback(w http.ResponseWriter, r *http.Request) error {
 
 	if !toCreateNewUser && dbUser.Provider != repository.PROVIDER_GOOGLE {
 		// email already registered with a password: never hand that account to an OAuth identity
-		go utils.LogError(
+		go jobs.LogError(
 			user_login,
 			authCallbackUser.Email,
 			uuid.Nil,
@@ -234,7 +239,7 @@ func authCallback(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	if !toCreateNewUser && unverifiedEmail {
-		go utils.LogError(
+		go jobs.LogError(
 			user_login,
 			authCallbackUser.Email,
 			uuid.Nil,
@@ -246,7 +251,7 @@ func authCallback(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	if toCreateNewUser {
-		id, err := utils.GenerateUuidV7()
+		id, err := shared.GenerateUuidV7()
 		if err != nil {
 			http.Redirect(w, r, getRedirectUrl(false, "error=internal_server_error"), http.StatusFound)
 			return nil
@@ -267,11 +272,11 @@ func authCallback(w http.ResponseWriter, r *http.Request) error {
 
 		newUser, err := queries.CreateUser(r.Context(), _newUser)
 		if err != nil {
-			go utils.LogErrorFor(user_register, authCallbackUser.Email, uuid.Nil, repository.UserObjectType, err, repository.LogData{"provider": "google"})
+			go jobs.LogErrorFor(user_register, authCallbackUser.Email, uuid.Nil, repository.UserObjectType, err, repository.LogData{"provider": "google"})
 			http.Redirect(w, r, getRedirectUrl(false, "error=internal_server_error"), http.StatusFound)
 			return nil
 		}
-		go utils.LogInfo(
+		go jobs.LogInfo(
 			user_register,
 			authCallbackUser.Email,
 			newUser.ID,
@@ -306,17 +311,17 @@ func authCallback(w http.ResponseWriter, r *http.Request) error {
 }
 
 func logout(w http.ResponseWriter, r *http.Request) error {
-	userEmail := utils.UserEmailFromContext(r.Context())
+	userEmail := authn.UserEmailFromContext(r.Context())
 
 	// the route is public so logout always clears the cookie, but a valid session should also stop being listed as a device.
-	if userID, sessionID := utils.ParseSessionFromToken(cookieValue(r, "token")); userID != uuid.Nil && sessionID != uuid.Nil {
-		if pgConn, err := utils.GetPostgresDB(); err == nil {
+	if userID, sessionID := authn.ParseSessionFromToken(cookieValue(r, "token")); userID != uuid.Nil && sessionID != uuid.Nil {
+		if pgConn, err := dbx.GetPostgresDB(); err == nil {
 			repository.New(pgConn).RevokeUserSession(r.Context(), repository.RevokeUserSessionParams{ID: sessionID, UserID: userID})
 		}
 	}
 
 	removeCookie(w)
-	go utils.LogInfo(user_logout, userEmail, uuid.Nil, repository.UserObjectType)
-	utils.SendJSON(w, http.StatusOK, utils.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "Logged out successfully")))
+	go jobs.LogInfo(user_logout, userEmail, uuid.Nil, repository.UserObjectType)
+	httpx.SendJSON(w, http.StatusOK, httpx.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "Logged out successfully")))
 	return nil
 }

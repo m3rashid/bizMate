@@ -9,7 +9,7 @@ import (
 
 	"bizMate/infra/test/harness"
 	"bizMate/repository"
-	"bizMate/utils"
+	"bizMate/storage"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -106,7 +106,7 @@ func TestFormFileUploadsUseAssets(t *testing.T) {
 		t.Fatalf("thumbnail before generation = %d, want 404", thumb.Status)
 	}
 	thumbKey := "thumbnails/" + workspaceID.String() + "/" + assetID + ".jpg"
-	if err := utils.PutS3Object(thumbKey, []byte("jpeg"), "image/jpeg"); err != nil {
+	if err := storage.PutS3Object(thumbKey, []byte("jpeg"), "image/jpeg"); err != nil {
 		t.Fatalf("put thumbnail: %v", err)
 	}
 	if err := env.Queries.SetAssetThumbnail(context.Background(), repository.SetAssetThumbnailParams{ThumbnailKey: &thumbKey, ID: assetUUID}); err != nil {

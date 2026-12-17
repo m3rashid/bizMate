@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"bizMate/repository"
-	"bizMate/utils"
+	"bizMate/env"
 
 	"github.com/google/uuid"
 )
@@ -84,9 +84,9 @@ func TestParseICSIgnoresIncompleteEvents(t *testing.T) {
 }
 
 func TestCalendarFeedToken(t *testing.T) {
-	original := utils.Env.SessionSecret
-	utils.Env.SessionSecret = "test-session-secret"
-	defer func() { utils.Env.SessionSecret = original }()
+	original := env.Env.SessionSecret
+	env.Env.SessionSecret = "test-session-secret"
+	defer func() { env.Env.SessionSecret = original }()
 
 	userId := uuid.MustParse("11111111-1111-1111-1111-111111111111")
 	workspaceId := uuid.MustParse("22222222-2222-2222-2222-222222222222")

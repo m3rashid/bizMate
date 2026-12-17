@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"bizMate/repository"
-	"bizMate/utils"
+	"bizMate/httpx"
 
 	"github.com/golang-jwt/jwt/v5"
 )
@@ -40,7 +40,7 @@ func twoFactorBinding(secret string) string {
 
 func generateTrustedDeviceToken(user repository.User) (string, error) {
 	if user.TwoFactorSecret == nil {
-		return "", utils.NewError(http.StatusBadRequest)
+		return "", httpx.NewError(http.StatusBadRequest)
 	}
 	secret, err := decryptTwoFactorSecret(*user.TwoFactorSecret)
 	if err != nil {
@@ -63,12 +63,12 @@ func parseTrustedDeviceToken(token string) (*trustedDeviceClaims, error) {
 	claims := &trustedDeviceClaims{}
 	parsed, err := jwt.ParseWithClaims(token, claims, func(t *jwt.Token) (interface{}, error) {
 		if t.Method.Alg() != jwt.SigningMethodHS256.Alg() {
-			return nil, utils.NewError(http.StatusUnauthorized)
+			return nil, httpx.NewError(http.StatusUnauthorized)
 		}
 		return twoFactorTrustedDeviceKey(), nil
 	})
 	if err != nil || !parsed.Valid || claims.Purpose != trustedDevicePurpose {
-		return nil, utils.NewError(http.StatusUnauthorized)
+		return nil, httpx.NewError(http.StatusUnauthorized)
 	}
 	return claims, nil
 }

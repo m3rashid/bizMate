@@ -7,7 +7,8 @@ import (
 	"bizMate/i18n"
 	"bizMate/repository"
 	notificationservice "bizMate/services/notifications"
-	"bizMate/utils"
+	"bizMate/jobs"
+	"bizMate/shared"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -55,7 +56,7 @@ func sendCalendarNotification(ctx context.Context, queries *repository.Queries, 
 		return
 	}
 
-	id, err := utils.GenerateUuidV7()
+	id, err := shared.GenerateUuidV7()
 	if err != nil {
 		return
 	}
@@ -72,7 +73,7 @@ func sendCalendarNotification(ctx context.Context, queries *repository.Queries, 
 		InApp:        inApp,
 		PendingEmail: email,
 	}); err != nil {
-		go utils.LogError(notify_calendar, user.Email, notification.WorkspaceID, repository.CalendarEventObjectType, repository.LogData{"error": "could not create calendar notification: " + err.Error(), "event_id": notification.EntityID.String()})
+		go jobs.LogError(notify_calendar, user.Email, notification.WorkspaceID, repository.CalendarEventObjectType, repository.LogData{"error": "could not create calendar notification: " + err.Error(), "event_id": notification.EntityID.String()})
 	}
 }
 

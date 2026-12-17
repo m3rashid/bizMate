@@ -8,38 +8,42 @@ import (
 	"bizMate/contracts"
 	"bizMate/i18n"
 	"bizMate/repository"
-	"bizMate/utils"
+	"bizMate/authn"
+	"bizMate/dbx"
+	"bizMate/httpx"
+	"bizMate/shared"
+	"bizMate/storage"
 
 	"github.com/google/uuid"
 )
 
 // createTaskAttachmentUploadUrl reserves an asset and presigns its S3 URL; browser uploads it, then attaches the id.
 func createTaskAttachmentUploadUrl(w http.ResponseWriter, r *http.Request) error {
-	userId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
+	userId, workspaceId := authn.UserAndWorkspaceIDsFromContext(r.Context())
 	if userId == uuid.Nil || workspaceId == uuid.Nil {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
 	}
 
-	taskId, err := utils.StringToUuid(r.PathValue("taskId"))
+	taskId, err := shared.StringToUuid(r.PathValue("taskId"))
 	if err != nil {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown task"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown task"))
 	}
 
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 	if _, err := queries.GetTaskById(r.Context(), repository.GetTaskByIdParams{ID: taskId, WorkspaceID: workspaceId}); err != nil {
-		return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown task"))
+		return httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown task"))
 	}
 
 	reqBody := contracts.CreateTaskAttachmentUploadReqBody{}
-	if err := utils.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
-		return utils.NewError(http.StatusBadRequest, err.Error())
+	if err := httpx.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
+		return httpx.NewError(http.StatusBadRequest, err.Error())
 	}
 
-	upload, err := utils.CreateUpload(r.Context(), queries, utils.CreateParams{
+	upload, err := storage.CreateUpload(r.Context(), queries, storage.CreateParams{
 		WorkspaceID: workspaceId,
 		CreatedByID: userId,
 		Name:        reqBody.Name,
@@ -47,13 +51,13 @@ func createTaskAttachmentUploadUrl(w http.ResponseWriter, r *http.Request) error
 		Size:        reqBody.Size,
 	})
 	if err != nil {
-		if errors.Is(err, utils.ErrTooLarge) {
-			return utils.NewError(http.StatusRequestEntityTooLarge, i18n.ToLocalStringCtx(r.Context(), "File is too large"))
+		if errors.Is(err, storage.ErrTooLarge) {
+			return httpx.NewError(http.StatusRequestEntityTooLarge, i18n.ToLocalStringCtx(r.Context(), "File is too large"))
 		}
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
-	utils.SendJSON(w, http.StatusCreated, utils.SendResponse(contracts.AssetUpload{
+	httpx.SendJSON(w, http.StatusCreated, httpx.SendResponse(contracts.AssetUpload{
 		AssetID:   upload.AssetID,
 		UploadURL: upload.UploadURL,
 		Headers:   upload.Headers,
@@ -62,38 +66,38 @@ func createTaskAttachmentUploadUrl(w http.ResponseWriter, r *http.Request) error
 }
 
 func uploadTaskAttachment(w http.ResponseWriter, r *http.Request) error {
-	userId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
+	userId, workspaceId := authn.UserAndWorkspaceIDsFromContext(r.Context())
 	if userId == uuid.Nil || workspaceId == uuid.Nil {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
 	}
 
-	taskId, err := utils.StringToUuid(r.PathValue("taskId"))
+	taskId, err := shared.StringToUuid(r.PathValue("taskId"))
 	if err != nil {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown task"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown task"))
 	}
 
 	reqBody := contracts.CreateTaskAttachmentReqBody{}
-	if err := utils.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
-		return utils.NewError(http.StatusBadRequest, err.Error())
+	if err := httpx.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
+		return httpx.NewError(http.StatusBadRequest, err.Error())
 	}
 
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 	if _, err := queries.GetTaskById(r.Context(), repository.GetTaskByIdParams{ID: taskId, WorkspaceID: workspaceId}); err != nil {
-		return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown task"))
+		return httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown task"))
 	}
 
-	asset, err := utils.ValidateForAttach(r.Context(), queries, reqBody.AssetID, workspaceId)
+	asset, err := storage.ValidateForAttach(r.Context(), queries, reqBody.AssetID, workspaceId)
 	if err != nil {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown file"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown file"))
 	}
 
-	id, err := utils.GenerateUuidV7()
+	id, err := shared.GenerateUuidV7()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	attachment, err := queries.CreateTaskAttachment(r.Context(), repository.CreateTaskAttachmentParams{
 		ID:          id,
@@ -106,20 +110,20 @@ func uploadTaskAttachment(w http.ResponseWriter, r *http.Request) error {
 		CreatedByID: userId,
 	})
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
-	if err := utils.Attach(r.Context(), queries, asset); err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+	if err := storage.Attach(r.Context(), queries, asset); err != nil {
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
-	utils.SendJSON(w, http.StatusCreated, utils.SendResponse(contracts.TaskAttachmentFromModel(attachment), i18n.ToLocalStringCtx(r.Context(), "File uploaded successfully")))
+	httpx.SendJSON(w, http.StatusCreated, httpx.SendResponse(contracts.TaskAttachmentFromModel(attachment), i18n.ToLocalStringCtx(r.Context(), "File uploaded successfully")))
 	return nil
 }
 
 func downloadTaskAttachment(w http.ResponseWriter, r *http.Request) error {
-	_, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
+	_, workspaceId := authn.UserAndWorkspaceIDsFromContext(r.Context())
 	if workspaceId == uuid.Nil {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
 	}
 
 	taskId, attachmentId, err := taskAndAttachmentIds(r)
@@ -127,25 +131,25 @@ func downloadTaskAttachment(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 	attachment, err := queries.GetTaskAttachment(r.Context(), repository.GetTaskAttachmentParams{ID: attachmentId, WorkspaceID: workspaceId})
 	if err != nil || attachment.TaskID != taskId {
-		return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown file"))
+		return httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown file"))
 	}
 
 	asset, err := queries.GetAsset(r.Context(), repository.GetAssetParams{
 		ID: attachment.AssetID, WorkspaceID: workspaceId,
 	})
 	if err != nil {
-		return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown file"))
+		return httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown file"))
 	}
-	url, err := utils.SignedGetURL(asset)
+	url, err := storage.SignedGetURL(asset)
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	http.Redirect(w, r, url, http.StatusFound)
 	return nil
@@ -153,9 +157,9 @@ func downloadTaskAttachment(w http.ResponseWriter, r *http.Request) error {
 
 // downloadTaskAttachmentThumbnail serves the preview jpg via a short-lived signed S3 redirect, like the full download.
 func downloadTaskAttachmentThumbnail(w http.ResponseWriter, r *http.Request) error {
-	_, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
+	_, workspaceId := authn.UserAndWorkspaceIDsFromContext(r.Context())
 	if workspaceId == uuid.Nil {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
 	}
 
 	taskId, attachmentId, err := taskAndAttachmentIds(r)
@@ -163,32 +167,32 @@ func downloadTaskAttachmentThumbnail(w http.ResponseWriter, r *http.Request) err
 		return err
 	}
 
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 	attachment, err := queries.GetTaskAttachment(r.Context(), repository.GetTaskAttachmentParams{ID: attachmentId, WorkspaceID: workspaceId})
 	if err != nil || attachment.TaskID != taskId {
-		return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown file"))
+		return httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown file"))
 	}
 
 	asset, err := queries.GetAsset(r.Context(), repository.GetAssetParams{ID: attachment.AssetID, WorkspaceID: workspaceId})
 	if err != nil || asset.ThumbnailKey == nil || *asset.ThumbnailKey == "" {
-		return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown file"))
+		return httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown file"))
 	}
-	url, err := utils.PresignGetInlineObject(*asset.ThumbnailKey, "image/jpeg")
+	url, err := storage.PresignGetInlineObject(*asset.ThumbnailKey, "image/jpeg")
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	http.Redirect(w, r, url, http.StatusFound)
 	return nil
 }
 
 func deleteTaskAttachmentHandler(w http.ResponseWriter, r *http.Request) error {
-	_, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
+	_, workspaceId := authn.UserAndWorkspaceIDsFromContext(r.Context())
 	if workspaceId == uuid.Nil {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
 	}
 
 	taskId, attachmentId, err := taskAndAttachmentIds(r)
@@ -196,31 +200,31 @@ func deleteTaskAttachmentHandler(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 	attachment, err := queries.GetTaskAttachment(r.Context(), repository.GetTaskAttachmentParams{ID: attachmentId, WorkspaceID: workspaceId})
 	if err != nil || attachment.TaskID != taskId {
-		return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown file"))
+		return httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown file"))
 	}
 
 	if err := queries.DeleteTaskAttachment(r.Context(), repository.DeleteTaskAttachmentParams{
 		ID: attachmentId, TaskID: taskId, WorkspaceID: workspaceId,
 	}); err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
 	if asset, err := queries.GetAsset(r.Context(), repository.GetAssetParams{
 		ID: attachment.AssetID, WorkspaceID: workspaceId,
 	}); err == nil {
-		if err := utils.Delete(r.Context(), queries, asset); err != nil {
-			return utils.NewError(http.StatusInternalServerError)
+		if err := storage.Delete(r.Context(), queries, asset); err != nil {
+			return httpx.NewError(http.StatusInternalServerError)
 		}
 	}
 
-	utils.SendJSON(w, http.StatusOK, utils.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "File deleted successfully")))
+	httpx.SendJSON(w, http.StatusOK, httpx.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "File deleted successfully")))
 	return nil
 }
 
@@ -229,19 +233,19 @@ func deleteTaskAttachmentFiles(ctx context.Context, queries *repository.Queries,
 		if asset, err := queries.GetAsset(ctx, repository.GetAssetParams{
 			ID: attachment.AssetID, WorkspaceID: workspaceId,
 		}); err == nil {
-			_ = utils.Delete(ctx, queries, asset)
+			_ = storage.Delete(ctx, queries, asset)
 		}
 	}
 }
 
 func taskAndAttachmentIds(r *http.Request) (uuid.UUID, uuid.UUID, error) {
-	taskId, err := utils.StringToUuid(r.PathValue("taskId"))
+	taskId, err := shared.StringToUuid(r.PathValue("taskId"))
 	if err != nil {
-		return uuid.Nil, uuid.Nil, utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown task"))
+		return uuid.Nil, uuid.Nil, httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown task"))
 	}
-	attachmentId, err := utils.StringToUuid(r.PathValue("attachmentId"))
+	attachmentId, err := shared.StringToUuid(r.PathValue("attachmentId"))
 	if err != nil {
-		return uuid.Nil, uuid.Nil, utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown file"))
+		return uuid.Nil, uuid.Nil, httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown file"))
 	}
 	return taskId, attachmentId, nil
 }

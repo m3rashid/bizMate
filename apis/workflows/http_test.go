@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"bizMate/contracts"
-	"bizMate/utils"
+	"bizMate/httpx"
 )
 
 func TestSetupHTTPRegistersEveryRoute(t *testing.T) {
@@ -49,7 +49,7 @@ func TestSetupHTTPRegistersEveryRoute(t *testing.T) {
 func TestGetWorkflowMetaHTTP(t *testing.T) {
 	response := httptest.NewRecorder()
 	request := httptest.NewRequest(http.MethodGet, "/api/ws/workflows/meta", nil)
-	utils.Handler(getWorkflowMeta).ServeHTTP(response, request)
+	httpx.Handler(getWorkflowMeta).ServeHTTP(response, request)
 
 	if response.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d", response.Code, http.StatusOK)
@@ -66,7 +66,7 @@ func TestGetWorkflowMetaHTTP(t *testing.T) {
 func TestListTemplatesHTTP(t *testing.T) {
 	response := httptest.NewRecorder()
 	request := httptest.NewRequest(http.MethodGet, "/api/ws/workflows/templates/all", nil)
-	utils.Handler(listTemplates).ServeHTTP(response, request)
+	httpx.Handler(listTemplates).ServeHTTP(response, request)
 
 	if response.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d", response.Code, http.StatusOK)
@@ -84,7 +84,7 @@ func TestTestWorkflowHTTP(t *testing.T) {
 	t.Run("invalid body", func(t *testing.T) {
 		response := httptest.NewRecorder()
 		request := httptest.NewRequest(http.MethodPost, "/", bytes.NewBufferString(`{`))
-		utils.Handler(testWorkflow).ServeHTTP(response, request)
+		httpx.Handler(testWorkflow).ServeHTTP(response, request)
 
 		if response.Code != http.StatusBadRequest {
 			t.Fatalf("status = %d, want %d", response.Code, http.StatusBadRequest)
@@ -95,7 +95,7 @@ func TestTestWorkflowHTTP(t *testing.T) {
 		body := `{"trigger_type":"manual","actions":[{"type":"notify","config":{"title":"t"}}]}`
 		response := httptest.NewRecorder()
 		request := httptest.NewRequest(http.MethodPost, "/", bytes.NewBufferString(body))
-		utils.Handler(testWorkflow).ServeHTTP(response, request)
+		httpx.Handler(testWorkflow).ServeHTTP(response, request)
 
 		if response.Code != http.StatusOK {
 			t.Fatalf("status = %d, want %d: %s", response.Code, http.StatusOK, response.Body.String())
@@ -107,7 +107,7 @@ func TestWorkflowHandlersRejectBeforeTouchingDB(t *testing.T) {
 	t.Run("list without workspace", func(t *testing.T) {
 		response := httptest.NewRecorder()
 		request := httptest.NewRequest(http.MethodGet, "/", nil)
-		utils.Handler(listWorkflows).ServeHTTP(response, request)
+		httpx.Handler(listWorkflows).ServeHTTP(response, request)
 
 		if response.Code != http.StatusUnauthorized {
 			t.Fatalf("status = %d, want %d", response.Code, http.StatusUnauthorized)
@@ -118,7 +118,7 @@ func TestWorkflowHandlersRejectBeforeTouchingDB(t *testing.T) {
 		response := httptest.NewRecorder()
 		request := httptest.NewRequest(http.MethodGet, "/", nil)
 		request.SetPathValue("workflowId", "not-a-uuid")
-		utils.Handler(getWorkflow).ServeHTTP(response, request)
+		httpx.Handler(getWorkflow).ServeHTTP(response, request)
 
 		if response.Code != http.StatusBadRequest {
 			t.Fatalf("status = %d, want %d", response.Code, http.StatusBadRequest)
@@ -139,7 +139,7 @@ func TestParsePaginationQuery(t *testing.T) {
 	}
 	for _, test := range tests {
 		request := httptest.NewRequest(http.MethodGet, "/"+test.query, nil)
-		page, limit := utils.ParsePagination(request, 50)
+		page, limit := httpx.ParsePagination(request, 50)
 		if page != test.wantPage || limit != test.wantLimit {
 			t.Errorf("%q = page %d limit %d, want page %d limit %d", test.query, page, limit, test.wantPage, test.wantLimit)
 		}

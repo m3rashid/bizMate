@@ -6,7 +6,7 @@ import (
 
 	"bizMate/apis/notifications"
 	"bizMate/repository"
-	"bizMate/utils"
+	"bizMate/dbx"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -23,7 +23,7 @@ func StartCalendarReminderWorker() {
 		ticker := time.NewTicker(calendarReminderInterval)
 		defer ticker.Stop()
 		for range ticker.C {
-			pgConn, err := utils.GetPostgresDB()
+			pgConn, err := dbx.GetPostgresDB()
 			if err != nil {
 				continue
 			}

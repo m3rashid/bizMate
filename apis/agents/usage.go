@@ -13,7 +13,10 @@ import (
 	"bizMate/repository"
 	"bizMate/services/credits"
 	"bizMate/services/notifications"
-	"bizMate/utils"
+	"bizMate/authn"
+	"bizMate/dbx"
+	"bizMate/httpx"
+	"bizMate/shared"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -21,23 +24,23 @@ import (
 )
 
 func updateAllowance(w http.ResponseWriter, r *http.Request) error {
-	_, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
+	_, workspaceId := authn.UserAndWorkspaceIDsFromContext(r.Context())
 	if workspaceId == uuid.Nil {
-		return utils.NewError(http.StatusUnauthorized)
+		return httpx.NewError(http.StatusUnauthorized)
 	}
 
 	var req contracts.UpdateAllowanceRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Limit < 0 {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid request body"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid request body"))
 	}
-	targetUserID, err := utils.StringToUuid(req.UserID)
+	targetUserID, err := shared.StringToUuid(req.UserID)
 	if err != nil {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid user ID"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid user ID"))
 	}
 
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 	period := pgtype.Date{Time: credits.CurrentPeriod(), Valid: true}
@@ -47,16 +50,16 @@ func updateAllowance(w http.ResponseWriter, r *http.Request) error {
 		WorkspaceID: workspaceId,
 	})
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	if !member {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid user ID"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid user ID"))
 	}
 
 	// the allowance row and the account limit must move together
 	tx, err := pgConn.Begin(r.Context())
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	defer tx.Rollback(r.Context())
 	txQueries := queries.WithTx(tx)
@@ -66,7 +69,7 @@ func updateAllowance(w http.ResponseWriter, r *http.Request) error {
 		PeriodStart: period,
 		Limit:       req.Limit,
 	}); err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	if err := txQueries.UpdateAllowanceAccountLimit(r.Context(), repository.UpdateAllowanceAccountLimitParams{
 		WorkspaceID: workspaceId,
@@ -74,55 +77,55 @@ func updateAllowance(w http.ResponseWriter, r *http.Request) error {
 		Limit:       req.Limit,
 		PeriodStart: period,
 	}); err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	if err := tx.Commit(r.Context()); err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
-	utils.SendJSON(w, http.StatusOK,
-		utils.SendResponse(contracts.AgentAllowanceUpdate{UserID: targetUserID, Limit: req.Limit}, i18n.ToLocalStringCtx(r.Context(), "Allowance updated successfully")),
+	httpx.SendJSON(w, http.StatusOK,
+		httpx.SendResponse(contracts.AgentAllowanceUpdate{UserID: targetUserID, Limit: req.Limit}, i18n.ToLocalStringCtx(r.Context(), "Allowance updated successfully")),
 	)
 	return nil
 }
 
 // requestBudget tells the workspace owner that a member hit their allowance.
 func requestBudget(w http.ResponseWriter, r *http.Request) error {
-	userId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
+	userId, workspaceId := authn.UserAndWorkspaceIDsFromContext(r.Context())
 	if userId == uuid.Nil || workspaceId == uuid.Nil {
-		return utils.NewError(http.StatusUnauthorized)
+		return httpx.NewError(http.StatusUnauthorized)
 	}
 
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 	workspace, err := queries.GetWorkspaceById(r.Context(), workspaceId)
 	if err != nil {
-		return utils.NewError(http.StatusNotFound)
+		return httpx.NewError(http.StatusNotFound)
 	}
 	if workspace.CreatedByID == userId {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "You control the workspace budget"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "You control the workspace budget"))
 	}
 
 	notifications.NotifyAgentUser(r.Context(), queries, workspaceId, workspace.CreatedByID, "Agent budget requested",
-		utils.UserEmailFromContext(r.Context())+" asked for more agent budget.", "/app/"+workspaceId.String()+"/usage", userId)
-	utils.SendJSON(w, http.StatusOK,
-		utils.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "Request sent to your workspace admin")),
+		authn.UserEmailFromContext(r.Context())+" asked for more agent budget.", "/app/"+workspaceId.String()+"/usage", userId)
+	httpx.SendJSON(w, http.StatusOK,
+		httpx.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "Request sent to your workspace admin")),
 	)
 	return nil
 }
 
 func getUsage(w http.ResponseWriter, r *http.Request) error {
-	userId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
+	userId, workspaceId := authn.UserAndWorkspaceIDsFromContext(r.Context())
 	if userId == uuid.Nil || workspaceId == uuid.Nil {
-		return utils.NewError(http.StatusUnauthorized)
+		return httpx.NewError(http.StatusUnauthorized)
 	}
 
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 
@@ -132,7 +135,7 @@ func getUsage(w http.ResponseWriter, r *http.Request) error {
 	if row, err := queries.GetPoolAccount(r.Context(), repository.GetPoolAccountParams{WorkspaceID: workspaceId, PeriodStart: period}); err == nil {
 		pool = row
 	} else if !errors.Is(err, pgx.ErrNoRows) {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
 	allowance := repository.CreditAccount{}
@@ -146,14 +149,14 @@ func getUsage(w http.ResponseWriter, r *http.Request) error {
 		// no per-user allowance yet: the first run creates it from the pool, so report that default
 		allowance.Limit = pool.Limit
 	} else {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
 	background := repository.CreditAccount{}
 	if row, err := queries.GetBackgroundAccount(r.Context(), repository.GetBackgroundAccountParams{WorkspaceID: workspaceId, PeriodStart: period}); err == nil {
 		background = row
 	} else if !errors.Is(err, pgx.ErrNoRows) {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
 	var memberRows []repository.ListAllowanceAccountsForWorkspaceRow
@@ -173,7 +176,7 @@ func getUsage(w http.ResponseWriter, r *http.Request) error {
 			PeriodStart: period,
 		})
 		if err != nil {
-			return utils.NewError(http.StatusInternalServerError)
+			return httpx.NewError(http.StatusInternalServerError)
 		}
 		memberRows = users
 		usageUsers := contracts.AgentUsageUsersFromRows(users)
@@ -184,7 +187,7 @@ func getUsage(w http.ResponseWriter, r *http.Request) error {
 			PeriodStart: period,
 		})
 		if err != nil {
-			return utils.NewError(http.StatusInternalServerError)
+			return httpx.NewError(http.StatusInternalServerError)
 		}
 		agentRows = agents
 		usageAgents := contracts.AgentUsageAgentsFromRows(agents)
@@ -209,7 +212,7 @@ func getUsage(w http.ResponseWriter, r *http.Request) error {
 		for _, agent := range agentRows {
 			fmt.Fprintf(&b, "agent,%v,%s,,,%d\n", agent.AgentID, agent.AgentName, agent.Used)
 		}
-		// written directly: utils.SendString would override the csv content type
+		// written directly: httpx.SendString would override the csv content type
 		w.Header().Set("Content-Type", "text/csv")
 		w.Header().Set("Content-Disposition", `attachment; filename="agent-usage.csv"`)
 		w.WriteHeader(http.StatusOK)
@@ -217,8 +220,8 @@ func getUsage(w http.ResponseWriter, r *http.Request) error {
 		return nil
 	}
 
-	utils.SendJSON(w, http.StatusOK,
-		utils.SendResponse(response, i18n.ToLocalStringCtx(r.Context(), "Agent usage fetched successfully")),
+	httpx.SendJSON(w, http.StatusOK,
+		httpx.SendResponse(response, i18n.ToLocalStringCtx(r.Context(), "Agent usage fetched successfully")),
 	)
 	return nil
 }

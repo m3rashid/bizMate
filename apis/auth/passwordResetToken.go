@@ -5,7 +5,7 @@ import (
 	"net/url"
 	"time"
 
-	"bizMate/utils"
+	"bizMate/env"
 
 	"github.com/google/uuid"
 )
@@ -36,5 +36,5 @@ func parsePasswordResetToken(token string) (*userActionTokenClaims, error) {
 }
 
 func passwordResetLink(token string) string {
-	return utils.Env.FrontendUrl + "/auth/reset-password?token=" + url.QueryEscape(token)
+	return env.Env.FrontendUrl + "/auth/reset-password?token=" + url.QueryEscape(token)
 }

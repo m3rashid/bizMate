@@ -4,7 +4,11 @@ import (
 	"bizMate/contracts"
 	"bizMate/i18n"
 	"bizMate/repository"
-	"bizMate/utils"
+	"bizMate/authn"
+	"bizMate/dbx"
+	"bizMate/httpx"
+	"bizMate/shared"
+	"bizMate/storage"
 	"errors"
 	"net/http"
 	"time"
@@ -17,26 +21,26 @@ import (
 func activeFormFromUrl(r *http.Request) (repository.Form, error) {
 	workspaceId, err := uuid.Parse(r.PathValue("workspaceId"))
 	if err != nil {
-		return repository.Form{}, utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown workspace"))
+		return repository.Form{}, httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown workspace"))
 	}
-	formId, err := utils.StringToUuid(r.PathValue("formId"))
+	formId, err := shared.StringToUuid(r.PathValue("formId"))
 	if err != nil {
-		return repository.Form{}, utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown form"))
+		return repository.Form{}, httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown form"))
 	}
 
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return repository.Form{}, utils.NewError(http.StatusInternalServerError)
+		return repository.Form{}, httpx.NewError(http.StatusInternalServerError)
 	}
 	form, err := repository.New(pgConn).GetFormById(r.Context(), repository.GetFormByIdParams{ID: formId, WorkspaceID: workspaceId})
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return repository.Form{}, utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown form"))
+			return repository.Form{}, httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown form"))
 		}
-		return repository.Form{}, utils.NewError(http.StatusInternalServerError)
+		return repository.Form{}, httpx.NewError(http.StatusInternalServerError)
 	}
 	if form.Active == nil || !*form.Active {
-		return repository.Form{}, utils.NewError(http.StatusTooEarly, i18n.ToLocalStringCtx(r.Context(), "Form is not active"))
+		return repository.Form{}, httpx.NewError(http.StatusTooEarly, i18n.ToLocalStringCtx(r.Context(), "Form is not active"))
 	}
 
 	return form, nil
@@ -49,18 +53,18 @@ func createFormFileUploadUrl(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	userId, _ := utils.UserAndWorkspaceIDsFromContext(r.Context())
+	userId, _ := authn.UserAndWorkspaceIDsFromContext(r.Context())
 	if form.AllowAnonymousResponses == nil || !*form.AllowAnonymousResponses {
 		if userId == uuid.Nil {
-			return utils.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Unauthorized"))
+			return httpx.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Unauthorized"))
 		}
 	}
 	if form.ClosesAt.Valid && time.Now().After(form.ClosesAt.Time) {
-		return utils.NewError(http.StatusGone, i18n.ToLocalStringCtx(r.Context(), "This form is closed"))
+		return httpx.NewError(http.StatusGone, i18n.ToLocalStringCtx(r.Context(), "This form is closed"))
 	}
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	if form.MaxResponses > 0 {
 		existingResponses, err := repository.GetFormResponsesCount(r.Context(), repository.New(pgConn), repository.GetFormResponsesCountParams{
@@ -68,26 +72,26 @@ func createFormFileUploadUrl(w http.ResponseWriter, r *http.Request) error {
 			WorkspaceID: form.WorkspaceID,
 		})
 		if err != nil {
-			return utils.NewError(http.StatusInternalServerError)
+			return httpx.NewError(http.StatusInternalServerError)
 		}
 		if existingResponses >= int64(form.MaxResponses) {
-			return utils.NewError(http.StatusGone, i18n.ToLocalStringCtx(r.Context(), "This form is no longer accepting responses"))
+			return httpx.NewError(http.StatusGone, i18n.ToLocalStringCtx(r.Context(), "This form is no longer accepting responses"))
 		}
 	}
 
 	reqBody := contracts.FormFileUploadReqBody{}
-	if err := utils.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
-		return utils.NewError(http.StatusBadRequest, err.Error())
+	if err := httpx.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
+		return httpx.NewError(http.StatusBadRequest, err.Error())
 	}
-	if reqBody.Size > utils.MaxFileSize {
-		return utils.NewError(http.StatusRequestEntityTooLarge, i18n.ToLocalStringCtx(r.Context(), "File is too large"))
+	if reqBody.Size > storage.MaxFileSize {
+		return httpx.NewError(http.StatusRequestEntityTooLarge, i18n.ToLocalStringCtx(r.Context(), "File is too large"))
 	}
 
-	pgConn, err = utils.GetPostgresDB()
+	pgConn, err = dbx.GetPostgresDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
-	upload, err := utils.CreateUpload(r.Context(), repository.New(pgConn), utils.CreateParams{
+	upload, err := storage.CreateUpload(r.Context(), repository.New(pgConn), storage.CreateParams{
 		WorkspaceID: form.WorkspaceID,
 		CreatedByID: userId,
 		Name:        reqBody.Name,
@@ -95,13 +99,13 @@ func createFormFileUploadUrl(w http.ResponseWriter, r *http.Request) error {
 		Size:        reqBody.Size,
 	})
 	if err != nil {
-		if errors.Is(err, utils.ErrTooLarge) {
-			return utils.NewError(http.StatusRequestEntityTooLarge, i18n.ToLocalStringCtx(r.Context(), "File is too large"))
+		if errors.Is(err, storage.ErrTooLarge) {
+			return httpx.NewError(http.StatusRequestEntityTooLarge, i18n.ToLocalStringCtx(r.Context(), "File is too large"))
 		}
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
-	utils.SendJSON(w, http.StatusCreated, utils.SendResponse(contracts.AssetUpload{
+	httpx.SendJSON(w, http.StatusCreated, httpx.SendResponse(contracts.AssetUpload{
 		AssetID:   upload.AssetID,
 		UploadURL: upload.UploadURL,
 		Headers:   upload.Headers,
@@ -110,26 +114,26 @@ func createFormFileUploadUrl(w http.ResponseWriter, r *http.Request) error {
 }
 
 func downloadFormFile(w http.ResponseWriter, r *http.Request) error {
-	_, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
+	_, workspaceId := authn.UserAndWorkspaceIDsFromContext(r.Context())
 	if workspaceId == uuid.Nil {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown workspace"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown workspace"))
 	}
 
 	assetId, err := uuid.Parse(r.PathValue("assetId"))
 	if err != nil {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid file id"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid file id"))
 	}
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	asset, err := repository.New(pgConn).GetAsset(r.Context(), repository.GetAssetParams{ID: assetId, WorkspaceID: workspaceId})
 	if err != nil {
-		return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown file"))
+		return httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown file"))
 	}
-	url, err := utils.SignedGetURL(asset)
+	url, err := storage.SignedGetURL(asset)
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	http.Redirect(w, r, url, http.StatusFound)
 	return nil
@@ -137,26 +141,26 @@ func downloadFormFile(w http.ResponseWriter, r *http.Request) error {
 
 // downloadFormFileThumbnail serves the preview jpg for a file answer, workspace-scoped like the full download.
 func downloadFormFileThumbnail(w http.ResponseWriter, r *http.Request) error {
-	_, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
+	_, workspaceId := authn.UserAndWorkspaceIDsFromContext(r.Context())
 	if workspaceId == uuid.Nil {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown workspace"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown workspace"))
 	}
 
 	assetId, err := uuid.Parse(r.PathValue("assetId"))
 	if err != nil {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid file id"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid file id"))
 	}
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	asset, err := repository.New(pgConn).GetAsset(r.Context(), repository.GetAssetParams{ID: assetId, WorkspaceID: workspaceId})
 	if err != nil || asset.ThumbnailKey == nil || *asset.ThumbnailKey == "" {
-		return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown file"))
+		return httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown file"))
 	}
-	url, err := utils.PresignGetInlineObject(*asset.ThumbnailKey, "image/jpeg")
+	url, err := storage.PresignGetInlineObject(*asset.ThumbnailKey, "image/jpeg")
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	http.Redirect(w, r, url, http.StatusFound)
 	return nil

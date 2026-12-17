@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"bizMate/repository"
-	"bizMate/utils"
+	"bizMate/storage"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/sqs"
@@ -114,7 +114,7 @@ func handleObject(ctx context.Context, q *repository.Queries, key string) error 
 		return nil // duplicate event
 	}
 
-	data, _, err := utils.GetS3Object(key)
+	data, _, err := storage.GetS3Object(key)
 	if err != nil {
 		return err
 	}
@@ -130,7 +130,7 @@ func handleObject(ctx context.Context, q *repository.Queries, key string) error 
 		return nil
 	}
 	thumbKey := Key(asset.WorkspaceID, asset.ID)
-	if err := utils.PutS3Object(thumbKey, thumb, "image/jpeg"); err != nil {
+	if err := storage.PutS3Object(thumbKey, thumb, "image/jpeg"); err != nil {
 		return err
 	}
 	return q.SetAssetThumbnail(ctx, repository.SetAssetThumbnailParams{ThumbnailKey: &thumbKey, ID: asset.ID})

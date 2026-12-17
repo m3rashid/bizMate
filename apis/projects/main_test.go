@@ -6,14 +6,15 @@ import (
 	"testing"
 
 	"bizMate/contracts"
-	"bizMate/utils"
+	"bizMate/env"
+	"bizMate/httpx"
 )
 
 func setProjectsTestEnv(t *testing.T) {
 	t.Helper()
-	original := utils.Env
-	utils.Env = utils.Environment{IsProduction: false, CookieDomain: ".example.com"}
-	t.Cleanup(func() { utils.Env = original })
+	original := env.Env
+	env.Env = env.Environment{IsProduction: false, CookieDomain: ".example.com"}
+	t.Cleanup(func() { env.Env = original })
 }
 
 func TestSetupHTTPRegistersRoutesBehindAuth(t *testing.T) {
@@ -60,7 +61,7 @@ func TestParsePaginationQuery(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.query, func(t *testing.T) {
-			pgRes := utils.PaginationResponse[contracts.Project]{}
+			pgRes := httpx.PaginationResponse[contracts.Project]{}
 			pgRes.ParseQueryHTTP(httptest.NewRequest(http.MethodGet, "/projects"+tc.query, nil), 100)
 			if pgRes.Page != tc.page || pgRes.Limit != tc.limit {
 				t.Fatalf("page/limit = %d/%d, want %d/%d", pgRes.Page, pgRes.Limit, tc.page, tc.limit)

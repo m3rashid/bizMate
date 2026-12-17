@@ -11,7 +11,12 @@ import (
 	"bizMate/contracts"
 	"bizMate/i18n"
 	"bizMate/repository"
-	"bizMate/utils"
+	"bizMate/authn"
+	"bizMate/dbx"
+	"bizMate/env"
+	"bizMate/httpx"
+	"bizMate/jobs"
+	"bizMate/shared"
 
 	"github.com/go-webauthn/webauthn/protocol"
 	"github.com/go-webauthn/webauthn/webauthn"
@@ -33,14 +38,14 @@ const (
 )
 
 func passkeysEnabled() bool {
-	return utils.Env.PasskeysEnabled
+	return env.Env.PasskeysEnabled
 }
 
 func webauthnInstance() (*webauthn.WebAuthn, error) {
 	return webauthn.New(&webauthn.Config{
-		RPDisplayName: utils.Env.AppName,
-		RPID:          utils.Env.WebauthnRpID,
-		RPOrigins:     utils.Env.WebauthnOrigins,
+		RPDisplayName: env.Env.AppName,
+		RPID:          env.Env.WebauthnRpID,
+		RPOrigins:     env.Env.WebauthnOrigins,
 	})
 }
 
@@ -131,25 +136,25 @@ func setCeremonyCookie(w http.ResponseWriter, purpose string, user *repository.U
 func readCeremonyCookie(r *http.Request, purpose string) (*webauthnCeremonyClaims, *webauthn.SessionData, error) {
 	token := cookieValue(r, webauthnCeremonyCookieName)
 	if token == "" {
-		return nil, nil, utils.NewError(http.StatusUnauthorized)
+		return nil, nil, httpx.NewError(http.StatusUnauthorized)
 	}
 	claims := &webauthnCeremonyClaims{}
 	parsed, err := jwt.ParseWithClaims(token, claims, func(t *jwt.Token) (interface{}, error) {
 		if t.Method.Alg() != jwt.SigningMethodHS256.Alg() {
-			return nil, utils.NewError(http.StatusUnauthorized)
+			return nil, httpx.NewError(http.StatusUnauthorized)
 		}
 		return webauthnCeremonyKey(), nil
 	})
 	if err != nil || !parsed.Valid || claims.Purpose != purpose {
-		return nil, nil, utils.NewError(http.StatusUnauthorized)
+		return nil, nil, httpx.NewError(http.StatusUnauthorized)
 	}
 	raw, err := base64.StdEncoding.DecodeString(claims.Session)
 	if err != nil {
-		return nil, nil, utils.NewError(http.StatusUnauthorized)
+		return nil, nil, httpx.NewError(http.StatusUnauthorized)
 	}
 	session := &webauthn.SessionData{}
 	if err := json.Unmarshal(raw, session); err != nil {
-		return nil, nil, utils.NewError(http.StatusUnauthorized)
+		return nil, nil, httpx.NewError(http.StatusUnauthorized)
 	}
 	return claims, session, nil
 }
@@ -159,21 +164,21 @@ func clearCeremonyCookie(w http.ResponseWriter) {
 }
 
 func passkeyDenied(r *http.Request) error {
-	return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Passkeys are not enabled"))
+	return httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Passkeys are not enabled"))
 }
 
 func listPasskeys(w http.ResponseWriter, r *http.Request) error {
 	if !passkeysEnabled() {
 		return passkeyDenied(r)
 	}
-	userId, _ := utils.UserAndWorkspaceIDsFromContext(r.Context())
-	pgConn, err := utils.GetPostgresDB()
+	userId, _ := authn.UserAndWorkspaceIDsFromContext(r.Context())
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	rows, err := repository.New(pgConn).ListUserPasskeys(r.Context(), userId)
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	passkeys := make([]contracts.AccountPasskey, 0, len(rows))
 	for _, row := range rows {
@@ -184,7 +189,7 @@ func listPasskeys(w http.ResponseWriter, r *http.Request) error {
 		}
 		passkeys = append(passkeys, passkey)
 	}
-	utils.SendJSON(w, http.StatusOK, utils.SendResponse(passkeys, i18n.ToLocalStringCtx(r.Context(), "Passkeys fetched successfully")))
+	httpx.SendJSON(w, http.StatusOK, httpx.SendResponse(passkeys, i18n.ToLocalStringCtx(r.Context(), "Passkeys fetched successfully")))
 	return nil
 }
 
@@ -192,42 +197,42 @@ func beginPasskeyRegistration(w http.ResponseWriter, r *http.Request) error {
 	if !passkeysEnabled() {
 		return passkeyDenied(r)
 	}
-	userId, _ := utils.UserAndWorkspaceIDsFromContext(r.Context())
+	userId, _ := authn.UserAndWorkspaceIDsFromContext(r.Context())
 	reqBody := contracts.TwoFactorPasswordReq{}
-	if err := utils.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
-		return utils.NewError(http.StatusBadRequest, err.Error())
+	if err := httpx.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
+		return httpx.NewError(http.StatusBadRequest, err.Error())
 	}
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 	user, err := queries.GetUserById(r.Context(), userId)
 	if err != nil {
-		return utils.NewError(http.StatusNotFound)
+		return httpx.NewError(http.StatusNotFound)
 	}
 	if err := checkReauth(r, queries, user, reqBody.Password); err != nil {
 		return err
 	}
 	wa, err := webauthnInstance()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	adapter, err := webauthnUserFor(r.Context(), queries, user)
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	creation, session, err := wa.BeginRegistration(adapter,
 		// resident keys make the passkey discoverable for passwordless login
 		webauthn.WithResidentKeyRequirement(protocol.ResidentKeyRequirementRequired),
 	)
 	if err != nil {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Could not start passkey registration"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Could not start passkey registration"))
 	}
 	if err := setCeremonyCookie(w, passkeyRegisterPurpose, &user, session); err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
-	utils.SendJSON(w, http.StatusOK, creation)
+	httpx.SendJSON(w, http.StatusOK, creation)
 	return nil
 }
 
@@ -237,53 +242,53 @@ func finishPasskeyRegistration(w http.ResponseWriter, r *http.Request) error {
 	}
 	claims, session, err := readCeremonyCookie(r, passkeyRegisterPurpose)
 	if err != nil {
-		return utils.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Invalid or expired passkey ceremony"))
+		return httpx.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Invalid or expired passkey ceremony"))
 	}
 	userID, err := uuid.Parse(claims.UserID)
 	if err != nil {
-		return utils.NewError(http.StatusUnauthorized)
+		return httpx.NewError(http.StatusUnauthorized)
 	}
 	// the ceremony cookie is not authority: it must belong to the registering session (a shared browser can keep an old one).
-	if userID != utils.UserIDFromContext(r.Context()) {
-		return utils.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Invalid or expired passkey ceremony"))
+	if userID != authn.UserIDFromContext(r.Context()) {
+		return httpx.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Invalid or expired passkey ceremony"))
 	}
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 	user, err := queries.GetUserById(r.Context(), userID)
 	if err != nil || user.TokenVersion != claims.TokenVersion {
-		return utils.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Invalid or expired passkey ceremony"))
+		return httpx.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Invalid or expired passkey ceremony"))
 	}
 	wa, err := webauthnInstance()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	adapter, err := webauthnUserFor(r.Context(), queries, user)
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	body, err := io.ReadAll(r.Body)
 	if err != nil {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid passkey response"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid passkey response"))
 	}
 	parsed, err := protocol.ParseCredentialCreationResponseBytes(body)
 	if err != nil {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid passkey response"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid passkey response"))
 	}
 	credential, err := wa.CreateCredential(adapter, *session, parsed)
 	if err != nil {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Could not register passkey"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Could not register passkey"))
 	}
 
-	id, err := utils.GenerateUuidV7()
+	id, err := shared.GenerateUuidV7()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	credentialJSON, err := json.Marshal(credential)
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	name := passkeyName(r.URL.Query().Get("name"))
 	if err := queries.CreateUserPasskey(r.Context(), repository.CreateUserPasskeyParams{
@@ -293,12 +298,12 @@ func finishPasskeyRegistration(w http.ResponseWriter, r *http.Request) error {
 		Credential:   string(credentialJSON),
 		Name:         name,
 	}); err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	clearCeremonyCookie(w)
 
-	go utils.LogInfo(add_passkey, user.Email, uuid.Nil, repository.UserObjectType, repository.LogData{"name": name})
-	utils.SendJSON(w, http.StatusOK, utils.SendResponse(contracts.AccountPasskey{ID: id, Name: name, CreatedAt: time.Now()}, i18n.ToLocalStringCtx(r.Context(), "Passkey registered")))
+	go jobs.LogInfo(add_passkey, user.Email, uuid.Nil, repository.UserObjectType, repository.LogData{"name": name})
+	httpx.SendJSON(w, http.StatusOK, httpx.SendResponse(contracts.AccountPasskey{ID: id, Name: name, CreatedAt: time.Now()}, i18n.ToLocalStringCtx(r.Context(), "Passkey registered")))
 	return nil
 }
 
@@ -317,33 +322,33 @@ func deletePasskey(w http.ResponseWriter, r *http.Request) error {
 	if !passkeysEnabled() {
 		return passkeyDenied(r)
 	}
-	userId, _ := utils.UserAndWorkspaceIDsFromContext(r.Context())
+	userId, _ := authn.UserAndWorkspaceIDsFromContext(r.Context())
 	reqBody := contracts.DeletePasskeyReq{}
-	if err := utils.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
-		return utils.NewError(http.StatusBadRequest, err.Error())
+	if err := httpx.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
+		return httpx.NewError(http.StatusBadRequest, err.Error())
 	}
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 	user, err := queries.GetUserById(r.Context(), userId)
 	if err != nil {
-		return utils.NewError(http.StatusNotFound)
+		return httpx.NewError(http.StatusNotFound)
 	}
 	if err := checkReauth(r, queries, user, reqBody.Password); err != nil {
 		return err
 	}
 	rows, err := queries.DeleteUserPasskey(r.Context(), repository.DeleteUserPasskeyParams{ID: reqBody.ID, UserID: userId})
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	if rows == 0 {
-		return utils.NewError(http.StatusNotFound)
+		return httpx.NewError(http.StatusNotFound)
 	}
 
-	go utils.LogInfo(remove_passkey, user.Email, uuid.Nil, repository.UserObjectType)
-	utils.SendJSON(w, http.StatusOK, utils.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "Passkey removed")))
+	go jobs.LogInfo(remove_passkey, user.Email, uuid.Nil, repository.UserObjectType)
+	httpx.SendJSON(w, http.StatusOK, httpx.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "Passkey removed")))
 	return nil
 }
 
@@ -353,41 +358,41 @@ func beginPasskeyLogin(w http.ResponseWriter, r *http.Request) error {
 		return passkeyDenied(r)
 	}
 	reqBody := contracts.TwoFactorChallengeReq{}
-	if err := utils.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
-		return utils.NewError(http.StatusBadRequest, err.Error())
+	if err := httpx.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
+		return httpx.NewError(http.StatusBadRequest, err.Error())
 	}
 	userID, email, tokenVersion, err := parseTwoFactorChallenge(reqBody.Challenge)
 	if err != nil {
-		return utils.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Invalid or expired login challenge"))
+		return httpx.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Invalid or expired login challenge"))
 	}
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 	user, err := queries.GetUserById(r.Context(), userID)
 	if err != nil || !user.TwoFactorEnabled || !twoFactorChallengeMatches(user, email, tokenVersion) {
-		return utils.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Invalid or expired login challenge"))
+		return httpx.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Invalid or expired login challenge"))
 	}
 	adapter, err := webauthnUserFor(r.Context(), queries, user)
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	if len(adapter.credentials) == 0 {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "No passkeys registered for this account"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "No passkeys registered for this account"))
 	}
 	wa, err := webauthnInstance()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	assertion, session, err := wa.BeginLogin(adapter)
 	if err != nil {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Could not start passkey login"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Could not start passkey login"))
 	}
 	if err := setCeremonyCookie(w, passkeyLoginPurpose, &user, session); err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
-	utils.SendJSON(w, http.StatusOK, assertion)
+	httpx.SendJSON(w, http.StatusOK, assertion)
 	return nil
 }
 
@@ -397,60 +402,60 @@ func finishPasskeyLogin(w http.ResponseWriter, r *http.Request) error {
 	}
 	claims, session, err := readCeremonyCookie(r, passkeyLoginPurpose)
 	if err != nil {
-		return utils.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Invalid or expired passkey ceremony"))
+		return httpx.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Invalid or expired passkey ceremony"))
 	}
 	userID, err := uuid.Parse(claims.UserID)
 	if err != nil {
-		return utils.NewError(http.StatusUnauthorized)
+		return httpx.NewError(http.StatusUnauthorized)
 	}
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 	user, err := queries.GetUserById(r.Context(), userID)
 	if err != nil || !user.TwoFactorEnabled || user.TokenVersion != claims.TokenVersion {
-		return utils.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Invalid or expired passkey ceremony"))
+		return httpx.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Invalid or expired passkey ceremony"))
 	}
 	adapter, err := webauthnUserFor(r.Context(), queries, user)
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	body, err := io.ReadAll(r.Body)
 	if err != nil {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid passkey response"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid passkey response"))
 	}
 	parsed, err := protocol.ParseCredentialRequestResponseBytes(body)
 	if err != nil {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid passkey response"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid passkey response"))
 	}
 	wa, err := webauthnInstance()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	credential, err := wa.ValidateLogin(adapter, *session, parsed)
 	if err != nil {
-		utils.RecordLoginFailure(user.Email)
-		go utils.LogError(passkey_login, user.Email, uuid.Nil, repository.UserObjectType, repository.LogData{"error": err.Error()})
-		return utils.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Passkey verification failed"))
+		authn.RecordLoginFailure(user.Email)
+		go jobs.LogError(passkey_login, user.Email, uuid.Nil, repository.UserObjectType, repository.LogData{"error": err.Error()})
+		return httpx.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Passkey verification failed"))
 	}
 	// a non-advancing signature counter means the authenticator may be cloned
 	if credential.Authenticator.CloneWarning {
-		utils.RecordLoginFailure(user.Email)
-		go utils.LogError(passkey_login, user.Email, uuid.Nil, repository.UserObjectType, repository.LogData{"error": "authenticator clone warning"})
-		return utils.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Passkey verification failed"))
+		authn.RecordLoginFailure(user.Email)
+		go jobs.LogError(passkey_login, user.Email, uuid.Nil, repository.UserObjectType, repository.LogData{"error": "authenticator clone warning"})
+		return httpx.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Passkey verification failed"))
 	}
 	if err := updatePasskeyCredential(r, queries, credential); err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	clearCeremonyCookie(w)
 
 	if err := startSession(w, r, queries, user); err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
-	utils.RecordLoginSuccess(user.Email)
-	go utils.LogInfo(passkey_login, user.Email, uuid.Nil, repository.UserObjectType)
-	utils.SendJSON(w, http.StatusOK, utils.SendResponse(toPartialUser(user), i18n.ToLocalStringCtx(r.Context(), "User logged in successfully")))
+	authn.RecordLoginSuccess(user.Email)
+	go jobs.LogInfo(passkey_login, user.Email, uuid.Nil, repository.UserObjectType)
+	httpx.SendJSON(w, http.StatusOK, httpx.SendResponse(toPartialUser(user), i18n.ToLocalStringCtx(r.Context(), "User logged in successfully")))
 	return nil
 }
 
@@ -472,16 +477,16 @@ func beginPasskeyPrimaryLogin(w http.ResponseWriter, r *http.Request) error {
 	}
 	wa, err := webauthnInstance()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	assertion, session, err := wa.BeginDiscoverableLogin()
 	if err != nil {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Could not start passkey login"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Could not start passkey login"))
 	}
 	if err := setCeremonyCookie(w, passkeyPrimaryPurpose, nil, session); err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
-	utils.SendJSON(w, http.StatusOK, assertion)
+	httpx.SendJSON(w, http.StatusOK, assertion)
 	return nil
 }
 
@@ -491,20 +496,20 @@ func finishPasskeyPrimaryLogin(w http.ResponseWriter, r *http.Request) error {
 	}
 	_, session, err := readCeremonyCookie(r, passkeyPrimaryPurpose)
 	if err != nil {
-		return utils.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Invalid or expired passkey ceremony"))
+		return httpx.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Invalid or expired passkey ceremony"))
 	}
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 	body, err := io.ReadAll(r.Body)
 	if err != nil {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid passkey response"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid passkey response"))
 	}
 	parsed, err := protocol.ParseCredentialRequestResponseBytes(body)
 	if err != nil {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid passkey response"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid passkey response"))
 	}
 
 	var loggedInUser repository.User
@@ -527,24 +532,24 @@ func finishPasskeyPrimaryLogin(w http.ResponseWriter, r *http.Request) error {
 
 	wa, err := webauthnInstance()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	credential, err := wa.ValidateDiscoverableLogin(handler, *session, parsed)
 	if err != nil {
 		if loggedInUser.Email != "" {
-			utils.RecordLoginFailure(loggedInUser.Email)
+			authn.RecordLoginFailure(loggedInUser.Email)
 		}
-		go utils.LogError(passkey_login, loggedInUser.Email, uuid.Nil, repository.UserObjectType, repository.LogData{"error": err.Error()})
-		return utils.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Passkey verification failed"))
+		go jobs.LogError(passkey_login, loggedInUser.Email, uuid.Nil, repository.UserObjectType, repository.LogData{"error": err.Error()})
+		return httpx.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Passkey verification failed"))
 	}
 	// a non-advancing signature counter means the authenticator may be cloned
 	if credential.Authenticator.CloneWarning {
-		utils.RecordLoginFailure(loggedInUser.Email)
-		go utils.LogError(passkey_login, loggedInUser.Email, uuid.Nil, repository.UserObjectType, repository.LogData{"error": "authenticator clone warning"})
-		return utils.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Passkey verification failed"))
+		authn.RecordLoginFailure(loggedInUser.Email)
+		go jobs.LogError(passkey_login, loggedInUser.Email, uuid.Nil, repository.UserObjectType, repository.LogData{"error": "authenticator clone warning"})
+		return httpx.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Passkey verification failed"))
 	}
 	if err := updatePasskeyCredential(r, queries, credential); err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	clearCeremonyCookie(w)
 
@@ -553,9 +558,9 @@ func finishPasskeyPrimaryLogin(w http.ResponseWriter, r *http.Request) error {
 	if loggedInUser.TwoFactorEnabled && !userVerified {
 		challenge, err := generateTwoFactorChallenge(loggedInUser)
 		if err != nil {
-			return utils.NewError(http.StatusInternalServerError)
+			return httpx.NewError(http.StatusInternalServerError)
 		}
-		utils.SendJSON(w, http.StatusOK, utils.SendResponse(
+		httpx.SendJSON(w, http.StatusOK, httpx.SendResponse(
 			contracts.TwoFactorChallenge{TwoFactorRequired: true, Challenge: challenge},
 			i18n.ToLocalStringCtx(r.Context(), "Two-factor authentication required"),
 		))
@@ -564,28 +569,28 @@ func finishPasskeyPrimaryLogin(w http.ResponseWriter, r *http.Request) error {
 
 	if !loggedInUser.EmailVerified {
 		// same gate as password login: a passkey proves identity, not that the account's address is still the verified one
-		return utils.NewError(
+		return httpx.NewError(
 			http.StatusForbidden,
 			i18n.ToLocalStringCtx(r.Context(), "Please verify your email address before logging in. Check your inbox for the verification link."),
 		)
 	}
 
 	if err := startSession(w, r, queries, loggedInUser); err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
-	utils.RecordLoginSuccess(loggedInUser.Email)
+	authn.RecordLoginSuccess(loggedInUser.Email)
 	updateUserLocale(r, queries, &loggedInUser)
-	go utils.LogInfo(user_login, loggedInUser.Email, uuid.Nil, repository.UserObjectType)
-	utils.SendJSON(w, http.StatusOK, utils.SendResponse(toPartialUser(loggedInUser), i18n.ToLocalStringCtx(r.Context(), "User logged in successfully")))
+	go jobs.LogInfo(user_login, loggedInUser.Email, uuid.Nil, repository.UserObjectType)
+	httpx.SendJSON(w, http.StatusOK, httpx.SendResponse(toPartialUser(loggedInUser), i18n.ToLocalStringCtx(r.Context(), "User logged in successfully")))
 	return nil
 }
 
 // publicConfig exposes non-sensitive deployment flags the web app renders.
 func publicConfig(w http.ResponseWriter, r *http.Request) error {
-	utils.SendJSON(w, http.StatusOK, utils.SendResponse(
+	httpx.SendJSON(w, http.StatusOK, httpx.SendResponse(
 		contracts.PublicConfig{
 			PasskeysEnabled:    passkeysEnabled(),
-			GoogleOauthEnabled: utils.Env.GoogleOauthClientId != "" && utils.Env.GoogleOauthClientSecret != "",
+			GoogleOauthEnabled: env.Env.GoogleOauthClientId != "" && env.Env.GoogleOauthClientSecret != "",
 		},
 		i18n.ToLocalStringCtx(r.Context(), "Public config fetched successfully"),
 	))

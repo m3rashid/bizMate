@@ -4,98 +4,99 @@ import (
 	"net/http"
 
 	"bizMate/repository"
-	"bizMate/utils"
+	"bizMate/authn"
+	"bizMate/httpx"
 )
 
 func SetupHTTP(initialRoute string, mux *http.ServeMux) {
-	utils.Route(
+	httpx.Route(
 		mux,
 		"GET "+initialRoute+"/all",
-		utils.Handler(getUserPermissions),
-		utils.CheckAuthWithWorkspace,
+		httpx.Handler(getUserPermissions),
+		authn.CheckAuthWithWorkspace,
 	)
 
-	utils.Route(
+	httpx.Route(
 		mux,
 		"GET "+initialRoute+"/user-roles/{userId}/all",
-		utils.Handler(getUserRoles),
-		utils.CheckAuthWithWorkspace,
+		httpx.Handler(getUserRoles),
+		authn.CheckAuthWithWorkspace,
 	)
 
-	utils.Route(
+	httpx.Route(
 		mux,
 		"GET "+initialRoute+"/user-bare-permissions/{userId}/all",
-		utils.Handler(getUserBarePermissionsOnly),
-		utils.CheckAuthWithWorkspace,
+		httpx.Handler(getUserBarePermissionsOnly),
+		authn.CheckAuthWithWorkspace,
 	)
 
-	utils.Route(
+	httpx.Route(
 		mux,
 		"GET "+initialRoute+"/roles/all",
-		utils.Handler(getAllRolesByWorkspaceId),
-		utils.CheckAuthWithWorkspace,
+		httpx.Handler(getAllRolesByWorkspaceId),
+		authn.CheckAuthWithWorkspace,
 	)
 
-	utils.Route(
+	httpx.Route(
 		mux,
 		"GET "+initialRoute+"/roles/one/{roleId}",
-		utils.Handler(getRoleById),
-		utils.CheckAuthWithWorkspace,
+		httpx.Handler(getRoleById),
+		authn.CheckAuthWithWorkspace,
 	)
 
-	utils.Route(
+	httpx.Route(
 		mux,
 		"POST "+initialRoute+"/roles/create",
-		utils.Handler(createRole),
-		utils.CheckAuthWithWorkspace,
+		httpx.Handler(createRole),
+		authn.CheckAuthWithWorkspace,
 		CheckPermission(repository.RoleObjectType, repository.PermissionLevelCreate),
 	)
 
-	utils.Route(
+	httpx.Route(
 		mux,
 		"POST "+initialRoute+"/roles/update",
-		utils.Handler(updateRole),
-		utils.CheckAuthWithWorkspace,
+		httpx.Handler(updateRole),
+		authn.CheckAuthWithWorkspace,
 		CheckPermission(repository.RoleObjectType, repository.PermissionLevelUpdate),
 	)
 
-	utils.Route(
+	httpx.Route(
 		mux,
 		"POST "+initialRoute+"/roles/delete",
-		utils.Handler(deleteRole),
-		utils.CheckAuthWithWorkspace,
+		httpx.Handler(deleteRole),
+		authn.CheckAuthWithWorkspace,
 		CheckPermission(repository.RoleObjectType, repository.PermissionLevelDelete),
 	)
 
-	utils.Route(
+	httpx.Route(
 		mux,
 		"POST "+initialRoute+"/roles/add-user",
-		utils.Handler(addUserToRole),
-		utils.CheckAuthWithWorkspace,
+		httpx.Handler(addUserToRole),
+		authn.CheckAuthWithWorkspace,
 		CheckPermission(repository.PermissionObjectType, repository.PermissionLevelCreate),
 	)
 
-	utils.Route(
+	httpx.Route(
 		mux,
 		"POST "+initialRoute+"/roles/remove-user",
-		utils.Handler(removeUserFromRole),
-		utils.CheckAuthWithWorkspace,
+		httpx.Handler(removeUserFromRole),
+		authn.CheckAuthWithWorkspace,
 		CheckPermission(repository.RoleObjectType, repository.PermissionLevelDelete),
 	)
 
-	utils.Route(
+	httpx.Route(
 		mux,
 		"POST "+initialRoute+"/add-bare-permission",
-		utils.Handler(addBarePermissionToUser),
-		utils.CheckAuthWithWorkspace,
+		httpx.Handler(addBarePermissionToUser),
+		authn.CheckAuthWithWorkspace,
 		CheckPermission(repository.PermissionObjectType, repository.PermissionLevelCreate),
 	)
 
-	utils.Route(
+	httpx.Route(
 		mux,
 		"POST "+initialRoute+"/remove-bare-permission",
-		utils.Handler(removeBarePermissionFromUser),
-		utils.CheckAuthWithWorkspace,
+		httpx.Handler(removeBarePermissionFromUser),
+		authn.CheckAuthWithWorkspace,
 		CheckPermission(repository.PermissionObjectType, repository.PermissionLevelDelete),
 	)
 }

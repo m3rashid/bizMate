@@ -7,13 +7,15 @@ import (
 	"strings"
 	"testing"
 
-	"bizMate/utils"
+	"bizMate/authn"
+	"bizMate/env"
+	"bizMate/httpx"
 
 	"github.com/google/uuid"
 )
 
 func setInviteTokenTestEnv() {
-	utils.Env = utils.Environment{
+	env.Env = env.Environment{
 		SessionSecret: "0123456789abcdef0123456789abcdef",
 		FrontendUrl:   "http://localhost:3000",
 	}
@@ -24,12 +26,12 @@ func TestAcceptingAnInviteWithoutTheEmailedTokenIsRejected(t *testing.T) {
 	userID := uuid.New()
 	withIdentity := func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			state := utils.AuthState{UserID: userID, Email: "alice@company.com"}
-			next.ServeHTTP(w, r.WithContext(utils.WithAuth(r.Context(), state)))
+			state := authn.AuthState{UserID: userID, Email: "alice@company.com"}
+			next.ServeHTTP(w, r.WithContext(authn.WithAuth(r.Context(), state)))
 		})
 	}
 	mux := http.NewServeMux()
-	mux.Handle("POST /invites/respond", withIdentity(utils.Handler(acceptOrRejectWorkspaceInvite)))
+	mux.Handle("POST /invites/respond", withIdentity(httpx.Handler(acceptOrRejectWorkspaceInvite)))
 
 	body := fmt.Sprintf(`{"inviteId":%q,"accepted":true}`, uuid.New())
 	req := httptest.NewRequest(http.MethodPost, "/invites/respond", strings.NewReader(body))

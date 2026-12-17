@@ -10,7 +10,7 @@ import (
 	"bizMate/repository"
 	"bizMate/services/invites"
 	"bizMate/services/tasks"
-	"bizMate/utils"
+	"bizMate/shared"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -41,7 +41,7 @@ func createEventTool() Tool {
 		}
 		if env.ObjectID == uuid.Nil {
 			// act-within-scope and MCP act calls reach the handler without the pre-generated id the approval path provides
-			id, err := utils.GenerateUuidV7()
+			id, err := shared.GenerateUuidV7()
 			if err != nil {
 				return nil, err
 			}
@@ -94,12 +94,12 @@ func sendNotificationTool() Tool {
 			return nil, ErrInvalidInput
 		}
 
-		id, err := utils.GenerateUuidV7()
+		id, err := shared.GenerateUuidV7()
 		if err != nil {
 			return nil, err
 		}
 		// the model supplies the link: only app-relative or http(s) may be stored
-		link := utils.SafeNotificationLink(in.Link)
+		link := shared.SafeNotificationLink(in.Link)
 		if link == "" {
 			link = "/app/" + env.Actor.WorkspaceID.String()
 		}

@@ -5,7 +5,7 @@ import (
 
 	"bizMate/repository"
 	"bizMate/services/roles"
-	"bizMate/utils"
+	"bizMate/shared"
 
 	"github.com/google/uuid"
 )
@@ -98,7 +98,7 @@ func defaultRoles() []defaultRole {
 // seedDefaultRoles gives a new workspace Owner/Admin/Member/Viewer roles, creator as Owner, so the page isn't empty.
 func seedDefaultRoles(ctx context.Context, queries roles.Queries, workspaceId, createdById uuid.UUID) error {
 	for _, role := range defaultRoles() {
-		roleId, err := utils.GenerateUuidV7()
+		roleId, err := shared.GenerateUuidV7()
 		if err != nil {
 			return err
 		}

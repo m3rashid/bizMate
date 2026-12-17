@@ -7,43 +7,46 @@ import (
 	"bizMate/contracts"
 	"bizMate/i18n"
 	"bizMate/repository"
-	"bizMate/utils"
+	"bizMate/authn"
+	"bizMate/dbx"
+	"bizMate/httpx"
+	"bizMate/shared"
 
 	"github.com/google/uuid"
 )
 
 func addChecklistItem(w http.ResponseWriter, r *http.Request) error {
-	_, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
+	_, workspaceId := authn.UserAndWorkspaceIDsFromContext(r.Context())
 	if workspaceId == uuid.Nil {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
 	}
 
-	taskId, err := utils.StringToUuid(r.PathValue("taskId"))
+	taskId, err := shared.StringToUuid(r.PathValue("taskId"))
 	if err != nil {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown task"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown task"))
 	}
 
 	reqBody := contracts.AddChecklistItemReqBody{}
-	if err := utils.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
-		return utils.NewError(http.StatusBadRequest, err.Error())
+	if err := httpx.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
+		return httpx.NewError(http.StatusBadRequest, err.Error())
 	}
 	text, ok := normalizeChecklistText(reqBody.Text)
 	if !ok {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid checklist item"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid checklist item"))
 	}
 
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 	if _, err := queries.GetTaskById(r.Context(), repository.GetTaskByIdParams{ID: taskId, WorkspaceID: workspaceId}); err != nil {
-		return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown task"))
+		return httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown task"))
 	}
 
-	id, err := utils.GenerateUuidV7()
+	id, err := shared.GenerateUuidV7()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	item, err := queries.CreateTaskChecklistItem(r.Context(), repository.CreateTaskChecklistItemParams{
 		ID:          id,
@@ -54,40 +57,40 @@ func addChecklistItem(w http.ResponseWriter, r *http.Request) error {
 		Position:    reqBody.Position,
 	})
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
-	utils.SendJSON(w, http.StatusCreated, utils.SendResponse(contracts.TaskChecklistItemFromModel(item), i18n.ToLocalStringCtx(r.Context(), "Checklist item added successfully")))
+	httpx.SendJSON(w, http.StatusCreated, httpx.SendResponse(contracts.TaskChecklistItemFromModel(item), i18n.ToLocalStringCtx(r.Context(), "Checklist item added successfully")))
 	return nil
 }
 
 func updateChecklistItem(w http.ResponseWriter, r *http.Request) error {
-	_, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
+	_, workspaceId := authn.UserAndWorkspaceIDsFromContext(r.Context())
 	if workspaceId == uuid.Nil {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
 	}
 
-	taskId, err := utils.StringToUuid(r.PathValue("taskId"))
+	taskId, err := shared.StringToUuid(r.PathValue("taskId"))
 	if err != nil {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown task"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown task"))
 	}
-	itemId, err := utils.StringToUuid(r.PathValue("itemId"))
+	itemId, err := shared.StringToUuid(r.PathValue("itemId"))
 	if err != nil {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown checklist item"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown checklist item"))
 	}
 
 	reqBody := contracts.UpdateChecklistItemReqBody{}
-	if err := utils.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
-		return utils.NewError(http.StatusBadRequest, err.Error())
+	if err := httpx.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
+		return httpx.NewError(http.StatusBadRequest, err.Error())
 	}
 	text, ok := normalizeChecklistText(reqBody.Text)
 	if !ok {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid checklist item"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid checklist item"))
 	}
 
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	if err := repository.New(pgConn).UpdateTaskChecklistItem(r.Context(), repository.UpdateTaskChecklistItemParams{
 		ID:          itemId,
@@ -97,41 +100,41 @@ func updateChecklistItem(w http.ResponseWriter, r *http.Request) error {
 		Done:        reqBody.Done,
 		Position:    reqBody.Position,
 	}); err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
-	utils.SendJSON(w, http.StatusOK, utils.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "Checklist item updated successfully")))
+	httpx.SendJSON(w, http.StatusOK, httpx.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "Checklist item updated successfully")))
 	return nil
 }
 
 func deleteChecklistItem(w http.ResponseWriter, r *http.Request) error {
-	_, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
+	_, workspaceId := authn.UserAndWorkspaceIDsFromContext(r.Context())
 	if workspaceId == uuid.Nil {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
 	}
 
-	taskId, err := utils.StringToUuid(r.PathValue("taskId"))
+	taskId, err := shared.StringToUuid(r.PathValue("taskId"))
 	if err != nil {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown task"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown task"))
 	}
-	itemId, err := utils.StringToUuid(r.PathValue("itemId"))
+	itemId, err := shared.StringToUuid(r.PathValue("itemId"))
 	if err != nil {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown checklist item"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown checklist item"))
 	}
 
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	if err := repository.New(pgConn).DeleteTaskChecklistItem(r.Context(), repository.DeleteTaskChecklistItemParams{
 		ID:          itemId,
 		TaskID:      taskId,
 		WorkspaceID: workspaceId,
 	}); err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
-	utils.SendJSON(w, http.StatusOK, utils.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "Checklist item deleted successfully")))
+	httpx.SendJSON(w, http.StatusOK, httpx.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "Checklist item deleted successfully")))
 	return nil
 }
 

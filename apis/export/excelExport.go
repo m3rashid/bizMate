@@ -6,7 +6,7 @@ import (
 	"net/http"
 
 	"bizMate/contracts"
-	"bizMate/utils"
+	"bizMate/httpx"
 
 	"github.com/xuri/excelize/v2"
 )
@@ -29,7 +29,7 @@ func getCell(n int) string {
 func handleExcelExport(reqBody contracts.ExportTableReqBody, allData []map[string]interface{}, w http.ResponseWriter, r *http.Request, releaseGlobal func()) error {
 	excelFileName := getExcelFileName(reqBody.TableName, r)
 	if excelFileName == "" {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
 	f := excelize.NewFile()
@@ -87,7 +87,7 @@ func handleExcelExportRows(
 ) error {
 	excelFileName := getExcelFileName(reqBody.TableName, r)
 	if excelFileName == "" {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
 	f := excelize.NewFile()

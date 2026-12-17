@@ -14,7 +14,11 @@ import (
 	"bizMate/repository"
 	oauthdomain "bizMate/services/oauth"
 	permissionservice "bizMate/services/permissions"
-	"bizMate/utils"
+	"bizMate/authn"
+	"bizMate/dbx"
+	"bizMate/env"
+	"bizMate/httpx"
+	"bizMate/shared"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -22,17 +26,17 @@ import (
 )
 
 func protectedResourceMetadata(w http.ResponseWriter, _ *http.Request) error {
-	utils.SendJSON(w, http.StatusOK, contracts.OAuthProtectedResourceMetadata{
-		Resource:               utils.Env.McpBaseUrl,
-		AuthorizationServers:   []string{utils.Env.OAuthServerIssuerUrl},
+	httpx.SendJSON(w, http.StatusOK, contracts.OAuthProtectedResourceMetadata{
+		Resource:               env.Env.McpBaseUrl,
+		AuthorizationServers:   []string{env.Env.OAuthServerIssuerUrl},
 		BearerMethodsSupported: []string{"header"},
 	})
 	return nil
 }
 
 func authorizationServerMetadata(w http.ResponseWriter, _ *http.Request) error {
-	issuer := strings.TrimRight(utils.Env.OAuthServerIssuerUrl, "/")
-	utils.SendJSON(w, http.StatusOK, contracts.OAuthAuthorizationServerMetadata{
+	issuer := strings.TrimRight(env.Env.OAuthServerIssuerUrl, "/")
+	httpx.SendJSON(w, http.StatusOK, contracts.OAuthAuthorizationServerMetadata{
 		Issuer:                            issuer,
 		AuthorizationEndpoint:             issuer + "/api/oauth/authorize",
 		TokenEndpoint:                     issuer + "/api/oauth/token",
@@ -53,7 +57,7 @@ func oauthJSONError(w http.ResponseWriter, _ *http.Request, status int, code, de
 	if description != "" {
 		body.ErrorDescription = &description
 	}
-	utils.SendJSON(w, status, body)
+	httpx.SendJSON(w, status, body)
 	return nil
 }
 
@@ -122,7 +126,7 @@ func (l *ipLimiter) allow(ip string, perMinute, burst float64) bool {
 }
 
 func limited(w http.ResponseWriter, r *http.Request, perMinute, burst float64) bool {
-	if oauthLimiter.allow(utils.ClientIP(r), perMinute, burst) {
+	if oauthLimiter.allow(httpx.ClientIP(r), perMinute, burst) {
 		return false
 	}
 	w.Header().Set("Retry-After", "60")
@@ -181,7 +185,7 @@ func validateClient(r *http.Request, queries *repository.Queries, clientID uuid.
 	if err != nil {
 		return repository.OauthClient{}, err
 	}
-	if responseType != "code" || challenge == "" || challengeMethod != "S256" || resource != utils.Env.McpBaseUrl {
+	if responseType != "code" || challenge == "" || challengeMethod != "S256" || resource != env.Env.McpBaseUrl {
 		return repository.OauthClient{}, oauthdomain.ErrInvalidRequest
 	}
 	if !oauthdomain.RedirectURIMatches(oauthdomain.UnmarshalStrings(client.RedirectUris), redirectURI) {
@@ -205,17 +209,17 @@ func intersectScopes(requested, allowed []string) []string {
 }
 
 func getAuthorize(w http.ResponseWriter, r *http.Request) error {
-	if limited(w, r, float64(utils.Env.AgentRateLimitPerMinute), float64(utils.Env.AgentRateLimitBurst)) {
+	if limited(w, r, float64(env.Env.AgentRateLimitPerMinute), float64(env.Env.AgentRateLimitBurst)) {
 		return oauthJSONError(w, r, http.StatusTooManyRequests, "slow_down", "too many requests")
 	}
-	userId := utils.UserIDFromContext(r.Context())
+	userId := authn.UserIDFromContext(r.Context())
 	if userId == uuid.Nil {
-		return utils.NewError(http.StatusUnauthorized)
+		return httpx.NewError(http.StatusUnauthorized)
 	}
 
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 
@@ -238,7 +242,7 @@ func getAuthorize(w http.ResponseWriter, r *http.Request) error {
 
 	workspaces, err := queries.GetCurrentUserWorkspaces(r.Context(), userId)
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
 	// only offer workspaces where this client is allowed and the user can exercise the requested scopes (PRD AC-8)
@@ -249,7 +253,7 @@ func getAuthorize(w http.ResponseWriter, r *http.Request) error {
 		if policy, err := queries.GetWorkspaceAgentPolicy(r.Context(), workspace.ID); err == nil {
 			externalPolicy = policy.ExternalPolicy
 		} else if !errors.Is(err, pgx.ErrNoRows) {
-			return utils.NewError(http.StatusInternalServerError)
+			return httpx.NewError(http.StatusInternalServerError)
 		}
 		if externalPolicy == "closed" {
 			continue
@@ -262,7 +266,7 @@ func getAuthorize(w http.ResponseWriter, r *http.Request) error {
 				continue
 			}
 		} else if err != nil {
-			return utils.NewError(http.StatusInternalServerError)
+			return httpx.NewError(http.StatusInternalServerError)
 		} else {
 			maxScopes = oauthdomain.UnmarshalStrings(allowed.MaxScopes)
 		}
@@ -286,7 +290,7 @@ func getAuthorize(w http.ResponseWriter, r *http.Request) error {
 		origin = parsed.Scheme + "://" + parsed.Host
 	}
 
-	utils.SendJSON(w, http.StatusOK, utils.SendResponse(contracts.OAuthConsent{
+	httpx.SendJSON(w, http.StatusOK, httpx.SendResponse(contracts.OAuthConsent{
 		Client:      contracts.OAuthConsentClient{ID: client.ID, Name: client.Name, Origin: origin},
 		RedirectURI: query.Get("redirect_uri"),
 		Scopes:      requested,
@@ -298,37 +302,37 @@ func getAuthorize(w http.ResponseWriter, r *http.Request) error {
 }
 
 func decideAuthorize(w http.ResponseWriter, r *http.Request) error {
-	if limited(w, r, float64(utils.Env.AgentRateLimitPerMinute), float64(utils.Env.AgentRateLimitBurst)) {
+	if limited(w, r, float64(env.Env.AgentRateLimitPerMinute), float64(env.Env.AgentRateLimitBurst)) {
 		return oauthJSONError(w, r, http.StatusTooManyRequests, "slow_down", "too many requests")
 	}
-	userId := utils.UserIDFromContext(r.Context())
+	userId := authn.UserIDFromContext(r.Context())
 	if userId == uuid.Nil {
-		return utils.NewError(http.StatusUnauthorized)
+		return httpx.NewError(http.StatusUnauthorized)
 	}
 
 	var body contracts.AuthorizeDecision
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		return utils.NewError(http.StatusBadRequest)
+		return httpx.NewError(http.StatusBadRequest)
 	}
 
 	workspaceID, err := uuid.Parse(body.WorkspaceID)
 	if err != nil {
-		return utils.NewError(http.StatusBadRequest)
+		return httpx.NewError(http.StatusBadRequest)
 	}
 	clientID, err := uuid.Parse(body.ClientID)
 	if err != nil {
-		return utils.NewError(http.StatusBadRequest)
+		return httpx.NewError(http.StatusBadRequest)
 	}
 
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 
 	member, err := queries.IsUserWorkspaceMember(r.Context(), repository.IsUserWorkspaceMemberParams{UserID: userId, WorkspaceID: workspaceID})
 	if err != nil || !member {
-		return utils.NewError(http.StatusForbidden)
+		return httpx.NewError(http.StatusForbidden)
 	}
 
 	client, err := validateClient(r, queries, clientID, body.RedirectURI, body.ResponseType, body.CodeChallenge, body.CodeChallengeMethod, body.Resource)
@@ -339,7 +343,7 @@ func decideAuthorize(w http.ResponseWriter, r *http.Request) error {
 		ID:          clientID,
 		WorkspaceID: pgtype.UUID{Bytes: workspaceID, Valid: true},
 	}); err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	// a dynamically registered client gets no code until an admin approves it (the claim makes it visible in that workspace)
 	if client.Status != "approved" {
@@ -348,7 +352,7 @@ func decideAuthorize(w http.ResponseWriter, r *http.Request) error {
 
 	policy, err := queries.GetWorkspaceAgentPolicy(r.Context(), workspaceID)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	externalPolicy := "allowlist"
 	if err == nil {
@@ -365,7 +369,7 @@ func decideAuthorize(w http.ResponseWriter, r *http.Request) error {
 			return oauthJSONError(w, r, http.StatusForbidden, "client_not_allowed", "This client is not allowed in this workspace")
 		}
 	} else if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	} else {
 		maxScopes = oauthdomain.UnmarshalStrings(allowed.MaxScopes)
 	}
@@ -380,10 +384,10 @@ func decideAuthorize(w http.ResponseWriter, r *http.Request) error {
 
 	userPermissions, err := permissionservice.GetUserPermissions(r.Context(), userId, workspaceID)
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	if !canUseAgents(userPermissions) {
-		return utils.NewError(http.StatusForbidden, i18n.ToLocalStringCtx(r.Context(), "You do not have access to agents in this workspace"))
+		return httpx.NewError(http.StatusForbidden, i18n.ToLocalStringCtx(r.Context(), "You do not have access to agents in this workspace"))
 	}
 
 	granted = capScopesToUser(granted, userPermissions)
@@ -391,9 +395,9 @@ func decideAuthorize(w http.ResponseWriter, r *http.Request) error {
 		return oauthJSONError(w, r, http.StatusForbidden, "invalid_scope", "You do not have permission for the requested scopes")
 	}
 
-	consentID, err := utils.GenerateUuidV7()
+	consentID, err := shared.GenerateUuidV7()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	decision := "denied"
 	if body.Decision == "approve" {
@@ -407,11 +411,11 @@ func decideAuthorize(w http.ResponseWriter, r *http.Request) error {
 		Scopes:      marshalScopes(granted),
 		Decision:    decision,
 	}); err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
 	if decision != "approved" {
-		utils.SendJSON(w, http.StatusOK, utils.SendResponse(contracts.OAuthRedirect{
+		httpx.SendJSON(w, http.StatusOK, httpx.SendResponse(contracts.OAuthRedirect{
 			RedirectTo: redirectWith(body.RedirectURI, url.Values{"error": {"access_denied"}, "state": {body.State}}),
 		}, "Denied"))
 		return nil
@@ -421,17 +425,17 @@ func decideAuthorize(w http.ResponseWriter, r *http.Request) error {
 		r.Context(), userId, workspaceID, clientID, body.RedirectURI, granted, body.CodeChallenge, body.Resource,
 	)
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
-	utils.SendJSON(w, http.StatusOK, utils.SendResponse(contracts.OAuthRedirect{
+	httpx.SendJSON(w, http.StatusOK, httpx.SendResponse(contracts.OAuthRedirect{
 		RedirectTo: redirectWith(body.RedirectURI, url.Values{"code": {code}, "state": {body.State}}),
 	}, "Approved"))
 	return nil
 }
 
 func token(w http.ResponseWriter, r *http.Request) error {
-	if limited(w, r, float64(utils.Env.AgentRateLimitPerMinute), float64(utils.Env.AgentRateLimitBurst)) {
+	if limited(w, r, float64(env.Env.AgentRateLimitPerMinute), float64(env.Env.AgentRateLimitBurst)) {
 		return oauthJSONError(w, r, http.StatusTooManyRequests, "slow_down", "too many requests")
 	}
 	clientID, err := uuid.Parse(r.FormValue("client_id"))
@@ -439,7 +443,7 @@ func token(w http.ResponseWriter, r *http.Request) error {
 		return oauthJSONError(w, r, http.StatusBadRequest, "invalid_client", "unknown client")
 	}
 
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
 		return oauthJSONError(w, r, http.StatusInternalServerError, "server_error", "")
 	}
@@ -468,7 +472,7 @@ func token(w http.ResponseWriter, r *http.Request) error {
 
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Pragma", "no-cache")
-	utils.SendJSON(w, http.StatusOK, tokens)
+	httpx.SendJSON(w, http.StatusOK, tokens)
 	return nil
 }
 
@@ -481,7 +485,7 @@ func registerClient(w http.ResponseWriter, r *http.Request) error {
 		return oauthJSONError(w, r, http.StatusBadRequest, "invalid_client_metadata", "invalid JSON")
 	}
 
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
 		return oauthJSONError(w, r, http.StatusInternalServerError, "server_error", "")
 	}
@@ -491,7 +495,7 @@ func registerClient(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	w.Header().Set("Cache-Control", "no-store")
-	utils.SendJSON(w, http.StatusCreated, contracts.OAuthClientRegistration{
+	httpx.SendJSON(w, http.StatusCreated, contracts.OAuthClientRegistration{
 		ClientID:                client.ID.String(),
 		ClientName:              client.Name,
 		RedirectURIs:            oauthdomain.UnmarshalStrings(client.RedirectUris),
@@ -503,18 +507,18 @@ func registerClient(w http.ResponseWriter, r *http.Request) error {
 }
 
 func revokeToken(w http.ResponseWriter, r *http.Request) error {
-	if limited(w, r, float64(utils.Env.AgentRateLimitPerMinute), float64(utils.Env.AgentRateLimitBurst)) {
+	if limited(w, r, float64(env.Env.AgentRateLimitPerMinute), float64(env.Env.AgentRateLimitBurst)) {
 		return oauthJSONError(w, r, http.StatusTooManyRequests, "slow_down", "too many requests")
 	}
 	clientID, err := uuid.Parse(r.FormValue("client_id"))
 	tokenValue := r.FormValue("token")
 	if err == nil && tokenValue != "" {
-		pgConn, dbErr := utils.GetPostgresDB()
+		pgConn, dbErr := dbx.GetPostgresDB()
 		if dbErr == nil {
 			_ = (oauthdomain.Service{Queries: repository.New(pgConn)}).Revoke(r.Context(), clientID, tokenValue)
 		}
 	}
-	utils.SendStatus(w, http.StatusOK)
+	httpx.SendStatus(w, http.StatusOK)
 	return nil
 }
 

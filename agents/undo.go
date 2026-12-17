@@ -6,8 +6,9 @@ import (
 	"errors"
 	"time"
 
+	"bizMate/dbx"
+	"bizMate/jobs"
 	"bizMate/repository"
-	"bizMate/utils"
 
 	"github.com/google/uuid"
 )
@@ -36,7 +37,7 @@ func ExecuteUndo(ctx context.Context, queries *repository.Queries, workspaceID, 
 		return repository.AgentAction{}, ErrUndoNotAllowed
 	}
 
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
 		return repository.AgentAction{}, err
 	}
@@ -124,7 +125,7 @@ func ExecuteUndo(ctx context.Context, queries *repository.Queries, workspaceID, 
 
 	if run, err := queries.GetAgentRun(ctx, action.RunID); err == nil {
 		_, _ = (RunStore{Queries: queries}).AppendEvent(ctx, run.ID, "action.undone", map[string]interface{}{"actionId": action.ID.String()})
-		go utils.LogInfo(repository.AgentEventActionUndone, "", workspaceID, repository.AgentObjectType, repository.LogData{
+		go jobs.LogInfo(repository.AgentEventActionUndone, "", workspaceID, repository.AgentObjectType, repository.LogData{
 			"agent_id": run.AgentID.String(), "owner_id": run.OwnerID.String(), "action_id": action.ID.String(),
 		})
 	}

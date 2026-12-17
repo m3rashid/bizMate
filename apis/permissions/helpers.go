@@ -8,7 +8,8 @@ import (
 	"bizMate/i18n"
 	"bizMate/repository"
 	permissionservice "bizMate/services/permissions"
-	"bizMate/utils"
+	"bizMate/dbx"
+	"bizMate/httpx"
 
 	"github.com/google/uuid"
 )
@@ -34,23 +35,23 @@ func hasObjectScopedPermissions(permissions repository.RolePermissions) bool {
 func requireCanGrant(ctx context.Context, callerId uuid.UUID, workspaceId uuid.UUID, requested repository.RolePermissions) error {
 	held, err := permissionservice.GetUserPermissions(ctx, callerId, workspaceId)
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	if !permissionservice.CanGrantPermissions(held, requested) {
-		return utils.NewError(http.StatusForbidden, i18n.ToLocalStringCtx(ctx, "You can only grant permissions you hold yourself"))
+		return httpx.NewError(http.StatusForbidden, i18n.ToLocalStringCtx(ctx, "You can only grant permissions you hold yourself"))
 	}
 	return nil
 }
 
 // requireCanChangeRole applies the same rule to editing or deleting a role: the caller must hold what it grants.
 func requireCanChangeRole(ctx context.Context, callerId uuid.UUID, workspaceId uuid.UUID, roleId uuid.UUID) error {
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	role, err := repository.New(pgConn).GetRoleById(ctx, repository.GetRoleByIdParams{ID: roleId, WorkspaceID: workspaceId})
 	if err != nil {
-		return utils.NewError(http.StatusNotFound)
+		return httpx.NewError(http.StatusNotFound)
 	}
 	return requireCanGrant(ctx, callerId, workspaceId, role.Permissions)
 }

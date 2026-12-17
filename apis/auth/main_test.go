@@ -10,7 +10,8 @@ import (
 	"testing"
 
 	"bizMate/infra/test/harness"
-	"bizMate/utils"
+	"bizMate/env"
+	"bizMate/httpx"
 )
 
 var testMux *http.ServeMux
@@ -55,9 +56,9 @@ func doAs(t *testing.T, member harness.Member, method, path string, body any) ha
 }
 
 func TestLogoutIsPostAndRejectsForeignOrigin(t *testing.T) {
-	prevEnv := utils.Env
-	t.Cleanup(func() { utils.Env = prevEnv })
-	utils.Env = utils.Environment{
+	prevEnv := env.Env
+	t.Cleanup(func() { env.Env = prevEnv })
+	env.Env = env.Environment{
 		IsProduction:   false,
 		FrontendOrigin: "https://app.example.com",
 	}
@@ -75,7 +76,7 @@ func TestLogoutIsPostAndRejectsForeignOrigin(t *testing.T) {
 		t.Fatal("logout must not be registered as a GET")
 	}
 
-	handler := utils.CSRF("https://app.example.com")(mux)
+	handler := httpx.CSRF("https://app.example.com")(mux)
 	req := httptest.NewRequest(http.MethodPost, "/api/auth/logout", nil)
 	req.Header.Set("Cookie", "token=jwt")
 	req.Header.Set("Origin", "https://evil.example")

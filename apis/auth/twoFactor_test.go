@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"bizMate/repository"
-	"bizMate/utils"
+	"bizMate/env"
 
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
@@ -19,9 +19,9 @@ var rfc6238Secret = base32.StdEncoding.EncodeToString([]byte("123456789012345678
 
 func withTwoFactorEnv(t *testing.T) {
 	t.Helper()
-	prev := utils.Env
-	t.Cleanup(func() { utils.Env = prev })
-	utils.Env = utils.Environment{
+	prev := env.Env
+	t.Cleanup(func() { env.Env = prev })
+	env.Env = env.Environment{
 		SessionSecret:          "0123456789abcdef0123456789abcdef",
 		TwoFactorEncryptionKey: "abcdef0123456789abcdef0123456789",
 	}
@@ -109,7 +109,7 @@ func TestTwoFactorSecretSurvivesSessionSecretRotation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	utils.Env.SessionSecret = "a completely different session secret value"
+	env.Env.SessionSecret = "a completely different session secret value"
 	decrypted, err := decryptTwoFactorSecret(encrypted)
 	if err != nil {
 		t.Fatalf("rotating SESSION_SECRET must not break stored 2FA secrets: %v", err)
@@ -180,7 +180,7 @@ func TestTwoFactorChallengeSurvivesSessionSecretRotation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	utils.Env.SessionSecret = "rotated session secret that is long enough"
+	env.Env.SessionSecret = "rotated session secret that is long enough"
 
 	userID, email, tokenVersion, err := parseTwoFactorChallenge(challenge)
 	if err != nil {

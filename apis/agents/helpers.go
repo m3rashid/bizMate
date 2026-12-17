@@ -7,7 +7,8 @@ import (
 
 	"bizMate/contracts"
 	"bizMate/repository"
-	"bizMate/utils"
+	"bizMate/dbx"
+	"bizMate/shared"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -80,7 +81,7 @@ func ensureDefaultAgent(ctx context.Context, pgConn *pgxpool.Pool, userId, works
 		return nil, err
 	}
 
-	agentId, err := utils.GenerateUuidV7()
+	agentId, err := shared.GenerateUuidV7()
 	if err != nil {
 		return nil, err
 	}
@@ -101,7 +102,7 @@ func ensureDefaultAgent(ctx context.Context, pgConn *pgxpool.Pool, userId, works
 		ApprovalPolicy: "ask",
 	})
 	if err != nil {
-		if utils.IsUniqueViolation(err) {
+		if dbx.IsUniqueViolation(err) {
 			return nil, nil // another request created it first
 		}
 		return nil, err

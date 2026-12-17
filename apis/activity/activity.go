@@ -11,7 +11,9 @@ import (
 	"bizMate/contracts"
 	"bizMate/i18n"
 	"bizMate/repository"
-	"bizMate/utils"
+	"bizMate/authn"
+	"bizMate/dbx"
+	"bizMate/httpx"
 
 	"github.com/google/uuid"
 )
@@ -25,7 +27,7 @@ func parseActivityTime(r *http.Request, raw string) (*time.Time, error) {
 			return &parsed, nil
 		}
 	}
-	return nil, utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid date, use RFC3339 or YYYY-MM-DD"))
+	return nil, httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid date, use RFC3339 or YYYY-MM-DD"))
 }
 
 func parseActivityFilters(r *http.Request) (repository.ActivityFilters, error) {
@@ -47,12 +49,12 @@ func parseActivityFilters(r *http.Request) (repository.ActivityFilters, error) {
 		if raw != "" {
 			parsed, err := strconv.Atoi(raw)
 			if err != nil {
-				return repository.ActivityFilters{}, utils.NewError(http.StatusBadRequest)
+				return repository.ActivityFilters{}, httpx.NewError(http.StatusBadRequest)
 			}
 			level = repository.LogLevel(parsed)
 		}
 		if level < repository.LogLevelInfo || level > repository.LogLevelError {
-			return repository.ActivityFilters{}, utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid log level"))
+			return repository.ActivityFilters{}, httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid log level"))
 		}
 		filters.LogLevel = &level
 	}
@@ -75,12 +77,12 @@ func parseActivityFilters(r *http.Request) (repository.ActivityFilters, error) {
 }
 
 func paginateWorkspaceActivity(w http.ResponseWriter, r *http.Request) error {
-	_, workspaceID := utils.UserAndWorkspaceIDsFromContext(r.Context())
+	_, workspaceID := authn.UserAndWorkspaceIDsFromContext(r.Context())
 	if workspaceID == uuid.Nil {
-		return utils.NewError(http.StatusBadRequest)
+		return httpx.NewError(http.StatusBadRequest)
 	}
 
-	paginationRes := utils.PaginationResponse[contracts.Activity]{}
+	paginationRes := httpx.PaginationResponse[contracts.Activity]{}
 	paginationRes.ParseQueryHTTP(r, 50)
 
 	filters, err := parseActivityFilters(r)
@@ -88,9 +90,9 @@ func paginateWorkspaceActivity(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	mongoConn, err := utils.GetMongoDB()
+	mongoConn, err := dbx.GetMongoDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	logs, err := repository.PaginateWorkspaceActivity(
 		r.Context(),
@@ -103,39 +105,39 @@ func paginateWorkspaceActivity(w http.ResponseWriter, r *http.Request) error {
 		},
 	)
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
 	paginationRes.Docs = contracts.ActivitiesFromLogs(logs)
 	logsCount, err := repository.GetWorkspaceActivityCount(r.Context(), mongoConn, workspaceID, filters)
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
 	paginationRes.TotalDocs = logsCount
 	paginationRes.BuildPaginationResponse()
 
-	utils.SendJSON(w, http.StatusOK, utils.SendResponse(paginationRes, i18n.ToLocalStringCtx(r.Context(), "Workspace activity fetched successfully")))
+	httpx.SendJSON(w, http.StatusOK, httpx.SendResponse(paginationRes, i18n.ToLocalStringCtx(r.Context(), "Workspace activity fetched successfully")))
 	return nil
 }
 
 func paginateSingleUserActivity(w http.ResponseWriter, r *http.Request) error {
-	_, workspaceID := utils.UserAndWorkspaceIDsFromContext(r.Context())
+	_, workspaceID := authn.UserAndWorkspaceIDsFromContext(r.Context())
 	if workspaceID == uuid.Nil {
-		return utils.NewError(http.StatusBadRequest)
+		return httpx.NewError(http.StatusBadRequest)
 	}
 
 	userEmail := r.PathValue("email")
 	if userEmail == "" {
-		return utils.NewError(http.StatusBadRequest)
+		return httpx.NewError(http.StatusBadRequest)
 	}
 
-	paginationRes := utils.PaginationResponse[contracts.Activity]{}
+	paginationRes := httpx.PaginationResponse[contracts.Activity]{}
 	paginationRes.ParseQueryHTTP(r, 50)
 
-	mongoConn, err := utils.GetMongoDB()
+	mongoConn, err := dbx.GetMongoDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	logs, err := repository.PaginateSingleUserActivity(
 		r.Context(),
@@ -148,19 +150,19 @@ func paginateSingleUserActivity(w http.ResponseWriter, r *http.Request) error {
 		},
 	)
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
 	paginationRes.Docs = contracts.ActivitiesFromLogs(logs)
 	logsCount, err := repository.GetSingleUserActivityCount(r.Context(), mongoConn, workspaceID, userEmail)
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
 	paginationRes.TotalDocs = logsCount
 	paginationRes.BuildPaginationResponse()
 
-	utils.SendJSON(w, http.StatusOK, utils.SendResponse(paginationRes, i18n.ToLocalStringCtx(r.Context(), "User activity fetched successfully")))
+	httpx.SendJSON(w, http.StatusOK, httpx.SendResponse(paginationRes, i18n.ToLocalStringCtx(r.Context(), "User activity fetched successfully")))
 	return nil
 }
 
@@ -179,19 +181,19 @@ func logLevelName(level repository.LogLevel) string {
 func activityCsvRow(log repository.Log) []string {
 	data, _ := json.Marshal(log.Data)
 	return []string{
-		utils.SafeCsvCell(log.Time.Format(time.RFC3339)),
-		utils.SafeCsvCell(log.UserEmail),
-		utils.SafeCsvCell(logLevelName(log.LogLevel)),
-		utils.SafeCsvCell(log.ObjectType),
-		utils.SafeCsvCell(log.Code),
-		utils.SafeCsvCell(string(data)),
+		httpx.SafeCsvCell(log.Time.Format(time.RFC3339)),
+		httpx.SafeCsvCell(log.UserEmail),
+		httpx.SafeCsvCell(logLevelName(log.LogLevel)),
+		httpx.SafeCsvCell(log.ObjectType),
+		httpx.SafeCsvCell(log.Code),
+		httpx.SafeCsvCell(string(data)),
 	}
 }
 
 func exportWorkspaceActivity(w http.ResponseWriter, r *http.Request) error {
-	_, workspaceID := utils.UserAndWorkspaceIDsFromContext(r.Context())
+	_, workspaceID := authn.UserAndWorkspaceIDsFromContext(r.Context())
 	if workspaceID == uuid.Nil {
-		return utils.NewError(http.StatusBadRequest)
+		return httpx.NewError(http.StatusBadRequest)
 	}
 
 	filters, err := parseActivityFilters(r)
@@ -199,13 +201,13 @@ func exportWorkspaceActivity(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	mongoConn, err := utils.GetMongoDB()
+	mongoConn, err := dbx.GetMongoDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	logs, err := repository.ExportWorkspaceActivity(r.Context(), mongoConn, workspaceID, filters, 10000)
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
 	buffer := &bytes.Buffer{}

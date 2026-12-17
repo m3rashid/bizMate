@@ -8,9 +8,10 @@ import (
 	"sync"
 	"time"
 
+	"bizMate/dbx"
+	"bizMate/jobs"
 	"bizMate/repository"
 	"bizMate/services/notifications"
-	"bizMate/utils"
 
 	"github.com/google/uuid"
 )
@@ -31,9 +32,9 @@ type Job struct {
 }
 
 // agentQueue is set once at startup; when nil the API executes runs inline, keeping single-process dev working.
-var agentQueue utils.Queue
+var agentQueue jobs.Queue
 
-func SetQueue(q utils.Queue) {
+func SetQueue(q jobs.Queue) {
 	agentQueue = q
 }
 
@@ -89,7 +90,7 @@ type WorkerOptions struct {
 	Concurrency int
 }
 
-func RunWorker(ctx context.Context, q utils.Queue, opts WorkerOptions) {
+func RunWorker(ctx context.Context, q jobs.Queue, opts WorkerOptions) {
 	concurrency := opts.Concurrency
 	if concurrency < 1 {
 		concurrency = 1
@@ -113,7 +114,7 @@ func RunWorker(ctx context.Context, q utils.Queue, opts WorkerOptions) {
 		for _, message := range messages {
 			sem <- struct{}{}
 			wg.Add(1)
-			go func(m utils.QueueMessage) {
+			go func(m jobs.QueueMessage) {
 				defer wg.Done()
 				defer func() { <-sem }()
 				handleQueueMessage(ctx, q, m)
@@ -124,7 +125,7 @@ func RunWorker(ctx context.Context, q utils.Queue, opts WorkerOptions) {
 	wg.Wait()
 }
 
-func handleQueueMessage(ctx context.Context, q utils.Queue, message utils.QueueMessage) {
+func handleQueueMessage(ctx context.Context, q jobs.Queue, message jobs.QueueMessage) {
 	var job Job
 	if err := json.Unmarshal(message.Body, &job); err != nil {
 		_ = q.Delete(ctx, message.ReceiptHandle)
@@ -185,7 +186,7 @@ func notifyUndoOutcome(ctx context.Context, queries *repository.Queries, actionI
 }
 
 func processJob(ctx context.Context, job Job) error {
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
 		return err
 	}

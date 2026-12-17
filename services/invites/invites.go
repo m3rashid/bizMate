@@ -10,7 +10,8 @@ import (
 	"bizMate/mailer"
 	"bizMate/repository"
 	"bizMate/services/roles"
-	"bizMate/utils"
+	"bizMate/httpx"
+	"bizMate/shared"
 
 	"github.com/google/uuid"
 )
@@ -21,10 +22,10 @@ func Create(ctx context.Context, queries *repository.Queries, workspaceID, invit
 	// the agent tool passes the model's string through: a malformed address means an unclaimable invite and invalid To
 	parsed, err := netmail.ParseAddress(email)
 	if err != nil {
-		return uuid.Nil, utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(ctx, "Invalid email address"))
+		return uuid.Nil, httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(ctx, "Invalid email address"))
 	}
 	email = NormalizeEmail(parsed.Address)
-	inviteID, err := utils.GenerateUuidV7()
+	inviteID, err := shared.GenerateUuidV7()
 	if err != nil {
 		return uuid.Nil, err
 	}

@@ -6,7 +6,7 @@ import (
 
 	"bizMate/repository"
 	notificationservice "bizMate/services/notifications"
-	"bizMate/utils"
+	"bizMate/dbx"
 
 	"github.com/jackc/pgx/v5/pgtype"
 )
@@ -20,7 +20,7 @@ func StartTaskReminderWorker() {
 		ticker := time.NewTicker(taskReminderInterval)
 		defer ticker.Stop()
 		for range ticker.C {
-			pgConn, err := utils.GetPostgresDB()
+			pgConn, err := dbx.GetPostgresDB()
 			if err != nil {
 				continue
 			}

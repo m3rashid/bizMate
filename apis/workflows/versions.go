@@ -9,7 +9,10 @@ import (
 	"bizMate/contracts"
 	"bizMate/i18n"
 	"bizMate/repository"
-	"bizMate/utils"
+	"bizMate/authn"
+	"bizMate/dbx"
+	"bizMate/httpx"
+	"bizMate/shared"
 	"bizMate/workflow"
 
 	"github.com/google/uuid"
@@ -39,53 +42,53 @@ func validateDefinition(definition repository.WorkflowDefinition) error {
 
 // saveWorkflowDraft stores an unpublished definition; the engine ignores it.
 func saveWorkflowDraft(w http.ResponseWriter, r *http.Request) error {
-	userId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
-	workflowId, err := utils.StringToUuid(r.PathValue("workflowId"))
+	userId, workspaceId := authn.UserAndWorkspaceIDsFromContext(r.Context())
+	workflowId, err := shared.StringToUuid(r.PathValue("workflowId"))
 	if err != nil {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid Workflow ID"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid Workflow ID"))
 	}
 	reqBody := contracts.WorkflowDefinitionReqBody{}
 	if err := json.NewDecoder(r.Body).Decode(&reqBody); err != nil {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "invalid data provided"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "invalid data provided"))
 	}
 	definition := definitionFromReq(reqBody)
 	if err := validateDefinition(definition); err != nil {
-		return utils.NewError(http.StatusBadRequest, err.Error())
+		return httpx.NewError(http.StatusBadRequest, err.Error())
 	}
 
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 	if _, err := queries.GetWorkflowById(r.Context(), repository.GetWorkflowByIdParams{ID: workflowId, WorkspaceID: workspaceId}); err != nil {
-		return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Workflow not found"))
+		return httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Workflow not found"))
 	}
 	if err := queries.SaveWorkflowDraft(r.Context(), repository.SaveWorkflowDraftParams{
 		Draft: definition, UpdatedByID: pgtype.UUID{Bytes: userId, Valid: true}, ID: workflowId, WorkspaceID: workspaceId,
 	}); err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
-	utils.SendJSON(w, http.StatusOK, utils.SendResponse(contracts.WorkflowDefinitionFromModel(definition), i18n.ToLocalStringCtx(r.Context(), "Workflow draft saved")))
+	httpx.SendJSON(w, http.StatusOK, httpx.SendResponse(contracts.WorkflowDefinitionFromModel(definition), i18n.ToLocalStringCtx(r.Context(), "Workflow draft saved")))
 	return nil
 }
 
 // publishWorkflow copies the draft (or live definition when empty) into the live workflow and snapshots a version.
 func publishWorkflow(w http.ResponseWriter, r *http.Request) error {
-	userId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
-	workflowId, err := utils.StringToUuid(r.PathValue("workflowId"))
+	userId, workspaceId := authn.UserAndWorkspaceIDsFromContext(r.Context())
+	workflowId, err := shared.StringToUuid(r.PathValue("workflowId"))
 	if err != nil {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid Workflow ID"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid Workflow ID"))
 	}
 
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 	wf, err := queries.GetWorkflowById(r.Context(), repository.GetWorkflowByIdParams{ID: workflowId, WorkspaceID: workspaceId})
 	if err != nil {
-		return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Workflow not found"))
+		return httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Workflow not found"))
 	}
 	definition := wf.Draft
 	if definition.IsEmpty() {
@@ -97,61 +100,61 @@ func publishWorkflow(w http.ResponseWriter, r *http.Request) error {
 
 	version, err := applyDefinition(r.Context(), queries, pgConn, wf, definition, userId)
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
-	utils.SendJSON(w, http.StatusOK, utils.SendResponse(contracts.WorkflowVersionFromModel(version), i18n.ToLocalStringCtx(r.Context(), "Workflow published")))
+	httpx.SendJSON(w, http.StatusOK, httpx.SendResponse(contracts.WorkflowVersionFromModel(version), i18n.ToLocalStringCtx(r.Context(), "Workflow published")))
 	return nil
 }
 
 // rollbackWorkflowVersion republishes an old version, appending a new version instead of rewriting history.
 func rollbackWorkflowVersion(w http.ResponseWriter, r *http.Request) error {
-	userId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
-	workflowId, err := utils.StringToUuid(r.PathValue("workflowId"))
+	userId, workspaceId := authn.UserAndWorkspaceIDsFromContext(r.Context())
+	workflowId, err := shared.StringToUuid(r.PathValue("workflowId"))
 	if err != nil {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid Workflow ID"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid Workflow ID"))
 	}
-	versionId, err := utils.StringToUuid(r.PathValue("versionId"))
+	versionId, err := shared.StringToUuid(r.PathValue("versionId"))
 	if err != nil {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid version"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid version"))
 	}
 
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 	wf, err := queries.GetWorkflowById(r.Context(), repository.GetWorkflowByIdParams{ID: workflowId, WorkspaceID: workspaceId})
 	if err != nil {
-		return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Workflow not found"))
+		return httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Workflow not found"))
 	}
 	version, err := queries.GetWorkflowVersion(r.Context(), repository.GetWorkflowVersionParams{ID: versionId, WorkspaceID: workspaceId})
 	if err != nil || version.WorkflowID != workflowId {
-		return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Invalid version"))
+		return httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Invalid version"))
 	}
 
 	published, err := applyDefinition(r.Context(), queries, pgConn, wf, version.Definition, userId)
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
-	utils.SendJSON(w, http.StatusOK, utils.SendResponse(contracts.WorkflowVersionFromModel(published), i18n.ToLocalStringCtx(r.Context(), "Workflow version rolled back")))
+	httpx.SendJSON(w, http.StatusOK, httpx.SendResponse(contracts.WorkflowVersionFromModel(published), i18n.ToLocalStringCtx(r.Context(), "Workflow version rolled back")))
 	return nil
 }
 
 func listWorkflowVersions(w http.ResponseWriter, r *http.Request) error {
-	_, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
-	workflowId, err := utils.StringToUuid(r.PathValue("workflowId"))
+	_, workspaceId := authn.UserAndWorkspaceIDsFromContext(r.Context())
+	workflowId, err := shared.StringToUuid(r.PathValue("workflowId"))
 	if err != nil {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid Workflow ID"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid Workflow ID"))
 	}
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	versions, err := repository.New(pgConn).ListWorkflowVersions(r.Context(), repository.ListWorkflowVersionsParams{WorkflowID: workflowId, WorkspaceID: workspaceId})
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
-	utils.SendJSON(w, http.StatusOK, utils.SendResponse(contracts.WorkflowVersionsFromModels(versions), i18n.ToLocalStringCtx(r.Context(), "Workflow versions fetched successfully")))
+	httpx.SendJSON(w, http.StatusOK, httpx.SendResponse(contracts.WorkflowVersionsFromModels(versions), i18n.ToLocalStringCtx(r.Context(), "Workflow versions fetched successfully")))
 	return nil
 }
 
@@ -179,7 +182,7 @@ func applyDefinition(ctx context.Context, queries *repository.Queries, pgConn *p
 	}); err != nil {
 		return repository.WorkflowVersion{}, err
 	}
-	id, err := utils.GenerateUuidV7()
+	id, err := shared.GenerateUuidV7()
 	if err != nil {
 		return repository.WorkflowVersion{}, err
 	}

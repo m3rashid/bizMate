@@ -4,11 +4,12 @@ import (
 	"context"
 	"errors"
 
+	"bizMate/dbx"
+	"bizMate/jobs"
 	"bizMate/repository"
 	"bizMate/services/credits"
 	"bizMate/services/notifications"
 	permissionservice "bizMate/services/permissions"
-	"bizMate/utils"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -68,7 +69,7 @@ func BudgetExhausted(ctx context.Context, q *repository.Queries, run repository.
 
 // ApproveAndResume re-checks actor and budget, approves the pending action and starts it; never widens permissions.
 func ApproveAndResume(ctx context.Context, queries *repository.Queries, approvalID, approverID uuid.UUID, note string) (uuid.UUID, error) {
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
 		return uuid.Nil, err
 	}
@@ -167,7 +168,7 @@ func ApproveAndResume(ctx context.Context, queries *repository.Queries, approval
 	_, _ = (RunStore{Queries: queries}).AppendEvent(ctx, run.ID, "approval.decided", map[string]interface{}{
 		"approvalId": approvalID.String(), "decision": "approved",
 	})
-	go utils.LogInfo(repository.AgentEventActionApproved, "", run.WorkspaceID, repository.AgentObjectType, repository.LogData{
+	go jobs.LogInfo(repository.AgentEventActionApproved, "", run.WorkspaceID, repository.AgentObjectType, repository.LogData{
 		"agent_id": run.AgentID.String(), "owner_id": run.OwnerID.String(), "action_id": action.ID.String(), "approval_id": approvalID.String(),
 	})
 	agentName := "Your agent"
@@ -199,7 +200,7 @@ func cancelStaleDecision(ctx context.Context, q *repository.Queries, approvalID 
 }
 
 func RejectApproval(ctx context.Context, queries *repository.Queries, approvalID, approverID uuid.UUID, note string) error {
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
 		return err
 	}
@@ -258,7 +259,7 @@ func RejectApproval(ctx context.Context, queries *repository.Queries, approvalID
 		"approvalId": approvalID.String(), "decision": "rejected",
 	})
 	if run, err := queries.GetAgentRun(ctx, action.RunID); err == nil {
-		go utils.LogInfo(repository.AgentEventActionRejected, "", run.WorkspaceID, repository.AgentObjectType, repository.LogData{
+		go jobs.LogInfo(repository.AgentEventActionRejected, "", run.WorkspaceID, repository.AgentObjectType, repository.LogData{
 			"agent_id": run.AgentID.String(), "owner_id": run.OwnerID.String(), "action_id": action.ID.String(), "approval_id": approvalID.String(),
 		})
 		agentName := "Your agent"

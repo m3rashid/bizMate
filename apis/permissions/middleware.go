@@ -5,7 +5,8 @@ import (
 
 	"bizMate/repository"
 	permissionservice "bizMate/services/permissions"
-	"bizMate/utils"
+	"bizMate/authn"
+	"bizMate/httpx"
 
 	"github.com/google/uuid"
 )
@@ -17,15 +18,15 @@ func CheckPermission(
 ) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			userID, workspaceID := utils.UserAndWorkspaceIDsFromContext(r.Context())
+			userID, workspaceID := authn.UserAndWorkspaceIDsFromContext(r.Context())
 			if userID == uuid.Nil || workspaceID == uuid.Nil {
-				utils.WriteError(w, r, utils.NewError(http.StatusUnauthorized))
+				httpx.WriteError(w, r, httpx.NewError(http.StatusUnauthorized))
 				return
 			}
 
 			permissions, err := permissionservice.GetUserPermissions(r.Context(), userID, workspaceID)
 			if err != nil {
-				utils.WriteError(w, r, utils.NewError(http.StatusInternalServerError))
+				httpx.WriteError(w, r, httpx.NewError(http.StatusInternalServerError))
 				return
 			}
 
@@ -33,14 +34,14 @@ func CheckPermission(
 				next.ServeHTTP(w, r)
 				return
 			}
-			utils.WriteError(w, r, utils.NewError(http.StatusForbidden))
+			httpx.WriteError(w, r, httpx.NewError(http.StatusForbidden))
 		})
 	}
 }
 
 // HasPermissionRequest is the net/http twin of HasPermission, for handlers checking inside the body (e.g. export).
 func HasPermissionRequest(r *http.Request, objectType repository.ObjectType, level repository.PermissionLevel) bool {
-	userID, workspaceID := utils.UserAndWorkspaceIDsFromContext(r.Context())
+	userID, workspaceID := authn.UserAndWorkspaceIDsFromContext(r.Context())
 	if userID == uuid.Nil || workspaceID == uuid.Nil {
 		return false
 	}

@@ -12,7 +12,8 @@ import (
 	"strconv"
 	"time"
 
-	"bizMate/utils"
+	"bizMate/dbx"
+	"bizMate/env"
 
 	"github.com/brianvoe/gofakeit/v7"
 	_ "github.com/jackc/pgx/v5/stdlib"
@@ -22,18 +23,18 @@ import (
 
 func main() {
 	started := time.Now()
-	utils.SetupEnv("cmd/api/.env.local")
+	env.SetupEnv("cmd/api/.env.local")
 
 	// the seeder inserts known-password accounts: it must never touch a real deployment, so non-local hosts need opt-in
-	if utils.Env.IsProduction {
+	if env.Env.IsProduction {
 		log.Fatal("refusing to seed: SERVER_MODE=production. The seeder creates known-password accounts")
 	}
 	if os.Getenv("E2E_SEED_ALLOW_REMOTE") != "true" {
-		if host := postgresHost(utils.Env.PostgresUrl); !isLocalDatabaseHost(host) {
+		if host := postgresHost(env.Env.PostgresUrl); !isLocalDatabaseHost(host) {
 			log.Fatalf("refusing to seed non-local database %q (set E2E_SEED_ALLOW_REMOTE=true to override)", host)
 		}
 	}
-	if len(utils.Env.SessionSecret) < 32 {
+	if len(env.Env.SessionSecret) < 32 {
 		log.Fatal("SESSION_SECRET must be at least 32 characters: the seeded invite and reset links are signed with it")
 	}
 
@@ -49,7 +50,7 @@ func main() {
 	fixturesPath := envString("E2E_FIXTURES_PATH", "fixtures.json")
 	readyFile := os.Getenv("E2E_SEED_READY_FILE")
 
-	password := utils.Env.SeedDefaultPassword
+	password := env.Env.SeedDefaultPassword
 	if password == "" {
 		password = "password123"
 	}
@@ -59,18 +60,18 @@ func main() {
 		log.Fatalf("hash seed password: %v", err)
 	}
 
-	if err := runMigrations(utils.Env.PostgresUrl, migrationsDir); err != nil {
+	if err := runMigrations(env.Env.PostgresUrl, migrationsDir); err != nil {
 		log.Fatalf("apply migrations: %v", err)
 	}
 
 	ctx := context.Background()
-	pool, err := utils.GetPostgresDB()
+	pool, err := dbx.GetPostgresDB()
 	if err != nil {
 		log.Fatalf("connect postgres: %v", err)
 	}
 	defer pool.Close()
 
-	mongoDB, err := utils.GetMongoDB()
+	mongoDB, err := dbx.GetMongoDB()
 	if err != nil {
 		log.Fatalf("connect mongo: %v", err)
 	}

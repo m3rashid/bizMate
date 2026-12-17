@@ -6,7 +6,10 @@ import (
 	"bizMate/contracts"
 	"bizMate/i18n"
 	"bizMate/repository"
-	"bizMate/utils"
+	"bizMate/authn"
+	"bizMate/env"
+	"bizMate/jobs"
+	"bizMate/shared"
 	"fmt"
 	"strings"
 
@@ -42,7 +45,7 @@ func updateUserLocale(r *http.Request, queries *repository.Queries, user *reposi
 		ID:     user.ID,
 		Locale: lang,
 	}); err != nil {
-		go utils.LogErrorFor(user_login, user.Email, uuid.Nil, repository.UserObjectType, err)
+		go jobs.LogErrorFor(user_login, user.Email, uuid.Nil, repository.UserObjectType, err)
 		return
 	}
 	user.Locale = lang
@@ -77,9 +80,9 @@ func setAuthCookie(w http.ResponseWriter, name, value string, maxAge int) {
 		Name:     name,
 		Value:    value,
 		Path:     "/",
-		Domain:   utils.Ternary(utils.Env.IsProduction, utils.Env.CookieDomain, "localhost"),
+		Domain:   shared.Ternary(env.Env.IsProduction, env.Env.CookieDomain, "localhost"),
 		MaxAge:   maxAge,
-		Secure:   utils.Env.IsProduction,
+		Secure:   env.Env.IsProduction,
 		HttpOnly: true,
 		SameSite: http.SameSiteLaxMode,
 	})
@@ -94,7 +97,7 @@ func setTokenCookie(w http.ResponseWriter, token string) {
 }
 
 func removeCookie(w http.ResponseWriter) {
-	utils.ExpireTokenCookieHTTP(w)
+	authn.ExpireTokenCookieHTTP(w)
 }
 
 // dummyPasswordHash equalizes timing of "no such account" and wrong-provider paths via bcrypt, preventing enumeration.

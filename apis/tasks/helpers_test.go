@@ -2,7 +2,7 @@ package tasks
 
 import (
 	taskservice "bizMate/services/tasks"
-	"bizMate/utils"
+	"bizMate/httpx"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -122,7 +122,7 @@ func TestParsePagination(t *testing.T) {
 		{"?limit=500", 1, 100},
 		{"?page=abc&limit=xyz", 1, 10},
 	} {
-		page, limit := utils.ParsePagination(httptest.NewRequest(http.MethodGet, "/tasks"+test.query, nil), 100)
+		page, limit := httpx.ParsePagination(httptest.NewRequest(http.MethodGet, "/tasks"+test.query, nil), 100)
 		if page != test.page || limit != test.limit {
 			t.Errorf("parsePagination(%q) = %d, %d; want %d, %d", test.query, page, limit, test.page, test.limit)
 		}

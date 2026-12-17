@@ -14,16 +14,20 @@ import (
 	"bizMate/contracts"
 	"bizMate/i18n"
 	"bizMate/repository"
-	"bizMate/utils"
+	"bizMate/authn"
+	"bizMate/dbx"
+	"bizMate/httpx"
+	"bizMate/jobs"
+	"bizMate/shared"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
 
 func createAgentRun(w http.ResponseWriter, r *http.Request) error {
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 
@@ -32,29 +36,29 @@ func createAgentRun(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	if agent.Status != "active" {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "This agent is paused"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "This agent is paused"))
 	}
 	// the workspace policy is the gate, not just the agent row: a paused workspace must not spend model calls or credits
 	policy, err := queries.GetWorkspaceAgentPolicy(r.Context(), agent.WorkspaceID)
 	if errors.Is(err, pgx.ErrNoRows) || (err == nil && !policy.Enabled) {
-		return utils.NewError(http.StatusForbidden, i18n.ToLocalStringCtx(r.Context(), "Agents are not enabled in this workspace"))
+		return httpx.NewError(http.StatusForbidden, i18n.ToLocalStringCtx(r.Context(), "Agents are not enabled in this workspace"))
 	}
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
 	var req contracts.CreateAgentRunRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid request body"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid request body"))
 	}
 	prompt := strings.TrimSpace(req.Prompt)
 	if prompt == "" || len(prompt) > 4000 {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Prompt must be between 1 and 4000 characters"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Prompt must be between 1 and 4000 characters"))
 	}
 
-	runId, err := utils.GenerateUuidV7()
+	runId, err := shared.GenerateUuidV7()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
 	run, err := queries.CreateAgentRun(r.Context(), repository.CreateAgentRunParams{
@@ -66,24 +70,24 @@ func createAgentRun(w http.ResponseWriter, r *http.Request) error {
 		Prompt:      prompt,
 	})
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
-	go utils.LogInfo(repository.AgentEventRunProposed, "", agent.WorkspaceID, repository.AgentObjectType, repository.LogData{
+	go jobs.LogInfo(repository.AgentEventRunProposed, "", agent.WorkspaceID, repository.AgentObjectType, repository.LogData{
 		"agent_id": agent.ID.String(), "owner_id": agent.OwnerID.String(), "run_id": run.ID.String(),
 	})
 	agentdomain.StartRun(r.Context(), queries, run.ID)
 
-	utils.SendJSON(w, http.StatusCreated,
-		utils.SendResponse(contracts.AgentRunFromModel(run), i18n.ToLocalStringCtx(r.Context(), "Agent run started")),
+	httpx.SendJSON(w, http.StatusCreated,
+		httpx.SendResponse(contracts.AgentRunFromModel(run), i18n.ToLocalStringCtx(r.Context(), "Agent run started")),
 	)
 	return nil
 }
 
 func cancelAgentRun(w http.ResponseWriter, r *http.Request) error {
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 
@@ -94,25 +98,25 @@ func cancelAgentRun(w http.ResponseWriter, r *http.Request) error {
 
 	canceled, err := queries.CancelAgentRun(r.Context(), run.ID)
 	if err == pgx.ErrNoRows {
-		return utils.NewError(http.StatusConflict, i18n.ToLocalStringCtx(r.Context(), "This run cannot be canceled"))
+		return httpx.NewError(http.StatusConflict, i18n.ToLocalStringCtx(r.Context(), "This run cannot be canceled"))
 	}
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	if err := queries.CancelApprovalsForRun(r.Context(), run.ID); err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
-	utils.SendJSON(w, http.StatusOK,
-		utils.SendResponse(contracts.AgentRunFromModel(canceled), i18n.ToLocalStringCtx(r.Context(), "Agent run canceled")),
+	httpx.SendJSON(w, http.StatusOK,
+		httpx.SendResponse(contracts.AgentRunFromModel(canceled), i18n.ToLocalStringCtx(r.Context(), "Agent run canceled")),
 	)
 	return nil
 }
 
 func listAgentRuns(w http.ResponseWriter, r *http.Request) error {
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 
@@ -136,18 +140,18 @@ func listAgentRuns(w http.ResponseWriter, r *http.Request) error {
 		Offset:  int32((page - 1) * limit),
 	})
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
-	utils.SendJSON(w, http.StatusOK,
-		utils.SendResponse(contracts.AgentRunsFromModels(runs), i18n.ToLocalStringCtx(r.Context(), "Agent runs fetched successfully")),
+	httpx.SendJSON(w, http.StatusOK,
+		httpx.SendResponse(contracts.AgentRunsFromModels(runs), i18n.ToLocalStringCtx(r.Context(), "Agent runs fetched successfully")),
 	)
 	return nil
 }
 
 func getAgentRun(w http.ResponseWriter, r *http.Request) error {
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 
@@ -158,18 +162,18 @@ func getAgentRun(w http.ResponseWriter, r *http.Request) error {
 
 	events, err := agentdomain.RunStore{Queries: queries}.EventsAfter(r.Context(), run.ID, 0)
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
-	utils.SendJSON(w, http.StatusOK,
-		utils.SendResponse(contracts.AgentRunDetailFromModels(run, events), i18n.ToLocalStringCtx(r.Context(), "Agent run fetched successfully")),
+	httpx.SendJSON(w, http.StatusOK,
+		httpx.SendResponse(contracts.AgentRunDetailFromModels(run, events), i18n.ToLocalStringCtx(r.Context(), "Agent run fetched successfully")),
 	)
 	return nil
 }
 
 func streamAgentRun(w http.ResponseWriter, r *http.Request) error {
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 
@@ -244,14 +248,14 @@ func streamAgentRun(w http.ResponseWriter, r *http.Request) error {
 
 // loadRunForActor returns a run in this workspace if the caller owns its agent or can manage agents.
 func loadRunForActor(r *http.Request, queries *repository.Queries) (repository.AgentRun, repository.Agent, error) {
-	userId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
+	userId, workspaceId := authn.UserAndWorkspaceIDsFromContext(r.Context())
 	if userId == uuid.Nil || workspaceId == uuid.Nil {
-		return repository.AgentRun{}, repository.Agent{}, utils.NewError(http.StatusUnauthorized)
+		return repository.AgentRun{}, repository.Agent{}, httpx.NewError(http.StatusUnauthorized)
 	}
 
-	runId, err := utils.StringToUuid(r.PathValue("runId"))
+	runId, err := shared.StringToUuid(r.PathValue("runId"))
 	if err != nil {
-		return repository.AgentRun{}, repository.Agent{}, utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid run ID"))
+		return repository.AgentRun{}, repository.Agent{}, httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid run ID"))
 	}
 
 	run, err := queries.GetAgentRunForWorkspace(r.Context(), repository.GetAgentRunForWorkspaceParams{
@@ -259,18 +263,18 @@ func loadRunForActor(r *http.Request, queries *repository.Queries) (repository.A
 		WorkspaceID: workspaceId,
 	})
 	if err == pgx.ErrNoRows {
-		return repository.AgentRun{}, repository.Agent{}, utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Agent run not found"))
+		return repository.AgentRun{}, repository.Agent{}, httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Agent run not found"))
 	}
 	if err != nil {
-		return repository.AgentRun{}, repository.Agent{}, utils.NewError(http.StatusInternalServerError)
+		return repository.AgentRun{}, repository.Agent{}, httpx.NewError(http.StatusInternalServerError)
 	}
 
 	agent, err := queries.GetAgentById(r.Context(), run.AgentID)
 	if err != nil {
-		return repository.AgentRun{}, repository.Agent{}, utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Agent not found"))
+		return repository.AgentRun{}, repository.Agent{}, httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Agent not found"))
 	}
 	if agent.OwnerID != userId && !permissions.HasPermissionRequest(r, repository.AgentObjectType, repository.PermissionLevelUpdate) {
-		return repository.AgentRun{}, repository.Agent{}, utils.NewError(http.StatusForbidden, i18n.ToLocalStringCtx(r.Context(), "You cannot access this agent run"))
+		return repository.AgentRun{}, repository.Agent{}, httpx.NewError(http.StatusForbidden, i18n.ToLocalStringCtx(r.Context(), "You cannot access this agent run"))
 	}
 
 	return run, agent, nil

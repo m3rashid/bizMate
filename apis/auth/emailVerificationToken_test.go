@@ -9,7 +9,8 @@ import (
 	"time"
 
 	"bizMate/repository"
-	"bizMate/utils"
+	"bizMate/authn"
+	"bizMate/httpx"
 
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
@@ -75,7 +76,7 @@ func TestEmailVerificationTokenRejectsExpiredTamperedAndForeignTokens(t *testing
 		t.Fatal("a tampered verification token must be rejected")
 	}
 
-	sessionToken, err := utils.GenerateJWT(user.ID, user.Email, "", 0, uuid.New())
+	sessionToken, err := authn.GenerateJWT(user.ID, user.Email, "", 0, uuid.New())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -156,7 +157,7 @@ func TestEmailVerificationLinkCarriesTheToken(t *testing.T) {
 func TestVerifyEmailRejectsInvalidTokensWithoutLeakingData(t *testing.T) {
 	setPasswordResetTestEnv()
 	mux := http.NewServeMux()
-	mux.Handle("POST /verify-email", utils.Handler(verifyEmail))
+	mux.Handle("POST /verify-email", httpx.Handler(verifyEmail))
 
 	for _, token := range []string{"", "not-a-token"} {
 		body := `{"token":"` + token + `"}`

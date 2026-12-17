@@ -5,31 +5,32 @@ import (
 
 	"bizMate/apis/permissions"
 	"bizMate/repository"
-	"bizMate/utils"
+	"bizMate/authn"
+	"bizMate/httpx"
 )
 
 func SetupHTTP(initialRoute string, mux *http.ServeMux) {
-	utils.Route(
+	httpx.Route(
 		mux,
 		"GET "+initialRoute+"/all",
-		utils.Handler(paginateWorkspaceActivity),
-		utils.CheckAuthWithWorkspace,
+		httpx.Handler(paginateWorkspaceActivity),
+		authn.CheckAuthWithWorkspace,
 		permissions.CheckPermission(repository.ActivityObjectType, repository.PermissionLevelRead),
 	)
 
-	utils.Route(
+	httpx.Route(
 		mux,
 		"GET "+initialRoute+"/export",
-		utils.Handler(exportWorkspaceActivity),
-		utils.CheckAuthWithWorkspace,
+		httpx.Handler(exportWorkspaceActivity),
+		authn.CheckAuthWithWorkspace,
 		permissions.CheckPermission(repository.ActivityObjectType, repository.PermissionLevelExport),
 	)
 
-	utils.Route(
+	httpx.Route(
 		mux,
 		"GET "+initialRoute+"/user/{email}/all",
-		utils.Handler(paginateSingleUserActivity),
-		utils.CheckAuthWithWorkspace,
+		httpx.Handler(paginateSingleUserActivity),
+		authn.CheckAuthWithWorkspace,
 		permissions.CheckPermission(repository.ActivityObjectType, repository.PermissionLevelRead),
 	)
 }

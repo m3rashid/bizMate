@@ -13,68 +13,72 @@ import (
 	"bizMate/repository"
 	"bizMate/services/notifications"
 	permissionservice "bizMate/services/permissions"
-	"bizMate/utils"
+	"bizMate/authn"
+	"bizMate/dbx"
+	"bizMate/httpx"
+	"bizMate/jobs"
+	"bizMate/shared"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
 
 func createAgent(w http.ResponseWriter, r *http.Request) error {
-	userId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
+	userId, workspaceId := authn.UserAndWorkspaceIDsFromContext(r.Context())
 	if userId == uuid.Nil || workspaceId == uuid.Nil {
-		return utils.NewError(http.StatusUnauthorized)
+		return httpx.NewError(http.StatusUnauthorized)
 	}
 
 	var req contracts.CreateAgentRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid request body"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid request body"))
 	}
 
 	name := strings.TrimSpace(req.Name)
 	if name == "" || len(name) > 80 {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Agent name must be between 1 and 80 characters"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Agent name must be between 1 and 80 characters"))
 	}
 
 	approvalPolicy, err := normalizeApprovalPolicy(req.ApprovalPolicy)
 	if err != nil {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid approval policy"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid approval policy"))
 	}
 
 	requested, err := requestedPermissions(req.Scopes, userId)
 	if err != nil {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), err.Error()))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), err.Error()))
 	}
 
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 
 	policy, err := queries.GetWorkspaceAgentPolicy(r.Context(), workspaceId)
 	if errors.Is(err, pgx.ErrNoRows) || (err == nil && !policy.Enabled) {
-		return utils.NewError(http.StatusForbidden, i18n.ToLocalStringCtx(r.Context(), "Agents are not enabled in this workspace"))
+		return httpx.NewError(http.StatusForbidden, i18n.ToLocalStringCtx(r.Context(), "Agents are not enabled in this workspace"))
 	}
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
 	ownerPermissions, err := permissionservice.GetUserPermissions(r.Context(), userId, workspaceId)
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	if !permissionservice.CanGrantPermissions(ownerPermissions, requested) {
-		return utils.NewError(http.StatusForbidden, i18n.ToLocalStringCtx(r.Context(), "You cannot grant permissions you do not hold"))
+		return httpx.NewError(http.StatusForbidden, i18n.ToLocalStringCtx(r.Context(), "You cannot grant permissions you do not hold"))
 	}
 
-	agentId, err := utils.GenerateUuidV7()
+	agentId, err := shared.GenerateUuidV7()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
 	tx, err := pgConn.Begin(r.Context())
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	defer tx.Rollback(r.Context())
 	txQueries := queries.WithTx(tx)
@@ -89,10 +93,10 @@ func createAgent(w http.ResponseWriter, r *http.Request) error {
 		ApprovalPolicy: approvalPolicy,
 	})
 	if err != nil {
-		if utils.IsUniqueViolation(err) {
-			return utils.NewError(http.StatusConflict, i18n.ToLocalStringCtx(r.Context(), "You already have an agent in this workspace"))
+		if dbx.IsUniqueViolation(err) {
+			return httpx.NewError(http.StatusConflict, i18n.ToLocalStringCtx(r.Context(), "You already have an agent in this workspace"))
 		}
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
 	for _, scope := range requested {
@@ -101,39 +105,39 @@ func createAgent(w http.ResponseWriter, r *http.Request) error {
 			ObjectType: string(scope.ObjectType),
 			Level:      int32(scope.Level),
 		}); err != nil {
-			return utils.NewError(http.StatusInternalServerError)
+			return httpx.NewError(http.StatusInternalServerError)
 		}
 	}
 
 	if err := tx.Commit(r.Context()); err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
-	go utils.LogInfo(repository.AgentEventCreated, utils.UserEmailFromContext(r.Context()), workspaceId, repository.AgentObjectType, repository.LogData{
+	go jobs.LogInfo(repository.AgentEventCreated, authn.UserEmailFromContext(r.Context()), workspaceId, repository.AgentObjectType, repository.LogData{
 		"agent_id": created.ID.String(),
 		"owner_id": created.OwnerID.String(),
 	})
 
 	scopes, err := queries.ListAgentScopes(r.Context(), created.ID)
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
-	utils.SendJSON(w, http.StatusCreated,
-		utils.SendResponse(contracts.AgentDetailFromModel(created, scopes), i18n.ToLocalStringCtx(r.Context(), "Agent created successfully")),
+	httpx.SendJSON(w, http.StatusCreated,
+		httpx.SendResponse(contracts.AgentDetailFromModel(created, scopes), i18n.ToLocalStringCtx(r.Context(), "Agent created successfully")),
 	)
 	return nil
 }
 
 func listAgents(w http.ResponseWriter, r *http.Request) error {
-	userId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
+	userId, workspaceId := authn.UserAndWorkspaceIDsFromContext(r.Context())
 	if userId == uuid.Nil || workspaceId == uuid.Nil {
-		return utils.NewError(http.StatusUnauthorized)
+		return httpx.NewError(http.StatusUnauthorized)
 	}
 
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 
@@ -151,29 +155,29 @@ func listAgents(w http.ResponseWriter, r *http.Request) error {
 
 	agents, err := list()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
 	// zero-setup: creating the agent on first use keeps the panel from dead-ending at "No agent yet"
 	if !hasBuiltinAgent(agents, userId) {
 		created, err := ensureDefaultAgent(r.Context(), pgConn, userId, workspaceId)
 		if err != nil {
-			return utils.NewError(http.StatusInternalServerError)
+			return httpx.NewError(http.StatusInternalServerError)
 		}
 		if created != nil {
 			agents = append(agents, *created)
 		}
 	}
-	utils.SendJSON(w, http.StatusOK,
-		utils.SendResponse(contracts.AgentsFromModels(agents), i18n.ToLocalStringCtx(r.Context(), "Agents fetched successfully")),
+	httpx.SendJSON(w, http.StatusOK,
+		httpx.SendResponse(contracts.AgentsFromModels(agents), i18n.ToLocalStringCtx(r.Context(), "Agents fetched successfully")),
 	)
 	return nil
 }
 
 func getAgent(w http.ResponseWriter, r *http.Request) error {
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 
@@ -184,19 +188,19 @@ func getAgent(w http.ResponseWriter, r *http.Request) error {
 
 	scopes, err := queries.ListAgentScopes(r.Context(), agent.ID)
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
-	utils.SendJSON(w, http.StatusOK,
-		utils.SendResponse(contracts.AgentDetailFromModel(agent, scopes), i18n.ToLocalStringCtx(r.Context(), "Agent fetched successfully")),
+	httpx.SendJSON(w, http.StatusOK,
+		httpx.SendResponse(contracts.AgentDetailFromModel(agent, scopes), i18n.ToLocalStringCtx(r.Context(), "Agent fetched successfully")),
 	)
 	return nil
 }
 
 func updateAgentStatus(w http.ResponseWriter, r *http.Request) error {
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 
@@ -207,10 +211,10 @@ func updateAgentStatus(w http.ResponseWriter, r *http.Request) error {
 
 	var req contracts.UpdateAgentStatusRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid request body"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid request body"))
 	}
 	if !validStatusTransition(agent.Status, req.Status) {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid status change"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid status change"))
 	}
 
 	updated, err := queries.UpdateAgentStatus(r.Context(), repository.UpdateAgentStatusParams{
@@ -219,18 +223,18 @@ func updateAgentStatus(w http.ResponseWriter, r *http.Request) error {
 		Status:      req.Status,
 	})
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
 	// a paused or archived agent must not leave work waiting on a decision
 	if req.Status != "active" {
 		if err := queries.CancelPendingApprovalsForAgent(r.Context(), agent.ID); err != nil {
-			return utils.NewError(http.StatusInternalServerError)
+			return httpx.NewError(http.StatusInternalServerError)
 		}
 		_ = queries.CancelWaitingRunsForAgent(r.Context(), agent.ID)
 	}
 
-	go utils.LogInfo(agentStatusEventCode(req.Status), utils.UserEmailFromContext(r.Context()), agent.WorkspaceID, repository.AgentObjectType, repository.LogData{
+	go jobs.LogInfo(agentStatusEventCode(req.Status), authn.UserEmailFromContext(r.Context()), agent.WorkspaceID, repository.AgentObjectType, repository.LogData{
 		"agent_id": agent.ID.String(),
 		"owner_id": agent.OwnerID.String(),
 	})
@@ -239,16 +243,16 @@ func updateAgentStatus(w http.ResponseWriter, r *http.Request) error {
 			agent.Name+" is now "+req.Status+".", fmt.Sprintf("/app/%s/agents", agent.WorkspaceID), agent.ID)
 	}
 
-	utils.SendJSON(w, http.StatusOK,
-		utils.SendResponse(contracts.AgentFromModel(updated), i18n.ToLocalStringCtx(r.Context(), "Agent updated successfully")),
+	httpx.SendJSON(w, http.StatusOK,
+		httpx.SendResponse(contracts.AgentFromModel(updated), i18n.ToLocalStringCtx(r.Context(), "Agent updated successfully")),
 	)
 	return nil
 }
 
 func updateAgentScopes(w http.ResponseWriter, r *http.Request) error {
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 
@@ -259,32 +263,32 @@ func updateAgentScopes(w http.ResponseWriter, r *http.Request) error {
 
 	var req contracts.UpdateAgentScopesRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid request body"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid request body"))
 	}
 
 	requested, err := requestedPermissions(req.Scopes, agent.OwnerID)
 	if err != nil {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), err.Error()))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), err.Error()))
 	}
 
 	// validate against the owner's permissions, not the caller's: an admin cannot widen someone else's agent.
 	ownerPermissions, err := permissionservice.GetUserPermissions(r.Context(), agent.OwnerID, agent.WorkspaceID)
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	if !permissionservice.CanGrantPermissions(ownerPermissions, requested) {
-		return utils.NewError(http.StatusForbidden, i18n.ToLocalStringCtx(r.Context(), "You cannot grant permissions you do not hold"))
+		return httpx.NewError(http.StatusForbidden, i18n.ToLocalStringCtx(r.Context(), "You cannot grant permissions you do not hold"))
 	}
 
 	tx, err := pgConn.Begin(r.Context())
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	defer tx.Rollback(r.Context())
 	txQueries := queries.WithTx(tx)
 
 	if err := txQueries.DeleteAgentScopes(r.Context(), agent.ID); err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	for _, scope := range requested {
 		if err := txQueries.AddAgentScope(r.Context(), repository.AddAgentScopeParams{
@@ -292,53 +296,53 @@ func updateAgentScopes(w http.ResponseWriter, r *http.Request) error {
 			ObjectType: string(scope.ObjectType),
 			Level:      int32(scope.Level),
 		}); err != nil {
-			return utils.NewError(http.StatusInternalServerError)
+			return httpx.NewError(http.StatusInternalServerError)
 		}
 	}
 	if err := tx.Commit(r.Context()); err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
-	go utils.LogInfo(repository.AgentEventScopesUpdated, utils.UserEmailFromContext(r.Context()), agent.WorkspaceID, repository.AgentObjectType, repository.LogData{
+	go jobs.LogInfo(repository.AgentEventScopesUpdated, authn.UserEmailFromContext(r.Context()), agent.WorkspaceID, repository.AgentObjectType, repository.LogData{
 		"agent_id": agent.ID.String(),
 		"owner_id": agent.OwnerID.String(),
 	})
 
 	scopes, err := queries.ListAgentScopes(r.Context(), agent.ID)
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
-	utils.SendJSON(w, http.StatusOK,
-		utils.SendResponse(contracts.AgentDetailFromModel(agent, scopes), i18n.ToLocalStringCtx(r.Context(), "Agent scopes updated successfully")),
+	httpx.SendJSON(w, http.StatusOK,
+		httpx.SendResponse(contracts.AgentDetailFromModel(agent, scopes), i18n.ToLocalStringCtx(r.Context(), "Agent scopes updated successfully")),
 	)
 	return nil
 }
 
 // loadManageableAgent returns an agent the caller owns or can manage (update level), enforcing workspace membership.
 func loadManageableAgent(r *http.Request, queries *repository.Queries) (repository.Agent, error) {
-	userId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
+	userId, workspaceId := authn.UserAndWorkspaceIDsFromContext(r.Context())
 	if userId == uuid.Nil || workspaceId == uuid.Nil {
-		return repository.Agent{}, utils.NewError(http.StatusUnauthorized)
+		return repository.Agent{}, httpx.NewError(http.StatusUnauthorized)
 	}
 
-	agentId, err := utils.StringToUuid(r.PathValue("agentId"))
+	agentId, err := shared.StringToUuid(r.PathValue("agentId"))
 	if err != nil {
-		return repository.Agent{}, utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid agent ID"))
+		return repository.Agent{}, httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid agent ID"))
 	}
 
 	agent, err := queries.GetAgentById(r.Context(), agentId)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return repository.Agent{}, utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Agent not found"))
+		return repository.Agent{}, httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Agent not found"))
 	}
 	if err != nil {
-		return repository.Agent{}, utils.NewError(http.StatusInternalServerError)
+		return repository.Agent{}, httpx.NewError(http.StatusInternalServerError)
 	}
 	if agent.WorkspaceID != workspaceId {
-		return repository.Agent{}, utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Agent not found"))
+		return repository.Agent{}, httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Agent not found"))
 	}
 	if agent.OwnerID != userId && !permissions.HasPermissionRequest(r, repository.AgentObjectType, repository.PermissionLevelUpdate) {
-		return repository.Agent{}, utils.NewError(http.StatusForbidden, i18n.ToLocalStringCtx(r.Context(), "You cannot manage this agent"))
+		return repository.Agent{}, httpx.NewError(http.StatusForbidden, i18n.ToLocalStringCtx(r.Context(), "You cannot manage this agent"))
 	}
 
 	return agent, nil

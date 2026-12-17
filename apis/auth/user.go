@@ -8,7 +8,12 @@ import (
 	"bizMate/contracts"
 	"bizMate/i18n"
 	"bizMate/repository"
-	"bizMate/utils"
+	"bizMate/authn"
+	"bizMate/dbx"
+	"bizMate/env"
+	"bizMate/httpx"
+	"bizMate/jobs"
+	"bizMate/shared"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -16,33 +21,33 @@ import (
 )
 
 func checkAuth(w http.ResponseWriter, r *http.Request) error {
-	userId, _ := utils.UserAndWorkspaceIDsFromContext(r.Context())
+	userId, _ := authn.UserAndWorkspaceIDsFromContext(r.Context())
 
 	var user repository.User
 	var queries *repository.Queries
 	user, ok := getUserFromCache(userId)
 	if !ok {
-		pgConn, err := utils.GetPostgresDB()
+		pgConn, err := dbx.GetPostgresDB()
 		if err != nil {
-			return utils.NewError(http.StatusInternalServerError)
+			return httpx.NewError(http.StatusInternalServerError)
 		}
 
 		queries = repository.New(pgConn)
 		user, err = queries.GetUserById(r.Context(), userId)
 		if err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
-				utils.ExpireTokenCookieHTTP(w)
-				return utils.NewError(http.StatusUnauthorized)
+				authn.ExpireTokenCookieHTTP(w)
+				return httpx.NewError(http.StatusUnauthorized)
 			}
 
-			return utils.NewError(http.StatusInternalServerError)
+			return httpx.NewError(http.StatusInternalServerError)
 		}
 		go addUserToCache(user)
 	}
 
 	if user.Locale != i18n.LangFromContext(r.Context()) {
 		if queries == nil {
-			if pgConn, err := utils.GetPostgresDB(); err == nil {
+			if pgConn, err := dbx.GetPostgresDB(); err == nil {
 				queries = repository.New(pgConn)
 			}
 		}
@@ -51,14 +56,14 @@ func checkAuth(w http.ResponseWriter, r *http.Request) error {
 		}
 	}
 
-	sessionId := utils.SessionIDFromContext(r.Context())
-	token, err := utils.GenerateJWT(user.ID, user.Email, user.Avatar, utils.TokenVersionFromContext(r.Context()), sessionId)
+	sessionId := authn.SessionIDFromContext(r.Context())
+	token, err := authn.GenerateJWT(user.ID, user.Email, user.Avatar, authn.TokenVersionFromContext(r.Context()), sessionId)
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
 	setTokenCookie(w, token)
-	utils.SendJSON(w, http.StatusOK, utils.SendResponse(contracts.AuthSession{
+	httpx.SendJSON(w, http.StatusOK, httpx.SendResponse(contracts.AuthSession{
 		User:  toPartialUser(user),
 		Token: "Bearer " + token,
 	}, i18n.ToLocalStringCtx(r.Context(), "User authenticated successfully")))
@@ -66,50 +71,50 @@ func checkAuth(w http.ResponseWriter, r *http.Request) error {
 }
 
 func getUser(w http.ResponseWriter, r *http.Request) error {
-	userId, _ := utils.UserAndWorkspaceIDsFromContext(r.Context())
+	userId, _ := authn.UserAndWorkspaceIDsFromContext(r.Context())
 	var user repository.User
 
 	user, ok := getUserFromCache(userId)
 	if ok {
-		utils.SendJSON(w, http.StatusOK, utils.SendResponse(toPartialUser(user), i18n.ToLocalStringCtx(r.Context(), "User found successfully")))
+		httpx.SendJSON(w, http.StatusOK, httpx.SendResponse(toPartialUser(user), i18n.ToLocalStringCtx(r.Context(), "User found successfully")))
 		return nil
 	}
 
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
 	queries := repository.New(pgConn)
 	user, err = queries.GetUserById(r.Context(), userId)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return utils.NewError(http.StatusUnauthorized)
+			return httpx.NewError(http.StatusUnauthorized)
 		}
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
 	go addUserToCache(user)
-	utils.SendJSON(w, http.StatusOK, utils.SendResponse(toPartialUser(user), i18n.ToLocalStringCtx(r.Context(), "User found successfully")))
+	httpx.SendJSON(w, http.StatusOK, httpx.SendResponse(toPartialUser(user), i18n.ToLocalStringCtx(r.Context(), "User found successfully")))
 	return nil
 }
 
 func credentialsLogin(w http.ResponseWriter, r *http.Request) error {
 	reqBody := contracts.LoginBodyReq{}
-	if err := utils.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
-		go utils.LogErrorFor(user_login, "", uuid.Nil, repository.UserObjectType, err)
-		return utils.NewError(http.StatusBadRequest, err.Error())
+	if err := httpx.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
+		go jobs.LogErrorFor(user_login, "", uuid.Nil, repository.UserObjectType, err)
+		return httpx.NewError(http.StatusBadRequest, err.Error())
 	}
 
 	// throttles all emails equally so lockouts cannot be used to enumerate accounts
 	reqBody.Email = normalizeEmail(reqBody.Email)
-	if utils.IsLoginLocked(reqBody.Email) {
-		return utils.NewError(http.StatusTooManyRequests, i18n.ToLocalStringCtx(r.Context(), "Too many attempts, try again in some time"))
+	if authn.IsLoginLocked(reqBody.Email) {
+		return httpx.NewError(http.StatusTooManyRequests, i18n.ToLocalStringCtx(r.Context(), "Too many attempts, try again in some time"))
 	}
 
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
 	queries := repository.New(pgConn)
@@ -117,37 +122,37 @@ func credentialsLogin(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		// same bcrypt cost as a real check: an unknown email must not answer faster than a wrong password
 		_ = bcrypt.CompareHashAndPassword([]byte(dummyPasswordHash), []byte(reqBody.Password))
-		go utils.LogErrorFor(user_login, reqBody.Email, uuid.Nil, repository.UserObjectType, err, repository.LogData{"email": reqBody.Email})
+		go jobs.LogErrorFor(user_login, reqBody.Email, uuid.Nil, repository.UserObjectType, err, repository.LogData{"email": reqBody.Email})
 		// same response as a wrong password: no account enumeration
-		utils.RecordLoginFailure(reqBody.Email)
-		return utils.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Invalid credentials"))
+		authn.RecordLoginFailure(reqBody.Email)
+		return httpx.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Invalid credentials"))
 	}
 
 	go addUserToCache(user)
 
 	if user.Provider != repository.PROVIDER_CREDENTIALS {
 		_ = bcrypt.CompareHashAndPassword([]byte(dummyPasswordHash), []byte(reqBody.Password))
-		go utils.LogError(user_login, user.Email, uuid.Nil, repository.UserObjectType)
-		utils.RecordLoginFailure(reqBody.Email)
-		return utils.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Invalid credentials"))
+		go jobs.LogError(user_login, user.Email, uuid.Nil, repository.UserObjectType)
+		authn.RecordLoginFailure(reqBody.Email)
+		return httpx.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Invalid credentials"))
 	}
 
 	if !comparePasswords(user.Password, reqBody.Password) {
-		go utils.LogError(user_login, user.Email, uuid.Nil, repository.UserObjectType)
-		utils.RecordLoginFailure(reqBody.Email)
-		return utils.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Invalid credentials"))
+		go jobs.LogError(user_login, user.Email, uuid.Nil, repository.UserObjectType)
+		authn.RecordLoginFailure(reqBody.Email)
+		return httpx.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Invalid credentials"))
 	}
 
 	// only revealed after a correct password, so it cannot be used to enumerate
 	if !user.EmailVerified {
-		go utils.LogError(
+		go jobs.LogError(
 			user_login,
 			user.Email,
 			uuid.Nil,
 			repository.UserObjectType,
 			repository.LogData{"error": "unverified email"},
 		)
-		return utils.NewError(
+		return httpx.NewError(
 			http.StatusForbidden,
 			i18n.ToLocalStringCtx(r.Context(), "Please verify your email address before logging in. Check your inbox for the verification link."),
 		)
@@ -156,9 +161,9 @@ func credentialsLogin(w http.ResponseWriter, r *http.Request) error {
 	if user.TwoFactorEnabled && !isTrustedDevice(r, user) {
 		challenge, err := generateTwoFactorChallenge(user)
 		if err != nil {
-			return utils.NewError(http.StatusInternalServerError)
+			return httpx.NewError(http.StatusInternalServerError)
 		}
-		utils.SendJSON(w, http.StatusOK, utils.SendResponse(
+		httpx.SendJSON(w, http.StatusOK, httpx.SendResponse(
 			contracts.TwoFactorChallenge{TwoFactorRequired: true, Challenge: challenge},
 			i18n.ToLocalStringCtx(r.Context(), "Two-factor authentication required"),
 		))
@@ -166,42 +171,42 @@ func credentialsLogin(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	if err := startSession(w, r, queries, user); err != nil {
-		utils.LogErrorFor(user_login, user.Email, uuid.Nil, repository.UserObjectType, err)
-		return utils.NewError(http.StatusInternalServerError)
+		jobs.LogErrorFor(user_login, user.Email, uuid.Nil, repository.UserObjectType, err)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
-	utils.RecordLoginSuccess(reqBody.Email)
+	authn.RecordLoginSuccess(reqBody.Email)
 	updateUserLocale(r, queries, &user)
-	go utils.LogInfo(user_login, user.Email, uuid.Nil, repository.UserObjectType)
-	utils.SendJSON(w, http.StatusOK, utils.SendResponse(toPartialUser(user), i18n.ToLocalStringCtx(r.Context(), "User logged in successfully")))
+	go jobs.LogInfo(user_login, user.Email, uuid.Nil, repository.UserObjectType)
+	httpx.SendJSON(w, http.StatusOK, httpx.SendResponse(toPartialUser(user), i18n.ToLocalStringCtx(r.Context(), "User logged in successfully")))
 	return nil
 }
 
 func credentialsRegister(w http.ResponseWriter, r *http.Request) error {
 	reqBody := contracts.RegisterBodyReq{}
-	if err := utils.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
-		go utils.LogErrorFor(user_register, "", uuid.Nil, repository.UserObjectType, err)
-		return utils.NewError(http.StatusBadRequest, err.Error())
+	if err := httpx.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
+		go jobs.LogErrorFor(user_register, "", uuid.Nil, repository.UserObjectType, err)
+		return httpx.NewError(http.StatusBadRequest, err.Error())
 	}
 
 	reqBody.Email = normalizeEmail(reqBody.Email)
 
 	if passwordExceedsBcryptLimit(reqBody.Password) {
-		return utils.NewError(
+		return httpx.NewError(
 			http.StatusBadRequest,
 			i18n.ToLocalStringCtx(r.Context(), "Password must be at most 72 characters"),
 		)
 	}
 
 	// signup needs a working mailer: without a sender the verification email is skipped and the account is unrecoverable.
-	if utils.Env.MailerEmail == "" {
-		go utils.LogError(
+	if env.Env.MailerEmail == "" {
+		go jobs.LogError(
 			user_register,
 			reqBody.Email,
 			uuid.Nil,
 			repository.UserObjectType,
 			repository.LogData{"error": "MAILER_EMAIL is not configured"},
 		)
-		return utils.NewError(
+		return httpx.NewError(
 			http.StatusServiceUnavailable,
 			i18n.ToLocalStringCtx(r.Context(), "Registration is unavailable because email is not configured on this server"),
 		)
@@ -209,13 +214,13 @@ func credentialsRegister(w http.ResponseWriter, r *http.Request) error {
 
 	password, err := hashPassword(reqBody.Password)
 	if err != nil {
-		go utils.LogErrorFor(user_register, reqBody.Email, uuid.Nil, repository.UserObjectType, err)
-		return utils.NewError(http.StatusInternalServerError)
+		go jobs.LogErrorFor(user_register, reqBody.Email, uuid.Nil, repository.UserObjectType, err)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
-	id, err := utils.GenerateUuidV7()
+	id, err := shared.GenerateUuidV7()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
 	newUser := repository.CreateUserParams{
@@ -232,19 +237,19 @@ func credentialsRegister(w http.ResponseWriter, r *http.Request) error {
 		EmailVerified: false,
 	}
 
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
 	queries := repository.New(pgConn)
 	user, err := queries.CreateUser(r.Context(), newUser)
 	if err != nil {
-		go utils.LogErrorFor(user_register, reqBody.Email, uuid.Nil, repository.UserObjectType, err)
-		if utils.IsUniqueViolation(err) {
+		go jobs.LogErrorFor(user_register, reqBody.Email, uuid.Nil, repository.UserObjectType, err)
+		if dbx.IsUniqueViolation(err) {
 			return sendRegistrationEmailTaken(w, r)
 		}
-		return utils.NewError(
+		return httpx.NewError(
 			http.StatusInternalServerError,
 			i18n.ToLocalStringCtx(r.Context(), "User account creation failed"),
 		)
@@ -254,13 +259,13 @@ func credentialsRegister(w http.ResponseWriter, r *http.Request) error {
 
 	// a password signup has not proven the address: no session, only the verification link; Google arrivals are already verified.
 	if token, err := generateEmailVerificationToken(user.ID, user.Email, user.Password); err != nil {
-		go utils.LogErrorFor(user_register, user.Email, uuid.Nil, repository.UserObjectType, err)
+		go jobs.LogErrorFor(user_register, user.Email, uuid.Nil, repository.UserObjectType, err)
 	} else {
 		sendEmailVerification(user, token, user_register)
 	}
 
-	go utils.LogInfo(user_register, user.Email, uuid.Nil, repository.UserObjectType)
-	utils.SendJSON(w, http.StatusOK, utils.SendResponse[any](
+	go jobs.LogInfo(user_register, user.Email, uuid.Nil, repository.UserObjectType)
+	httpx.SendJSON(w, http.StatusOK, httpx.SendResponse[any](
 		nil,
 		i18n.ToLocalStringCtx(r.Context(), "Account created. Check your email to verify your address before logging in"),
 	))
@@ -269,7 +274,7 @@ func credentialsRegister(w http.ResponseWriter, r *http.Request) error {
 
 // sendRegistrationEmailTaken hides duplicate signups: a distinct 409 enables user enumeration for phishing.
 func sendRegistrationEmailTaken(w http.ResponseWriter, r *http.Request) error {
-	utils.SendJSON(w, http.StatusOK, utils.SendResponse[any](
+	httpx.SendJSON(w, http.StatusOK, httpx.SendResponse[any](
 		nil,
 		i18n.ToLocalStringCtx(r.Context(), "If an account with that email exists, log in or reset your password"),
 	))
@@ -277,14 +282,14 @@ func sendRegistrationEmailTaken(w http.ResponseWriter, r *http.Request) error {
 }
 
 func paginateWorkspaceUsers(w http.ResponseWriter, r *http.Request) error {
-	_, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
+	_, workspaceId := authn.UserAndWorkspaceIDsFromContext(r.Context())
 
-	paginationRes := utils.PaginationResponse[contracts.WorkspaceUser]{}
+	paginationRes := httpx.PaginationResponse[contracts.WorkspaceUser]{}
 	paginationRes.ParseQueryHTTP(r, 50)
 
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
 	var search *string
@@ -300,7 +305,7 @@ func paginateWorkspaceUsers(w http.ResponseWriter, r *http.Request) error {
 		Search:      search,
 	})
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
 	paginationRes.Docs = contracts.WorkspaceUsersFromRows(users)
@@ -309,13 +314,13 @@ func paginateWorkspaceUsers(w http.ResponseWriter, r *http.Request) error {
 		Search:      search,
 	})
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
 	paginationRes.TotalDocs = usersCount
 	paginationRes.BuildPaginationResponse()
 
-	utils.SendJSON(w, http.StatusOK, utils.SendResponse(
+	httpx.SendJSON(w, http.StatusOK, httpx.SendResponse(
 		paginationRes,
 		i18n.ToLocalStringCtx(r.Context(), "Users workspaces fetched successfully"),
 	))
@@ -324,18 +329,18 @@ func paginateWorkspaceUsers(w http.ResponseWriter, r *http.Request) error {
 
 // listWorkspaceMembers returns distinct workspace members for pickers; needs only membership, not user read access.
 func listWorkspaceMembers(w http.ResponseWriter, r *http.Request) error {
-	_, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
+	_, workspaceId := authn.UserAndWorkspaceIDsFromContext(r.Context())
 
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
 	members, err := repository.New(pgConn).ListWorkspaceMembers(r.Context(), workspaceId)
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
-	utils.SendJSON(w, http.StatusOK, utils.SendResponse(contracts.WorkspaceMembersFromRows(members), i18n.ToLocalStringCtx(r.Context(), "Workspace members fetched successfully")))
+	httpx.SendJSON(w, http.StatusOK, httpx.SendResponse(contracts.WorkspaceMembersFromRows(members), i18n.ToLocalStringCtx(r.Context(), "Workspace members fetched successfully")))
 	return nil
 }

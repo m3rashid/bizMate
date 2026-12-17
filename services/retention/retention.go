@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"bizMate/repository"
-	"bizMate/utils"
+	"bizMate/dbx"
 
 	"github.com/jackc/pgx/v5/pgtype"
 )
@@ -65,7 +65,7 @@ func Run(ctx context.Context, queries *repository.Queries, config Config) (Stats
 		return apply(ctx, queries, config, time.Now())
 	}
 
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
 		return Stats{}, err
 	}

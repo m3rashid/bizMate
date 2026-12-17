@@ -6,9 +6,9 @@ import (
 	"testing"
 
 	"bizMate/infra/test/harness"
+	"bizMate/jobs"
 	"bizMate/repository"
 	"bizMate/services/credits"
-	"bizMate/utils"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -122,7 +122,7 @@ func TestReconcileRequeuesLostWorkAndReapsDeadRuns(t *testing.T) {
 		t.Fatalf("age running run: %v", err)
 	}
 
-	queue := utils.NewMemoryQueue()
+	queue := jobs.NewMemoryQueue()
 	SetQueue(queue)
 	defer SetQueue(nil)
 

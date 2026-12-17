@@ -4,7 +4,7 @@ import (
 	"time"
 
 	"bizMate/repository"
-	"bizMate/utils"
+	"bizMate/dbx"
 
 	"github.com/google/uuid"
 )
@@ -14,7 +14,7 @@ import (
 // Users are cached briefly: instance-local entries miss updates from elsewhere, so a short TTL bounds disagreement.
 const localUserCacheTTL = time.Minute
 
-var localUsersCache *utils.LocalCache[string, repository.User] = utils.NewLocalCache[string, repository.User](
+var localUsersCache *dbx.LocalCache[string, repository.User] = dbx.NewLocalCache[string, repository.User](
 	"users",
 	1000,
 	localUserCacheTTL,

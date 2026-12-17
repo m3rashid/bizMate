@@ -5,87 +5,88 @@ import (
 
 	"bizMate/apis/permissions"
 	"bizMate/repository"
-	"bizMate/utils"
+	"bizMate/authn"
+	"bizMate/httpx"
 )
 
 func SetupHTTP(initialRoute string, mux *http.ServeMux) {
 	// /ics and /feed share the calendar read permission: they expose what month/week/day return; viewers hold read, not export
-	utils.Route(mux, "GET "+initialRoute+"/month", utils.Handler(getCalendarEventsByMonth),
-		utils.CheckAuthWithWorkspace,
+	httpx.Route(mux, "GET "+initialRoute+"/month", httpx.Handler(getCalendarEventsByMonth),
+		authn.CheckAuthWithWorkspace,
 		permissions.CheckPermission(repository.CalendarEventObjectType, repository.PermissionLevelRead),
 	)
 
-	utils.Route(mux, "GET /api/calendar/feed/{token}", utils.Handler(getCalendarFeed))
+	httpx.Route(mux, "GET /api/calendar/feed/{token}", httpx.Handler(getCalendarFeed))
 
-	utils.Route(mux, "GET "+initialRoute+"/ics", utils.Handler(exportCalendarICS),
-		utils.CheckAuthWithWorkspace,
+	httpx.Route(mux, "GET "+initialRoute+"/ics", httpx.Handler(exportCalendarICS),
+		authn.CheckAuthWithWorkspace,
 		permissions.CheckPermission(repository.CalendarEventObjectType, repository.PermissionLevelRead),
 	)
 
-	utils.Route(mux, "GET "+initialRoute+"/feed", utils.Handler(getCalendarFeedToken),
-		utils.CheckAuthWithWorkspace,
+	httpx.Route(mux, "GET "+initialRoute+"/feed", httpx.Handler(getCalendarFeedToken),
+		authn.CheckAuthWithWorkspace,
 		permissions.CheckPermission(repository.CalendarEventObjectType, repository.PermissionLevelRead),
 	)
 
-	utils.Route(
+	httpx.Route(
 		mux,
 		"POST "+initialRoute+"/import",
-		utils.Handler(importCalendarICS),
-		utils.CheckAuthWithWorkspace,
+		httpx.Handler(importCalendarICS),
+		authn.CheckAuthWithWorkspace,
 		permissions.CheckPermission(repository.CalendarEventObjectType, repository.PermissionLevelCreate),
 	)
 
-	utils.Route(mux, "GET "+initialRoute+"/week", utils.Handler(getCalendarEventsByWeek),
-		utils.CheckAuthWithWorkspace,
+	httpx.Route(mux, "GET "+initialRoute+"/week", httpx.Handler(getCalendarEventsByWeek),
+		authn.CheckAuthWithWorkspace,
 		permissions.CheckPermission(repository.CalendarEventObjectType, repository.PermissionLevelRead),
 	)
 
-	utils.Route(mux, "GET "+initialRoute+"/day", utils.Handler(getCalendarEventsByDay),
-		utils.CheckAuthWithWorkspace,
+	httpx.Route(mux, "GET "+initialRoute+"/day", httpx.Handler(getCalendarEventsByDay),
+		authn.CheckAuthWithWorkspace,
 		permissions.CheckPermission(repository.CalendarEventObjectType, repository.PermissionLevelRead),
 	)
 
-	utils.Route(
+	httpx.Route(
 		mux,
 		"POST "+initialRoute+"/find-time",
-		utils.Handler(findCalendarTime),
-		utils.CheckAuthWithWorkspace,
+		httpx.Handler(findCalendarTime),
+		authn.CheckAuthWithWorkspace,
 		permissions.CheckPermission(repository.CalendarEventObjectType, repository.PermissionLevelRead),
 	)
 
-	utils.Route(mux, "GET "+initialRoute+"/single/{eventId}", utils.Handler(getSingleCalendarEventById),
-		utils.CheckAuthWithWorkspace,
+	httpx.Route(mux, "GET "+initialRoute+"/single/{eventId}", httpx.Handler(getSingleCalendarEventById),
+		authn.CheckAuthWithWorkspace,
 		permissions.CheckPermission(repository.CalendarEventObjectType, repository.PermissionLevelRead),
 	)
 
-	utils.Route(
+	httpx.Route(
 		mux,
 		"POST "+initialRoute+"/invite/respond",
-		utils.Handler(respondToCalendarInvite),
-		utils.CheckAuthWithWorkspace,
+		httpx.Handler(respondToCalendarInvite),
+		authn.CheckAuthWithWorkspace,
 	)
 
-	utils.Route(
+	httpx.Route(
 		mux,
 		"POST "+initialRoute+"/create",
-		utils.Handler(createCalendarEvent),
-		utils.CheckAuthWithWorkspace,
+		httpx.Handler(createCalendarEvent),
+		authn.CheckAuthWithWorkspace,
 		permissions.CheckPermission(repository.CalendarEventObjectType, repository.PermissionLevelCreate),
 	)
 
-	utils.Route(
+	httpx.Route(
 		mux,
 		"POST "+initialRoute+"/update",
-		utils.Handler(updateCalendarEvent),
-		utils.CheckAuthWithWorkspace,
+		httpx.Handler(updateCalendarEvent),
+		authn.CheckAuthWithWorkspace,
 		permissions.CheckPermission(repository.CalendarEventObjectType, repository.PermissionLevelUpdate),
 	)
 
-	utils.Route(
+	httpx.Route(
 		mux,
 		"POST "+initialRoute+"/delete/{eventId}",
-		utils.Handler(deleteCalendarEvent),
-		utils.CheckAuthWithWorkspace,
+		httpx.Handler(deleteCalendarEvent),
+		authn.CheckAuthWithWorkspace,
 		permissions.CheckPermission(repository.CalendarEventObjectType, repository.PermissionLevelDelete),
 	)
 }

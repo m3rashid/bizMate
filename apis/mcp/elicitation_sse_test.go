@@ -10,11 +10,11 @@ import (
 	"testing"
 	"time"
 
+	envpkg "bizMate/env"
 	"bizMate/infra/test/harness"
 	agentmcp "bizMate/mcp"
 	"bizMate/repository"
 	"bizMate/services/oauth"
-	"bizMate/utils"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -41,8 +41,8 @@ func postMCP(server *httptest.Server, token, sessionID, body string) (*http.Requ
 func TestStreamToolCallElicitsAndDeclines(t *testing.T) {
 	env := harness.Require(t)
 	ctx := context.Background()
-	utils.Env.McpBaseUrl = "https://mcp.example.test/mcp"
-	utils.Env.McpSessionSecret = "sse-test-secret"
+	envpkg.Env.McpBaseUrl = "https://mcp.example.test/mcp"
+	envpkg.Env.McpSessionSecret = "sse-test-secret"
 	newElicitationID = func() string { return "sse-test-elicitation" }
 	t.Cleanup(func() { newElicitationID = uuid.NewString })
 
@@ -99,7 +99,7 @@ func TestStreamToolCallElicitsAndDeclines(t *testing.T) {
 		UserID: env.User.ID, WorkspaceID: env.Workspace.ID, Kind: "access",
 		TokenHash: oauth.HashSecret(secret), FamilyID: uuid.New(),
 		Scopes: []byte(`["mcp:read","mcp:act"]`), ExpiresAt: pgtype.Timestamptz{Time: time.Now().Add(time.Hour), Valid: true},
-		Resource: utils.Env.McpBaseUrl,
+		Resource: envpkg.Env.McpBaseUrl,
 	}); err != nil {
 		t.Fatalf("token: %v", err)
 	}

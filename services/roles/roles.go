@@ -9,7 +9,7 @@ import (
 
 	"bizMate/repository"
 	"bizMate/services/permissions"
-	"bizMate/utils"
+	"bizMate/shared"
 
 	"github.com/google/uuid"
 )
@@ -125,7 +125,7 @@ func EnsureMemberRole(ctx context.Context, queries Queries, workspaceId, created
 		return repository.Role{}, err
 	}
 
-	roleId, err := utils.GenerateUuidV7()
+	roleId, err := shared.GenerateUuidV7()
 	if err != nil {
 		return repository.Role{}, fmt.Errorf("generating role id: %w", err)
 	}

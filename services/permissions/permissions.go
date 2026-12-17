@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"bizMate/repository"
-	"bizMate/utils"
+	"bizMate/dbx"
 
 	"github.com/google/uuid"
 )
@@ -14,7 +14,7 @@ import (
 // A short instance-local cache saves two queries per call; entries drop on grant change and expire, bounding staleness.
 const permissionCacheTTL = 15 * time.Second
 
-var permissionCache = utils.NewLocalCache[string, repository.RolePermissions]("permissions", 1000, permissionCacheTTL, nil)
+var permissionCache = dbx.NewLocalCache[string, repository.RolePermissions]("permissions", 1000, permissionCacheTTL, nil)
 
 func permissionCacheKey(userId, workspaceId uuid.UUID) string {
 	return userId.String() + ":" + workspaceId.String()
@@ -43,7 +43,7 @@ func getUserPermissions(ctx context.Context, userId uuid.UUID, workspaceId uuid.
 		}
 	}
 
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
 		return nil, err
 	}

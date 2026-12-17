@@ -7,7 +7,8 @@ import (
 	"time"
 
 	"bizMate/repository"
-	"bizMate/utils"
+	"bizMate/dbx"
+	"bizMate/shared"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -43,7 +44,7 @@ func ensureAccounts(ctx context.Context, q *repository.Queries, workspaceID, use
 
 	pool, err := q.GetPoolAccount(ctx, repository.GetPoolAccountParams{WorkspaceID: workspaceID, PeriodStart: period})
 	if errors.Is(err, pgx.ErrNoRows) {
-		poolID, idErr := utils.GenerateUuidV7()
+		poolID, idErr := shared.GenerateUuidV7()
 		if idErr != nil {
 			return repository.CreditAccount{}, repository.CreditAccount{}, idErr
 		}
@@ -64,7 +65,7 @@ func ensureAccounts(ctx context.Context, q *repository.Queries, workspaceID, use
 	if target == TargetBackground {
 		background, err := q.GetBackgroundAccount(ctx, repository.GetBackgroundAccountParams{WorkspaceID: workspaceID, PeriodStart: period})
 		if errors.Is(err, pgx.ErrNoRows) {
-			backgroundID, idErr := utils.GenerateUuidV7()
+			backgroundID, idErr := shared.GenerateUuidV7()
 			if idErr != nil {
 				return repository.CreditAccount{}, repository.CreditAccount{}, idErr
 			}
@@ -101,7 +102,7 @@ func ensureAccounts(ctx context.Context, q *repository.Queries, workspaceID, use
 		PeriodStart: period,
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
-		allowanceID, idErr := utils.GenerateUuidV7()
+		allowanceID, idErr := shared.GenerateUuidV7()
 		if idErr != nil {
 			return repository.CreditAccount{}, repository.CreditAccount{}, idErr
 		}
@@ -132,7 +133,7 @@ func ReserveFor(ctx context.Context, workspaceID, userID, runID, actionID uuid.U
 		return uuid.Nil, nil
 	}
 
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
 		return uuid.Nil, err
 	}
@@ -215,7 +216,7 @@ func closeReservation(ctx context.Context, stepID uuid.UUID, kind string, actual
 		actual = 0
 	}
 
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
 		return err
 	}
@@ -288,7 +289,7 @@ func closeReservation(ctx context.Context, stepID uuid.UUID, kind string, actual
 
 // ReleaseStaleReservations refunds reservations whose step never settled (worker crash), or the budget is lost forever.
 func ReleaseStaleReservations(ctx context.Context) (int, error) {
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
 		return 0, err
 	}
@@ -365,7 +366,7 @@ type Drift struct {
 
 // Reconcile compares every account with the sum of its ledger entries.
 func Reconcile(ctx context.Context) ([]Drift, error) {
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
 		return nil, err
 	}

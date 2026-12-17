@@ -9,7 +9,7 @@ import (
 
 	"bizMate/infra/test/harness"
 	"bizMate/repository"
-	"bizMate/utils"
+	"bizMate/authn"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -61,7 +61,7 @@ func TestOAuthTwoFactorDisableRequiresTheSecondFactor(t *testing.T) {
 	if err := env.Queries.CreateUserSession(ctx, repository.CreateUserSessionParams{ID: sessionID, UserID: userID, UserAgent: "harness", Ip: "127.0.0.1"}); err != nil {
 		t.Fatalf("create session: %v", err)
 	}
-	token, err := utils.GenerateJWT(userID, user.Email, "", 0, sessionID)
+	token, err := authn.GenerateJWT(userID, user.Email, "", 0, sessionID)
 	if err != nil {
 		t.Fatalf("mint token: %v", err)
 	}
@@ -176,7 +176,7 @@ func TestRegeneratingRecoveryCodesInvalidatesTheOldOnes(t *testing.T) {
 	if err := env.Queries.CreateUserSession(ctx, repository.CreateUserSessionParams{ID: sessionID, UserID: userID, UserAgent: "harness", Ip: "127.0.0.1"}); err != nil {
 		t.Fatalf("create session: %v", err)
 	}
-	token, err := utils.GenerateJWT(userID, user.Email, user.Avatar, user.TokenVersion, sessionID)
+	token, err := authn.GenerateJWT(userID, user.Email, user.Avatar, user.TokenVersion, sessionID)
 	if err != nil {
 		t.Fatalf("mint token: %v", err)
 	}
@@ -233,7 +233,7 @@ func TestUnverifiedUserCannotAcceptAnInvite(t *testing.T) {
 	if err := env.Queries.CreateUserSession(ctx, repository.CreateUserSessionParams{ID: sessionID, UserID: userID, UserAgent: "harness", Ip: "127.0.0.1"}); err != nil {
 		t.Fatalf("create session: %v", err)
 	}
-	token, err := utils.GenerateJWT(userID, inviteEmail, "", 0, sessionID)
+	token, err := authn.GenerateJWT(userID, inviteEmail, "", 0, sessionID)
 	if err != nil {
 		t.Fatalf("mint token: %v", err)
 	}

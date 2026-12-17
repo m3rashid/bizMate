@@ -6,7 +6,9 @@ import (
 	"bizMate/contracts"
 	"bizMate/i18n"
 	"bizMate/repository"
-	"bizMate/utils"
+	"bizMate/dbx"
+	"bizMate/httpx"
+	"bizMate/shared"
 
 	"github.com/google/uuid"
 )
@@ -48,7 +50,7 @@ func jsonModelFields(schema map[string]repository.JsonFieldType) func(r *http.Re
 	return func(r *http.Request, reqBody contracts.ExportTableFieldsReqBody, workspaceId uuid.UUID) ([]contracts.ExportField, error) {
 		fields := []contracts.ExportField{}
 		for key := range schema {
-			fields = append(fields, contracts.ExportField{Name: key, Label: i18n.ToLocalStringCtx(r.Context(), utils.CamelCaseToSentenceCase(key))})
+			fields = append(fields, contracts.ExportField{Name: key, Label: i18n.ToLocalStringCtx(r.Context(), shared.CamelCaseToSentenceCase(key))})
 		}
 		return fields, nil
 	}
@@ -56,25 +58,25 @@ func jsonModelFields(schema map[string]repository.JsonFieldType) func(r *http.Re
 
 // formResponseFields lists the metadata columns plus one column per form question.
 func formResponseFields(r *http.Request, reqBody contracts.ExportTableFieldsReqBody, workspaceId uuid.UUID) ([]contracts.ExportField, error) {
-	formUid, err := utils.StringToUuid(reqBody.FormId)
+	formUid, err := shared.StringToUuid(reqBody.FormId)
 	if err != nil || formUid == uuid.Nil {
-		return nil, utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "formId is required for this export"))
+		return nil, httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "formId is required for this export"))
 	}
 
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return nil, utils.NewError(http.StatusInternalServerError)
+		return nil, httpx.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 
 	form, err := queries.GetFormById(r.Context(), repository.GetFormByIdParams{ID: formUid, WorkspaceID: workspaceId})
 	if err != nil {
-		return nil, utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "form not found"))
+		return nil, httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "form not found"))
 	}
 
 	fields := []contracts.ExportField{}
 	for _, name := range exportMetadataFields {
-		fields = append(fields, contracts.ExportField{Name: name, Label: i18n.ToLocalStringCtx(r.Context(), utils.CamelCaseToSentenceCase(name))})
+		fields = append(fields, contracts.ExportField{Name: name, Label: i18n.ToLocalStringCtx(r.Context(), shared.CamelCaseToSentenceCase(name))})
 	}
 
 	seen := map[string]bool{}

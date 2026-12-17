@@ -4,11 +4,11 @@ import (
 	"context"
 	"testing"
 
-	"bizMate/utils"
+	"bizMate/jobs"
 )
 
 func TestMemoryQueueRoundTrip(t *testing.T) {
-	queue := utils.NewMemoryQueue()
+	queue := jobs.NewMemoryQueue()
 	ctx := context.Background()
 
 	if _, err := queue.Receive(ctx, 5); err != nil {

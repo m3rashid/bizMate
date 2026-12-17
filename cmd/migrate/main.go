@@ -7,7 +7,7 @@ import (
 	"log"
 
 	"bizMate/db/migrations"
-	"bizMate/utils"
+	"bizMate/env"
 
 	_ "github.com/jackc/pgx/v5/stdlib"
 	"github.com/pressly/goose/v3"
@@ -17,9 +17,9 @@ func main() {
 	command := flag.String("command", "up", "goose command: up, down, status, version")
 	flag.Parse()
 
-	utils.SetupEnv("cmd/migrate/.env.local")
+	env.SetupEnv("cmd/migrate/.env.local")
 
-	db, err := sql.Open("pgx", utils.Env.PostgresUrl)
+	db, err := sql.Open("pgx", env.Env.PostgresUrl)
 	if err != nil {
 		log.Fatal(err)
 	}

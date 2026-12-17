@@ -4,12 +4,14 @@ import (
 	"net/http"
 
 	"bizMate/repository"
-	"bizMate/utils"
+	"bizMate/authn"
+	"bizMate/httpx"
+	"bizMate/shared"
 )
 
 // startSession records a revocable session row and signed cookie; every login path uses it so tokens can be revoked.
 func startSession(w http.ResponseWriter, r *http.Request, queries *repository.Queries, user repository.User) error {
-	sessionId, err := utils.GenerateUuidV7()
+	sessionId, err := shared.GenerateUuidV7()
 	if err != nil {
 		return err
 	}
@@ -18,12 +20,12 @@ func startSession(w http.ResponseWriter, r *http.Request, queries *repository.Qu
 		ID:        sessionId,
 		UserID:    user.ID,
 		UserAgent: r.Header.Get("User-Agent"),
-		Ip:        utils.ClientIP(r),
+		Ip:        httpx.ClientIP(r),
 	}); err != nil {
 		return err
 	}
 
-	token, err := utils.GenerateJWT(user.ID, user.Email, user.Avatar, user.TokenVersion, sessionId)
+	token, err := authn.GenerateJWT(user.ID, user.Email, user.Avatar, user.TokenVersion, sessionId)
 	if err != nil {
 		return err
 	}

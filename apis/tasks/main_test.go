@@ -5,13 +5,13 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"bizMate/utils"
+	"bizMate/env"
 )
 
 func TestSetupHTTPRegistersRoutesBehindAuth(t *testing.T) {
-	original := utils.Env
-	utils.Env = utils.Environment{IsProduction: false, CookieDomain: ".example.com"}
-	t.Cleanup(func() { utils.Env = original })
+	original := env.Env
+	env.Env = env.Environment{IsProduction: false, CookieDomain: ".example.com"}
+	t.Cleanup(func() { env.Env = original })
 
 	mux := http.NewServeMux()
 	SetupHTTP("/api/{workspaceId}/tasks", mux)

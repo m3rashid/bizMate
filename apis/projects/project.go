@@ -10,7 +10,10 @@ import (
 	"bizMate/contracts"
 	"bizMate/i18n"
 	"bizMate/repository"
-	"bizMate/utils"
+	"bizMate/authn"
+	"bizMate/dbx"
+	"bizMate/httpx"
+	"bizMate/shared"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -76,38 +79,38 @@ func projectStatsFor(ctx context.Context, queries *repository.Queries, workspace
 }
 
 func createProject(w http.ResponseWriter, r *http.Request) error {
-	userId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
+	userId, workspaceId := authn.UserAndWorkspaceIDsFromContext(r.Context())
 	if userId == uuid.Nil || workspaceId == uuid.Nil {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
 	}
 
 	reqBody := contracts.CreateProjectReqBody{}
-	if err := utils.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
-		return utils.NewError(http.StatusBadRequest, err.Error())
+	if err := httpx.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
+		return httpx.NewError(http.StatusBadRequest, err.Error())
 	}
 	name, ok := normalizeProjectName(reqBody.Name)
 	if !ok {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid project name"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid project name"))
 	}
 	status, ok := normalizeProjectStatus(reqBody.Status)
 	if !ok {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid project status"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid project status"))
 	}
 
-	id, err := utils.GenerateUuidV7()
+	id, err := shared.GenerateUuidV7()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 
 	tx, err := pgConn.Begin(r.Context())
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	defer tx.Rollback(r.Context())
 	txQueries := queries.WithTx(tx)
@@ -122,7 +125,7 @@ func createProject(w http.ResponseWriter, r *http.Request) error {
 		CreatedByID: userId,
 	})
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
 	if err := replaceProjectMembers(r.Context(), txQueries, project.ID, workspaceId, reqBody.Members); err != nil {
@@ -130,45 +133,45 @@ func createProject(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	if err := tx.Commit(r.Context()); err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
 	detail, err := loadProjectDetail(r.Context(), queries, project)
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
-	utils.SendJSON(w, http.StatusCreated, utils.SendResponse(detail, i18n.ToLocalStringCtx(r.Context(), "Project created successfully")))
+	httpx.SendJSON(w, http.StatusCreated, httpx.SendResponse(detail, i18n.ToLocalStringCtx(r.Context(), "Project created successfully")))
 	return nil
 }
 
 func updateProject(w http.ResponseWriter, r *http.Request) error {
-	userId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
+	userId, workspaceId := authn.UserAndWorkspaceIDsFromContext(r.Context())
 	if userId == uuid.Nil || workspaceId == uuid.Nil {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
 	}
 
 	reqBody := contracts.UpdateProjectReqBody{}
-	fields, err := utils.ParseBodyAndValidateWithFieldsHTTP(r, &reqBody)
+	fields, err := httpx.ParseBodyAndValidateWithFieldsHTTP(r, &reqBody)
 	if err != nil {
-		return utils.NewError(http.StatusBadRequest, err.Error())
+		return httpx.NewError(http.StatusBadRequest, err.Error())
 	}
 	name, ok := normalizeProjectName(reqBody.Name)
 	if !ok {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid project name"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid project name"))
 	}
 
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 
 	existing, err := queries.GetProjectById(r.Context(), repository.GetProjectByIdParams{ID: reqBody.ID, WorkspaceID: workspaceId})
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown project"))
+			return httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown project"))
 		}
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
 	// a field absent from the body keeps its stored value; a field that is present (even as null) replaces it
@@ -176,7 +179,7 @@ func updateProject(w http.ResponseWriter, r *http.Request) error {
 	if _, present := fields["status"]; present {
 		normalized, valid := normalizeProjectStatus(reqBody.Status)
 		if !valid {
-			return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid project status"))
+			return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid project status"))
 		}
 		status = normalized
 	}
@@ -191,7 +194,7 @@ func updateProject(w http.ResponseWriter, r *http.Request) error {
 
 	tx, err := pgConn.Begin(r.Context())
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	defer tx.Rollback(r.Context())
 	txQueries := queries.WithTx(tx)
@@ -205,7 +208,7 @@ func updateProject(w http.ResponseWriter, r *http.Request) error {
 		TargetDate:  targetDate,
 		UpdatedByID: pgtype.UUID{Bytes: userId, Valid: true},
 	}); err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
 	// members are optional: an absent field leaves the project's members untouched
@@ -216,106 +219,106 @@ func updateProject(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	if err := tx.Commit(r.Context()); err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
 	updated, err := queries.GetProjectById(r.Context(), repository.GetProjectByIdParams{ID: existing.ID, WorkspaceID: workspaceId})
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	detail, err := loadProjectDetail(r.Context(), queries, updated)
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
-	utils.SendJSON(w, http.StatusOK, utils.SendResponse(detail, i18n.ToLocalStringCtx(r.Context(), "Project updated successfully")))
+	httpx.SendJSON(w, http.StatusOK, httpx.SendResponse(detail, i18n.ToLocalStringCtx(r.Context(), "Project updated successfully")))
 	return nil
 }
 
 func deleteProject(w http.ResponseWriter, r *http.Request) error {
-	_, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
+	_, workspaceId := authn.UserAndWorkspaceIDsFromContext(r.Context())
 	if workspaceId == uuid.Nil {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
 	}
 
-	projectId, err := utils.StringToUuid(r.PathValue("projectId"))
+	projectId, err := shared.StringToUuid(r.PathValue("projectId"))
 	if err != nil {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown project"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown project"))
 	}
 
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 	if _, err := queries.GetProjectById(r.Context(), repository.GetProjectByIdParams{ID: projectId, WorkspaceID: workspaceId}); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown project"))
+			return httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown project"))
 		}
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
 	tx, err := pgConn.Begin(r.Context())
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	defer tx.Rollback(r.Context())
 	txQueries := queries.WithTx(tx)
 
 	// tasks outlive the project: drop the reference so kept tasks don't point at a deleted row
 	if err := txQueries.UnassignProjectFromTasks(r.Context(), repository.UnassignProjectFromTasksParams{ProjectID: pgtype.UUID{Bytes: projectId, Valid: true}, WorkspaceID: workspaceId}); err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	if err := txQueries.DeleteProject(r.Context(), repository.DeleteProjectParams{ID: projectId, WorkspaceID: workspaceId}); err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	if err := tx.Commit(r.Context()); err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
-	utils.SendJSON(w, http.StatusOK, utils.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "Project deleted successfully")))
+	httpx.SendJSON(w, http.StatusOK, httpx.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "Project deleted successfully")))
 	return nil
 }
 
 func getProject(w http.ResponseWriter, r *http.Request) error {
-	_, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
+	_, workspaceId := authn.UserAndWorkspaceIDsFromContext(r.Context())
 	if workspaceId == uuid.Nil {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
 	}
 
-	projectId, err := utils.StringToUuid(r.PathValue("projectId"))
+	projectId, err := shared.StringToUuid(r.PathValue("projectId"))
 	if err != nil {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown project"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown project"))
 	}
 
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 	project, err := queries.GetProjectById(r.Context(), repository.GetProjectByIdParams{ID: projectId, WorkspaceID: workspaceId})
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown project"))
+			return httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown project"))
 		}
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
 	detail, err := loadProjectDetail(r.Context(), queries, project)
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
-	utils.SendJSON(w, http.StatusOK, utils.SendResponse(detail, i18n.ToLocalStringCtx(r.Context(), "Project fetched successfully")))
+	httpx.SendJSON(w, http.StatusOK, httpx.SendResponse(detail, i18n.ToLocalStringCtx(r.Context(), "Project fetched successfully")))
 	return nil
 }
 
 func paginateProjects(w http.ResponseWriter, r *http.Request) error {
-	_, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
+	_, workspaceId := authn.UserAndWorkspaceIDsFromContext(r.Context())
 	if workspaceId == uuid.Nil {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
 	}
 
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 
@@ -330,12 +333,12 @@ func paginateProjects(w http.ResponseWriter, r *http.Request) error {
 		search = &raw
 	}
 
-	pgRes := utils.PaginationResponse[contracts.Project]{}
+	pgRes := httpx.PaginationResponse[contracts.Project]{}
 	pgRes.ParseQueryHTTP(r, 100)
 
 	total, err := queries.CountProjects(r.Context(), repository.CountProjectsParams{WorkspaceID: workspaceId, Status: status, Search: search})
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
 	projects, err := queries.ListProjects(r.Context(), repository.ListProjectsParams{
@@ -346,7 +349,7 @@ func paginateProjects(w http.ResponseWriter, r *http.Request) error {
 		PageOffset:  (pgRes.Page - 1) * pgRes.Limit,
 	})
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
 	projectIds := make([]uuid.UUID, 0, len(projects))
@@ -355,7 +358,7 @@ func paginateProjects(w http.ResponseWriter, r *http.Request) error {
 	}
 	progress, err := projectStatsFor(r.Context(), queries, workspaceId, projectIds)
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
 	items := make([]contracts.Project, 0, len(projects))
@@ -366,7 +369,7 @@ func paginateProjects(w http.ResponseWriter, r *http.Request) error {
 	pgRes.Docs = items
 	pgRes.TotalDocs = total
 	pgRes.BuildPaginationResponse()
-	utils.SendJSON(w, http.StatusOK, utils.SendResponse(pgRes, i18n.ToLocalStringCtx(r.Context(), "Projects fetched successfully")))
+	httpx.SendJSON(w, http.StatusOK, httpx.SendResponse(pgRes, i18n.ToLocalStringCtx(r.Context(), "Projects fetched successfully")))
 	return nil
 }
 
@@ -385,11 +388,11 @@ func loadProjectDetail(ctx context.Context, queries *repository.Queries, project
 
 func replaceProjectMembers(ctx context.Context, queries *repository.Queries, projectId uuid.UUID, workspaceId uuid.UUID, members []uuid.UUID) error {
 	if err := queries.RemoveAllProjectMembers(ctx, repository.RemoveAllProjectMembersParams{ProjectID: projectId, WorkspaceID: workspaceId}); err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	for _, member := range members {
 		if err := queries.AddProjectMember(ctx, repository.AddProjectMemberParams{ProjectID: projectId, UserID: member, WorkspaceID: workspaceId}); err != nil {
-			return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(ctx, "Unknown assignee"))
+			return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(ctx, "Unknown assignee"))
 		}
 	}
 	return nil

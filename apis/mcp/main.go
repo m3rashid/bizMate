@@ -14,7 +14,10 @@ import (
 	agentmcp "bizMate/mcp"
 	"bizMate/repository"
 	"bizMate/services/ratelimit"
-	"bizMate/utils"
+	"bizMate/dbx"
+	"bizMate/env"
+	"bizMate/httpx"
+	"bizMate/shared"
 
 	"github.com/google/uuid"
 )
@@ -25,7 +28,7 @@ var elicitations = agentmcp.NewElicitationBroker()
 var newElicitationID = uuid.NewString
 
 func SetupHTTP(mux *http.ServeMux) {
-	utils.Route(mux, "POST /mcp", utils.Handler(handle))
+	httpx.Route(mux, "POST /mcp", httpx.Handler(handle))
 }
 
 func initializeCapabilities(body []byte) (agentmcp.Capabilities, bool) {
@@ -120,7 +123,7 @@ func elicitationAnswer(body []byte) (string, agentmcp.ElicitationResponse, bool)
 }
 
 func recordToolCall(ctx context.Context, queries *repository.Queries, connectionID uuid.UUID, name, outcome string, duration time.Duration, throttled bool) {
-	id, err := utils.GenerateUuidV7()
+	id, err := shared.GenerateUuidV7()
 	if err != nil {
 		return
 	}
@@ -135,55 +138,55 @@ func recordToolCall(ctx context.Context, queries *repository.Queries, connection
 }
 
 func handle(w http.ResponseWriter, r *http.Request) error {
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 
 	session, err := agentmcp.ResolveBearer(r.Context(), queries, r.Header.Get("Authorization"))
 	if err != nil {
-		w.Header().Set("WWW-Authenticate", `Bearer resource_metadata="`+utils.Env.OAuthServerIssuerUrl+`/.well-known/oauth-protected-resource"`)
-		utils.SendStatus(w, http.StatusUnauthorized)
+		w.Header().Set("WWW-Authenticate", `Bearer resource_metadata="`+env.Env.OAuthServerIssuerUrl+`/.well-known/oauth-protected-resource"`)
+		httpx.SendStatus(w, http.StatusUnauthorized)
 		return nil
 	}
 
 	body, err := io.ReadAll(r.Body)
 	if err != nil {
-		return utils.NewError(http.StatusBadRequest)
+		return httpx.NewError(http.StatusBadRequest)
 	}
 
 	if id, answer, ok := elicitationAnswer(body); ok {
 		elicitations.Resolve(r.Context(), queries, id, session.ConnectionID, answer)
-		utils.SendStatus(w, http.StatusAccepted)
+		httpx.SendStatus(w, http.StatusAccepted)
 		return nil
 	}
 
 	if token := r.Header.Get("Mcp-Session-Id"); token != "" {
-		if capabilities, ok := agentmcp.ParseSession(utils.Env.McpSessionSecret, token); ok {
+		if capabilities, ok := agentmcp.ParseSession(env.Env.McpSessionSecret, token); ok {
 			session.Capabilities = capabilities
 		}
 	}
 	capabilities, isInitialize := initializeCapabilities(body)
-	if isInitialize && utils.Env.McpSessionSecret != "" {
-		w.Header().Set("Mcp-Session-Id", agentmcp.SignSession(utils.Env.McpSessionSecret, capabilities))
+	if isInitialize && env.Env.McpSessionSecret != "" {
+		w.Header().Set("Mcp-Session-Id", agentmcp.SignSession(env.Env.McpSessionSecret, capabilities))
 	}
 
 	start := time.Now()
 
 	limiter := ratelimit.Limiter{
 		Queries:   queries,
-		PerMinute: float64(utils.Env.AgentRateLimitPerMinute),
-		Burst:     float64(utils.Env.AgentRateLimitBurst),
+		PerMinute: float64(env.Env.AgentRateLimitPerMinute),
+		Burst:     float64(env.Env.AgentRateLimitBurst),
 	}
 	allowed, err := limiter.Allow(r.Context(), session.Actor.UserID, session.Actor.WorkspaceID)
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	if !allowed {
 		recordToolCall(r.Context(), queries, session.ConnectionID, toolName(body), "throttled", time.Since(start), true)
 		w.Header().Set("Retry-After", "60")
-		utils.SendStatus(w, http.StatusTooManyRequests)
+		httpx.SendStatus(w, http.StatusTooManyRequests)
 		return nil
 	}
 
@@ -201,7 +204,7 @@ func handle(w http.ResponseWriter, r *http.Request) error {
 	}
 	recordToolCall(r.Context(), queries, session.ConnectionID, toolName(body), outcome, time.Since(start), false)
 	if len(response) == 0 {
-		utils.SendStatus(w, http.StatusAccepted)
+		httpx.SendStatus(w, http.StatusAccepted)
 		return nil
 	}
 

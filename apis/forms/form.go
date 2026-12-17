@@ -4,7 +4,12 @@ import (
 	"bizMate/contracts"
 	"bizMate/i18n"
 	"bizMate/repository"
-	"bizMate/utils"
+	"bizMate/authn"
+	"bizMate/dbx"
+	"bizMate/httpx"
+	"bizMate/jobs"
+	"bizMate/shared"
+	"bizMate/storage"
 	"encoding/json"
 	"net/http"
 	"strconv"
@@ -15,21 +20,21 @@ import (
 )
 
 func createNewForm(w http.ResponseWriter, r *http.Request) error {
-	userEmail := utils.UserEmailFromContext(r.Context())
-	userId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
+	userEmail := authn.UserEmailFromContext(r.Context())
+	userId, workspaceId := authn.UserAndWorkspaceIDsFromContext(r.Context())
 	if userId == uuid.Nil || workspaceId == uuid.Nil {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
 	}
 
 	reqBody := contracts.CreateFormWithBodyReqBody{}
-	if err := utils.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
-		go utils.LogErrorFor(create_form, userEmail, workspaceId, repository.FormObjectType, err)
-		return utils.NewError(http.StatusBadRequest, err.Error())
+	if err := httpx.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
+		go jobs.LogErrorFor(create_form, userEmail, workspaceId, repository.FormObjectType, err)
+		return httpx.NewError(http.StatusBadRequest, err.Error())
 	}
 
 	title, validTitle := normalizeFormTitle(reqBody.Title)
 	if !validTitle {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Title")+i18n.ToLocalStringCtx(r.Context(), "is required"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Title")+i18n.ToLocalStringCtx(r.Context(), "is required"))
 	}
 	reqBody.Title = title
 
@@ -41,19 +46,19 @@ func createNewForm(w http.ResponseWriter, r *http.Request) error {
 	if validationErrors := repository.ValidateFormBodyMeta(i18n.LangFromContext(r.Context()), reqBody.FormBody); len(validationErrors) > 0 {
 		jsonStr, err := json.Marshal(validationErrors)
 		if err != nil {
-			return utils.NewError(http.StatusInternalServerError)
+			return httpx.NewError(http.StatusInternalServerError)
 		}
-		return utils.NewError(http.StatusBadRequest, string(jsonStr))
+		return httpx.NewError(http.StatusBadRequest, string(jsonStr))
 	}
 
-	id, err := utils.GenerateUuidV7()
+	id, err := shared.GenerateUuidV7()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
 	queries := repository.New(pgConn)
@@ -79,18 +84,18 @@ func createNewForm(w http.ResponseWriter, r *http.Request) error {
 		OneResponsePerEmail:     reqBody.OneResponsePerEmail,
 		AllowResponseUpdate:     reqBody.AllowResponseUpdate,
 	}); err != nil {
-		go utils.LogErrorFor(create_form, userEmail, workspaceId, repository.FormObjectType, err)
-		return utils.NewError(http.StatusInternalServerError)
+		go jobs.LogErrorFor(create_form, userEmail, workspaceId, repository.FormObjectType, err)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
-	go utils.LogInfo(
+	go jobs.LogInfo(
 		create_form,
 		userEmail,
 		workspaceId,
 		repository.FormObjectType,
 		repository.LogData{"id": id.String(), "title": reqBody.Title},
 	)
-	utils.SendJSON(w, http.StatusOK, utils.SendResponse(
+	httpx.SendJSON(w, http.StatusOK, httpx.SendResponse(
 		id,
 		i18n.ToLocalStringCtx(r.Context(), "Form created successfully, you can now add fields to the form"),
 	))
@@ -98,12 +103,12 @@ func createNewForm(w http.ResponseWriter, r *http.Request) error {
 }
 
 func paginateForms(w http.ResponseWriter, r *http.Request) error {
-	_, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
+	_, workspaceId := authn.UserAndWorkspaceIDsFromContext(r.Context())
 	if workspaceId == uuid.Nil {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown workspace"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown workspace"))
 	}
 
-	paginationRes := utils.PaginationResponse[contracts.FormSummary]{}
+	paginationRes := httpx.PaginationResponse[contracts.FormSummary]{}
 	paginationRes.ParseQueryHTTP(r, 50)
 
 	var search *string
@@ -114,14 +119,14 @@ func paginateForms(w http.ResponseWriter, r *http.Request) error {
 	if value := r.URL.Query().Get("active"); value != "" {
 		parsed, err := strconv.ParseBool(value)
 		if err != nil {
-			return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Incorrect Parameters"))
+			return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Incorrect Parameters"))
 		}
 		active = &parsed
 	}
 
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
 	queries := repository.New(pgConn)
@@ -134,7 +139,7 @@ func paginateForms(w http.ResponseWriter, r *http.Request) error {
 	})
 
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
 	paginationRes.Docs = contracts.FormSummariesFromRows(forms)
@@ -144,35 +149,35 @@ func paginateForms(w http.ResponseWriter, r *http.Request) error {
 		Active:      active,
 	})
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
 	paginationRes.TotalDocs = formsCount
 	paginationRes.BuildPaginationResponse()
-	utils.SendJSON(w, http.StatusOK, utils.SendResponse(paginationRes, i18n.ToLocalStringCtx(r.Context(), "Forms fetched successfully")))
+	httpx.SendJSON(w, http.StatusOK, httpx.SendResponse(paginationRes, i18n.ToLocalStringCtx(r.Context(), "Forms fetched successfully")))
 	return nil
 }
 
 func getOneForm(w http.ResponseWriter, r *http.Request) error {
 	_formId := r.PathValue("formId")
 	if _formId == "" {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown form"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown form"))
 	}
 
-	formId, err := utils.StringToUuid(_formId)
+	formId, err := shared.StringToUuid(_formId)
 	if err != nil {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown form"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown form"))
 	}
 
 	// this route is reachable logged-out: the workspace comes from the URL, not the token
 	workspaceId, err := uuid.Parse(r.PathValue("workspaceId"))
 	if err != nil {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown workspace"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown workspace"))
 	}
 
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
 	queries := repository.New(pgConn)
@@ -181,11 +186,11 @@ func getOneForm(w http.ResponseWriter, r *http.Request) error {
 		WorkspaceID: workspaceId,
 	})
 	if err != nil {
-		return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown form"))
+		return httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown form"))
 	}
 
 	// inactive forms are members-only; anonymous or cross-workspace visitors get a 404
-	userId, _ := utils.UserAndWorkspaceIDsFromContext(r.Context())
+	userId, _ := authn.UserAndWorkspaceIDsFromContext(r.Context())
 	member := false
 	if userId != uuid.Nil {
 		member, err = queries.IsUserWorkspaceMember(r.Context(), repository.IsUserWorkspaceMemberParams{
@@ -198,7 +203,7 @@ func getOneForm(w http.ResponseWriter, r *http.Request) error {
 	}
 	if form.Active == nil || !*form.Active {
 		if !member {
-			return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown form"))
+			return httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown form"))
 		}
 	}
 	// notification routing names workspace members: respondents must not see it
@@ -206,26 +211,26 @@ func getOneForm(w http.ResponseWriter, r *http.Request) error {
 		form.NotificationRules = nil
 	}
 
-	utils.SendJSON(w, http.StatusOK, utils.SendResponse(contracts.FormFromModel(form), i18n.ToLocalStringCtx(r.Context(), "Form received successfully")))
+	httpx.SendJSON(w, http.StatusOK, httpx.SendResponse(contracts.FormFromModel(form), i18n.ToLocalStringCtx(r.Context(), "Form received successfully")))
 	return nil
 }
 
 func updateFormById(w http.ResponseWriter, r *http.Request) error {
-	userId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
-	userEmail := utils.UserEmailFromContext(r.Context())
+	userId, workspaceId := authn.UserAndWorkspaceIDsFromContext(r.Context())
+	userEmail := authn.UserEmailFromContext(r.Context())
 	if userId == uuid.Nil || workspaceId == uuid.Nil {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
 	}
 
 	reqBody := contracts.UpdateFormReqBody{}
-	if err := utils.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
-		go utils.LogErrorFor(update_form, userEmail, workspaceId, repository.FormObjectType, err)
-		return utils.NewError(http.StatusBadRequest, err.Error())
+	if err := httpx.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
+		go jobs.LogErrorFor(update_form, userEmail, workspaceId, repository.FormObjectType, err)
+		return httpx.NewError(http.StatusBadRequest, err.Error())
 	}
 
 	title, validTitle := normalizeFormTitle(reqBody.Title)
 	if !validTitle {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Title")+i18n.ToLocalStringCtx(r.Context(), "is required"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Title")+i18n.ToLocalStringCtx(r.Context(), "is required"))
 	}
 	reqBody.Title = title
 
@@ -234,15 +239,15 @@ func updateFormById(w http.ResponseWriter, r *http.Request) error {
 		closesAt = pgtype.Timestamptz{Time: *reqBody.ClosesAt, Valid: true}
 	}
 
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
 	queries := repository.New(pgConn)
 	form, err := queries.GetFormById(r.Context(), repository.GetFormByIdParams{ID: reqBody.ID, WorkspaceID: workspaceId})
 	if err != nil || form.ID == uuid.Nil {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Form not found"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Form not found"))
 	}
 	rules := reqBody.NotificationRules
 	if rules == nil {
@@ -251,7 +256,7 @@ func updateFormById(w http.ResponseWriter, r *http.Request) error {
 	}
 	if validationErrors := repository.ValidateNotificationRules(i18n.LangFromContext(r.Context()), rules, form.FormBody); len(validationErrors) > 0 {
 		jsonStr, _ := json.Marshal(validationErrors)
-		return utils.NewError(http.StatusBadRequest, string(jsonStr))
+		return httpx.NewError(http.StatusBadRequest, string(jsonStr))
 	}
 	if err = queries.UpdateForm(r.Context(), repository.UpdateFormParams{
 		ID:                      reqBody.ID,
@@ -274,18 +279,18 @@ func updateFormById(w http.ResponseWriter, r *http.Request) error {
 		AllowResponseUpdate:     reqBody.AllowResponseUpdate,
 		NotificationRules:       rules,
 	}); err != nil {
-		go utils.LogErrorFor(update_form, userEmail, workspaceId, repository.FormObjectType, err)
-		return utils.NewError(http.StatusBadRequest)
+		go jobs.LogErrorFor(update_form, userEmail, workspaceId, repository.FormObjectType, err)
+		return httpx.NewError(http.StatusBadRequest)
 	}
 
-	go utils.LogInfo(
+	go jobs.LogInfo(
 		update_form,
 		userEmail,
 		workspaceId,
 		repository.FormObjectType,
 		repository.LogData{"id": reqBody.ID.String()},
 	)
-	utils.SendJSON(w, http.StatusOK, utils.SendResponse(reqBody.ID, i18n.ToLocalStringCtx(r.Context(), "Form updated successfully")))
+	httpx.SendJSON(w, http.StatusOK, httpx.SendResponse(reqBody.ID, i18n.ToLocalStringCtx(r.Context(), "Form updated successfully")))
 	return nil
 }
 
@@ -293,25 +298,25 @@ func updateFormById(w http.ResponseWriter, r *http.Request) error {
 var purgeFormResponsesByFormId = repository.DeleteFormResponsesByFormId
 
 func deleteFormById(w http.ResponseWriter, r *http.Request) error {
-	userId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
-	userEmail := utils.UserEmailFromContext(r.Context())
+	userId, workspaceId := authn.UserAndWorkspaceIDsFromContext(r.Context())
+	userEmail := authn.UserEmailFromContext(r.Context())
 	if userId == uuid.Nil || workspaceId == uuid.Nil {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
 	}
 
 	_formId := r.PathValue("formId")
 	if _formId == "" {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown form"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown form"))
 	}
 
-	formId, err := utils.StringToUuid(_formId)
+	formId, err := shared.StringToUuid(_formId)
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
 	queries := repository.New(pgConn)
@@ -325,8 +330,8 @@ func deleteFormById(w http.ResponseWriter, r *http.Request) error {
 		ID:          formId,
 		WorkspaceID: workspaceId,
 	}); err != nil {
-		go utils.LogErrorFor(delete_form, userEmail, workspaceId, repository.FormObjectType, err, repository.LogData{"formId": formId.String()})
-		return utils.NewError(http.StatusInternalServerError)
+		go jobs.LogErrorFor(delete_form, userEmail, workspaceId, repository.FormObjectType, err, repository.LogData{"formId": formId.String()})
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
 	// Purge after the soft delete; a late submission re-checks the form and removes itself, and both steps are idempotent.
@@ -342,16 +347,16 @@ func deleteFormById(w http.ResponseWriter, r *http.Request) error {
 		}
 		return nil
 	}); err != nil {
-		go utils.LogError(delete_form, userEmail, workspaceId, repository.FormObjectType, repository.LogData{"error": "collecting assets of responses failed: " + err.Error(), "formId": formId.String()})
-		return utils.NewError(http.StatusInternalServerError)
+		go jobs.LogError(delete_form, userEmail, workspaceId, repository.FormObjectType, repository.LogData{"error": "collecting assets of responses failed: " + err.Error(), "formId": formId.String()})
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
 	if err := purgeFormResponsesByFormId(r.Context(), queries, repository.GetAllFormResponsesParams{
 		FormID:      formId,
 		WorkspaceID: workspaceId,
 	}); err != nil {
-		go utils.LogError(delete_form, userEmail, workspaceId, repository.FormObjectType, repository.LogData{"error": "cascade delete of responses failed: " + err.Error(), "formId": formId.String()})
-		return utils.NewError(http.StatusInternalServerError)
+		go jobs.LogError(delete_form, userEmail, workspaceId, repository.FormObjectType, repository.LogData{"error": "cascade delete of responses failed: " + err.Error(), "formId": formId.String()})
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
 	// assets are generic uploads: delete the ones the purged responses referenced, row and S3 object together
@@ -360,30 +365,30 @@ func deleteFormById(w http.ResponseWriter, r *http.Request) error {
 		if err != nil {
 			continue
 		}
-		if err := utils.Delete(r.Context(), queries, asset); err != nil {
-			go utils.LogError(delete_form, userEmail, workspaceId, repository.FormObjectType, repository.LogData{"error": "cascade delete of asset failed: " + err.Error(), "formId": formId.String(), "assetId": id.String()})
+		if err := storage.Delete(r.Context(), queries, asset); err != nil {
+			go jobs.LogError(delete_form, userEmail, workspaceId, repository.FormObjectType, repository.LogData{"error": "cascade delete of asset failed: " + err.Error(), "formId": formId.String(), "assetId": id.String()})
 		}
 	}
 
 	// Mongo cleanup is best-effort: the form is already deleted in Postgres, so a failure here must not report an error.
-	if mongoDb, err := utils.GetMongoDB(); err == nil {
+	if mongoDb, err := dbx.GetMongoDB(); err == nil {
 		if err := repository.DeleteFormDraftsByFormId(r.Context(), mongoDb, repository.GetAllFormResponsesParams{
 			FormID:      formId,
 			WorkspaceID: workspaceId,
 		}); err != nil {
-			go utils.LogError(delete_form, userEmail, workspaceId, repository.FormObjectType, repository.LogData{"error": "cascade delete of drafts failed: " + err.Error(), "formId": formId.String()})
+			go jobs.LogError(delete_form, userEmail, workspaceId, repository.FormObjectType, repository.LogData{"error": "cascade delete of drafts failed: " + err.Error(), "formId": formId.String()})
 		}
 		if err := repository.DeleteFormViewsByFormId(r.Context(), mongoDb, formId); err != nil {
-			go utils.LogError(delete_form, userEmail, workspaceId, repository.FormObjectType, repository.LogData{"error": "cascade delete of views failed: " + err.Error(), "formId": formId.String()})
+			go jobs.LogError(delete_form, userEmail, workspaceId, repository.FormObjectType, repository.LogData{"error": "cascade delete of views failed: " + err.Error(), "formId": formId.String()})
 		}
 	}
 
-	go utils.LogInfo(delete_form,
+	go jobs.LogInfo(delete_form,
 		userEmail,
 		workspaceId,
 		repository.FormObjectType,
 		repository.LogData{"formId": formId.String()},
 	)
-	utils.SendJSON(w, http.StatusOK, utils.SendResponse(formId, i18n.ToLocalStringCtx(r.Context(), "Form deleted successfully")))
+	httpx.SendJSON(w, http.StatusOK, httpx.SendResponse(formId, i18n.ToLocalStringCtx(r.Context(), "Form deleted successfully")))
 	return nil
 }

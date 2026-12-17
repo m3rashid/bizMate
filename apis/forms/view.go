@@ -3,7 +3,11 @@ package forms
 import (
 	"bizMate/i18n"
 	"bizMate/repository"
-	"bizMate/utils"
+	"bizMate/authn"
+	"bizMate/dbx"
+	"bizMate/env"
+	"bizMate/httpx"
+	"bizMate/shared"
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
@@ -48,27 +52,27 @@ func viewDevice(userAgent string) string {
 
 // recordFormView stores a public view; anonymous callers resolve the form by URL, and failures never block the page.
 func recordFormView(w http.ResponseWriter, r *http.Request) error {
-	formId, err := utils.StringToUuid(r.PathValue("formId"))
+	formId, err := shared.StringToUuid(r.PathValue("formId"))
 	if err != nil {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid form id"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid form id"))
 	}
 	workspaceId, err := uuid.Parse(r.PathValue("workspaceId"))
 	if err != nil {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown workspace"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown workspace"))
 	}
 
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 	form, err := queries.GetFormById(r.Context(), repository.GetFormByIdParams{ID: formId, WorkspaceID: workspaceId})
 	if err != nil {
-		return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown form"))
+		return httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown form"))
 	}
 
 	// mirror the page's display checks: a visitor seeing only "not accepting responses" or a login prompt is not a view
-	userId, _ := utils.UserAndWorkspaceIDsFromContext(r.Context())
+	userId, _ := authn.UserAndWorkspaceIDsFromContext(r.Context())
 	if form.Active == nil || !*form.Active {
 		// inactive forms are members-only, matching getOneForm
 		member := false
@@ -79,20 +83,20 @@ func recordFormView(w http.ResponseWriter, r *http.Request) error {
 			})
 		}
 		if err != nil || !member {
-			return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown form"))
+			return httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown form"))
 		}
 	}
 	if (form.AllowAnonymousResponses == nil || !*form.AllowAnonymousResponses) && userId == uuid.Nil {
 		// login-only forms are open to any signed-in visitor, not just members
-		return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown form"))
+		return httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown form"))
 	}
 
-	mongoDb, err := utils.GetMongoDB()
+	mongoDb, err := dbx.GetMongoDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	userAgent := r.Header.Get("User-Agent")
-	viewerKey := formViewerKey(utils.Env.SessionSecret, utils.ClientIP(r))
+	viewerKey := formViewerKey(env.Env.SessionSecret, httpx.ClientIP(r))
 	if err := repository.CreateFormView(r.Context(), mongoDb, repository.CreateFormViewParams{
 		FormID:      formId,
 		WorkspaceID: workspaceId,
@@ -100,9 +104,9 @@ func recordFormView(w http.ResponseWriter, r *http.Request) error {
 		Source:      viewSource(r.Header.Get("Referer")),
 		Device:      viewDevice(userAgent),
 	}); err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
-	utils.SendStatus(w, http.StatusNoContent)
+	httpx.SendStatus(w, http.StatusNoContent)
 	return nil
 }

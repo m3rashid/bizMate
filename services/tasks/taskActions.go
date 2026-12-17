@@ -9,7 +9,8 @@ import (
 	"bizMate/repository"
 	"bizMate/services/notifications"
 	"bizMate/services/permissions"
-	"bizMate/utils"
+	"bizMate/dbx"
+	"bizMate/shared"
 	"bizMate/workflow"
 
 	"github.com/google/uuid"
@@ -23,7 +24,7 @@ type GetInput struct {
 }
 
 func Get(ctx context.Context, actor permissions.Actor, input GetInput) (repository.Task, error) {
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
 		return repository.Task{}, err
 	}
@@ -45,7 +46,7 @@ type UpdateInput struct {
 
 // Update changes editable fields and dispatches the trigger; nil fields stay untouched for the agent, the UI sends all.
 func Update(ctx context.Context, actor permissions.Actor, input UpdateInput) (repository.Task, error) {
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
 		return repository.Task{}, err
 	}
@@ -164,7 +165,7 @@ func UpdateStatus(ctx context.Context, actor permissions.Actor, input StatusInpu
 		return repository.Task{}, err
 	}
 
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
 		return repository.Task{}, err
 	}
@@ -208,7 +209,7 @@ func Assign(ctx context.Context, actor permissions.Actor, input AssignInput) (re
 		return repository.Task{}, err
 	}
 
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
 		return repository.Task{}, err
 	}
@@ -264,13 +265,13 @@ func Comment(ctx context.Context, actor permissions.Actor, input CommentInput) (
 		return repository.TaskComment{}, err
 	}
 
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
 		return repository.TaskComment{}, err
 	}
 	queries := repository.New(pgConn)
 
-	commentId, err := utils.GenerateUuidV7()
+	commentId, err := shared.GenerateUuidV7()
 	if err != nil {
 		return repository.TaskComment{}, err
 	}

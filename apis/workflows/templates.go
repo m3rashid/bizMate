@@ -8,12 +8,16 @@ import (
 	"bizMate/contracts"
 	"bizMate/i18n"
 	"bizMate/repository"
-	"bizMate/utils"
+	"bizMate/authn"
+	"bizMate/dbx"
+	"bizMate/httpx"
+	"bizMate/jobs"
+	"bizMate/shared"
 	"bizMate/workflow"
 )
 
 func listTemplates(w http.ResponseWriter, r *http.Request) error {
-	utils.SendJSON(w, http.StatusOK, utils.SendResponse(templateContracts(workflow.Templates), i18n.ToLocalStringCtx(r.Context(), "Workflow templates fetched successfully")))
+	httpx.SendJSON(w, http.StatusOK, httpx.SendResponse(templateContracts(workflow.Templates), i18n.ToLocalStringCtx(r.Context(), "Workflow templates fetched successfully")))
 	return nil
 }
 
@@ -35,12 +39,12 @@ func templateContracts(templates []workflow.Template) []contracts.WorkflowTempla
 }
 
 func createFromTemplate(w http.ResponseWriter, r *http.Request) error {
-	userId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
-	userEmail := utils.UserEmailFromContext(r.Context())
+	userId, workspaceId := authn.UserAndWorkspaceIDsFromContext(r.Context())
+	userEmail := authn.UserEmailFromContext(r.Context())
 
 	template, ok := workflow.GetTemplate(r.PathValue("templateId"))
 	if !ok {
-		return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Workflow template not found"))
+		return httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Workflow template not found"))
 	}
 
 	reqBody := contracts.CreateFromTemplateReqBody{}
@@ -51,7 +55,7 @@ func createFromTemplate(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	if err := workflow.ValidateWorkflow(template.TriggerType, template.TriggerConfig, template.Conditions, template.Actions); err != nil {
-		return utils.NewError(http.StatusBadRequest, err.Error())
+		return httpx.NewError(http.StatusBadRequest, err.Error())
 	}
 	conditions := template.Conditions
 	if conditions.Match == "" {
@@ -64,14 +68,14 @@ func createFromTemplate(w http.ResponseWriter, r *http.Request) error {
 	if triggerConfig == nil {
 		triggerConfig = repository.WorkflowTriggerConfig{}
 	}
-	id, err := utils.GenerateUuidV7()
+	id, err := shared.GenerateUuidV7()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	created, err := repository.New(pgConn).CreateWorkflow(r.Context(), repository.CreateWorkflowParams{
 		ID:            id,
@@ -86,13 +90,13 @@ func createFromTemplate(w http.ResponseWriter, r *http.Request) error {
 		CreatedByID:   userId,
 	})
 	if err != nil {
-		go utils.LogError(create_workflow, userEmail, workspaceId, repository.WorkflowObjectType, repository.LogData{"error": err.Error()})
-		return utils.NewError(http.StatusInternalServerError)
+		go jobs.LogError(create_workflow, userEmail, workspaceId, repository.WorkflowObjectType, repository.LogData{"error": err.Error()})
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
-	go utils.LogInfo(create_workflow, userEmail, workspaceId, repository.WorkflowObjectType, repository.LogData{
+	go jobs.LogInfo(create_workflow, userEmail, workspaceId, repository.WorkflowObjectType, repository.LogData{
 		"workflow_id": created.ID.String(), "template_id": template.ID,
 	})
-	utils.SendJSON(w, http.StatusCreated, utils.SendResponse(contracts.WorkflowFromModel(created), i18n.ToLocalStringCtx(r.Context(), "Workflow created from template")))
+	httpx.SendJSON(w, http.StatusCreated, httpx.SendResponse(contracts.WorkflowFromModel(created), i18n.ToLocalStringCtx(r.Context(), "Workflow created from template")))
 	return nil
 }

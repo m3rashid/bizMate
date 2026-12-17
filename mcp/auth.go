@@ -10,7 +10,7 @@ import (
 	"bizMate/repository"
 	"bizMate/services/oauth"
 	"bizMate/services/permissions"
-	"bizMate/utils"
+	"bizMate/env"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -37,7 +37,7 @@ func ResolveBearer(ctx context.Context, queries *repository.Queries, header stri
 	if row.Kind != "access" || row.RevokedAt.Valid || !row.ExpiresAt.Valid || time.Now().After(row.ExpiresAt.Time) {
 		return Session{}, ErrUnauthorized
 	}
-	if row.Resource != utils.Env.McpBaseUrl {
+	if row.Resource != env.Env.McpBaseUrl {
 		return Session{}, ErrUnauthorized
 	}
 

@@ -9,203 +9,204 @@ import (
 	"bizMate/apis/permissions"
 	"bizMate/repository"
 	taskservice "bizMate/services/tasks"
-	"bizMate/utils"
+	"bizMate/authn"
+	"bizMate/httpx"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
 func SetupHTTP(initialRoute string, mux *http.ServeMux) {
-	utils.Route(
+	httpx.Route(
 		mux,
 		"GET "+initialRoute+"/all",
-		utils.Handler(paginateTasks),
-		utils.CheckAuthWithWorkspace,
+		httpx.Handler(paginateTasks),
+		authn.CheckAuthWithWorkspace,
 		permissions.CheckPermission(repository.TaskObjectType, repository.PermissionLevelRead),
 	)
 
-	utils.Route(
+	httpx.Route(
 		mux,
 		"GET "+initialRoute+"/one/{taskId}",
-		utils.Handler(getTask),
-		utils.CheckAuthWithWorkspace,
+		httpx.Handler(getTask),
+		authn.CheckAuthWithWorkspace,
 		permissions.CheckPermission(repository.TaskObjectType, repository.PermissionLevelRead),
 	)
 
-	utils.Route(
+	httpx.Route(
 		mux,
 		"GET "+initialRoute+"/labels/all",
-		utils.Handler(listTaskLabels),
-		utils.CheckAuthWithWorkspace,
+		httpx.Handler(listTaskLabels),
+		authn.CheckAuthWithWorkspace,
 		permissions.CheckPermission(repository.TaskObjectType, repository.PermissionLevelRead),
 	)
 
-	utils.Route(
+	httpx.Route(
 		mux,
 		"GET "+initialRoute+"/meta/members",
-		utils.Handler(listTaskMemberOptions),
-		utils.CheckAuthWithWorkspace,
+		httpx.Handler(listTaskMemberOptions),
+		authn.CheckAuthWithWorkspace,
 		permissions.CheckPermission(repository.TaskObjectType, repository.PermissionLevelRead),
 	)
 
-	utils.Route(
+	httpx.Route(
 		mux,
 		"GET "+initialRoute+"/views/all",
-		utils.Handler(listSavedViews),
-		utils.CheckAuthWithWorkspace,
+		httpx.Handler(listSavedViews),
+		authn.CheckAuthWithWorkspace,
 		permissions.CheckPermission(repository.TaskObjectType, repository.PermissionLevelRead),
 	)
 
-	utils.Route(
+	httpx.Route(
 		mux,
 		"POST "+initialRoute+"/views/create",
-		utils.Handler(createSavedView),
-		utils.CheckAuthWithWorkspace,
+		httpx.Handler(createSavedView),
+		authn.CheckAuthWithWorkspace,
 		permissions.CheckPermission(repository.TaskObjectType, repository.PermissionLevelRead),
 	)
 
-	utils.Route(
+	httpx.Route(
 		mux,
 		"POST "+initialRoute+"/views/delete",
-		utils.Handler(deleteSavedView),
-		utils.CheckAuthWithWorkspace,
+		httpx.Handler(deleteSavedView),
+		authn.CheckAuthWithWorkspace,
 		permissions.CheckPermission(repository.TaskObjectType, repository.PermissionLevelRead),
 	)
 
-	utils.Route(
+	httpx.Route(
 		mux,
 		"POST "+initialRoute+"/bulk",
-		utils.Handler(bulkUpdateTasks),
-		utils.CheckAuthWithWorkspace,
+		httpx.Handler(bulkUpdateTasks),
+		authn.CheckAuthWithWorkspace,
 		permissions.CheckPermission(repository.TaskObjectType, repository.PermissionLevelUpdate),
 	)
 
-	utils.Route(
+	httpx.Route(
 		mux,
 		"POST "+initialRoute+"/bulk-delete",
-		utils.Handler(bulkDeleteTasks),
-		utils.CheckAuthWithWorkspace,
+		httpx.Handler(bulkDeleteTasks),
+		authn.CheckAuthWithWorkspace,
 		permissions.CheckPermission(repository.TaskObjectType, repository.PermissionLevelDelete),
 	)
 
-	utils.Route(
+	httpx.Route(
 		mux,
 		"GET "+initialRoute+"/export",
-		utils.Handler(exportTasks),
-		utils.CheckAuthWithWorkspace,
+		httpx.Handler(exportTasks),
+		authn.CheckAuthWithWorkspace,
 		permissions.CheckPermission(repository.TaskObjectType, repository.PermissionLevelExport),
 	)
 
-	utils.Route(
+	httpx.Route(
 		mux,
 		"POST "+initialRoute+"/import",
-		utils.Handler(importTasks),
-		utils.CheckAuthWithWorkspace,
+		httpx.Handler(importTasks),
+		authn.CheckAuthWithWorkspace,
 		permissions.CheckPermission(repository.TaskObjectType, repository.PermissionLevelCreate),
 	)
 
-	utils.Route(
+	httpx.Route(
 		mux,
 		"POST "+initialRoute+"/create",
-		utils.Handler(createTask),
-		utils.CheckAuthWithWorkspace,
+		httpx.Handler(createTask),
+		authn.CheckAuthWithWorkspace,
 		permissions.CheckPermission(repository.TaskObjectType, repository.PermissionLevelCreate),
 	)
 
-	utils.Route(
+	httpx.Route(
 		mux,
 		"POST "+initialRoute+"/update",
-		utils.Handler(updateTask),
-		utils.CheckAuthWithWorkspace,
+		httpx.Handler(updateTask),
+		authn.CheckAuthWithWorkspace,
 		permissions.CheckPermission(repository.TaskObjectType, repository.PermissionLevelUpdate),
 	)
 
-	utils.Route(
+	httpx.Route(
 		mux,
 		"POST "+initialRoute+"/delete/{taskId}",
-		utils.Handler(deleteTask),
-		utils.CheckAuthWithWorkspace,
+		httpx.Handler(deleteTask),
+		authn.CheckAuthWithWorkspace,
 		permissions.CheckPermission(repository.TaskObjectType, repository.PermissionLevelDelete),
 	)
 
-	utils.Route(
+	httpx.Route(
 		mux,
 		"POST "+initialRoute+"/labels/create",
-		utils.Handler(createTaskLabel),
-		utils.CheckAuthWithWorkspace,
+		httpx.Handler(createTaskLabel),
+		authn.CheckAuthWithWorkspace,
 		permissions.CheckPermission(repository.TaskObjectType, repository.PermissionLevelUpdate),
 	)
 
-	utils.Route(
+	httpx.Route(
 		mux,
 		"POST "+initialRoute+"/labels/delete",
-		utils.Handler(deleteTaskLabel),
-		utils.CheckAuthWithWorkspace,
+		httpx.Handler(deleteTaskLabel),
+		authn.CheckAuthWithWorkspace,
 		permissions.CheckPermission(repository.TaskObjectType, repository.PermissionLevelUpdate),
 	)
 
 	// status, comments, checklist and attachments share one pattern: separate registration would conflict with /delete/{taskId}
-	utils.Route(
+	httpx.Route(
 		mux,
 		"POST "+initialRoute+"/{taskId}/{action}",
-		utils.Handler(taskAction),
-		utils.CheckAuthWithWorkspace,
+		httpx.Handler(taskAction),
+		authn.CheckAuthWithWorkspace,
 		permissions.CheckPermission(repository.TaskObjectType, repository.PermissionLevelUpdate),
 	)
 
-	utils.Route(
+	httpx.Route(
 		mux,
 		"GET "+initialRoute+"/{taskId}/attachments/{attachmentId}/download",
-		utils.Handler(downloadTaskAttachment),
-		utils.CheckAuthWithWorkspace,
+		httpx.Handler(downloadTaskAttachment),
+		authn.CheckAuthWithWorkspace,
 		permissions.CheckPermission(repository.TaskObjectType, repository.PermissionLevelRead),
 	)
 
-	utils.Route(
+	httpx.Route(
 		mux,
 		"GET "+initialRoute+"/{taskId}/attachments/{attachmentId}/thumbnail",
-		utils.Handler(downloadTaskAttachmentThumbnail),
-		utils.CheckAuthWithWorkspace,
+		httpx.Handler(downloadTaskAttachmentThumbnail),
+		authn.CheckAuthWithWorkspace,
 		permissions.CheckPermission(repository.TaskObjectType, repository.PermissionLevelRead),
 	)
 
-	utils.Route(
+	httpx.Route(
 		mux,
 		"POST "+initialRoute+"/{taskId}/comments/{commentId}/delete",
-		utils.Handler(deleteTaskComment),
-		utils.CheckAuthWithWorkspace,
+		httpx.Handler(deleteTaskComment),
+		authn.CheckAuthWithWorkspace,
 		permissions.CheckPermission(repository.TaskObjectType, repository.PermissionLevelUpdate),
 	)
 
-	utils.Route(
+	httpx.Route(
 		mux,
 		"POST "+initialRoute+"/{taskId}/checklist/{itemId}/update",
-		utils.Handler(updateChecklistItem),
-		utils.CheckAuthWithWorkspace,
+		httpx.Handler(updateChecklistItem),
+		authn.CheckAuthWithWorkspace,
 		permissions.CheckPermission(repository.TaskObjectType, repository.PermissionLevelUpdate),
 	)
 
-	utils.Route(
+	httpx.Route(
 		mux,
 		"POST "+initialRoute+"/{taskId}/checklist/{itemId}/delete",
-		utils.Handler(deleteChecklistItem),
-		utils.CheckAuthWithWorkspace,
+		httpx.Handler(deleteChecklistItem),
+		authn.CheckAuthWithWorkspace,
 		permissions.CheckPermission(repository.TaskObjectType, repository.PermissionLevelUpdate),
 	)
 
-	utils.Route(
+	httpx.Route(
 		mux,
 		"POST "+initialRoute+"/{taskId}/attachments/upload-url",
-		utils.Handler(createTaskAttachmentUploadUrl),
-		utils.CheckAuthWithWorkspace,
+		httpx.Handler(createTaskAttachmentUploadUrl),
+		authn.CheckAuthWithWorkspace,
 		permissions.CheckPermission(repository.TaskObjectType, repository.PermissionLevelUpdate),
 	)
 
-	utils.Route(
+	httpx.Route(
 		mux,
 		"POST "+initialRoute+"/{taskId}/attachments/{attachmentId}/delete",
-		utils.Handler(deleteTaskAttachmentHandler),
-		utils.CheckAuthWithWorkspace,
+		httpx.Handler(deleteTaskAttachmentHandler),
+		authn.CheckAuthWithWorkspace,
 		permissions.CheckPermission(repository.TaskObjectType, repository.PermissionLevelUpdate),
 	)
 }

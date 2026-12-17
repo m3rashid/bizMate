@@ -7,7 +7,9 @@ import (
 	"time"
 
 	"bizMate/repository"
-	"bizMate/utils"
+	"bizMate/dbx"
+	"bizMate/env"
+	"bizMate/shared"
 )
 
 const (
@@ -19,13 +21,13 @@ const (
 
 // Enqueue stores mail in the outbox instead of sending inline, so requests don't wait on SES and failures retry.
 func Enqueue(ctx context.Context, queries *repository.Queries, mail Mail) error {
-	if utils.Env.MailerEmail == "" {
+	if env.Env.MailerEmail == "" {
 		return errors.New("MAILER_EMAIL is not configured, skipping email")
 	}
 	if len(mail.To) == 0 {
 		return errors.New("mail has no recipient")
 	}
-	id, err := utils.GenerateUuidV7()
+	id, err := shared.GenerateUuidV7()
 	if err != nil {
 		return err
 	}
@@ -41,7 +43,7 @@ func Enqueue(ctx context.Context, queries *repository.Queries, mail Mail) error 
 
 // StartOutboxWorker sends queued mail on a tick; FOR UPDATE SKIP LOCKED lets every API instance run it safely.
 func StartOutboxWorker() {
-	if utils.Env.MailerEmail == "" {
+	if env.Env.MailerEmail == "" {
 		return
 	}
 
@@ -49,7 +51,7 @@ func StartOutboxWorker() {
 		ticker := time.NewTicker(outboxPollEvery)
 		defer ticker.Stop()
 		for range ticker.C {
-			pgConn, err := utils.GetPostgresDB()
+			pgConn, err := dbx.GetPostgresDB()
 			if err != nil {
 				continue
 			}

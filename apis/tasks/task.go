@@ -12,7 +12,10 @@ import (
 	"bizMate/services/notifications"
 	permissionservice "bizMate/services/permissions"
 	taskservice "bizMate/services/tasks"
-	"bizMate/utils"
+	"bizMate/authn"
+	"bizMate/dbx"
+	"bizMate/httpx"
+	"bizMate/shared"
 	"bizMate/workflow"
 
 	"github.com/google/uuid"
@@ -20,84 +23,84 @@ import (
 )
 
 func createTask(w http.ResponseWriter, r *http.Request) error {
-	userId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
+	userId, workspaceId := authn.UserAndWorkspaceIDsFromContext(r.Context())
 	if userId == uuid.Nil || workspaceId == uuid.Nil {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
 	}
 
 	input := taskservice.CreateInput{}
-	if err := utils.ParseBodyAndValidateHTTP(r, &input); err != nil {
-		return utils.NewError(http.StatusBadRequest, err.Error())
+	if err := httpx.ParseBodyAndValidateHTTP(r, &input); err != nil {
+		return httpx.NewError(http.StatusBadRequest, err.Error())
 	}
 
 	created, err := taskservice.Create(r.Context(), permissionservice.Actor{UserID: userId, WorkspaceID: workspaceId}, input)
 	if err != nil {
 		switch {
 		case errors.Is(err, taskservice.ErrInvalidTitle):
-			return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid task title"))
+			return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid task title"))
 		case errors.Is(err, taskservice.ErrInvalidStatus):
-			return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid task status"))
+			return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid task status"))
 		case errors.Is(err, taskservice.ErrInvalidPriority):
-			return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid task priority"))
+			return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid task priority"))
 		case errors.Is(err, taskservice.ErrUnknownParent):
-			return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown parent task"))
+			return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown parent task"))
 		case errors.Is(err, taskservice.ErrUnknownProject):
-			return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown project"))
+			return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown project"))
 		case errors.Is(err, taskservice.ErrUnknownAssignee):
-			return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown assignee"))
+			return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown assignee"))
 		case errors.Is(err, taskservice.ErrUnknownLabel):
-			return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown label"))
+			return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown label"))
 		default:
-			return utils.NewError(http.StatusInternalServerError)
+			return httpx.NewError(http.StatusInternalServerError)
 		}
 	}
 
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	detail, err := loadTaskDetail(r.Context(), repository.New(pgConn), created)
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
-	utils.SendJSON(w, http.StatusCreated, utils.SendResponse(detail, i18n.ToLocalStringCtx(r.Context(), "Task created successfully")))
+	httpx.SendJSON(w, http.StatusCreated, httpx.SendResponse(detail, i18n.ToLocalStringCtx(r.Context(), "Task created successfully")))
 	return nil
 }
 
 func updateTask(w http.ResponseWriter, r *http.Request) error {
-	userId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
+	userId, workspaceId := authn.UserAndWorkspaceIDsFromContext(r.Context())
 	if userId == uuid.Nil || workspaceId == uuid.Nil {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
 	}
 
 	reqBody := contracts.UpdateTaskReqBody{}
-	fields, err := utils.ParseBodyAndValidateWithFieldsHTTP(r, &reqBody)
+	fields, err := httpx.ParseBodyAndValidateWithFieldsHTTP(r, &reqBody)
 	if err != nil {
-		return utils.NewError(http.StatusBadRequest, err.Error())
+		return httpx.NewError(http.StatusBadRequest, err.Error())
 	}
 
 	title, ok := taskservice.NormalizeTaskTitle(reqBody.Title)
 	if !ok {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid task title"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid task title"))
 	}
 
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 
 	existing, err := queries.GetTaskById(r.Context(), repository.GetTaskByIdParams{ID: reqBody.ID, WorkspaceID: workspaceId})
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown task"))
+			return httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown task"))
 		}
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
 	existingAssignees, err := queries.ListTaskAssignees(r.Context(), repository.ListTaskAssigneesParams{TaskID: existing.ID, WorkspaceID: workspaceId})
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	alreadyAssigned := make(map[uuid.UUID]bool, len(existingAssignees))
 	for _, assignee := range existingAssignees {
@@ -115,7 +118,7 @@ func updateTask(w http.ResponseWriter, r *http.Request) error {
 	if _, present := fields["status"]; present {
 		normalized, valid := taskservice.NormalizeTaskStatus(reqBody.Status)
 		if !valid {
-			return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid task status"))
+			return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid task status"))
 		}
 		status = normalized
 	}
@@ -123,7 +126,7 @@ func updateTask(w http.ResponseWriter, r *http.Request) error {
 	if _, present := fields["priority"]; present {
 		normalized, valid := taskservice.NormalizeTaskPriority(reqBody.Priority)
 		if !valid {
-			return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid task priority"))
+			return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid task priority"))
 		}
 		priority = normalized
 	}
@@ -138,7 +141,7 @@ func updateTask(w http.ResponseWriter, r *http.Request) error {
 	projectID := existing.ProjectID
 	if _, present := fields["project_id"]; present {
 		if err := taskservice.ValidateProjectID(r.Context(), queries, workspaceId, reqBody.ProjectID); err != nil {
-			return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown project"))
+			return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown project"))
 		}
 		projectID = taskservice.ToPgUUID(reqBody.ProjectID)
 	}
@@ -146,7 +149,7 @@ func updateTask(w http.ResponseWriter, r *http.Request) error {
 
 	tx, err := pgConn.Begin(r.Context())
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	defer tx.Rollback(r.Context())
 	txQueries := queries.WithTx(tx)
@@ -162,75 +165,75 @@ func updateTask(w http.ResponseWriter, r *http.Request) error {
 		ProjectID:   projectID,
 		UpdatedByID: taskservice.ToPgUUID(&userId),
 	}); err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
 	if dueDateChanged {
 		// a moved deadline deserves fresh due-soon/overdue notices
 		if err := txQueries.DeleteTaskReminders(r.Context(), existing.ID); err != nil {
-			return utils.NewError(http.StatusInternalServerError)
+			return httpx.NewError(http.StatusInternalServerError)
 		}
 	}
 
 	if _, present := fields["assignees"]; present {
 		if err := taskservice.ReplaceTaskAssignees(r.Context(), txQueries, existing.ID, workspaceId, reqBody.Assignees); err != nil {
 			if errors.Is(err, taskservice.ErrUnknownAssignee) {
-				return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown assignee"))
+				return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown assignee"))
 			}
-			return utils.NewError(http.StatusInternalServerError)
+			return httpx.NewError(http.StatusInternalServerError)
 		}
 	}
 	if _, present := fields["label_ids"]; present {
 		if err := taskservice.ReplaceTaskLabels(r.Context(), txQueries, existing.ID, workspaceId, reqBody.LabelIDs); err != nil {
 			if errors.Is(err, taskservice.ErrUnknownLabel) {
-				return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown label"))
+				return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown label"))
 			}
-			return utils.NewError(http.StatusInternalServerError)
+			return httpx.NewError(http.StatusInternalServerError)
 		}
 	}
 
 	if err := tx.Commit(r.Context()); err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
 	updated, err := queries.GetTaskById(r.Context(), repository.GetTaskByIdParams{ID: existing.ID, WorkspaceID: workspaceId})
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	notifications.NotifyTaskAssigned(r.Context(), queries, updated, userId, newlyAssigned)
 	go workflow.Dispatch(context.Background(), workspaceId, workflow.TriggerTask, taskservice.TaskTriggerPayload("updated", updated, reqBody.Assignees), fmt.Sprintf("task_updated:%s:%d", updated.ID, updated.UpdatedAt.Time.UnixNano()))
 
 	detail, err := loadTaskDetail(r.Context(), queries, updated)
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
-	utils.SendJSON(w, http.StatusOK, utils.SendResponse(detail, i18n.ToLocalStringCtx(r.Context(), "Task updated successfully")))
+	httpx.SendJSON(w, http.StatusOK, httpx.SendResponse(detail, i18n.ToLocalStringCtx(r.Context(), "Task updated successfully")))
 	return nil
 }
 
 func updateTaskStatus(w http.ResponseWriter, r *http.Request) error {
-	userId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
+	userId, workspaceId := authn.UserAndWorkspaceIDsFromContext(r.Context())
 	if userId == uuid.Nil || workspaceId == uuid.Nil {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
 	}
 
-	taskId, err := utils.StringToUuid(r.PathValue("taskId"))
+	taskId, err := shared.StringToUuid(r.PathValue("taskId"))
 	if err != nil {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown task"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown task"))
 	}
 
 	reqBody := contracts.UpdateTaskStatusReqBody{}
-	if err := utils.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
-		return utils.NewError(http.StatusBadRequest, err.Error())
+	if err := httpx.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
+		return httpx.NewError(http.StatusBadRequest, err.Error())
 	}
 	status, ok := taskservice.NormalizeTaskStatus(reqBody.Status)
 	if !ok {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid task status"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid task status"))
 	}
 
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 	rows, err := queries.UpdateTaskStatus(r.Context(), repository.UpdateTaskStatusParams{
@@ -240,10 +243,10 @@ func updateTaskStatus(w http.ResponseWriter, r *http.Request) error {
 		UpdatedByID: taskservice.ToPgUUID(&userId),
 	})
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	if rows == 0 {
-		return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Task not found"))
+		return httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Task not found"))
 	}
 	go workflow.Dispatch(context.Background(), workspaceId, workflow.TriggerTask, repository.WorkflowTriggerConfig{
 		"event":        "status_changed",
@@ -252,36 +255,36 @@ func updateTaskStatus(w http.ResponseWriter, r *http.Request) error {
 		"workspace_id": workspaceId.String(),
 	}, "task_status:"+taskId.String()+":"+status)
 
-	utils.SendJSON(w, http.StatusOK, utils.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "Task updated successfully")))
+	httpx.SendJSON(w, http.StatusOK, httpx.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "Task updated successfully")))
 	return nil
 }
 
 func deleteTask(w http.ResponseWriter, r *http.Request) error {
-	_, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
+	_, workspaceId := authn.UserAndWorkspaceIDsFromContext(r.Context())
 	if workspaceId == uuid.Nil {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
 	}
 
-	taskId, err := utils.StringToUuid(r.PathValue("taskId"))
+	taskId, err := shared.StringToUuid(r.PathValue("taskId"))
 	if err != nil {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown task"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown task"))
 	}
 
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 
 	if _, err := queries.GetTaskById(r.Context(), repository.GetTaskByIdParams{ID: taskId, WorkspaceID: workspaceId}); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown task"))
+			return httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown task"))
 		}
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
 	if err := queries.DeleteTask(r.Context(), repository.DeleteTaskParams{ID: taskId, WorkspaceID: workspaceId}); err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
 	// attachments are files outside Postgres: remove them with the task
@@ -293,59 +296,59 @@ func deleteTask(w http.ResponseWriter, r *http.Request) error {
 		}
 	}
 
-	utils.SendJSON(w, http.StatusOK, utils.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "Task deleted successfully")))
+	httpx.SendJSON(w, http.StatusOK, httpx.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "Task deleted successfully")))
 	return nil
 }
 
 func getTask(w http.ResponseWriter, r *http.Request) error {
-	_, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
+	_, workspaceId := authn.UserAndWorkspaceIDsFromContext(r.Context())
 	if workspaceId == uuid.Nil {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
 	}
 
-	taskId, err := utils.StringToUuid(r.PathValue("taskId"))
+	taskId, err := shared.StringToUuid(r.PathValue("taskId"))
 	if err != nil {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown task"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown task"))
 	}
 
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 
 	task, err := queries.GetTaskById(r.Context(), repository.GetTaskByIdParams{ID: taskId, WorkspaceID: workspaceId})
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown task"))
+			return httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown task"))
 		}
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
 	detail, err := loadTaskDetail(r.Context(), queries, task)
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
-	utils.SendJSON(w, http.StatusOK, utils.SendResponse(detail, i18n.ToLocalStringCtx(r.Context(), "Task fetched successfully")))
+	httpx.SendJSON(w, http.StatusOK, httpx.SendResponse(detail, i18n.ToLocalStringCtx(r.Context(), "Task fetched successfully")))
 	return nil
 }
 
 func paginateTasks(w http.ResponseWriter, r *http.Request) error {
-	userId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
+	userId, workspaceId := authn.UserAndWorkspaceIDsFromContext(r.Context())
 	if workspaceId == uuid.Nil {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
 	}
 
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 
 	params := taskFiltersFromQuery(r, userId)
 
-	pgRes := utils.PaginationResponse[contracts.TaskListItem]{}
-	pgRes.Page, pgRes.Limit = utils.ParsePagination(r, 100)
+	pgRes := httpx.PaginationResponse[contracts.TaskListItem]{}
+	pgRes.Page, pgRes.Limit = httpx.ParsePagination(r, 100)
 
 	total, err := queries.CountTasks(r.Context(), repository.CountTasksParams{
 		WorkspaceID: workspaceId,
@@ -358,7 +361,7 @@ func paginateTasks(w http.ResponseWriter, r *http.Request) error {
 		DueTo:       params.DueTo,
 	})
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
 	tasks, err := queries.ListTasks(r.Context(), repository.ListTasksParams{
@@ -374,18 +377,18 @@ func paginateTasks(w http.ResponseWriter, r *http.Request) error {
 		DueTo:       params.DueTo,
 	})
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
 	items, err := loadTaskListItems(r.Context(), queries, workspaceId, tasks)
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
 	pgRes.Docs = items
 	pgRes.TotalDocs = total
 	pgRes.BuildPaginationResponse()
 
-	utils.SendJSON(w, http.StatusOK, utils.SendResponse(pgRes, i18n.ToLocalStringCtx(r.Context(), "Tasks fetched successfully")))
+	httpx.SendJSON(w, http.StatusOK, httpx.SendResponse(pgRes, i18n.ToLocalStringCtx(r.Context(), "Tasks fetched successfully")))
 	return nil
 }

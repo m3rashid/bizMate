@@ -6,7 +6,8 @@ import (
 
 	"bizMate/mailer"
 	"bizMate/repository"
-	"bizMate/utils"
+	"bizMate/dbx"
+	"bizMate/env"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -16,7 +17,7 @@ const emailDigestInterval = 30 * time.Second
 
 // StartEmailDigestWorker batches emails; batching is the digest throttle, a 30s tick keeps delivery within a minute.
 func StartEmailDigestWorker() {
-	if utils.Env.MailerEmail == "" {
+	if env.Env.MailerEmail == "" {
 		return
 	}
 
@@ -24,7 +25,7 @@ func StartEmailDigestWorker() {
 		ticker := time.NewTicker(emailDigestInterval)
 		defer ticker.Stop()
 		for range ticker.C {
-			pgConn, err := utils.GetPostgresDB()
+			pgConn, err := dbx.GetPostgresDB()
 			if err != nil {
 				continue
 			}
@@ -72,7 +73,7 @@ func flushRecipient(ctx context.Context, pool *pgxpool.Pool, userID, workspaceID
 	for _, notification := range pending {
 		items = append(items, mailer.NotificationDigestItem{
 			Title: notification.Title,
-			Link:  utils.Env.FrontendUrl + notification.Link,
+			Link:  env.Env.FrontendUrl + notification.Link,
 		})
 		ids = append(ids, notification.ID)
 	}

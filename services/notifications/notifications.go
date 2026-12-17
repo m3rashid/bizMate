@@ -5,7 +5,7 @@ import (
 	"context"
 
 	"bizMate/repository"
-	"bizMate/utils"
+	"bizMate/shared"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -45,7 +45,7 @@ func NotifyWorkflowAction(
 		seen[userID] = true
 
 		// a stored href is rendered in the inbox: never keep javascript:/data:
-		safeLink := utils.SafeNotificationLink(link)
+		safeLink := shared.SafeNotificationLink(link)
 		if safeLink == "" {
 			safeLink = "/app/" + workspaceID.String()
 		}
@@ -70,7 +70,7 @@ func NotifyWorkflowAction(
 			continue
 		}
 
-		id, err := utils.GenerateUuidV7()
+		id, err := shared.GenerateUuidV7()
 		if err != nil {
 			continue
 		}
@@ -127,13 +127,13 @@ func NotifyAgentUser(
 		return
 	}
 
-	id, err := utils.GenerateUuidV7()
+	id, err := shared.GenerateUuidV7()
 	if err != nil {
 		return
 	}
 
 	// a stored href is rendered in the inbox: never keep javascript:/data:
-	safeLink := utils.SafeNotificationLink(link)
+	safeLink := shared.SafeNotificationLink(link)
 	if safeLink == "" {
 		safeLink = "/app/" + workspaceID.String()
 	}

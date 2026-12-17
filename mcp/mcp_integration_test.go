@@ -7,10 +7,10 @@ import (
 	"time"
 
 	"bizMate/agents"
+	envpkg "bizMate/env"
 	"bizMate/infra/test/harness"
 	"bizMate/repository"
 	"bizMate/services/oauth"
-	"bizMate/utils"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -20,7 +20,7 @@ import (
 func TestMCPReadToolEndToEnd(t *testing.T) {
 	env := harness.Require(t)
 	ctx := context.Background()
-	utils.Env.McpBaseUrl = "https://mcp.example.test/mcp"
+	envpkg.Env.McpBaseUrl = "https://mcp.example.test/mcp"
 
 	if _, err := env.Queries.UpsertWorkspaceAgentPolicy(ctx, repository.UpsertWorkspaceAgentPolicyParams{
 		WorkspaceID: env.Workspace.ID, Enabled: true, ExternalPolicy: "allowlist",
@@ -75,7 +75,7 @@ func TestMCPReadToolEndToEnd(t *testing.T) {
 		UserID: env.User.ID, WorkspaceID: env.Workspace.ID, Kind: "access",
 		TokenHash: oauth.HashSecret(secret), FamilyID: uuid.Must(uuid.NewV7()),
 		Scopes: []byte(`["mcp:read"]`), ExpiresAt: pgtype.Timestamptz{Time: time.Now().Add(time.Hour), Valid: true},
-		Resource: utils.Env.McpBaseUrl,
+		Resource: envpkg.Env.McpBaseUrl,
 	}); err != nil {
 		t.Fatalf("create token: %v", err)
 	}

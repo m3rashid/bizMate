@@ -10,12 +10,15 @@ import (
 	"time"
 
 	agentruntime "bizMate/agents/runtime"
+	"bizMate/dbx"
+	envpkg "bizMate/env"
+	"bizMate/jobs"
 	"bizMate/repository"
 	"bizMate/services/credits"
 	"bizMate/services/notifications"
 	permissionservice "bizMate/services/permissions"
 	"bizMate/services/ratelimit"
-	"bizMate/utils"
+	"bizMate/shared"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -30,19 +33,19 @@ func DefaultRegistry() *Registry {
 }
 
 func newProvider() (agentruntime.Provider, string, error) {
-	model := strings.TrimSpace(utils.Env.AgentModel)
+	model := strings.TrimSpace(envpkg.Env.AgentModel)
 	if model == "" {
 		return nil, "", errors.New("agent model is not configured")
 	}
 
-	switch utils.Env.AgentModelProvider {
+	switch envpkg.Env.AgentModelProvider {
 	case "anthropic":
-		if utils.Env.AgentApiKey == "" {
+		if envpkg.Env.AgentApiKey == "" {
 			return nil, "", errors.New("agent api key is not configured")
 		}
-		return agentruntime.NewAnthropic(utils.Env.AgentApiKey), model, nil
+		return agentruntime.NewAnthropic(envpkg.Env.AgentApiKey), model, nil
 	default:
-		return agentruntime.NewOpenAICompatible(utils.Env.AgentBaseUrl, utils.Env.AgentApiKey), model, nil
+		return agentruntime.NewOpenAICompatible(envpkg.Env.AgentBaseUrl, envpkg.Env.AgentApiKey), model, nil
 	}
 }
 
@@ -82,7 +85,7 @@ func ExecuteRun(ctx context.Context, queries *repository.Queries, runID uuid.UUI
 	fail := func(code string) {
 		_, _ = store.Transition(persistCtx, runID, "running", "failed", &code)
 		_, _ = store.AppendEvent(persistCtx, runID, "run.failed", map[string]string{"code": code})
-		go utils.LogInfo(repository.AgentEventRunFailed, "", run.WorkspaceID, repository.AgentObjectType, repository.LogData{
+		go jobs.LogInfo(repository.AgentEventRunFailed, "", run.WorkspaceID, repository.AgentObjectType, repository.LogData{
 			"agent_id": run.AgentID.String(), "owner_id": run.OwnerID.String(), "run_id": runID.String(), "error_code": code,
 		})
 	}
@@ -118,17 +121,17 @@ func ExecuteRun(ctx context.Context, queries *repository.Queries, runID uuid.UUI
 	invoker := approvalInvoker{registry: registry, queries: queries, run: run, agent: agentRow, approvalFloor: approvalFloor}
 	loop := NewLoop(provider, invoker, registry, LoopConfig{
 		Model:            model,
-		MaxSteps:         utils.Env.AgentMaxSteps,
-		MaxToolCalls:     utils.Env.AgentMaxToolCalls,
-		MaxContextTokens: utils.Env.AgentMaxContextTokens,
+		MaxSteps:         envpkg.Env.AgentMaxSteps,
+		MaxToolCalls:     envpkg.Env.AgentMaxToolCalls,
+		MaxContextTokens: envpkg.Env.AgentMaxContextTokens,
 	})
-	if utils.Env.AgentMeteringEnabled {
+	if envpkg.Env.AgentMeteringEnabled {
 		loop.Meter = NewCreditMeter(run.WorkspaceID, run.OwnerID, run.ID, uuid.Nil, run.Trigger == "schedule")
 	}
 	rateLimiter := ratelimit.Limiter{
 		Queries:   queries,
-		PerMinute: float64(utils.Env.AgentRateLimitPerMinute),
-		Burst:     float64(utils.Env.AgentRateLimitBurst),
+		PerMinute: float64(envpkg.Env.AgentRateLimitPerMinute),
+		Burst:     float64(envpkg.Env.AgentRateLimitBurst),
 	}
 	loop.Limiter = func(ctx context.Context) (bool, error) {
 		return rateLimiter.Allow(ctx, run.OwnerID, run.WorkspaceID)
@@ -213,7 +216,7 @@ func ExecuteRun(ctx context.Context, queries *repository.Queries, runID uuid.UUI
 			title = "Agent budget exhausted"
 			body = fmt.Sprintf("Your agent has used the whole %s.", hit.label)
 		}
-		go utils.LogInfo(repository.AgentEventBudgetThreshold, "", run.WorkspaceID, repository.AgentObjectType, repository.LogData{
+		go jobs.LogInfo(repository.AgentEventBudgetThreshold, "", run.WorkspaceID, repository.AgentObjectType, repository.LogData{
 			"agent_id": run.AgentID.String(), "owner_id": run.OwnerID.String(), "threshold": fmt.Sprint(threshold),
 		})
 		_, _ = store.AppendEvent(persistCtx, runID, event, map[string]interface{}{
@@ -267,11 +270,11 @@ func ExecuteRun(ctx context.Context, queries *repository.Queries, runID uuid.UUI
 	}
 
 	_, _ = store.AppendEvent(persistCtx, runID, "run.started", map[string]string{"model": model})
-	go utils.LogInfo(repository.AgentEventRunStarted, "", run.WorkspaceID, repository.AgentObjectType, repository.LogData{
+	go jobs.LogInfo(repository.AgentEventRunStarted, "", run.WorkspaceID, repository.AgentObjectType, repository.LogData{
 		"agent_id": run.AgentID.String(), "owner_id": run.OwnerID.String(), "run_id": runID.String(),
 	})
 
-	timeout := utils.Env.AgentRunTimeout
+	timeout := envpkg.Env.AgentRunTimeout
 	if timeout <= 0 {
 		timeout = runTimeout
 	}
@@ -322,7 +325,7 @@ func ExecuteRun(ctx context.Context, queries *repository.Queries, runID uuid.UUI
 		"toolCalls": result.ToolCalls,
 		"usage":     result.Usage,
 	})
-	go utils.LogInfo(repository.AgentEventRunCompleted, "", run.WorkspaceID, repository.AgentObjectType, repository.LogData{
+	go jobs.LogInfo(repository.AgentEventRunCompleted, "", run.WorkspaceID, repository.AgentObjectType, repository.LogData{
 		"agent_id": run.AgentID.String(), "owner_id": run.OwnerID.String(), "run_id": runID.String(),
 	})
 }
@@ -419,7 +422,7 @@ func ExecuteApprovedAction(ctx context.Context, queries *repository.Queries, act
 		Status_2: "running",
 	})
 
-	go utils.LogInfo(repository.AgentEventActionExecuted, "", run.WorkspaceID, repository.AgentObjectType, repository.LogData{
+	go jobs.LogInfo(repository.AgentEventActionExecuted, "", run.WorkspaceID, repository.AgentObjectType, repository.LogData{
 		"agent_id": run.AgentID.String(), "owner_id": run.OwnerID.String(), "action_id": action.ID.String(),
 	})
 }
@@ -502,7 +505,7 @@ func (i approvalInvoker) Invoke(ctx context.Context, env ToolEnv, name string, i
 	if !needsApproval {
 		// act-within-scope creates still need the pre-generated object id
 		if tool.Undo == UndoDelete {
-			objectID, err := utils.GenerateUuidV7()
+			objectID, err := shared.GenerateUuidV7()
 			if err != nil {
 				return ToolResult{}, err
 			}
@@ -515,7 +518,7 @@ func (i approvalInvoker) Invoke(ctx context.Context, env ToolEnv, name string, i
 
 // ProposeAction persists an action and approval, parks the run, emits event, notifies owner; returns approval id.
 func ProposeAction(ctx context.Context, queries *repository.Queries, run repository.AgentRun, agent repository.Agent, tool Tool, input json.RawMessage) (uuid.UUID, error) {
-	objectID, err := utils.GenerateUuidV7()
+	objectID, err := shared.GenerateUuidV7()
 	if err != nil {
 		return uuid.Nil, err
 	}
@@ -525,11 +528,11 @@ func ProposeAction(ctx context.Context, queries *repository.Queries, run reposit
 			return uuid.Nil, err
 		}
 	}
-	actionID, err := utils.GenerateUuidV7()
+	actionID, err := shared.GenerateUuidV7()
 	if err != nil {
 		return uuid.Nil, err
 	}
-	approvalID, err := utils.GenerateUuidV7()
+	approvalID, err := shared.GenerateUuidV7()
 	if err != nil {
 		return uuid.Nil, err
 	}
@@ -563,7 +566,7 @@ func ProposeAction(ctx context.Context, queries *repository.Queries, run reposit
 		}
 	}
 
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
 		return uuid.Nil, err
 	}
@@ -627,7 +630,7 @@ func ProposeAction(ctx context.Context, queries *repository.Queries, run reposit
 		"risk":       riskName(tool.Risk),
 	})
 
-	go utils.LogInfo(repository.AgentEventActionProposed, "", run.WorkspaceID, repository.AgentObjectType, repository.LogData{
+	go jobs.LogInfo(repository.AgentEventActionProposed, "", run.WorkspaceID, repository.AgentObjectType, repository.LogData{
 		"agent_id": agent.ID.String(), "owner_id": run.OwnerID.String(), "action_id": actionID.String(),
 	})
 
@@ -678,7 +681,7 @@ func ProposeExternalAction(ctx context.Context, queries *repository.Queries, act
 		return uuid.UUID(existing.ApprovalID.Bytes), existing.RunID, nil
 	}
 
-	runID, err := utils.GenerateUuidV7()
+	runID, err := shared.GenerateUuidV7()
 	if err != nil {
 		return uuid.Nil, uuid.Nil, err
 	}
@@ -699,7 +702,7 @@ func ProposeExternalAction(ctx context.Context, queries *repository.Queries, act
 	if actor.ClientID != nil {
 		proposalData["client_id"] = actor.ClientID.String()
 	}
-	go utils.LogInfo(repository.AgentEventRunProposed, "", run.WorkspaceID, repository.AgentObjectType, proposalData)
+	go jobs.LogInfo(repository.AgentEventRunProposed, "", run.WorkspaceID, repository.AgentObjectType, proposalData)
 	claimed, err := queries.ClaimAgentRun(ctx, run.ID)
 	if err != nil {
 		return uuid.Nil, uuid.Nil, err

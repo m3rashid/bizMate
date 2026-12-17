@@ -6,14 +6,15 @@ import (
 	"time"
 
 	"bizMate/repository"
-	"bizMate/utils"
+	"bizMate/authn"
+	"bizMate/env"
 
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
 )
 
 func setInviteTokenTestEnv() {
-	utils.Env = utils.Environment{
+	env.Env = env.Environment{
 		SessionSecret: "0123456789abcdef0123456789abcdef",
 		FrontendUrl:   "http://localhost:3000",
 	}
@@ -89,7 +90,7 @@ func TestWorkspaceInviteTokenRejectsExpiredTamperedAndForeignTokens(t *testing.T
 		t.Fatal("a tampered invite token must not accept the invite")
 	}
 
-	sessionToken, err := utils.GenerateJWT(uuid.New(), invite.Email, "", 0, uuid.New())
+	sessionToken, err := authn.GenerateJWT(uuid.New(), invite.Email, "", 0, uuid.New())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -114,7 +115,7 @@ func TestWorkspaceInviteTokenRejectsExpiredTamperedAndForeignTokens(t *testing.T
 		t.Fatal("an unsigned invite token must not accept the invite")
 	}
 
-	utils.Env.SessionSecret = "ffffffffffffffffffffffffffffffff"
+	env.Env.SessionSecret = "ffffffffffffffffffffffffffffffff"
 	if err := VerifyToken(token, invite); err == nil {
 		t.Fatal("a token signed with another secret must not accept the invite")
 	}

@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"bizMate/repository"
-	"bizMate/utils"
+	"bizMate/jobs"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -40,7 +40,7 @@ func (opts WorkerOptions) withDefaults() WorkerOptions {
 }
 
 // RunWorker consumes run jobs until ctx is canceled; each message is claimed first, so redelivery is a no-op.
-func RunWorker(ctx context.Context, queries *repository.Queries, queue utils.Queue, opts WorkerOptions) {
+func RunWorker(ctx context.Context, queries *repository.Queries, queue jobs.Queue, opts WorkerOptions) {
 	opts = opts.withDefaults()
 	go StartScheduler(ctx, queries)
 
@@ -65,7 +65,7 @@ func RunWorker(ctx context.Context, queries *repository.Queries, queue utils.Que
 				return
 			}
 			inFlight.Add(1)
-			go func(message utils.QueueMessage) {
+			go func(message jobs.QueueMessage) {
 				defer inFlight.Done()
 				defer func() { <-slots }()
 				safeHandleMessage(ctx, queries, queue, message, opts)
@@ -75,7 +75,7 @@ func RunWorker(ctx context.Context, queries *repository.Queries, queue utils.Que
 	inFlight.Wait()
 }
 
-func safeHandleMessage(ctx context.Context, queries *repository.Queries, queue utils.Queue, message utils.QueueMessage, opts WorkerOptions) {
+func safeHandleMessage(ctx context.Context, queries *repository.Queries, queue jobs.Queue, message jobs.QueueMessage, opts WorkerOptions) {
 	job, ok := decodeJob(message.Body)
 	defer func() {
 		recovered := recover()
@@ -107,7 +107,7 @@ func decodeJob(body []byte) (Job, bool) {
 	return job, true
 }
 
-func handleMessage(ctx context.Context, queries *repository.Queries, queue utils.Queue, message utils.QueueMessage, job Job, opts WorkerOptions) {
+func handleMessage(ctx context.Context, queries *repository.Queries, queue jobs.Queue, message jobs.QueueMessage, job Job, opts WorkerOptions) {
 	if job.NodeID != "" {
 		handleNodeMessage(ctx, queries, queue, message, job, opts)
 		return
@@ -187,7 +187,7 @@ func isTerminalRunStatus(status string) bool {
 const staleRunAfter = 15 * time.Minute
 
 // startHeartbeat keeps the message invisible and claimed_at fresh while the run executes; returns a stop function.
-func startHeartbeat(ctx context.Context, queue utils.Queue, receiptHandle string, visibility time.Duration, touch func()) func() {
+func startHeartbeat(ctx context.Context, queue jobs.Queue, receiptHandle string, visibility time.Duration, touch func()) func() {
 	done := make(chan struct{})
 	every := visibility / 3
 	if every < time.Second {

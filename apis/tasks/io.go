@@ -11,7 +11,10 @@ import (
 	"bizMate/i18n"
 	"bizMate/repository"
 	taskservice "bizMate/services/tasks"
-	"bizMate/utils"
+	"bizMate/authn"
+	"bizMate/dbx"
+	"bizMate/httpx"
+	"bizMate/shared"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -23,14 +26,14 @@ var taskCsvColumns = []string{"title", "description", "status", "priority", "due
 
 // exportTasks writes every workspace task as CSV; emails and labels join with ";" so import can round-trip the file.
 func exportTasks(w http.ResponseWriter, r *http.Request) error {
-	_, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
+	_, workspaceId := authn.UserAndWorkspaceIDsFromContext(r.Context())
 	if workspaceId == uuid.Nil {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
 	}
 
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 
@@ -39,7 +42,7 @@ func exportTasks(w http.ResponseWriter, r *http.Request) error {
 	for offset := int32(0); ; offset += 1000 {
 		batch, err := queries.ListTasks(r.Context(), repository.ListTasksParams{WorkspaceID: workspaceId, PageLimit: 1000, PageOffset: offset})
 		if err != nil {
-			return utils.NewError(http.StatusInternalServerError)
+			return httpx.NewError(http.StatusInternalServerError)
 		}
 		allTasks = append(allTasks, batch...)
 		if len(batch) < 1000 {
@@ -82,7 +85,7 @@ func exportTasks(w http.ResponseWriter, r *http.Request) error {
 
 	writer := csv.NewWriter(w)
 	if err := writer.Write(taskCsvColumns); err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	for _, task := range tasks {
 		dueDate := ""
@@ -105,15 +108,15 @@ func exportTasks(w http.ResponseWriter, r *http.Request) error {
 		}
 		safeRow := make([]string, len(row))
 		for i, cell := range row {
-			safeRow[i] = utils.SafeCsvCell(cell)
+			safeRow[i] = httpx.SafeCsvCell(cell)
 		}
 		if err := writer.Write(safeRow); err != nil {
-			return utils.NewError(http.StatusInternalServerError)
+			return httpx.NewError(http.StatusInternalServerError)
 		}
 	}
 	writer.Flush()
 	if err := writer.Error(); err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	return nil
 }
@@ -125,25 +128,25 @@ type importTasksResult struct {
 
 // importTasks reads the CSV export format; unknown project or assignee values are dropped instead of failing the file.
 func importTasks(w http.ResponseWriter, r *http.Request) error {
-	userId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
+	userId, workspaceId := authn.UserAndWorkspaceIDsFromContext(r.Context())
 	if userId == uuid.Nil || workspaceId == uuid.Nil {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
 	}
 
 	reqBody := contracts.ImportTasksReqBody{}
-	if err := utils.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
-		return utils.NewError(http.StatusBadRequest, err.Error())
+	if err := httpx.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
+		return httpx.NewError(http.StatusBadRequest, err.Error())
 	}
 
 	records, err := csv.NewReader(strings.NewReader(reqBody.CSV)).ReadAll()
 	if err != nil {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid CSV file"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid CSV file"))
 	}
 	if len(records) < 2 {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "The CSV file has no rows"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "The CSV file has no rows"))
 	}
 	if len(records)-1 > maxImportRows {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Too many rows to import"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Too many rows to import"))
 	}
 
 	header := map[string]int{}
@@ -151,12 +154,12 @@ func importTasks(w http.ResponseWriter, r *http.Request) error {
 		header[strings.ToLower(strings.TrimSpace(column))] = i
 	}
 	if _, ok := header["title"]; !ok {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "The CSV needs a title column"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "The CSV needs a title column"))
 	}
 
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 
@@ -213,9 +216,9 @@ func importTasks(w http.ResponseWriter, r *http.Request) error {
 			projectId = pgtype.UUID{Bytes: id, Valid: true}
 		}
 
-		id, err := utils.GenerateUuidV7()
+		id, err := shared.GenerateUuidV7()
 		if err != nil {
-			return utils.NewError(http.StatusInternalServerError)
+			return httpx.NewError(http.StatusInternalServerError)
 		}
 		task, err := queries.CreateTask(r.Context(), repository.CreateTaskParams{
 			ID:          id,
@@ -247,7 +250,7 @@ func importTasks(w http.ResponseWriter, r *http.Request) error {
 		for _, name := range splitCsvList(cell("labels")) {
 			labelId, ok := labelIds[strings.ToLower(name)]
 			if !ok {
-				newId, err := utils.GenerateUuidV7()
+				newId, err := shared.GenerateUuidV7()
 				if err != nil {
 					continue
 				}
@@ -263,8 +266,8 @@ func importTasks(w http.ResponseWriter, r *http.Request) error {
 		result.Imported++
 	}
 
-	utils.SendJSON(w, http.StatusOK,
-		utils.SendResponse(result, i18n.ToLocalStringCtxWithParams(r.Context(), "Imported {{.Imported}} tasks, skipped {{.Skipped}}", map[string]interface{}{"Imported": result.Imported, "Skipped": result.Skipped})),
+	httpx.SendJSON(w, http.StatusOK,
+		httpx.SendResponse(result, i18n.ToLocalStringCtxWithParams(r.Context(), "Imported {{.Imported}} tasks, skipped {{.Skipped}}", map[string]interface{}{"Imported": result.Imported, "Skipped": result.Skipped})),
 	)
 	return nil
 }

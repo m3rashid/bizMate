@@ -2,7 +2,7 @@ package auth
 
 import (
 	"bizMate/repository"
-	"bizMate/utils"
+	"bizMate/env"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -59,7 +59,7 @@ func TestRemoveCookieExpiresTheExactCookieSetTokenCookieCreated(t *testing.T) {
 			domain = "domain=example.com"
 		}
 		t.Run(name, func(t *testing.T) {
-			utils.Env = utils.Environment{IsProduction: production, CookieDomain: ".example.com"}
+			env.Env = env.Environment{IsProduction: production, CookieDomain: ".example.com"}
 
 			mux := http.NewServeMux()
 			mux.HandleFunc("/set", func(w http.ResponseWriter, _ *http.Request) {

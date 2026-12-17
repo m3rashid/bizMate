@@ -7,13 +7,13 @@ import (
 	"strings"
 	"testing"
 
-	"bizMate/utils"
+	"bizMate/httpx"
 )
 
 // credentialsRegister needs a database; this covers duplicate-email: success-shaped, sessionless, no confirmation.
 func TestSendRegistrationEmailTakenDoesNotConfirmAccount(t *testing.T) {
 	mux := http.NewServeMux()
-	mux.Handle("POST /register", utils.Handler(sendRegistrationEmailTaken))
+	mux.Handle("POST /register", httpx.Handler(sendRegistrationEmailTaken))
 
 	recorder := httptest.NewRecorder()
 	mux.ServeHTTP(recorder, httptest.NewRequest(http.MethodPost, "/register", nil))

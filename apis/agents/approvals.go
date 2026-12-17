@@ -13,7 +13,11 @@ import (
 	"bizMate/repository"
 	"bizMate/services/notifications"
 	permissionservice "bizMate/services/permissions"
-	"bizMate/utils"
+	"bizMate/authn"
+	"bizMate/dbx"
+	"bizMate/httpx"
+	"bizMate/jobs"
+	"bizMate/shared"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -21,14 +25,14 @@ import (
 )
 
 func listApprovals(w http.ResponseWriter, r *http.Request) error {
-	userId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
+	userId, workspaceId := authn.UserAndWorkspaceIDsFromContext(r.Context())
 	if userId == uuid.Nil || workspaceId == uuid.Nil {
-		return utils.NewError(http.StatusUnauthorized)
+		return httpx.NewError(http.StatusUnauthorized)
 	}
 
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 
@@ -43,56 +47,56 @@ func listApprovals(w http.ResponseWriter, r *http.Request) error {
 		OwnerID:     ownerID,
 	})
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
-	utils.SendJSON(w, http.StatusOK,
-		utils.SendResponse(contracts.ApprovalCardsFromRows(cards), i18n.ToLocalStringCtx(r.Context(), "Approvals fetched successfully")),
+	httpx.SendJSON(w, http.StatusOK,
+		httpx.SendResponse(contracts.ApprovalCardsFromRows(cards), i18n.ToLocalStringCtx(r.Context(), "Approvals fetched successfully")),
 	)
 	return nil
 }
 
 func getApproval(w http.ResponseWriter, r *http.Request) error {
-	userId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
+	userId, workspaceId := authn.UserAndWorkspaceIDsFromContext(r.Context())
 	if userId == uuid.Nil || workspaceId == uuid.Nil {
-		return utils.NewError(http.StatusUnauthorized)
+		return httpx.NewError(http.StatusUnauthorized)
 	}
 
-	approvalId, err := utils.StringToUuid(r.PathValue("approvalId"))
+	approvalId, err := shared.StringToUuid(r.PathValue("approvalId"))
 	if err != nil {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid approval ID"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid approval ID"))
 	}
 
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 
 	approval, err := queries.GetApprovalRequest(r.Context(), approvalId)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Approval not found"))
+		return httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Approval not found"))
 	}
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	action, err := queries.GetAgentAction(r.Context(), approval.ActionID)
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	run, err := queries.GetAgentRun(r.Context(), action.RunID)
 	if errors.Is(err, pgx.ErrNoRows) || (err == nil && run.WorkspaceID != workspaceId) {
-		return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Approval not found"))
+		return httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Approval not found"))
 	}
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	if approval.OwnerID != userId && !permissions.HasPermissionRequest(r, repository.AgentObjectType, repository.PermissionLevelUpdate) {
-		return utils.NewError(http.StatusForbidden, i18n.ToLocalStringCtx(r.Context(), "You cannot view this approval"))
+		return httpx.NewError(http.StatusForbidden, i18n.ToLocalStringCtx(r.Context(), "You cannot view this approval"))
 	}
 
 	agent, err := queries.GetAgentById(r.Context(), run.AgentID)
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
 	detail := contracts.ApprovalDetail{
@@ -115,8 +119,8 @@ func getApproval(w http.ResponseWriter, r *http.Request) error {
 		detail.Action.UndoExpiresAt = &expires
 	}
 
-	utils.SendJSON(w, http.StatusOK,
-		utils.SendResponse(detail, i18n.ToLocalStringCtx(r.Context(), "Approval fetched successfully")),
+	httpx.SendJSON(w, http.StatusOK,
+		httpx.SendResponse(detail, i18n.ToLocalStringCtx(r.Context(), "Approval fetched successfully")),
 	)
 	return nil
 }
@@ -130,51 +134,51 @@ func rawJson(raw []byte) json.RawMessage {
 }
 
 func decideApproval(w http.ResponseWriter, r *http.Request) error {
-	userId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
+	userId, workspaceId := authn.UserAndWorkspaceIDsFromContext(r.Context())
 	if userId == uuid.Nil || workspaceId == uuid.Nil {
-		return utils.NewError(http.StatusUnauthorized)
+		return httpx.NewError(http.StatusUnauthorized)
 	}
 
-	approvalId, err := utils.StringToUuid(r.PathValue("approvalId"))
+	approvalId, err := shared.StringToUuid(r.PathValue("approvalId"))
 	if err != nil {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid approval ID"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid approval ID"))
 	}
 
 	var req contracts.DecideApprovalRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid request body"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid request body"))
 	}
 	if req.Decision != "approve" && req.Decision != "reject" {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Decision must be approve or reject"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Decision must be approve or reject"))
 	}
 
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 
 	approval, err := queries.GetApprovalRequest(r.Context(), approvalId)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Approval not found"))
+		return httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Approval not found"))
 	}
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	if approval.OwnerID != userId && !permissions.HasPermissionRequest(r, repository.AgentObjectType, repository.PermissionLevelUpdate) {
-		return utils.NewError(http.StatusForbidden, i18n.ToLocalStringCtx(r.Context(), "You cannot decide this approval"))
+		return httpx.NewError(http.StatusForbidden, i18n.ToLocalStringCtx(r.Context(), "You cannot decide this approval"))
 	}
 
 	action, err := queries.GetAgentAction(r.Context(), approval.ActionID)
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	run, err := queries.GetAgentRun(r.Context(), action.RunID)
 	if errors.Is(err, pgx.ErrNoRows) || (err == nil && run.WorkspaceID != workspaceId) {
-		return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Approval not found"))
+		return httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Approval not found"))
 	}
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
 	note := req.Note
@@ -182,18 +186,18 @@ func decideApproval(w http.ResponseWriter, r *http.Request) error {
 
 	tx, err := pgConn.Begin(r.Context())
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	defer tx.Rollback(r.Context())
 	txQueries := queries.WithTx(tx)
 
 	lockedApproval, err := txQueries.GetApprovalRequestForUpdate(r.Context(), approvalId)
 	if err != nil || lockedApproval.Status != "pending" {
-		return utils.NewError(http.StatusConflict, i18n.ToLocalStringCtx(r.Context(), "This approval was already decided"))
+		return httpx.NewError(http.StatusConflict, i18n.ToLocalStringCtx(r.Context(), "This approval was already decided"))
 	}
 	lockedAction, err := txQueries.GetAgentActionForUpdate(r.Context(), approval.ActionID)
 	if err != nil || lockedAction.Status != "pending_approval" {
-		return utils.NewError(http.StatusConflict, i18n.ToLocalStringCtx(r.Context(), "This action is no longer waiting for approval"))
+		return httpx.NewError(http.StatusConflict, i18n.ToLocalStringCtx(r.Context(), "This action is no longer waiting for approval"))
 	}
 
 	if req.Decision == "reject" {
@@ -201,39 +205,39 @@ func decideApproval(w http.ResponseWriter, r *http.Request) error {
 		if _, err := txQueries.DecideApprovalRequest(r.Context(), repository.DecideApprovalRequestParams{
 			ID: approvalId, Status: "rejected", ApproverID: approver, DecisionNote: &note,
 		}); err != nil {
-			return utils.NewError(http.StatusInternalServerError)
+			return httpx.NewError(http.StatusInternalServerError)
 		}
 		if _, err := txQueries.SetAgentActionStatus(r.Context(), repository.SetAgentActionStatusParams{
 			ID: action.ID, Status: "rejected", Status_2: "pending_approval",
 		}); err != nil {
-			return utils.NewError(http.StatusInternalServerError)
+			return httpx.NewError(http.StatusInternalServerError)
 		}
 		if _, err := txQueries.UpdateAgentRunStatus(r.Context(), repository.UpdateAgentRunStatusParams{
 			ID: run.ID, Status: "canceled", ErrorCode: &rejectedCode, Status_2: "waiting_approval",
 		}); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
-				return utils.NewError(http.StatusConflict, i18n.ToLocalStringCtx(r.Context(), "This run is no longer waiting for approval"))
+				return httpx.NewError(http.StatusConflict, i18n.ToLocalStringCtx(r.Context(), "This run is no longer waiting for approval"))
 			}
-			return utils.NewError(http.StatusInternalServerError)
+			return httpx.NewError(http.StatusInternalServerError)
 		}
 		if err := tx.Commit(r.Context()); err != nil {
-			return utils.NewError(http.StatusInternalServerError)
+			return httpx.NewError(http.StatusInternalServerError)
 		}
 
 		_, _ = (agentdomain.RunStore{Queries: queries}).AppendEvent(r.Context(), run.ID, "approval.decided", map[string]interface{}{"approvalId": approvalId.String(), "decision": "rejected"})
-		go utils.LogInfo(repository.AgentEventActionRejected, utils.UserEmailFromContext(r.Context()), workspaceId, repository.AgentObjectType, repository.LogData{
+		go jobs.LogInfo(repository.AgentEventActionRejected, authn.UserEmailFromContext(r.Context()), workspaceId, repository.AgentObjectType, repository.LogData{
 			"agent_id": run.AgentID.String(), "owner_id": run.OwnerID.String(), "approval_id": approvalId.String(),
 		})
 		notifications.NotifyAgentUser(r.Context(), queries, workspaceId, approval.OwnerID, "Approval rejected",
 			action.ToolName+" was not approved.", fmt.Sprintf("/app/%s/approvals", workspaceId), approvalId)
-		utils.SendJSON(w, http.StatusOK, utils.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "Approval rejected")))
+		httpx.SendJSON(w, http.StatusOK, httpx.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "Approval rejected")))
 		return nil
 	}
 
 	// an approver may correct the proposal before it runs; the diff stays in sync
 	if req.Decision == "approve" && len(req.Input) > 0 {
 		if !json.Valid(req.Input) {
-			return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid action input"))
+			return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid action input"))
 		}
 		diff := action.Diff
 		var parsed map[string]json.RawMessage
@@ -248,7 +252,7 @@ func decideApproval(w http.ResponseWriter, r *http.Request) error {
 			Input: req.Input,
 			Diff:  diff,
 		}); err != nil {
-			return utils.NewError(http.StatusInternalServerError)
+			return httpx.NewError(http.StatusInternalServerError)
 		}
 		action.Input = req.Input
 	}
@@ -265,7 +269,7 @@ func decideApproval(w http.ResponseWriter, r *http.Request) error {
 	} else {
 		exhausted, budgetErr := agentdomain.BudgetExhausted(r.Context(), txQueries, run)
 		if budgetErr != nil {
-			return utils.NewError(http.StatusInternalServerError)
+			return httpx.NewError(http.StatusInternalServerError)
 		}
 		if exhausted {
 			deniedCode = "budget_exhausted"
@@ -283,98 +287,98 @@ func decideApproval(w http.ResponseWriter, r *http.Request) error {
 			ID: run.ID, Status: "failed", ErrorCode: &deniedCode, Status_2: "waiting_approval",
 		})
 		if err := tx.Commit(r.Context()); err != nil {
-			return utils.NewError(http.StatusInternalServerError)
+			return httpx.NewError(http.StatusInternalServerError)
 		}
-		return utils.NewError(http.StatusConflict, i18n.ToLocalStringCtx(r.Context(), deniedMessage))
+		return httpx.NewError(http.StatusConflict, i18n.ToLocalStringCtx(r.Context(), deniedMessage))
 	}
 
 	if _, err := txQueries.DecideApprovalRequest(r.Context(), repository.DecideApprovalRequestParams{
 		ID: approvalId, Status: "approved", ApproverID: approver, DecisionNote: &note,
 	}); err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	if _, err := txQueries.SetAgentActionStatus(r.Context(), repository.SetAgentActionStatusParams{
 		ID: action.ID, Status: "approved", Status_2: "pending_approval",
 	}); err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	if _, err := txQueries.UpdateAgentRunStatus(r.Context(), repository.UpdateAgentRunStatusParams{
 		ID: run.ID, Status: "queued", Status_2: "waiting_approval",
 	}); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			// canceled or paused after the decision was read: nothing to resume
-			return utils.NewError(http.StatusConflict, i18n.ToLocalStringCtx(r.Context(), "This run is no longer waiting for approval"))
+			return httpx.NewError(http.StatusConflict, i18n.ToLocalStringCtx(r.Context(), "This run is no longer waiting for approval"))
 		}
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	if err := tx.Commit(r.Context()); err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
 	_, _ = (agentdomain.RunStore{Queries: queries}).AppendEvent(r.Context(), run.ID, "approval.decided", map[string]interface{}{"approvalId": approvalId.String(), "decision": "approved"})
 	agentdomain.StartApprovalResume(r.Context(), queries, action.ID)
 
-	go utils.LogInfo(repository.AgentEventActionApproved, utils.UserEmailFromContext(r.Context()), workspaceId, repository.AgentObjectType, repository.LogData{
+	go jobs.LogInfo(repository.AgentEventActionApproved, authn.UserEmailFromContext(r.Context()), workspaceId, repository.AgentObjectType, repository.LogData{
 		"agent_id": run.AgentID.String(), "owner_id": run.OwnerID.String(), "approval_id": approvalId.String(),
 	})
 	notifications.NotifyAgentUser(r.Context(), queries, workspaceId, approval.OwnerID, "Approval accepted",
 		action.ToolName+" was approved.", fmt.Sprintf("/app/%s/approvals", workspaceId), approvalId)
 
-	utils.SendJSON(w, http.StatusOK, utils.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "Approval accepted")))
+	httpx.SendJSON(w, http.StatusOK, httpx.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "Approval accepted")))
 	return nil
 }
 
 func undoAction(w http.ResponseWriter, r *http.Request) error {
-	userId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
+	userId, workspaceId := authn.UserAndWorkspaceIDsFromContext(r.Context())
 	if userId == uuid.Nil || workspaceId == uuid.Nil {
-		return utils.NewError(http.StatusUnauthorized)
+		return httpx.NewError(http.StatusUnauthorized)
 	}
 
-	actionId, err := utils.StringToUuid(r.PathValue("actionId"))
+	actionId, err := shared.StringToUuid(r.PathValue("actionId"))
 	if err != nil {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid action ID"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid action ID"))
 	}
 
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 
 	action, err := queries.GetAgentAction(r.Context(), actionId)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Action not found"))
+		return httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Action not found"))
 	}
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
 	run, err := queries.GetAgentRun(r.Context(), action.RunID)
 	if errors.Is(err, pgx.ErrNoRows) || (err == nil && run.WorkspaceID != workspaceId) {
-		return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Action not found"))
+		return httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Action not found"))
 	}
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	if run.OwnerID != userId && !permissions.HasPermissionRequest(r, repository.AgentObjectType, repository.PermissionLevelUpdate) {
-		return utils.NewError(http.StatusForbidden, i18n.ToLocalStringCtx(r.Context(), "You cannot undo this action"))
+		return httpx.NewError(http.StatusForbidden, i18n.ToLocalStringCtx(r.Context(), "You cannot undo this action"))
 	}
 
 	agentdomain.StartUndo(r.Context(), queries, workspaceId, action.ID)
-	utils.SendJSON(w, http.StatusAccepted, utils.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "Undo requested")))
+	httpx.SendJSON(w, http.StatusAccepted, httpx.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "Undo requested")))
 	return nil
 }
 
 // undoRun reverses every completed, still-undoable action of one run.
 func undoRun(w http.ResponseWriter, r *http.Request) error {
-	_, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
+	_, workspaceId := authn.UserAndWorkspaceIDsFromContext(r.Context())
 	if workspaceId == uuid.Nil {
-		return utils.NewError(http.StatusUnauthorized)
+		return httpx.NewError(http.StatusUnauthorized)
 	}
 
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 
@@ -385,13 +389,13 @@ func undoRun(w http.ResponseWriter, r *http.Request) error {
 
 	actions, err := queries.ListUndoableActionsForRun(r.Context(), run.ID)
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
 	for _, action := range actions {
 		agentdomain.StartUndo(r.Context(), queries, workspaceId, action.ID)
 	}
 
-	utils.SendJSON(w, http.StatusAccepted, utils.SendResponse(contracts.AgentUndoRequested{Requested: len(actions)}, i18n.ToLocalStringCtx(r.Context(), "Undo requested")))
+	httpx.SendJSON(w, http.StatusAccepted, httpx.SendResponse(contracts.AgentUndoRequested{Requested: len(actions)}, i18n.ToLocalStringCtx(r.Context(), "Undo requested")))
 	return nil
 }

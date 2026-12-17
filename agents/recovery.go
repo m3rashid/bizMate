@@ -4,8 +4,10 @@ import (
 	"context"
 	"time"
 
+	"bizMate/dbx"
+	"bizMate/env"
+	"bizMate/jobs"
 	"bizMate/repository"
-	"bizMate/utils"
 
 	"github.com/jackc/pgx/v5/pgtype"
 )
@@ -34,7 +36,7 @@ func StartReconciler(ctx context.Context) {
 
 // ReconcileOnce is one reconciler pass, exported for tests.
 func ReconcileOnce(ctx context.Context) {
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
 		return
 	}
@@ -57,7 +59,7 @@ func ReconcileOnce(ctx context.Context) {
 
 // reapStale fails actions/runs idle long past the run timeout: their worker is gone, so nothing else will close them.
 func reapStale(ctx context.Context, queries *repository.Queries) {
-	timeout := utils.Env.AgentRunTimeout
+	timeout := env.Env.AgentRunTimeout
 	if timeout <= 0 {
 		timeout = runTimeout
 	}
@@ -73,7 +75,7 @@ func reapStale(ctx context.Context, queries *repository.Queries) {
 	store := RunStore{Queries: queries}
 	for _, run := range runs {
 		_, _ = store.AppendEvent(ctx, run.ID, "run.failed", map[string]string{"code": "run_timeout"})
-		go utils.LogInfo(repository.AgentEventRunFailed, "", run.WorkspaceID, repository.AgentObjectType, repository.LogData{
+		go jobs.LogInfo(repository.AgentEventRunFailed, "", run.WorkspaceID, repository.AgentObjectType, repository.LogData{
 			"agent_id": run.AgentID.String(), "owner_id": run.OwnerID.String(), "run_id": run.ID.String(), "error_code": "run_timeout",
 		})
 	}

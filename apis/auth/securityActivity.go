@@ -6,7 +6,9 @@ import (
 
 	"bizMate/i18n"
 	"bizMate/repository"
-	"bizMate/utils"
+	"bizMate/authn"
+	"bizMate/dbx"
+	"bizMate/httpx"
 )
 
 // securityEventCodes are the account-security events in the personal feed; everything else is workspace business.
@@ -33,13 +35,13 @@ func parseSecurityActivityTime(r *http.Request, raw string) (*time.Time, error) 
 			return &parsed, nil
 		}
 	}
-	return nil, utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid date, use RFC3339 or YYYY-MM-DD"))
+	return nil, httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid date, use RFC3339 or YYYY-MM-DD"))
 }
 
 func getSecurityActivity(w http.ResponseWriter, r *http.Request) error {
-	userId, _ := utils.UserAndWorkspaceIDsFromContext(r.Context())
+	userId, _ := authn.UserAndWorkspaceIDsFromContext(r.Context())
 
-	paginationRes := utils.PaginationResponse[repository.Log]{}
+	paginationRes := httpx.PaginationResponse[repository.Log]{}
 	paginationRes.ParseQueryHTTP(r, 20)
 
 	values := r.URL.Query()
@@ -59,18 +61,18 @@ func getSecurityActivity(w http.ResponseWriter, r *http.Request) error {
 	}
 	filters.From, filters.To = from, to
 
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	user, err := repository.New(pgConn).GetUserById(r.Context(), userId)
 	if err != nil {
-		return utils.NewError(http.StatusNotFound)
+		return httpx.NewError(http.StatusNotFound)
 	}
 
-	mongoConn, err := utils.GetMongoDB()
+	mongoConn, err := dbx.GetMongoDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	logs, err := repository.PaginateUserActivity(r.Context(), mongoConn, repository.PaginateUserActivityParams{
 		Limit:     int64(paginationRes.Limit),
@@ -79,17 +81,17 @@ func getSecurityActivity(w http.ResponseWriter, r *http.Request) error {
 		Filters:   filters,
 	})
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	count, err := repository.GetUserActivityCount(r.Context(), mongoConn, user.Email, filters)
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
 	paginationRes.Docs = logs
 	paginationRes.TotalDocs = count
 	paginationRes.BuildPaginationResponse()
 
-	utils.SendJSON(w, http.StatusOK, utils.SendResponse(paginationRes, i18n.ToLocalStringCtx(r.Context(), "Security activity fetched successfully")))
+	httpx.SendJSON(w, http.StatusOK, httpx.SendResponse(paginationRes, i18n.ToLocalStringCtx(r.Context(), "Security activity fetched successfully")))
 	return nil
 }

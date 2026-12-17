@@ -6,7 +6,7 @@ import (
 	"errors"
 
 	"bizMate/repository"
-	"bizMate/utils"
+	"bizMate/dbx"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -85,7 +85,7 @@ func CanActor(ctx context.Context, actor Actor, objectType repository.ObjectType
 		return ReasonNotMember, nil
 	}
 
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
 		return "", err
 	}

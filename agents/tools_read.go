@@ -7,9 +7,9 @@ import (
 	"strings"
 	"time"
 
+	"bizMate/dbx"
 	"bizMate/repository"
 	"bizMate/services/tasks"
-	"bizMate/utils"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -404,7 +404,7 @@ func listActivityTool() Tool {
 		repository.ActivityObjectType,
 		func(rows []repository.Log) string { return fmt.Sprintf("Found %d activity entries.", len(rows)) },
 		func(ctx context.Context, env ToolEnv, in listActivityInput) ([]repository.Log, error) {
-			mongoConn, err := utils.GetMongoDB()
+			mongoConn, err := dbx.GetMongoDB()
 			if err != nil {
 				return nil, err
 			}

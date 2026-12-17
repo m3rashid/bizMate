@@ -6,7 +6,9 @@ import (
 	"time"
 
 	"bizMate/repository"
-	"bizMate/utils"
+	"bizMate/dbx"
+	"bizMate/env"
+	"bizMate/shared"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -41,7 +43,7 @@ func dispatch(ctx context.Context, workspaceID uuid.UUID, triggerType string, so
 		})
 		return
 	}
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
 		return
 	}
@@ -70,7 +72,7 @@ func dispatch(ctx context.Context, workspaceID uuid.UUID, triggerType string, so
 
 func inlineSemaphore() chan struct{} {
 	inlineSlotsOnce.Do(func() {
-		size := utils.Env.WorkflowWorkerConcurrency
+		size := env.Env.WorkflowWorkerConcurrency
 		if size < 1 {
 			size = 5
 		}
@@ -137,7 +139,7 @@ func startRun(ctx context.Context, queries *repository.Queries, wf repository.Wo
 		return nil, nil
 	}
 
-	id, err := utils.GenerateUuidV7()
+	id, err := shared.GenerateUuidV7()
 	if err != nil {
 		return nil, err
 	}
@@ -192,7 +194,7 @@ func RunNow(ctx context.Context, queries *repository.Queries, wf repository.Work
 }
 
 func RetryRun(ctx context.Context, queries *repository.Queries, wf repository.Workflow, original repository.WorkflowRun) (*repository.WorkflowRun, error) {
-	id, err := utils.GenerateUuidV7()
+	id, err := shared.GenerateUuidV7()
 	if err != nil {
 		return nil, err
 	}

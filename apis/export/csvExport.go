@@ -8,7 +8,7 @@ import (
 	"os"
 
 	"bizMate/contracts"
-	"bizMate/utils"
+	"bizMate/httpx"
 )
 
 func gstCsvFileName(tableName string, r *http.Request) string {
@@ -35,13 +35,13 @@ func handleCsvExportRows(
 ) error {
 	csvFileName := gstCsvFileName(reqBody.TableName, r)
 	if csvFileName == "" {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
 	// spool to disk: a mid-stream DB error must not truncate the attachment; shortcut: a crash leaks the temp file.
 	spool, err := os.CreateTemp("", "bizmate-export-*.csv")
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	defer os.Remove(spool.Name())
 	defer spool.Close()
@@ -52,7 +52,7 @@ func handleCsvExportRows(
 	writeHeaders := func() error {
 		headers := make([]string, len(reqBody.Fields))
 		for i, field := range reqBody.Fields {
-			headers[i] = utils.SafeCsvCell(field)
+			headers[i] = httpx.SafeCsvCell(field)
 		}
 		headersWritten = true
 		return writer.Write(headers)
@@ -70,7 +70,7 @@ func handleCsvExportRows(
 			if !ok {
 				fieldData = "-"
 			}
-			data = append(data, utils.SafeCsvCell(fieldData))
+			data = append(data, httpx.SafeCsvCell(fieldData))
 		}
 
 		return writer.Write(data)
@@ -90,10 +90,10 @@ func handleCsvExportRows(
 
 	size, err := spool.Seek(0, io.SeekEnd)
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	if _, err := spool.Seek(0, io.SeekStart); err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
 	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%s", csvFileName))

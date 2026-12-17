@@ -5,7 +5,8 @@ import (
 	"bizMate/contracts"
 	"bizMate/i18n"
 	"bizMate/repository"
-	"bizMate/utils"
+	"bizMate/httpx"
+	"bizMate/shared"
 	"context"
 	"errors"
 	"net/http"
@@ -44,7 +45,7 @@ func parseRequestedCalendarRange(startRaw, endRaw string) (time.Time, time.Time,
 func requestedRangeOrFallback(r *http.Request, fallbackStart, fallbackEnd pgtype.Timestamptz) (pgtype.Timestamptz, pgtype.Timestamptz, error) {
 	start, end, ok, err := parseRequestedCalendarRange(r.URL.Query().Get("start"), r.URL.Query().Get("end"))
 	if err != nil {
-		return fallbackStart, fallbackEnd, utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid date range"))
+		return fallbackStart, fallbackEnd, httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid date range"))
 	}
 	if !ok {
 		return fallbackStart, fallbackEnd, nil
@@ -266,10 +267,10 @@ func sendExpandedCalendarEvents(w http.ResponseWriter, r *http.Request, queries 
 	expanded := expandCalendarEvents(events, skippedOccurrences(r.Context(), queries, events), startTime, endTime)
 	withParticipants, err := attachCalendarParticipants(r.Context(), queries, expanded)
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
-	utils.SendJSON(w, http.StatusOK,
-		utils.SendResponse(withParticipants, i18n.ToLocalStringCtx(r.Context(), "Calendar events fetched successfully")),
+	httpx.SendJSON(w, http.StatusOK,
+		httpx.SendResponse(withParticipants, i18n.ToLocalStringCtx(r.Context(), "Calendar events fetched successfully")),
 	)
 	return nil
 }
@@ -331,7 +332,7 @@ func saveCalendarInvites(ctx context.Context, queries *repository.Queries, event
 		if userId == organizerId || userId == uuid.Nil {
 			continue
 		}
-		id, err := utils.GenerateUuidV7()
+		id, err := shared.GenerateUuidV7()
 		if err != nil {
 			return err
 		}
@@ -392,9 +393,9 @@ func calendarEventParamsFromBody(workspaceId, eventId, userId uuid.UUID, body co
 		IsPrivate:       body.IsPrivate,
 		RecurrenceRule:  recurrenceRule,
 		CreatedByID:     userId,
-		Location:        utils.Ternary(body.Location != "", &body.Location, (*string)(nil)),
+		Location:        shared.Ternary(body.Location != "", &body.Location, (*string)(nil)),
 		IsAllDay:        body.IsAllDay,
-		Color:           utils.Ternary(body.Color != "", &body.Color, (*string)(nil)),
+		Color:           shared.Ternary(body.Color != "", &body.Color, (*string)(nil)),
 		ReminderMinutes: body.ReminderMinutes,
 	}
 }

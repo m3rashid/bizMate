@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"bizMate/repository"
-	"bizMate/utils"
+	"bizMate/env"
 
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
@@ -51,7 +51,7 @@ func SignToken(inviteID, workspaceID uuid.UUID, email string, expiresAt time.Tim
 		},
 	}
 
-	return jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString([]byte(utils.Env.SessionSecret))
+	return jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString([]byte(env.Env.SessionSecret))
 }
 
 func ParseToken(token string) (*TokenClaims, error) {
@@ -62,7 +62,7 @@ func ParseToken(token string) (*TokenClaims, error) {
 			if token.Method != jwt.SigningMethodHS256 {
 				return nil, ErrInvalidToken
 			}
-			return []byte(utils.Env.SessionSecret), nil
+			return []byte(env.Env.SessionSecret), nil
 		},
 		jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}),
 		jwt.WithIssuer(TokenIssuer),
@@ -101,5 +101,5 @@ func VerifyToken(token string, invite repository.WorkspaceInvite) error {
 }
 
 func Link(token string) string {
-	return utils.Env.FrontendUrl + "/app?inviteToken=" + url.QueryEscape(token)
+	return env.Env.FrontendUrl + "/app?inviteToken=" + url.QueryEscape(token)
 }

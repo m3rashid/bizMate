@@ -9,7 +9,9 @@ import (
 
 	"bizMate/repository"
 	"bizMate/services/notifications"
-	"bizMate/utils"
+	"bizMate/dbx"
+	"bizMate/jobs"
+	"bizMate/shared"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -45,7 +47,7 @@ func logConnectionRevoked(workspaceID, agentID, userID, connectionID uuid.UUID, 
 	if workspaceID == uuid.Nil || connectionID == uuid.Nil {
 		return
 	}
-	go utils.LogInfo(repository.AgentEventConnectionRevoked, "", workspaceID, repository.AgentObjectType, repository.LogData{
+	go jobs.LogInfo(repository.AgentEventConnectionRevoked, "", workspaceID, repository.AgentObjectType, repository.LogData{
 		"agent_id": agentID.String(), "owner_id": userID.String(), "connection_id": connectionID.String(), "cause": cause,
 	})
 }
@@ -78,7 +80,7 @@ func (s Service) RegisterClient(ctx context.Context, name string, redirectURIs [
 		}
 	}
 
-	id, err := utils.GenerateUuidV7()
+	id, err := shared.GenerateUuidV7()
 	if err != nil {
 		return repository.OauthClient{}, err
 	}
@@ -114,7 +116,7 @@ func (s Service) CreateCode(ctx context.Context, userID, workspaceID, clientID u
 
 // ExchangeCode turns a valid code into a token pair, upserting this client/user/workspace's agent connection.
 func (s Service) ExchangeCode(ctx context.Context, clientID uuid.UUID, code, redirectURI, verifier, resource string) (Tokens, error) {
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
 		return Tokens{}, err
 	}
@@ -200,7 +202,7 @@ func ensureConnection(ctx context.Context, q *repository.Queries, clientID, user
 		return repository.AgentConnection{}, err
 	}
 
-	agentID, err := utils.GenerateUuidV7()
+	agentID, err := shared.GenerateUuidV7()
 	if err != nil {
 		return repository.AgentConnection{}, err
 	}
@@ -225,7 +227,7 @@ func ensureConnection(ctx context.Context, q *repository.Queries, clientID, user
 		}
 	}
 
-	connectionID, err := utils.GenerateUuidV7()
+	connectionID, err := shared.GenerateUuidV7()
 	if err != nil {
 		return repository.AgentConnection{}, err
 	}
@@ -249,7 +251,7 @@ func ensureConnection(ctx context.Context, q *repository.Queries, clientID, user
 		}
 	}
 
-	go utils.LogInfo(repository.AgentEventConnectionCreated, "", workspaceID, repository.AgentObjectType, repository.LogData{
+	go jobs.LogInfo(repository.AgentEventConnectionCreated, "", workspaceID, repository.AgentObjectType, repository.LogData{
 		"agent_id": agentID.String(), "owner_id": userID.String(), "client_id": clientID.String(),
 	})
 	notifications.NotifyAgentUser(ctx, q, workspaceID, userID, "External agent connected",
@@ -283,7 +285,7 @@ func issueTokens(ctx context.Context, q *repository.Queries, connection reposito
 		return Tokens{}, err
 	}
 
-	accessID, err := utils.GenerateUuidV7()
+	accessID, err := shared.GenerateUuidV7()
 	if err != nil {
 		return Tokens{}, err
 	}
@@ -303,7 +305,7 @@ func issueTokens(ctx context.Context, q *repository.Queries, connection reposito
 		return Tokens{}, err
 	}
 
-	refreshID, err := utils.GenerateUuidV7()
+	refreshID, err := shared.GenerateUuidV7()
 	if err != nil {
 		return Tokens{}, err
 	}
@@ -334,7 +336,7 @@ func issueTokens(ctx context.Context, q *repository.Queries, connection reposito
 
 // Refresh rotates the pair; presenting an already-rotated refresh token is theft: family and connection are revoked.
 func (s Service) Refresh(ctx context.Context, clientID uuid.UUID, refreshToken string) (Tokens, error) {
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
 		return Tokens{}, err
 	}
@@ -404,7 +406,7 @@ func (s Service) Refresh(ctx context.Context, clientID uuid.UUID, refreshToken s
 
 // Revoke is idempotent and never reveals whether the token existed.
 func (s Service) Revoke(ctx context.Context, clientID uuid.UUID, token string) error {
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
 		return err
 	}

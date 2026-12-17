@@ -6,7 +6,8 @@ import (
 
 	"bizMate/i18n"
 	"bizMate/repository"
-	"bizMate/utils"
+	"bizMate/jobs"
+	"bizMate/shared"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -58,7 +59,7 @@ func SendTaskNotification(ctx context.Context, queries *repository.Queries, noti
 		return
 	}
 
-	id, err := utils.GenerateUuidV7()
+	id, err := shared.GenerateUuidV7()
 	if err != nil {
 		return
 	}
@@ -76,7 +77,7 @@ func SendTaskNotification(ctx context.Context, queries *repository.Queries, noti
 		InApp:        inApp,
 		PendingEmail: email,
 	}); err != nil {
-		go utils.LogError(
+		go jobs.LogError(
 			notify_task,
 			user.Email,
 			notification.WorkspaceID,

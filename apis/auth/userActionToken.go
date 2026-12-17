@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"bizMate/repository"
-	"bizMate/utils"
+	"bizMate/env"
 
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
@@ -50,7 +50,7 @@ func (a userActionToken) sign(userID uuid.UUID, email string, passwordHash strin
 		},
 	}
 
-	return jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString([]byte(utils.Env.SessionSecret))
+	return jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString([]byte(env.Env.SessionSecret))
 }
 
 func (a userActionToken) parse(token string) (*userActionTokenClaims, error) {
@@ -61,7 +61,7 @@ func (a userActionToken) parse(token string) (*userActionTokenClaims, error) {
 			if token.Method != jwt.SigningMethodHS256 {
 				return nil, a.err
 			}
-			return []byte(utils.Env.SessionSecret), nil
+			return []byte(env.Env.SessionSecret), nil
 		},
 		jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}),
 		jwt.WithIssuer(userActionTokenIssuer),

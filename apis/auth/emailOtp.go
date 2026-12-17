@@ -15,7 +15,12 @@ import (
 	"bizMate/i18n"
 	"bizMate/mailer"
 	"bizMate/repository"
-	"bizMate/utils"
+	"bizMate/authn"
+	"bizMate/dbx"
+	"bizMate/env"
+	"bizMate/httpx"
+	"bizMate/jobs"
+	"bizMate/shared"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -27,7 +32,7 @@ const (
 )
 
 // shortcut: without REDIS_URL the cooldown is per-instance and resets on restart; with Redis it is shared.
-var emailOtpRequests = utils.NewCooldown(10_000)
+var emailOtpRequests = authn.NewCooldown(10_000)
 
 func claimEmailOtpRequest(userID uuid.UUID) bool {
 	return emailOtpRequests.Allow("cooldown:email-otp:"+userID.String(), emailOtpCooldown)
@@ -49,44 +54,44 @@ func generateEmailOtp() (string, error) {
 // requestEmailOtp emails a short-lived fallback code for a pending 2FA login.
 func requestEmailOtp(w http.ResponseWriter, r *http.Request) error {
 	reqBody := contracts.TwoFactorChallengeReq{}
-	if err := utils.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
-		return utils.NewError(http.StatusBadRequest, err.Error())
+	if err := httpx.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
+		return httpx.NewError(http.StatusBadRequest, err.Error())
 	}
 
 	userID, email, tokenVersion, err := parseTwoFactorChallenge(reqBody.Challenge)
 	if err != nil {
-		return utils.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Invalid or expired login challenge"))
+		return httpx.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Invalid or expired login challenge"))
 	}
 
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	queries := repository.New(pgConn)
 	user, err := queries.GetUserById(r.Context(), userID)
 	if err != nil || !user.TwoFactorEnabled || !twoFactorChallengeMatches(user, email, tokenVersion) {
-		return utils.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Invalid or expired login challenge"))
+		return httpx.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Invalid or expired login challenge"))
 	}
-	if utils.IsLoginLocked(user.Email) {
-		return utils.NewError(http.StatusTooManyRequests, i18n.ToLocalStringCtx(r.Context(), "Too many attempts, try again in some time"))
+	if authn.IsLoginLocked(user.Email) {
+		return httpx.NewError(http.StatusTooManyRequests, i18n.ToLocalStringCtx(r.Context(), "Too many attempts, try again in some time"))
 	}
-	if utils.Env.MailerEmail == "" {
-		return utils.NewError(http.StatusServiceUnavailable, i18n.ToLocalStringCtx(r.Context(), "Email is not configured on this server"))
+	if env.Env.MailerEmail == "" {
+		return httpx.NewError(http.StatusServiceUnavailable, i18n.ToLocalStringCtx(r.Context(), "Email is not configured on this server"))
 	}
 	if !claimEmailOtpRequest(user.ID) {
-		return utils.NewError(http.StatusTooManyRequests, i18n.ToLocalStringCtx(r.Context(), "Wait a minute before requesting another code"))
+		return httpx.NewError(http.StatusTooManyRequests, i18n.ToLocalStringCtx(r.Context(), "Wait a minute before requesting another code"))
 	}
 
 	code, err := generateEmailOtp()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
-	id, err := utils.GenerateUuidV7()
+	id, err := shared.GenerateUuidV7()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	if err := queries.DeleteSettledEmailOtps(r.Context(), user.ID); err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	if err := queries.CreateEmailOtp(r.Context(), repository.CreateEmailOtpParams{
 		ID:        id,
@@ -94,16 +99,16 @@ func requestEmailOtp(w http.ResponseWriter, r *http.Request) error {
 		CodeHash:  hashEmailOtp(code),
 		ExpiresAt: pgtype.Timestamptz{Time: time.Now().Add(emailOtpTTL), Valid: true},
 	}); err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
 	go func() {
 		if err := mailer.Enqueue(context.Background(), queries, mailer.EmailLoginCodeToUser(user.Locale, user.Email, user.Name, code)); err != nil {
-			utils.LogError(two_factor_login, user.Email, uuid.Nil, repository.UserObjectType, repository.LogData{"error": err.Error()})
+			jobs.LogError(two_factor_login, user.Email, uuid.Nil, repository.UserObjectType, repository.LogData{"error": err.Error()})
 		}
 	}()
 
-	utils.SendJSON(w, http.StatusOK, utils.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "If this account has email access, a login code is on its way")))
+	httpx.SendJSON(w, http.StatusOK, httpx.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "If this account has email access, a login code is on its way")))
 	return nil
 }
 

@@ -10,21 +10,23 @@ import (
 
 	"bizMate/repository"
 	"bizMate/thumbnails"
-	"bizMate/utils"
+	"bizMate/dbx"
+	"bizMate/env"
+	"bizMate/storage"
 )
 
 func main() {
-	utils.SetupEnv("cmd/thumbnail-worker/.env.local")
+	env.SetupEnv("cmd/thumbnail-worker/.env.local")
 
-	if !utils.Env.ThumbnailQueueEnabled || utils.Env.ThumbnailJobsQueueUrl == "" {
+	if !env.Env.ThumbnailQueueEnabled || env.Env.ThumbnailJobsQueueUrl == "" {
 		log.Fatal("the thumbnail worker needs THUMBNAIL_QUEUE_ENABLED=true and THUMBNAIL_JOBS_QUEUE_URL")
 	}
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
 		log.Fatal(err)
 	}
 	defer pgConn.Close()
-	sqsClient, err := utils.GetSqsClient()
+	sqsClient, err := storage.GetSqsClient()
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -32,5 +34,5 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	thumbnails.RunWorker(ctx, repository.New(pgConn), sqsClient, utils.Env.ThumbnailJobsQueueUrl)
+	thumbnails.RunWorker(ctx, repository.New(pgConn), sqsClient, env.Env.ThumbnailJobsQueueUrl)
 }

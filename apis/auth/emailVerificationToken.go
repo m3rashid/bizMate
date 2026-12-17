@@ -5,7 +5,7 @@ import (
 	"net/url"
 	"time"
 
-	"bizMate/utils"
+	"bizMate/env"
 
 	"github.com/google/uuid"
 )
@@ -36,5 +36,5 @@ func parseEmailVerificationToken(token string) (*userActionTokenClaims, error) {
 }
 
 func emailVerificationLink(token string) string {
-	return utils.Env.FrontendUrl + "/auth/verify-email?token=" + url.QueryEscape(token)
+	return env.Env.FrontendUrl + "/auth/verify-email?token=" + url.QueryEscape(token)
 }

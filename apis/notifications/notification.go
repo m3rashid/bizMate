@@ -8,19 +8,22 @@ import (
 	"bizMate/i18n"
 	"bizMate/repository"
 	notificationservice "bizMate/services/notifications"
-	"bizMate/utils"
+	"bizMate/authn"
+	"bizMate/dbx"
+	"bizMate/httpx"
+	"bizMate/shared"
 
 	"github.com/google/uuid"
 )
 
 func notificationQueries(r *http.Request) (*repository.Queries, uuid.UUID, uuid.UUID, error) {
-	userId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
+	userId, workspaceId := authn.UserAndWorkspaceIDsFromContext(r.Context())
 	if userId == uuid.Nil || workspaceId == uuid.Nil {
-		return nil, uuid.Nil, uuid.Nil, utils.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Unauthorized"))
+		return nil, uuid.Nil, uuid.Nil, httpx.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Unauthorized"))
 	}
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return nil, uuid.Nil, uuid.Nil, utils.NewError(http.StatusInternalServerError)
+		return nil, uuid.Nil, uuid.Nil, httpx.NewError(http.StatusInternalServerError)
 	}
 	return repository.New(pgConn), userId, workspaceId, nil
 }
@@ -31,7 +34,7 @@ func listNotifications(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	paginationRes := utils.PaginationResponse[contracts.Notification]{}
+	paginationRes := httpx.PaginationResponse[contracts.Notification]{}
 	query := r.URL.Query()
 	page, _ := strconv.ParseInt(query.Get("page"), 10, 32)
 	limit, _ := strconv.ParseInt(query.Get("limit"), 10, 32)
@@ -47,7 +50,7 @@ func listNotifications(w http.ResponseWriter, r *http.Request) error {
 	var category *string
 	if raw := query.Get("category"); raw != "" {
 		if !isNotificationCategory(raw) {
-			return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown notification category"))
+			return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown notification category"))
 		}
 		category = &raw
 	}
@@ -60,7 +63,7 @@ func listNotifications(w http.ResponseWriter, r *http.Request) error {
 		Category:    category,
 	})
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
 	total, err := queries.CountNotifications(r.Context(), repository.CountNotificationsParams{
@@ -69,15 +72,15 @@ func listNotifications(w http.ResponseWriter, r *http.Request) error {
 		Category:    category,
 	})
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
 	paginationRes.Docs = contracts.NotificationsFromModels(docs)
 	paginationRes.TotalDocs = total
 	paginationRes.BuildPaginationResponse()
 
-	utils.SendJSON(w, http.StatusOK,
-		utils.SendResponse(paginationRes, i18n.ToLocalStringCtx(r.Context(), "Notifications fetched successfully")),
+	httpx.SendJSON(w, http.StatusOK,
+		httpx.SendResponse(paginationRes, i18n.ToLocalStringCtx(r.Context(), "Notifications fetched successfully")),
 	)
 	return nil
 }
@@ -93,11 +96,11 @@ func getUnreadNotificationCount(w http.ResponseWriter, r *http.Request) error {
 		WorkspaceID: workspaceId,
 	})
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
-	utils.SendJSON(w, http.StatusOK,
-		utils.SendResponse(count, i18n.ToLocalStringCtx(r.Context(), "Unread notifications fetched successfully")),
+	httpx.SendJSON(w, http.StatusOK,
+		httpx.SendResponse(count, i18n.ToLocalStringCtx(r.Context(), "Unread notifications fetched successfully")),
 	)
 	return nil
 }
@@ -108,9 +111,9 @@ func markNotificationRead(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	notificationId, err := utils.StringToUuid(r.PathValue("notificationId"))
+	notificationId, err := shared.StringToUuid(r.PathValue("notificationId"))
 	if err != nil {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid notification id"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid notification id"))
 	}
 
 	updated, err := queries.MarkNotificationRead(r.Context(), repository.MarkNotificationReadParams{
@@ -119,14 +122,14 @@ func markNotificationRead(w http.ResponseWriter, r *http.Request) error {
 		WorkspaceID: workspaceId,
 	})
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	if updated == 0 {
-		return utils.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Notification not found"))
+		return httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Notification not found"))
 	}
 
-	utils.SendJSON(w, http.StatusOK,
-		utils.SendResponse(notificationId, i18n.ToLocalStringCtx(r.Context(), "Notification marked as read")),
+	httpx.SendJSON(w, http.StatusOK,
+		httpx.SendResponse(notificationId, i18n.ToLocalStringCtx(r.Context(), "Notification marked as read")),
 	)
 	return nil
 }
@@ -141,11 +144,11 @@ func markAllNotificationsRead(w http.ResponseWriter, r *http.Request) error {
 		UserID:      userId,
 		WorkspaceID: workspaceId,
 	}); err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
-	utils.SendJSON(w, http.StatusOK,
-		utils.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "All notifications marked as read")),
+	httpx.SendJSON(w, http.StatusOK,
+		httpx.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "All notifications marked as read")),
 	)
 	return nil
 }
@@ -161,7 +164,7 @@ func getNotificationPreferences(w http.ResponseWriter, r *http.Request) error {
 		WorkspaceID: workspaceId,
 	})
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
 	preferences := make([]contracts.NotificationPreference, 0, len(NotificationCategories))
@@ -170,8 +173,8 @@ func getNotificationPreferences(w http.ResponseWriter, r *http.Request) error {
 		preferences = append(preferences, contracts.NotificationPreference{Category: category, InApp: inApp, Email: email})
 	}
 
-	utils.SendJSON(w, http.StatusOK,
-		utils.SendResponse(preferences, i18n.ToLocalStringCtx(r.Context(), "Notification preferences fetched successfully")),
+	httpx.SendJSON(w, http.StatusOK,
+		httpx.SendResponse(preferences, i18n.ToLocalStringCtx(r.Context(), "Notification preferences fetched successfully")),
 	)
 	return nil
 }
@@ -183,11 +186,11 @@ func updateNotificationPreference(w http.ResponseWriter, r *http.Request) error 
 	}
 
 	reqBody := contracts.UpdateNotificationPreferenceReqBody{}
-	if err := utils.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
-		return utils.NewError(http.StatusBadRequest, err.Error())
+	if err := httpx.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
+		return httpx.NewError(http.StatusBadRequest, err.Error())
 	}
 	if !isNotificationCategory(reqBody.Category) {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown notification category"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown notification category"))
 	}
 
 	if err := queries.UpsertNotificationPreference(r.Context(), repository.UpsertNotificationPreferenceParams{
@@ -197,11 +200,11 @@ func updateNotificationPreference(w http.ResponseWriter, r *http.Request) error 
 		InApp:       *reqBody.InApp,
 		Email:       *reqBody.Email,
 	}); err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
-	utils.SendJSON(w, http.StatusOK,
-		utils.SendResponse(contracts.NotificationPreference{Category: reqBody.Category, InApp: *reqBody.InApp, Email: *reqBody.Email},
+	httpx.SendJSON(w, http.StatusOK,
+		httpx.SendResponse(contracts.NotificationPreference{Category: reqBody.Category, InApp: *reqBody.InApp, Email: *reqBody.Email},
 			i18n.ToLocalStringCtx(r.Context(), "Notification preference updated successfully")),
 	)
 	return nil

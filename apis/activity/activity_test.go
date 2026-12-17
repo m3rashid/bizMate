@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"bizMate/repository"
-	"bizMate/utils"
+	"bizMate/env"
 
 	"github.com/google/uuid"
 )
@@ -83,9 +83,9 @@ func TestParseActivityFilters(t *testing.T) {
 }
 
 func TestSetupHTTPRejectsUnauthenticatedRequests(t *testing.T) {
-	originalEnv := utils.Env
-	utils.Env = utils.Environment{IsProduction: false}
-	t.Cleanup(func() { utils.Env = originalEnv })
+	originalEnv := env.Env
+	env.Env = env.Environment{IsProduction: false}
+	t.Cleanup(func() { env.Env = originalEnv })
 
 	mux := http.NewServeMux()
 	SetupHTTP("/api/{workspaceId}/activity", mux)

@@ -4,7 +4,11 @@ import (
 	"bizMate/contracts"
 	"bizMate/i18n"
 	"bizMate/repository"
-	"bizMate/utils"
+	"bizMate/authn"
+	"bizMate/dbx"
+	"bizMate/httpx"
+	"bizMate/jobs"
+	"bizMate/shared"
 	"encoding/json"
 	"net/http"
 
@@ -12,31 +16,31 @@ import (
 )
 
 func updateFormBody(w http.ResponseWriter, r *http.Request) error {
-	userId, workspaceId := utils.UserAndWorkspaceIDsFromContext(r.Context())
-	userEmail := utils.UserEmailFromContext(r.Context())
+	userId, workspaceId := authn.UserAndWorkspaceIDsFromContext(r.Context())
+	userEmail := authn.UserEmailFromContext(r.Context())
 	if userId == uuid.Nil || workspaceId == uuid.Nil {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
 	}
 
 	_formId := r.PathValue("formId")
-	formUuid, err := utils.StringToUuid(_formId)
+	formUuid, err := shared.StringToUuid(_formId)
 	if err != nil || formUuid == uuid.Nil {
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid form id"))
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid form id"))
 	}
 
 	reqBody := contracts.FormBodyReqBody{}
-	if err := utils.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
-		go utils.LogErrorFor(update_form_body, userEmail, workspaceId, repository.FormObjectType, err)
-		return utils.NewError(http.StatusBadRequest, err.Error())
+	if err := httpx.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
+		go jobs.LogErrorFor(update_form_body, userEmail, workspaceId, repository.FormObjectType, err)
+		return httpx.NewError(http.StatusBadRequest, err.Error())
 	}
 
 	if len(reqBody.FormBody) == 0 {
-		return utils.NewError(http.StatusBadRequest)
+		return httpx.NewError(http.StatusBadRequest)
 	}
 
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
 	queries := repository.New(pgConn)
@@ -45,14 +49,14 @@ func updateFormBody(w http.ResponseWriter, r *http.Request) error {
 		WorkspaceID: workspaceId,
 	})
 	if err != nil || form.ID == uuid.Nil {
-		go utils.LogErrorFor(update_form_body, userEmail, workspaceId, repository.FormObjectType, err)
-		return utils.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Form not found"))
+		go jobs.LogErrorFor(update_form_body, userEmail, workspaceId, repository.FormObjectType, err)
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Form not found"))
 	}
 
 	validationErrors := repository.ValidateFormBodyMeta(i18n.LangFromContext(r.Context()), reqBody.FormBody)
 	if len(validationErrors) > 0 {
 		jsonStr, err := json.Marshal(validationErrors)
-		go utils.LogError(
+		go jobs.LogError(
 			update_form_body,
 			userEmail,
 			workspaceId,
@@ -61,9 +65,9 @@ func updateFormBody(w http.ResponseWriter, r *http.Request) error {
 		)
 
 		if err != nil {
-			return utils.NewError(http.StatusInternalServerError)
+			return httpx.NewError(http.StatusInternalServerError)
 		}
-		return utils.NewError(http.StatusBadRequest, string(jsonStr))
+		return httpx.NewError(http.StatusBadRequest, string(jsonStr))
 	}
 
 	if err = queries.UpdateFormBody(r.Context(), repository.UpdateFormBodyParams{
@@ -73,17 +77,17 @@ func updateFormBody(w http.ResponseWriter, r *http.Request) error {
 		SubmitText:  reqBody.SubmitText,
 		CancelText:  reqBody.CancelText,
 	}); err != nil {
-		go utils.LogErrorFor(update_form_body, userEmail, workspaceId, repository.FormObjectType, err, repository.LogData{"formId": form.ID.String()})
-		return utils.NewError(http.StatusInternalServerError)
+		go jobs.LogErrorFor(update_form_body, userEmail, workspaceId, repository.FormObjectType, err, repository.LogData{"formId": form.ID.String()})
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
-	go utils.LogInfo(
+	go jobs.LogInfo(
 		update_form_body,
 		userEmail,
 		workspaceId,
 		repository.FormObjectType,
 		repository.LogData{"form_id": form.ID.String()},
 	)
-	utils.SendJSON(w, http.StatusOK, utils.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "Form Body created successfully")))
+	httpx.SendJSON(w, http.StatusOK, httpx.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "Form Body created successfully")))
 	return nil
 }

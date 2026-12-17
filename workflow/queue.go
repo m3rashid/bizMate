@@ -6,7 +6,7 @@ import (
 	"errors"
 
 	"bizMate/repository"
-	"bizMate/utils"
+	"bizMate/jobs"
 )
 
 // Job is the whole message: the worker reads the run from Postgres, so the queue carries only a pointer.
@@ -17,9 +17,9 @@ type Job struct {
 }
 
 // jobQueue is set once at startup; when nil the engine executes inline, keeping single-process dev and tests working.
-var jobQueue utils.Queue
+var jobQueue jobs.Queue
 
-func SetQueue(q utils.Queue) {
+func SetQueue(q jobs.Queue) {
 	jobQueue = q
 }
 

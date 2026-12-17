@@ -3,12 +3,12 @@ package forms
 import (
 	"time"
 
-	"bizMate/utils"
+	"bizMate/dbx"
 
 	"github.com/google/uuid"
 )
 
-var localFormAnalyticsCache *utils.LocalCache[string, FormAnalysisResponse] = utils.NewLocalCache[string, FormAnalysisResponse]("formAnalytics", 100, 1*time.Hour, nil)
+var localFormAnalyticsCache *dbx.LocalCache[string, FormAnalysisResponse] = dbx.NewLocalCache[string, FormAnalysisResponse]("formAnalytics", 100, 1*time.Hour, nil)
 
 func addFormAnalyticsToCache(formId uuid.UUID, formAnalytics FormAnalysisResponse) {
 	localFormAnalyticsCache.Set(formId.String(), formAnalytics)

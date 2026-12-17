@@ -11,7 +11,7 @@ import (
 	"bizMate/repository"
 	notificationservice "bizMate/services/notifications"
 	permissionservice "bizMate/services/permissions"
-	"bizMate/utils"
+	"bizMate/jobs"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -19,9 +19,9 @@ import (
 
 // Seams kept as vars so unit tests can run without a database, the network or the log pub/sub.
 var (
-	logInfo    = utils.LogInfo
-	logWarning = utils.LogWarning
-	logError   = utils.LogError
+	logInfo    = jobs.LogInfo
+	logWarning = jobs.LogWarning
+	logError   = jobs.LogError
 	httpClient = &http.Client{
 		Timeout:   maxWebhookTimeout * time.Second,
 		Transport: &http.Transport{DialContext: safeDialContext},

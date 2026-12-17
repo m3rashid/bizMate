@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"time"
 
-	"bizMate/utils"
+	"bizMate/env"
 )
 
 func generateTransactionalMailBody(lang, receiverEmail, content string) string {
@@ -105,7 +105,7 @@ func generateTransactionalMailBody(lang, receiverEmail, content string) string {
 </html>`,
 		tr(lang, "Notification from Bizmate", nil),
 		tr(lang, "Company Logo", nil),
-		utils.Env.FrontendOrigin,
+		env.Env.FrontendOrigin,
 		content,
 		tr(lang, "If you have any questions or didn't expect this email, please contact the support team.", nil),
 		tr(lang, "Best regards,", nil),

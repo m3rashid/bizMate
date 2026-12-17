@@ -16,10 +16,14 @@ import (
 	"bizMate/apis/projects"
 	"bizMate/apis/tasks"
 	"bizMate/apis/workflows"
+	"bizMate/dbx"
+	"bizMate/env"
+	"bizMate/httpx"
 	"bizMate/i18n"
+	"bizMate/jobs"
 	"bizMate/mailer"
 	"bizMate/repository"
-	"bizMate/utils"
+	"bizMate/storage"
 	"bizMate/workflow"
 	"context"
 	"errors"
@@ -38,50 +42,50 @@ func init() {
 		return
 	}
 
-	utils.SetupEnv("cmd/api/.env.local")
-	utils.ValidateAPIEnv()
+	env.SetupEnv("cmd/api/.env.local")
+	env.ValidateAPIEnv()
 }
 
 func main() {
-	rateLimitMax := utils.RateLimitMax()
-	mongoDB, err := utils.GetMongoDB()
+	rateLimitMax := env.RateLimitMax()
+	mongoDB, err := dbx.GetMongoDB()
 	if err != nil {
 		log.Fatal(err)
 	}
 	if err := repository.CreateMongoCollectionIndices(context.Background(), mongoDB); err != nil {
 		log.Fatal("create MongoDB indexes: ", err)
 	}
-	if err := repository.EnsureActivityTTL(context.Background(), mongoDB, utils.Env.RetentionEnabled); err != nil {
+	if err := repository.EnsureActivityTTL(context.Background(), mongoDB, env.Env.RetentionEnabled); err != nil {
 		log.Fatal("configure activity retention: ", err)
 	}
 
-	utils.InitLogsLocalPubSub()
+	jobs.InitLogsLocalPubSub()
 	mailer.StartOutboxWorker()
 	notifications.StartEmailDigestWorker()
 	notifications.StartTaskReminderWorker()
 	calendar.StartCalendarReminderWorker()
-	utils.StartCleanupWorker()
+	storage.StartCleanupWorker()
 	workflowCtx, stopWorkflow := context.WithCancel(context.Background())
 	defer stopWorkflow()
 
 	// SSE listeners across API instances wake up from Postgres NOTIFY
-	if pgConn, err := utils.GetPostgresDB(); err == nil {
+	if pgConn, err := dbx.GetPostgresDB(); err == nil {
 		agentdomain.ListenForRunNotifications(workflowCtx, pgConn)
 	} else {
 		log.Println("agent run notifications disabled:", err)
 	}
-	if utils.Env.WorkflowQueueEnabled {
-		if utils.Env.WorkflowJobsQueueUrl == "" {
+	if env.Env.WorkflowQueueEnabled {
+		if env.Env.WorkflowJobsQueueUrl == "" {
 			log.Fatal("WORKFLOW_JOBS_QUEUE_URL must be set when WORKFLOW_QUEUE_ENABLED=true")
 		}
-		sqsClient, err := utils.GetSqsClient()
+		sqsClient, err := storage.GetSqsClient()
 		if err != nil {
 			log.Fatal(err)
 		}
 		// the worker owns execution and the scheduler; this process only enqueues, so no run executes twice
-		workflow.SetQueue(utils.NewSQSQueue(sqsClient, utils.Env.WorkflowJobsQueueUrl))
+		workflow.SetQueue(jobs.NewSQSQueue(sqsClient, env.Env.WorkflowJobsQueueUrl))
 	} else {
-		pgConn, err := utils.GetPostgresDB()
+		pgConn, err := dbx.GetPostgresDB()
 		if err != nil {
 			log.Fatal(err)
 		}
@@ -89,21 +93,21 @@ func main() {
 	}
 
 	// AGENTS_ENABLED is the global kill switch: without it no agent routes, scheduler or queue are wired at all.
-	if utils.Env.AgentsEnabled {
+	if env.Env.AgentsEnabled {
 		// without a queue the API executes agent runs inline (single-process dev) and therefore also owns the scheduler
-		if !utils.Env.AgentQueueEnabled {
+		if !env.Env.AgentQueueEnabled {
 			agentdomain.StartScheduler(workflowCtx, nil)
 			agentdomain.StartReconciler(workflowCtx)
 		}
-		if utils.Env.AgentQueueEnabled {
-			if utils.Env.AgentJobsQueueUrl == "" {
+		if env.Env.AgentQueueEnabled {
+			if env.Env.AgentJobsQueueUrl == "" {
 				log.Fatal("AGENT_JOBS_QUEUE_URL must be set when AGENT_QUEUE_ENABLED=true")
 			}
-			sqsClient, err := utils.GetSqsClient()
+			sqsClient, err := storage.GetSqsClient()
 			if err != nil {
 				log.Fatal(err)
 			}
-			agentdomain.SetQueue(utils.NewSQSQueue(sqsClient, utils.Env.AgentJobsQueueUrl))
+			agentdomain.SetQueue(jobs.NewSQSQueue(sqsClient, env.Env.AgentJobsQueueUrl))
 		}
 	}
 
@@ -115,7 +119,7 @@ func main() {
 	mcpMux := http.NewServeMux()
 
 	mux.HandleFunc("GET /api", func(w http.ResponseWriter, r *http.Request) {
-		utils.SendString(w, http.StatusOK, i18n.ToLocalStringCtx(r.Context(), "Hello, World!"))
+		httpx.SendString(w, http.StatusOK, i18n.ToLocalStringCtx(r.Context(), "Hello, World!"))
 	})
 	mux.Handle("/api/auth/", authMux)
 	mux.Handle("/api/oauth/", oauthMux)
@@ -129,7 +133,7 @@ func main() {
 	export.SetupHTTP("/api/{workspaceId}/export", workspaceMux)
 	activity.SetupHTTP("/api/{workspaceId}/activity", workspaceMux)
 	calendar.SetupHTTP("/api/{workspaceId}/calendar", workspaceMux)
-	if utils.Env.AgentsEnabled {
+	if env.Env.AgentsEnabled {
 		agents.SetupHTTP("/api/{workspaceId}/agents", workspaceMux)
 	}
 	tasks.SetupHTTP("/api/{workspaceId}/tasks", workspaceMux)
@@ -141,22 +145,22 @@ func main() {
 	auth.SetupHTTP("/api/auth", authMux)
 	go auth.MigrateTwoFactorSecrets()
 
-	var rateLimitStore utils.RateLimitStore = utils.NewMemoryRateLimitStore()
-	if client := utils.GetRedisClient(); client != nil {
-		rateLimitStore = utils.NewRedisRateLimitStore(client)
+	var rateLimitStore httpx.RateLimitStore = httpx.NewMemoryRateLimitStore()
+	if client := dbx.GetRedisClient(); client != nil {
+		rateLimitStore = httpx.NewRedisRateLimitStore(client)
 	}
 
 	var handler http.Handler = mux
 	// the request deadline matches the server write timeout; per-route tuning belongs to MD-254
-	handler = utils.Timeout(5 * time.Minute)(handler)
-	handler = utils.RateLimit(rateLimitMax, time.Minute, utils.ClientIP, rateLimitStore)(handler)
-	handler = utils.CSRF(utils.Env.FrontendOrigin)(handler)
+	handler = httpx.Timeout(5 * time.Minute)(handler)
+	handler = httpx.RateLimit(rateLimitMax, time.Minute, httpx.ClientIP, rateLimitStore)(handler)
+	handler = httpx.CSRF(env.Env.FrontendOrigin)(handler)
 	handler = i18n.Middleware(handler)
-	handler = utils.CORS([]string{utils.Env.FrontendOrigin}, true)(handler)
-	handler = utils.MetricsMiddleware(utils.Env.AppName)(handler)
-	handler = utils.Logger(os.Stdout)(handler)
-	handler = utils.RequestID(handler)
-	handler = utils.Recover(handler)
+	handler = httpx.CORS([]string{env.Env.FrontendOrigin}, true)(handler)
+	handler = httpx.MetricsMiddleware(env.Env.AppName)(handler)
+	handler = httpx.Logger(os.Stdout)(handler)
+	handler = httpx.RequestID(handler)
+	handler = httpx.Recover(handler)
 
 	rootMux := http.NewServeMux()
 	rootMux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
@@ -166,12 +170,12 @@ func main() {
 	rootMux.HandleFunc("GET /ready", func(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
 		defer cancel()
-		pool, err := utils.GetPostgresDB()
+		pool, err := dbx.GetPostgresDB()
 		if err != nil || pool.Ping(ctx) != nil {
 			w.WriteHeader(http.StatusServiceUnavailable)
 			return
 		}
-		if client := utils.GetRedisClient(); client != nil {
+		if client := dbx.GetRedisClient(); client != nil {
 			if err := client.Ping(ctx).Err(); err != nil {
 				w.WriteHeader(http.StatusServiceUnavailable)
 				return
@@ -180,11 +184,11 @@ func main() {
 		w.WriteHeader(http.StatusOK)
 	})
 	// the scrape endpoint stays outside the rest of the chain: no rate limit, no CORS, no auth
-	rootMux.Handle("GET /metrics", utils.MetricsHandler())
+	rootMux.Handle("GET /metrics", httpx.MetricsHandler())
 	rootMux.Handle("/", handler)
 
 	httpServer := &http.Server{
-		Addr:              ":" + utils.Env.Port,
+		Addr:              ":" + env.Env.Port,
 		Handler:           rootMux,
 		ReadHeaderTimeout: 30 * time.Second,
 		ReadTimeout:       30 * time.Second,
@@ -192,7 +196,7 @@ func main() {
 		IdleTimeout:       2 * time.Minute,
 	}
 
-	log.Println("Server is running in "+utils.Env.ServerMode+" mode on port:", utils.Env.Port)
+	log.Println("Server is running in "+env.Env.ServerMode+" mode on port:", env.Env.Port)
 	go func() {
 		if err := httpServer.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			log.Fatal(err)
@@ -208,7 +212,7 @@ func main() {
 	if err := httpServer.Shutdown(shutdownCtx); err != nil {
 		log.Println("forced shutdown after timeout:", err)
 	}
-	utils.ClosePostgresDB()
+	dbx.ClosePostgresDB()
 	if mongoDB != nil {
 		_ = mongoDB.Client().Disconnect(context.Background())
 	}

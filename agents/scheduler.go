@@ -8,9 +8,11 @@ import (
 	"strings"
 	"time"
 
+	"bizMate/dbx"
+	"bizMate/jobs"
 	"bizMate/repository"
 	"bizMate/services/notifications"
-	"bizMate/utils"
+	"bizMate/shared"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -95,7 +97,7 @@ func expireStaleApprovals(ctx context.Context, queries *repository.Queries) {
 	}
 }
 
-func StartScheduler(ctx context.Context, q utils.Queue) {
+func StartScheduler(ctx context.Context, q jobs.Queue) {
 	go func() {
 		ticker := time.NewTicker(30 * time.Second)
 		defer ticker.Stop()
@@ -110,8 +112,8 @@ func StartScheduler(ctx context.Context, q utils.Queue) {
 	}()
 }
 
-func runDueSchedules(ctx context.Context, q utils.Queue) {
-	pgConn, err := utils.GetPostgresDB()
+func runDueSchedules(ctx context.Context, q jobs.Queue) {
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
 		return
 	}
@@ -161,7 +163,7 @@ func runDueSchedules(ctx context.Context, q utils.Queue) {
 			continue
 		}
 
-		runID, idErr := utils.GenerateUuidV7()
+		runID, idErr := shared.GenerateUuidV7()
 		if idErr != nil {
 			continue
 		}
@@ -176,14 +178,14 @@ func runDueSchedules(ctx context.Context, q utils.Queue) {
 		if runErr != nil {
 			continue
 		}
-		go utils.LogInfo(repository.AgentEventRunProposed, "", schedule.WorkspaceID, repository.AgentObjectType, repository.LogData{
+		go jobs.LogInfo(repository.AgentEventRunProposed, "", schedule.WorkspaceID, repository.AgentObjectType, repository.LogData{
 			"agent_id": schedule.AgentID.String(), "owner_id": agentRow.OwnerID.String(), "run_id": run.ID.String(),
 		})
 		dispatchScheduledRun(ctx, q, queries, run.ID)
 	}
 }
 
-func dispatchScheduledRun(ctx context.Context, q utils.Queue, queries *repository.Queries, runID uuid.UUID) {
+func dispatchScheduledRun(ctx context.Context, q jobs.Queue, queries *repository.Queries, runID uuid.UUID) {
 	if q == nil {
 		go ExecuteRun(context.Background(), queries, runID)
 		return

@@ -5,15 +5,15 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"bizMate/utils"
+	"bizMate/env"
 
 	"github.com/google/uuid"
 )
 
 func TestWorkspaceHomeRouteRequiresAuth(t *testing.T) {
-	original := utils.Env
-	utils.Env.IsProduction = false
-	t.Cleanup(func() { utils.Env = original })
+	original := env.Env
+	env.Env.IsProduction = false
+	t.Cleanup(func() { env.Env = original })
 
 	mux := http.NewServeMux()
 	SetupHTTP("/api/{workspaceId}/dashboard", mux)

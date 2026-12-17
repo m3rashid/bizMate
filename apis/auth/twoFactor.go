@@ -15,7 +15,8 @@ import (
 	"time"
 
 	"bizMate/repository"
-	"bizMate/utils"
+	"bizMate/dbx"
+	"bizMate/env"
 
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
@@ -45,7 +46,7 @@ var totpValidateOpts = totp.ValidateOpts{
 
 // deriveTwoFactorKey derives a per-purpose subkey so trusted-device tokens can't be mistaken for ciphertexts.
 func deriveTwoFactorKey(purpose string) []byte {
-	mac := hmac.New(sha256.New, []byte(utils.Env.TwoFactorEncryptionKey))
+	mac := hmac.New(sha256.New, []byte(env.Env.TwoFactorEncryptionKey))
 	mac.Write([]byte(purpose))
 	return mac.Sum(nil)
 }
@@ -56,7 +57,7 @@ func twoFactorKey() []byte {
 
 // twoFactorLegacyKey is the pre-migration key (sha256 of session secret); it only reads old secrets and challenges.
 func twoFactorLegacyKey() []byte {
-	sum := sha256.Sum256([]byte(utils.Env.SessionSecret))
+	sum := sha256.Sum256([]byte(env.Env.SessionSecret))
 	return sum[:]
 }
 
@@ -124,7 +125,7 @@ func isLegacyTwoFactorSecret(encrypted string) bool {
 
 // MigrateTwoFactorSecrets re-encrypts session-secret-bound secrets; idempotent and concurrent-safe via compare-and-set.
 func MigrateTwoFactorSecrets() {
-	pgConn, err := utils.GetPostgresDB()
+	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
 		log.Println("two-factor migration skipped, database unavailable:", err)
 		return
