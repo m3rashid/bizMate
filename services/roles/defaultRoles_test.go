@@ -1,10 +1,9 @@
-package auth
+package roles
 
 import (
 	"testing"
 
 	"bizMate/repository"
-	"bizMate/services/roles"
 )
 
 func permissionsOf(role defaultRole) map[repository.ObjectType]repository.PermissionLevel {
@@ -34,12 +33,12 @@ func TestDefaultRolesExplainThemselves(t *testing.T) {
 		t.Fatalf("Owner must hold workspace admin, got level %d", got)
 	}
 
-	member, ok := byName[roles.DefaultMemberRoleName]
+	member, ok := byName[DefaultMemberRoleName]
 	if !ok {
 		t.Fatal("missing Member role")
 	}
-	if len(member.permissions) != len(roles.DefaultMemberRolePermissions()) {
-		t.Fatalf("Member must match the role invitees receive: %d permissions, want %d", len(member.permissions), len(roles.DefaultMemberRolePermissions()))
+	if len(member.permissions) != len(DefaultMemberRolePermissions()) {
+		t.Fatalf("Member must match the role invitees receive: %d permissions, want %d", len(member.permissions), len(DefaultMemberRolePermissions()))
 	}
 
 	viewer, ok := byName[defaultViewerRoleName]

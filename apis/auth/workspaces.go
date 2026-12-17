@@ -9,6 +9,7 @@ import (
 	"bizMate/jobs"
 	"bizMate/mailer"
 	"bizMate/repository"
+	"bizMate/services/workspaces"
 	"bizMate/shared"
 	"context"
 	"net/http"
@@ -70,82 +71,17 @@ func createWorkspace(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, err.Error())
 	}
 
-	newWorkspaceId, err := shared.GenerateUuidV7()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-
-	newBarePermissionId, err := shared.GenerateUuidV7()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-
-	queries := repository.New(pgConn)
-	tx, err := pgConn.Begin(r.Context())
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-
-	txQueries := queries.WithTx(tx)
-
-	workspace, err := txQueries.CreateWorkspace(r.Context(), repository.CreateWorkspaceParams{
-		ID:          newWorkspaceId,
-		CreatedByID: userId,
+	workspace, err := workspaces.Create(r.Context(), userId, workspaces.CreateInput{
 		Name:        reqBody.Name,
 		Color:       reqBody.Color,
-		Description: &reqBody.Description,
+		Description: reqBody.Description,
 	})
-
 	if err != nil {
-		go jobs.LogErrorFor(create_workspace, userEmail, newWorkspaceId, repository.WorkspaceObjectType, err)
-		_ = tx.Rollback(r.Context())
+		go jobs.LogErrorFor(create_workspace, userEmail, uuid.Nil, repository.WorkspaceObjectType, err)
 		return httpx.NewError(http.StatusInternalServerError)
 	}
 
-	if err = txQueries.AddUserToWorkspace(r.Context(), repository.AddUserToWorkspaceParams{
-		UserID:      userId,
-		WorkspaceID: newWorkspaceId,
-	}); err != nil {
-		go jobs.LogErrorFor(create_workspace, userEmail, newWorkspaceId, repository.WorkspaceObjectType, err)
-		_ = tx.Rollback(r.Context())
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-
-	if err := txQueries.AddBarePermissionToUser(r.Context(), repository.AddBarePermissionToUserParams{
-		ID:          newBarePermissionId,
-		UserID:      userId,
-		WorkspaceID: newWorkspaceId,
-		ObjectType:  repository.WorkspaceObjectType,
-		Level:       repository.PermissionLevelAdmin,
-	}); err != nil {
-		go jobs.LogErrorFor(create_workspace, userEmail, newWorkspaceId, repository.WorkspaceObjectType, err)
-		_ = tx.Rollback(r.Context())
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-
-	if err := seedDefaultRoles(r.Context(), txQueries, newWorkspaceId, userId); err != nil {
-		go jobs.LogErrorFor(create_workspace, userEmail, newWorkspaceId, repository.WorkspaceObjectType, err)
-		_ = tx.Rollback(r.Context())
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-
-	err = tx.Commit(r.Context())
-	if err != nil {
-		go jobs.LogErrorFor(create_workspace, userEmail, newWorkspaceId, repository.WorkspaceObjectType, err)
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	go jobs.LogInfo(
-		create_workspace,
-		userEmail,
-		newWorkspaceId,
-		repository.WorkspaceObjectType,
-		repository.LogData{"name": workspace.Name},
-	)
+	go jobs.LogInfo(create_workspace, userEmail, workspace.ID, repository.WorkspaceObjectType, repository.LogData{"name": workspace.Name})
 	httpx.SendJSON(w, http.StatusOK, httpx.SendResponse(contracts.WorkspaceFromModel(workspace), i18n.ToLocalStringCtx(r.Context(), "Workspace created successfully")))
 	return nil
 }

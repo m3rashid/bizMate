@@ -1,10 +1,9 @@
-package auth
+package roles
 
 import (
 	"context"
 
 	"bizMate/repository"
-	"bizMate/services/roles"
 	"bizMate/shared"
 
 	"github.com/google/uuid"
@@ -69,9 +68,9 @@ func defaultRoles() []defaultRole {
 			permissions: permissionsFor(allWorkspaceObjectTypes(), repository.PermissionLevelRead|repository.PermissionLevelCreate|repository.PermissionLevelUpdate|repository.PermissionLevelDelete|repository.PermissionLevelExport),
 		},
 		{
-			name:        roles.DefaultMemberRoleName,
-			description: roles.DefaultMemberRoleDescription,
-			permissions: roles.DefaultMemberRolePermissions(),
+			name:        DefaultMemberRoleName,
+			description: DefaultMemberRoleDescription,
+			permissions: DefaultMemberRolePermissions(),
 		},
 		{
 			name:        defaultViewerRoleName,
@@ -95,8 +94,8 @@ func defaultRoles() []defaultRole {
 	}
 }
 
-// seedDefaultRoles gives a new workspace Owner/Admin/Member/Viewer roles, creator as Owner, so the page isn't empty.
-func seedDefaultRoles(ctx context.Context, queries roles.Queries, workspaceId, createdById uuid.UUID) error {
+// SeedDefaultRoles gives a new workspace Owner/Admin/Member/Viewer roles, creator as Owner, so the page isn't empty.
+func SeedDefaultRoles(ctx context.Context, queries Queries, workspaceId, createdById uuid.UUID) error {
 	for _, role := range defaultRoles() {
 		roleId, err := shared.GenerateUuidV7()
 		if err != nil {
