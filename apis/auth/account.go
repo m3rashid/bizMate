@@ -218,6 +218,13 @@ func changeEmail(w http.ResponseWriter, r *http.Request) error {
 		return utils.NewError(http.StatusConflict, i18n.ToLocalStringCtx(r.Context(), "Password changed meanwhile, try again"))
 	}
 
+	// activity logs are keyed by email: re-key them so the history survives the change. Best-effort, never blocks the change.
+	if mongoConn, err := utils.GetMongoDB(); err == nil {
+		if err := repository.UpdateActivityUserEmail(r.Context(), mongoConn, user.Email, newEmail); err != nil {
+			go utils.LogError(change_email, userEmail, uuid.Nil, repository.UserObjectType, repository.LogData{"error": "activity email re-key failed: " + err.Error()})
+		}
+	}
+
 	if err := queries.RevokeAllUserSessions(r.Context(), userId); err != nil {
 		return utils.NewError(http.StatusInternalServerError)
 	}

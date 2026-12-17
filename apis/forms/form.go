@@ -365,16 +365,17 @@ func deleteFormById(w http.ResponseWriter, r *http.Request) error {
 		}
 	}
 
-	mongoDb, err := utils.GetMongoDB()
-	if err != nil {
-		return utils.NewError(http.StatusInternalServerError)
-	}
-	if err := repository.DeleteFormDraftsByFormId(r.Context(), mongoDb, repository.GetAllFormResponsesParams{
-		FormID:      formId,
-		WorkspaceID: workspaceId,
-	}); err != nil {
-		go utils.LogError(delete_form, userEmail, workspaceId, repository.FormObjectType, repository.LogData{"error": "cascade delete of drafts failed: " + err.Error(), "formId": formId.String()})
-		return utils.NewError(http.StatusInternalServerError)
+	// Mongo cleanup is best-effort: the form is already deleted in Postgres, so a failure here must not report an error.
+	if mongoDb, err := utils.GetMongoDB(); err == nil {
+		if err := repository.DeleteFormDraftsByFormId(r.Context(), mongoDb, repository.GetAllFormResponsesParams{
+			FormID:      formId,
+			WorkspaceID: workspaceId,
+		}); err != nil {
+			go utils.LogError(delete_form, userEmail, workspaceId, repository.FormObjectType, repository.LogData{"error": "cascade delete of drafts failed: " + err.Error(), "formId": formId.String()})
+		}
+		if err := repository.DeleteFormViewsByFormId(r.Context(), mongoDb, formId); err != nil {
+			go utils.LogError(delete_form, userEmail, workspaceId, repository.FormObjectType, repository.LogData{"error": "cascade delete of views failed: " + err.Error(), "formId": formId.String()})
+		}
 	}
 
 	go utils.LogInfo(delete_form,

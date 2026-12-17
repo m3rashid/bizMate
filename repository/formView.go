@@ -59,6 +59,22 @@ func CreateFormView(ctx context.Context, db *mongo.Database, params CreateFormVi
 	return err
 }
 
+// DeleteFormViewsByFormId removes the view documents of a deleted form; the TTL alone would keep them for 180 days.
+func DeleteFormViewsByFormId(ctx context.Context, db *mongo.Database, formID uuid.UUID) error {
+	_, err := db.Collection(FORM_VIEWS_COLLECTION_NAME).DeleteMany(ctx, bson.D{
+		{Key: "form_id", Value: formID.String()},
+	})
+	return err
+}
+
+// DeleteFormViewsByWorkspace removes the view documents of a deleted workspace.
+func DeleteFormViewsByWorkspace(ctx context.Context, db *mongo.Database, workspaceID uuid.UUID) error {
+	_, err := db.Collection(FORM_VIEWS_COLLECTION_NAME).DeleteMany(ctx, bson.D{
+		{Key: "workspace_id", Value: workspaceID.String()},
+	})
+	return err
+}
+
 // GetFormViewStats aggregates in Mongo so unique views by source and device stay bounded however many documents exist.
 func GetFormViewStats(ctx context.Context, db *mongo.Database, formId, workspaceId uuid.UUID) (int64, map[string]int, map[string]int, error) {
 	type bucket struct {
@@ -66,9 +82,11 @@ func GetFormViewStats(ctx context.Context, db *mongo.Database, formId, workspace
 		N  int    `bson:"n"`
 	}
 	var result struct {
-		Total   []struct{ N int64 `bson:"n"` } `bson:"total"`
-		Sources []bucket                     `bson:"sources"`
-		Devices []bucket                     `bson:"devices"`
+		Total []struct {
+			N int64 `bson:"n"`
+		} `bson:"total"`
+		Sources []bucket `bson:"sources"`
+		Devices []bucket `bson:"devices"`
 	}
 	cursor, err := db.Collection(FORM_VIEWS_COLLECTION_NAME).Aggregate(ctx, bson.A{
 		bson.D{{Key: "$match", Value: bson.D{

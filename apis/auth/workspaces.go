@@ -339,6 +339,17 @@ func deleteWorkspace(w http.ResponseWriter, r *http.Request) error {
 		return utils.NewError(http.StatusInternalServerError)
 	}
 
+	// Mongo data has no FK to Postgres: drop the workspace's drafts and views instead of waiting for their TTLs.
+	// Best-effort after the commit: the workspace is already gone, so a cleanup failure must not fail the request.
+	if mongoConn, err := utils.GetMongoDB(); err == nil {
+		if err := repository.DeleteFormDraftsByWorkspace(r.Context(), mongoConn, workspaceId); err != nil {
+			go utils.LogError(delete_workspace, userEmail, workspaceId, repository.WorkspaceObjectType, repository.LogData{"error": "mongo drafts cleanup failed: " + err.Error()})
+		}
+		if err := repository.DeleteFormViewsByWorkspace(r.Context(), mongoConn, workspaceId); err != nil {
+			go utils.LogError(delete_workspace, userEmail, workspaceId, repository.WorkspaceObjectType, repository.LogData{"error": "mongo views cleanup failed: " + err.Error()})
+		}
+	}
+
 	go utils.LogInfo(delete_workspace, userEmail, workspaceId, repository.WorkspaceObjectType)
 	utils.SendJSON(w, http.StatusOK, utils.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "Workspace deleted successfully")))
 	return nil

@@ -93,6 +93,15 @@ func userActivityFilter(userEmail string, filters ActivityFilters) bson.D {
 	return append(bson.D{{Key: "uEmail", Value: userEmail}}, activityFilters(filters)...)
 }
 
+// UpdateActivityUserEmail re-keys a user's history after an email change: logs are stored by email, not id.
+func UpdateActivityUserEmail(ctx context.Context, db *mongo.Database, oldEmail, newEmail string) error {
+	_, err := db.Collection(LOG_COLLECTION_NAME).UpdateMany(ctx,
+		bson.D{{Key: "uEmail", Value: oldEmail}},
+		bson.D{{Key: "$set", Value: bson.D{{Key: "uEmail", Value: newEmail}}}},
+	)
+	return err
+}
+
 func decodeActivityCursor(ctx context.Context, cursor *mongo.Cursor) ([]Log, error) {
 	logs := []Log{}
 	for cursor.Next(ctx) {
@@ -189,17 +198,7 @@ func PaginateSingleUserActivity(
 	if err != nil {
 		return nil, err
 	}
-
-	logs := []Log{}
-	for cursor.Next(ctx) {
-		var res Log
-		if err := cursor.Decode(&res); err != nil {
-			return nil, err
-		}
-		logs = append(logs, res)
-	}
-
-	return logs, nil
+	return decodeActivityCursor(ctx, cursor)
 }
 
 type PaginateUserActivityParams struct {

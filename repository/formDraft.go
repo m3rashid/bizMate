@@ -69,3 +69,11 @@ func DeleteFormDraftsByFormId(ctx context.Context, db *mongo.Database, params Ge
 	})
 	return err
 }
+
+// DeleteFormDraftsByWorkspace drops every draft of a deleted workspace instead of waiting for the TTL.
+func DeleteFormDraftsByWorkspace(ctx context.Context, db *mongo.Database, workspaceID uuid.UUID) error {
+	_, err := db.Collection(FORM_DRAFTS_COLLECTION_NAME).DeleteMany(ctx, bson.D{
+		{Key: "workspace_id", Value: workspaceID.String()},
+	})
+	return err
+}
