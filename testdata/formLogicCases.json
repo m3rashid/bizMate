@@ -1,0 +1,1585 @@
+{
+  "conditionSetCases": [
+    {
+      "name": "equals matches a string",
+      "set": {
+        "match": "all",
+        "groups": [
+          {
+            "match": "all",
+            "conditions": [
+              {
+                "field": "name",
+                "operator": "equals",
+                "value": "Alice"
+              }
+            ]
+          }
+        ]
+      },
+      "payload": {
+        "name": "Alice",
+        "age": 30,
+        "count": "5",
+        "role": "admin",
+        "bio": "",
+        "nickname": null,
+        "active": true,
+        "tags": [
+          "go",
+          "ts"
+        ],
+        "emptyList": [],
+        "profile": {
+          "address": {
+            "city": "Berlin"
+          }
+        }
+      },
+      "expected": true
+    },
+    {
+      "name": "equals compares a numeric string with a number",
+      "set": {
+        "match": "all",
+        "groups": [
+          {
+            "match": "all",
+            "conditions": [
+              {
+                "field": "count",
+                "operator": "equals",
+                "value": 5
+              }
+            ]
+          }
+        ]
+      },
+      "payload": {
+        "count": "5"
+      },
+      "expected": true
+    },
+    {
+      "name": "equals rejects a different value",
+      "set": {
+        "match": "all",
+        "groups": [
+          {
+            "match": "all",
+            "conditions": [
+              {
+                "field": "name",
+                "operator": "equals",
+                "value": "Bob"
+              }
+            ]
+          }
+        ]
+      },
+      "payload": {
+        "name": "Alice"
+      },
+      "expected": false
+    },
+    {
+      "name": "equals compares booleans",
+      "set": {
+        "match": "all",
+        "groups": [
+          {
+            "match": "all",
+            "conditions": [
+              {
+                "field": "active",
+                "operator": "equals",
+                "value": true
+              }
+            ]
+          }
+        ]
+      },
+      "payload": {
+        "active": true
+      },
+      "expected": true
+    },
+    {
+      "name": "not_equals matches a different value",
+      "set": {
+        "match": "all",
+        "groups": [
+          {
+            "match": "all",
+            "conditions": [
+              {
+                "field": "name",
+                "operator": "not_equals",
+                "value": "Bob"
+              }
+            ]
+          }
+        ]
+      },
+      "payload": {
+        "name": "Alice"
+      },
+      "expected": true
+    },
+    {
+      "name": "not_equals rejects the same value",
+      "set": {
+        "match": "all",
+        "groups": [
+          {
+            "match": "all",
+            "conditions": [
+              {
+                "field": "name",
+                "operator": "not_equals",
+                "value": "Alice"
+              }
+            ]
+          }
+        ]
+      },
+      "payload": {
+        "name": "Alice"
+      },
+      "expected": false
+    },
+    {
+      "name": "not_equals is false when the field is missing",
+      "set": {
+        "match": "all",
+        "groups": [
+          {
+            "match": "all",
+            "conditions": [
+              {
+                "field": "missing",
+                "operator": "not_equals",
+                "value": "x"
+              }
+            ]
+          }
+        ]
+      },
+      "payload": {
+        "name": "Alice"
+      },
+      "expected": false
+    },
+    {
+      "name": "contains matches a substring",
+      "set": {
+        "match": "all",
+        "groups": [
+          {
+            "match": "all",
+            "conditions": [
+              {
+                "field": "name",
+                "operator": "contains",
+                "value": "lic"
+              }
+            ]
+          }
+        ]
+      },
+      "payload": {
+        "name": "Alice"
+      },
+      "expected": true
+    },
+    {
+      "name": "contains rejects a missing substring",
+      "set": {
+        "match": "all",
+        "groups": [
+          {
+            "match": "all",
+            "conditions": [
+              {
+                "field": "name",
+                "operator": "contains",
+                "value": "zzz"
+              }
+            ]
+          }
+        ]
+      },
+      "payload": {
+        "name": "Alice"
+      },
+      "expected": false
+    },
+    {
+      "name": "not_contains matches a missing substring",
+      "set": {
+        "match": "all",
+        "groups": [
+          {
+            "match": "all",
+            "conditions": [
+              {
+                "field": "name",
+                "operator": "not_contains",
+                "value": "zzz"
+              }
+            ]
+          }
+        ]
+      },
+      "payload": {
+        "name": "Alice"
+      },
+      "expected": true
+    },
+    {
+      "name": "not_contains rejects a present substring",
+      "set": {
+        "match": "all",
+        "groups": [
+          {
+            "match": "all",
+            "conditions": [
+              {
+                "field": "name",
+                "operator": "not_contains",
+                "value": "Ali"
+              }
+            ]
+          }
+        ]
+      },
+      "payload": {
+        "name": "Alice"
+      },
+      "expected": false
+    },
+    {
+      "name": "starts_with matches a prefix",
+      "set": {
+        "match": "all",
+        "groups": [
+          {
+            "match": "all",
+            "conditions": [
+              {
+                "field": "name",
+                "operator": "starts_with",
+                "value": "Al"
+              }
+            ]
+          }
+        ]
+      },
+      "payload": {
+        "name": "Alice"
+      },
+      "expected": true
+    },
+    {
+      "name": "starts_with rejects another prefix",
+      "set": {
+        "match": "all",
+        "groups": [
+          {
+            "match": "all",
+            "conditions": [
+              {
+                "field": "name",
+                "operator": "starts_with",
+                "value": "li"
+              }
+            ]
+          }
+        ]
+      },
+      "payload": {
+        "name": "Alice"
+      },
+      "expected": false
+    },
+    {
+      "name": "ends_with matches a suffix",
+      "set": {
+        "match": "all",
+        "groups": [
+          {
+            "match": "all",
+            "conditions": [
+              {
+                "field": "name",
+                "operator": "ends_with",
+                "value": "ice"
+              }
+            ]
+          }
+        ]
+      },
+      "payload": {
+        "name": "Alice"
+      },
+      "expected": true
+    },
+    {
+      "name": "ends_with rejects another suffix",
+      "set": {
+        "match": "all",
+        "groups": [
+          {
+            "match": "all",
+            "conditions": [
+              {
+                "field": "name",
+                "operator": "ends_with",
+                "value": "Ali"
+              }
+            ]
+          }
+        ]
+      },
+      "payload": {
+        "name": "Alice"
+      },
+      "expected": false
+    },
+    {
+      "name": "gt compares numbers",
+      "set": {
+        "match": "all",
+        "groups": [
+          {
+            "match": "all",
+            "conditions": [
+              {
+                "field": "age",
+                "operator": "gt",
+                "value": 18
+              }
+            ]
+          }
+        ]
+      },
+      "payload": {
+        "age": 30
+      },
+      "expected": true
+    },
+    {
+      "name": "gt rejects equal values",
+      "set": {
+        "match": "all",
+        "groups": [
+          {
+            "match": "all",
+            "conditions": [
+              {
+                "field": "age",
+                "operator": "gt",
+                "value": 30
+              }
+            ]
+          }
+        ]
+      },
+      "payload": {
+        "age": 30
+      },
+      "expected": false
+    },
+    {
+      "name": "gt parses a numeric string",
+      "set": {
+        "match": "all",
+        "groups": [
+          {
+            "match": "all",
+            "conditions": [
+              {
+                "field": "count",
+                "operator": "gt",
+                "value": 4
+              }
+            ]
+          }
+        ]
+      },
+      "payload": {
+        "count": "5"
+      },
+      "expected": true
+    },
+    {
+      "name": "gt rejects non-numeric values",
+      "set": {
+        "match": "all",
+        "groups": [
+          {
+            "match": "all",
+            "conditions": [
+              {
+                "field": "name",
+                "operator": "gt",
+                "value": 1
+              }
+            ]
+          }
+        ]
+      },
+      "payload": {
+        "name": "Alice"
+      },
+      "expected": false
+    },
+    {
+      "name": "gte accepts equal values",
+      "set": {
+        "match": "all",
+        "groups": [
+          {
+            "match": "all",
+            "conditions": [
+              {
+                "field": "age",
+                "operator": "gte",
+                "value": 30
+              }
+            ]
+          }
+        ]
+      },
+      "payload": {
+        "age": 30
+      },
+      "expected": true
+    },
+    {
+      "name": "gte rejects smaller values",
+      "set": {
+        "match": "all",
+        "groups": [
+          {
+            "match": "all",
+            "conditions": [
+              {
+                "field": "age",
+                "operator": "gte",
+                "value": 31
+              }
+            ]
+          }
+        ]
+      },
+      "payload": {
+        "age": 30
+      },
+      "expected": false
+    },
+    {
+      "name": "lt compares numbers",
+      "set": {
+        "match": "all",
+        "groups": [
+          {
+            "match": "all",
+            "conditions": [
+              {
+                "field": "age",
+                "operator": "lt",
+                "value": 40
+              }
+            ]
+          }
+        ]
+      },
+      "payload": {
+        "age": 30
+      },
+      "expected": true
+    },
+    {
+      "name": "lt rejects equal values",
+      "set": {
+        "match": "all",
+        "groups": [
+          {
+            "match": "all",
+            "conditions": [
+              {
+                "field": "age",
+                "operator": "lt",
+                "value": 30
+              }
+            ]
+          }
+        ]
+      },
+      "payload": {
+        "age": 30
+      },
+      "expected": false
+    },
+    {
+      "name": "lte accepts equal values",
+      "set": {
+        "match": "all",
+        "groups": [
+          {
+            "match": "all",
+            "conditions": [
+              {
+                "field": "age",
+                "operator": "lte",
+                "value": 30
+              }
+            ]
+          }
+        ]
+      },
+      "payload": {
+        "age": 30
+      },
+      "expected": true
+    },
+    {
+      "name": "lte rejects larger values",
+      "set": {
+        "match": "all",
+        "groups": [
+          {
+            "match": "all",
+            "conditions": [
+              {
+                "field": "age",
+                "operator": "lte",
+                "value": 29
+              }
+            ]
+          }
+        ]
+      },
+      "payload": {
+        "age": 30
+      },
+      "expected": false
+    },
+    {
+      "name": "in matches a list member",
+      "set": {
+        "match": "all",
+        "groups": [
+          {
+            "match": "all",
+            "conditions": [
+              {
+                "field": "role",
+                "operator": "in",
+                "value": [
+                  "admin",
+                  "owner"
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "payload": {
+        "role": "admin"
+      },
+      "expected": true
+    },
+    {
+      "name": "in rejects a non-member",
+      "set": {
+        "match": "all",
+        "groups": [
+          {
+            "match": "all",
+            "conditions": [
+              {
+                "field": "role",
+                "operator": "in",
+                "value": [
+                  "member",
+                  "guest"
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "payload": {
+        "role": "admin"
+      },
+      "expected": false
+    },
+    {
+      "name": "exists matches a present field",
+      "set": {
+        "match": "all",
+        "groups": [
+          {
+            "match": "all",
+            "conditions": [
+              {
+                "field": "name",
+                "operator": "exists"
+              }
+            ]
+          }
+        ]
+      },
+      "payload": {
+        "name": "Alice"
+      },
+      "expected": true
+    },
+    {
+      "name": "exists rejects a missing field",
+      "set": {
+        "match": "all",
+        "groups": [
+          {
+            "match": "all",
+            "conditions": [
+              {
+                "field": "missing",
+                "operator": "exists"
+              }
+            ]
+          }
+        ]
+      },
+      "payload": {
+        "name": "Alice"
+      },
+      "expected": false
+    },
+    {
+      "name": "exists rejects a null field",
+      "set": {
+        "match": "all",
+        "groups": [
+          {
+            "match": "all",
+            "conditions": [
+              {
+                "field": "nickname",
+                "operator": "exists"
+              }
+            ]
+          }
+        ]
+      },
+      "payload": {
+        "nickname": null
+      },
+      "expected": false
+    },
+    {
+      "name": "not_exists matches a missing field",
+      "set": {
+        "match": "all",
+        "groups": [
+          {
+            "match": "all",
+            "conditions": [
+              {
+                "field": "missing",
+                "operator": "not_exists"
+              }
+            ]
+          }
+        ]
+      },
+      "payload": {
+        "name": "Alice"
+      },
+      "expected": true
+    },
+    {
+      "name": "not_exists rejects a present field",
+      "set": {
+        "match": "all",
+        "groups": [
+          {
+            "match": "all",
+            "conditions": [
+              {
+                "field": "name",
+                "operator": "not_exists"
+              }
+            ]
+          }
+        ]
+      },
+      "payload": {
+        "name": "Alice"
+      },
+      "expected": false
+    },
+    {
+      "name": "is_empty matches an empty string",
+      "set": {
+        "match": "all",
+        "groups": [
+          {
+            "match": "all",
+            "conditions": [
+              {
+                "field": "bio",
+                "operator": "is_empty"
+              }
+            ]
+          }
+        ]
+      },
+      "payload": {
+        "bio": ""
+      },
+      "expected": true
+    },
+    {
+      "name": "is_empty matches an empty list",
+      "set": {
+        "match": "all",
+        "groups": [
+          {
+            "match": "all",
+            "conditions": [
+              {
+                "field": "emptyList",
+                "operator": "is_empty"
+              }
+            ]
+          }
+        ]
+      },
+      "payload": {
+        "emptyList": []
+      },
+      "expected": true
+    },
+    {
+      "name": "is_empty matches a missing field",
+      "set": {
+        "match": "all",
+        "groups": [
+          {
+            "match": "all",
+            "conditions": [
+              {
+                "field": "missing",
+                "operator": "is_empty"
+              }
+            ]
+          }
+        ]
+      },
+      "payload": {
+        "name": "Alice"
+      },
+      "expected": true
+    },
+    {
+      "name": "is_empty rejects a filled field",
+      "set": {
+        "match": "all",
+        "groups": [
+          {
+            "match": "all",
+            "conditions": [
+              {
+                "field": "name",
+                "operator": "is_empty"
+              }
+            ]
+          }
+        ]
+      },
+      "payload": {
+        "name": "Alice"
+      },
+      "expected": false
+    },
+    {
+      "name": "is_empty rejects a non-empty object",
+      "set": {
+        "match": "all",
+        "groups": [
+          {
+            "match": "all",
+            "conditions": [
+              {
+                "field": "profile",
+                "operator": "is_empty"
+              }
+            ]
+          }
+        ]
+      },
+      "payload": {
+        "profile": {
+          "address": {
+            "city": "Berlin"
+          }
+        }
+      },
+      "expected": false
+    },
+    {
+      "name": "dotted path walks nested objects",
+      "set": {
+        "match": "all",
+        "groups": [
+          {
+            "match": "all",
+            "conditions": [
+              {
+                "field": "profile.address.city",
+                "operator": "equals",
+                "value": "Berlin"
+              }
+            ]
+          }
+        ]
+      },
+      "payload": {
+        "profile": {
+          "address": {
+            "city": "Berlin"
+          }
+        }
+      },
+      "expected": true
+    },
+    {
+      "name": "dotted path rejects a missing segment",
+      "set": {
+        "match": "all",
+        "groups": [
+          {
+            "match": "all",
+            "conditions": [
+              {
+                "field": "profile.address.zip",
+                "operator": "equals",
+                "value": "10115"
+              }
+            ]
+          }
+        ]
+      },
+      "payload": {
+        "profile": {
+          "address": {
+            "city": "Berlin"
+          }
+        }
+      },
+      "expected": false
+    },
+    {
+      "name": "trigger prefix resolves nested fields",
+      "set": {
+        "match": "all",
+        "groups": [
+          {
+            "match": "all",
+            "conditions": [
+              {
+                "field": "trigger.profile.address.city",
+                "operator": "equals",
+                "value": "Berlin"
+              }
+            ]
+          }
+        ]
+      },
+      "payload": {
+        "profile": {
+          "address": {
+            "city": "Berlin"
+          }
+        }
+      },
+      "expected": true
+    },
+    {
+      "name": "trigger prefix is stripped from plain fields",
+      "set": {
+        "match": "all",
+        "groups": [
+          {
+            "match": "all",
+            "conditions": [
+              {
+                "field": "trigger.name",
+                "operator": "equals",
+                "value": "Alice"
+              }
+            ]
+          }
+        ]
+      },
+      "payload": {
+        "name": "Alice"
+      },
+      "expected": true
+    },
+    {
+      "name": "dotted path indexes into an array",
+      "set": {
+        "match": "all",
+        "groups": [
+          {
+            "match": "all",
+            "conditions": [
+              {
+                "field": "items.0.id",
+                "operator": "exists"
+              }
+            ]
+          }
+        ]
+      },
+      "payload": {
+        "items": [
+          {
+            "id": 7
+          }
+        ]
+      },
+      "expected": false
+    },
+    {
+      "name": "root any matches when one group matches",
+      "set": {
+        "match": "any",
+        "groups": [
+          {
+            "match": "all",
+            "conditions": [
+              {
+                "field": "name",
+                "operator": "equals",
+                "value": "Bob"
+              }
+            ]
+          },
+          {
+            "match": "all",
+            "conditions": [
+              {
+                "field": "role",
+                "operator": "equals",
+                "value": "admin"
+              }
+            ]
+          }
+        ]
+      },
+      "payload": {
+        "name": "Alice",
+        "role": "admin"
+      },
+      "expected": true
+    },
+    {
+      "name": "root any rejects when no group matches",
+      "set": {
+        "match": "any",
+        "groups": [
+          {
+            "match": "all",
+            "conditions": [
+              {
+                "field": "name",
+                "operator": "equals",
+                "value": "Bob"
+              }
+            ]
+          },
+          {
+            "match": "all",
+            "conditions": [
+              {
+                "field": "role",
+                "operator": "equals",
+                "value": "member"
+              }
+            ]
+          }
+        ]
+      },
+      "payload": {
+        "name": "Alice",
+        "role": "admin"
+      },
+      "expected": false
+    },
+    {
+      "name": "root all rejects when one group fails",
+      "set": {
+        "match": "all",
+        "groups": [
+          {
+            "match": "any",
+            "conditions": [
+              {
+                "field": "name",
+                "operator": "equals",
+                "value": "Alice"
+              },
+              {
+                "field": "age",
+                "operator": "gt",
+                "value": 100
+              }
+            ]
+          },
+          {
+            "match": "all",
+            "conditions": [
+              {
+                "field": "role",
+                "operator": "equals",
+                "value": "member"
+              }
+            ]
+          }
+        ]
+      },
+      "payload": {
+        "name": "Alice",
+        "age": 30,
+        "role": "admin"
+      },
+      "expected": false
+    },
+    {
+      "name": "group any matches when one condition matches",
+      "set": {
+        "match": "all",
+        "groups": [
+          {
+            "match": "any",
+            "conditions": [
+              {
+                "field": "name",
+                "operator": "equals",
+                "value": "Bob"
+              },
+              {
+                "field": "age",
+                "operator": "gt",
+                "value": 18
+              }
+            ]
+          }
+        ]
+      },
+      "payload": {
+        "name": "Alice",
+        "age": 30
+      },
+      "expected": true
+    },
+    {
+      "name": "group any rejects when no condition matches",
+      "set": {
+        "match": "all",
+        "groups": [
+          {
+            "match": "any",
+            "conditions": [
+              {
+                "field": "name",
+                "operator": "equals",
+                "value": "Bob"
+              },
+              {
+                "field": "age",
+                "operator": "gt",
+                "value": 100
+              }
+            ]
+          }
+        ]
+      },
+      "payload": {
+        "name": "Alice",
+        "age": 30
+      },
+      "expected": false
+    },
+    {
+      "name": "empty groups always match",
+      "set": {
+        "match": "all",
+        "groups": []
+      },
+      "payload": {},
+      "expected": true
+    },
+    {
+      "name": "empty groups match even under any",
+      "set": {
+        "match": "any",
+        "groups": []
+      },
+      "payload": {},
+      "expected": true
+    },
+    {
+      "name": "empty group is skipped under all",
+      "set": {
+        "match": "all",
+        "groups": [
+          {
+            "match": "all",
+            "conditions": []
+          },
+          {
+            "match": "all",
+            "conditions": [
+              {
+                "field": "name",
+                "operator": "equals",
+                "value": "Bob"
+              }
+            ]
+          }
+        ]
+      },
+      "payload": {
+        "name": "Alice"
+      },
+      "expected": false
+    },
+    {
+      "name": "empty group is skipped under any",
+      "set": {
+        "match": "any",
+        "groups": [
+          {
+            "match": "all",
+            "conditions": []
+          },
+          {
+            "match": "all",
+            "conditions": [
+              {
+                "field": "name",
+                "operator": "equals",
+                "value": "Alice"
+              }
+            ]
+          }
+        ]
+      },
+      "payload": {
+        "name": "Alice"
+      },
+      "expected": true
+    },
+    {
+      "name": "missing operator defaults to equals",
+      "set": {
+        "match": "all",
+        "groups": [
+          {
+            "match": "all",
+            "conditions": [
+              {
+                "field": "name",
+                "operator": "",
+                "value": "Alice"
+              }
+            ]
+          }
+        ]
+      },
+      "payload": {
+        "name": "Alice"
+      },
+      "expected": true
+    }
+  ],
+  "visibilityCases": [
+    {
+      "name": "visible without logic",
+      "element": {
+        "name": "input",
+        "props": {
+          "name": "company",
+          "label": "Company"
+        }
+      },
+      "responses": {},
+      "expectedVisible": true
+    },
+    {
+      "name": "show condition matches",
+      "element": {
+        "name": "input",
+        "props": {
+          "name": "company",
+          "logic": {
+            "show": {
+              "match": "all",
+              "groups": [
+                {
+                  "match": "all",
+                  "conditions": [
+                    {
+                      "field": "kind",
+                      "operator": "equals",
+                      "value": "business"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      },
+      "responses": {
+        "kind": "business"
+      },
+      "expectedVisible": true
+    },
+    {
+      "name": "show condition fails",
+      "element": {
+        "name": "input",
+        "props": {
+          "name": "company",
+          "logic": {
+            "show": {
+              "match": "all",
+              "groups": [
+                {
+                  "match": "all",
+                  "conditions": [
+                    {
+                      "field": "kind",
+                      "operator": "equals",
+                      "value": "business"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      },
+      "responses": {
+        "kind": "personal"
+      },
+      "expectedVisible": false
+    },
+    {
+      "name": "show any group matches",
+      "element": {
+        "name": "input",
+        "props": {
+          "name": "company",
+          "logic": {
+            "show": {
+              "match": "any",
+              "groups": [
+                {
+                  "match": "all",
+                  "conditions": [
+                    {
+                      "field": "kind",
+                      "operator": "equals",
+                      "value": "business"
+                    }
+                  ]
+                },
+                {
+                  "match": "all",
+                  "conditions": [
+                    {
+                      "field": "role",
+                      "operator": "equals",
+                      "value": "admin"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      },
+      "responses": {
+        "role": "admin"
+      },
+      "expectedVisible": true
+    },
+    {
+      "name": "show all groups rejects a partial match",
+      "element": {
+        "name": "input",
+        "props": {
+          "name": "company",
+          "logic": {
+            "show": {
+              "match": "all",
+              "groups": [
+                {
+                  "match": "all",
+                  "conditions": [
+                    {
+                      "field": "kind",
+                      "operator": "equals",
+                      "value": "business"
+                    }
+                  ]
+                },
+                {
+                  "match": "all",
+                  "conditions": [
+                    {
+                      "field": "role",
+                      "operator": "equals",
+                      "value": "admin"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      },
+      "responses": {
+        "kind": "business"
+      },
+      "expectedVisible": false
+    },
+    {
+      "name": "show with empty groups is visible",
+      "element": {
+        "name": "input",
+        "props": {
+          "name": "company",
+          "logic": {
+            "show": {
+              "match": "all",
+              "groups": []
+            }
+          }
+        }
+      },
+      "responses": {},
+      "expectedVisible": true
+    },
+    {
+      "name": "show resolves a dotted response path",
+      "element": {
+        "name": "input",
+        "props": {
+          "name": "company",
+          "logic": {
+            "show": {
+              "match": "all",
+              "groups": [
+                {
+                  "match": "all",
+                  "conditions": [
+                    {
+                      "field": "profile.plan",
+                      "operator": "equals",
+                      "value": "pro"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      },
+      "responses": {
+        "profile": {
+          "plan": "pro"
+        }
+      },
+      "expectedVisible": true
+    },
+    {
+      "name": "show resolves the trigger prefix",
+      "element": {
+        "name": "input",
+        "props": {
+          "name": "company",
+          "logic": {
+            "show": {
+              "match": "all",
+              "groups": [
+                {
+                  "match": "all",
+                  "conditions": [
+                    {
+                      "field": "trigger.kind",
+                      "operator": "equals",
+                      "value": "business"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      },
+      "responses": {
+        "kind": "business"
+      },
+      "expectedVisible": true
+    },
+    {
+      "name": "show hides a field with no answer",
+      "element": {
+        "name": "input",
+        "props": {
+          "name": "company",
+          "logic": {
+            "show": {
+              "match": "all",
+              "groups": [
+                {
+                  "match": "all",
+                  "conditions": [
+                    {
+                      "field": "kind",
+                      "operator": "equals",
+                      "value": "business"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      },
+      "responses": {},
+      "expectedVisible": false
+    },
+    {
+      "name": "is_empty keeps an unanswered field visible",
+      "element": {
+        "name": "input",
+        "props": {
+          "name": "company",
+          "logic": {
+            "show": {
+              "match": "all",
+              "groups": [
+                {
+                  "match": "all",
+                  "conditions": [
+                    {
+                      "field": "notes",
+                      "operator": "is_empty"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      },
+      "responses": {},
+      "expectedVisible": true
+    },
+    {
+      "name": "exists requires an answer",
+      "element": {
+        "name": "input",
+        "props": {
+          "name": "company",
+          "logic": {
+            "show": {
+              "match": "all",
+              "groups": [
+                {
+                  "match": "all",
+                  "conditions": [
+                    {
+                      "field": "notes",
+                      "operator": "exists"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      },
+      "responses": {},
+      "expectedVisible": false
+    },
+    {
+      "name": "require alone does not hide the element",
+      "element": {
+        "name": "input",
+        "props": {
+          "name": "company",
+          "logic": {
+            "require": {
+              "match": "all",
+              "groups": [
+                {
+                  "match": "all",
+                  "conditions": [
+                    {
+                      "field": "kind",
+                      "operator": "equals",
+                      "value": "business"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      },
+      "responses": {},
+      "expectedVisible": true
+    },
+    {
+      "name": "a null answer fails equals",
+      "element": {
+        "name": "input",
+        "props": {
+          "name": "company",
+          "logic": {
+            "show": {
+              "match": "all",
+              "groups": [
+                {
+                  "match": "all",
+                  "conditions": [
+                    {
+                      "field": "kind",
+                      "operator": "equals",
+                      "value": "business"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      },
+      "responses": {
+        "kind": null
+      },
+      "expectedVisible": false
+    }
+  ]
+}
