@@ -31,8 +31,9 @@ const (
 	MCPTierAct   MCPTier = "act"
 )
 
-func mcpTierRank(tier MCPTier) int {
-	switch tier {
+// Rank orders the tiers from none (0) to act (3), for scope checks.
+func (t MCPTier) Rank() int {
+	switch t {
 	case MCPTierRead:
 		return 1
 	case MCPTierDraft:
@@ -146,7 +147,7 @@ func (r *Registry) ForMCP(maxTier MCPTier) []Tool {
 		if tool.MCPTier == MCPTierNone {
 			continue
 		}
-		if mcpTierRank(tool.MCPTier) <= mcpTierRank(maxTier) {
+		if tool.MCPTier.Rank() <= maxTier.Rank() {
 			out = append(out, tool)
 		}
 	}

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 
 	"bizMate/repository"
+	"bizMate/shared"
 
 	"github.com/google/uuid"
 )
@@ -35,4 +36,20 @@ func needsHumanApproval(tool Tool, approvalPolicy string, approvalFloor map[stri
 		return true
 	}
 	return approvalPolicy != "act_within_scope"
+}
+
+// PrepareWrite is the one write gate for the internal runtime and MCP: it decides whether a write
+// must be proposed, and pre-generates the object id for creates that execute directly.
+func PrepareWrite(env ToolEnv, tool Tool, approvalPolicy string, approvalFloor map[string]bool) (ToolEnv, bool, error) {
+	if needsHumanApproval(tool, approvalPolicy, approvalFloor) {
+		return env, true, nil
+	}
+	if tool.Undo == UndoDelete {
+		objectID, err := shared.GenerateUuidV7()
+		if err != nil {
+			return env, false, err
+		}
+		env.ObjectID = objectID
+	}
+	return env, false, nil
 }

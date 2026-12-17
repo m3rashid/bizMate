@@ -24,6 +24,25 @@ func TestNeedsHumanApproval(t *testing.T) {
 	}
 }
 
+func TestPrepareWrite(t *testing.T) {
+	create := Tool{Risk: RiskLowWrite, ObjectType: "task", Undo: UndoDelete}
+
+	env, needsApproval, err := PrepareWrite(ToolEnv{}, create, "act_within_scope", map[string]bool{})
+	if err != nil || needsApproval {
+		t.Fatalf("needsApproval=%v err=%v, want false/nil", needsApproval, err)
+	}
+	if env.ObjectID == [16]byte{} {
+		t.Fatal("an executing create must get its object id up front")
+	}
+
+	if _, needsApproval, _ := PrepareWrite(ToolEnv{}, create, "ask", map[string]bool{}); !needsApproval {
+		t.Fatal("ask policy must propose")
+	}
+	if _, needsApproval, _ := PrepareWrite(ToolEnv{}, create, "act_within_scope", map[string]bool{"task": true}); !needsApproval {
+		t.Fatal("an approval-floor object must propose")
+	}
+}
+
 // A tool sending attacker-influenceable content to another member must keep a human in the loop, even within scope.
 func TestNotificationSendNeedsApprovalWithinScope(t *testing.T) {
 	tool, ok := DefaultRegistry().Get("notifications.send")

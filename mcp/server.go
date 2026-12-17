@@ -87,19 +87,6 @@ func domainError(id json.RawMessage, reason string) []byte {
 	return raw
 }
 
-func tierRank(tier agents.MCPTier) int {
-	switch tier {
-	case agents.MCPTierRead:
-		return 1
-	case agents.MCPTierDraft:
-		return 2
-	case agents.MCPTierAct:
-		return 3
-	default:
-		return 0
-	}
-}
-
 // Handle processes one JSON-RPC message. A notification (no id) returns nil: HTTP 202 with no body.
 func (s Server) Handle(ctx context.Context, session Session, body []byte) []byte {
 	var request rpcRequest
@@ -165,7 +152,7 @@ func (s Server) callTool(ctx context.Context, session Session, id json.RawMessag
 		return errorResponse(id, InvalidParams, "unknown tool")
 	}
 	draftCall := session.Tier == agents.MCPTierDraft
-	if tierRank(tool.MCPTier) > tierRank(session.Tier) && !(draftCall && tool.MCPTier == agents.MCPTierAct) {
+	if tool.MCPTier.Rank() > session.Tier.Rank() && !(draftCall && tool.MCPTier == agents.MCPTierAct) {
 		return errorResponse(id, InvalidParams, "the granted scopes do not allow this tool")
 	}
 
@@ -178,7 +165,10 @@ func (s Server) callTool(ctx context.Context, session Session, id json.RawMessag
 			if err != nil {
 				propose = true
 			} else {
-				propose = agents.NeedsHumanApproval(tool, agentRow.ApprovalPolicy, agents.LoadApprovalFloor(ctx, s.Queries, session.Actor.WorkspaceID))
+				env, propose, err = agents.PrepareWrite(env, tool, agentRow.ApprovalPolicy, agents.LoadApprovalFloor(ctx, s.Queries, session.Actor.WorkspaceID))
+				if err != nil {
+					return errorResponse(id, InternalError, "could not run the tool")
+				}
 			}
 		}
 		if propose {
@@ -200,14 +190,6 @@ func (s Server) callTool(ctx context.Context, session Session, id json.RawMessag
 				},
 				"isError": false,
 			})
-		}
-		// creates need the id before execution so undo can find the object
-		if tool.Undo == agents.UndoDelete {
-			objectID, err := uuid.NewV7()
-			if err != nil {
-				return errorResponse(id, InternalError, "could not run the tool")
-			}
-			env.ObjectID = objectID
 		}
 	}
 
