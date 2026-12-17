@@ -117,10 +117,17 @@ func getUsage(w http.ResponseWriter, r *http.Request) error {
 
 	period := pgtype.Date{Time: credits.CurrentPeriod(), Valid: true}
 
+	policy, err := queries.GetWorkspaceAgentPolicy(r.Context(), workspaceId)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return httpx.NewError(http.StatusInternalServerError)
+	}
+
 	pool := repository.CreditAccount{}
 	if row, err := queries.GetPoolAccount(r.Context(), repository.GetPoolAccountParams{WorkspaceID: workspaceId, PeriodStart: period}); err == nil {
 		pool = row
-	} else if !errors.Is(err, pgx.ErrNoRows) {
+	} else if errors.Is(err, pgx.ErrNoRows) {
+		pool.Limit = policy.PoolLimit
+	} else {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
 
@@ -141,7 +148,9 @@ func getUsage(w http.ResponseWriter, r *http.Request) error {
 	background := repository.CreditAccount{}
 	if row, err := queries.GetBackgroundAccount(r.Context(), repository.GetBackgroundAccountParams{WorkspaceID: workspaceId, PeriodStart: period}); err == nil {
 		background = row
-	} else if !errors.Is(err, pgx.ErrNoRows) {
+	} else if errors.Is(err, pgx.ErrNoRows) {
+		background.Limit = policy.BackgroundLimit
+	} else {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
 
