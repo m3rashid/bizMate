@@ -11,7 +11,7 @@ E2E_ARGS ?=
 # Local-dev seed size (rows are multiplied by this; 1 ≈ 20 users, 5 workspaces)
 SEED_SCALE ?= 1
 
-.PHONY: up start status gen new-migration migrate-up migrate-down build seed \
+.PHONY: up start status gen new-migration migrate-up migrate-down build seed check-imports \
 	e2e e2e-stack e2e-ui e2e-headed e2e-stop clean
 
 up:
@@ -39,6 +39,9 @@ gen:
 # Regenerates the TypeScript mirror of bizMate/contracts (tygo.yaml).
 types:
 	@go run github.com/gzuidhof/tygo@v0.2.21 generate
+
+check-imports:
+	@scripts/check-imports.sh
 
 new-migration:
 	@goose -dir db/migrations create $(name) sql

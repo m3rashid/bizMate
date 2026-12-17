@@ -46,6 +46,8 @@ jobs:
           go-version-file: go.mod
       - run: go build ./...
       - run: go vet ./...
+      # internal/api is the top layer: only cmd/* may import it
+      - run: make check-imports
       # web/src/api/generated mirrors bizMate/contracts; a stale mirror fails CI
       - run: make types
       - run: git diff --exit-code -- web/src/api/generated
