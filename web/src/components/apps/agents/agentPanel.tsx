@@ -146,7 +146,7 @@ export function AgentPanel(props: { workspaceId: string }) {
 	return (
 		<aside
 			aria-label={t('Agent')}
-			className='fixed top-12 right-0 bottom-0 z-40 flex w-full max-w-md flex-col border-l border-gray-200 bg-white shadow-xl'
+			className='@container flex h-full w-full max-w-md shrink-0 animate-[agentPanelIn_200ms_ease-out] flex-col overflow-hidden border-l border-gray-200 bg-white @max-5xl:fixed @max-5xl:top-12 @max-5xl:right-0 @max-5xl:bottom-0 @max-5xl:z-40 @max-5xl:h-auto @max-5xl:shadow-xl'
 		>
 			<header className='flex items-center justify-between gap-2 border-b p-3'>
 				<div className='flex min-w-0 items-center gap-2'>
@@ -224,7 +224,11 @@ export function AgentPanel(props: { workspaceId: string }) {
 						))}
 					</ul>
 					<div className='mt-2 flex justify-end gap-2'>
-						<button type='button' onClick={() => setSettingsOpen(false)} className='cursor-pointer rounded-md border border-gray-300 px-2.5 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-50'>
+						<button
+							type='button'
+							onClick={() => setSettingsOpen(false)}
+							className='cursor-pointer rounded-md border border-gray-300 px-2.5 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-50'
+						>
 							{t('Cancel')}
 						</button>
 						<button
@@ -245,7 +249,13 @@ export function AgentPanel(props: { workspaceId: string }) {
 					<ul className='mt-2 flex max-h-40 flex-col gap-1 overflow-y-auto'>
 						{(runs.data?.data ?? []).slice(0, 10).map((run) => (
 							<li key={run.id} className='flex items-center justify-between gap-2 text-xs'>
-								<span className='min-w-0 flex-1 truncate text-gray-600'>{run.prompt}</span>
+								<button
+									type='button'
+									onClick={() => surface.resumeRun(run.id)}
+									className='min-w-0 flex-1 cursor-pointer truncate text-start text-gray-600 hover:underline'
+								>
+									{run.prompt}
+								</button>
 								<span className='shrink-0 text-gray-400'>{run.status}</span>
 								{run.status === 'success' ? (
 									<button

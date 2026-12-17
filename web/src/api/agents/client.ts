@@ -2,7 +2,7 @@
 
 import { apiClient } from '@/api/config';
 import { queryKeys } from '@/api/queryKeys';
-import { AgentDetail, AgentUndoRequested, CreateAgentRequest, UpdateAgentScopesRequest } from '@/api/generated/contracts';
+import { AgentDetail, AgentRunDetail, AgentUndoRequested, CreateAgentRequest, UpdateAgentScopesRequest } from '@/api/generated/contracts';
 import {
 	Agent,
 	AgentConnection,
@@ -114,6 +114,14 @@ export function useGetAgentRunsQuery(workspaceId: string, agentId?: string, enab
 		queryKey: [queryKeys.agentRuns, workspaceId, agentId],
 		queryFn: () => apiClient<ApiResponse<AgentRun[]>>(`/${workspaceId}/agents/one/${agentId}/runs`),
 		enabled: !!agentId && enabled,
+	});
+}
+
+export function useGetAgentRunQuery(workspaceId: string, runId?: string) {
+	return useQuery({
+		queryKey: [queryKeys.agentRuns, workspaceId, 'detail', runId],
+		queryFn: () => apiClient<ApiResponse<AgentRunDetail>>(`/${workspaceId}/agents/runs/${runId}`),
+		enabled: !!runId,
 	});
 }
 
