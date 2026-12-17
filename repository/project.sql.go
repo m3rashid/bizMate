@@ -28,8 +28,7 @@ type AddProjectMemberParams struct {
 	WorkspaceID uuid.UUID `json:"workspace_id"`
 }
 
-// a removed member keeps a soft-deleted workspace relation, so the FK alone
-// would let them back in: require an active membership
+// a removed member keeps a soft-deleted workspace relation, so the FK alone would let them back in: require an active membership
 func (q *Queries) AddProjectMember(ctx context.Context, arg AddProjectMemberParams) error {
 	_, err := q.db.Exec(ctx, addProjectMember, arg.ProjectID, arg.UserID, arg.WorkspaceID)
 	return err

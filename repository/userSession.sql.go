@@ -70,8 +70,7 @@ type GetUserSessionWithTokenVersionRow struct {
 	TokenVersion int64              `json:"token_version"`
 }
 
-// the auth middleware needs the session, its owner and the user's token
-// version: one round trip instead of three
+// the auth middleware needs the session, its owner and the user's token version: one round trip instead of three
 func (q *Queries) GetUserSessionWithTokenVersion(ctx context.Context, id uuid.UUID) (GetUserSessionWithTokenVersionRow, error) {
 	row := q.db.QueryRow(ctx, getUserSessionWithTokenVersion, id)
 	var i GetUserSessionWithTokenVersionRow
@@ -115,8 +114,7 @@ type GetUserSessionWithTokenVersionForWorkspaceRow struct {
 	TokenVersion int64              `json:"token_version"`
 }
 
-// same row, but only while the user is a member of the URL workspace: this
-// replaces the separate membership lookup
+// same row, but only while the user is a member of the URL workspace: this replaces the separate membership lookup
 func (q *Queries) GetUserSessionWithTokenVersionForWorkspace(ctx context.Context, arg GetUserSessionWithTokenVersionForWorkspaceParams) (GetUserSessionWithTokenVersionForWorkspaceRow, error) {
 	row := q.db.QueryRow(ctx, getUserSessionWithTokenVersionForWorkspace, arg.ID, arg.WorkspaceID)
 	var i GetUserSessionWithTokenVersionForWorkspaceRow

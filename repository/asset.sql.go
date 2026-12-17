@@ -198,8 +198,7 @@ const listExpiredAssets = `-- name: ListExpiredAssets :many
 select id, workspace_id, created_by_id, object_key, name, content_type, size, created_at, expires_at, thumbnail_key from assets where expires_at is not null and expires_at < now() - interval '1 hour' order by expires_at asc limit $1::int
 `
 
-// one hour of grace after expiry: a submission that validated the asset just
-// before it expired still gets to attach it
+// one hour of grace after expiry: a submission that validated the asset just before it expired still gets to attach it
 func (q *Queries) ListExpiredAssets(ctx context.Context, limitCount int32) ([]Asset, error) {
 	rows, err := q.db.Query(ctx, listExpiredAssets, limitCount)
 	if err != nil {

@@ -56,8 +56,7 @@ type TakeRateLimitTokenParams struct {
 	Refill      float64   `json:"refill"`
 }
 
-// a denied call returns no row and leaves the bucket untouched, so a retry
-// storm cannot drive it negative and extend the lockout
+// a denied call returns no row and leaves the bucket untouched, so a retry storm cannot drive it negative and extend the lockout
 func (q *Queries) TakeRateLimitToken(ctx context.Context, arg TakeRateLimitTokenParams) (float64, error) {
 	row := q.db.QueryRow(ctx, takeRateLimitToken,
 		arg.UserID,

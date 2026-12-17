@@ -108,8 +108,7 @@ where agent_runs.id = $1 and agent_runs.status = 'queued'
 returning id, agent_id, workspace_id, owner_id, trigger, prompt, status, credits_reserved, credits_settled, error_code, created_at, updated_at
 `
 
-// a run with an approved or executing action is resumed by the approval path,
-// never re-executed from its original prompt by a stale queue message
+// a run with an approved or executing action is resumed by the approval path, never re-executed from its original prompt by a stale queue message
 func (q *Queries) ClaimAgentRun(ctx context.Context, id uuid.UUID) (AgentRun, error) {
 	row := q.db.QueryRow(ctx, claimAgentRun, id)
 	var i AgentRun

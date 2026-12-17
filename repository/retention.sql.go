@@ -53,9 +53,7 @@ type ClearOldAgentRunPromptsParams struct {
 	Limit     int32              `json:"limit"`
 }
 
-// Every rule is batched: one unbounded DELETE on a big table would trip the
-// pool's statement timeout and roll back the whole cleanup. Callers loop until
-// a batch returns fewer rows than the limit.
+// Every rule is batched: one unbounded DELETE on a big table would trip the pool's statement timeout and roll back the whole cleanup; callers loop until a batch returns fewer rows than the limit
 func (q *Queries) ClearOldAgentRunPrompts(ctx context.Context, arg ClearOldAgentRunPromptsParams) (int64, error) {
 	result, err := q.db.Exec(ctx, clearOldAgentRunPrompts, arg.UpdatedAt, arg.Limit)
 	if err != nil {

@@ -41,9 +41,7 @@ type ClaimWorkflowRunParams struct {
 	WorkspaceID uuid.UUID `json:"workspace_id"`
 }
 
-// the single point that makes an at-least-once queue safe: only one worker can
-// move a run out of queued (or a due waiting run) and execute it. A running run
-// whose worker died is reclaimed after 15 minutes, past the run time cap.
+// the single point that makes an at-least-once queue safe: only one worker can move a run out of queued (or a due waiting run) and execute it; a running run whose worker died is reclaimed after 15 minutes, past the run time cap
 func (q *Queries) ClaimWorkflowRun(ctx context.Context, arg ClaimWorkflowRunParams) (WorkflowRun, error) {
 	row := q.db.QueryRow(ctx, claimWorkflowRun, arg.ID, arg.WorkspaceID)
 	var i WorkflowRun
@@ -96,9 +94,7 @@ type ClaimWorkflowRunNodeParams struct {
 	NodeID string    `json:"node_id"`
 }
 
-// one message per node: only the worker that flips queued to running executes it.
-// A running node older than the reclaim window is taken over: the worker that
-// claimed it is gone, and its redelivered message would otherwise be dropped.
+// one message per node: only the worker that flips queued to running executes it; a running node older than the reclaim window is taken over because its worker is gone and its redelivered message would otherwise be dropped
 func (q *Queries) ClaimWorkflowRunNode(ctx context.Context, arg ClaimWorkflowRunNodeParams) (WorkflowRunNode, error) {
 	row := q.db.QueryRow(ctx, claimWorkflowRunNode, arg.RunID, arg.NodeID)
 	var i WorkflowRunNode
@@ -475,9 +471,7 @@ type FinalizeWorkflowRunIfIdleParams struct {
 	WorkspaceID uuid.UUID `json:"workspace_id"`
 }
 
-// atomically finalizes only when no node can still make progress: a successor
-// queued between the caller's read and this write makes it refuse instead of
-// marking the run done underneath it
+// atomically finalizes only when no node can still make progress: a successor queued between the caller's read and this write makes it refuse instead of marking the run done underneath it
 func (q *Queries) FinalizeWorkflowRunIfIdle(ctx context.Context, arg FinalizeWorkflowRunIfIdleParams) (WorkflowRun, error) {
 	row := q.db.QueryRow(ctx, finalizeWorkflowRunIfIdle,
 		arg.Status,
@@ -1575,8 +1569,7 @@ type TouchWorkflowRunParams struct {
 	WorkspaceID uuid.UUID `json:"workspace_id"`
 }
 
-// the worker's heartbeat keeps a live run from being reclaimed by a duplicate
-// message; a crashed worker stops touching and the claim takes the run back
+// the worker's heartbeat keeps a live run from being reclaimed by a duplicate message; a crashed worker stops touching and the claim takes the run back
 func (q *Queries) TouchWorkflowRun(ctx context.Context, arg TouchWorkflowRunParams) error {
 	_, err := q.db.Exec(ctx, touchWorkflowRun, arg.ID, arg.WorkspaceID)
 	return err

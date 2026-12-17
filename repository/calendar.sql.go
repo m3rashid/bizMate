@@ -345,12 +345,10 @@ WHERE ce.deleted = false
   AND ce.workspace_id = $1
   AND (ce.is_private = false OR ($3::bool = true AND cep.event_id IS NOT NULL))
 	AND (
-		-- recurring masters are expanded in the handler: fetch them regardless of
-		-- the window (their stored times are just the first occurrence)
+		-- recurring masters are expanded in the handler: fetch them regardless of the window (their stored times are just the first occurrence)
 		ce.recurrence_rule IS NOT NULL AND ce.recurrence_rule <> ''
 		OR (
-			-- overlap, not containment: an event spanning the window edges must
-			-- appear in every window it touches
+			-- overlap, not containment: an event spanning the window edges must appear in every window it touches
 			ce.start_time <= $4::TIMESTAMP WITH TIME ZONE
 			AND ce.end_time >= $5::TIMESTAMP WITH TIME ZONE
 		)
