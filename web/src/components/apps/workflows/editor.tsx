@@ -42,13 +42,7 @@ import { ModalFooter } from '@/components/lib/modalFooter';
 import { PageNotFound } from '@/components/lib/notFound';
 import { SingleSelectInput } from '@/components/lib/singleSelectInput';
 import { TextAreaInput } from '@/components/lib/textAreaInput';
-import {
-	ApiResponse,
-	Form,
-	PaginationResponse,
-	WorkflowTestResult,
-	WorkflowTriggerType,
-} from '@/utils/types';
+import { ApiResponse, Form, PaginationResponse, WorkflowTestResult, WorkflowTriggerType } from '@/utils/types';
 import PlusIcon from '@heroicons/react/24/outline/PlusIcon';
 import ArrowLeftIcon from '@heroicons/react/24/outline/ArrowLeftIcon';
 import TrashIcon from '@heroicons/react/24/outline/TrashIcon';
@@ -299,7 +293,7 @@ export function WorkflowEditor(props: { workspaceId: string; workflowId?: string
 					<h1 className='text-xl leading-6 font-semibold text-gray-900'>{workflowId ? t('Edit workflow') : t('New workflow')}</h1>
 				</div>
 				<form className='flex flex-col gap-5' onSubmit={handleSubmit}>
-					<div className='grid grid-cols-1 gap-3 sm:grid-cols-2'>
+					<div className='@vsm:grid-cols-2 grid grid-cols-1 gap-3'>
 						<Input
 							name='name'
 							label={t('Name')}
@@ -314,7 +308,7 @@ export function WorkflowEditor(props: { workspaceId: string; workflowId?: string
 								{t('Enabled')}
 							</label>
 						</div>
-						<div className='sm:col-span-2'>
+						<div className='@vsm:col-span-2'>
 							<TextAreaInput
 								name='description'
 								label={t('Description')}
@@ -327,7 +321,7 @@ export function WorkflowEditor(props: { workspaceId: string; workflowId?: string
 
 					<section className='flex flex-col gap-3'>
 						<h3 className='text-base font-semibold'>{t('Trigger')}</h3>
-						<div className='grid grid-cols-1 gap-3 sm:grid-cols-2'>
+						<div className='@vsm:grid-cols-2 grid grid-cols-1 gap-3'>
 							<SingleSelectInput
 								name='trigger'
 								label={t('Starts when')}
@@ -423,7 +417,7 @@ export function WorkflowEditor(props: { workspaceId: string; workflowId?: string
 										</>
 									)}
 									{nextRun ? (
-										<p className='text-disabled text-xs sm:col-span-2'>
+										<p className='text-disabled @vsm:col-span-2 text-xs'>
 											{t('Next run: {{when}}', {
 												when: new Intl.DateTimeFormat(undefined, {
 													dateStyle: 'medium',
@@ -435,7 +429,7 @@ export function WorkflowEditor(props: { workspaceId: string; workflowId?: string
 									) : null}
 								</>
 							) : null}
-							{submitAttempted && errors.trigger ? <p className='text-danger text-sm sm:col-span-2'>{t(errors.trigger)}</p> : null}
+							{submitAttempted && errors.trigger ? <p className='text-danger @vsm:col-span-2 text-sm'>{t(errors.trigger)}</p> : null}
 						</div>
 					</section>
 
@@ -562,7 +556,7 @@ export function WorkflowEditor(props: { workspaceId: string; workflowId?: string
 
 						<div className='flex flex-col gap-2'>
 							{sample.map((pair, index) => (
-								<div key={index} className='grid grid-cols-1 items-end gap-2 sm:grid-cols-[1fr_1fr_auto]'>
+								<div key={index} className='@vsm:grid-cols-[1fr_1fr_auto] grid grid-cols-1 items-end gap-2'>
 									<Input
 										label={t('Field')}
 										value={pair.key}
@@ -631,11 +625,11 @@ export function WorkflowEditor(props: { workspaceId: string; workflowId?: string
 						) : null}
 					</section>
 
-					<ModalFooter className='border-borderColor sticky bottom-0 z-10 flex-col items-stretch gap-2 border-t bg-white py-3 sm:flex-row sm:items-center'>
+					<ModalFooter className='border-borderColor @vsm:flex-row @vsm:items-center sticky bottom-0 z-10 flex-col items-stretch gap-2 border-t bg-white py-3'>
 						{submitAttempted && Object.keys(errors).length > 0 ? (
 							<p className='text-danger me-auto text-xs'>{t('Fix the highlighted fields before saving.')}</p>
 						) : null}
-						<Button type='button' variant='simple' size='small' className='sm:ms-auto' onClick={() => requestClose()}>
+						<Button type='button' variant='simple' size='small' className='@vsm:ms-auto' onClick={() => requestClose()}>
 							{t('Cancel')}
 						</Button>
 						{workflowId ? (

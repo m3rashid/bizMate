@@ -18,26 +18,26 @@ export function HeroSection() {
 	const { t } = useTranslation();
 	return (
 		<HomeBackgroundWithSvg>
-			<div className='mx-auto max-h-[120vh] max-w-7xl px-6 pt-16 pb-32 sm:h-[calc(100vh-48px)] sm:pt-6 lg:px-8'>
-				<div className='mx-auto max-w-2xl gap-x-14 lg:mx-0 lg:flex lg:max-w-none lg:items-center'>
-					<div className='w-full max-w-xl lg:shrink-0 xl:max-w-2xl'>
-						<h1 className='text-4xl font-bold tracking-tight text-gray-900 sm:text-6xl'>{t("We're changing the way people manage business")}</h1>
-						<p className='relative mt-6 text-lg leading-8 text-gray-600 sm:max-w-md lg:max-w-none'>
+			<div className='@vsm:h-[calc(100vh-48px)] @vsm:pt-6 @vlg:px-8 mx-auto max-h-[120vh] max-w-7xl px-6 pt-16 pb-32'>
+				<div className='@vlg:mx-0 @vlg:flex @vlg:max-w-none @vlg:items-center mx-auto max-w-2xl gap-x-14'>
+					<div className='@vlg:shrink-0 @vxl:max-w-2xl w-full max-w-xl'>
+						<h1 className='@vsm:text-6xl text-4xl font-bold tracking-tight text-gray-900'>{t("We're changing the way people manage business")}</h1>
+						<p className='@vsm:max-w-md @vlg:max-w-none relative mt-6 text-lg leading-8 text-gray-600'>
 							{t(
 								"Managing a business is hard. Bizmate makes it easy. From project management, teams management, forms and surveys, to analytics, and much more. We've got you covered."
 							)}
 						</p>
 					</div>
 
-					<div className='mt-16 flex justify-end gap-8 sm:-mt-36 sm:justify-start sm:ps-20 lg:mt-0 lg:ps-0'>
-						<div className='ms-auto w-44 flex-none space-y-8 pt-32 sm:ms-0 sm:pt-80 lg:order-last lg:pt-36 xl:order-none xl:pt-80'>
+					<div className='@vsm:-mt-36 @vsm:justify-start @vsm:ps-20 @vlg:mt-0 @vlg:ps-0 mt-16 flex justify-end gap-8'>
+						<div className='@vsm:ms-0 @vsm:pt-80 @vlg:order-last @vlg:pt-36 @vxl:order-none @vxl:pt-80 ms-auto w-44 flex-none space-y-8 pt-32'>
 							<div className='relative'>
 								{/* eslint-disable-next-line @next/next/no-img-element */}
 								<img alt={t('Random people image')} src={imagesGrid[0]} className={imgClassName} />
 								<div className={imgBottomDivClassName} />
 							</div>
 						</div>
-						<div className='me-auto w-44 flex-none space-y-8 sm:me-0 sm:pt-52 lg:pt-36'>
+						<div className='@vsm:me-0 @vsm:pt-52 @vlg:pt-36 me-auto w-44 flex-none space-y-8'>
 							<div className='relative'>
 								{/* eslint-disable-next-line @next/next/no-img-element */}
 								<img alt={t('Random people image')} src={imagesGrid[1]} className={imgClassName} />
@@ -49,7 +49,7 @@ export function HeroSection() {
 								<div className={imgBottomDivClassName} />
 							</div>
 						</div>
-						<div className='w-44 flex-none space-y-8 pt-32 sm:pt-0'>
+						<div className='@vsm:pt-0 w-44 flex-none space-y-8 pt-32'>
 							<div className='relative'>
 								{/* eslint-disable-next-line @next/next/no-img-element */}
 								<img alt={t('Random people image')} src={imagesGrid[3]} className={imgClassName} />

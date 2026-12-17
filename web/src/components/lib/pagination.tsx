@@ -17,7 +17,7 @@ export function Pagination(props: PaginationProps) {
 
 	return (
 		<nav className='border-pageBg flex items-center justify-between border-b-2 bg-white p-2' aria-label={t('Pagination')}>
-			<div className='hidden sm:block'>
+			<div className='@vsm:block hidden'>
 				<p className='text-sm text-gray-700'>
 					{t('Showing')}&nbsp;
 					<span className='font-semibold'>{(props.page - 1) * props.limit + 1}</span>
@@ -27,7 +27,7 @@ export function Pagination(props: PaginationProps) {
 					<span className='font-semibold'>{props.totalDocs}</span>&nbsp;{t('results')}
 				</p>
 			</div>
-			<div className='flex flex-1 justify-between gap-4 sm:justify-end'>
+			<div className='@vsm:justify-end flex flex-1 justify-between gap-4'>
 				<Button size='small' variant='simple' disabled={!props.hasPreviousPage} onClick={props.onPreviousClick}>
 					{t('Previous')}
 				</Button>

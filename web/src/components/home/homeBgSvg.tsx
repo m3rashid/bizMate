@@ -20,7 +20,7 @@ export function HomeBackgroundWithSvg(props: PropsWithChildren) {
 
 			<div
 				aria-hidden='true'
-				className='absolute top-10 left-[calc(50%-4rem)] -z-10 transform-gpu blur-3xl sm:left-[calc(50%-18rem)] lg:top-[calc(50%-30rem)] lg:left-48 xl:left-[calc(50%-24rem)]'
+				className='@vsm:left-[calc(50%-18rem)] @vlg:top-[calc(50%-30rem)] @vlg:left-48 @vxl:left-[calc(50%-24rem)] absolute top-10 left-[calc(50%-4rem)] -z-10 transform-gpu blur-3xl'
 			>
 				<div
 					style={{

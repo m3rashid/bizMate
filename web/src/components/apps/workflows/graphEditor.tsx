@@ -256,7 +256,7 @@ export function GraphEditor(props: {
 				</Button>
 			</div>
 
-			<div className={cn('grid grid-cols-1 gap-3', detailsOpen && 'lg:grid-cols-[1fr_360px]')}>
+			<div className={cn('grid grid-cols-1 gap-3', detailsOpen && '@vlg:grid-cols-[1fr_360px]')}>
 				<ReactFlowProvider>
 					<div className='border-cardBorder h-[560px] overflow-hidden rounded-md border'>
 						<FitOnResize detailsOpen={detailsOpen}>

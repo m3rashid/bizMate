@@ -32,19 +32,19 @@ export function Modal(props: ModalProps) {
 				</TransitionChild>
 
 				<div className='fixed inset-0 z-10 w-screen overflow-y-auto'>
-					<div className='flex min-h-full items-center justify-center p-4 text-center sm:items-center sm:p-0'>
+					<div className='@vsm:items-center @vsm:p-0 flex min-h-full items-center justify-center p-4 text-center'>
 						<TransitionChild
 							as={Fragment}
 							enter='ease-out duration-200'
-							enterFrom='opacity-0 translate-y-4 sm:translate-y-0 scale-95'
+							enterFrom='opacity-0 translate-y-4 @vsm:translate-y-0 scale-95'
 							enterTo='opacity-100 translate-y-0 scale-100'
 							leave='ease-in duration-150'
 							leaveFrom='opacity-100 translate-y-0 scale-100'
-							leaveTo='opacity-0 translate-y-4 sm:translate-y-0 scale-95'
+							leaveTo='opacity-0 translate-y-4 @vsm:translate-y-0 scale-95'
 						>
 							<DialogPanel
 								className={cn(
-									'relative w-full transform rounded-lg bg-white text-start shadow-md transition-all sm:my-8 sm:max-w-xl md:max-w-3xl',
+									'relative w-full transform rounded-lg bg-white text-start shadow-md transition-all @vsm:my-8 @vsm:max-w-xl @vmd:max-w-3xl',
 									props.className
 								)}
 							>

@@ -105,7 +105,7 @@ export function ProjectFormModal(props: {
 					onChange={(e) => set('description', e.target.value)}
 				/>
 
-				<div className='grid grid-cols-1 gap-4 sm:grid-cols-2'>
+				<div className='@vsm:grid-cols-2 grid grid-cols-1 gap-4'>
 					<SingleSelectInput
 						label={t('Status')}
 						name='status'

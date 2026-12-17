@@ -105,7 +105,7 @@ export function ListWorkflows(props: { workspaceId: string }) {
 			<WorkflowRunHistory open={historyOpen} setOpen={setHistoryOpen} workspaceId={props.workspaceId} workflowId={historyWorkflowId} />
 			<WorkflowAnalyticsDrawer open={analyticsOpen} setOpen={setAnalyticsOpen} workspaceId={props.workspaceId} />
 
-			<div className='mb-3 grid grid-cols-1 items-end gap-2 sm:grid-cols-[1fr_auto_auto_auto]'>
+			<div className='@vsm:grid-cols-[1fr_auto_auto_auto] mb-3 grid grid-cols-1 items-end gap-2'>
 				<Input name='search' placeholder={t('Search workflows')} value={searchInput} onChange={(e) => setSearchInput(e.target.value)} />
 				<SingleSelectInput
 					name='enabled-filter'

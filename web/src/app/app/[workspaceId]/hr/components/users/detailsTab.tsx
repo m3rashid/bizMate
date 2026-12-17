@@ -44,7 +44,7 @@ export function UserDetails(props: { workspaceId: string; user: User }) {
 	};
 
 	return (
-		<div className='px-2 pb-2 sm:px-4 sm:pb-4'>
+		<div className='@vsm:px-4 @vsm:pb-4 px-2 pb-2'>
 			<table className='border-spacing-x-8'>
 				<tbody>
 					{Object.entries(props.user).map(([key, value]) => {

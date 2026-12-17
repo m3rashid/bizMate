@@ -81,7 +81,7 @@ export function Users(props: { workspaceId: string }) {
 		<>
 			<UserDetailDrawer workspaceId={props.workspaceId} open={!!detailRow} onClose={() => setDetailRow(undefined)} {...detailRow!} />
 
-			<div className='mb-3 w-full sm:w-64'>
+			<div className='@vsm:w-64 mb-3 w-full'>
 				<Input name='search' placeholder={t('Search members')} value={searchInput} onChange={(e) => setSearchInput(e.target.value)} />
 			</div>
 

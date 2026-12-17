@@ -56,7 +56,7 @@ export function RadioInput(props: SimpleRadioProps) {
 					if (props.onChange) props.onChange(value);
 				}}
 				className={cn(
-					'block w-full rounded-md py-1.5 text-gray-900 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-indigo-600 sm:text-sm sm:leading-6',
+					'block w-full rounded-md py-1.5 text-gray-900 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-indigo-600 @vsm:text-sm @vsm:leading-6',
 					props.radioGroupClassName
 				)}
 			>
@@ -100,7 +100,7 @@ export function RadioInput(props: SimpleRadioProps) {
 								name={`${props.name}__other`}
 								required={props.required}
 								placeholder={t('Other')}
-								className='mt-1 block w-full rounded-md border-0 px-3 py-1.5 text-gray-900 ring-1 ring-gray-300 ring-inset placeholder:text-gray-400 sm:text-sm sm:leading-6'
+								className='@vsm:text-sm @vsm:leading-6 mt-1 block w-full rounded-md border-0 px-3 py-1.5 text-gray-900 ring-1 ring-gray-300 ring-inset placeholder:text-gray-400'
 							/>
 						) : null}
 					</>

@@ -85,7 +85,7 @@ export function LogicPreview() {
 			<summary className='cursor-pointer text-sm font-medium text-gray-700 select-none'>{t('Logic preview')}</summary>
 			<div className='mt-3 flex flex-col gap-4'>
 				{fields.length > 0 ? (
-					<div className='grid grid-cols-1 gap-2 sm:grid-cols-2'>
+					<div className='@vsm:grid-cols-2 grid grid-cols-1 gap-2'>
 						{fields.map((field) => (
 							<SampleInput
 								key={field.name}

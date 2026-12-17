@@ -145,7 +145,7 @@ export function RightSidebar() {
 	}
 
 	return (
-		<div className='w-full shrink-0 bg-gray-100 shadow-xs lg:max-w-80 lg:min-w-72'>
+		<div className='@vlg:max-w-80 @vlg:min-w-72 w-full shrink-0 bg-gray-100 shadow-xs'>
 			<form ref={formRef} className='flex h-full flex-col' onChange={applyChanges} onSubmit={(e) => e.preventDefault()}>
 				<div className='flex items-center justify-between gap-2 border-b border-b-gray-200 px-3 py-2'>
 					<h2 className='text-base font-semibold'>{selectedNode ? t('Element settings') : t('Form Settings')}</h2>

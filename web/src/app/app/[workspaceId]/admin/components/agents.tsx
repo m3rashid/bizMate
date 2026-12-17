@@ -245,7 +245,7 @@ export function AgentsSettingsTab(props: { workspaceId: string; currentUserId: s
 							{t('Enable agents in this workspace')}
 						</label>
 
-						<div className='grid gap-3 sm:grid-cols-2'>
+						<div className='@vsm:grid-cols-2 grid gap-3'>
 							<label className='text-xs font-medium text-gray-700'>
 								{t('Workspace credit pool')}
 								<input

@@ -106,7 +106,7 @@ export function UserBarePermissions(props: { userId: string; workspaceId: string
 		<>
 			<h2 className='px-4 font-semibold'>{t('Assign new permission')}</h2>
 			<form
-				className='flex h-full w-full flex-col items-stretch justify-center gap-4 p-4 pt-2 sm:flex-row sm:items-end sm:justify-end'
+				className='@vsm:flex-row @vsm:items-end @vsm:justify-end flex h-full w-full flex-col items-stretch justify-center gap-4 p-4 pt-2'
 				onSubmit={handleAddBarePermission}
 			>
 				<SingleSelectInput

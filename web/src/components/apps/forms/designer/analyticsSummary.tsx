@@ -39,7 +39,7 @@ export function FormAnalyticsSummaryCards({ summary }: { summary: FormAnalyticsS
 
 	return (
 		<div className='mb-4 flex flex-col gap-4'>
-			<div className='grid grid-cols-1 gap-4 sm:grid-cols-3'>
+			<div className='@vsm:grid-cols-3 grid grid-cols-1 gap-4'>
 				<StatCard label={t('Views')} value={summary.views} />
 				<StatCard label={t('Responses')} value={summary.responses} />
 				<StatCard label={t('Completion rate')} value={summary.completion_rate === null ? '-' : `${summary.completion_rate}%`} />
@@ -64,7 +64,7 @@ export function FormAnalyticsSummaryCards({ summary }: { summary: FormAnalyticsS
 				</div>
 			) : null}
 
-			<div className='grid grid-cols-1 gap-4 sm:grid-cols-2'>
+			<div className='@vsm:grid-cols-2 grid grid-cols-1 gap-4'>
 				<CountList title={t('Sources')} counts={summary.sources} emptyLabel={t('No views yet')} />
 				<CountList title={t('Devices')} counts={summary.devices} emptyLabel={t('No views yet')} />
 			</div>

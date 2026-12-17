@@ -147,7 +147,7 @@ export function TaskDetailDrawer(props: {
 
 					{task.description ? <p className='text-sm leading-6 whitespace-pre-wrap'>{task.description}</p> : null}
 
-					<dl className='grid grid-cols-1 gap-3 sm:grid-cols-2'>
+					<dl className='@vsm:grid-cols-2 grid grid-cols-1 gap-3'>
 						<div>
 							<dt className='text-disabled mb-1 text-xs font-semibold uppercase'>{t('Assignees')}</dt>
 							<dd className='flex flex-wrap gap-1'>

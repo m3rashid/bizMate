@@ -52,7 +52,7 @@ export function RichTextInput({ label, Icon, errorText, labelClassName, descript
 					itemType='input'
 					id={props.name}
 					className={cn(
-						'block w-full rounded-md border-0 py-1.5 ps-10 text-gray-900 ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-indigo-600 sm:text-sm sm:leading-6',
+						'block w-full rounded-md border-0 py-1.5 ps-10 text-gray-900 ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-indigo-600 @vsm:text-sm @vsm:leading-6',
 						!Icon ? 'ps-3' : 'ps-10',
 						errorText ? 'text-red-500 ring-1 ring-inset ring-red-300 placeholder:text-red-300' : '',
 						props.className

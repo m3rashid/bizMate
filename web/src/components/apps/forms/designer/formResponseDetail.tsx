@@ -176,7 +176,7 @@ export function FormResponseDetail(props: FormResponseDetailProps) {
 						<div className='flex flex-col gap-6 p-4'>
 							<section className='flex flex-col gap-2'>
 								<h3 className='text-disabled text-sm font-semibold uppercase'>{t('Metadata')}</h3>
-								<dl className='grid grid-cols-1 gap-2 text-sm sm:grid-cols-2'>
+								<dl className='@vsm:grid-cols-2 grid grid-cols-1 gap-2 text-sm'>
 									<div>
 										<dt className='text-disabled'>{t('Submitted at')}</dt>
 										<dd>{formatDateTime(response.created_at)}</dd>

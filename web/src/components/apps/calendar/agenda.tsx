@@ -45,7 +45,7 @@ export function AgendaCalendar() {
 								{event.is_all_day ? t('All day') : format(new Date(event.start_time), 'p', { locale })}
 							</span>
 							<span className='flex-1 truncate font-medium'>{event.name}</span>
-							{event.location ? <span className='hidden truncate text-sm text-gray-500 sm:block'>{event.location}</span> : null}
+							{event.location ? <span className='@vsm:block hidden truncate text-sm text-gray-500'>{event.location}</span> : null}
 						</button>
 					))}
 				</section>

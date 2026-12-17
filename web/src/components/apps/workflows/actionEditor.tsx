@@ -197,13 +197,13 @@ function ActionConfigFields(props: {
 	switch (props.action.type) {
 		case 'notify':
 			return (
-				<div className='grid grid-cols-1 gap-3 sm:grid-cols-2'>
+				<div className='@vsm:grid-cols-2 grid grid-cols-1 gap-3'>
 					<Input label={t('Title')} value={String(config.title ?? '')} onChange={(e) => props.setConfig('title', e.target.value)} />
 					<Input label={t('Link')} placeholder='/app/…' value={String(config.link ?? '')} onChange={(e) => props.setConfig('link', e.target.value)} />
-					<div className='sm:col-span-2'>
+					<div className='@vsm:col-span-2'>
 						<TextAreaInput label={t('Body')} rows={2} value={String(config.body ?? '')} onChange={(e) => props.setConfig('body', e.target.value)} />
 					</div>
-					<div className='sm:col-span-2'>
+					<div className='@vsm:col-span-2'>
 						<MultiSelectInput
 							label={t('Notify')}
 							options={props.memberOptions}
@@ -217,7 +217,7 @@ function ActionConfigFields(props: {
 
 		case 'create_task':
 			return (
-				<div className='grid grid-cols-1 gap-3 sm:grid-cols-2'>
+				<div className='@vsm:grid-cols-2 grid grid-cols-1 gap-3'>
 					<Input label={t('Task title')} value={String(config.title ?? '')} onChange={(e) => props.setConfig('title', e.target.value)} />
 					<SingleSelectInput
 						label={t('Status')}
@@ -230,7 +230,7 @@ function ActionConfigFields(props: {
 						]}
 						onChange={(value) => props.setConfig('status', value)}
 					/>
-					<div className='sm:col-span-2'>
+					<div className='@vsm:col-span-2'>
 						<TextAreaInput
 							label={t('Description')}
 							rows={2}
@@ -274,7 +274,7 @@ function ActionConfigFields(props: {
 
 		case 'create_event':
 			return (
-				<div className='grid grid-cols-1 gap-3 sm:grid-cols-2'>
+				<div className='@vsm:grid-cols-2 grid grid-cols-1 gap-3'>
 					<Input label={t('Event name')} value={String(config.name ?? '')} onChange={(e) => props.setConfig('name', e.target.value)} />
 					<Input
 						label={t('Start time')}
@@ -288,7 +288,7 @@ function ActionConfigFields(props: {
 						value={String(config.timezone ?? '')}
 						onChange={(e) => props.setConfig('timezone', e.target.value)}
 					/>
-					<div className='sm:col-span-2'>
+					<div className='@vsm:col-span-2'>
 						<TextAreaInput
 							label={t('Description')}
 							rows={2}
@@ -309,7 +309,7 @@ function ActionConfigFields(props: {
 						value={toArray(config.attendee_ids)}
 						onChange={(value) => props.setConfig('attendee_ids', value)}
 					/>
-					<p className='text-disabled text-xs sm:col-span-2'>
+					<p className='text-disabled @vsm:col-span-2 text-xs'>
 						{t(
 							"Start time can use trigger fields, e.g. a form's date answer. A bare date books at 09:00; the timezone applies when the value has no offset."
 						)}
@@ -319,7 +319,7 @@ function ActionConfigFields(props: {
 
 		case 'assign_role':
 			return (
-				<div className='grid grid-cols-1 gap-3 sm:grid-cols-2'>
+				<div className='@vsm:grid-cols-2 grid grid-cols-1 gap-3'>
 					<SingleSelectInput
 						label={t('User')}
 						value={String(config.user_id ?? '')}
@@ -337,7 +337,7 @@ function ActionConfigFields(props: {
 
 		case 'assign_permission':
 			return (
-				<div className='grid grid-cols-1 gap-3 sm:grid-cols-3'>
+				<div className='@vsm:grid-cols-3 grid grid-cols-1 gap-3'>
 					<SingleSelectInput
 						label={t('User')}
 						value={String(config.user_id ?? '')}

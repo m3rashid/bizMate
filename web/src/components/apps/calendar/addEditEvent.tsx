@@ -240,7 +240,7 @@ export function AddEditEvent(props: { readOnly?: boolean; currentUserId: string 
 							placeholder={t('Analysis for product-market fit')}
 						/>
 
-						<div className='flex flex-col gap-4 sm:flex-row'>
+						<div className='@vsm:flex-row flex flex-col gap-4'>
 							<Input
 								name='location'
 								type='text'
@@ -295,7 +295,7 @@ export function AddEditEvent(props: { readOnly?: boolean; currentUserId: string 
 						{attendeeIds.length ? (
 							<div className='border-borderColor flex flex-col gap-2 rounded-md border p-3'>
 								<p className='font-medium'>{t('Find a time')}</p>
-								<div className='flex flex-col gap-2 sm:flex-row'>
+								<div className='@vsm:flex-row flex flex-col gap-2'>
 									<Input name='find_from' type='date' label={t('From')} value={findFrom} onChange={(e) => setFindFrom(e.target.value)} />
 									<Input name='find_to' type='date' label={t('To')} value={findTo} onChange={(e) => setFindTo(e.target.value)} />
 									<Input
@@ -342,7 +342,7 @@ export function AddEditEvent(props: { readOnly?: boolean; currentUserId: string 
 							onChange={(value) => setRepeatFrequency(value as string)}
 						/>
 						{repeatFrequency ? (
-							<div className='flex flex-col gap-4 sm:flex-row'>
+							<div className='@vsm:flex-row flex flex-col gap-4'>
 								<Input
 									name='repeat_interval'
 									type='number'
@@ -368,7 +368,7 @@ export function AddEditEvent(props: { readOnly?: boolean; currentUserId: string 
 							/>
 						) : null}
 
-						<div className='flex flex-col gap-4 sm:flex-row'>
+						<div className='@vsm:flex-row flex flex-col gap-4'>
 							<DatePicker
 								key={`start-${slotKey}`}
 								defaultValue={startTime}

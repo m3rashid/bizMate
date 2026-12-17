@@ -133,7 +133,7 @@ export function ProjectDetailView(props: { workspaceId: string; projectId: strin
 								}
 							/>
 						) : (
-							<div className='grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3'>
+							<div className='@vmd:grid-cols-2 @vxl:grid-cols-3 grid grid-cols-1 gap-4'>
 								{tasks.map((task) => (
 									<TaskCard
 										key={task.id}

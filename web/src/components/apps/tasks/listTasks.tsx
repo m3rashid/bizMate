@@ -278,14 +278,14 @@ export function ListTasks(props: { workspaceId: string }) {
 								{activeFilterCount ? `${t('Filters')} (${activeFilterCount})` : t('Filters')}
 							</PillButton>
 						</PillGroup>
-						<div className='w-full sm:w-64'>
+						<div className='@vsm:w-64 w-full'>
 							<Input name='search' placeholder={t('Search tasks')} value={searchInput} onChange={(e) => setSearchInput(e.target.value)} />
 						</div>
 					</div>
 				</div>
 
 				{filtersOpen ? (
-					<div className='grid grid-cols-2 gap-2 rounded-lg border border-gray-200 p-3 lg:grid-cols-4'>
+					<div className='@vlg:grid-cols-4 grid grid-cols-2 gap-2 rounded-lg border border-gray-200 p-3'>
 						<SingleSelectInput
 							name='status_filter'
 							label={t('Status')}
@@ -406,7 +406,7 @@ export function ListTasks(props: { workspaceId: string }) {
 						}
 					/>
 				) : (
-					<div className='grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3'>
+					<div className='@vmd:grid-cols-2 @vxl:grid-cols-3 grid grid-cols-1 gap-4'>
 						{tasks.map((task) => (
 							<TaskCard
 								key={task.id}

@@ -243,7 +243,7 @@ export function ConditionSetEditor(props: { value?: LogicConditionSet; onChange:
 						{group.conditions.map((condition, conditionIndex) => {
 							const field = props.fields.find((item) => item.name === condition.field);
 							return (
-								<div key={conditionIndex} className='grid grid-cols-1 items-end gap-2 sm:grid-cols-[1.2fr_1fr_1fr_auto]'>
+								<div key={conditionIndex} className='@vsm:grid-cols-[1.2fr_1fr_1fr_auto] grid grid-cols-1 items-end gap-2'>
 									<LogicSelect
 										name={`field-${groupIndex}-${conditionIndex}`}
 										label={t('Field')}

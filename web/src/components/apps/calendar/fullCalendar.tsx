@@ -20,7 +20,7 @@ export function FullSizeCalendar() {
 
 	// stable gutter: the scrollbar must not shift the grid when it appears
 	return (
-		<div className='grow [scrollbar-gutter:stable] overflow-auto p-2 pt-0 pb-8 shadow-xs sm:p-3 sm:pt-0 sm:pb-8'>
+		<div className='@vsm:p-3 @vsm:pt-0 @vsm:pb-8 grow [scrollbar-gutter:stable] overflow-auto p-2 pt-0 pb-8 shadow-xs'>
 			{calenderPerView[calendar.view]}
 		</div>
 	);

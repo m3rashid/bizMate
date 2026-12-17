@@ -18,10 +18,10 @@ export type NotFoundProps = {
 export function NotFound({ ...props }: NotFoundProps) {
 	const { t } = useTranslation();
 	return (
-		<main className='grid min-h-full place-items-center bg-white px-6 py-16 sm:py-24 lg:px-8'>
+		<main className='@vsm:py-24 @vlg:px-8 grid min-h-full place-items-center bg-white px-6 py-16'>
 			<div className='text-center'>
 				{!props.hideCode ? <p className='text-primary text-base font-semibold'>{props.code || '404'}</p> : null}
-				<h1 className='mt-3 text-2xl font-bold tracking-tight text-gray-900 sm:text-4xl'>{t(props.title || 'Page not found')}</h1>
+				<h1 className='@vsm:text-4xl mt-3 text-2xl font-bold tracking-tight text-gray-900'>{t(props.title || 'Page not found')}</h1>
 				<p className='mt-6 text-base leading-7 text-gray-600'>{t(props.description || 'Sorry, we couldn’t find the page you’re looking for')}</p>
 
 				{!props.hideExtras ? (

@@ -98,7 +98,7 @@ export function ConditionSetEditor(props: {
 
 					<div className='flex flex-col gap-2'>
 						{group.conditions.map((condition, conditionIndex) => (
-							<div key={conditionIndex} className='grid grid-cols-1 items-end gap-2 sm:grid-cols-[1.4fr_1fr_1fr_auto]'>
+							<div key={conditionIndex} className='@vsm:grid-cols-[1.4fr_1fr_1fr_auto] grid grid-cols-1 items-end gap-2'>
 								<Input
 									name={`field-${groupIndex}-${conditionIndex}`}
 									label={t('Field')}
@@ -135,7 +135,7 @@ export function ConditionSetEditor(props: {
 									{t('Remove')}
 								</Button>
 								{props.errors?.[`${pathPrefix}.${groupIndex}.${conditionIndex}`] ? (
-									<p className='text-danger text-xs sm:col-span-4'>{t(props.errors[`${pathPrefix}.${groupIndex}.${conditionIndex}`])}</p>
+									<p className='text-danger @vsm:col-span-4 text-xs'>{t(props.errors[`${pathPrefix}.${groupIndex}.${conditionIndex}`])}</p>
 								) : null}
 							</div>
 						))}

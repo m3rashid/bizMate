@@ -39,7 +39,7 @@ export default async function RootLayout({ children }: Readonly<PropsWithChildre
 
 	return (
 		<html lang={language} dir={getLocaleDirection(language)}>
-			<body className={`${inter.variable} ${devanagari.variable} ${arabic.variable} font-sans`}>
+			<body className={`${inter.variable} ${devanagari.variable} ${arabic.variable} @container font-sans`}>
 				<TranslationProvider language={language}>
 					<TanstackQueryProvider>
 						<NextTopLoader color={getTailwindColor('primary')} />

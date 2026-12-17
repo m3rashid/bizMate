@@ -26,7 +26,7 @@ export default async function FormDesigner(props: NextjsPageProps<{ workspaceId:
 
 	return (
 		<HydrationBoundary state={dehydrate(queryClient)}>
-			<PageContainer workspaceId={params.workspaceId} bodyClassName='p-0 sm:p-0'>
+			<PageContainer workspaceId={params.workspaceId} bodyClassName='p-0 @vsm:p-0'>
 				<div className='flex h-full flex-col'>
 					<div className='min-h-0 flex-1'>
 						<FormDesignerComponent formId={params.formId} workspaceId={params.workspaceId} />

@@ -43,15 +43,15 @@ export function SimpleTable<T extends DbRow>(props: SimpleTableProps<T>) {
 
 	return (
 		<div className={cn('w-full', props.rootClassName)}>
-			<div className={cn('sm:flex sm:items-center', props.title || props.description || props.addButtonLink ? 'mb-8' : '')}>
+			<div className={cn('@vsm:flex @vsm:items-center', props.title || props.description || props.addButtonLink ? 'mb-8' : '')}>
 				{props.title || props.description ? (
-					<div className='sm:flex-auto'>
+					<div className='@vsm:flex-auto'>
 						{props.title ? <h1 className='text-2xl leading-6 font-semibold text-gray-900'>{props.title}</h1> : null}
 						{props.description ? <p className='mt-2 text-sm text-gray-700'>{props.description}</p> : null}
 					</div>
 				) : null}
 
-				<div className='mt-4 flex flex-wrap items-center justify-center gap-2 sm:ms-8 sm:mt-0'>
+				<div className='@vsm:ms-8 @vsm:mt-0 mt-4 flex flex-wrap items-center justify-center gap-2'>
 					{props.otherActions}
 					{props.addButtonLink ? (
 						<Button

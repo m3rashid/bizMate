@@ -99,7 +99,7 @@ export function TaskBoard(props: { workspaceId: string; tasks: Task[]; onOpenTas
 	}
 
 	const board = (
-		<div className='grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4'>
+		<div className='@vmd:grid-cols-2 @vlg:grid-cols-4 grid grid-cols-1 gap-4'>
 			{taskStatusValues.map((status) => (
 				<BoardColumn
 					key={status}

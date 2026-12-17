@@ -208,9 +208,9 @@ export function CommandBar(props: { workspaceId: string }) {
 					className='flex h-10 cursor-pointer items-center gap-2 rounded-md px-2 text-sm text-gray-600 hover:bg-gray-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-300'
 				>
 					<MagnifyingGlassIcon aria-hidden className='h-5 w-5' />
-					<span className='hidden sm:inline'>{t('Search')}</span>
+					<span className='@vsm:inline hidden'>{t('Search')}</span>
 				</button>
-				<kbd aria-hidden className='hidden rounded border border-gray-300 bg-gray-50 px-1.5 py-0.5 text-[10px] text-gray-500 md:inline'>
+				<kbd aria-hidden className='@vmd:inline hidden rounded border border-gray-300 bg-gray-50 px-1.5 py-0.5 text-[10px] text-gray-500'>
 					⌘K
 				</kbd>
 			</div>

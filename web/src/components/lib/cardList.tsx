@@ -84,7 +84,7 @@ export function CardList<T extends DbRow>(props: CardListProps<T>) {
 				<MasonryGrid
 					columnsCountBreakPoints={{ 350: 1, 700: 2, 1050: 3, 1400: 4, 1750: 5 }}
 					{...props.masonryProps}
-					className={cn('col-span-1 md:col-span-2 lg:col-span-3', props.masonryProps?.className)}
+					className={cn('col-span-1 @vmd:col-span-2 @vlg:col-span-3', props.masonryProps?.className)}
 					gutter='1rem'
 					masonryClassName='mb-4'
 				>

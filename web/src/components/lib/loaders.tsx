@@ -57,11 +57,11 @@ export function SkeletonCardList(props: { contentLength?: number }) {
 					))}
 			</div>
 
-			<div className='grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'>
+			<div className='@vsm:grid-cols-2 @vlg:grid-cols-3 @vxl:grid-cols-4 grid grid-cols-1 gap-4'>
 				{Array(props.contentLength ?? 10)
 					.fill(1)
 					.map((_, i) => (
-						<div key={`skeleton-cardlist-contents-${i}`} className='bg-skeletonLight mb-1 h-16 rounded-lg py-5 sm:h-24 md:h-28' />
+						<div key={`skeleton-cardlist-contents-${i}`} className='bg-skeletonLight @vsm:h-24 @vmd:h-28 mb-1 h-16 rounded-lg py-5' />
 					))}
 			</div>
 		</div>
