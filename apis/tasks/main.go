@@ -10,7 +10,7 @@ import (
 	"bizMate/authn"
 	"bizMate/httpx"
 	"bizMate/repository"
-	taskservice "bizMate/services/tasks"
+	"bizMate/services/taskcore"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -245,7 +245,7 @@ func taskFiltersFromQuery(r *http.Request, currentUserId uuid.UUID) taskFilters 
 		filters.ProjectID = pgtype.UUID{Bytes: id, Valid: true}
 	}
 	if raw := query.Get("status"); raw != "" {
-		if status, ok := taskservice.NormalizeTaskStatus(raw); ok {
+		if status, ok := taskcore.NormalizeTaskStatus(raw); ok {
 			filters.Status = &status
 		}
 	}

@@ -10,7 +10,7 @@ import (
 	"bizMate/httpx"
 	"bizMate/i18n"
 	"bizMate/repository"
-	taskservice "bizMate/services/tasks"
+	"bizMate/services/taskcore"
 	"bizMate/shared"
 
 	"github.com/google/uuid"
@@ -113,7 +113,7 @@ func bulkUpdateTasks(w http.ResponseWriter, r *http.Request) error {
 	var err error
 	switch reqBody.Action {
 	case "status":
-		status, ok := taskservice.NormalizeTaskStatus(reqBody.Status)
+		status, ok := taskcore.NormalizeTaskStatus(reqBody.Status)
 		if !ok {
 			return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid task status"))
 		}
@@ -124,7 +124,7 @@ func bulkUpdateTasks(w http.ResponseWriter, r *http.Request) error {
 			UpdatedByID: pgtype.UUID{Bytes: userId, Valid: true},
 		})
 	case "priority":
-		priority, ok := taskservice.NormalizeTaskPriority(reqBody.Priority)
+		priority, ok := taskcore.NormalizeTaskPriority(reqBody.Priority)
 		if !ok {
 			return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid task priority"))
 		}
@@ -135,13 +135,13 @@ func bulkUpdateTasks(w http.ResponseWriter, r *http.Request) error {
 			UpdatedByID: pgtype.UUID{Bytes: userId, Valid: true},
 		})
 	case "project":
-		if err := taskservice.ValidateProjectID(r.Context(), queries, workspaceId, reqBody.ProjectID); err != nil {
+		if err := taskcore.ValidateProjectID(r.Context(), queries, workspaceId, reqBody.ProjectID); err != nil {
 			return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown project"))
 		}
 		affected, err = queries.BulkUpdateTaskProject(r.Context(), repository.BulkUpdateTaskProjectParams{
 			Column1:     reqBody.IDs,
 			WorkspaceID: workspaceId,
-			ProjectID:   taskservice.ToPgUUID(reqBody.ProjectID),
+			ProjectID:   taskcore.ToPgUUID(reqBody.ProjectID),
 			UpdatedByID: pgtype.UUID{Bytes: userId, Valid: true},
 		})
 	default:

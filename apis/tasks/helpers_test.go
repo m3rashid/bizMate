@@ -2,7 +2,7 @@ package tasks
 
 import (
 	"bizMate/httpx"
-	taskservice "bizMate/services/tasks"
+	"bizMate/services/taskcore"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -22,9 +22,9 @@ func TestNormalizeTaskStatus(t *testing.T) {
 		{"canceled", "canceled", true},
 		{"archived", "", false},
 	} {
-		got, ok := taskservice.NormalizeTaskStatus(test.in)
+		got, ok := taskcore.NormalizeTaskStatus(test.in)
 		if got != test.want || ok != test.ok {
-			t.Errorf("taskservice.NormalizeTaskStatus(%q) = %q, %v; want %q, %v", test.in, got, ok, test.want, test.ok)
+			t.Errorf("taskcore.NormalizeTaskStatus(%q) = %q, %v; want %q, %v", test.in, got, ok, test.want, test.ok)
 		}
 	}
 }
@@ -40,25 +40,25 @@ func TestNormalizeTaskPriority(t *testing.T) {
 		{5, 0, false},
 		{-1, 0, false},
 	} {
-		got, ok := taskservice.NormalizeTaskPriority(test.in)
+		got, ok := taskcore.NormalizeTaskPriority(test.in)
 		if got != test.want || ok != test.ok {
-			t.Errorf("taskservice.NormalizeTaskPriority(%d) = %d, %v; want %d, %v", test.in, got, ok, test.want, test.ok)
+			t.Errorf("taskcore.NormalizeTaskPriority(%d) = %d, %v; want %d, %v", test.in, got, ok, test.want, test.ok)
 		}
 	}
 }
 
 func TestNormalizeTaskTitle(t *testing.T) {
-	if title, ok := taskservice.NormalizeTaskTitle("  Ship it  "); !ok || title != "Ship it" {
+	if title, ok := taskcore.NormalizeTaskTitle("  Ship it  "); !ok || title != "Ship it" {
 		t.Fatalf("title = %q, %v; want trimmed and valid", title, ok)
 	}
-	if _, ok := taskservice.NormalizeTaskTitle("   "); ok {
+	if _, ok := taskcore.NormalizeTaskTitle("   "); ok {
 		t.Fatal("blank title must be rejected")
 	}
-	long := make([]rune, taskservice.MaxTaskTitleLength+1)
+	long := make([]rune, taskcore.MaxTaskTitleLength+1)
 	for i := range long {
 		long[i] = 'a'
 	}
-	if _, ok := taskservice.NormalizeTaskTitle(string(long)); ok {
+	if _, ok := taskcore.NormalizeTaskTitle(string(long)); ok {
 		t.Fatal("overlong title must be rejected")
 	}
 }

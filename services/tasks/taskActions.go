@@ -10,6 +10,7 @@ import (
 	"bizMate/repository"
 	"bizMate/services/notifications"
 	"bizMate/services/permissions"
+	"bizMate/services/taskcore"
 	"bizMate/shared"
 	"bizMate/workflow"
 
@@ -18,6 +19,7 @@ import (
 )
 
 var ErrTaskNotFound = errors.New("task not found")
+var ErrInvalidComment = errors.New("invalid comment")
 
 type GetInput struct {
 	ID uuid.UUID `json:"id" validate:"required"`
@@ -52,7 +54,7 @@ func Update(ctx context.Context, actor permissions.Actor, input UpdateInput) (re
 	}
 	queries := repository.New(pgConn)
 
-	if err := ValidateProjectID(ctx, queries, actor.WorkspaceID, input.ProjectID); err != nil {
+	if err := taskcore.ValidateProjectID(ctx, queries, actor.WorkspaceID, input.ProjectID); err != nil {
 		return repository.Task{}, err
 	}
 
@@ -74,9 +76,9 @@ func Update(ctx context.Context, actor permissions.Actor, input UpdateInput) (re
 
 	title := existing.Title
 	if input.Title != nil {
-		normalized, ok := NormalizeTaskTitle(*input.Title)
+		normalized, ok := taskcore.NormalizeTaskTitle(*input.Title)
 		if !ok {
-			return repository.Task{}, ErrInvalidTitle
+			return repository.Task{}, taskcore.ErrInvalidTitle
 		}
 		title = normalized
 	}
@@ -86,19 +88,19 @@ func Update(ctx context.Context, actor permissions.Actor, input UpdateInput) (re
 	}
 	priority := existing.Priority
 	if input.Priority != nil {
-		normalized, ok := NormalizeTaskPriority(*input.Priority)
+		normalized, ok := taskcore.NormalizeTaskPriority(*input.Priority)
 		if !ok {
-			return repository.Task{}, ErrInvalidPriority
+			return repository.Task{}, taskcore.ErrInvalidPriority
 		}
 		priority = normalized
 	}
 	dueDate := existing.DueDate
 	if input.DueDate != nil {
-		dueDate = ToPgTimestamptz(input.DueDate)
+		dueDate = taskcore.ToPgTimestamptz(input.DueDate)
 	}
 	projectID := existing.ProjectID
 	if input.ProjectID != nil {
-		projectID = ToPgUUID(input.ProjectID)
+		projectID = taskcore.ToPgUUID(input.ProjectID)
 	}
 
 	dueDateChanged := existing.DueDate.Valid != dueDate.Valid || (dueDate.Valid && !existing.DueDate.Time.Equal(dueDate.Time))
@@ -112,7 +114,7 @@ func Update(ctx context.Context, actor permissions.Actor, input UpdateInput) (re
 		Priority:    priority,
 		DueDate:     dueDate,
 		ProjectID:   projectID,
-		UpdatedByID: ToPgUUID(&actor.UserID),
+		UpdatedByID: taskcore.ToPgUUID(&actor.UserID),
 	}); err != nil {
 		return repository.Task{}, err
 	}
@@ -153,11 +155,11 @@ type StatusInput struct {
 
 func UpdateStatus(ctx context.Context, actor permissions.Actor, input StatusInput) (repository.Task, error) {
 	if strings.TrimSpace(input.Status) == "" {
-		return repository.Task{}, ErrInvalidStatus
+		return repository.Task{}, taskcore.ErrInvalidStatus
 	}
-	status, ok := NormalizeTaskStatus(input.Status)
+	status, ok := taskcore.NormalizeTaskStatus(input.Status)
 	if !ok {
-		return repository.Task{}, ErrInvalidStatus
+		return repository.Task{}, taskcore.ErrInvalidStatus
 	}
 
 	existing, err := Get(ctx, actor, GetInput{ID: input.ID})
@@ -174,7 +176,7 @@ func UpdateStatus(ctx context.Context, actor permissions.Actor, input StatusInpu
 		ID:          existing.ID,
 		WorkspaceID: actor.WorkspaceID,
 		Status:      status,
-		UpdatedByID: ToPgUUID(&actor.UserID),
+		UpdatedByID: taskcore.ToPgUUID(&actor.UserID),
 	})
 	if err != nil {
 		return repository.Task{}, err
@@ -202,7 +204,7 @@ type AssignInput struct {
 
 func Assign(ctx context.Context, actor permissions.Actor, input AssignInput) (repository.Task, error) {
 	if input.Assignees == nil {
-		return repository.Task{}, ErrInvalidAssignees
+		return repository.Task{}, taskcore.ErrInvalidAssignees
 	}
 	existing, err := Get(ctx, actor, GetInput{ID: input.ID})
 	if err != nil {
@@ -236,7 +238,7 @@ func Assign(ctx context.Context, actor permissions.Actor, input AssignInput) (re
 	}
 	defer tx.Rollback(ctx)
 	txQueries := queries.WithTx(tx)
-	if err := ReplaceTaskAssignees(ctx, txQueries, existing.ID, actor.WorkspaceID, *input.Assignees); err != nil {
+	if err := taskcore.ReplaceTaskAssignees(ctx, txQueries, existing.ID, actor.WorkspaceID, *input.Assignees); err != nil {
 		return repository.Task{}, err
 	}
 	if err := tx.Commit(ctx); err != nil {

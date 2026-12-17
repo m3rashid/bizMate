@@ -12,7 +12,7 @@ import (
 	"bizMate/httpx"
 	"bizMate/i18n"
 	"bizMate/repository"
-	taskservice "bizMate/services/tasks"
+	"bizMate/services/taskcore"
 	"bizMate/shared"
 
 	"github.com/google/uuid"
@@ -179,19 +179,19 @@ func importTasks(w http.ResponseWriter, r *http.Request) error {
 			return strings.TrimSpace(record[index])
 		}
 
-		title, ok := taskservice.NormalizeTaskTitle(cell("title"))
+		title, ok := taskcore.NormalizeTaskTitle(cell("title"))
 		if !ok {
 			result.Skipped++
 			continue
 		}
-		status, ok := taskservice.NormalizeTaskStatus(cell("status"))
+		status, ok := taskcore.NormalizeTaskStatus(cell("status"))
 		if !ok {
 			status = "todo"
 		}
 		priority := int16(0)
 		if raw := cell("priority"); raw != "" {
 			if parsed, err := strconv.Atoi(raw); err == nil {
-				if normalized, ok := taskservice.NormalizeTaskPriority(int16(parsed)); ok {
+				if normalized, ok := taskcore.NormalizeTaskPriority(int16(parsed)); ok {
 					priority = normalized
 				}
 			}

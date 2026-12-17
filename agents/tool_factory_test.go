@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"bizMate/services/permissions"
-	"bizMate/services/tasks"
+	"bizMate/services/taskcore"
 
 	"github.com/google/uuid"
 )
@@ -76,7 +76,7 @@ func TestCreateTaskSchemaMatchesServiceInput(t *testing.T) {
 	// provenance is set by the transport, not offered to the model
 	internalFields := map[string]bool{"source_type": true, "source_id": true}
 
-	inputType := reflect.TypeOf(tasks.CreateInput{})
+	inputType := reflect.TypeOf(taskcore.CreateInput{})
 	for i := 0; i < inputType.NumField(); i++ {
 		tag := strings.Split(inputType.Field(i).Tag.Get("json"), ",")[0]
 		if tag == "" || tag == "-" || internalFields[tag] {

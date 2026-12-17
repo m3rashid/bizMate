@@ -9,6 +9,7 @@ import (
 	"bizMate/repository"
 	notificationservice "bizMate/services/notifications"
 	permissionservice "bizMate/services/permissions"
+	"bizMate/services/taskcore"
 	"bizMate/shared"
 
 	"github.com/google/uuid"
@@ -75,15 +76,6 @@ func (r *runContext) createTask(config map[string]interface{}) (map[string]inter
 	if strings.TrimSpace(title) == "" {
 		return nil, errors.New("task title is required")
 	}
-	status := configString(config, "status")
-	if status == "" {
-		status = "todo"
-	}
-	switch status {
-	case "todo", "in_progress", "done", "canceled":
-	default:
-		return nil, fmt.Errorf("invalid task status %q", status)
-	}
 	priority := int16(configInt(config, "priority", 0))
 	if priority < 0 {
 		priority = 0
@@ -92,49 +84,44 @@ func (r *runContext) createTask(config map[string]interface{}) (map[string]inter
 		priority = 4
 	}
 
-	var dueDate pgtype.Timestamptz
+	var dueDate *time.Time
 	if days := configInt(config, "due_in_days", 0); days > 0 {
-		dueDate = pgtype.Timestamptz{Time: now().AddDate(0, 0, days), Valid: true}
+		due := now().AddDate(0, 0, days)
+		dueDate = &due
+	}
+	var projectID *uuid.UUID
+	if id, err := uuid.Parse(configString(config, "project_id")); err == nil {
+		projectID = &id
+	}
+	assignees := []uuid.UUID{}
+	for _, raw := range configStrings(config, "assignee_ids") {
+		if userID, err := uuid.Parse(raw); err == nil {
+			assignees = append(assignees, userID)
+		}
 	}
 
-	id, err := shared.GenerateUuidV7()
-	if err != nil {
-		return nil, err
-	}
 	sourceID := r.workflow.ID.String()
-	created, err := r.queries.CreateTask(r.ctx, repository.CreateTaskParams{
-		ID:          id,
+	created, err := taskcore.Create(r.ctx, permissionservice.Actor{
+		UserID:      r.workflow.CreatedByID,
 		WorkspaceID: r.workflow.WorkspaceID,
-		ProjectID:   parsePgUUID(configString(config, "project_id")),
+	}, taskcore.CreateInput{
 		Title:       title,
 		Description: RenderTemplate(configString(config, "description"), r.payload),
-		Status:      status,
+		Status:      configString(config, "status"),
 		Priority:    priority,
 		DueDate:     dueDate,
+		ProjectID:   projectID,
+		Assignees:   assignees,
 		SourceType:  "workflow",
 		SourceID:    &sourceID,
-		CreatedByID: r.workflow.CreatedByID,
 	})
 	if err != nil {
 		return nil, err
 	}
 
-	assigned := []string{}
-	for _, raw := range configStrings(config, "assignee_ids") {
-		userID, err := uuid.Parse(raw)
-		if err != nil {
-			continue
-		}
-		member, err := r.queries.IsUserWorkspaceMember(r.ctx, repository.IsUserWorkspaceMemberParams{UserID: userID, WorkspaceID: r.workflow.WorkspaceID})
-		if err != nil || !member {
-			continue
-		}
-		rows, err := r.queries.AddTaskAssignee(r.ctx, repository.AddTaskAssigneeParams{
-			TaskID: created.ID, UserID: userID, WorkspaceID: r.workflow.WorkspaceID,
-		})
-		if err == nil && rows > 0 {
-			assigned = append(assigned, userID.String())
-		}
+	assigned := make([]string, 0, len(assignees))
+	for _, userID := range assignees {
+		assigned = append(assigned, userID.String())
 	}
 	return map[string]interface{}{"task_id": created.ID.String(), "title": created.Title, "assignees": assigned}, nil
 }
@@ -234,6 +221,8 @@ func (r *runContext) assignRole(config map[string]interface{}) (map[string]inter
 	if rows == 0 {
 		return nil, errors.New("user and role must belong to this workspace")
 	}
+	// every grant path must drop the permission cache, or the next check serves the pre-grant set for up to 15s
+	permissionservice.InvalidateUserPermissions(userID, r.workflow.WorkspaceID)
 	return map[string]interface{}{"user_id": userID.String(), "role_id": role.ID.String()}, nil
 }
 
@@ -277,6 +266,8 @@ func (r *runContext) assignPermission(config map[string]interface{}) (map[string
 	}); err != nil {
 		return nil, err
 	}
+	// every grant path must drop the permission cache, or the next check serves the pre-grant set for up to 15s
+	permissionservice.InvalidateUserPermissions(userID, r.workflow.WorkspaceID)
 	return map[string]interface{}{"user_id": userID.String(), "object_type": string(objectType), "level": int32(level)}, nil
 }
 

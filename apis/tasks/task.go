@@ -14,6 +14,7 @@ import (
 	"bizMate/repository"
 	"bizMate/services/notifications"
 	permissionservice "bizMate/services/permissions"
+	"bizMate/services/taskcore"
 	taskservice "bizMate/services/tasks"
 	"bizMate/shared"
 	"bizMate/workflow"
@@ -28,7 +29,7 @@ func createTask(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
 	}
 
-	input := taskservice.CreateInput{}
+	input := taskcore.CreateInput{}
 	if err := httpx.ParseBodyAndValidateHTTP(r, &input); err != nil {
 		return httpx.NewError(http.StatusBadRequest, err.Error())
 	}
@@ -36,19 +37,19 @@ func createTask(w http.ResponseWriter, r *http.Request) error {
 	created, err := taskservice.Create(r.Context(), permissionservice.Actor{UserID: userId, WorkspaceID: workspaceId}, input)
 	if err != nil {
 		switch {
-		case errors.Is(err, taskservice.ErrInvalidTitle):
+		case errors.Is(err, taskcore.ErrInvalidTitle):
 			return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid task title"))
-		case errors.Is(err, taskservice.ErrInvalidStatus):
+		case errors.Is(err, taskcore.ErrInvalidStatus):
 			return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid task status"))
-		case errors.Is(err, taskservice.ErrInvalidPriority):
+		case errors.Is(err, taskcore.ErrInvalidPriority):
 			return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid task priority"))
-		case errors.Is(err, taskservice.ErrUnknownParent):
+		case errors.Is(err, taskcore.ErrUnknownParent):
 			return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown parent task"))
-		case errors.Is(err, taskservice.ErrUnknownProject):
+		case errors.Is(err, taskcore.ErrUnknownProject):
 			return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown project"))
-		case errors.Is(err, taskservice.ErrUnknownAssignee):
+		case errors.Is(err, taskcore.ErrUnknownAssignee):
 			return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown assignee"))
-		case errors.Is(err, taskservice.ErrUnknownLabel):
+		case errors.Is(err, taskcore.ErrUnknownLabel):
 			return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown label"))
 		default:
 			return httpx.NewError(http.StatusInternalServerError)
@@ -75,7 +76,7 @@ func updateTask(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, err.Error())
 	}
 
-	title, ok := taskservice.NormalizeTaskTitle(reqBody.Title)
+	title, ok := taskcore.NormalizeTaskTitle(reqBody.Title)
 	if !ok {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid task title"))
 	}
@@ -112,7 +113,7 @@ func updateTask(w http.ResponseWriter, r *http.Request) error {
 	// a field absent from the body keeps its stored value; a field that is present (even as null or empty) replaces it
 	status := existing.Status
 	if _, present := fields["status"]; present {
-		normalized, valid := taskservice.NormalizeTaskStatus(reqBody.Status)
+		normalized, valid := taskcore.NormalizeTaskStatus(reqBody.Status)
 		if !valid {
 			return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid task status"))
 		}
@@ -120,7 +121,7 @@ func updateTask(w http.ResponseWriter, r *http.Request) error {
 	}
 	priority := existing.Priority
 	if _, present := fields["priority"]; present {
-		normalized, valid := taskservice.NormalizeTaskPriority(reqBody.Priority)
+		normalized, valid := taskcore.NormalizeTaskPriority(reqBody.Priority)
 		if !valid {
 			return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid task priority"))
 		}
@@ -132,14 +133,14 @@ func updateTask(w http.ResponseWriter, r *http.Request) error {
 	}
 	dueDate := existing.DueDate
 	if _, present := fields["due_date"]; present {
-		dueDate = taskservice.ToPgTimestamptz(reqBody.DueDate)
+		dueDate = taskcore.ToPgTimestamptz(reqBody.DueDate)
 	}
 	projectID := existing.ProjectID
 	if _, present := fields["project_id"]; present {
-		if err := taskservice.ValidateProjectID(r.Context(), queries, workspaceId, reqBody.ProjectID); err != nil {
+		if err := taskcore.ValidateProjectID(r.Context(), queries, workspaceId, reqBody.ProjectID); err != nil {
 			return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown project"))
 		}
-		projectID = taskservice.ToPgUUID(reqBody.ProjectID)
+		projectID = taskcore.ToPgUUID(reqBody.ProjectID)
 	}
 	dueDateChanged := existing.DueDate.Valid != dueDate.Valid || (dueDate.Valid && !existing.DueDate.Time.Equal(dueDate.Time))
 
@@ -159,7 +160,7 @@ func updateTask(w http.ResponseWriter, r *http.Request) error {
 		Priority:    priority,
 		DueDate:     dueDate,
 		ProjectID:   projectID,
-		UpdatedByID: taskservice.ToPgUUID(&userId),
+		UpdatedByID: taskcore.ToPgUUID(&userId),
 	}); err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
@@ -172,16 +173,16 @@ func updateTask(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	if _, present := fields["assignees"]; present {
-		if err := taskservice.ReplaceTaskAssignees(r.Context(), txQueries, existing.ID, workspaceId, reqBody.Assignees); err != nil {
-			if errors.Is(err, taskservice.ErrUnknownAssignee) {
+		if err := taskcore.ReplaceTaskAssignees(r.Context(), txQueries, existing.ID, workspaceId, reqBody.Assignees); err != nil {
+			if errors.Is(err, taskcore.ErrUnknownAssignee) {
 				return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown assignee"))
 			}
 			return httpx.NewError(http.StatusInternalServerError)
 		}
 	}
 	if _, present := fields["label_ids"]; present {
-		if err := taskservice.ReplaceTaskLabels(r.Context(), txQueries, existing.ID, workspaceId, reqBody.LabelIDs); err != nil {
-			if errors.Is(err, taskservice.ErrUnknownLabel) {
+		if err := taskcore.ReplaceTaskLabels(r.Context(), txQueries, existing.ID, workspaceId, reqBody.LabelIDs); err != nil {
+			if errors.Is(err, taskcore.ErrUnknownLabel) {
 				return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown label"))
 			}
 			return httpx.NewError(http.StatusInternalServerError)
@@ -222,7 +223,7 @@ func updateTaskStatus(w http.ResponseWriter, r *http.Request) error {
 	if err := httpx.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
 		return httpx.NewError(http.StatusBadRequest, err.Error())
 	}
-	status, ok := taskservice.NormalizeTaskStatus(reqBody.Status)
+	status, ok := taskcore.NormalizeTaskStatus(reqBody.Status)
 	if !ok {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid task status"))
 	}
@@ -232,7 +233,7 @@ func updateTaskStatus(w http.ResponseWriter, r *http.Request) error {
 		ID:          taskId,
 		WorkspaceID: workspaceId,
 		Status:      status,
-		UpdatedByID: taskservice.ToPgUUID(&userId),
+		UpdatedByID: taskcore.ToPgUUID(&userId),
 	})
 	if err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
