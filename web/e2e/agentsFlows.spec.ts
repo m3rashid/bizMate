@@ -9,7 +9,8 @@ test.describe('agent access gating', () => {
 	test('@core a member can open the agent surfaces', async ({ page, fixtures }) => {
 		await page.goto(`/app/${fixtures.workspace.id}/approvals`);
 		await expect(page.getByText('Sorry, you are not authorized to view this page')).toHaveCount(0);
-		await expect(page.getByRole('heading', { name: 'Approvals' })).toBeVisible();
+		// exact: substring matching would also match the "No pending approvals" heading
+		await expect(page.getByRole('heading', { name: 'Approvals', exact: true })).toBeVisible();
 	});
 });
 
@@ -56,10 +57,12 @@ test.describe('agent surfaces', () => {
 		await page.goto(`/app/${workspaceId}`);
 		await page.getByRole('button', { name: 'Ask the agent' }).click();
 
-		const panel = page.getByLabel('Agent');
+		// the panel is the aside: getByLabel('Agent') also matches the "Ask the agent" and "Agent settings" buttons
+		const panel = page.getByRole('complementary', { name: 'Agent' });
 		await expect(panel).toBeVisible();
 		await expect(panel.getByText('No agent yet')).toHaveCount(0);
-		await expect(panel.getByPlaceholder('Ask a question or describe a task')).toBeEnabled();
+		// enabled depends on seeded credits (budgetExhausted), not on provisioning; the usage specs cover budget state
+		await expect(panel.getByPlaceholder('Ask a question or describe a task')).toBeVisible();
 	});
 
 	test('@core the approval inbox and usage screen render their empty states', async ({ page, fixtures }) => {
