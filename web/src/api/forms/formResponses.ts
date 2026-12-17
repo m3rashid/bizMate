@@ -3,8 +3,6 @@
 import { apiClient } from '@/api/config';
 import { getQueryClient } from '@/api/provider';
 import { queryKeys } from '@/api/queryKeys';
-import { WorkspaceMember } from '@/api/workspaces/members';
-import { parseFormResponses } from '@/components/apps/forms/designer/parseFormResponses';
 import { ApiResponse, Form, FormResponse, FormResponseNote } from '@/utils/types';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -17,9 +15,6 @@ export function useGetFormResponseQuery(
 	formId: string,
 	page: number,
 	formRes: ApiResponse<Form> | null | undefined,
-	members: WorkspaceMember[],
-	t: (key: string) => string,
-	formatDateTime: (value: Date | string | number, options?: { time?: boolean; year?: boolean }) => string,
 	filters: FormResponsesFilters = {}
 ) {
 	const params = new URLSearchParams({ page: String(page), limit: '10' });
@@ -42,8 +37,6 @@ export function useGetFormResponseQuery(
 			filters.status ?? '',
 			filters.assignee ?? '',
 		],
-		// oxlint-disable-next-line typescript/no-non-null-asserted-optional-chain
-		select: (data) => parseFormResponses(formRes?.data!, data.data, members, t, formatDateTime),
 		queryFn: () => apiClient(`/${workspaceId}/forms/response/${formId}/all?${params.toString()}`),
 		staleTime: 0,
 		refetchOnMount: 'always',
@@ -67,7 +60,7 @@ export function useDeleteFormResponseMutation(workspaceId: string, formId: strin
 			if (data && data.success) {
 				toast.success(data.message || t('Response deleted successfully'));
 				getQueryClient().invalidateQueries({ queryKey: [queryKeys.formResponses] });
-			} else toast.error(data.message || t('Could not delete the response'));
+			} else toast.error(data?.message || t('Could not delete the response'));
 		},
 	});
 }
@@ -81,7 +74,7 @@ export function useUpdateFormResponseMutation(workspaceId: string, formId: strin
 			if (data && data.success) {
 				toast.success(data.message || t('Form response updated successfully'));
 				getQueryClient().invalidateQueries({ queryKey: [queryKeys.formResponses] });
-			} else toast.error(data.message || t('Could not update the response'));
+			} else toast.error(data?.message || t('Could not update the response'));
 		},
 	});
 }
@@ -95,7 +88,7 @@ export function useAddFormResponseNoteMutation(workspaceId: string, formId: stri
 			if (data && data.success) {
 				toast.success(data.message || t('Note added successfully'));
 				getQueryClient().invalidateQueries({ queryKey: [queryKeys.formResponses, workspaceId, formId, responseId] });
-			} else toast.error(data.message || t('Could not add the note'));
+			} else toast.error(data?.message || t('Could not add the note'));
 		},
 	});
 }
@@ -108,7 +101,7 @@ export function useDeleteFormResponseNoteMutation(workspaceId: string, formId: s
 			if (data && data.success) {
 				toast.success(data.message || t('Note deleted successfully'));
 				getQueryClient().invalidateQueries({ queryKey: [queryKeys.formResponses, workspaceId, formId, responseId] });
-			} else toast.error(data.message || t('Could not delete the note'));
+			} else toast.error(data?.message || t('Could not delete the note'));
 		},
 	});
 }

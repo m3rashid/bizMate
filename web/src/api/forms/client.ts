@@ -4,7 +4,7 @@ import { apiClient } from '../config';
 import { getQueryClient } from '../provider';
 import { queryKeys } from '@/api/queryKeys';
 import { AssetUpload } from '@/api/generated/contracts';
-import { Analysis } from '@/components/apps/forms/designer/analyticsCard';
+import type { Analysis } from '@/api/forms/types';
 import { ApiResponse, Form, FormResponse } from '@/utils/types';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { RefObject } from 'react';
@@ -74,7 +74,7 @@ export function useSubmitFormResponseMutation(workspaceId: string, formId: strin
 			if (data && data.success) {
 				toast.success(data.message || t('Response submitted successfully'));
 				formRef.current?.reset();
-			} else toast.error(data.message || t('Unable to submit response, please try again'));
+			} else toast.error(data?.message || t('Unable to submit response, please try again'));
 		},
 	});
 }
@@ -108,7 +108,7 @@ export function useDeleteFormMutation(formId: string, workspaceId: string) {
 			if (data && data.success) {
 				toast.success(data.message || t('Form deleted successfully'));
 				getQueryClient().invalidateQueries({ queryKey: [queryKeys.forms] });
-			} else toast.error(data.message || t('Failed to delete form'));
+			} else toast.error(data?.message || t('Failed to delete form'));
 		},
 		onError: () => {},
 	});
@@ -124,7 +124,7 @@ export function useCreateFormMutation(workspaceId: string, props: { onSuccess: (
 				toast.success(data.message || t('Form created successfully'));
 				getQueryClient().invalidateQueries({ queryKey: [queryKeys.forms] });
 				props.onSuccess(data);
-			} else toast.error(data.message || t('An Error occured in creating form'));
+			} else toast.error(data?.message || t('An Error occured in creating form'));
 		},
 	});
 }
@@ -140,7 +140,7 @@ export function useUpdateFormMutation(workspaceId: string, props: { onSuccess: (
 				getQueryClient().invalidateQueries({ queryKey: [queryKeys.forms] });
 				getQueryClient().invalidateQueries({ queryKey: [queryKeys.singleForm] });
 				props.onSuccess();
-			} else toast.error(data.message || t('An Error occured in updating form'));
+			} else toast.error(data?.message || t('An Error occured in updating form'));
 		},
 	});
 }
@@ -158,7 +158,7 @@ export function useUpdateFormBodyMutation(workspaceId: string, formId: string, p
 					old ? { ...old, data: { ...old.data, ...variables } } : old
 				);
 				props.onSuccess?.();
-			} else if (!props.silent) toast.error(data.message || t('An Error occured in updating form'));
+			} else if (!props.silent) toast.error(data?.message || t('An Error occured in updating form'));
 		},
 	});
 }

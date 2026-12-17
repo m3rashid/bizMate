@@ -17,6 +17,7 @@ import { useFormatDateTime } from '@/hooks/dateLocale';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FormResponseDetail } from './formResponseDetail';
+import { parseFormResponses } from './parseFormResponses';
 
 type FormResponseTableProps = { workspaceId: string; formId: string; initialResponseId?: string };
 export function FormResponsesTable(props: FormResponseTableProps) {
@@ -43,16 +44,15 @@ export function FormResponsesTable(props: FormResponseTableProps) {
 
 	const { data: formRes } = useGetSingleFormById(props.workspaceId, props.formId);
 	const { data: workspaceMembers } = useGetWorkspaceMembersQuery(props.workspaceId);
-	const { data: formResponses, isPending: isFormResponseFetchPending } = useGetFormResponseQuery(
-		props.workspaceId,
-		props.formId,
-		page,
-		formRes,
-		workspaceMembers?.data ?? [],
-		t,
-		formatDateTime,
-		{ search: appliedSearch, from, to, status, assignee }
-	);
+	const { data: rawFormResponses, isPending: isFormResponseFetchPending } = useGetFormResponseQuery(props.workspaceId, props.formId, page, formRes, {
+		search: appliedSearch,
+		from,
+		to,
+		status,
+		assignee,
+	});
+	const formResponses =
+		formRes && rawFormResponses ? parseFormResponses(formRes.data, rawFormResponses.data, workspaceMembers?.data ?? [], t, formatDateTime) : undefined;
 
 	// typing must not fire a request per keystroke
 	useEffect(() => {

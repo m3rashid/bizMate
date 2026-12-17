@@ -1,6 +1,7 @@
 'use client';
 
-import type { Analysis, ChartType } from '@/components/apps/forms/designer/analyticsCard';
+import type { ChartType } from '@/components/apps/forms/designer/analyticsCard';
+import type { Analysis } from '@/api/forms/types';
 import type { FormAnalyticsSummary } from '@/api/forms/client';
 import { FormAnalyticsSummaryCards } from '@/components/apps/forms/designer/analyticsSummary';
 import { Modal } from '@/components/lib/modal';
