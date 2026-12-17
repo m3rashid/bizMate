@@ -42,7 +42,7 @@ func (opts WorkerOptions) withDefaults() WorkerOptions {
 // RunWorker consumes run jobs until ctx is canceled; each message is claimed first, so redelivery is a no-op.
 func RunWorker(ctx context.Context, queries *repository.Queries, queue utils.Queue, opts WorkerOptions) {
 	opts = opts.withDefaults()
-	go runScheduler(ctx, queries)
+	go StartScheduler(ctx, queries)
 
 	slots := make(chan struct{}, opts.Concurrency)
 	var inFlight sync.WaitGroup
@@ -209,23 +209,6 @@ func startHeartbeat(ctx context.Context, queue utils.Queue, receiptHandle string
 		}
 	}()
 	return func() { close(done) }
-}
-
-// runScheduler re-enqueues Postgres-resident work (due runs, schedules, lost messages); idempotency keeps it safe.
-func runScheduler(ctx context.Context, queries *repository.Queries) {
-	ticker := time.NewTicker(workflowWorkerInterval)
-	defer ticker.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticker.C:
-			ReconcileQueuedRuns(ctx, queries)
-			ResumeDueWorkflowRunNodes(ctx, queries)
-			ResumeWaitingRuns(ctx, queries)
-			RunScheduledWorkflows(ctx, queries)
-		}
-	}
 }
 
 // ReconcileQueuedRuns re-sends runs stuck in queued, e.g. the API created the run but the SQS send failed.

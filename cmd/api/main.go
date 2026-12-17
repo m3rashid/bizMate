@@ -81,7 +81,11 @@ func main() {
 		// the worker owns execution and the scheduler; this process only enqueues, so no run executes twice
 		workflow.SetQueue(utils.NewSQSQueue(sqsClient, utils.Env.WorkflowJobsQueueUrl))
 	} else {
-		workflow.StartWorker()
+		pgConn, err := utils.GetPostgresDB()
+		if err != nil {
+			log.Fatal(err)
+		}
+		workflow.StartScheduler(workflowCtx, repository.New(pgConn))
 	}
 
 	// AGENTS_ENABLED is the global kill switch: without it no agent routes, scheduler or queue are wired at all.
