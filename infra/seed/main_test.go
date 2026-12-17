@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"bizMate/env"
+	"bizMate/internal/platform/env"
 )
 
 func testDataset(scale int) *dataset {

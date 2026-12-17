@@ -36,27 +36,30 @@ The E2E suite is not run in CI: run it locally with `make e2e`.
 
 ## Backend package layout
 
-The Go backend is split by concern. Keep dependencies pointing down this list:
+Everything except the binaries lives under `internal/`, so the module exposes no importable API:
 
-- `env` — environment configuration only; must stay dependency-free so every binary can import it.
-- `shared` — small generic helpers; must not import `net/http`.
-- `dbx` — Postgres, Mongo and Redis clients plus local caches; depends on `env`.
-- `httpx` — HTTP plumbing: routing, error envelope, pagination, CORS/CSRF, metrics, deadlines, rate limiting.
-- `authn` — JWT/session authentication middleware and login/email throttles.
-- `jobs` — background queue transport and activity logging.
-- `storage` — S3/AWS helpers and the uploaded-asset lifecycle.
-- `repository` — sqlc-generated queries plus Postgres/Mongo data access.
-- `services/*` — domain logic shared by HTTP, agents and workers.
-- `apis/*` — HTTP transport only: parse, authorize, delegate to services, respond.
+- `internal/platform/` — cross-cutting infrastructure:
+  - `env` — environment configuration only; must stay dependency-free so every binary can import it.
+  - `shared` — small generic helpers; must not import `net/http`.
+  - `httpx` — HTTP plumbing: routing, error envelope, pagination, CORS/CSRF, metrics, deadlines, rate limiting.
+  - `authn` — JWT/session authentication middleware and login/email throttles.
+  - `jobs` — background queue transport and activity logging.
+  - `storage` — S3/AWS helpers and the uploaded-asset lifecycle.
+  - `mailer` — outbound email.
+  - `i18n` — message bundles.
+- `internal/data/` — persistence: `dbx` (Postgres/Mongo/Redis clients and caches), `repository` (sqlc-generated queries plus data access), `contracts` (API DTOs mirrored to TypeScript).
+- `internal/domain/` — engines: `agents`, `workflow`, `mcp`, `thumbnails`.
+- `internal/services/` — use cases shared by HTTP, agents and workers.
+- `internal/api/` — HTTP transport only: parse, authorize, delegate to services, respond.
 
-`apis/*` is the top layer: never import it from `services/*` or from any package above.
+`cmd/` holds the binaries and `db/` the SQL sources and migrations. `internal/api/*` is the top layer: never import it from services or from any package below.
 
 ## Ground rules
 
 - **Every commit must pass CI:** backend `go build/vet/test`, frontend `lint/test/build`.
 - **SQL changes:** edit `db/query/*.sql`, then run `sqlc generate` (or `make gen`) and commit the regenerated files together with the query.
 - **New migrations:** `make new-migration name=your_change`, forward-only in spirit — write migrations so they can run against existing data.
-- **Tenancy:** every query and handler must stay workspace-scoped. If you add a route that takes a workspace id, it belongs behind `CheckAuthWithWorkspace` (see `authn/authMiddleware.go`) plus a permission check where the object type has one.
+- **Tenancy:** every query and handler must stay workspace-scoped. If you add a route that takes a workspace id, it belongs behind `CheckAuthWithWorkspace` (see `internal/platform/authn/authMiddleware.go`) plus a permission check where the object type has one.
 - **Security fixes** follow [SECURITY.md](SECURITY.md) — no public issues for vulnerabilities.
 
 ## Pull requests

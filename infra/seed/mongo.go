@@ -7,7 +7,7 @@ import (
 	"math/rand"
 	"time"
 
-	"bizMate/repository"
+	"bizMate/internal/data/repository"
 
 	"github.com/brianvoe/gofakeit/v7"
 	"github.com/google/uuid"

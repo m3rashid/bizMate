@@ -8,14 +8,14 @@ import (
 	"syscall"
 	"time"
 
-	"bizMate/agents"
-	"bizMate/dbx"
-	"bizMate/env"
-	"bizMate/jobs"
-	"bizMate/repository"
-	"bizMate/services/credits"
-	"bizMate/services/retention"
-	"bizMate/storage"
+	"bizMate/internal/data/dbx"
+	"bizMate/internal/data/repository"
+	"bizMate/internal/domain/agents"
+	"bizMate/internal/platform/env"
+	"bizMate/internal/platform/jobs"
+	"bizMate/internal/platform/storage"
+	"bizMate/internal/services/credits"
+	"bizMate/internal/services/retention"
 )
 
 func main() {

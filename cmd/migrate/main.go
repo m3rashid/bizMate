@@ -7,7 +7,7 @@ import (
 	"log"
 
 	"bizMate/db/migrations"
-	"bizMate/env"
+	"bizMate/internal/platform/env"
 
 	_ "github.com/jackc/pgx/v5/stdlib"
 	"github.com/pressly/goose/v3"

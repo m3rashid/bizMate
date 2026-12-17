@@ -1,6 +1,6 @@
 # Generates the TypeScript mirror of bizMate/contracts; run: make types (CI fails when stale).
 packages:
-  - path: 'bizMate/contracts'
+  - path: 'bizMate/internal/data/contracts'
     output_path: 'web/src/api/generated/contracts.ts'
     # union keeps the web client's string/number literal unions for Go const groups
     enum_style: 'union'
@@ -27,7 +27,7 @@ packages:
       import type * as Domain from './domain';
   # The hand-written domain JSON types (form elements, workflow graph, logic).
   # bson-only types (formDraft.go, formView.go) and the sqlc models stay out.
-  - path: 'bizMate/repository'
+  - path: 'bizMate/internal/data/repository'
     output_path: 'web/src/api/generated/domain.ts'
     include_files:
       - 'form.go'

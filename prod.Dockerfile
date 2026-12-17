@@ -23,7 +23,7 @@ COPY --from=builder /app/migrate /app/migrate
 COPY --from=builder /app/workflow-worker /app/workflow-worker
 COPY --from=builder /app/agent-worker /app/agent-worker
 COPY --from=builder /app/thumbnail-worker /app/thumbnail-worker
-COPY --from=builder /app/i18n /app/i18n
+COPY --from=builder /app/internal/platform/i18n /app/i18n
 
 RUN adduser -D bizmate && chown -R bizmate:bizmate /app
 USER bizmate

@@ -5,9 +5,9 @@ import (
 	"math/rand"
 	"time"
 
-	"bizMate/repository"
-	"bizMate/services/roles"
-	"bizMate/workflow"
+	"bizMate/internal/data/repository"
+	"bizMate/internal/domain/workflow"
+	"bizMate/internal/services/roles"
 
 	"github.com/brianvoe/gofakeit/v7"
 	"github.com/google/uuid"

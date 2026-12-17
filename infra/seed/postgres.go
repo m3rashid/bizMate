@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"bizMate/repository"
+	"bizMate/internal/data/repository"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"

@@ -12,8 +12,8 @@ import (
 	"strconv"
 	"time"
 
-	"bizMate/dbx"
-	"bizMate/env"
+	"bizMate/internal/data/dbx"
+	"bizMate/internal/platform/env"
 
 	"github.com/brianvoe/gofakeit/v7"
 	_ "github.com/jackc/pgx/v5/stdlib"

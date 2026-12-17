@@ -11,11 +11,11 @@ import (
 	"strings"
 	"testing"
 
-	"bizMate/authn"
-	"bizMate/dbx"
-	"bizMate/env"
-	"bizMate/jobs"
-	"bizMate/repository"
+	"bizMate/internal/data/dbx"
+	"bizMate/internal/data/repository"
+	"bizMate/internal/platform/authn"
+	"bizMate/internal/platform/env"
+	"bizMate/internal/platform/jobs"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"

@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"bizMate/apis/auth"
+	"bizMate/internal/api/auth"
 )
 
 // fixtures.json is the contract between the seeder and Playwright specs (schema in infra/seed/README.md).
