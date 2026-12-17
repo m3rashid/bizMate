@@ -29,7 +29,8 @@ import Squares2X2Icon from '@heroicons/react/24/outline/Squares2X2Icon';
 import TrashIcon from '@heroicons/react/24/outline/TrashIcon';
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useDebouncedEffect } from '@/hooks/useDebouncedEffect';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 export function ListWorkflows(props: { workspaceId: string }) {
@@ -74,14 +75,14 @@ export function ListWorkflows(props: { workspaceId: string }) {
 		if (page !== '1') setPage('1');
 	}
 
-	useEffect(() => {
-		const timer = setTimeout(() => {
+	useDebouncedEffect(
+		() => {
 			setFilters((prev) => (prev.search === (searchInput || undefined) ? prev : { ...prev, search: searchInput || undefined }));
 			if (page !== '1') setPage('1');
-		}, 400);
-		return () => clearTimeout(timer);
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [searchInput]);
+		},
+		[searchInput],
+		400
+	);
 
 	const hasFilters = Boolean(filters.search || filters.enabled || filters.triggerType || searchInput);
 

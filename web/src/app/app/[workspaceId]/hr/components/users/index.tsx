@@ -15,7 +15,8 @@ import { User } from '@/utils/types';
 import CalendarDaysIcon from '@heroicons/react/24/outline/CalendarDaysIcon';
 import InformationCircleIcon from '@heroicons/react/24/outline/InformationCircleIcon';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useDebouncedEffect } from '@/hooks/useDebouncedEffect';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 function UserCard({ workspaceId, onShowDetail, ...user }: User & { workspaceId: string; onShowDetail: () => void }) {
@@ -73,10 +74,7 @@ export function Users(props: { workspaceId: string }) {
 	const [search, setSearch] = useState('');
 
 	// typing must not fire a request per keystroke
-	useEffect(() => {
-		const timer = setTimeout(() => setSearch(searchInput.trim()), 300);
-		return () => clearTimeout(timer);
-	}, [searchInput]);
+	useDebouncedEffect(() => setSearch(searchInput.trim()), [searchInput]);
 
 	if (!hasPermission('user', PERMISSION_READ)) return <UnAuthorizedPage />;
 	return (
