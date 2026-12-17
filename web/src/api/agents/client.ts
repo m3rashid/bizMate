@@ -2,7 +2,7 @@
 
 import { apiClient } from '@/api/config';
 import { queryKeys } from '@/api/queryKeys';
-import { AgentUndoRequested } from '@/api/generated/contracts';
+import { AgentDetail, AgentUndoRequested, CreateAgentRequest, UpdateAgentScopesRequest } from '@/api/generated/contracts';
 import {
 	Agent,
 	AgentConnection,
@@ -21,6 +21,38 @@ export function useGetAgentsQuery(workspaceId: string, enabled = true) {
 		queryKey: [queryKeys.agents, workspaceId],
 		queryFn: () => apiClient<ApiResponse<Agent[]>>(`/${workspaceId}/agents/all`),
 		enabled,
+	});
+}
+
+export function useGetAgentQuery(workspaceId: string, agentId?: string, enabled = true) {
+	return useQuery({
+		queryKey: [queryKeys.agent, workspaceId, agentId],
+		queryFn: () => apiClient<ApiResponse<AgentDetail>>(`/${workspaceId}/agents/one/${agentId}`),
+		enabled: !!agentId && enabled,
+	});
+}
+
+export function useCreateAgentMutation(workspaceId: string) {
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: (input: CreateAgentRequest) =>
+			apiClient<ApiResponse<AgentDetail>>(`/${workspaceId}/agents/create`, { method: 'POST', data: input }),
+		onSuccess: () => queryClient.invalidateQueries({ queryKey: [queryKeys.agents, workspaceId] }),
+	});
+}
+
+export function useUpdateAgentScopesMutation(workspaceId: string) {
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: (input: { agentId: string; scopes: UpdateAgentScopesRequest['scopes'] }) =>
+			apiClient<ApiResponse<AgentDetail>>(`/${workspaceId}/agents/one/${input.agentId}/scopes`, {
+				method: 'POST',
+				data: { scopes: input.scopes },
+			}),
+		onSuccess: (_data, input) => {
+			queryClient.invalidateQueries({ queryKey: [queryKeys.agents, workspaceId] });
+			queryClient.invalidateQueries({ queryKey: [queryKeys.agent, workspaceId, input.agentId] });
+		},
 	});
 }
 

@@ -40,8 +40,7 @@ export type FormBody = FormElementType[];
 // source: formLogic.go
 
 /**
- * FormLogic is the conditional behavior stored on an element's "logic" prop.
- * Show and Require apply to any element; Jumps apply to a page break.
+ * FormLogic is an element's conditional behavior; Show/Require apply anywhere, Jumps to a page break.
  */
 export interface FormLogic {
   show?: WorkflowConditionSet;
@@ -49,8 +48,7 @@ export interface FormLogic {
   jumps?: FormJump[];
 }
 /**
- * FormJump routes the flow when its condition matches: Target is a 1-based
- * page number, or "end" to finish the form.
+ * FormJump routes the flow when its condition matches: a 1-based page number, or "end" to finish.
  */
 export interface FormJump {
   condition: WorkflowConditionSet;
@@ -58,8 +56,7 @@ export interface FormJump {
 }
 export const FormJumpEnd = "end";
 /**
- * FormNotificationRule routes a response to workspace members when its
- * condition matches the submitted answers.
+ * FormNotificationRule notifies workspace members when its condition matches the submitted answers.
  */
 export interface FormNotificationRule {
   condition: WorkflowConditionSet;
@@ -71,13 +68,11 @@ export type FormNotificationRuleList = FormNotificationRule[];
 // source: workflowTypes.go
 
 /**
- * WorkflowTriggerConfig is the free-form trigger setup (form id, task event,
- * schedule interval) stored with the workflow.
+ * WorkflowTriggerConfig is the free-form trigger setup (form id, task event, schedule) stored on a workflow.
  */
 export type WorkflowTriggerConfig = { [key: string]: any};
 /**
- * WorkflowConditionSet is the stored condition tree: groups joined by Match
- * ("all"/"any"), each group's conditions joined by its own Match.
+ * WorkflowConditionSet is a condition tree: groups joined by Match ("all"/"any"), conditions by their group's Match.
  */
 export interface WorkflowConditionSet {
   match: string;
@@ -122,9 +117,7 @@ export type WorkflowActionLogList = WorkflowActionLog[];
 // source: workflow_graph.go
 
 /**
- * WorkflowGraph is the DAG form of a workflow: nodes are actions, edges carry
- * the order and optional conditions. It lives here because the sqlc models
- * reference it; validation is in the workflow package.
+ * WorkflowGraph is the DAG form of a workflow (actions as nodes, edges for order/conditions); sqlc models reference it.
  */
 export interface WorkflowGraph {
   nodes: WorkflowNode[];
@@ -143,8 +136,7 @@ export interface WorkflowNode {
    */
   position?: WorkflowNodePosition;
   /**
-   * Join decides when a node with several incoming edges runs: all (default)
-   * or any.
+   * Join decides when a node with several incoming edges runs: all (default) or any.
    */
   join?: string;
 }
@@ -157,8 +149,7 @@ export interface WorkflowEdge {
   when?: WorkflowConditionSet;
 }
 /**
- * WorkflowDefinition is the full editable definition: what a draft holds and
- * what a published version snapshots.
+ * WorkflowDefinition is the full editable definition: what a draft holds and what a published version snapshots.
  */
 export interface WorkflowDefinition {
   trigger_type: string;

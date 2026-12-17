@@ -139,18 +139,32 @@ func listAgents(w http.ResponseWriter, r *http.Request) error {
 	}
 	queries := repository.New(pgConn)
 
-	var agents []repository.Agent
 	// the manage level (update) sees the whole workspace; everyone else sees only their own agents
-	if permissions.HasPermissionRequest(r, repository.AgentObjectType, repository.PermissionLevelUpdate) {
-		agents, err = queries.ListAgentsByWorkspace(r.Context(), workspaceId)
-	} else {
-		agents, err = queries.ListAgentsByOwner(r.Context(), repository.ListAgentsByOwnerParams{
+	manageAll := permissions.HasPermissionRequest(r, repository.AgentObjectType, repository.PermissionLevelUpdate)
+	list := func() ([]repository.Agent, error) {
+		if manageAll {
+			return queries.ListAgentsByWorkspace(r.Context(), workspaceId)
+		}
+		return queries.ListAgentsByOwner(r.Context(), repository.ListAgentsByOwnerParams{
 			WorkspaceID: workspaceId,
 			OwnerID:     userId,
 		})
 	}
+
+	agents, err := list()
 	if err != nil {
 		return utils.NewError(http.StatusInternalServerError)
+	}
+
+	// zero-setup: creating the agent on first use keeps the panel from dead-ending at "No agent yet"
+	if !hasBuiltinAgent(agents, userId) {
+		created, err := ensureDefaultAgent(r.Context(), pgConn, userId, workspaceId)
+		if err != nil {
+			return utils.NewError(http.StatusInternalServerError)
+		}
+		if created != nil {
+			agents = append(agents, *created)
+		}
 	}
 	utils.SendJSON(w, http.StatusOK,
 		utils.SendResponse(contracts.AgentsFromModels(agents), i18n.ToLocalStringCtx(r.Context(), "Agents fetched successfully")),

@@ -622,6 +622,28 @@ func (q *Queries) SettleCreditAccount(ctx context.Context, arg SettleCreditAccou
 	return err
 }
 
+const syncDefaultAllowanceLimits = `-- name: SyncDefaultAllowanceLimits :exec
+update credit_accounts ca set "limit" = $1
+where ca.workspace_id = $2 and ca.period_start = $3 and ca.kind = 'allowance'
+	and ca.reserved + ca.used <= $1
+	and not exists (
+		select 1 from user_allowances ua
+		where ua.workspace_id = ca.workspace_id and ua.user_id = ca.user_id and ua.period_start = ca.period_start
+	)
+`
+
+type SyncDefaultAllowanceLimitsParams struct {
+	NewLimit    int64       `json:"new_limit"`
+	WorkspaceID uuid.UUID   `json:"workspace_id"`
+	PeriodStart pgtype.Date `json:"period_start"`
+}
+
+// allowances without an explicit per-user override follow the pool limit; the guard keeps the account invariant
+func (q *Queries) SyncDefaultAllowanceLimits(ctx context.Context, arg SyncDefaultAllowanceLimitsParams) error {
+	_, err := q.db.Exec(ctx, syncDefaultAllowanceLimits, arg.NewLimit, arg.WorkspaceID, arg.PeriodStart)
+	return err
+}
+
 const updateAllowanceAccountLimit = `-- name: UpdateAllowanceAccountLimit :exec
 update credit_accounts set "limit" = $3
 where workspace_id = $1 and user_id = $2 and kind = 'allowance' and period_start = $4

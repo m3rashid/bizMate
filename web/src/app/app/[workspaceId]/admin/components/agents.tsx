@@ -4,6 +4,7 @@ import {
 	useAllowClientMutation,
 	useApprovePendingClientMutation,
 	useGetAgentPolicyQuery,
+	useGetAgentsQuery,
 	useGetExternalClientsQuery,
 	useRejectPendingClientMutation,
 	useRemoveAllowedClientMutation,
@@ -12,6 +13,9 @@ import {
 import { UnAuthorizedPage } from '@/components/lib/notFound';
 import { usePermission } from '@/hooks/permission';
 import { PERMISSION_UPDATE } from '@/utils/constants';
+import CheckIcon from '@heroicons/react/24/outline/CheckIcon';
+import XMarkIcon from '@heroicons/react/24/outline/XMarkIcon';
+import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
@@ -130,16 +134,44 @@ function PendingClientRow(props: { workspaceId: string; client: { id: string; na
 	);
 }
 
-export function AgentsSettingsTab(props: { workspaceId: string }) {
+function SetupRow(props: { done: boolean; label: string; hint: string; href?: string; hrefLabel?: string }) {
+	return (
+		<li className='flex items-start gap-2'>
+			<span
+				className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full ${props.done ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700'}`}
+			>
+				{props.done ? <CheckIcon aria-hidden className='h-3 w-3' /> : <XMarkIcon aria-hidden className='h-3 w-3' />}
+			</span>
+			<div className='min-w-0 text-sm'>
+				<p className='font-medium text-gray-800'>{props.label}</p>
+				<p className='text-xs text-gray-500'>
+					{props.hint}
+					{props.href ? (
+						<>
+							{' · '}
+							<Link href={props.href} className='underline'>
+								{props.hrefLabel}
+							</Link>
+						</>
+					) : null}
+				</p>
+			</div>
+		</li>
+	);
+}
+
+export function AgentsSettingsTab(props: { workspaceId: string; currentUserId: string }) {
 	const { t } = useTranslation();
 	const { hasPermission } = usePermission();
 
 	const { data: policyResponse, isPending: policyPending } = useGetAgentPolicyQuery(props.workspaceId);
 	const { data: clientsResponse } = useGetExternalClientsQuery(props.workspaceId);
+	const { data: agentsResponse } = useGetAgentsQuery(props.workspaceId);
 	const updatePolicy = useUpdateAgentPolicyMutation(props.workspaceId);
 
 	const policy = policyResponse?.data;
 	const clients = clientsResponse?.data;
+	const myAgent = (agentsResponse?.data ?? []).find((item) => item.owner_id === props.currentUserId && item.kind === 'builtin');
 
 	const [enabled, setEnabled] = useState(false);
 	const [poolLimit, setPoolLimit] = useState(0);
@@ -176,6 +208,30 @@ export function AgentsSettingsTab(props: { workspaceId: string }) {
 
 	return (
 		<div className='flex max-w-3xl flex-col gap-6'>
+			{policy ? (
+				<section className='rounded-lg border border-gray-200 p-3'>
+					<h2 className='text-lg font-semibold text-gray-900'>{t('Agent setup')}</h2>
+					<p className='mt-1 text-sm text-gray-600'>{t('What still keeps the agent from answering.')}</p>
+					<ul className='mt-3 flex flex-col gap-2'>
+						<SetupRow done={policy.enabled} label={t('Agents enabled')} hint={t('Turn this on below.')} />
+						<SetupRow done={policy.pool_limit > 0} label={t('Workspace credit pool set')} hint={t('An empty pool blocks every run.')} />
+						<SetupRow
+							done={!!myAgent}
+							label={t('Your agent exists')}
+							hint={t('Open the agent once from the header and it is created for you.')}
+							href={`/app/${props.workspaceId}`}
+							hrefLabel={t('Open workspace')}
+						/>
+					</ul>
+					<p className='mt-2 text-xs text-gray-500'>
+						{t('Members spend from their allowance inside the pool.')}{' '}
+						<Link href={`/app/${props.workspaceId}/usage`} className='underline'>
+							{t('Manage allowances')}
+						</Link>
+					</p>
+				</section>
+			) : null}
+
 			<section>
 				<h2 className='text-lg font-semibold text-gray-900'>{t('Agent settings')}</h2>
 				<p className='mt-1 text-sm text-gray-600'>{t('Agents act for their owner, within the owner permissions and this workspace policy.')}</p>

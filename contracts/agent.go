@@ -534,6 +534,8 @@ func PendingExternalClientsFromModels(clients []repository.OauthClient) []Pendin
 type ExternalClients struct {
 	Allowed []AllowedExternalClient `json:"allowed"`
 	Pending []PendingExternalClient `json:"pending"`
+	// McpURL is the endpoint external clients connect to; filled by the handler from config.
+	McpURL string `json:"mcp_url"`
 }
 
 func ExternalClientsFromRows(allowed []repository.ListAllowedClientsRow, pending []repository.OauthClient) ExternalClients {

@@ -190,6 +190,16 @@ export function CommandBar(props: { workspaceId: string }) {
 	return (
 		<>
 			<div className='flex items-center'>
+				{canUseAgent ? (
+					<button
+						type='button'
+						onClick={() => openAgent()}
+						aria-label={t('Ask the agent')}
+						className='flex h-10 cursor-pointer items-center gap-2 rounded-md px-2 text-sm text-gray-600 hover:bg-gray-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-300'
+					>
+						<SparklesIcon aria-hidden className='h-5 w-5' />
+					</button>
+				) : null}
 				{/* the accessible name must contain the visible text (axe) */}
 				<button
 					type='button'

@@ -67,6 +67,7 @@ func TestDefaultMemberRolePermissionsCoverEveryObjectType(t *testing.T) {
 		repository.TaskObjectType,
 		repository.ProjectObjectType,
 		repository.WorkflowObjectType,
+		repository.AgentObjectType,
 	}
 
 	permissions := DefaultMemberRolePermissions()

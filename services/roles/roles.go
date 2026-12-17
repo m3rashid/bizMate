@@ -91,6 +91,7 @@ func DefaultMemberRolePermissions() repository.RolePermissions {
 		repository.TaskObjectType,
 		repository.ProjectObjectType,
 		repository.WorkflowObjectType,
+		repository.AgentObjectType,
 	}
 
 	perms := make(repository.RolePermissions, 0, len(objectTypes))

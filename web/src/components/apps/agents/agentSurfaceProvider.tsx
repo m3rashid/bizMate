@@ -3,7 +3,7 @@
 import { useCreateAgentRunMutation, useGetAgentUsageQuery, useGetAgentsQuery, useUpdateAgentStatusMutation } from '@/api/agents/client';
 import { baseUrl, getApiErrorMessage } from '@/api/config';
 import { usePermission } from '@/hooks/permission';
-import { PERMISSION_READ } from '@/utils/constants';
+import { PERMISSION_READ, PERMISSION_UPDATE } from '@/utils/constants';
 import { Agent, AgentAccountUsage, AgentStreamEvent } from '@/utils/types';
 import { createContext, PropsWithChildren, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
@@ -17,6 +17,7 @@ export type AgentChatMessage = {
 
 type AgentSurfaceValue = {
 	canUseAgent: boolean;
+	isManager: boolean;
 	agentsLoading: boolean;
 	agent: Agent | undefined;
 	open: boolean;
@@ -29,13 +30,17 @@ type AgentSurfaceValue = {
 	streaming: boolean;
 	sessionUsage: { input: number; output: number };
 	budget: AgentAccountUsage;
+	pool: AgentAccountUsage;
 	budgetExhausted: boolean;
 	budgetWarning: boolean;
+	usageLoaded: boolean;
 	toggleAgentStatus: () => void;
 	statusPending: boolean;
 };
 
 const AgentSurfaceContext = createContext<AgentSurfaceValue | null>(null);
+
+const emptyAccount: AgentAccountUsage = { limit: 0, reserved: 0, used: 0, remaining: 0 };
 
 function newId() {
 	if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID();
@@ -45,16 +50,19 @@ function newId() {
 export function AgentSurfaceProvider(props: PropsWithChildren<{ workspaceId: string; userId: string }>) {
 	const { hasPermission } = usePermission();
 	const canUseAgent = hasPermission('agent', PERMISSION_READ);
+	const isManager = hasPermission('agent', PERMISSION_UPDATE);
 	const [open, setOpen] = useState(false);
 
 	const { data: agentsResponse, isPending: agentsLoading } = useGetAgentsQuery(props.workspaceId, canUseAgent);
 	// the panel polls while open only: a closed panel must not spend requests every 30 s
 	const { data: usageResponse } = useGetAgentUsageQuery(props.workspaceId, canUseAgent && open);
 	const usage = usageResponse?.data;
-	const budget = useMemo<AgentAccountUsage>(() => usage?.my_allowance ?? { limit: 0, reserved: 0, used: 0, remaining: 0 }, [usage]);
-	const budgetExhausted = budget.limit <= 0 || budget.remaining <= 0;
+	const pool = useMemo<AgentAccountUsage>(() => usage?.pool ?? emptyAccount, [usage]);
+	const budget = useMemo<AgentAccountUsage>(() => usage?.my_allowance ?? emptyAccount, [usage]);
+	const budgetExhausted = pool.limit <= 0 || budget.remaining <= 0;
 	const budgetPercent = budget.limit > 0 ? ((budget.used + budget.reserved) / budget.limit) * 100 : 100;
 	const budgetWarning = !budgetExhausted && budgetPercent >= 80;
+	const usageLoaded = !!usageResponse;
 	const agents = agentsResponse?.data ?? [];
 	const agent = agents.find((item) => item.owner_id === props.userId && item.kind === 'builtin');
 
@@ -197,6 +205,7 @@ export function AgentSurfaceProvider(props: PropsWithChildren<{ workspaceId: str
 	const value = useMemo<AgentSurfaceValue>(
 		() => ({
 			canUseAgent,
+			isManager,
 			agentsLoading,
 			agent,
 			open,
@@ -209,13 +218,16 @@ export function AgentSurfaceProvider(props: PropsWithChildren<{ workspaceId: str
 			streaming,
 			sessionUsage,
 			budget,
+			pool,
 			budgetExhausted,
 			budgetWarning,
+			usageLoaded,
 			toggleAgentStatus,
 			statusPending: updateStatus.isPending,
 		}),
 		[
 			canUseAgent,
+			isManager,
 			agentsLoading,
 			agent,
 			open,
@@ -227,8 +239,10 @@ export function AgentSurfaceProvider(props: PropsWithChildren<{ workspaceId: str
 			streaming,
 			sessionUsage,
 			budget,
+			pool,
 			budgetExhausted,
 			budgetWarning,
+			usageLoaded,
 			toggleAgentStatus,
 			updateStatus.isPending,
 		]

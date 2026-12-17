@@ -1,12 +1,18 @@
 package agents
 
 import (
+	"context"
+	"errors"
 	"strings"
 
 	"bizMate/contracts"
 	"bizMate/repository"
+	"bizMate/utils"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 var validApprovalPolicies = map[string]bool{
@@ -37,6 +43,84 @@ var knownObjectTypes = map[string]bool{
 	string(repository.ProjectObjectType):         true,
 	string(repository.WorkflowObjectType):        true,
 	string(repository.AgentObjectType):           true,
+}
+
+const defaultAgentName = "Assistant"
+
+// defaultAgentObjectTypes is what a fresh builtin agent may read: workspace content, never roles, grants or other agents.
+var defaultAgentObjectTypes = []repository.ObjectType{
+	repository.UserObjectType,
+	repository.WorkspaceObjectType,
+	repository.FormObjectType,
+	repository.FormResponsesObjectType,
+	repository.FormAnalysisObjectType,
+	repository.ActivityObjectType,
+	repository.CalendarEventObjectType,
+	repository.TaskObjectType,
+	repository.ProjectObjectType,
+	repository.WorkflowObjectType,
+}
+
+func hasBuiltinAgent(agents []repository.Agent, userId uuid.UUID) bool {
+	for _, agent := range agents {
+		if agent.OwnerID == userId && agent.Kind == "builtin" {
+			return true
+		}
+	}
+	return false
+}
+
+// ensureDefaultAgent gives a member their builtin agent on first use instead of an empty panel; the workspace policy still gates it.
+func ensureDefaultAgent(ctx context.Context, pgConn *pgxpool.Pool, userId, workspaceId uuid.UUID) (*repository.Agent, error) {
+	queries := repository.New(pgConn)
+	policy, err := queries.GetWorkspaceAgentPolicy(ctx, workspaceId)
+	if errors.Is(err, pgx.ErrNoRows) || (err == nil && !policy.Enabled) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	agentId, err := utils.GenerateUuidV7()
+	if err != nil {
+		return nil, err
+	}
+
+	tx, err := pgConn.Begin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback(ctx)
+	txQueries := queries.WithTx(tx)
+
+	created, err := txQueries.CreateAgent(ctx, repository.CreateAgentParams{
+		ID:             agentId,
+		WorkspaceID:    workspaceId,
+		OwnerID:        userId,
+		Kind:           "builtin",
+		Name:           defaultAgentName,
+		ApprovalPolicy: "ask",
+	})
+	if err != nil {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+			return nil, nil // another request created it first
+		}
+		return nil, err
+	}
+	for _, objectType := range defaultAgentObjectTypes {
+		if err := txQueries.AddAgentScope(ctx, repository.AddAgentScopeParams{
+			AgentID:    created.ID,
+			ObjectType: string(objectType),
+			Level:      int32(repository.PermissionLevelRead),
+		}); err != nil {
+			return nil, err
+		}
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return nil, err
+	}
+	return &created, nil
 }
 
 func normalizeApprovalPolicy(raw string) (string, error) {

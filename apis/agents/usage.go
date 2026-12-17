@@ -142,7 +142,10 @@ func getUsage(w http.ResponseWriter, r *http.Request) error {
 		PeriodStart: period,
 	}); err == nil {
 		allowance = row
-	} else if !errors.Is(err, pgx.ErrNoRows) {
+	} else if errors.Is(err, pgx.ErrNoRows) {
+		// no per-user allowance yet: the first run creates it from the pool, so report that default
+		allowance.Limit = pool.Limit
+	} else {
 		return utils.NewError(http.StatusInternalServerError)
 	}
 

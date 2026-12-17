@@ -152,6 +152,14 @@ func updateWorkspacePolicy(w http.ResponseWriter, r *http.Request) error {
 			PeriodStart: period,
 		})
 	}
+	// allowances that were never customized follow the pool, or members keep the old default
+	if err := queries.SyncDefaultAllowanceLimits(r.Context(), repository.SyncDefaultAllowanceLimitsParams{
+		NewLimit:    req.PoolLimit,
+		WorkspaceID: workspaceId,
+		PeriodStart: period,
+	}); err != nil {
+		return utils.NewError(http.StatusInternalServerError)
+	}
 
 	go utils.LogInfo(repository.AgentEventPolicyUpdated, utils.UserEmailFromContext(r.Context()), workspaceId, repository.AgentObjectType, repository.LogData{
 		"enabled": req.Enabled,

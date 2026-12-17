@@ -34,6 +34,7 @@ func allWorkspaceObjectTypes() []repository.ObjectType {
 		repository.TaskObjectType,
 		repository.ProjectObjectType,
 		repository.WorkflowObjectType,
+		repository.AgentObjectType,
 	}
 }
 
@@ -85,6 +86,7 @@ func defaultRoles() []defaultRole {
 					repository.TaskObjectType,
 					repository.ProjectObjectType,
 					repository.WorkflowObjectType,
+					repository.AgentObjectType,
 				},
 				repository.PermissionLevelRead,
 			),

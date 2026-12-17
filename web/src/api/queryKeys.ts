@@ -35,6 +35,7 @@ export const queryKeys = {
 	workflowTemplates: 'workflowTemplates',
 	workflowMeta: 'workflowMeta',
 	agents: 'agents',
+	agent: 'agent',
 	agentRuns: 'agentRuns',
 	agentApprovals: 'agentApprovals',
 	agentApproval: 'agentApproval',

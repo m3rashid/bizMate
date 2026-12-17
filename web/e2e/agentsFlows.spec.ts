@@ -6,9 +6,10 @@ import { authFile, expect, originOf, test } from './fixtures';
 test.describe('agent access gating', () => {
 	test.use({ storageState: authFile('member') });
 
-	test('@core a member without agent access sees an explanatory state', async ({ page, fixtures }) => {
+	test('@core a member can open the agent surfaces', async ({ page, fixtures }) => {
 		await page.goto(`/app/${fixtures.workspace.id}/approvals`);
-		await expect(page.getByText('Sorry, you are not authorized to view this page')).toBeVisible();
+		await expect(page.getByText('Sorry, you are not authorized to view this page')).toHaveCount(0);
+		await expect(page.getByRole('heading', { name: 'Approvals' })).toBeVisible();
 	});
 });
 
@@ -36,10 +37,9 @@ test.describe('agent surfaces', () => {
 		await expect(page.locator('li').filter({ hasText: clientName }).getByText('mcp:read')).toBeVisible();
 	});
 
-	test('@core an agent created for the user appears in the panel', async ({ page, fixtures, apiAs }) => {
+	test('@core the default agent is provisioned and appears in the panel', async ({ page, fixtures, apiAs }) => {
 		const api = await apiAs('owner');
 		const workspaceId = fixtures.workspace.id;
-		const name = `E2E agent ${Date.now()}`;
 		const policy = await api.post(`/api/${workspaceId}/agents/settings/policy`, {
 			data: {
 				enabled: true,
@@ -52,24 +52,14 @@ test.describe('agent surfaces', () => {
 			},
 		});
 		expect(policy.ok()).toBeTruthy();
-		const created = await api.post(`/api/${workspaceId}/agents/create`, {
-			data: { name, scopes: [{ object_type: 'task', level: 1 }] },
-		});
-		expect(created.ok()).toBeTruthy();
-		const agentId = (await created.json()).data.id;
 
 		await page.goto(`/app/${workspaceId}`);
-		await page.getByRole('button', { name: 'Search or ask' }).click();
-		await page.getByPlaceholder('Search or ask').fill('hello');
-		await page.keyboard.press('Enter');
+		await page.getByRole('button', { name: 'Ask the agent' }).click();
 
 		const panel = page.getByLabel('Agent');
 		await expect(panel).toBeVisible();
-		await expect(panel.getByText(name)).toBeVisible();
 		await expect(panel.getByText('No agent yet')).toHaveCount(0);
-
-		// leave the workspace as found: the list excludes archived agents
-		await api.post(`/api/${workspaceId}/agents/one/${agentId}/status`, { data: { status: 'archived' } });
+		await expect(panel.getByPlaceholder('Ask a question or describe a task')).toBeEnabled();
 	});
 
 	test('@core the approval inbox and usage screen render their empty states', async ({ page, fixtures }) => {

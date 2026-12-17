@@ -34,8 +34,10 @@ func getExternalClients(w http.ResponseWriter, r *http.Request) error {
 		return utils.NewError(http.StatusInternalServerError)
 	}
 
+	clients := contracts.ExternalClientsFromRows(allowedRows, pendingRows)
+	clients.McpURL = utils.Env.McpBaseUrl
 	utils.SendJSON(w, http.StatusOK,
-		utils.SendResponse(contracts.ExternalClientsFromRows(allowedRows, pendingRows), i18n.ToLocalStringCtx(r.Context(), "External clients fetched successfully")),
+		utils.SendResponse(clients, i18n.ToLocalStringCtx(r.Context(), "External clients fetched successfully")),
 	)
 	return nil
 }
