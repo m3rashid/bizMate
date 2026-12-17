@@ -4,7 +4,6 @@ import (
 	"bizMate/internal/data/contracts"
 	"bizMate/internal/data/dbx"
 	"bizMate/internal/data/repository"
-	"bizMate/internal/domain/workflow"
 	"bizMate/internal/platform/authn"
 	"bizMate/internal/platform/httpx"
 	"bizMate/internal/platform/i18n"
@@ -57,228 +56,63 @@ func submitFormResponse(w http.ResponseWriter, r *http.Request) error {
 	}
 	delete(reqBody.Responses, "_hp")
 
-	deviceIp := httpx.ClientIP(r)
-
-	queries := httpx.QueriesFromContext(r.Context())
-
-	form, err := queries.GetFormById(r.Context(), repository.GetFormByIdParams{
-		ID:          formUid,
+	result, err := formservice.SubmitResponse(r.Context(), httpx.QueriesFromContext(r.Context()), formservice.SubmitInput{
+		FormID:      formUid,
 		WorkspaceID: workspaceId,
+		UserID:      userId,
+		UserEmail:   userEmail,
+		DeviceIP:    httpx.ClientIP(r),
+		DraftKey:    draftKey(r, reqBody.DraftToken),
+		Lang:        i18n.LangFromContext(r.Context()),
+		Responses:   reqBody.Responses,
+		Recheck:     getFormForResponseRecheck,
 	})
 	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown form"))
-		}
-		go jobs.LogErrorFor(create_form_response, userEmail, uuid.Nil, repository.FormResponsesObjectType, err)
-		httpx.SendStatus(w, http.StatusInternalServerError)
-		return nil
-	}
-
-	if form.ID == uuid.Nil {
-		httpx.SendStatus(w, http.StatusInternalServerError)
-		return nil
-	}
-
-	if form.Active == nil || !*form.Active {
-		return httpx.NewError(http.StatusTooEarly, i18n.ToLocalStringCtx(r.Context(), "Form is not active"))
-	}
-
-	if form.ClosesAt.Valid && time.Now().After(form.ClosesAt.Time) {
-		return httpx.NewError(http.StatusGone, i18n.ToLocalStringCtx(r.Context(), "This form is closed"))
-	}
-
-	if (form.AllowAnonymousResponses == nil || !*form.AllowAnonymousResponses) && userId == uuid.Nil {
-		return httpx.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Unauthorized"))
-	}
-
-	if validationErrors := validateFormResponses(i18n.LangFromContext(r.Context()), form.FormBody, reqBody.Responses); len(validationErrors) > 0 {
-		return httpx.NewError(http.StatusBadRequest, strings.Join(validationErrors, "; "))
-	}
-
-	// answers on a page the branch skipped are never stored: they saw no checks
-	pruneUnreachableResponses(form.FormBody, reqBody.Responses)
-
-	// a file answer must point at an asset that exists in this workspace and was really uploaded to S3
-	for _, name := range formFileFieldNames(form.FormBody) {
-		raw, ok := reqBody.Responses[name].(string)
-		if !ok || raw == "" {
-			continue
-		}
-		assetId, err := uuid.Parse(raw)
-		if err != nil {
-			return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown file"))
-		}
-		if _, err := storage.ValidateForAttach(r.Context(), queries, assetId, form.WorkspaceID); err != nil {
-			return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown file"))
-		}
-	}
-
-	answersHash := responseAnswersHash(reqBody.Responses)
-	responseScope := repository.GetAllFormResponsesParams{FormID: form.ID, WorkspaceID: form.WorkspaceID}
-
-	// a form that allows edits updates the responder's earlier answer instead of piling up a second response
-	if form.AllowResponseUpdate && userId != uuid.Nil {
-		existing, err := repository.FindLatestUserFormResponse(r.Context(), queries, responseScope, userId)
-		if err == nil {
-			var updatedEmail *string
-			if form.OneResponsePerEmail {
-				email := findResponseEmail(form.FormBody, reqBody.Responses)
-				if email == "" {
-					return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "An email answer is required for this form"))
-				}
-				updatedEmail = &email
-			}
-			updated, err := repository.UpdateFormResponseAnswers(r.Context(), queries, repository.FormResponseRefParams{
-				ResponseID: existing.ID, FormID: form.ID, WorkspaceID: form.WorkspaceID,
-			}, reqBody.Responses, answersHash, updatedEmail)
-			if err != nil {
-				if dbx.IsUniqueViolation(err) {
-					return httpx.NewError(http.StatusConflict, i18n.ToLocalStringCtx(r.Context(), "You have already responded to this form"))
-				}
-				return httpx.NewError(http.StatusInternalServerError)
-			}
-			if !updated {
+		var submitErr *formservice.SubmitError
+		if errors.As(err, &submitErr) {
+			switch submitErr.Code {
+			case formservice.SubmitFormNotFound:
+				return httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown form"))
+			case formservice.SubmitFormInactive:
+				return httpx.NewError(http.StatusTooEarly, i18n.ToLocalStringCtx(r.Context(), "Form is not active"))
+			case formservice.SubmitFormClosed:
+				return httpx.NewError(http.StatusGone, i18n.ToLocalStringCtx(r.Context(), "This form is closed"))
+			case formservice.SubmitUnauthorized:
+				return httpx.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Unauthorized"))
+			case formservice.SubmitInvalidResponse:
+				return httpx.NewError(http.StatusBadRequest, submitErr.Message)
+			case formservice.SubmitUnknownFile:
+				return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown file"))
+			case formservice.SubmitResponseMissing:
 				return httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown response"))
+			case formservice.SubmitAlreadyAnswered:
+				return httpx.NewError(http.StatusConflict, i18n.ToLocalStringCtx(r.Context(), "You have already responded to this form"))
+			case formservice.SubmitNoResponsesLeft:
+				return httpx.NewError(http.StatusGone, i18n.ToLocalStringCtx(r.Context(), "This form is no longer accepting responses"))
+			case formservice.SubmitEmailRequired:
+				return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "An email answer is required for this form"))
+			case formservice.SubmitSaveFailed:
+				return httpx.NewError(http.StatusInternalServerError, i18n.ToLocalStringCtx(r.Context(), "Could not save response"))
 			}
-			if assetIds := responseAssetIds(form.FormBody, reqBody.Responses); len(assetIds) > 0 {
-				if err := storage.AttachMany(r.Context(), queries, assetIds, form.WorkspaceID); err != nil {
-					go jobs.LogError(create_form_response, userEmail, form.WorkspaceID, repository.FormResponsesObjectType,
-						repository.LogData{"error": "could not attach files to the edited response: " + err.Error()})
-				}
-			}
-			clearDraft(r, form, reqBody.DraftToken)
-			go invalidateFormAnalyticsCache(form.ID)
-			go workflow.Dispatch(context.Background(), form.WorkspaceID, workflow.TriggerFormResponse, repository.WorkflowTriggerConfig{
-				"event":        "updated",
-				"form_id":      form.ID.String(),
-				"form_title":   form.Title,
-				"response_id":  existing.ID.String(),
-				"response":     reqBody.Responses,
-				"workspace_id": form.WorkspaceID.String(),
-			}, "form_response_updated:"+existing.ID.String()+":"+answersHash)
-			httpx.SendJSON(w, http.StatusOK, httpx.SendResponse(existing.ID.String(), i18n.ToLocalStringCtx(r.Context(), "Response updated successfully")))
-			return nil
 		}
-		if !errors.Is(err, pgx.ErrNoRows) {
-			return httpx.NewError(http.StatusInternalServerError)
-		}
-	}
-
-	// cap only new responses: an edit adds none; shortcut: the check races two submissions by one, revisit with an atomic counter.
-	if form.MaxResponses > 0 {
-		existingResponses, err := repository.GetFormResponsesCount(r.Context(), queries, repository.GetFormResponsesCountParams{
-			FormID:      form.ID,
-			WorkspaceID: form.WorkspaceID,
-		})
-		if err != nil {
-			return httpx.NewError(http.StatusInternalServerError)
-		}
-		if existingResponses >= int64(form.MaxResponses) {
-			return httpx.NewError(http.StatusGone, i18n.ToLocalStringCtx(r.Context(), "This form is no longer accepting responses"))
-		}
-	}
-
-	// flag an answer set that was already submitted, but keep the response
-	var duplicateOf *string
-	if existing, err := repository.FindFormResponseByAnswersHash(r.Context(), queries, responseScope, answersHash); err == nil {
-		duplicate := existing.ID.String()
-		duplicateOf = &duplicate
-	} else if !errors.Is(err, pgx.ErrNoRows) {
+		go jobs.LogErrorFor(create_form_response, userEmail, workspaceId, repository.FormResponsesObjectType, err)
 		return httpx.NewError(http.StatusInternalServerError)
 	}
 
-	// Keep the count check for historical responses; the unique Postgres index closes the race.
-	var singleResponseUserID *string
-	if (form.AllowMultipleResponses == nil || !*form.AllowMultipleResponses) && userId != uuid.Nil {
-		existingResponses, err := repository.GetUserFormResponsesCount(r.Context(), queries, repository.GetAllFormResponsesParams{
-			FormID:      form.ID,
-			WorkspaceID: form.WorkspaceID,
-		}, userId)
-		if err != nil {
-			return httpx.NewError(http.StatusInternalServerError)
-		}
-		if existingResponses > 0 {
-			return httpx.NewError(http.StatusConflict, i18n.ToLocalStringCtx(r.Context(), "You have already responded to this form"))
-		}
-		userID := userId.String()
-		singleResponseUserID = &userID
+	// live analytics: a new or edited response must not be served from the cached analysis
+	go invalidateFormAnalyticsCache(formUid)
+	if result.Updated {
+		httpx.SendJSON(w, http.StatusOK, httpx.SendResponse(result.ResponseID.String(), i18n.ToLocalStringCtx(r.Context(), "Response updated successfully")))
+		return nil
 	}
-
-	var singleResponseEmail *string
-	if form.OneResponsePerEmail {
-		email := findResponseEmail(form.FormBody, reqBody.Responses)
-		if email == "" {
-			return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "An email answer is required for this form"))
-		}
-		singleResponseEmail = &email
-	}
-
-	responseID, err := shared.GenerateUuidV7()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-
-	formResponse := repository.CreateFormResponseParams{
-		ID:                   responseID,
-		FormID:               form.ID,
-		WorkspaceID:          form.WorkspaceID,
-		CreatedByID:          userId,
-		DeviceIp:             &deviceIp,
-		SingleResponseUserID: singleResponseUserID,
-		SingleResponseEmail:  singleResponseEmail,
-		AnswersHash:          answersHash,
-		DuplicateOf:          duplicateOf,
-		Response:             reqBody.Responses,
-	}
-
-	savedResponse, err := repository.CreateFormResponse(r.Context(), queries, formResponse)
-	if err != nil {
-		if dbx.IsUniqueViolation(err) {
-			return httpx.NewError(http.StatusConflict, i18n.ToLocalStringCtx(r.Context(), "You have already responded to this form"))
-		}
-		go jobs.LogErrorFor(create_form_response, userEmail, form.WorkspaceID, repository.FormResponsesObjectType, err, repository.LogData{"form_id": form.ID.String()})
-		return httpx.NewError(http.StatusInternalServerError, i18n.ToLocalStringCtx(r.Context(), "Could not save response"))
-	}
-
-	clearDraft(r, form, reqBody.DraftToken)
-
-	// pin the uploaded assets to the stored response: they now live and die with it
-	if assetIds := responseAssetIds(form.FormBody, reqBody.Responses); len(assetIds) > 0 {
-		if err := storage.AttachMany(r.Context(), queries, assetIds, form.WorkspaceID); err != nil {
-			go jobs.LogError(create_form_response, userEmail, form.WorkspaceID, repository.FormResponsesObjectType,
-				repository.LogData{"error": "could not attach files to the response: " + err.Error(), "form_id": form.ID.String()})
-		}
-	}
-
-	// The form can be deleted mid-save: re-check it and remove the response if gone; the idempotent purge finishes cleanup.
-	if err := getFormForResponseRecheck(r.Context(), queries, form); err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			if cleanupErr := repository.DeleteFormResponsesByFormId(r.Context(), queries, repository.GetAllFormResponsesParams{
-				FormID:      form.ID,
-				WorkspaceID: form.WorkspaceID,
-			}); cleanupErr != nil {
-				go jobs.LogError(create_form_response, userEmail, form.WorkspaceID, repository.FormResponsesObjectType, repository.LogData{"error": "cleanup of response for a deleted form failed: " + cleanupErr.Error(), "form_id": form.ID.String()})
-			}
-			return httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown form"))
-		}
-		// The response is already saved: a failed re-check must not turn it into an error the user retries into a duplicate.
-		go jobs.LogError(create_form_response, userEmail, form.WorkspaceID, repository.FormResponsesObjectType, repository.LogData{"error": "could not re-check form after saving response: " + err.Error(), "form_id": form.ID.String()})
-	}
-
-	// live analytics: a fresh response must not be served from the cached analysis
-	go invalidateFormAnalyticsCache(form.ID)
-
-	// notify routed recipients and fire the form_response trigger
-	formservice.AfterResponseCreated(r.Context(), queries, form, responseID, reqBody.Responses, userId)
-
 	go jobs.LogInfo(
 		create_form_response,
 		userEmail,
-		form.WorkspaceID,
+		workspaceId,
 		repository.FormResponsesObjectType,
-		repository.LogData{"formId": form.ID.String(), "response_id": savedResponse.ID},
+		repository.LogData{"formId": formUid.String(), "response_id": result.ResponseID},
 	)
-	httpx.SendJSON(w, http.StatusCreated, httpx.SendResponse(savedResponse.ID, i18n.ToLocalStringCtx(r.Context(), "Response submitted successfully")))
+	httpx.SendJSON(w, http.StatusCreated, httpx.SendResponse(result.ResponseID, i18n.ToLocalStringCtx(r.Context(), "Response submitted successfully")))
 	return nil
 }
 
@@ -527,7 +361,7 @@ func deleteFormResponse(w http.ResponseWriter, r *http.Request) error {
 	}
 	assetIds := []uuid.UUID{}
 	if response, err := repository.GetFormResponseById(r.Context(), queries, ref); err == nil {
-		assetIds = responseAssetIds(form.FormBody, response.Response)
+		assetIds = formservice.ResponseAssetIDs(form.FormBody, response.Response)
 	}
 
 	deleted, err := repository.DeleteFormResponse(r.Context(), queries, ref)
@@ -544,7 +378,7 @@ func deleteFormResponse(w http.ResponseWriter, r *http.Request) error {
 		if err := repository.ForEachFormResponse(r.Context(), queries, repository.GetAllFormResponsesParams{
 			FormID: ref.FormID, WorkspaceID: ref.WorkspaceID,
 		}, func(other repository.FormResponseView) error {
-			for _, id := range responseAssetIds(form.FormBody, other.Response) {
+			for _, id := range formservice.ResponseAssetIDs(form.FormBody, other.Response) {
 				referencedAssets[id] = true
 			}
 			return nil

@@ -10,14 +10,14 @@ import (
 	"time"
 )
 
-// collectFormElements flattens the form body into a map keyed by props.name, the key responses are submitted under.
-func collectFormElements(formBody repository.FormBody, elements map[string]repository.FormElementType) {
+// CollectFormElements flattens the form body into a map keyed by props.name, the key responses are submitted under.
+func CollectFormElements(formBody repository.FormBody, elements map[string]repository.FormElementType) {
 	for _, element := range formBody {
 		if name, ok := element.Props["name"].(string); ok && name != "" {
 			elements[name] = element
 		}
 		if len(element.Children) > 0 {
-			collectFormElements(element.Children, elements)
+			CollectFormElements(element.Children, elements)
 		}
 	}
 }
@@ -35,7 +35,7 @@ func isEmptyResponse(value interface{}) bool {
 	}
 }
 
-func elementIsVisible(element repository.FormElementType, responses map[string]interface{}) bool {
+func ElementIsVisible(element repository.FormElementType, responses map[string]interface{}) bool {
 	logic := repository.ParseFormLogic(element)
 	if logic.Show == nil {
 		return true
@@ -44,7 +44,7 @@ func elementIsVisible(element repository.FormElementType, responses map[string]i
 }
 
 func elementIsRequired(element repository.FormElementType, responses map[string]interface{}) bool {
-	if !elementIsVisible(element, responses) {
+	if !ElementIsVisible(element, responses) {
 		return false
 	}
 	if required, ok := element.Props["required"].(bool); ok && required {
@@ -174,7 +174,7 @@ func visibleElementCount(elements []repository.FormElementType, responses map[st
 	var walk func(items []repository.FormElementType)
 	walk = func(items []repository.FormElementType) {
 		for _, element := range items {
-			if elementIsVisible(element, responses) {
+			if ElementIsVisible(element, responses) {
 				count++
 			}
 			walk(element.Children)
@@ -258,8 +258,8 @@ func firstPageIndex(pages []logicPage, responses map[string]interface{}) int {
 	return 0
 }
 
-// reachableFieldNames follows the page flow; nil without page breaks. shortcut: backward jumps stop the walk.
-func reachableFieldNames(formBody repository.FormBody, responses map[string]interface{}) map[string]bool {
+// ReachableFieldNames follows the page flow; nil without page breaks. shortcut: backward jumps stop the walk.
+func ReachableFieldNames(formBody repository.FormBody, responses map[string]interface{}) map[string]bool {
 	pages := formPages(formBody)
 	if len(pages) == 1 {
 		return nil
@@ -284,9 +284,9 @@ func reachableFieldNames(formBody repository.FormBody, responses map[string]inte
 	return reachable
 }
 
-// pruneUnreachableResponses drops answers to skipped pages, so unvalidated values are not stored.
-func pruneUnreachableResponses(formBody repository.FormBody, responses map[string]interface{}) {
-	reachable := reachableFieldNames(formBody, responses)
+// PruneUnreachableResponses drops answers to skipped pages, so unvalidated values are not stored.
+func PruneUnreachableResponses(formBody repository.FormBody, responses map[string]interface{}) {
+	reachable := ReachableFieldNames(formBody, responses)
 	if reachable == nil {
 		return
 	}
@@ -297,8 +297,8 @@ func pruneUnreachableResponses(formBody repository.FormBody, responses map[strin
 	}
 }
 
-// hiddenByAncestor marks elements inside a hidden parent: hiding a section hides everything in it.
-func hiddenByAncestor(formBody repository.FormBody, responses map[string]interface{}) map[string]bool {
+// HiddenByAncestor marks elements inside a hidden parent: hiding a section hides everything in it.
+func HiddenByAncestor(formBody repository.FormBody, responses map[string]interface{}) map[string]bool {
 	hidden := map[string]bool{}
 	var walk func(items []repository.FormElementType, ancestorHidden bool)
 	walk = func(items []repository.FormElementType, ancestorHidden bool) {
@@ -308,21 +308,21 @@ func hiddenByAncestor(formBody repository.FormBody, responses map[string]interfa
 					hidden[name] = true
 				}
 			}
-			walk(element.Children, ancestorHidden || !elementIsVisible(element, responses))
+			walk(element.Children, ancestorHidden || !ElementIsVisible(element, responses))
 		}
 	}
 	walk(formBody, false)
 	return hidden
 }
 
-// validateFormResponses rejects unknown fields, requires required ones non-empty, and type-checks values per element.
-func validateFormResponses(lang string, formBody repository.FormBody, responses map[string]interface{}) []string {
+// ValidateFormResponses rejects unknown fields, requires required ones non-empty, and type-checks values per element.
+func ValidateFormResponses(lang string, formBody repository.FormBody, responses map[string]interface{}) []string {
 	elements := map[string]repository.FormElementType{}
-	collectFormElements(formBody, elements)
+	CollectFormElements(formBody, elements)
 
 	validationErrors := []string{}
 	// fields on a page the branch skipped are never asked
-	reachable := reachableFieldNames(formBody, responses)
+	reachable := ReachableFieldNames(formBody, responses)
 
 	for name, value := range responses {
 		element, known := elements[name]
@@ -334,7 +334,7 @@ func validateFormResponses(lang string, formBody repository.FormBody, responses 
 			continue
 		}
 		// hidden fields are not asked for, but an answer given before hiding is kept: validate it, never require it
-		if !elementIsVisible(element, responses) && isEmptyResponse(value) {
+		if !ElementIsVisible(element, responses) && isEmptyResponse(value) {
 			continue
 		}
 
@@ -470,7 +470,7 @@ func validateFormResponses(lang string, formBody repository.FormBody, responses 
 		}
 	}
 
-	hiddenParents := hiddenByAncestor(formBody, responses)
+	hiddenParents := HiddenByAncestor(formBody, responses)
 	for name, element := range elements {
 		if reachable != nil && !reachable[name] {
 			continue

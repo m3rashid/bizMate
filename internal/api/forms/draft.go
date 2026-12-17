@@ -9,6 +9,7 @@ import (
 	"bizMate/internal/platform/i18n"
 	"bizMate/internal/platform/shared"
 	"bizMate/internal/platform/storage"
+	formservice "bizMate/internal/services/forms"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -89,7 +90,7 @@ func saveFormDraft(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	// keep files the draft still needs past the short unattached window
-	if assetIds := responseAssetIds(form.FormBody, reqBody.Response); len(assetIds) > 0 {
+	if assetIds := formservice.ResponseAssetIDs(form.FormBody, reqBody.Response); len(assetIds) > 0 {
 		if err := storage.ExtendForDraft(r.Context(), httpx.QueriesFromContext(r.Context()), assetIds, form.WorkspaceID); err != nil {
 			return httpx.NewError(http.StatusInternalServerError)
 		}
@@ -190,16 +191,3 @@ func getMyFormResponse(w http.ResponseWriter, r *http.Request) error {
 }
 
 // clearDraft removes a draft after submission; failures are harmless because drafts expire.
-func clearDraft(r *http.Request, form repository.Form, token string) {
-	key := draftKey(r, token)
-	if key == "" {
-		return
-	}
-	mongoDb, err := dbx.GetMongoDB()
-	if err != nil {
-		return
-	}
-	_ = repository.DeleteFormDraft(r.Context(), mongoDb, repository.FormDraftParams{
-		FormID: form.ID, WorkspaceID: form.WorkspaceID, DraftKey: key,
-	})
-}

@@ -2,6 +2,7 @@ package forms
 
 import (
 	"bizMate/internal/data/repository"
+	formservice "bizMate/internal/services/forms"
 	"math"
 	"strconv"
 
@@ -162,10 +163,10 @@ func (counters *analysisCounters) summary(views int64, sources, devices map[stri
 
 // addShownToAnalysis replays responses through form logic so branch analytics can compare shown vs answered per field.
 func addShownToAnalysis(fields []Analysis, formBody repository.FormBody, responses map[string]interface{}) {
-	reachable := reachableFieldNames(formBody, responses)
-	hiddenParents := hiddenByAncestor(formBody, responses)
+	reachable := formservice.ReachableFieldNames(formBody, responses)
+	hiddenParents := formservice.HiddenByAncestor(formBody, responses)
 	elements := map[string]repository.FormElementType{}
-	collectFormElements(formBody, elements)
+	formservice.CollectFormElements(formBody, elements)
 	for i := range fields {
 		if reachable != nil && !reachable[fields[i].Name] {
 			continue
@@ -177,7 +178,7 @@ func addShownToAnalysis(fields []Analysis, formBody repository.FormBody, respons
 		if !ok {
 			continue
 		}
-		if elementIsVisible(element, responses) {
+		if formservice.ElementIsVisible(element, responses) {
 			fields[i].Shown++
 			if responseFieldAnswered(responses[fields[i].Name]) {
 				fields[i].Answered++

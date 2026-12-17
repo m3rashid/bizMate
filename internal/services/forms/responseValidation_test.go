@@ -52,7 +52,7 @@ func TestValidateFormResponses(t *testing.T) {
 	}
 
 	t.Run("accepts a valid submission", func(t *testing.T) {
-		errs := validateFormResponses("en", formBody, map[string]interface{}{
+		errs := ValidateFormResponses("en", formBody, map[string]interface{}{
 			"subscribe": true, "plan": "pro", "custom_widget": "2026-11-30",
 		})
 		if len(errs) != 0 {
@@ -61,7 +61,7 @@ func TestValidateFormResponses(t *testing.T) {
 	})
 
 	t.Run("rejects unknown fields", func(t *testing.T) {
-		errs := validateFormResponses("en", formBody, map[string]interface{}{
+		errs := ValidateFormResponses("en", formBody, map[string]interface{}{
 			"subscribe": true, "plan": "pro", "custom_widget": "x", "hacker": "1",
 		})
 		if len(errs) != 1 || errs[0] != "unknown field: hacker" {
@@ -70,14 +70,14 @@ func TestValidateFormResponses(t *testing.T) {
 	})
 
 	t.Run("enforces required fields", func(t *testing.T) {
-		errs := validateFormResponses("en", formBody, map[string]interface{}{})
+		errs := ValidateFormResponses("en", formBody, map[string]interface{}{})
 		if len(errs) != 3 { // subscribe, plan, custom_widget
 			t.Fatalf("expected 3 required-field errors, got %v", errs)
 		}
 	})
 
 	t.Run("rejects an option outside the form definition", func(t *testing.T) {
-		errs := validateFormResponses("en", formBody, map[string]interface{}{
+		errs := ValidateFormResponses("en", formBody, map[string]interface{}{
 			"subscribe": true, "plan": "enterprise", "custom_widget": "x",
 		})
 		if len(errs) != 1 {
@@ -86,7 +86,7 @@ func TestValidateFormResponses(t *testing.T) {
 	})
 
 	t.Run("accepts {value,label} option objects", func(t *testing.T) {
-		errs := validateFormResponses("en", formBody, map[string]interface{}{
+		errs := ValidateFormResponses("en", formBody, map[string]interface{}{
 			"subscribe": true, "plan": "pro", "team": "yes", "custom_widget": "x",
 		})
 		if len(errs) != 0 {
@@ -95,7 +95,7 @@ func TestValidateFormResponses(t *testing.T) {
 	})
 
 	t.Run("rejects wrong value types", func(t *testing.T) {
-		errs := validateFormResponses("en", formBody, map[string]interface{}{
+		errs := ValidateFormResponses("en", formBody, map[string]interface{}{
 			"subscribe": "true", "plan": "pro", "notes": 42, "custom_widget": "x",
 		})
 		if len(errs) != 2 {
@@ -104,7 +104,7 @@ func TestValidateFormResponses(t *testing.T) {
 	})
 
 	t.Run("caps string sizes", func(t *testing.T) {
-		errs := validateFormResponses("en", formBody, map[string]interface{}{
+		errs := ValidateFormResponses("en", formBody, map[string]interface{}{
 			"subscribe": true, "plan": "pro", "custom_widget": "x",
 			"notes": string(make([]byte, maxResponseValueLength+1)),
 		})
@@ -114,7 +114,7 @@ func TestValidateFormResponses(t *testing.T) {
 	})
 
 	t.Run("rejects nested and oversized widget values", func(t *testing.T) {
-		errs := validateFormResponses("en", formBody, map[string]interface{}{
+		errs := ValidateFormResponses("en", formBody, map[string]interface{}{
 			"subscribe": true, "plan": "pro",
 			"custom_widget": map[string]interface{}{"nested": []interface{}{"deep"}},
 		})
@@ -126,7 +126,7 @@ func TestValidateFormResponses(t *testing.T) {
 		for i := range oversizedList {
 			oversizedList[i] = "x"
 		}
-		errs = validateFormResponses("en", formBody, map[string]interface{}{
+		errs = ValidateFormResponses("en", formBody, map[string]interface{}{
 			"subscribe": true, "plan": "pro", "custom_widget": oversizedList,
 		})
 		if len(errs) != 1 {
@@ -134,7 +134,7 @@ func TestValidateFormResponses(t *testing.T) {
 		}
 
 		// flat lists of scalars stay accepted
-		errs = validateFormResponses("en", formBody, map[string]interface{}{
+		errs = ValidateFormResponses("en", formBody, map[string]interface{}{
 			"subscribe": true, "plan": "pro", "custom_widget": []interface{}{"2026-11-30"},
 		})
 		if len(errs) != 0 {
@@ -159,7 +159,7 @@ func TestValidateFormResponsesForNewFieldTypes(t *testing.T) {
 		"resume": "65f000000000000000000000",
 		"source": "web",
 	}
-	if errs := validateFormResponses("en", formBody, valid); len(errs) != 0 {
+	if errs := ValidateFormResponses("en", formBody, valid); len(errs) != 0 {
 		t.Fatalf("expected no errors, got %v", errs)
 	}
 
@@ -184,7 +184,7 @@ func TestValidateFormResponsesForNewFieldTypes(t *testing.T) {
 				responses[k] = v
 			}
 			responses[tc.field] = tc.value
-			if errs := validateFormResponses("en", formBody, responses); len(errs) == 0 {
+			if errs := ValidateFormResponses("en", formBody, responses); len(errs) == 0 {
 				t.Fatalf("expected an error for %v", tc.value)
 			}
 		})
@@ -246,36 +246,36 @@ func TestValidateFormResponsesWithLogic(t *testing.T) {
 	}
 
 	t.Run("a hidden required field is not required", func(t *testing.T) {
-		errs := validateFormResponses("en", formBody, map[string]interface{}{"kind": "personal"})
+		errs := ValidateFormResponses("en", formBody, map[string]interface{}{"kind": "personal"})
 		if len(errs) != 0 {
 			t.Fatalf("hidden required field must not fail, got %v", errs)
 		}
 	})
 
 	t.Run("the conditional required field is required when shown", func(t *testing.T) {
-		errs := validateFormResponses("en", formBody, map[string]interface{}{"kind": "business"})
+		errs := ValidateFormResponses("en", formBody, map[string]interface{}{"kind": "business"})
 		if len(errs) != 2 { // company required, reason required-if
 			t.Fatalf("expected company and reason to be required, got %v", errs)
 		}
 	})
 
 	t.Run("a number comparison makes a field required", func(t *testing.T) {
-		errs := validateFormResponses("en", formBody, map[string]interface{}{"kind": "personal", "amount": float64(1500)})
+		errs := ValidateFormResponses("en", formBody, map[string]interface{}{"kind": "personal", "amount": float64(1500)})
 		if len(errs) != 1 {
 			t.Fatalf("approval must be required over the threshold, got %v", errs)
 		}
-		errs = validateFormResponses("en", formBody, map[string]interface{}{"kind": "personal", "amount": float64(500)})
+		errs = ValidateFormResponses("en", formBody, map[string]interface{}{"kind": "personal", "amount": float64(500)})
 		if len(errs) != 0 {
 			t.Fatalf("approval must not be required under the threshold, got %v", errs)
 		}
 	})
 
 	t.Run("a hidden answer is kept but still validated", func(t *testing.T) {
-		errs := validateFormResponses("en", formBody, map[string]interface{}{"kind": "personal", "company": 42})
+		errs := ValidateFormResponses("en", formBody, map[string]interface{}{"kind": "personal", "company": 42})
 		if len(errs) != 1 {
 			t.Fatalf("a malformed hidden answer must be rejected, got %v", errs)
 		}
-		errs = validateFormResponses("en", formBody, map[string]interface{}{"kind": "personal", "company": "Acme"})
+		errs = ValidateFormResponses("en", formBody, map[string]interface{}{"kind": "personal", "company": "Acme"})
 		if len(errs) != 0 {
 			t.Fatalf("a valid hidden answer must pass, got %v", errs)
 		}
@@ -289,19 +289,19 @@ func TestValidateFormResponsesWithLogic(t *testing.T) {
 				"logic": map[string]interface{}{"show": anyOf(condition("role", "equals", "owner"), condition("role", "equals", "admin"))},
 			}},
 		}
-		if errs := validateFormResponses("en", body, map[string]interface{}{"role": "owner"}); len(errs) != 1 {
+		if errs := ValidateFormResponses("en", body, map[string]interface{}{"role": "owner"}); len(errs) != 1 {
 			t.Fatalf("owner must see the field, got %v", errs)
 		}
-		if errs := validateFormResponses("en", body, map[string]interface{}{"role": "admin"}); len(errs) != 1 {
+		if errs := ValidateFormResponses("en", body, map[string]interface{}{"role": "admin"}); len(errs) != 1 {
 			t.Fatalf("admin must see the field, got %v", errs)
 		}
-		if errs := validateFormResponses("en", body, map[string]interface{}{"role": "member"}); len(errs) != 0 {
+		if errs := ValidateFormResponses("en", body, map[string]interface{}{"role": "member"}); len(errs) != 0 {
 			t.Fatalf("member must not see the field, got %v", errs)
 		}
 	})
 
 	t.Run("the Other option accepts free text", func(t *testing.T) {
-		errs := validateFormResponses("en", formBody, map[string]interface{}{"kind": "personal", "source": "a podcast"})
+		errs := ValidateFormResponses("en", formBody, map[string]interface{}{"kind": "personal", "source": "a podcast"})
 		if len(errs) != 0 {
 			t.Fatalf("free text for Other must pass, got %v", errs)
 		}
@@ -334,7 +334,7 @@ func TestValidateFormResponsesForConstraints(t *testing.T) {
 	}
 
 	t.Run("accepts values inside the constraints", func(t *testing.T) {
-		errs := validateFormResponses("en", formBody, map[string]interface{}{
+		errs := ValidateFormResponses("en", formBody, map[string]interface{}{
 			"code": "ABC", "tags": []interface{}{"a"}, "due": "2026-06-15",
 		})
 		if len(errs) != 0 {
@@ -353,7 +353,7 @@ func TestValidateFormResponsesForConstraints(t *testing.T) {
 		"invalid date":        {"due": "not-a-date"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			if errs := validateFormResponses("en", formBody, responses); len(errs) == 0 {
+			if errs := ValidateFormResponses("en", formBody, responses); len(errs) == 0 {
 				t.Fatalf("expected an error for %v", responses)
 			}
 		})
@@ -374,10 +374,10 @@ func TestValidateFormResponsesSkipsUnvisitedPages(t *testing.T) {
 		{ID: "p3", Name: repository.Input, Props: map[string]interface{}{"name": "company", "label": "Company"}},
 	}
 
-	if errs := validateFormResponses("en", formBody, map[string]interface{}{"kind": "business"}); len(errs) != 0 {
+	if errs := ValidateFormResponses("en", formBody, map[string]interface{}{"kind": "business"}); len(errs) != 0 {
 		t.Fatalf("a skipped page must not require its fields, got %v", errs)
 	}
-	if errs := validateFormResponses("en", formBody, map[string]interface{}{"kind": "personal"}); len(errs) != 1 {
+	if errs := ValidateFormResponses("en", formBody, map[string]interface{}{"kind": "personal"}); len(errs) != 1 {
 		t.Fatalf("a visited page must require its fields, got %v", errs)
 	}
 }
@@ -393,10 +393,10 @@ func TestPageCanEndTheFormEarly(t *testing.T) {
 		{ID: "p3", Name: repository.Input, Props: map[string]interface{}{"name": "extra"}},
 	}
 
-	if errs := validateFormResponses("en", formBody, map[string]interface{}{"kind": "personal"}); len(errs) != 0 {
+	if errs := ValidateFormResponses("en", formBody, map[string]interface{}{"kind": "personal"}); len(errs) != 0 {
 		t.Fatalf("pages after an early end must not require their fields, got %v", errs)
 	}
-	if errs := validateFormResponses("en", formBody, map[string]interface{}{"kind": "business"}); len(errs) != 1 {
+	if errs := ValidateFormResponses("en", formBody, map[string]interface{}{"kind": "business"}); len(errs) != 1 {
 		t.Fatalf("pages before the end must still be validated, got %v", errs)
 	}
 }
@@ -412,7 +412,7 @@ func TestBackwardJumpStopsOnARevisitedPage(t *testing.T) {
 		{ID: "p3", Name: repository.Input, Props: map[string]interface{}{"name": "last"}},
 	}
 
-	reachable := reachableFieldNames(formBody, map[string]interface{}{})
+	reachable := ReachableFieldNames(formBody, map[string]interface{}{})
 	if reachable == nil || !reachable["middle"] || reachable["last"] {
 		t.Fatalf("the walk must stop when a backward jump revisits a page, got %v", reachable)
 	}
@@ -430,7 +430,7 @@ func TestPruneUnreachableResponses(t *testing.T) {
 	}
 
 	responses := map[string]interface{}{"kind": "business", "personal": "junk", "company": "Acme"}
-	pruneUnreachableResponses(formBody, responses)
+	PruneUnreachableResponses(formBody, responses)
 	if _, ok := responses["personal"]; ok {
 		t.Fatal("answers to a skipped page must be dropped before storing")
 	}
@@ -449,7 +449,7 @@ func TestReachableFieldsClampsOutOfRangeJump(t *testing.T) {
 		{ID: "b2", Name: repository.PageBreak, Props: map[string]interface{}{}},
 		{ID: "p3", Name: repository.Input, Props: map[string]interface{}{"name": "last"}},
 	}
-	reachable := reachableFieldNames(formBody, map[string]interface{}{"kind": "x"})
+	reachable := ReachableFieldNames(formBody, map[string]interface{}{"kind": "x"})
 	if reachable == nil || !reachable["last"] {
 		t.Fatalf("an out-of-range jump must land on the last page, got %v", reachable)
 	}
@@ -469,7 +469,7 @@ func TestPruneKeepsAnswersOnThePageTheBrowserShows(t *testing.T) {
 	}
 
 	responses := map[string]interface{}{"kind": "x", "personal": "keep me"}
-	pruneUnreachableResponses(formBody, responses)
+	PruneUnreachableResponses(formBody, responses)
 	if responses["personal"] != "keep me" {
 		t.Fatal("an answer on the page the browser actually shows must not be pruned")
 	}
@@ -486,10 +486,10 @@ func TestHiddenPageIsSkipped(t *testing.T) {
 		{ID: "p3", Name: repository.Input, Props: map[string]interface{}{"name": "last"}},
 	}
 
-	if errs := validateFormResponses("en", formBody, map[string]interface{}{"kind": "skip"}); len(errs) != 0 {
+	if errs := ValidateFormResponses("en", formBody, map[string]interface{}{"kind": "skip"}); len(errs) != 0 {
 		t.Fatalf("a hidden page must not require its fields, got %v", errs)
 	}
-	if errs := validateFormResponses("en", formBody, map[string]interface{}{"kind": "show-me"}); len(errs) != 1 {
+	if errs := ValidateFormResponses("en", formBody, map[string]interface{}{"kind": "show-me"}); len(errs) != 1 {
 		t.Fatalf("a shown page must require its fields, got %v", errs)
 	}
 }
@@ -529,14 +529,14 @@ func TestLogicFixtures(t *testing.T) {
 
 	elementByName := func(body repository.FormBody, name string) repository.FormElementType {
 		elements := map[string]repository.FormElementType{}
-		collectFormElements(body, elements)
+		CollectFormElements(body, elements)
 		return elements[name]
 	}
 
 	for _, testCase := range fixtures.Visibility {
 		t.Run("visible: "+testCase.Name, func(t *testing.T) {
-			if got := elementIsVisible(elementByName(testCase.Body, testCase.Field), testCase.Answers); got != testCase.Expect {
-				t.Fatalf("elementIsVisible() = %v, want %v", got, testCase.Expect)
+			if got := ElementIsVisible(elementByName(testCase.Body, testCase.Field), testCase.Answers); got != testCase.Expect {
+				t.Fatalf("ElementIsVisible() = %v, want %v", got, testCase.Expect)
 			}
 		})
 	}

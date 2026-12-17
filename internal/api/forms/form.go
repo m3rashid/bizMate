@@ -10,6 +10,7 @@ import (
 	"bizMate/internal/platform/jobs"
 	"bizMate/internal/platform/shared"
 	"bizMate/internal/platform/storage"
+	formservice "bizMate/internal/services/forms"
 	"encoding/json"
 	"net/http"
 	"strconv"
@@ -317,7 +318,7 @@ func deleteFormById(w http.ResponseWriter, r *http.Request) error {
 		FormID:      formId,
 		WorkspaceID: workspaceId,
 	}, func(response repository.FormResponseView) error {
-		for _, id := range responseAssetIds(form.FormBody, response.Response) {
+		for _, id := range formservice.ResponseAssetIDs(form.FormBody, response.Response) {
 			assetIds[id] = true
 		}
 		return nil
