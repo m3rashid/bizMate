@@ -1,7 +1,6 @@
 package repository
 
 import (
-	"fmt"
 	"reflect"
 )
 
@@ -304,7 +303,6 @@ func (el FormElementType) validateFormElementInstance() []FormValidationError {
 		} else if propValueType == formBoolean && reflect.TypeOf(elementProps[propName]) != reflect.TypeOf(true) {
 			errorArr = append(errorArr, FormValidationError{Key: "invalid data type for {{.Prop}}", Params: map[string]interface{}{"Prop": propName}})
 		} else if propValueType == formStringArray && reflect.TypeOf(elementProps[propName]) != reflect.TypeOf([]interface{}{}) {
-			fmt.Println(propValueType, reflect.TypeOf(elementProps[propName]))
 			errorArr = append(errorArr, FormValidationError{Key: "invalid data type for {{.Prop}}", Params: map[string]interface{}{"Prop": propName}})
 		}
 	}
