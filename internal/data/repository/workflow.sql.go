@@ -8,6 +8,7 @@ package repository
 import (
 	"context"
 
+	"bizMate/internal/domain/model"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 )
@@ -212,17 +213,17 @@ returning id, workspace_id, name, description, enabled, trigger_type, trigger_co
 `
 
 type CreateWorkflowParams struct {
-	ID            uuid.UUID             `json:"id"`
-	WorkspaceID   uuid.UUID             `json:"workspace_id"`
-	Name          string                `json:"name"`
-	Description   string                `json:"description"`
-	Enabled       bool                  `json:"enabled"`
-	TriggerType   string                `json:"trigger_type"`
-	TriggerConfig WorkflowTriggerConfig `json:"trigger_config"`
-	Conditions    WorkflowConditionSet  `json:"conditions"`
-	Actions       WorkflowActionList    `json:"actions"`
-	Graph         WorkflowGraph         `json:"graph"`
-	CreatedByID   uuid.UUID             `json:"created_by_id"`
+	ID            uuid.UUID                   `json:"id"`
+	WorkspaceID   uuid.UUID                   `json:"workspace_id"`
+	Name          string                      `json:"name"`
+	Description   string                      `json:"description"`
+	Enabled       bool                        `json:"enabled"`
+	TriggerType   string                      `json:"trigger_type"`
+	TriggerConfig model.WorkflowTriggerConfig `json:"trigger_config"`
+	Conditions    model.WorkflowConditionSet  `json:"conditions"`
+	Actions       model.WorkflowActionList    `json:"actions"`
+	Graph         model.WorkflowGraph         `json:"graph"`
+	CreatedByID   uuid.UUID                   `json:"created_by_id"`
 }
 
 func (q *Queries) CreateWorkflow(ctx context.Context, arg CreateWorkflowParams) (Workflow, error) {
@@ -288,20 +289,20 @@ returning id, workflow_id, workspace_id, status, trigger_type, trigger_payload, 
 `
 
 type CreateWorkflowRunParams struct {
-	ID                uuid.UUID             `json:"id"`
-	WorkflowID        uuid.UUID             `json:"workflow_id"`
-	WorkspaceID       uuid.UUID             `json:"workspace_id"`
-	Status            string                `json:"status"`
-	TriggerType       string                `json:"trigger_type"`
-	TriggerPayload    WorkflowTriggerConfig `json:"trigger_payload"`
-	IdempotencyKey    *string               `json:"idempotency_key"`
-	ActionsSnapshot   WorkflowActionList    `json:"actions_snapshot"`
-	ConditionsMatched *bool                 `json:"conditions_matched"`
-	Depth             int32                 `json:"depth"`
-	RetryOf           pgtype.UUID           `json:"retry_of"`
-	SourceType        *string               `json:"source_type"`
-	SourceID          *string               `json:"source_id"`
-	GraphSnapshot     WorkflowGraph         `json:"graph_snapshot"`
+	ID                uuid.UUID                   `json:"id"`
+	WorkflowID        uuid.UUID                   `json:"workflow_id"`
+	WorkspaceID       uuid.UUID                   `json:"workspace_id"`
+	Status            string                      `json:"status"`
+	TriggerType       string                      `json:"trigger_type"`
+	TriggerPayload    model.WorkflowTriggerConfig `json:"trigger_payload"`
+	IdempotencyKey    *string                     `json:"idempotency_key"`
+	ActionsSnapshot   model.WorkflowActionList    `json:"actions_snapshot"`
+	ConditionsMatched *bool                       `json:"conditions_matched"`
+	Depth             int32                       `json:"depth"`
+	RetryOf           pgtype.UUID                 `json:"retry_of"`
+	SourceType        *string                     `json:"source_type"`
+	SourceID          *string                     `json:"source_id"`
+	GraphSnapshot     model.WorkflowGraph         `json:"graph_snapshot"`
 }
 
 func (q *Queries) CreateWorkflowRun(ctx context.Context, arg CreateWorkflowRunParams) ([]WorkflowRun, error) {
@@ -388,11 +389,11 @@ returning id, workflow_id, workspace_id, definition, created_by_id, created_at
 `
 
 type CreateWorkflowVersionParams struct {
-	ID          uuid.UUID          `json:"id"`
-	WorkflowID  uuid.UUID          `json:"workflow_id"`
-	WorkspaceID uuid.UUID          `json:"workspace_id"`
-	Definition  WorkflowDefinition `json:"definition"`
-	CreatedByID uuid.UUID          `json:"created_by_id"`
+	ID          uuid.UUID                `json:"id"`
+	WorkflowID  uuid.UUID                `json:"workflow_id"`
+	WorkspaceID uuid.UUID                `json:"workspace_id"`
+	Definition  model.WorkflowDefinition `json:"definition"`
+	CreatedByID uuid.UUID                `json:"created_by_id"`
 }
 
 func (q *Queries) CreateWorkflowVersion(ctx context.Context, arg CreateWorkflowVersionParams) (WorkflowVersion, error) {
@@ -521,11 +522,11 @@ where run_id = $4 and node_id = $5
 `
 
 type FinishWorkflowRunNodeParams struct {
-	Status string                `json:"status"`
-	Output WorkflowTriggerConfig `json:"output"`
-	Error  *string               `json:"error"`
-	RunID  uuid.UUID             `json:"run_id"`
-	NodeID string                `json:"node_id"`
+	Status string                      `json:"status"`
+	Output model.WorkflowTriggerConfig `json:"output"`
+	Error  *string                     `json:"error"`
+	RunID  uuid.UUID                   `json:"run_id"`
+	NodeID string                      `json:"node_id"`
 }
 
 func (q *Queries) FinishWorkflowRunNode(ctx context.Context, arg FinishWorkflowRunNodeParams) error {
@@ -1066,33 +1067,33 @@ type ListWorkflowRunsParams struct {
 }
 
 type ListWorkflowRunsRow struct {
-	ID                uuid.UUID             `json:"id"`
-	WorkflowID        uuid.UUID             `json:"workflow_id"`
-	WorkspaceID       uuid.UUID             `json:"workspace_id"`
-	Status            string                `json:"status"`
-	TriggerType       string                `json:"trigger_type"`
-	TriggerPayload    WorkflowTriggerConfig `json:"trigger_payload"`
-	IdempotencyKey    *string               `json:"idempotency_key"`
-	ActionsSnapshot   WorkflowActionList    `json:"actions_snapshot"`
-	ActionLog         WorkflowActionLogList `json:"action_log"`
-	NextActionIndex   int32                 `json:"next_action_index"`
-	ConditionsMatched *bool                 `json:"conditions_matched"`
-	Depth             int32                 `json:"depth"`
-	RetryOf           pgtype.UUID           `json:"retry_of"`
-	Error             *string               `json:"error"`
-	StartedAt         pgtype.Timestamptz    `json:"started_at"`
-	ResumeAt          pgtype.Timestamptz    `json:"resume_at"`
-	FinishedAt        pgtype.Timestamptz    `json:"finished_at"`
-	CreatedAt         pgtype.Timestamptz    `json:"created_at"`
-	ClaimedAt         pgtype.Timestamptz    `json:"claimed_at"`
-	SourceType        *string               `json:"source_type"`
-	SourceID          *string               `json:"source_id"`
-	CancelRequestedAt pgtype.Timestamptz    `json:"cancel_requested_at"`
-	GraphSnapshot     WorkflowGraph         `json:"graph_snapshot"`
-	DeadlineAt        pgtype.Timestamptz    `json:"deadline_at"`
-	OutcomeRecorded   bool                  `json:"outcome_recorded"`
-	RetryAttempt      int32                 `json:"retry_attempt"`
-	WorkflowName      string                `json:"workflow_name"`
+	ID                uuid.UUID                   `json:"id"`
+	WorkflowID        uuid.UUID                   `json:"workflow_id"`
+	WorkspaceID       uuid.UUID                   `json:"workspace_id"`
+	Status            string                      `json:"status"`
+	TriggerType       string                      `json:"trigger_type"`
+	TriggerPayload    model.WorkflowTriggerConfig `json:"trigger_payload"`
+	IdempotencyKey    *string                     `json:"idempotency_key"`
+	ActionsSnapshot   model.WorkflowActionList    `json:"actions_snapshot"`
+	ActionLog         model.WorkflowActionLogList `json:"action_log"`
+	NextActionIndex   int32                       `json:"next_action_index"`
+	ConditionsMatched *bool                       `json:"conditions_matched"`
+	Depth             int32                       `json:"depth"`
+	RetryOf           pgtype.UUID                 `json:"retry_of"`
+	Error             *string                     `json:"error"`
+	StartedAt         pgtype.Timestamptz          `json:"started_at"`
+	ResumeAt          pgtype.Timestamptz          `json:"resume_at"`
+	FinishedAt        pgtype.Timestamptz          `json:"finished_at"`
+	CreatedAt         pgtype.Timestamptz          `json:"created_at"`
+	ClaimedAt         pgtype.Timestamptz          `json:"claimed_at"`
+	SourceType        *string                     `json:"source_type"`
+	SourceID          *string                     `json:"source_id"`
+	CancelRequestedAt pgtype.Timestamptz          `json:"cancel_requested_at"`
+	GraphSnapshot     model.WorkflowGraph         `json:"graph_snapshot"`
+	DeadlineAt        pgtype.Timestamptz          `json:"deadline_at"`
+	OutcomeRecorded   bool                        `json:"outcome_recorded"`
+	RetryAttempt      int32                       `json:"retry_attempt"`
+	WorkflowName      string                      `json:"workflow_name"`
 }
 
 func (q *Queries) ListWorkflowRuns(ctx context.Context, arg ListWorkflowRunsParams) ([]ListWorkflowRunsRow, error) {
@@ -1463,10 +1464,10 @@ where id = $3 and workspace_id = $4 and deleted = false
 `
 
 type SaveWorkflowDraftParams struct {
-	Draft       WorkflowDefinition `json:"draft"`
-	UpdatedByID pgtype.UUID        `json:"updated_by_id"`
-	ID          uuid.UUID          `json:"id"`
-	WorkspaceID uuid.UUID          `json:"workspace_id"`
+	Draft       model.WorkflowDefinition `json:"draft"`
+	UpdatedByID pgtype.UUID              `json:"updated_by_id"`
+	ID          uuid.UUID                `json:"id"`
+	WorkspaceID uuid.UUID                `json:"workspace_id"`
 }
 
 func (q *Queries) SaveWorkflowDraft(ctx context.Context, arg SaveWorkflowDraftParams) error {
@@ -1591,17 +1592,17 @@ where id = $10 and workspace_id = $11 and deleted = false
 `
 
 type UpdateWorkflowParams struct {
-	Name          string                `json:"name"`
-	Description   string                `json:"description"`
-	Enabled       bool                  `json:"enabled"`
-	TriggerType   string                `json:"trigger_type"`
-	TriggerConfig WorkflowTriggerConfig `json:"trigger_config"`
-	Conditions    WorkflowConditionSet  `json:"conditions"`
-	Actions       WorkflowActionList    `json:"actions"`
-	Graph         WorkflowGraph         `json:"graph"`
-	UpdatedByID   pgtype.UUID           `json:"updated_by_id"`
-	ID            uuid.UUID             `json:"id"`
-	WorkspaceID   uuid.UUID             `json:"workspace_id"`
+	Name          string                      `json:"name"`
+	Description   string                      `json:"description"`
+	Enabled       bool                        `json:"enabled"`
+	TriggerType   string                      `json:"trigger_type"`
+	TriggerConfig model.WorkflowTriggerConfig `json:"trigger_config"`
+	Conditions    model.WorkflowConditionSet  `json:"conditions"`
+	Actions       model.WorkflowActionList    `json:"actions"`
+	Graph         model.WorkflowGraph         `json:"graph"`
+	UpdatedByID   pgtype.UUID                 `json:"updated_by_id"`
+	ID            uuid.UUID                   `json:"id"`
+	WorkspaceID   uuid.UUID                   `json:"workspace_id"`
 }
 
 func (q *Queries) UpdateWorkflow(ctx context.Context, arg UpdateWorkflowParams) error {
@@ -1636,17 +1637,17 @@ where id = $10 and workspace_id = $11
 `
 
 type UpdateWorkflowRunParams struct {
-	Status            string                `json:"status"`
-	ActionLog         WorkflowActionLogList `json:"action_log"`
-	NextActionIndex   int32                 `json:"next_action_index"`
-	ConditionsMatched *bool                 `json:"conditions_matched"`
-	Error             *string               `json:"error"`
-	StartedAt         pgtype.Timestamptz    `json:"started_at"`
-	ResumeAt          pgtype.Timestamptz    `json:"resume_at"`
-	RetryAttempt      int32                 `json:"retry_attempt"`
-	FinishedAt        pgtype.Timestamptz    `json:"finished_at"`
-	ID                uuid.UUID             `json:"id"`
-	WorkspaceID       uuid.UUID             `json:"workspace_id"`
+	Status            string                      `json:"status"`
+	ActionLog         model.WorkflowActionLogList `json:"action_log"`
+	NextActionIndex   int32                       `json:"next_action_index"`
+	ConditionsMatched *bool                       `json:"conditions_matched"`
+	Error             *string                     `json:"error"`
+	StartedAt         pgtype.Timestamptz          `json:"started_at"`
+	ResumeAt          pgtype.Timestamptz          `json:"resume_at"`
+	RetryAttempt      int32                       `json:"retry_attempt"`
+	FinishedAt        pgtype.Timestamptz          `json:"finished_at"`
+	ID                uuid.UUID                   `json:"id"`
+	WorkspaceID       uuid.UUID                   `json:"workspace_id"`
 }
 
 func (q *Queries) UpdateWorkflowRun(ctx context.Context, arg UpdateWorkflowRunParams) error {
@@ -1672,10 +1673,10 @@ where id = $3 and workspace_id = $4
 `
 
 type UpdateWorkflowRunActionsParams struct {
-	ActionsSnapshot WorkflowActionList `json:"actions_snapshot"`
-	NextActionIndex int32              `json:"next_action_index"`
-	ID              uuid.UUID          `json:"id"`
-	WorkspaceID     uuid.UUID          `json:"workspace_id"`
+	ActionsSnapshot model.WorkflowActionList `json:"actions_snapshot"`
+	NextActionIndex int32                    `json:"next_action_index"`
+	ID              uuid.UUID                `json:"id"`
+	WorkspaceID     uuid.UUID                `json:"workspace_id"`
 }
 
 func (q *Queries) UpdateWorkflowRunActions(ctx context.Context, arg UpdateWorkflowRunActionsParams) error {

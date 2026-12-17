@@ -7,7 +7,7 @@ import (
 	"net/http"
 	"strings"
 
-	"bizMate/internal/api/permissions"
+	"bizMate/internal/api/authz"
 	"bizMate/internal/data/contracts"
 	"bizMate/internal/data/dbx"
 	"bizMate/internal/data/repository"
@@ -49,11 +49,7 @@ func createAgent(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), err.Error()))
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 
 	policy, err := queries.GetWorkspaceAgentPolicy(r.Context(), workspaceId)
 	if errors.Is(err, pgx.ErrNoRows) || (err == nil && !policy.Enabled) {
@@ -63,7 +59,7 @@ func createAgent(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
 
-	ownerPermissions, err := permissionservice.GetUserPermissions(r.Context(), userId, workspaceId)
+	ownerPermissions, err := permissionservice.GetUserPermissions(r.Context(), httpx.QueriesFromContext(r.Context()), userId, workspaceId)
 	if err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
@@ -76,12 +72,11 @@ func createAgent(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
 
-	tx, err := pgConn.Begin(r.Context())
+	tx, txQueries, err := httpx.BeginTx(r.Context())
 	if err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
 	defer tx.Rollback(r.Context())
-	txQueries := queries.WithTx(tx)
 
 	created, err := txQueries.CreateAgent(r.Context(), repository.CreateAgentParams{
 		ID:             agentId,
@@ -135,14 +130,10 @@ func listAgents(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusUnauthorized)
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 
 	// the manage level (update) sees the whole workspace; everyone else sees only their own agents
-	manageAll := permissions.HasPermissionRequest(r, repository.AgentObjectType, repository.PermissionLevelUpdate)
+	manageAll := authz.HasPermissionRequest(r, repository.AgentObjectType, repository.PermissionLevelUpdate)
 	list := func() ([]repository.Agent, error) {
 		if manageAll {
 			return queries.ListAgentsByWorkspace(r.Context(), workspaceId)
@@ -160,7 +151,11 @@ func listAgents(w http.ResponseWriter, r *http.Request) error {
 
 	// zero-setup: creating the agent on first use keeps the panel from dead-ending at "No agent yet"
 	if !hasBuiltinAgent(agents, userId) {
-		created, err := ensureDefaultAgent(r.Context(), pgConn, userId, workspaceId)
+		pool, err := httpx.PoolFromContextErr(r.Context())
+		if err != nil {
+			return httpx.NewError(http.StatusInternalServerError)
+		}
+		created, err := ensureDefaultAgent(r.Context(), pool, userId, workspaceId)
 		if err != nil {
 			return httpx.NewError(http.StatusInternalServerError)
 		}
@@ -242,11 +237,7 @@ func updateAgentStatus(w http.ResponseWriter, r *http.Request) error {
 }
 
 func updateAgentScopes(w http.ResponseWriter, r *http.Request) error {
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 
 	agent, err := loadManageableAgent(r, queries)
 	if err != nil {
@@ -264,7 +255,7 @@ func updateAgentScopes(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	// validate against the owner's permissions, not the caller's: an admin cannot widen someone else's agent.
-	ownerPermissions, err := permissionservice.GetUserPermissions(r.Context(), agent.OwnerID, agent.WorkspaceID)
+	ownerPermissions, err := permissionservice.GetUserPermissions(r.Context(), httpx.QueriesFromContext(r.Context()), agent.OwnerID, agent.WorkspaceID)
 	if err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
@@ -272,12 +263,11 @@ func updateAgentScopes(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusForbidden, i18n.ToLocalStringCtx(r.Context(), "You cannot grant permissions you do not hold"))
 	}
 
-	tx, err := pgConn.Begin(r.Context())
+	tx, txQueries, err := httpx.BeginTx(r.Context())
 	if err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
 	defer tx.Rollback(r.Context())
-	txQueries := queries.WithTx(tx)
 
 	if err := txQueries.DeleteAgentScopes(r.Context(), agent.ID); err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
@@ -333,7 +323,7 @@ func loadManageableAgent(r *http.Request, queries *repository.Queries) (reposito
 	if agent.WorkspaceID != workspaceId {
 		return repository.Agent{}, httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Agent not found"))
 	}
-	if agent.OwnerID != userId && !permissions.HasPermissionRequest(r, repository.AgentObjectType, repository.PermissionLevelUpdate) {
+	if agent.OwnerID != userId && !authz.HasPermissionRequest(r, repository.AgentObjectType, repository.PermissionLevelUpdate) {
 		return repository.Agent{}, httpx.NewError(http.StatusForbidden, i18n.ToLocalStringCtx(r.Context(), "You cannot manage this agent"))
 	}
 

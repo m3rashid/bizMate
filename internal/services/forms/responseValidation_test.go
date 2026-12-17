@@ -1,16 +1,17 @@
 package forms
 
 import (
-	"bizMate/internal/data/repository"
+	formdomain "bizMate/internal/domain/forms"
+	"bizMate/internal/domain/model"
 	"encoding/json"
 	"os"
 	"testing"
 )
 
-func toggler(name string, required bool) repository.FormElementType {
-	return repository.FormElementType{
+func toggler(name string, required bool) model.FormElementType {
+	return model.FormElementType{
 		ID:   "el-1",
-		Name: repository.TogglerInput,
+		Name: model.TogglerInput,
 		Props: map[string]interface{}{
 			"name": name, "label": "Toggle", "required": required,
 		},
@@ -18,11 +19,11 @@ func toggler(name string, required bool) repository.FormElementType {
 }
 
 func TestValidateFormResponses(t *testing.T) {
-	formBody := repository.FormBody{
+	formBody := model.FormBody{
 		toggler("subscribe", true),
 		{
 			ID:   "el-2",
-			Name: repository.SingleSelectInput,
+			Name: model.SingleSelectInput,
 			Props: map[string]interface{}{
 				"name": "plan", "label": "Plan", "required": true,
 				"options": []interface{}{"free", "pro"},
@@ -30,7 +31,7 @@ func TestValidateFormResponses(t *testing.T) {
 		},
 		{
 			ID:   "el-3",
-			Name: repository.RadioInput,
+			Name: model.RadioInput,
 			Props: map[string]interface{}{
 				"name": "team", "label": "Team",
 				// options as {value,label} objects, the shape the designer can save
@@ -39,12 +40,12 @@ func TestValidateFormResponses(t *testing.T) {
 		},
 		{
 			ID:    "el-4",
-			Name:  repository.Input,
+			Name:  model.Input,
 			Props: map[string]interface{}{"name": "notes", "label": "Notes", "required": false},
 		},
 		{
 			ID:   "el-5",
-			Name: repository.FormElementName("selectListInput"), // not in the backend element model
+			Name: model.FormElementName("selectListInput"), // not in the backend element model
 			Props: map[string]interface{}{
 				"name": "custom_widget", "label": "Widget", "required": true,
 			},
@@ -144,12 +145,12 @@ func TestValidateFormResponses(t *testing.T) {
 }
 
 func TestValidateFormResponsesForNewFieldTypes(t *testing.T) {
-	formBody := repository.FormBody{
-		{ID: "el-1", Name: repository.MultiSelectInput, Props: map[string]interface{}{"name": "skills", "label": "Skills", "options": []interface{}{"go", "ts"}}},
-		{ID: "el-2", Name: repository.NumberInput, Props: map[string]interface{}{"name": "age", "label": "Age", "min": float64(18), "max": float64(99)}},
-		{ID: "el-3", Name: repository.RatingInput, Props: map[string]interface{}{"name": "nps", "label": "NPS", "max": float64(10)}},
-		{ID: "el-4", Name: repository.FileUploadInput, Props: map[string]interface{}{"name": "resume", "label": "Resume"}},
-		{ID: "el-5", Name: repository.HiddenInput, Props: map[string]interface{}{"name": "source", "value": "web"}},
+	formBody := model.FormBody{
+		{ID: "el-1", Name: model.MultiSelectInput, Props: map[string]interface{}{"name": "skills", "label": "Skills", "options": []interface{}{"go", "ts"}}},
+		{ID: "el-2", Name: model.NumberInput, Props: map[string]interface{}{"name": "age", "label": "Age", "min": float64(18), "max": float64(99)}},
+		{ID: "el-3", Name: model.RatingInput, Props: map[string]interface{}{"name": "nps", "label": "NPS", "max": float64(10)}},
+		{ID: "el-4", Name: model.FileUploadInput, Props: map[string]interface{}{"name": "resume", "label": "Resume"}},
+		{ID: "el-5", Name: model.HiddenInput, Props: map[string]interface{}{"name": "source", "value": "web"}},
 	}
 
 	valid := map[string]interface{}{
@@ -220,26 +221,26 @@ func allOf(conditions ...map[string]interface{}) map[string]interface{} {
 }
 
 func TestValidateFormResponsesWithLogic(t *testing.T) {
-	formBody := repository.FormBody{
-		{ID: "el-1", Name: repository.RadioInput, Props: map[string]interface{}{
+	formBody := model.FormBody{
+		{ID: "el-1", Name: model.RadioInput, Props: map[string]interface{}{
 			"name": "kind", "label": "Kind", "options": []interface{}{"personal", "business"},
 		}},
-		{ID: "el-2", Name: repository.Input, Props: map[string]interface{}{
+		{ID: "el-2", Name: model.Input, Props: map[string]interface{}{
 			"name": "company", "label": "Company", "required": true,
 			"logic": map[string]interface{}{"show": allOf(condition("kind", "equals", "business"))},
 		}},
-		{ID: "el-3", Name: repository.Input, Props: map[string]interface{}{
+		{ID: "el-3", Name: model.Input, Props: map[string]interface{}{
 			"name": "reason", "label": "Reason",
 			"logic": map[string]interface{}{"require": allOf(condition("kind", "equals", "business"))},
 		}},
-		{ID: "el-4", Name: repository.SingleSelectInput, Props: map[string]interface{}{
+		{ID: "el-4", Name: model.SingleSelectInput, Props: map[string]interface{}{
 			"name": "source", "label": "Source", "allowOther": true,
 			"options": []interface{}{"friend"},
 		}},
-		{ID: "el-5", Name: repository.NumberInput, Props: map[string]interface{}{
+		{ID: "el-5", Name: model.NumberInput, Props: map[string]interface{}{
 			"name": "amount", "label": "Amount",
 		}},
-		{ID: "el-6", Name: repository.Input, Props: map[string]interface{}{
+		{ID: "el-6", Name: model.Input, Props: map[string]interface{}{
 			"name": "approval", "label": "Approval",
 			"logic": map[string]interface{}{"require": allOf(condition("amount", "gt", float64(1000)))},
 		}},
@@ -282,9 +283,9 @@ func TestValidateFormResponsesWithLogic(t *testing.T) {
 	})
 
 	t.Run("any group matches owner or admin", func(t *testing.T) {
-		body := repository.FormBody{
-			{ID: "role", Name: repository.Input, Props: map[string]interface{}{"name": "role"}},
-			{ID: "secret", Name: repository.Input, Props: map[string]interface{}{
+		body := model.FormBody{
+			{ID: "role", Name: model.Input, Props: map[string]interface{}{"name": "role"}},
+			{ID: "secret", Name: model.Input, Props: map[string]interface{}{
 				"name": "secret", "required": true,
 				"logic": map[string]interface{}{"show": anyOf(condition("role", "equals", "owner"), condition("role", "equals", "admin"))},
 			}},
@@ -309,26 +310,26 @@ func TestValidateFormResponsesWithLogic(t *testing.T) {
 }
 
 func TestValidateFormBodyMetaRejectsUnknownLogicField(t *testing.T) {
-	body := repository.FormBody{
-		{ID: "el-1", Name: repository.Input, Props: map[string]interface{}{
+	body := model.FormBody{
+		{ID: "el-1", Name: model.Input, Props: map[string]interface{}{
 			"name": "company", "label": "Company",
 			"logic": map[string]interface{}{"show": allOf(condition("missing", "equals", "x"))},
 		}},
 	}
-	if errs := repository.ValidateFormBodyMeta(body); len(errs) == 0 {
+	if errs := formdomain.ValidateFormBodyMeta(body); len(errs) == 0 {
 		t.Fatal("a condition referencing a missing field must be rejected")
 	}
 }
 
 func TestValidateFormResponsesForConstraints(t *testing.T) {
-	formBody := repository.FormBody{
-		{ID: "el-1", Name: repository.Input, Props: map[string]interface{}{
+	formBody := model.FormBody{
+		{ID: "el-1", Name: model.Input, Props: map[string]interface{}{
 			"name": "code", "label": "Code", "minLength": float64(3), "maxLength": float64(5), "pattern": "^[A-Z]+$",
 		}},
-		{ID: "el-2", Name: repository.MultiSelectInput, Props: map[string]interface{}{
+		{ID: "el-2", Name: model.MultiSelectInput, Props: map[string]interface{}{
 			"name": "tags", "label": "Tags", "options": []interface{}{"a", "b", "c"}, "minSelections": float64(1), "maxSelections": float64(2),
 		}},
-		{ID: "el-3", Name: repository.DateInput, Props: map[string]interface{}{
+		{ID: "el-3", Name: model.DateInput, Props: map[string]interface{}{
 			"name": "due", "label": "Due", "minDate": "2026-01-01", "maxDate": "2026-12-31",
 		}},
 	}
@@ -366,12 +367,12 @@ func TestValidateFormResponsesSkipsUnvisitedPages(t *testing.T) {
 			"jumps": []interface{}{map[string]interface{}{"condition": condition, "target": target}},
 		}}
 	}
-	formBody := repository.FormBody{
-		{ID: "p1", Name: repository.Input, Props: map[string]interface{}{"name": "kind", "label": "Kind"}},
-		{ID: "b1", Name: repository.PageBreak, Props: jump(allOf(condition("kind", "equals", "business")), float64(3))},
-		{ID: "p2", Name: repository.Input, Props: map[string]interface{}{"name": "personal", "label": "Personal", "required": true}},
-		{ID: "b2", Name: repository.PageBreak, Props: map[string]interface{}{}},
-		{ID: "p3", Name: repository.Input, Props: map[string]interface{}{"name": "company", "label": "Company"}},
+	formBody := model.FormBody{
+		{ID: "p1", Name: model.Input, Props: map[string]interface{}{"name": "kind", "label": "Kind"}},
+		{ID: "b1", Name: model.PageBreak, Props: jump(allOf(condition("kind", "equals", "business")), float64(3))},
+		{ID: "p2", Name: model.Input, Props: map[string]interface{}{"name": "personal", "label": "Personal", "required": true}},
+		{ID: "b2", Name: model.PageBreak, Props: map[string]interface{}{}},
+		{ID: "p3", Name: model.Input, Props: map[string]interface{}{"name": "company", "label": "Company"}},
 	}
 
 	if errs := ValidateFormResponses("en", formBody, map[string]interface{}{"kind": "business"}); len(errs) != 0 {
@@ -383,14 +384,14 @@ func TestValidateFormResponsesSkipsUnvisitedPages(t *testing.T) {
 }
 
 func TestPageCanEndTheFormEarly(t *testing.T) {
-	formBody := repository.FormBody{
-		{ID: "p1", Name: repository.Input, Props: map[string]interface{}{"name": "kind"}},
-		{ID: "b1", Name: repository.PageBreak, Props: map[string]interface{}{"logic": map[string]interface{}{
+	formBody := model.FormBody{
+		{ID: "p1", Name: model.Input, Props: map[string]interface{}{"name": "kind"}},
+		{ID: "b1", Name: model.PageBreak, Props: map[string]interface{}{"logic": map[string]interface{}{
 			"jumps": []interface{}{map[string]interface{}{"condition": allOf(condition("kind", "equals", "personal")), "target": "end"}},
 		}}},
-		{ID: "p2", Name: repository.Input, Props: map[string]interface{}{"name": "company", "required": true}},
-		{ID: "b2", Name: repository.PageBreak, Props: map[string]interface{}{}},
-		{ID: "p3", Name: repository.Input, Props: map[string]interface{}{"name": "extra"}},
+		{ID: "p2", Name: model.Input, Props: map[string]interface{}{"name": "company", "required": true}},
+		{ID: "b2", Name: model.PageBreak, Props: map[string]interface{}{}},
+		{ID: "p3", Name: model.Input, Props: map[string]interface{}{"name": "extra"}},
 	}
 
 	if errs := ValidateFormResponses("en", formBody, map[string]interface{}{"kind": "personal"}); len(errs) != 0 {
@@ -402,14 +403,14 @@ func TestPageCanEndTheFormEarly(t *testing.T) {
 }
 
 func TestBackwardJumpStopsOnARevisitedPage(t *testing.T) {
-	formBody := repository.FormBody{
-		{ID: "p1", Name: repository.Input, Props: map[string]interface{}{"name": "kind"}},
-		{ID: "b1", Name: repository.PageBreak, Props: map[string]interface{}{}},
-		{ID: "p2", Name: repository.Input, Props: map[string]interface{}{"name": "middle"}},
-		{ID: "b2", Name: repository.PageBreak, Props: map[string]interface{}{"logic": map[string]interface{}{
+	formBody := model.FormBody{
+		{ID: "p1", Name: model.Input, Props: map[string]interface{}{"name": "kind"}},
+		{ID: "b1", Name: model.PageBreak, Props: map[string]interface{}{}},
+		{ID: "p2", Name: model.Input, Props: map[string]interface{}{"name": "middle"}},
+		{ID: "b2", Name: model.PageBreak, Props: map[string]interface{}{"logic": map[string]interface{}{
 			"jumps": []interface{}{map[string]interface{}{"condition": map[string]interface{}{}, "target": float64(1)}},
 		}}},
-		{ID: "p3", Name: repository.Input, Props: map[string]interface{}{"name": "last"}},
+		{ID: "p3", Name: model.Input, Props: map[string]interface{}{"name": "last"}},
 	}
 
 	reachable := ReachableFieldNames(formBody, map[string]interface{}{})
@@ -419,14 +420,14 @@ func TestBackwardJumpStopsOnARevisitedPage(t *testing.T) {
 }
 
 func TestPruneUnreachableResponses(t *testing.T) {
-	formBody := repository.FormBody{
-		{ID: "p1", Name: repository.Input, Props: map[string]interface{}{"name": "kind"}},
-		{ID: "b1", Name: repository.PageBreak, Props: map[string]interface{}{"logic": map[string]interface{}{
+	formBody := model.FormBody{
+		{ID: "p1", Name: model.Input, Props: map[string]interface{}{"name": "kind"}},
+		{ID: "b1", Name: model.PageBreak, Props: map[string]interface{}{"logic": map[string]interface{}{
 			"jumps": []interface{}{map[string]interface{}{"condition": allOf(condition("kind", "equals", "business")), "target": float64(3)}},
 		}}},
-		{ID: "p2", Name: repository.Input, Props: map[string]interface{}{"name": "personal"}},
-		{ID: "b2", Name: repository.PageBreak, Props: map[string]interface{}{}},
-		{ID: "p3", Name: repository.Input, Props: map[string]interface{}{"name": "company"}},
+		{ID: "p2", Name: model.Input, Props: map[string]interface{}{"name": "personal"}},
+		{ID: "b2", Name: model.PageBreak, Props: map[string]interface{}{}},
+		{ID: "p3", Name: model.Input, Props: map[string]interface{}{"name": "company"}},
 	}
 
 	responses := map[string]interface{}{"kind": "business", "personal": "junk", "company": "Acme"}
@@ -440,14 +441,14 @@ func TestPruneUnreachableResponses(t *testing.T) {
 }
 
 func TestReachableFieldsClampsOutOfRangeJump(t *testing.T) {
-	formBody := repository.FormBody{
-		{ID: "p1", Name: repository.Input, Props: map[string]interface{}{"name": "kind"}},
-		{ID: "b1", Name: repository.PageBreak, Props: map[string]interface{}{"logic": map[string]interface{}{
+	formBody := model.FormBody{
+		{ID: "p1", Name: model.Input, Props: map[string]interface{}{"name": "kind"}},
+		{ID: "b1", Name: model.PageBreak, Props: map[string]interface{}{"logic": map[string]interface{}{
 			"jumps": []interface{}{map[string]interface{}{"condition": allOf(condition("kind", "equals", "x")), "target": float64(99)}},
 		}}},
-		{ID: "p2", Name: repository.Input, Props: map[string]interface{}{"name": "middle"}},
-		{ID: "b2", Name: repository.PageBreak, Props: map[string]interface{}{}},
-		{ID: "p3", Name: repository.Input, Props: map[string]interface{}{"name": "last"}},
+		{ID: "p2", Name: model.Input, Props: map[string]interface{}{"name": "middle"}},
+		{ID: "b2", Name: model.PageBreak, Props: map[string]interface{}{}},
+		{ID: "p3", Name: model.Input, Props: map[string]interface{}{"name": "last"}},
 	}
 	reachable := ReachableFieldNames(formBody, map[string]interface{}{"kind": "x"})
 	if reachable == nil || !reachable["last"] {
@@ -456,14 +457,14 @@ func TestReachableFieldsClampsOutOfRangeJump(t *testing.T) {
 }
 
 func TestPruneKeepsAnswersOnThePageTheBrowserShows(t *testing.T) {
-	formBody := repository.FormBody{
-		{ID: "p1", Name: repository.Input, Props: map[string]interface{}{"name": "kind"}},
-		{ID: "b1", Name: repository.PageBreak, Props: map[string]interface{}{"logic": map[string]interface{}{
+	formBody := model.FormBody{
+		{ID: "p1", Name: model.Input, Props: map[string]interface{}{"name": "kind"}},
+		{ID: "b1", Name: model.PageBreak, Props: map[string]interface{}{"logic": map[string]interface{}{
 			"jumps": []interface{}{map[string]interface{}{"condition": allOf(condition("kind", "equals", "x")), "target": float64(3)}},
 		}}},
-		{ID: "p2", Name: repository.Input, Props: map[string]interface{}{"name": "personal"}},
-		{ID: "b2", Name: repository.PageBreak, Props: map[string]interface{}{}},
-		{ID: "p3", Name: repository.Input, Props: map[string]interface{}{"name": "company", "logic": map[string]interface{}{
+		{ID: "p2", Name: model.Input, Props: map[string]interface{}{"name": "personal"}},
+		{ID: "b2", Name: model.PageBreak, Props: map[string]interface{}{}},
+		{ID: "p3", Name: model.Input, Props: map[string]interface{}{"name": "company", "logic": map[string]interface{}{
 			"show": allOf(condition("kind", "equals", "never")),
 		}}},
 	}
@@ -476,14 +477,14 @@ func TestPruneKeepsAnswersOnThePageTheBrowserShows(t *testing.T) {
 }
 
 func TestHiddenPageIsSkipped(t *testing.T) {
-	formBody := repository.FormBody{
-		{ID: "p1", Name: repository.Input, Props: map[string]interface{}{"name": "kind"}},
-		{ID: "b1", Name: repository.PageBreak, Props: map[string]interface{}{}},
-		{ID: "p2", Name: repository.Input, Props: map[string]interface{}{"name": "hiddenPage", "required": true}},
-		{ID: "b2", Name: repository.PageBreak, Props: map[string]interface{}{"logic": map[string]interface{}{
+	formBody := model.FormBody{
+		{ID: "p1", Name: model.Input, Props: map[string]interface{}{"name": "kind"}},
+		{ID: "b1", Name: model.PageBreak, Props: map[string]interface{}{}},
+		{ID: "p2", Name: model.Input, Props: map[string]interface{}{"name": "hiddenPage", "required": true}},
+		{ID: "b2", Name: model.PageBreak, Props: map[string]interface{}{"logic": map[string]interface{}{
 			"show": allOf(condition("kind", "equals", "show-me")),
 		}}},
-		{ID: "p3", Name: repository.Input, Props: map[string]interface{}{"name": "last"}},
+		{ID: "p3", Name: model.Input, Props: map[string]interface{}{"name": "last"}},
 	}
 
 	if errs := ValidateFormResponses("en", formBody, map[string]interface{}{"kind": "skip"}); len(errs) != 0 {
@@ -503,21 +504,21 @@ func TestLogicFixtures(t *testing.T) {
 	var fixtures struct {
 		Visibility []struct {
 			Name    string                 `json:"name"`
-			Body    repository.FormBody    `json:"body"`
+			Body    model.FormBody         `json:"body"`
 			Answers map[string]interface{} `json:"answers"`
 			Field   string                 `json:"field"`
 			Expect  bool                   `json:"expect"`
 		} `json:"visibility"`
 		Required []struct {
 			Name    string                 `json:"name"`
-			Body    repository.FormBody    `json:"body"`
+			Body    model.FormBody         `json:"body"`
 			Answers map[string]interface{} `json:"answers"`
 			Field   string                 `json:"field"`
 			Expect  bool                   `json:"expect"`
 		} `json:"required"`
 		Pages []struct {
 			Name    string                 `json:"name"`
-			Body    repository.FormBody    `json:"body"`
+			Body    model.FormBody         `json:"body"`
 			Answers map[string]interface{} `json:"answers"`
 			From    int                    `json:"from"`
 			Expect  int                    `json:"expect"`
@@ -527,8 +528,8 @@ func TestLogicFixtures(t *testing.T) {
 		t.Fatalf("parse fixtures: %v", err)
 	}
 
-	elementByName := func(body repository.FormBody, name string) repository.FormElementType {
-		elements := map[string]repository.FormElementType{}
+	elementByName := func(body model.FormBody, name string) model.FormElementType {
+		elements := map[string]model.FormElementType{}
 		CollectFormElements(body, elements)
 		return elements[name]
 	}

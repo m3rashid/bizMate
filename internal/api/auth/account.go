@@ -8,6 +8,7 @@ import (
 
 	"bizMate/internal/data/contracts"
 	"bizMate/internal/data/dbx"
+	"bizMate/internal/data/mongostore"
 	"bizMate/internal/data/repository"
 	"bizMate/internal/platform/authn"
 	"bizMate/internal/platform/env"
@@ -16,6 +17,7 @@ import (
 	"bizMate/internal/platform/jobs"
 	"bizMate/internal/platform/mailer"
 	oauthdomain "bizMate/internal/services/oauth"
+	"bizMate/internal/services/usertokens"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -205,7 +207,7 @@ func changeEmail(w http.ResponseWriter, r *http.Request) error {
 
 	// activity logs are keyed by email: re-key them so the history survives the change. Best-effort, never blocks the change.
 	if mongoConn, err := dbx.GetMongoDB(); err == nil {
-		if err := repository.UpdateActivityUserEmail(r.Context(), mongoConn, user.Email, newEmail); err != nil {
+		if err := mongostore.UpdateActivityUserEmail(r.Context(), mongoConn, user.Email, newEmail); err != nil {
 			go jobs.LogError(change_email, userEmail, uuid.Nil, repository.UserObjectType, repository.LogData{"error": "activity email re-key failed: " + err.Error()})
 		}
 	}
@@ -219,8 +221,8 @@ func changeEmail(w http.ResponseWriter, r *http.Request) error {
 	updated, err := queries.GetUserById(r.Context(), userId)
 	if err == nil {
 		go addUserToCache(updated)
-		if token, err := generateEmailVerificationToken(updated.ID, updated.Email, updated.Password); err == nil {
-			sendEmailVerification(updated, token, change_email)
+		if token, err := usertokens.GenerateEmailVerification(updated.ID, updated.Email, updated.Password); err == nil {
+			sendEmailVerification(queries, updated, token, change_email)
 		}
 	}
 
@@ -406,11 +408,7 @@ func enableTwoFactor(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, err.Error())
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 	user, err := queries.GetUserById(r.Context(), userId)
 	if err != nil {
 		return httpx.NewError(http.StatusNotFound)
@@ -427,7 +425,7 @@ func enableTwoFactor(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Invalid two-factor code"))
 	}
 
-	codes, err := rotateRecoveryCodes(r.Context(), pgConn, queries, userId, true)
+	codes, err := rotateRecoveryCodes(r.Context(), nil, queries, userId, true)
 	if err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
@@ -438,7 +436,7 @@ func enableTwoFactor(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	oauthdomain.RevokeConnectionsForUser(r.Context(), queries, userId)
-	go sendTwoFactorStatusEmail(user, true)
+	go sendTwoFactorStatusEmail(queries, user, true)
 	go jobs.LogInfo(enable_2fa, user.Email, uuid.Nil, repository.UserObjectType)
 	httpx.SendJSON(w, http.StatusOK, httpx.SendResponse(contracts.RecoveryCodes{RecoveryCodes: codes}, i18n.ToLocalStringCtx(r.Context(), "Two-factor authentication enabled")))
 	return nil
@@ -478,22 +476,18 @@ func disableTwoFactor(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	oauthdomain.RevokeConnectionsForUser(r.Context(), queries, userId)
-	go sendTwoFactorStatusEmail(user, false)
+	go sendTwoFactorStatusEmail(queries, user, false)
 	go jobs.LogInfo(disable_2fa, user.Email, uuid.Nil, repository.UserObjectType)
 	httpx.SendJSON(w, http.StatusOK, httpx.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "Two-factor authentication disabled")))
 	return nil
 }
 
 // sendTwoFactorStatusEmail warns the owner on 2FA changes; a missing mailer must not break the change itself.
-func sendTwoFactorStatusEmail(user repository.User, enabled bool) {
+func sendTwoFactorStatusEmail(queries *repository.Queries, user repository.User, enabled bool) {
 	if env.Env.MailerEmail == "" {
 		return
 	}
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return
-	}
-	if err := mailer.Enqueue(context.Background(), repository.New(pgConn), mailer.EmailTwoFactorStatusToUser(user.Locale, user.Email, user.Name, enabled)); err != nil {
+	if err := mailer.Enqueue(context.Background(), queries, mailer.EmailTwoFactorStatusToUser(user.Locale, user.Email, user.Name, enabled)); err != nil {
 		jobs.LogError(two_factor_login, user.Email, uuid.Nil, repository.UserObjectType, repository.LogData{"error": err.Error()})
 	}
 }
@@ -504,13 +498,18 @@ func rotateRecoveryCodes(ctx context.Context, pool *pgxpool.Pool, queries *repos
 	if err != nil {
 		return nil, err
 	}
-	tx, err := pool.Begin(ctx)
+	tx, txQueries, err := httpx.BeginTx(ctx)
 	if err != nil {
-		return nil, err
+		// shortcut: direct callers without a request context (tests) pass the pool; drop once tests use httpx
+		if pool == nil {
+			return nil, err
+		}
+		if tx, err = pool.Begin(ctx); err != nil {
+			return nil, err
+		}
+		txQueries = queries.WithTx(tx)
 	}
 	defer tx.Rollback(ctx)
-
-	txQueries := queries.WithTx(tx)
 	if err := txQueries.DeleteRecoveryCodes(ctx, userId); err != nil {
 		return nil, err
 	}
@@ -541,11 +540,7 @@ func regenerateRecoveryCodes(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, err.Error())
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 	user, err := queries.GetUserById(r.Context(), userId)
 	if err != nil {
 		return httpx.NewError(http.StatusNotFound)
@@ -557,7 +552,7 @@ func regenerateRecoveryCodes(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	codes, err := rotateRecoveryCodes(r.Context(), pgConn, queries, userId, false)
+	codes, err := rotateRecoveryCodes(r.Context(), nil, queries, userId, false)
 	if err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}

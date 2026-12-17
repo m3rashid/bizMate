@@ -6,9 +6,8 @@ import (
 	"fmt"
 	"net/http"
 
-	"bizMate/internal/api/permissions"
+	"bizMate/internal/api/authz"
 	"bizMate/internal/data/contracts"
-	"bizMate/internal/data/dbx"
 	"bizMate/internal/data/repository"
 	"bizMate/internal/platform/authn"
 	"bizMate/internal/platform/httpx"
@@ -35,7 +34,7 @@ func listConnections(w http.ResponseWriter, r *http.Request) error {
 	queries := httpx.QueriesFromContext(r.Context())
 
 	views := []contracts.AgentConnection{}
-	if permissions.HasPermissionRequest(r, repository.AgentObjectType, repository.PermissionLevelUpdate) {
+	if authz.HasPermissionRequest(r, repository.AgentObjectType, repository.PermissionLevelUpdate) {
 		rows, err := queries.ListAgentConnectionsForWorkspaceWithClient(r.Context(), workspaceId)
 		if err != nil {
 			return httpx.NewError(http.StatusInternalServerError)
@@ -119,11 +118,7 @@ func revokeConnection(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid connection ID"))
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 
 	connection, err := queries.GetAgentConnection(r.Context(), connectionId)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -135,7 +130,7 @@ func revokeConnection(w http.ResponseWriter, r *http.Request) error {
 	if connection.WorkspaceID != workspaceId {
 		return httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Connection not found"))
 	}
-	if connection.UserID != userId && !permissions.HasPermissionRequest(r, repository.AgentObjectType, repository.PermissionLevelUpdate) {
+	if connection.UserID != userId && !authz.HasPermissionRequest(r, repository.AgentObjectType, repository.PermissionLevelUpdate) {
 		return httpx.NewError(http.StatusForbidden, i18n.ToLocalStringCtx(r.Context(), "You cannot revoke this connection"))
 	}
 	if connection.Status == "revoked" {
@@ -143,12 +138,11 @@ func revokeConnection(w http.ResponseWriter, r *http.Request) error {
 		return nil
 	}
 
-	tx, err := pgConn.Begin(r.Context())
+	tx, txQueries, err := httpx.BeginTx(r.Context())
 	if err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
 	defer tx.Rollback(r.Context())
-	txQueries := queries.WithTx(tx)
 
 	revoked, err := txQueries.RevokeAgentConnection(r.Context(), connectionId)
 	if err != nil {

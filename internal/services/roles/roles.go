@@ -33,35 +33,7 @@ type Queries interface {
 
 // HeldPermissions is everything a user can exercise: their role permissions plus bare grants.
 func HeldPermissions(ctx context.Context, queries Queries, userId, workspaceId uuid.UUID) (repository.RolePermissions, error) {
-	userRoles, err := queries.GetRolesByUserId(ctx, repository.GetRolesByUserIdParams{
-		UserID:      userId,
-		WorkspaceID: workspaceId,
-	})
-	if err != nil {
-		return nil, fmt.Errorf("listing user roles: %w", err)
-	}
-
-	barePermissions, err := queries.GetUserBarePermissions(ctx, repository.GetUserBarePermissionsParams{
-		UserID:      userId,
-		WorkspaceID: workspaceId,
-	})
-	if err != nil {
-		return nil, fmt.Errorf("listing user permissions: %w", err)
-	}
-
-	held := repository.RolePermissions{}
-	for _, role := range userRoles {
-		held = append(held, role.Permissions...)
-	}
-	for _, bare := range barePermissions {
-		held = append(held, repository.SingleRolePermission{
-			ObjectType: bare.ObjectType,
-			ObjectID:   bare.ObjectID,
-			UserID:     bare.UserID,
-			Level:      bare.Level,
-		})
-	}
-	return held, nil
+	return permissions.EffectivePermissions(ctx, queries, userId, workspaceId)
 }
 
 // RequireCanGrantRole refuses a role carrying powers the grantor lacks, the rule role creation and bare grants follow.

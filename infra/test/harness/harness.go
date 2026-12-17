@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"bizMate/internal/data/dbx"
+	"bizMate/internal/data/mongostore"
 	"bizMate/internal/data/repository"
 	"bizMate/internal/platform/authn"
 	"bizMate/internal/platform/env"
@@ -174,7 +175,7 @@ func newEnv(baseURI, mongoURI string) (*Env, func(), error) {
 		_ = mongoDB.Client().Disconnect(ctx)
 		_ = mongoDB.Drop(ctx)
 	})
-	if err := repository.CreateMongoCollectionIndices(ctx, mongoDB); err != nil {
+	if err := mongostore.CreateMongoCollectionIndices(ctx, mongoDB); err != nil {
 		return nil, cleanup, fmt.Errorf("mongo indices: %w", err)
 	}
 	// handlers log through the local pubsub; without it a log send panics

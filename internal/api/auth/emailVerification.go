@@ -4,19 +4,25 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"net/url"
 
 	"bizMate/internal/data/contracts"
-	"bizMate/internal/data/dbx"
 	"bizMate/internal/data/repository"
 	"bizMate/internal/platform/authn"
+	"bizMate/internal/platform/env"
 	"bizMate/internal/platform/httpx"
 	"bizMate/internal/platform/i18n"
 	"bizMate/internal/platform/jobs"
 	"bizMate/internal/platform/mailer"
+	"bizMate/internal/services/usertokens"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
+
+func emailVerificationLink(token string) string {
+	return env.Env.FrontendUrl + "/auth/verify-email?token=" + url.QueryEscape(token)
+}
 
 func verifyEmail(w http.ResponseWriter, r *http.Request) error {
 	reqBody := contracts.VerifyEmailReq{}
@@ -24,13 +30,13 @@ func verifyEmail(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, err.Error())
 	}
 
-	claims, err := parseEmailVerificationToken(reqBody.Token)
+	claims, err := usertokens.ParseEmailVerification(reqBody.Token)
 	if err != nil {
 		return sendInvalidEmailVerificationLink(w, r)
 	}
 
 	queries := httpx.QueriesFromContext(r.Context())
-	user, err := queries.GetUserById(r.Context(), claims.userID())
+	user, err := queries.GetUserById(r.Context(), claims.UserID())
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return sendInvalidEmailVerificationLink(w, r)
@@ -38,7 +44,7 @@ func verifyEmail(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
 
-	if user.Provider != repository.PROVIDER_CREDENTIALS || user.EmailVerified || !claims.matchesUser(user) {
+	if user.Provider != repository.PROVIDER_CREDENTIALS || user.EmailVerified || !claims.MatchesUser(user) {
 		return sendInvalidEmailVerificationLink(w, r)
 	}
 
@@ -90,27 +96,23 @@ func resendVerificationEmail(w http.ResponseWriter, r *http.Request) error {
 		return nil
 	}
 
-	token, err := generateEmailVerificationToken(user.ID, user.Email, user.Password)
+	token, err := usertokens.GenerateEmailVerification(user.ID, user.Email, user.Password)
 	if err != nil {
 		go jobs.LogErrorFor(resend_verification_email, user.Email, uuid.Nil, repository.UserObjectType, err)
 		httpx.SendJSON(w, http.StatusOK, httpx.SendResponse[any](nil, genericMessage))
 		return nil
 	}
 
-	sendEmailVerification(user, token, resend_verification_email)
+	sendEmailVerification(queries, user, token, resend_verification_email)
 	go jobs.LogInfo(resend_verification_email, user.Email, user.ID, repository.UserObjectType)
 	httpx.SendJSON(w, http.StatusOK, httpx.SendResponse[any](nil, genericMessage))
 	return nil
 }
 
 // sendEmailVerification is best-effort: failures are logged, never surfaced, so it cannot reveal account existence.
-func sendEmailVerification(user repository.User, token string, event string) {
+func sendEmailVerification(queries *repository.Queries, user repository.User, token string, event string) {
 	go func() {
-		pgConn, err := dbx.GetPostgresDB()
-		if err != nil {
-			return
-		}
-		if err := mailer.Enqueue(context.Background(), repository.New(pgConn), mailer.EmailVerifyEmailToUser(
+		if err := mailer.Enqueue(context.Background(), queries, mailer.EmailVerifyEmailToUser(
 			user.Locale,
 			user.Email,
 			user.Name,

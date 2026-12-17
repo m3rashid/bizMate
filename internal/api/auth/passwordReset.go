@@ -4,20 +4,26 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"net/url"
 
 	"bizMate/internal/data/contracts"
-	"bizMate/internal/data/dbx"
 	"bizMate/internal/data/repository"
 	"bizMate/internal/platform/authn"
+	"bizMate/internal/platform/env"
 	"bizMate/internal/platform/httpx"
 	"bizMate/internal/platform/i18n"
 	"bizMate/internal/platform/jobs"
 	"bizMate/internal/platform/mailer"
 	oauthdomain "bizMate/internal/services/oauth"
+	"bizMate/internal/services/usertokens"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
+
+func passwordResetLink(token string) string {
+	return env.Env.FrontendUrl + "/auth/reset-password?token=" + url.QueryEscape(token)
+}
 
 func forgotPassword(w http.ResponseWriter, r *http.Request) error {
 	reqBody := contracts.ForgotPasswordReq{}
@@ -34,12 +40,7 @@ func forgotPassword(w http.ResponseWriter, r *http.Request) error {
 		return nil
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 	user, err := queries.GetUserByEmail(r.Context(), email)
 	if err != nil {
 		if !errors.Is(err, pgx.ErrNoRows) {
@@ -55,7 +56,7 @@ func forgotPassword(w http.ResponseWriter, r *http.Request) error {
 		return nil
 	}
 
-	token, err := generatePasswordResetToken(user.ID, user.Email, user.Password)
+	token, err := usertokens.GeneratePasswordReset(user.ID, user.Email, user.Password)
 	if err != nil {
 		go jobs.LogErrorFor(forgot_password, user.Email, uuid.Nil, repository.UserObjectType, err)
 		httpx.SendJSON(w, http.StatusOK, httpx.SendResponse[any](nil, genericMessage))
@@ -64,11 +65,7 @@ func forgotPassword(w http.ResponseWriter, r *http.Request) error {
 
 	// best-effort: mail failures stay invisible to the caller so account existence cannot be inferred from the response
 	go func() {
-		pgConn, err := dbx.GetPostgresDB()
-		if err != nil {
-			return
-		}
-		if err := mailer.Enqueue(context.Background(), repository.New(pgConn), mailer.EmailPasswordResetToUser(
+		if err := mailer.Enqueue(context.Background(), queries, mailer.EmailPasswordResetToUser(
 			user.Locale,
 			user.Email,
 			user.Name,
@@ -96,13 +93,13 @@ func resetPassword(w http.ResponseWriter, r *http.Request) error {
 		)
 	}
 
-	claims, err := parsePasswordResetToken(reqBody.Token)
+	claims, err := usertokens.ParsePasswordReset(reqBody.Token)
 	if err != nil {
 		return sendInvalidPasswordResetLink(w, r)
 	}
 
 	queries := httpx.QueriesFromContext(r.Context())
-	user, err := queries.GetUserById(r.Context(), claims.userID())
+	user, err := queries.GetUserById(r.Context(), claims.UserID())
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return sendInvalidPasswordResetLink(w, r)
@@ -110,7 +107,7 @@ func resetPassword(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
 
-	if user.Provider != repository.PROVIDER_CREDENTIALS || !claims.matchesUser(user) {
+	if user.Provider != repository.PROVIDER_CREDENTIALS || !claims.MatchesUser(user) {
 		return sendInvalidPasswordResetLink(w, r)
 	}
 

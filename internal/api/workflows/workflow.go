@@ -9,6 +9,7 @@ import (
 
 	"bizMate/internal/data/contracts"
 	"bizMate/internal/data/repository"
+	"bizMate/internal/domain/model"
 	"bizMate/internal/domain/workflow"
 	"bizMate/internal/platform/authn"
 	"bizMate/internal/platform/httpx"
@@ -35,10 +36,10 @@ func normalizeSaveWorkflow(req *contracts.SaveWorkflowReqBody) {
 		req.Conditions.Match = "all"
 	}
 	if req.Conditions.Groups == nil {
-		req.Conditions.Groups = []repository.WorkflowConditionGroup{}
+		req.Conditions.Groups = []model.WorkflowConditionGroup{}
 	}
 	if req.TriggerConfig == nil {
-		req.TriggerConfig = repository.WorkflowTriggerConfig{}
+		req.TriggerConfig = model.WorkflowTriggerConfig{}
 	}
 	for i := range req.Conditions.Groups {
 		if req.Conditions.Groups[i].Match == "" {
@@ -117,7 +118,7 @@ func getWorkflowMeta(w http.ResponseWriter, r *http.Request) error {
 	httpx.SendJSON(w, http.StatusOK, httpx.SendResponse(contracts.WorkflowMeta{
 		Triggers:  workflow.TriggerTypes,
 		Actions:   workflow.ActionTypes,
-		Operators: repository.ConditionOperators,
+		Operators: model.ConditionOperators,
 	}, i18n.ToLocalStringCtx(r.Context(), "Workflow meta fetched successfully")))
 	return nil
 }

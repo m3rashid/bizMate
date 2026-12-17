@@ -16,6 +16,7 @@ import (
 	"bizMate/internal/api/tasks"
 	"bizMate/internal/api/workflows"
 	"bizMate/internal/data/dbx"
+	"bizMate/internal/data/mongostore"
 	"bizMate/internal/data/repository"
 	agentdomain "bizMate/internal/domain/agents"
 	"bizMate/internal/domain/workflow"
@@ -53,10 +54,10 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	if err := repository.CreateMongoCollectionIndices(context.Background(), mongoDB); err != nil {
+	if err := mongostore.CreateMongoCollectionIndices(context.Background(), mongoDB); err != nil {
 		log.Fatal("create MongoDB indexes: ", err)
 	}
-	if err := repository.EnsureActivityTTL(context.Background(), mongoDB, env.Env.RetentionEnabled); err != nil {
+	if err := mongostore.EnsureActivityTTL(context.Background(), mongoDB, env.Env.RetentionEnabled); err != nil {
 		log.Fatal("configure activity retention: ", err)
 	}
 

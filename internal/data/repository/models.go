@@ -5,6 +5,7 @@
 package repository
 
 import (
+	"bizMate/internal/domain/model"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 )
@@ -257,30 +258,30 @@ type EmailOutbox struct {
 }
 
 type Form struct {
-	ID                      uuid.UUID                `json:"id"`
-	Deleted                 *bool                    `json:"deleted"`
-	CreatedAt               pgtype.Timestamptz       `json:"created_at"`
-	WorkspaceID             uuid.UUID                `json:"workspace_id"`
-	CreatedByID             uuid.UUID                `json:"created_by_id"`
-	Title                   string                   `json:"title"`
-	Description             string                   `json:"description"`
-	FormBody                FormBody                 `json:"form_body"`
-	Active                  *bool                    `json:"active"`
-	SubmitText              *string                  `json:"submit_text"`
-	CancelText              *string                  `json:"cancel_text"`
-	SendResponseEmail       *bool                    `json:"send_response_email"`
-	AllowAnonymousResponses *bool                    `json:"allow_anonymous_responses"`
-	AllowMultipleResponses  *bool                    `json:"allow_multiple_responses"`
-	FirstViewedAt           pgtype.Timestamptz       `json:"first_viewed_at"`
-	LogoUrl                 string                   `json:"logo_url"`
-	PrimaryColor            string                   `json:"primary_color"`
-	ThankYouMessage         string                   `json:"thank_you_message"`
-	RedirectUrl             string                   `json:"redirect_url"`
-	MaxResponses            int32                    `json:"max_responses"`
-	ClosesAt                pgtype.Timestamptz       `json:"closes_at"`
-	OneResponsePerEmail     bool                     `json:"one_response_per_email"`
-	AllowResponseUpdate     bool                     `json:"allow_response_update"`
-	NotificationRules       FormNotificationRuleList `json:"notification_rules"`
+	ID                      uuid.UUID                      `json:"id"`
+	Deleted                 *bool                          `json:"deleted"`
+	CreatedAt               pgtype.Timestamptz             `json:"created_at"`
+	WorkspaceID             uuid.UUID                      `json:"workspace_id"`
+	CreatedByID             uuid.UUID                      `json:"created_by_id"`
+	Title                   string                         `json:"title"`
+	Description             string                         `json:"description"`
+	FormBody                model.FormBody                 `json:"form_body"`
+	Active                  *bool                          `json:"active"`
+	SubmitText              *string                        `json:"submit_text"`
+	CancelText              *string                        `json:"cancel_text"`
+	SendResponseEmail       *bool                          `json:"send_response_email"`
+	AllowAnonymousResponses *bool                          `json:"allow_anonymous_responses"`
+	AllowMultipleResponses  *bool                          `json:"allow_multiple_responses"`
+	FirstViewedAt           pgtype.Timestamptz             `json:"first_viewed_at"`
+	LogoUrl                 string                         `json:"logo_url"`
+	PrimaryColor            string                         `json:"primary_color"`
+	ThankYouMessage         string                         `json:"thank_you_message"`
+	RedirectUrl             string                         `json:"redirect_url"`
+	MaxResponses            int32                          `json:"max_responses"`
+	ClosesAt                pgtype.Timestamptz             `json:"closes_at"`
+	OneResponsePerEmail     bool                           `json:"one_response_per_email"`
+	AllowResponseUpdate     bool                           `json:"allow_response_update"`
+	NotificationRules       model.FormNotificationRuleList `json:"notification_rules"`
 }
 
 type FormResponse struct {
@@ -559,77 +560,77 @@ type UsersWorkspacesRelation struct {
 }
 
 type Workflow struct {
-	ID                  uuid.UUID             `json:"id"`
-	WorkspaceID         uuid.UUID             `json:"workspace_id"`
-	Name                string                `json:"name"`
-	Description         string                `json:"description"`
-	Enabled             bool                  `json:"enabled"`
-	TriggerType         string                `json:"trigger_type"`
-	TriggerConfig       WorkflowTriggerConfig `json:"trigger_config"`
-	Conditions          WorkflowConditionSet  `json:"conditions"`
-	Actions             WorkflowActionList    `json:"actions"`
-	CreatedByID         uuid.UUID             `json:"created_by_id"`
-	UpdatedByID         pgtype.UUID           `json:"updated_by_id"`
-	RunCount            int32                 `json:"run_count"`
-	LastRunAt           pgtype.Timestamptz    `json:"last_run_at"`
-	Deleted             bool                  `json:"deleted"`
-	CreatedAt           pgtype.Timestamptz    `json:"created_at"`
-	UpdatedAt           pgtype.Timestamptz    `json:"updated_at"`
-	LastRunStatus       *string               `json:"last_run_status"`
-	LastRunError        *string               `json:"last_run_error"`
-	Graph               WorkflowGraph         `json:"graph"`
-	ConsecutiveFailures int32                 `json:"consecutive_failures"`
-	Draft               WorkflowDefinition    `json:"draft"`
+	ID                  uuid.UUID                   `json:"id"`
+	WorkspaceID         uuid.UUID                   `json:"workspace_id"`
+	Name                string                      `json:"name"`
+	Description         string                      `json:"description"`
+	Enabled             bool                        `json:"enabled"`
+	TriggerType         string                      `json:"trigger_type"`
+	TriggerConfig       model.WorkflowTriggerConfig `json:"trigger_config"`
+	Conditions          model.WorkflowConditionSet  `json:"conditions"`
+	Actions             model.WorkflowActionList    `json:"actions"`
+	CreatedByID         uuid.UUID                   `json:"created_by_id"`
+	UpdatedByID         pgtype.UUID                 `json:"updated_by_id"`
+	RunCount            int32                       `json:"run_count"`
+	LastRunAt           pgtype.Timestamptz          `json:"last_run_at"`
+	Deleted             bool                        `json:"deleted"`
+	CreatedAt           pgtype.Timestamptz          `json:"created_at"`
+	UpdatedAt           pgtype.Timestamptz          `json:"updated_at"`
+	LastRunStatus       *string                     `json:"last_run_status"`
+	LastRunError        *string                     `json:"last_run_error"`
+	Graph               model.WorkflowGraph         `json:"graph"`
+	ConsecutiveFailures int32                       `json:"consecutive_failures"`
+	Draft               model.WorkflowDefinition    `json:"draft"`
 }
 
 type WorkflowRun struct {
-	ID                uuid.UUID             `json:"id"`
-	WorkflowID        uuid.UUID             `json:"workflow_id"`
-	WorkspaceID       uuid.UUID             `json:"workspace_id"`
-	Status            string                `json:"status"`
-	TriggerType       string                `json:"trigger_type"`
-	TriggerPayload    WorkflowTriggerConfig `json:"trigger_payload"`
-	IdempotencyKey    *string               `json:"idempotency_key"`
-	ActionsSnapshot   WorkflowActionList    `json:"actions_snapshot"`
-	ActionLog         WorkflowActionLogList `json:"action_log"`
-	NextActionIndex   int32                 `json:"next_action_index"`
-	ConditionsMatched *bool                 `json:"conditions_matched"`
-	Depth             int32                 `json:"depth"`
-	RetryOf           pgtype.UUID           `json:"retry_of"`
-	Error             *string               `json:"error"`
-	StartedAt         pgtype.Timestamptz    `json:"started_at"`
-	ResumeAt          pgtype.Timestamptz    `json:"resume_at"`
-	FinishedAt        pgtype.Timestamptz    `json:"finished_at"`
-	CreatedAt         pgtype.Timestamptz    `json:"created_at"`
-	ClaimedAt         pgtype.Timestamptz    `json:"claimed_at"`
-	SourceType        *string               `json:"source_type"`
-	SourceID          *string               `json:"source_id"`
-	CancelRequestedAt pgtype.Timestamptz    `json:"cancel_requested_at"`
-	GraphSnapshot     WorkflowGraph         `json:"graph_snapshot"`
-	DeadlineAt        pgtype.Timestamptz    `json:"deadline_at"`
-	OutcomeRecorded   bool                  `json:"outcome_recorded"`
-	RetryAttempt      int32                 `json:"retry_attempt"`
+	ID                uuid.UUID                   `json:"id"`
+	WorkflowID        uuid.UUID                   `json:"workflow_id"`
+	WorkspaceID       uuid.UUID                   `json:"workspace_id"`
+	Status            string                      `json:"status"`
+	TriggerType       string                      `json:"trigger_type"`
+	TriggerPayload    model.WorkflowTriggerConfig `json:"trigger_payload"`
+	IdempotencyKey    *string                     `json:"idempotency_key"`
+	ActionsSnapshot   model.WorkflowActionList    `json:"actions_snapshot"`
+	ActionLog         model.WorkflowActionLogList `json:"action_log"`
+	NextActionIndex   int32                       `json:"next_action_index"`
+	ConditionsMatched *bool                       `json:"conditions_matched"`
+	Depth             int32                       `json:"depth"`
+	RetryOf           pgtype.UUID                 `json:"retry_of"`
+	Error             *string                     `json:"error"`
+	StartedAt         pgtype.Timestamptz          `json:"started_at"`
+	ResumeAt          pgtype.Timestamptz          `json:"resume_at"`
+	FinishedAt        pgtype.Timestamptz          `json:"finished_at"`
+	CreatedAt         pgtype.Timestamptz          `json:"created_at"`
+	ClaimedAt         pgtype.Timestamptz          `json:"claimed_at"`
+	SourceType        *string                     `json:"source_type"`
+	SourceID          *string                     `json:"source_id"`
+	CancelRequestedAt pgtype.Timestamptz          `json:"cancel_requested_at"`
+	GraphSnapshot     model.WorkflowGraph         `json:"graph_snapshot"`
+	DeadlineAt        pgtype.Timestamptz          `json:"deadline_at"`
+	OutcomeRecorded   bool                        `json:"outcome_recorded"`
+	RetryAttempt      int32                       `json:"retry_attempt"`
 }
 
 type WorkflowRunNode struct {
-	RunID      uuid.UUID             `json:"run_id"`
-	NodeID     string                `json:"node_id"`
-	Status     string                `json:"status"`
-	Attempt    int32                 `json:"attempt"`
-	Output     WorkflowTriggerConfig `json:"output"`
-	Error      *string               `json:"error"`
-	StartedAt  pgtype.Timestamptz    `json:"started_at"`
-	FinishedAt pgtype.Timestamptz    `json:"finished_at"`
-	ResumeAt   pgtype.Timestamptz    `json:"resume_at"`
+	RunID      uuid.UUID                   `json:"run_id"`
+	NodeID     string                      `json:"node_id"`
+	Status     string                      `json:"status"`
+	Attempt    int32                       `json:"attempt"`
+	Output     model.WorkflowTriggerConfig `json:"output"`
+	Error      *string                     `json:"error"`
+	StartedAt  pgtype.Timestamptz          `json:"started_at"`
+	FinishedAt pgtype.Timestamptz          `json:"finished_at"`
+	ResumeAt   pgtype.Timestamptz          `json:"resume_at"`
 }
 
 type WorkflowVersion struct {
-	ID          uuid.UUID          `json:"id"`
-	WorkflowID  uuid.UUID          `json:"workflow_id"`
-	WorkspaceID uuid.UUID          `json:"workspace_id"`
-	Definition  WorkflowDefinition `json:"definition"`
-	CreatedByID uuid.UUID          `json:"created_by_id"`
-	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+	ID          uuid.UUID                `json:"id"`
+	WorkflowID  uuid.UUID                `json:"workflow_id"`
+	WorkspaceID uuid.UUID                `json:"workspace_id"`
+	Definition  model.WorkflowDefinition `json:"definition"`
+	CreatedByID uuid.UUID                `json:"created_by_id"`
+	CreatedAt   pgtype.Timestamptz       `json:"created_at"`
 }
 
 type Workspace struct {

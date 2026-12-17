@@ -3,7 +3,7 @@ package auth
 import (
 	"net/http"
 
-	"bizMate/internal/api/permissions"
+	"bizMate/internal/api/authz"
 	"bizMate/internal/data/repository"
 	"bizMate/internal/platform/authn"
 	"bizMate/internal/platform/httpx"
@@ -63,7 +63,7 @@ func SetupHTTP(initialRoute string, mux *http.ServeMux) {
 		"POST "+initialRoute+"/{workspaceId}/workspace/update",
 		httpx.Handler(updateWorkspace),
 		authn.CheckAuthWithWorkspace,
-		permissions.CheckPermission(repository.WorkspaceObjectType, repository.PermissionLevelUpdate),
+		authz.CheckPermission(repository.WorkspaceObjectType, repository.PermissionLevelUpdate),
 	)
 
 	httpx.Route(
@@ -71,7 +71,7 @@ func SetupHTTP(initialRoute string, mux *http.ServeMux) {
 		"POST "+initialRoute+"/{workspaceId}/workspace/delete",
 		httpx.Handler(deleteWorkspace),
 		authn.CheckAuthWithWorkspace,
-		permissions.CheckPermission(repository.WorkspaceObjectType, repository.PermissionLevelDelete),
+		authz.CheckPermission(repository.WorkspaceObjectType, repository.PermissionLevelDelete),
 	)
 
 	httpx.Route(
@@ -79,7 +79,7 @@ func SetupHTTP(initialRoute string, mux *http.ServeMux) {
 		"POST "+initialRoute+"/{workspaceId}/workspace/transfer-ownership",
 		httpx.Handler(transferWorkspaceOwnership),
 		authn.CheckAuthWithWorkspace,
-		permissions.CheckPermission(repository.WorkspaceObjectType, repository.PermissionLevelAdmin),
+		authz.CheckPermission(repository.WorkspaceObjectType, repository.PermissionLevelAdmin),
 	)
 
 	httpx.Route(
@@ -94,7 +94,7 @@ func SetupHTTP(initialRoute string, mux *http.ServeMux) {
 		"POST "+initialRoute+"/{workspaceId}/remove-user",
 		httpx.Handler(removeUserFromWorkspace),
 		authn.CheckAuthWithWorkspace,
-		permissions.CheckPermission(repository.UserObjectType, repository.PermissionLevelDelete),
+		authz.CheckPermission(repository.UserObjectType, repository.PermissionLevelDelete),
 	)
 
 	httpx.Route(
@@ -102,7 +102,7 @@ func SetupHTTP(initialRoute string, mux *http.ServeMux) {
 		"POST "+initialRoute+"/{workspaceId}/invites/send",
 		httpx.Handler(sendWorkspaceInvite),
 		authn.CheckAuthWithWorkspace,
-		permissions.CheckPermission(repository.WorkspaceInviteObjectType, repository.PermissionLevelCreate),
+		authz.CheckPermission(repository.WorkspaceInviteObjectType, repository.PermissionLevelCreate),
 	)
 
 	httpx.Route(
@@ -110,7 +110,7 @@ func SetupHTTP(initialRoute string, mux *http.ServeMux) {
 		"POST "+initialRoute+"/{workspaceId}/invites/revoke",
 		httpx.Handler(revokeWorkspaceInvite),
 		authn.CheckAuthWithWorkspace,
-		permissions.CheckPermission(repository.WorkspaceInviteObjectType, repository.PermissionLevelDelete),
+		authz.CheckPermission(repository.WorkspaceInviteObjectType, repository.PermissionLevelDelete),
 	)
 
 	httpx.Route(
@@ -118,7 +118,7 @@ func SetupHTTP(initialRoute string, mux *http.ServeMux) {
 		"GET "+initialRoute+"/{workspaceId}/invites",
 		httpx.Handler(getWorkspaceInvitesForWorkspace),
 		authn.CheckAuthWithWorkspace,
-		permissions.CheckPermission(repository.WorkspaceInviteObjectType, repository.PermissionLevelRead),
+		authz.CheckPermission(repository.WorkspaceInviteObjectType, repository.PermissionLevelRead),
 	)
 
 	httpx.Route(mux, "GET "+initialRoute+"/invites/all", httpx.Handler(getWorkspaceInvites), authn.CheckAuthWithoutWorkspace)
@@ -128,7 +128,7 @@ func SetupHTTP(initialRoute string, mux *http.ServeMux) {
 		"GET "+initialRoute+"/{workspaceId}/users/all",
 		httpx.Handler(paginateWorkspaceUsers),
 		authn.CheckAuthWithWorkspace,
-		permissions.CheckPermission(repository.UserObjectType, repository.PermissionLevelRead),
+		authz.CheckPermission(repository.UserObjectType, repository.PermissionLevelRead),
 	)
 
 	// lightweight member lookup for pickers (assignee, recipients): any member sees names without user-management rights.

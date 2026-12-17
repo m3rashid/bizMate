@@ -52,7 +52,7 @@ func getUserPermissions(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusUnauthorized)
 	}
 
-	permissions, err := permissionservice.GetUserPermissions(r.Context(), userId, workspaceId)
+	permissions, err := permissionservice.GetUserPermissions(r.Context(), httpx.QueriesFromContext(r.Context()), userId, workspaceId)
 	if err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}

@@ -7,12 +7,13 @@ import (
 	"time"
 
 	"bizMate/internal/data/repository"
+	"bizMate/internal/domain/model"
 
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-func condition(field, operator string, value interface{}) repository.WorkflowCondition {
-	return repository.WorkflowCondition{Field: field, Operator: operator, Value: value}
+func condition(field, operator string, value interface{}) model.WorkflowCondition {
+	return model.WorkflowCondition{Field: field, Operator: operator, Value: value}
 }
 
 func TestEvaluateConditions(t *testing.T) {
@@ -28,30 +29,30 @@ func TestEvaluateConditions(t *testing.T) {
 
 	tests := []struct {
 		name string
-		set  repository.WorkflowConditionSet
+		set  model.WorkflowConditionSet
 		want bool
 	}{
-		{name: "no groups always runs", set: repository.WorkflowConditionSet{}, want: true},
+		{name: "no groups always runs", set: model.WorkflowConditionSet{}, want: true},
 		{
 			name: "all groups must match",
-			set: repository.WorkflowConditionSet{Match: "all", Groups: []repository.WorkflowConditionGroup{
-				{Match: "all", Conditions: []repository.WorkflowCondition{condition("response.score", "gte", 5)}},
-				{Match: "all", Conditions: []repository.WorkflowCondition{condition("status", "equals", "todo")}},
+			set: model.WorkflowConditionSet{Match: "all", Groups: []model.WorkflowConditionGroup{
+				{Match: "all", Conditions: []model.WorkflowCondition{condition("response.score", "gte", 5)}},
+				{Match: "all", Conditions: []model.WorkflowCondition{condition("status", "equals", "todo")}},
 			}},
 			want: true,
 		},
 		{
 			name: "any group may match",
-			set: repository.WorkflowConditionSet{Match: "any", Groups: []repository.WorkflowConditionGroup{
-				{Match: "all", Conditions: []repository.WorkflowCondition{condition("status", "equals", "done")}},
-				{Match: "all", Conditions: []repository.WorkflowCondition{condition("response.name", "equals", "Ada")}},
+			set: model.WorkflowConditionSet{Match: "any", Groups: []model.WorkflowConditionGroup{
+				{Match: "all", Conditions: []model.WorkflowCondition{condition("status", "equals", "done")}},
+				{Match: "all", Conditions: []model.WorkflowCondition{condition("response.name", "equals", "Ada")}},
 			}},
 			want: true,
 		},
 		{
 			name: "or inside a group",
-			set: repository.WorkflowConditionSet{Match: "all", Groups: []repository.WorkflowConditionGroup{
-				{Match: "any", Conditions: []repository.WorkflowCondition{
+			set: model.WorkflowConditionSet{Match: "all", Groups: []model.WorkflowConditionGroup{
+				{Match: "any", Conditions: []model.WorkflowCondition{
 					condition("status", "equals", "done"),
 					condition("response.score", "gt", 7),
 				}},
@@ -60,44 +61,44 @@ func TestEvaluateConditions(t *testing.T) {
 		},
 		{
 			name: "missing field fails equals",
-			set: repository.WorkflowConditionSet{Match: "all", Groups: []repository.WorkflowConditionGroup{
-				{Match: "all", Conditions: []repository.WorkflowCondition{condition("nope", "equals", "x")}},
+			set: model.WorkflowConditionSet{Match: "all", Groups: []model.WorkflowConditionGroup{
+				{Match: "all", Conditions: []model.WorkflowCondition{condition("nope", "equals", "x")}},
 			}},
 			want: false,
 		},
 		{
 			name: "not_exists on a missing field",
-			set: repository.WorkflowConditionSet{Match: "all", Groups: []repository.WorkflowConditionGroup{
-				{Match: "all", Conditions: []repository.WorkflowCondition{condition("nope", "not_exists", nil)}},
+			set: model.WorkflowConditionSet{Match: "all", Groups: []model.WorkflowConditionGroup{
+				{Match: "all", Conditions: []model.WorkflowCondition{condition("nope", "not_exists", nil)}},
 			}},
 			want: true,
 		},
 		{
 			name: "contains on a string",
-			set: repository.WorkflowConditionSet{Match: "all", Groups: []repository.WorkflowConditionGroup{
-				{Match: "all", Conditions: []repository.WorkflowCondition{condition("form_title", "contains", "application")}},
+			set: model.WorkflowConditionSet{Match: "all", Groups: []model.WorkflowConditionGroup{
+				{Match: "all", Conditions: []model.WorkflowCondition{condition("form_title", "contains", "application")}},
 			}},
 			want: true,
 		},
 		{
 			name: "in a list",
-			set: repository.WorkflowConditionSet{Match: "all", Groups: []repository.WorkflowConditionGroup{
-				{Match: "all", Conditions: []repository.WorkflowCondition{condition("status", "in", []interface{}{"todo", "in_progress"})}},
+			set: model.WorkflowConditionSet{Match: "all", Groups: []model.WorkflowConditionGroup{
+				{Match: "all", Conditions: []model.WorkflowCondition{condition("status", "in", []interface{}{"todo", "in_progress"})}},
 			}},
 			want: true,
 		},
 		{
 			name: "numeric string compares as a number",
-			set: repository.WorkflowConditionSet{Match: "all", Groups: []repository.WorkflowConditionGroup{
-				{Match: "all", Conditions: []repository.WorkflowCondition{condition("response.score", "lt", "9")}},
+			set: model.WorkflowConditionSet{Match: "all", Groups: []model.WorkflowConditionGroup{
+				{Match: "all", Conditions: []model.WorkflowCondition{condition("response.score", "lt", "9")}},
 			}},
 			want: true,
 		},
 		{
 			name: "empty group does not block",
-			set: repository.WorkflowConditionSet{Match: "all", Groups: []repository.WorkflowConditionGroup{
+			set: model.WorkflowConditionSet{Match: "all", Groups: []model.WorkflowConditionGroup{
 				{Match: "all"},
-				{Match: "all", Conditions: []repository.WorkflowCondition{condition("status", "equals", "todo")}},
+				{Match: "all", Conditions: []model.WorkflowCondition{condition("status", "equals", "todo")}},
 			}},
 			want: true,
 		},
@@ -135,7 +136,7 @@ func TestRenderTemplate(t *testing.T) {
 }
 
 func TestTriggerMatches(t *testing.T) {
-	form := repository.Workflow{TriggerType: TriggerFormResponse, TriggerConfig: repository.WorkflowTriggerConfig{"form_id": "f-1"}}
+	form := repository.Workflow{TriggerType: TriggerFormResponse, TriggerConfig: model.WorkflowTriggerConfig{"form_id": "f-1"}}
 	if !triggerMatches(form, map[string]interface{}{"form_id": "f-1"}) {
 		t.Fatal("matching form id should fire")
 	}
@@ -143,7 +144,7 @@ func TestTriggerMatches(t *testing.T) {
 		t.Fatal("other form id should not fire")
 	}
 
-	task := repository.Workflow{TriggerType: TriggerTask, TriggerConfig: repository.WorkflowTriggerConfig{"event": "created"}}
+	task := repository.Workflow{TriggerType: TriggerTask, TriggerConfig: model.WorkflowTriggerConfig{"event": "created"}}
 	if !triggerMatches(task, map[string]interface{}{"event": "created"}) {
 		t.Fatal("matching task event should fire")
 	}
@@ -215,7 +216,7 @@ func TestScheduleSlot(t *testing.T) {
 
 	interval := repository.Workflow{
 		TriggerType:   TriggerSchedule,
-		TriggerConfig: repository.WorkflowTriggerConfig{"interval_minutes": float64(30)},
+		TriggerConfig: model.WorkflowTriggerConfig{"interval_minutes": float64(30)},
 		LastRunAt:     at("2026-12-10T10:00:00Z"),
 	}
 	if _, due := scheduleSlot(interval, mustTime("2026-12-10T10:20:00Z")); due {
@@ -228,7 +229,7 @@ func TestScheduleSlot(t *testing.T) {
 	// 09:00 Asia/Kolkata is 03:30 UTC
 	daily := repository.Workflow{
 		TriggerType:   TriggerSchedule,
-		TriggerConfig: repository.WorkflowTriggerConfig{"mode": "daily", "time": "09:00", "timezone": "Asia/Kolkata"},
+		TriggerConfig: model.WorkflowTriggerConfig{"mode": "daily", "time": "09:00", "timezone": "Asia/Kolkata"},
 		CreatedAt:     at("2026-12-01T00:00:00Z"),
 		LastRunAt:     at("2026-12-09T03:30:00Z"), // yesterday's slot
 	}
@@ -252,7 +253,7 @@ func TestScheduleSlot(t *testing.T) {
 	// 2026-12-10 is a Thursday; the next Monday is 2026-12-14
 	weekly := repository.Workflow{
 		TriggerType:   TriggerSchedule,
-		TriggerConfig: repository.WorkflowTriggerConfig{"mode": "weekly", "weekday": float64(1), "time": "09:00", "timezone": "UTC"},
+		TriggerConfig: model.WorkflowTriggerConfig{"mode": "weekly", "weekday": float64(1), "time": "09:00", "timezone": "UTC"},
 		CreatedAt:     at("2026-12-01T00:00:00Z"),
 		LastRunAt:     at("2026-12-07T09:00:00Z"), // last Monday's slot
 	}
@@ -265,26 +266,26 @@ func TestScheduleSlot(t *testing.T) {
 }
 
 func TestValidateScheduleConfig(t *testing.T) {
-	action := repository.WorkflowActionList{{Type: ActionNotify, Config: map[string]interface{}{}}}
-	valid := []repository.WorkflowTriggerConfig{
+	action := model.WorkflowActionList{{Type: ActionNotify, Config: map[string]interface{}{}}}
+	valid := []model.WorkflowTriggerConfig{
 		{"mode": "interval", "interval_minutes": float64(15)},
 		{"mode": "daily", "time": "09:00", "timezone": "Asia/Kolkata"},
 		{"mode": "weekly", "weekday": float64(7), "time": "18:30", "timezone": "UTC"},
 	}
 	for _, config := range valid {
-		if err := ValidateWorkflow(TriggerSchedule, config, repository.WorkflowConditionSet{}, action); err != nil {
+		if err := ValidateWorkflow(TriggerSchedule, config, model.WorkflowConditionSet{}, action); err != nil {
 			t.Errorf("valid schedule %v rejected: %v", config, err)
 		}
 	}
 
-	invalid := []repository.WorkflowTriggerConfig{
+	invalid := []model.WorkflowTriggerConfig{
 		{"mode": "yearly"},
 		{"mode": "daily", "time": "25:00"},
 		{"mode": "daily", "timezone": "Mars/Olympus"},
 		{"mode": "weekly", "weekday": float64(9)},
 	}
 	for _, config := range invalid {
-		if err := ValidateWorkflow(TriggerSchedule, config, repository.WorkflowConditionSet{}, action); err == nil {
+		if err := ValidateWorkflow(TriggerSchedule, config, model.WorkflowConditionSet{}, action); err == nil {
 			t.Errorf("invalid schedule %v accepted", config)
 		}
 	}
@@ -321,46 +322,46 @@ func TestParseEventStart(t *testing.T) {
 }
 
 func TestValidateWorkflow(t *testing.T) {
-	valid := repository.WorkflowActionList{{Type: ActionNotify, Config: map[string]interface{}{"title": "hi"}}}
+	valid := model.WorkflowActionList{{Type: ActionNotify, Config: map[string]interface{}{"title": "hi"}}}
 
-	if err := ValidateWorkflow(TriggerManual, nil, repository.WorkflowConditionSet{}, valid); err != nil {
+	if err := ValidateWorkflow(TriggerManual, nil, model.WorkflowConditionSet{}, valid); err != nil {
 		t.Fatalf("valid workflow rejected: %v", err)
 	}
-	if err := ValidateWorkflow("bogus", nil, repository.WorkflowConditionSet{}, valid); err == nil {
+	if err := ValidateWorkflow("bogus", nil, model.WorkflowConditionSet{}, valid); err == nil {
 		t.Fatal("unknown trigger accepted")
 	}
-	if err := ValidateWorkflow(TriggerManual, nil, repository.WorkflowConditionSet{}, repository.WorkflowActionList{}); err == nil {
+	if err := ValidateWorkflow(TriggerManual, nil, model.WorkflowConditionSet{}, model.WorkflowActionList{}); err == nil {
 		t.Fatal("empty actions accepted")
 	}
-	if err := ValidateWorkflow(TriggerManual, nil, repository.WorkflowConditionSet{}, repository.WorkflowActionList{{Type: "bogus"}}); err == nil {
+	if err := ValidateWorkflow(TriggerManual, nil, model.WorkflowConditionSet{}, model.WorkflowActionList{{Type: "bogus"}}); err == nil {
 		t.Fatal("unknown action accepted")
 	}
-	if err := ValidateWorkflow(TriggerManual, nil, repository.WorkflowConditionSet{}, repository.WorkflowActionList{{Type: ActionWebhook, Config: map[string]interface{}{"url": "ftp://x"}}}); err == nil {
+	if err := ValidateWorkflow(TriggerManual, nil, model.WorkflowConditionSet{}, model.WorkflowActionList{{Type: ActionWebhook, Config: map[string]interface{}{"url": "ftp://x"}}}); err == nil {
 		t.Fatal("non-http webhook accepted")
 	}
-	if err := ValidateWorkflow(TriggerManual, nil, repository.WorkflowConditionSet{}, repository.WorkflowActionList{{Type: ActionDelay, Config: map[string]interface{}{"minutes": 0}}}); err == nil {
+	if err := ValidateWorkflow(TriggerManual, nil, model.WorkflowConditionSet{}, model.WorkflowActionList{{Type: ActionDelay, Config: map[string]interface{}{"minutes": 0}}}); err == nil {
 		t.Fatal("zero delay accepted")
 	}
 
-	event := repository.WorkflowActionList{{Type: ActionCreateEvent, Config: map[string]interface{}{"start_time": "2026-01-15 10:00", "timezone": "Asia/Kolkata"}}}
-	if err := ValidateWorkflow(TriggerManual, nil, repository.WorkflowConditionSet{}, event); err != nil {
+	event := model.WorkflowActionList{{Type: ActionCreateEvent, Config: map[string]interface{}{"start_time": "2026-01-15 10:00", "timezone": "Asia/Kolkata"}}}
+	if err := ValidateWorkflow(TriggerManual, nil, model.WorkflowConditionSet{}, event); err != nil {
 		t.Fatalf("valid event action rejected: %v", err)
 	}
-	templated := repository.WorkflowActionList{{Type: ActionCreateEvent, Config: map[string]interface{}{"start_time": "{{response.date}}"}}}
-	if err := ValidateWorkflow(TriggerManual, nil, repository.WorkflowConditionSet{}, templated); err != nil {
+	templated := model.WorkflowActionList{{Type: ActionCreateEvent, Config: map[string]interface{}{"start_time": "{{response.date}}"}}}
+	if err := ValidateWorkflow(TriggerManual, nil, model.WorkflowConditionSet{}, templated); err != nil {
 		t.Fatalf("templated event action rejected: %v", err)
 	}
-	for _, actions := range []repository.WorkflowActionList{
+	for _, actions := range []model.WorkflowActionList{
 		{{Type: ActionCreateEvent, Config: map[string]interface{}{}}},
 		{{Type: ActionCreateEvent, Config: map[string]interface{}{"start_time": "tomorrow"}}},
 		{{Type: ActionCreateEvent, Config: map[string]interface{}{"start_time": "2026-01-15", "timezone": "Mars/Olympus"}}},
 	} {
-		if err := ValidateWorkflow(TriggerManual, nil, repository.WorkflowConditionSet{}, actions); err == nil {
+		if err := ValidateWorkflow(TriggerManual, nil, model.WorkflowConditionSet{}, actions); err == nil {
 			t.Fatalf("invalid event action accepted: %v", actions)
 		}
 	}
 
-	branch := repository.WorkflowActionList{{
+	branch := model.WorkflowActionList{{
 		Type: ActionBranch,
 		Config: map[string]interface{}{
 			"condition": map[string]interface{}{
@@ -373,17 +374,17 @@ func TestValidateWorkflow(t *testing.T) {
 			"then": []interface{}{map[string]interface{}{"type": ActionNotify, "config": map[string]interface{}{}}},
 		},
 	}}
-	if err := ValidateWorkflow(TriggerManual, nil, repository.WorkflowConditionSet{}, branch); err != nil {
+	if err := ValidateWorkflow(TriggerManual, nil, model.WorkflowConditionSet{}, branch); err != nil {
 		t.Fatalf("valid branch rejected: %v", err)
 	}
 }
 
 func TestTestWorkflow(t *testing.T) {
 	wf := repository.Workflow{
-		Conditions: repository.WorkflowConditionSet{Match: "all", Groups: []repository.WorkflowConditionGroup{
-			{Match: "all", Conditions: []repository.WorkflowCondition{condition("status", "equals", "new")}},
+		Conditions: model.WorkflowConditionSet{Match: "all", Groups: []model.WorkflowConditionGroup{
+			{Match: "all", Conditions: []model.WorkflowCondition{condition("status", "equals", "new")}},
 		}},
-		Actions: repository.WorkflowActionList{
+		Actions: model.WorkflowActionList{
 			{Type: ActionBranch, Config: map[string]interface{}{
 				"condition": map[string]interface{}{
 					"match": "all",
@@ -398,7 +399,7 @@ func TestTestWorkflow(t *testing.T) {
 		},
 	}
 
-	result := TestWorkflow(wf, repository.WorkflowTriggerConfig{"status": "new", "priority": 3})
+	result := TestWorkflow(wf, model.WorkflowTriggerConfig{"status": "new", "priority": 3})
 	if !result.ConditionsMatched {
 		t.Fatal("conditions should match")
 	}
@@ -409,7 +410,7 @@ func TestTestWorkflow(t *testing.T) {
 		t.Fatalf("template not rendered: %+v", result.Actions[1].Config)
 	}
 
-	skipped := TestWorkflow(wf, repository.WorkflowTriggerConfig{"status": "done"})
+	skipped := TestWorkflow(wf, model.WorkflowTriggerConfig{"status": "done"})
 	if skipped.ConditionsMatched || len(skipped.Actions) != 0 {
 		t.Fatalf("non-matching conditions should run nothing: %+v", skipped)
 	}
@@ -419,8 +420,8 @@ func TestTestWorkflow(t *testing.T) {
 }
 
 func TestExplainConditions(t *testing.T) {
-	set := repository.WorkflowConditionSet{Match: "all", Groups: []repository.WorkflowConditionGroup{
-		{Match: "all", Conditions: []repository.WorkflowCondition{
+	set := model.WorkflowConditionSet{Match: "all", Groups: []model.WorkflowConditionGroup{
+		{Match: "all", Conditions: []model.WorkflowCondition{
 			condition("status", "equals", "new"),
 			condition("missing", "exists", nil),
 			condition("score", "gt", 5),

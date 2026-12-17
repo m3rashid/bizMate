@@ -47,7 +47,7 @@ func TestReserveNeverOvershoots(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			stepID, err := ReserveFor(ctx, env.Workspace.ID, env.User.ID, uuid.Nil, uuid.Nil, amount, TargetUser)
+			stepID, err := ReserveFor(ctx, env.Queries, env.Workspace.ID, env.User.ID, uuid.Nil, uuid.Nil, amount, TargetUser)
 			mu.Lock()
 			defer mu.Unlock()
 			switch {
@@ -75,14 +75,14 @@ func TestReserveNeverOvershoots(t *testing.T) {
 		t.Fatalf("pool reserved/used = %v/%v, want 1000/0", pool.Reserved, pool.Used)
 	}
 
-	if err := Settle(ctx, stepIDs[0], 40); err != nil {
+	if err := Settle(ctx, env.Queries, stepIDs[0], 40); err != nil {
 		t.Fatalf("settle: %v", err)
 	}
 	// idempotent
-	if err := Settle(ctx, stepIDs[0], 40); err != nil {
+	if err := Settle(ctx, env.Queries, stepIDs[0], 40); err != nil {
 		t.Fatalf("second settle: %v", err)
 	}
-	if err := Refund(ctx, stepIDs[1]); err != nil {
+	if err := Refund(ctx, env.Queries, stepIDs[1]); err != nil {
 		t.Fatalf("refund: %v", err)
 	}
 
@@ -95,7 +95,7 @@ func TestReserveNeverOvershoots(t *testing.T) {
 	}
 
 	// background runs draw the background bucket, never the user allowance
-	if _, err := ReserveFor(ctx, env.Workspace.ID, env.User.ID, uuid.Nil, uuid.Nil, 50, TargetBackground); err != nil {
+	if _, err := ReserveFor(ctx, env.Queries, env.Workspace.ID, env.User.ID, uuid.Nil, uuid.Nil, 50, TargetBackground); err != nil {
 		t.Fatalf("background reserve: %v", err)
 	}
 	background, err := env.Queries.GetBackgroundAccount(ctx, repository.GetBackgroundAccountParams{WorkspaceID: env.Workspace.ID, PeriodStart: period})
@@ -138,7 +138,7 @@ func TestStaleReservationsAreReleased(t *testing.T) {
 	env := harness.Require(t)
 	ctx := context.Background()
 
-	stepID, err := ReserveFor(ctx, env.Workspace.ID, env.User.ID, uuid.Nil, uuid.Nil, 10, TargetUser)
+	stepID, err := ReserveFor(ctx, env.Queries, env.Workspace.ID, env.User.ID, uuid.Nil, uuid.Nil, 10, TargetUser)
 	if err != nil {
 		t.Fatalf("reserve: %v", err)
 	}

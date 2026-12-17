@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"bizMate/infra/test/harness"
 	"bizMate/internal/platform/authn"
 	"bizMate/internal/platform/env"
 	"bizMate/internal/platform/httpx"
@@ -14,15 +15,11 @@ import (
 	"github.com/google/uuid"
 )
 
-func setInviteTokenTestEnv() {
-	env.Env = env.Environment{
+func TestAcceptingAnInviteWithoutTheEmailedTokenIsRejected(t *testing.T) {
+	harness.UseTestEnv(t, env.Environment{
 		SessionSecret: "0123456789abcdef0123456789abcdef",
 		FrontendUrl:   "http://localhost:3000",
-	}
-}
-
-func TestAcceptingAnInviteWithoutTheEmailedTokenIsRejected(t *testing.T) {
-	setInviteTokenTestEnv()
+	})
 	userID := uuid.New()
 	withIdentity := func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

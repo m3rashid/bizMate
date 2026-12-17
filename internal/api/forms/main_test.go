@@ -12,6 +12,7 @@ import (
 
 	"bizMate/infra/test/harness"
 	"bizMate/internal/data/repository"
+	"bizMate/internal/domain/model"
 
 	"github.com/google/uuid"
 )
@@ -94,8 +95,8 @@ func createFormForTest(t *testing.T, env *testEnv) uuid.UUID {
 		Title: "Harness form", Description: "handler test",
 		Active: &active, SendResponseEmail: &active,
 		AllowAnonymousResponses: &anonymous, AllowMultipleResponses: &multiple,
-		FormBody: repository.FormBody{
-			{ID: "answer", Name: repository.Input, Props: map[string]interface{}{"name": "answer", "label": "Answer", "required": false, "labelClassName": "", "descriptionText": ""}},
+		FormBody: model.FormBody{
+			{ID: "answer", Name: model.Input, Props: map[string]interface{}{"name": "answer", "label": "Answer", "required": false, "labelClassName": "", "descriptionText": ""}},
 		},
 	}); err != nil {
 		t.Fatalf("seed form: %v", err)

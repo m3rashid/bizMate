@@ -95,7 +95,7 @@ func ExecuteRun(ctx context.Context, queries *repository.Queries, runID uuid.UUI
 		MaxContextTokens: envpkg.Env.AgentMaxContextTokens,
 	})
 	if envpkg.Env.AgentMeteringEnabled {
-		loop.Meter = NewCreditMeter(run.WorkspaceID, run.OwnerID, run.ID, uuid.Nil, run.Trigger == "schedule")
+		loop.Meter = NewCreditMeter(queries, run.WorkspaceID, run.OwnerID, run.ID, uuid.Nil, run.Trigger == "schedule")
 	}
 	rateLimiter := ratelimit.Limiter{
 		Queries:   queries,

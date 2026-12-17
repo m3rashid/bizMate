@@ -2,8 +2,8 @@ package calendar
 
 import (
 	"bizMate/internal/data/contracts"
-	"bizMate/internal/data/dbx"
 	"bizMate/internal/data/repository"
+	"bizMate/internal/domain/model"
 	"bizMate/internal/domain/workflow"
 	"bizMate/internal/platform/authn"
 	"bizMate/internal/platform/httpx"
@@ -236,22 +236,16 @@ func createCalendarEvent(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 	attendeeIds, err := resolvedAttendeeIds(r.Context(), queries, workspaceId, reqBody.AttendeeIDs, reqBody.AttendeeRoleIDs)
 	if err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
-	tx, err := pgConn.Begin(r.Context())
+	tx, txQueries, err := httpx.BeginTx(r.Context())
 	if err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
 	defer tx.Rollback(r.Context())
-	txQueries := queries.WithTx(tx)
 	if err := createCalendarEventRow(r.Context(), txQueries, calendarEventParamsFromBody(
 		workspaceId, id, userId, reqBody, startTime, endTime,
 		shared.Ternary(reqBody.RecurrenceRule != "", &reqBody.RecurrenceRule, (*string)(nil)),
@@ -270,7 +264,7 @@ func createCalendarEvent(w http.ResponseWriter, r *http.Request) error {
 		WorkspaceID: workspaceId,
 		CreatedByID: userId,
 	}, userId, attendeeIds)
-	go workflow.Dispatch(context.Background(), workspaceId, workflow.TriggerCalendarEvent, repository.WorkflowTriggerConfig{
+	go workflow.Dispatch(context.Background(), workspaceId, workflow.TriggerCalendarEvent, model.WorkflowTriggerConfig{
 		"event":        "created",
 		"event_id":     id.String(),
 		"name":         reqBody.Name,
@@ -311,22 +305,16 @@ func updateCalendarEvent(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), err.Error()))
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 	attendeeIds, err := resolvedAttendeeIds(r.Context(), queries, workspaceId, reqBody.AttendeeIDs, reqBody.AttendeeRoleIDs)
 	if err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
-	tx, err := pgConn.Begin(r.Context())
+	tx, txQueries, err := httpx.BeginTx(r.Context())
 	if err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
 	defer tx.Rollback(r.Context())
-	txQueries := queries.WithTx(tx)
 
 	meta, err := txQueries.GetCalendarEventMeta(r.Context(), repository.GetCalendarEventMetaParams{
 		ID:          reqBody.EventId,
@@ -400,7 +388,7 @@ func updateCalendarEvent(w http.ResponseWriter, r *http.Request) error {
 			WorkspaceID: workspaceId,
 			CreatedByID: userId,
 		}, userId, attendeeIds)
-		go workflow.Dispatch(context.Background(), workspaceId, workflow.TriggerCalendarEvent, repository.WorkflowTriggerConfig{
+		go workflow.Dispatch(context.Background(), workspaceId, workflow.TriggerCalendarEvent, model.WorkflowTriggerConfig{
 			"event":        "created",
 			"event_id":     newEventId.String(),
 			"name":         reqBody.Name,
@@ -495,7 +483,7 @@ func updateCalendarEvent(w http.ResponseWriter, r *http.Request) error {
 	}
 	notifications.NotifyCalendarInvite(r.Context(), queries, event, userId, newlyAdded)
 	notifications.NotifyCalendarUpdated(r.Context(), queries, event, userId, updateRecipients)
-	go workflow.Dispatch(context.Background(), workspaceId, workflow.TriggerCalendarEvent, repository.WorkflowTriggerConfig{
+	go workflow.Dispatch(context.Background(), workspaceId, workflow.TriggerCalendarEvent, model.WorkflowTriggerConfig{
 		"event":        "updated",
 		"event_id":     reqBody.EventId.String(),
 		"name":         reqBody.Name,

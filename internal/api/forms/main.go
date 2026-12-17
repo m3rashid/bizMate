@@ -4,7 +4,7 @@ import (
 	"net/http"
 	"time"
 
-	"bizMate/internal/api/permissions"
+	"bizMate/internal/api/authz"
 	"bizMate/internal/data/repository"
 	"bizMate/internal/platform/authn"
 	"bizMate/internal/platform/httpx"
@@ -33,7 +33,7 @@ func postFormAction(w http.ResponseWriter, r *http.Request, uploadLimiter func(h
 	case "update-form-body":
 		run(w, r, httpx.Handler(updateFormBody),
 			authn.CheckAuthWithWorkspace,
-			permissions.CheckPermission(repository.FormObjectType, repository.PermissionLevelUpdate),
+			authz.CheckPermission(repository.FormObjectType, repository.PermissionLevelUpdate),
 		)
 	case "viewed":
 		run(w, r, httpx.Handler(recordFormView), authn.CheckAuthButAllowUnauthorized)
@@ -55,27 +55,27 @@ func SetupHTTP(initialRoute string, mux *http.ServeMux) {
 
 	httpx.Route(mux, "POST "+initialRoute+"/create", httpx.Handler(createNewForm),
 		authn.CheckAuthWithWorkspace,
-		permissions.CheckPermission(repository.FormObjectType, repository.PermissionLevelCreate),
+		authz.CheckPermission(repository.FormObjectType, repository.PermissionLevelCreate),
 	)
 
 	httpx.Route(mux, "POST "+initialRoute+"/update", httpx.Handler(updateFormById),
 		authn.CheckAuthWithWorkspace,
-		permissions.CheckPermission(repository.FormObjectType, repository.PermissionLevelUpdate),
+		authz.CheckPermission(repository.FormObjectType, repository.PermissionLevelUpdate),
 	)
 
 	httpx.Route(mux, "GET "+initialRoute+"/all", httpx.Handler(paginateForms),
 		authn.CheckAuthWithWorkspace,
-		permissions.CheckPermission(repository.FormObjectType, repository.PermissionLevelRead),
+		authz.CheckPermission(repository.FormObjectType, repository.PermissionLevelRead),
 	)
 
 	httpx.Route(mux, "GET "+initialRoute+"/analysis/{formId}", httpx.Handler(getFormResponseAnalysis),
 		authn.CheckAuthWithWorkspace,
-		permissions.CheckPermission(repository.FormAnalysisObjectType, repository.PermissionLevelRead),
+		authz.CheckPermission(repository.FormAnalysisObjectType, repository.PermissionLevelRead),
 	)
 
 	httpx.Route(mux, "POST "+initialRoute+"/delete/{formId}", httpx.Handler(deleteFormById),
 		authn.CheckAuthButAllowUnauthorized,
-		permissions.CheckPermission(repository.FormObjectType, repository.PermissionLevelDelete),
+		authz.CheckPermission(repository.FormObjectType, repository.PermissionLevelDelete),
 	)
 
 	httpx.Route(mux, "POST "+initialRoute+"/response/{formId}/submit", httpx.Handler(submitFormResponse),
@@ -89,17 +89,17 @@ func SetupHTTP(initialRoute string, mux *http.ServeMux) {
 
 	httpx.Route(mux, "GET "+initialRoute+"/file/{assetId}", httpx.Handler(downloadFormFile),
 		authn.CheckAuthWithWorkspace,
-		permissions.CheckPermission(repository.FormResponsesObjectType, repository.PermissionLevelRead),
+		authz.CheckPermission(repository.FormResponsesObjectType, repository.PermissionLevelRead),
 	)
 
 	httpx.Route(mux, "GET "+initialRoute+"/file/{assetId}/thumbnail", httpx.Handler(downloadFormFileThumbnail),
 		authn.CheckAuthWithWorkspace,
-		permissions.CheckPermission(repository.FormResponsesObjectType, repository.PermissionLevelRead),
+		authz.CheckPermission(repository.FormResponsesObjectType, repository.PermissionLevelRead),
 	)
 
 	httpx.Route(mux, "GET "+initialRoute+"/response/{formId}/count", httpx.Handler(getFormResponseCount),
 		authn.CheckAuthWithWorkspace,
-		permissions.CheckPermission(repository.FormResponsesObjectType, repository.PermissionLevelRead),
+		authz.CheckPermission(repository.FormResponsesObjectType, repository.PermissionLevelRead),
 	)
 
 	// drafts and the responder's own response register before the {responseId} routes; Go's mux prefers literal segments too
@@ -121,32 +121,32 @@ func SetupHTTP(initialRoute string, mux *http.ServeMux) {
 
 	httpx.Route(mux, "GET "+initialRoute+"/response/{formId}/all", httpx.Handler(paginateFormResponses),
 		authn.CheckAuthWithWorkspace,
-		permissions.CheckPermission(repository.FormResponsesObjectType, repository.PermissionLevelRead),
+		authz.CheckPermission(repository.FormResponsesObjectType, repository.PermissionLevelRead),
 	)
 
 	httpx.Route(mux, "GET "+initialRoute+"/response/{formId}/{responseId}", httpx.Handler(getFormResponse),
 		authn.CheckAuthWithWorkspace,
-		permissions.CheckPermission(repository.FormResponsesObjectType, repository.PermissionLevelRead),
+		authz.CheckPermission(repository.FormResponsesObjectType, repository.PermissionLevelRead),
 	)
 
 	httpx.Route(mux, "POST "+initialRoute+"/response/{formId}/{responseId}/delete", httpx.Handler(deleteFormResponse),
 		authn.CheckAuthWithWorkspace,
-		permissions.CheckPermission(repository.FormResponsesObjectType, repository.PermissionLevelDelete),
+		authz.CheckPermission(repository.FormResponsesObjectType, repository.PermissionLevelDelete),
 	)
 
 	httpx.Route(mux, "POST "+initialRoute+"/response/{formId}/{responseId}/notes", httpx.Handler(addFormResponseNote),
 		authn.CheckAuthWithWorkspace,
-		permissions.CheckPermission(repository.FormResponsesObjectType, repository.PermissionLevelUpdate),
+		authz.CheckPermission(repository.FormResponsesObjectType, repository.PermissionLevelUpdate),
 	)
 
 	httpx.Route(mux, "POST "+initialRoute+"/response/{formId}/{responseId}/notes/{noteId}/delete", httpx.Handler(deleteFormResponseNote),
 		authn.CheckAuthWithWorkspace,
-		permissions.CheckPermission(repository.FormResponsesObjectType, repository.PermissionLevelUpdate),
+		authz.CheckPermission(repository.FormResponsesObjectType, repository.PermissionLevelUpdate),
 	)
 
 	httpx.Route(mux, "POST "+initialRoute+"/response/{formId}/{responseId}/update", httpx.Handler(updateFormResponse),
 		authn.CheckAuthWithWorkspace,
-		permissions.CheckPermission(repository.FormResponsesObjectType, repository.PermissionLevelUpdate),
+		authz.CheckPermission(repository.FormResponsesObjectType, repository.PermissionLevelUpdate),
 	)
 
 	httpx.Route(mux, "POST "+initialRoute+"/{formId}/{action}", httpx.Handler(func(w http.ResponseWriter, r *http.Request) error {

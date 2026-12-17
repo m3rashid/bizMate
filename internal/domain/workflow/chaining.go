@@ -4,17 +4,18 @@ import (
 	"context"
 
 	"bizMate/internal/data/repository"
+	"bizMate/internal/domain/model"
 )
 
 // emitChainedTrigger re-enters triggering after a workflow write so created objects can start workflows; depth caps it.
-func emitChainedTrigger(ctx context.Context, wf repository.Workflow, run repository.WorkflowRun, action repository.WorkflowAction, output map[string]interface{}) {
+func emitChainedTrigger(ctx context.Context, wf repository.Workflow, run repository.WorkflowRun, action model.WorkflowAction, output map[string]interface{}) {
 	switch action.Type {
 	case ActionCreateTask:
 		taskID := toString(output["task_id"])
 		if taskID == "" {
 			return
 		}
-		dispatch(ctx, wf.WorkspaceID, TriggerTask, Source{Type: TriggerTask, ID: taskID}, repository.WorkflowTriggerConfig{
+		dispatch(ctx, wf.WorkspaceID, TriggerTask, Source{Type: TriggerTask, ID: taskID}, model.WorkflowTriggerConfig{
 			"event":        "created",
 			"task_id":      taskID,
 			"title":        toString(output["title"]),
@@ -25,7 +26,7 @@ func emitChainedTrigger(ctx context.Context, wf repository.Workflow, run reposit
 		if eventID == "" {
 			return
 		}
-		dispatch(ctx, wf.WorkspaceID, TriggerCalendarEvent, Source{Type: TriggerCalendarEvent, ID: eventID}, repository.WorkflowTriggerConfig{
+		dispatch(ctx, wf.WorkspaceID, TriggerCalendarEvent, Source{Type: TriggerCalendarEvent, ID: eventID}, model.WorkflowTriggerConfig{
 			"event":        "created",
 			"event_id":     eventID,
 			"name":         toString(output["name"]),

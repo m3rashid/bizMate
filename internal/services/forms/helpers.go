@@ -9,18 +9,20 @@ import (
 	"strings"
 
 	"bizMate/internal/data/dbx"
+	"bizMate/internal/data/mongostore"
 	"bizMate/internal/data/repository"
+	"bizMate/internal/domain/model"
 
 	"github.com/google/uuid"
 )
 
 // FormFileFieldNames lists the answer names of every file upload element.
-func FormFileFieldNames(formBody repository.FormBody) []string {
+func FormFileFieldNames(formBody model.FormBody) []string {
 	names := []string{}
-	var walk func(elements repository.FormBody)
-	walk = func(elements repository.FormBody) {
+	var walk func(elements model.FormBody)
+	walk = func(elements model.FormBody) {
 		for _, element := range elements {
-			if element.Name == repository.FileUploadInput {
+			if element.Name == model.FileUploadInput {
 				if name, ok := element.Props["name"].(string); ok && name != "" {
 					names = append(names, name)
 				}
@@ -33,7 +35,7 @@ func FormFileFieldNames(formBody repository.FormBody) []string {
 }
 
 // ResponseAssetIDs lists the asset ids a response references through file answers.
-func ResponseAssetIDs(formBody repository.FormBody, response map[string]interface{}) []uuid.UUID {
+func ResponseAssetIDs(formBody model.FormBody, response map[string]interface{}) []uuid.UUID {
 	ids := []uuid.UUID{}
 	for _, name := range FormFileFieldNames(formBody) {
 		if value, ok := response[name].(string); ok {
@@ -56,16 +58,16 @@ func ResponseAnswersHash(responses map[string]interface{}) string {
 }
 
 // FindResponseEmail returns the normalized email for one-response-per-email from an email field or email-typed input.
-func FindResponseEmail(formBody repository.FormBody, responses map[string]interface{}) string {
+func FindResponseEmail(formBody model.FormBody, responses map[string]interface{}) string {
 	email := ""
-	var walk func(elements repository.FormBody)
-	walk = func(elements repository.FormBody) {
+	var walk func(elements model.FormBody)
+	walk = func(elements model.FormBody) {
 		for _, element := range elements {
 			if email != "" {
 				return
 			}
 			name, _ := element.Props["name"].(string)
-			isEmailField := name == "email" || (element.Name == repository.Input && element.Props["type"] == "email")
+			isEmailField := name == "email" || (element.Name == model.Input && element.Props["type"] == "email")
 			if isEmailField {
 				if value, ok := responses[name].(string); ok {
 					if address, err := mail.ParseAddress(value); err == nil {
@@ -89,7 +91,7 @@ func ClearDraft(ctx context.Context, form repository.Form, draftKey string) {
 	if err != nil {
 		return
 	}
-	_ = repository.DeleteFormDraft(ctx, mongoDb, repository.FormDraftParams{
+	_ = mongostore.DeleteFormDraft(ctx, mongoDb, mongostore.FormDraftParams{
 		FormID: form.ID, WorkspaceID: form.WorkspaceID, DraftKey: draftKey,
 	})
 }

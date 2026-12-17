@@ -7,6 +7,7 @@ import (
 
 	"bizMate/internal/data/dbx"
 	"bizMate/internal/data/repository"
+	"bizMate/internal/domain/model"
 	"bizMate/internal/domain/workflow"
 	"bizMate/internal/platform/shared"
 	"bizMate/internal/services/notifications"
@@ -33,8 +34,8 @@ func Create(ctx context.Context, actor permissions.Actor, input taskcore.CreateI
 }
 
 // TaskTriggerPayload is the data a task workflow trigger exposes.
-func TaskTriggerPayload(event string, task repository.Task, assignees []uuid.UUID) repository.WorkflowTriggerConfig {
-	payload := repository.WorkflowTriggerConfig{
+func TaskTriggerPayload(event string, task repository.Task, assignees []uuid.UUID) model.WorkflowTriggerConfig {
+	payload := model.WorkflowTriggerConfig{
 		"event":        event,
 		"task_id":      task.ID.String(),
 		"title":        task.Title,

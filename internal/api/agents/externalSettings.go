@@ -6,7 +6,6 @@ import (
 	"net/http"
 
 	"bizMate/internal/data/contracts"
-	"bizMate/internal/data/dbx"
 	"bizMate/internal/data/repository"
 	"bizMate/internal/platform/authn"
 	"bizMate/internal/platform/env"
@@ -58,11 +57,7 @@ func allowClient(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid scopes"))
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 
 	client, err := queries.GetOAuthClient(r.Context(), clientID)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -75,12 +70,11 @@ func allowClient(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Client not found"))
 	}
 
-	tx, err := pgConn.Begin(r.Context())
+	tx, txQueries, err := httpx.BeginTx(r.Context())
 	if err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
 	defer tx.Rollback(r.Context())
-	txQueries := queries.WithTx(tx)
 
 	// a lowered maximum must not leave tokens issued under the wider scopes alive: tokens carry their own scope copy
 	previous, err := txQueries.GetAllowedClient(r.Context(), repository.GetAllowedClientParams{WorkspaceID: workspaceId, ClientID: clientID})
@@ -203,11 +197,7 @@ func approvePendingClient(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid scopes"))
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 
 	client, err := queries.GetOAuthClient(r.Context(), clientID)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -220,12 +210,11 @@ func approvePendingClient(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Client not found"))
 	}
 
-	tx, err := pgConn.Begin(r.Context())
+	tx, txQueries, err := httpx.BeginTx(r.Context())
 	if err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
 	defer tx.Rollback(r.Context())
-	txQueries := queries.WithTx(tx)
 
 	if _, err := txQueries.UpdateOAuthClientStatus(r.Context(), repository.UpdateOAuthClientStatusParams{ID: clientID, Status: "approved"}); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {

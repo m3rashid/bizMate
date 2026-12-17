@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"bizMate/internal/data/dbx"
-	"bizMate/internal/data/repository"
+	"bizMate/internal/data/mongostore"
 	"bizMate/internal/platform/authn"
 	"bizMate/internal/platform/httpx"
 	"bizMate/internal/platform/i18n"
@@ -41,12 +41,12 @@ func parseSecurityActivityTime(r *http.Request, raw string) (*time.Time, error) 
 func getSecurityActivity(w http.ResponseWriter, r *http.Request) error {
 	userId, _ := authn.UserAndWorkspaceIDsFromContext(r.Context())
 
-	paginationRes := httpx.PaginationResponse[repository.Log]{}
+	paginationRes := httpx.PaginationResponse[mongostore.Log]{}
 	paginationRes.ParseQueryHTTP(r, 20)
 
 	values := r.URL.Query()
 	query := securityActivityQuery{Code: values.Get("code"), From: values.Get("from"), To: values.Get("to")}
-	filters := repository.ActivityFilters{Codes: securityEventCodes, Code: query.Code}
+	filters := mongostore.ActivityFilters{Codes: securityEventCodes, Code: query.Code}
 	from, err := parseSecurityActivityTime(r, query.From)
 	if err != nil {
 		return err
@@ -70,7 +70,7 @@ func getSecurityActivity(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
-	logs, err := repository.PaginateUserActivity(r.Context(), mongoConn, repository.PaginateUserActivityParams{
+	logs, err := mongostore.PaginateUserActivity(r.Context(), mongoConn, mongostore.PaginateUserActivityParams{
 		Limit:     int64(paginationRes.Limit),
 		Offset:    int64(paginationRes.Page-1) * int64(paginationRes.Limit),
 		UserEmail: user.Email,
@@ -79,7 +79,7 @@ func getSecurityActivity(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
-	count, err := repository.GetUserActivityCount(r.Context(), mongoConn, user.Email, filters)
+	count, err := mongostore.GetUserActivityCount(r.Context(), mongoConn, user.Email, filters)
 	if err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}

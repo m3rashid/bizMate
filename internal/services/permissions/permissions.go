@@ -20,36 +20,16 @@ func permissionCacheKey(userId, workspaceId uuid.UUID) string {
 	return userId.String() + ":" + workspaceId.String()
 }
 
-// InvalidateUserPermissions drops the cached set after a role or grant change.
-func InvalidateUserPermissions(userId, workspaceId uuid.UUID) {
-	permissionCache.Delete(permissionCacheKey(userId, workspaceId))
+// PermissionQueries is the slice of repository.Queries permission loading needs; *repository.Queries and test fakes satisfy it.
+type PermissionQueries interface {
+	GetRolesByUserId(context.Context, repository.GetRolesByUserIdParams) ([]repository.Role, error)
+	GetUserBarePermissions(context.Context, repository.GetUserBarePermissionsParams) ([]repository.BarePermission, error)
 }
 
-// GetUserPermissions returns a user's effective permissions (roles plus bare grants), cached for the HTTP hot path.
-func GetUserPermissions(ctx context.Context, userId uuid.UUID, workspaceId uuid.UUID) (repository.RolePermissions, error) {
-	return getUserPermissions(ctx, userId, workspaceId, true)
-}
-
-// GetUserPermissionsUncached reads the database: agent decisions must see a role change on the next action (TRD D11).
-func GetUserPermissionsUncached(ctx context.Context, userId uuid.UUID, workspaceId uuid.UUID) (repository.RolePermissions, error) {
-	return getUserPermissions(ctx, userId, workspaceId, false)
-}
-
-func getUserPermissions(ctx context.Context, userId uuid.UUID, workspaceId uuid.UUID, cached bool) (repository.RolePermissions, error) {
-	cacheKey := permissionCacheKey(userId, workspaceId)
-	if cached {
-		if entry, ok := permissionCache.Get(cacheKey); ok {
-			return entry, nil
-		}
-	}
-
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return nil, err
-	}
-
-	queries := repository.New(pgConn)
-	roles, err := queries.GetRolesByUserId(ctx, repository.GetRolesByUserIdParams{
+// EffectivePermissions merges a user's role permissions with their bare grants; it is the one implementation
+// shared by HTTP, agents, workflows and invites.
+func EffectivePermissions(ctx context.Context, q PermissionQueries, userId, workspaceId uuid.UUID) (repository.RolePermissions, error) {
+	roles, err := q.GetRolesByUserId(ctx, repository.GetRolesByUserIdParams{
 		UserID:      userId,
 		WorkspaceID: workspaceId,
 	})
@@ -57,7 +37,7 @@ func getUserPermissions(ctx context.Context, userId uuid.UUID, workspaceId uuid.
 		return nil, err
 	}
 
-	barePermissions, err := queries.GetUserBarePermissions(ctx, repository.GetUserBarePermissionsParams{
+	barePermissions, err := q.GetUserBarePermissions(ctx, repository.GetUserBarePermissionsParams{
 		UserID:      userId,
 		WorkspaceID: workspaceId,
 	})
@@ -76,6 +56,36 @@ func getUserPermissions(ctx context.Context, userId uuid.UUID, workspaceId uuid.
 	}
 	for _, role := range roles {
 		permissions = append(permissions, role.Permissions...)
+	}
+	return permissions, nil
+}
+
+// InvalidateUserPermissions drops the cached set after a role or grant change.
+func InvalidateUserPermissions(userId, workspaceId uuid.UUID) {
+	permissionCache.Delete(permissionCacheKey(userId, workspaceId))
+}
+
+// GetUserPermissions returns a user's effective permissions (roles plus bare grants), cached for the HTTP hot path.
+func GetUserPermissions(ctx context.Context, q *repository.Queries, userId uuid.UUID, workspaceId uuid.UUID) (repository.RolePermissions, error) {
+	return getUserPermissions(ctx, q, userId, workspaceId, true)
+}
+
+// GetUserPermissionsUncached reads the database: agent decisions must see a role change on the next action (TRD D11).
+func GetUserPermissionsUncached(ctx context.Context, q *repository.Queries, userId uuid.UUID, workspaceId uuid.UUID) (repository.RolePermissions, error) {
+	return getUserPermissions(ctx, q, userId, workspaceId, false)
+}
+
+func getUserPermissions(ctx context.Context, q *repository.Queries, userId uuid.UUID, workspaceId uuid.UUID, cached bool) (repository.RolePermissions, error) {
+	cacheKey := permissionCacheKey(userId, workspaceId)
+	if cached {
+		if entry, ok := permissionCache.Get(cacheKey); ok {
+			return entry, nil
+		}
+	}
+
+	permissions, err := EffectivePermissions(ctx, q, userId, workspaceId)
+	if err != nil {
+		return nil, err
 	}
 	if cached {
 		permissionCache.Set(cacheKey, permissions)

@@ -3,6 +3,7 @@ package forms
 import (
 	"bizMate/internal/data/contracts"
 	"bizMate/internal/data/dbx"
+	"bizMate/internal/data/mongostore"
 	"bizMate/internal/data/repository"
 	"bizMate/internal/platform/authn"
 	"bizMate/internal/platform/httpx"
@@ -83,7 +84,7 @@ func saveFormDraft(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
-	if err := repository.UpsertFormDraft(r.Context(), mongoDb, repository.FormDraftParams{
+	if err := mongostore.UpsertFormDraft(r.Context(), mongoDb, mongostore.FormDraftParams{
 		FormID: form.ID, WorkspaceID: form.WorkspaceID, DraftKey: key,
 	}, reqBody.Response); err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
@@ -114,7 +115,7 @@ func getFormDraft(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
-	draft, err := repository.GetFormDraft(r.Context(), mongoDb, repository.FormDraftParams{
+	draft, err := mongostore.GetFormDraft(r.Context(), mongoDb, mongostore.FormDraftParams{
 		FormID: form.ID, WorkspaceID: form.WorkspaceID, DraftKey: key,
 	})
 	if err != nil {
@@ -144,7 +145,7 @@ func deleteFormDraft(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
-	if err := repository.DeleteFormDraft(r.Context(), mongoDb, repository.FormDraftParams{
+	if err := mongostore.DeleteFormDraft(r.Context(), mongoDb, mongostore.FormDraftParams{
 		FormID: form.ID, WorkspaceID: form.WorkspaceID, DraftKey: key,
 	}); err != nil {
 		return httpx.NewError(http.StatusInternalServerError)

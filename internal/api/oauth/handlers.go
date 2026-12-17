@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"bizMate/internal/data/contracts"
-	"bizMate/internal/data/dbx"
 	"bizMate/internal/data/repository"
 	"bizMate/internal/platform/authn"
 	"bizMate/internal/platform/env"
@@ -267,7 +266,7 @@ func getAuthorize(w http.ResponseWriter, r *http.Request) error {
 			maxScopes = oauthdomain.UnmarshalStrings(allowed.MaxScopes)
 		}
 
-		userPermissions, err := permissionservice.GetUserPermissions(r.Context(), userId, workspace.ID)
+		userPermissions, err := permissionservice.GetUserPermissions(r.Context(), httpx.QueriesFromContext(r.Context()), userId, workspace.ID)
 		if err != nil || !canUseAgents(userPermissions) {
 			continue
 		}
@@ -374,7 +373,7 @@ func decideAuthorize(w http.ResponseWriter, r *http.Request) error {
 		return oauthJSONError(w, r, http.StatusBadRequest, err.Error(), "invalid scope")
 	}
 
-	userPermissions, err := permissionservice.GetUserPermissions(r.Context(), userId, workspaceID)
+	userPermissions, err := permissionservice.GetUserPermissions(r.Context(), httpx.QueriesFromContext(r.Context()), userId, workspaceID)
 	if err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
@@ -435,11 +434,11 @@ func token(w http.ResponseWriter, r *http.Request) error {
 		return oauthJSONError(w, r, http.StatusBadRequest, "invalid_client", "unknown client")
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
+	queries, err := httpx.QueriesFromContextErr(r.Context())
 	if err != nil {
 		return oauthJSONError(w, r, http.StatusInternalServerError, "server_error", "")
 	}
-	service := oauthdomain.Service{Queries: repository.New(pgConn)}
+	service := oauthdomain.Service{Queries: queries}
 
 	var tokens oauthdomain.Tokens
 	switch r.FormValue("grant_type") {
@@ -477,11 +476,11 @@ func registerClient(w http.ResponseWriter, r *http.Request) error {
 		return oauthJSONError(w, r, http.StatusBadRequest, "invalid_client_metadata", "invalid JSON")
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
+	queries, err := httpx.QueriesFromContextErr(r.Context())
 	if err != nil {
 		return oauthJSONError(w, r, http.StatusInternalServerError, "server_error", "")
 	}
-	client, err := (oauthdomain.Service{Queries: repository.New(pgConn)}).RegisterClient(r.Context(), body.ClientName, body.RedirectURIs)
+	client, err := (oauthdomain.Service{Queries: queries}).RegisterClient(r.Context(), body.ClientName, body.RedirectURIs)
 	if err != nil {
 		return oauthJSONError(w, r, http.StatusBadRequest, "invalid_client_metadata", err.Error())
 	}
@@ -505,9 +504,8 @@ func revokeToken(w http.ResponseWriter, r *http.Request) error {
 	clientID, err := uuid.Parse(r.FormValue("client_id"))
 	tokenValue := r.FormValue("token")
 	if err == nil && tokenValue != "" {
-		pgConn, dbErr := dbx.GetPostgresDB()
-		if dbErr == nil {
-			_ = (oauthdomain.Service{Queries: repository.New(pgConn)}).Revoke(r.Context(), clientID, tokenValue)
+		if queries, dbErr := httpx.QueriesFromContextErr(r.Context()); dbErr == nil {
+			_ = (oauthdomain.Service{Queries: queries}).Revoke(r.Context(), clientID, tokenValue)
 		}
 	}
 	httpx.SendStatus(w, http.StatusOK)

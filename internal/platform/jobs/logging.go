@@ -2,6 +2,7 @@ package jobs
 
 import (
 	"bizMate/internal/data/dbx"
+	"bizMate/internal/data/mongostore"
 	"bizMate/internal/data/repository"
 	"bizMate/internal/platform/env"
 	"bizMate/internal/platform/shared"
@@ -14,7 +15,7 @@ import (
 )
 
 type logPubSub struct {
-	logs chan repository.Log
+	logs chan mongostore.Log
 }
 
 var logsPs *logPubSub
@@ -31,7 +32,7 @@ func InitLogsLocalPubSub() {
 	}
 
 	logsPs = &logPubSub{
-		logs: make(chan repository.Log, max_logs_cache_size),
+		logs: make(chan mongostore.Log, max_logs_cache_size),
 	}
 
 	go func() {
@@ -46,7 +47,7 @@ func InitLogsLocalPubSub() {
 }
 
 // pushLog never blocks: when the buffer is full (slow Mongo) the oldest entry is dropped instead of stalling the request.
-func pushLog(log repository.Log) {
+func pushLog(log mongostore.Log) {
 	if logsPs == nil {
 		return
 	}
@@ -83,20 +84,20 @@ func insertLogsToDatabase() {
 
 	ctx, cancel := context.WithTimeout(context.Background(), logFlushTimeout)
 	defer cancel()
-	if err := repository.InsertLogs(ctx, mongoConn, logs); err != nil {
+	if err := mongostore.InsertLogs(ctx, mongoConn, logs); err != nil {
 		fmt.Println("Failed to insert activity logs:", err)
 	}
 }
 
 func createLog(
-	level repository.LogLevel,
+	level mongostore.LogLevel,
 	userEmail string,
 	workspaceId uuid.UUID,
 	objectType repository.ObjectType,
 	code string,
 	data ...repository.LogData,
-) repository.Log {
-	log := repository.Log{
+) mongostore.Log {
+	log := mongostore.Log{
 		Code:       code,
 		LogLevel:   level,
 		Time:       time.Now(),
@@ -126,7 +127,7 @@ func LogInfo(
 	objectType repository.ObjectType,
 	data ...repository.LogData,
 ) {
-	log := createLog(repository.LogLevelInfo, userEmail, workspaceId, objectType, code, data...)
+	log := createLog(mongostore.LogLevelInfo, userEmail, workspaceId, objectType, code, data...)
 	pushLog(log)
 }
 
@@ -137,7 +138,7 @@ func LogWarning(
 	objectType repository.ObjectType,
 	data ...repository.LogData,
 ) {
-	log := createLog(repository.LogLevelWarning, userEmail, workspaceId, objectType, code, data...)
+	log := createLog(mongostore.LogLevelWarning, userEmail, workspaceId, objectType, code, data...)
 	pushLog(log)
 }
 
@@ -148,7 +149,7 @@ func LogError(
 	objectType repository.ObjectType,
 	data ...repository.LogData,
 ) {
-	log := createLog(repository.LogLevelError, userEmail, workspaceId, objectType, code, data...)
+	log := createLog(mongostore.LogLevelError, userEmail, workspaceId, objectType, code, data...)
 	pushLog(log)
 }
 

@@ -29,12 +29,14 @@
             {
               "column": "forms.form_body",
               "go_type": {
+                "import": "bizMate/internal/domain/model",
                 "type": "FormBody"
               }
             },
             {
               "column": "forms.notification_rules",
               "go_type": {
+                "import": "bizMate/internal/domain/model",
                 "type": "FormNotificationRuleList"
               }
             },
@@ -78,72 +80,84 @@
             {
               "column": "workflows.trigger_config",
               "go_type": {
+                "import": "bizMate/internal/domain/model",
                 "type": "WorkflowTriggerConfig"
               }
             },
             {
               "column": "workflows.conditions",
               "go_type": {
+                "import": "bizMate/internal/domain/model",
                 "type": "WorkflowConditionSet"
               }
             },
             {
               "column": "workflows.actions",
               "go_type": {
+                "import": "bizMate/internal/domain/model",
                 "type": "WorkflowActionList"
               }
             },
             {
               "column": "workflow_runs.trigger_payload",
               "go_type": {
+                "import": "bizMate/internal/domain/model",
                 "type": "WorkflowTriggerConfig"
               }
             },
             {
               "column": "workflow_runs.actions_snapshot",
               "go_type": {
+                "import": "bizMate/internal/domain/model",
                 "type": "WorkflowActionList"
               }
             },
             {
               "column": "workflow_runs.action_log",
               "go_type": {
+                "import": "bizMate/internal/domain/model",
                 "type": "WorkflowActionLogList"
               }
             },
             {
               "column": "workflow_commands.output",
               "go_type": {
+                "import": "bizMate/internal/domain/model",
                 "type": "WorkflowTriggerConfig"
               }
             },
             {
               "column": "workflows.graph",
               "go_type": {
+                "import": "bizMate/internal/domain/model",
                 "type": "WorkflowGraph"
               }
             },
             {
               "column": "workflow_runs.graph_snapshot",
               "go_type": {
+                "import": "bizMate/internal/domain/model",
                 "type": "WorkflowGraph"
               }
             },
             {
               "column": "workflow_run_nodes.output",
               "go_type": {
+                "import": "bizMate/internal/domain/model",
                 "type": "WorkflowTriggerConfig"
               }
             },
             {
               "column": "workflows.draft",
               "go_type": {
+                "import": "bizMate/internal/domain/model",
                 "type": "WorkflowDefinition"
               }
             },
             {
               "column": "workflow_versions.definition",
               "go_type": {
+                "import": "bizMate/internal/domain/model",
                 "type": "WorkflowDefinition"
               }
             },

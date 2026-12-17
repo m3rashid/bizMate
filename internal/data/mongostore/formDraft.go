@@ -1,4 +1,4 @@
-package repository
+package mongostore
 
 import (
 	"context"
@@ -9,7 +9,12 @@ import (
 	"go.mongodb.org/mongo-driver/bson/primitive"
 	"go.mongodb.org/mongo-driver/mongo"
 	"go.mongodb.org/mongo-driver/mongo/options"
+
+	// repository types still shared with the Postgres layer; split when they diverge.
+	"bizMate/internal/data/repository"
 )
+
+const FORM_DRAFTS_COLLECTION_NAME = "form_drafts"
 
 // FormDraft keeps a partially filled response across interruptions; one document per form and draft key (user/token).
 type FormDraft struct {
@@ -62,7 +67,7 @@ func DeleteFormDraft(ctx context.Context, db *mongo.Database, params FormDraftPa
 	return err
 }
 
-func DeleteFormDraftsByFormId(ctx context.Context, db *mongo.Database, params GetAllFormResponsesParams) error {
+func DeleteFormDraftsByFormId(ctx context.Context, db *mongo.Database, params repository.GetAllFormResponsesParams) error {
 	_, err := db.Collection(FORM_DRAFTS_COLLECTION_NAME).DeleteMany(ctx, bson.D{
 		{Key: "form_id", Value: params.FormID.String()},
 		{Key: "workspace_id", Value: params.WorkspaceID.String()},

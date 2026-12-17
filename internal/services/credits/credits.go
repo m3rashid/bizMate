@@ -128,87 +128,79 @@ func ensureAccounts(ctx context.Context, q *repository.Queries, workspaceID, use
 }
 
 // ReserveFor reserves against the pool plus either the user's allowance or the workspace background bucket.
-func ReserveFor(ctx context.Context, workspaceID, userID, runID, actionID uuid.UUID, amount int64, target Target) (uuid.UUID, error) {
+func ReserveFor(ctx context.Context, queries *repository.Queries, workspaceID, userID, runID, actionID uuid.UUID, amount int64, target Target) (uuid.UUID, error) {
 	if amount <= 0 {
 		return uuid.Nil, nil
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return uuid.Nil, err
-	}
-	tx, err := pgConn.Begin(ctx)
-	if err != nil {
-		return uuid.Nil, err
-	}
-	defer tx.Rollback(ctx)
-	q := repository.New(pgConn).WithTx(tx)
+	var stepID uuid.UUID
+	err := queries.WithinTx(ctx, func(q *repository.Queries) error {
+		period := periodDate()
+		pool, account, err := ensureAccounts(ctx, q, workspaceID, userID, period, target)
+		if err != nil {
+			return err
+		}
 
-	period := periodDate()
-	pool, account, err := ensureAccounts(ctx, q, workspaceID, userID, period, target)
-	if err != nil {
-		return uuid.Nil, err
-	}
+		// a background run charges the background bucket only (TRD 8); every other run touches the user allowance and pool
+		chargeable := []repository.CreditAccount{pool, account}
+		if target == TargetBackground {
+			chargeable = []repository.CreditAccount{account}
+		}
+		accountIDs := make([]uuid.UUID, 0, len(chargeable))
+		for _, row := range chargeable {
+			accountIDs = append(accountIDs, row.ID)
+		}
+		accounts, err := q.LockCreditAccounts(ctx, accountIDs)
+		if err != nil {
+			return err
+		}
+		if len(accounts) != len(accountIDs) {
+			return ErrBudgetExhausted
+		}
 
-	// a background run charges the background bucket only (TRD 8); every other run touches the user allowance and pool
-	chargeable := []repository.CreditAccount{pool, account}
-	if target == TargetBackground {
-		chargeable = []repository.CreditAccount{account}
-	}
-	accountIDs := make([]uuid.UUID, 0, len(chargeable))
-	for _, row := range chargeable {
-		accountIDs = append(accountIDs, row.ID)
-	}
-	accounts, err := q.LockCreditAccounts(ctx, accountIDs)
-	if err != nil {
-		return uuid.Nil, err
-	}
-	if len(accounts) != len(accountIDs) {
-		return uuid.Nil, ErrBudgetExhausted
-	}
-
-	// both rows are locked in id order; a failure on either rolls back both
-	for _, accountID := range accountIDs {
-		if _, err := q.ReserveCreditAccount(ctx, repository.ReserveCreditAccountParams{Amount: amount, ID: accountID}); err != nil {
-			if errors.Is(err, pgx.ErrNoRows) {
-				return uuid.Nil, ErrBudgetExhausted
+		// both rows are locked in id order; a failure on either rolls back both
+		for _, accountID := range accountIDs {
+			if _, err := q.ReserveCreditAccount(ctx, repository.ReserveCreditAccountParams{Amount: amount, ID: accountID}); err != nil {
+				if errors.Is(err, pgx.ErrNoRows) {
+					return ErrBudgetExhausted
+				}
+				return err
 			}
-			return uuid.Nil, err
 		}
-	}
 
-	stepID := uuid.New()
-	for _, accountID := range accountIDs {
-		if _, err := q.InsertCreditLedgerEntry(ctx, repository.InsertCreditLedgerEntryParams{
-			ID:            uuid.New(),
-			StepID:        stepID,
-			AccountID:     accountID,
-			RunID:         optionalUUID(runID),
-			ActionID:      optionalUUID(actionID),
-			Kind:          "reserve",
-			ReservedDelta: amount,
-		}); err != nil {
-			return uuid.Nil, err
+		stepID = uuid.New()
+		for _, accountID := range accountIDs {
+			if _, err := q.InsertCreditLedgerEntry(ctx, repository.InsertCreditLedgerEntryParams{
+				ID:            uuid.New(),
+				StepID:        stepID,
+				AccountID:     accountID,
+				RunID:         optionalUUID(runID),
+				ActionID:      optionalUUID(actionID),
+				Kind:          "reserve",
+				ReservedDelta: amount,
+			}); err != nil {
+				return err
+			}
 		}
-	}
-
-	if err := tx.Commit(ctx); err != nil {
+		return nil
+	})
+	if err != nil {
 		return uuid.Nil, err
 	}
 	return stepID, nil
 }
 
 // Settle closes a reservation with the actual cost; idempotent, so an already settled or refunded step is a no-op.
-func Settle(ctx context.Context, stepID uuid.UUID, actual int64) error {
-	return closeReservation(ctx, stepID, "settle", actual)
+func Settle(ctx context.Context, queries *repository.Queries, stepID uuid.UUID, actual int64) error {
+	return closeReservation(ctx, queries, stepID, "settle", actual)
 }
 
 // Refund releases a reservation without charging anything.
-func Refund(ctx context.Context, stepID uuid.UUID) error {
-	return closeReservation(ctx, stepID, "refund", 0)
+func Refund(ctx context.Context, queries *repository.Queries, stepID uuid.UUID) error {
+	return closeReservation(ctx, queries, stepID, "refund", 0)
 }
 
-func closeReservation(ctx context.Context, stepID uuid.UUID, kind string, actual int64) error {
+func closeReservation(ctx context.Context, queries *repository.Queries, stepID uuid.UUID, kind string, actual int64) error {
 	if stepID == uuid.Nil {
 		return nil
 	}
@@ -216,75 +208,65 @@ func closeReservation(ctx context.Context, stepID uuid.UUID, kind string, actual
 		actual = 0
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return err
-	}
-	tx, err := pgConn.Begin(ctx)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback(ctx)
-	q := repository.New(pgConn).WithTx(tx)
-
-	// serialize settle and refund for one step: the check below and the write must not interleave
-	if _, err := q.LockCreditLedgerEntriesForStep(ctx, stepID); err != nil {
-		return err
-	}
-	done, err := q.HasFinalLedgerEntry(ctx, stepID)
-	if err != nil {
-		return err
-	}
-	if done {
-		return nil
-	}
-
-	entries, err := q.ListReserveLedgerEntries(ctx, stepID)
-	if err != nil {
-		return err
-	}
-	if len(entries) == 0 {
-		return nil
-	}
-
-	for _, entry := range entries {
-		// never settle above the reservation: the account invariant is checked at reserve time
-		usedAmount := actual
-		if usedAmount > entry.ReservedDelta {
-			usedAmount = entry.ReservedDelta
-		}
-		if kind == "settle" {
-			if err := q.SettleCreditAccount(ctx, repository.SettleCreditAccountParams{
-				ReservedAmount: entry.ReservedDelta,
-				UsedAmount:     usedAmount,
-				ID:             entry.AccountID,
-			}); err != nil {
-				return err
-			}
-		} else {
-			if err := q.RefundCreditAccount(ctx, repository.RefundCreditAccountParams{
-				ReservedAmount: entry.ReservedDelta,
-				ID:             entry.AccountID,
-			}); err != nil {
-				return err
-			}
-		}
-
-		if _, err := q.InsertCreditLedgerEntry(ctx, repository.InsertCreditLedgerEntryParams{
-			ID:            uuid.New(),
-			StepID:        stepID,
-			AccountID:     entry.AccountID,
-			RunID:         entry.RunID,
-			ActionID:      entry.ActionID,
-			Kind:          kind,
-			ReservedDelta: -entry.ReservedDelta,
-			UsedDelta:     usedAmount,
-		}); err != nil {
+	return queries.WithinTx(ctx, func(q *repository.Queries) error {
+		// serialize settle and refund for one step: the check below and the write must not interleave
+		if _, err := q.LockCreditLedgerEntriesForStep(ctx, stepID); err != nil {
 			return err
 		}
-	}
+		done, err := q.HasFinalLedgerEntry(ctx, stepID)
+		if err != nil {
+			return err
+		}
+		if done {
+			return nil
+		}
 
-	return tx.Commit(ctx)
+		entries, err := q.ListReserveLedgerEntries(ctx, stepID)
+		if err != nil {
+			return err
+		}
+		if len(entries) == 0 {
+			return nil
+		}
+
+		for _, entry := range entries {
+			// never settle above the reservation: the account invariant is checked at reserve time
+			usedAmount := actual
+			if usedAmount > entry.ReservedDelta {
+				usedAmount = entry.ReservedDelta
+			}
+			if kind == "settle" {
+				if err := q.SettleCreditAccount(ctx, repository.SettleCreditAccountParams{
+					ReservedAmount: entry.ReservedDelta,
+					UsedAmount:     usedAmount,
+					ID:             entry.AccountID,
+				}); err != nil {
+					return err
+				}
+			} else {
+				if err := q.RefundCreditAccount(ctx, repository.RefundCreditAccountParams{
+					ReservedAmount: entry.ReservedDelta,
+					ID:             entry.AccountID,
+				}); err != nil {
+					return err
+				}
+			}
+
+			if _, err := q.InsertCreditLedgerEntry(ctx, repository.InsertCreditLedgerEntryParams{
+				ID:            uuid.New(),
+				StepID:        stepID,
+				AccountID:     entry.AccountID,
+				RunID:         entry.RunID,
+				ActionID:      entry.ActionID,
+				Kind:          kind,
+				ReservedDelta: -entry.ReservedDelta,
+				UsedDelta:     usedAmount,
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 }
 
 // ReleaseStaleReservations refunds reservations whose step never settled (worker crash), or the budget is lost forever.

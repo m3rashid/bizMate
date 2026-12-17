@@ -5,6 +5,7 @@ import (
 	"context"
 
 	"bizMate/internal/data/repository"
+	"bizMate/internal/domain/model"
 	"bizMate/internal/domain/workflow"
 	"bizMate/internal/services/notifications"
 
@@ -27,7 +28,7 @@ func AfterResponseCreated(ctx context.Context, queries *repository.Queries, form
 	}
 	notifications.NotifyFormResponse(ctx, queries, form, responseID.String(), extraRecipients)
 
-	go workflow.Dispatch(context.Background(), form.WorkspaceID, workflow.TriggerFormResponse, repository.WorkflowTriggerConfig{
+	go workflow.Dispatch(context.Background(), form.WorkspaceID, workflow.TriggerFormResponse, model.WorkflowTriggerConfig{
 		"event":           "created",
 		"form_id":         form.ID.String(),
 		"form_title":      form.Title,

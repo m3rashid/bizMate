@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"bizMate/internal/api/permissions"
+	"bizMate/internal/api/authz"
 	"bizMate/internal/data/repository"
 	"bizMate/internal/platform/authn"
 	"bizMate/internal/platform/httpx"
@@ -22,7 +22,7 @@ func SetupHTTP(initialRoute string, mux *http.ServeMux) {
 		"GET "+initialRoute+"/all",
 		httpx.Handler(paginateTasks),
 		authn.CheckAuthWithWorkspace,
-		permissions.CheckPermission(repository.TaskObjectType, repository.PermissionLevelRead),
+		authz.CheckPermission(repository.TaskObjectType, repository.PermissionLevelRead),
 	)
 
 	httpx.Route(
@@ -30,7 +30,7 @@ func SetupHTTP(initialRoute string, mux *http.ServeMux) {
 		"GET "+initialRoute+"/one/{taskId}",
 		httpx.Handler(getTask),
 		authn.CheckAuthWithWorkspace,
-		permissions.CheckPermission(repository.TaskObjectType, repository.PermissionLevelRead),
+		authz.CheckPermission(repository.TaskObjectType, repository.PermissionLevelRead),
 	)
 
 	httpx.Route(
@@ -38,7 +38,7 @@ func SetupHTTP(initialRoute string, mux *http.ServeMux) {
 		"GET "+initialRoute+"/labels/all",
 		httpx.Handler(listTaskLabels),
 		authn.CheckAuthWithWorkspace,
-		permissions.CheckPermission(repository.TaskObjectType, repository.PermissionLevelRead),
+		authz.CheckPermission(repository.TaskObjectType, repository.PermissionLevelRead),
 	)
 
 	httpx.Route(
@@ -46,7 +46,7 @@ func SetupHTTP(initialRoute string, mux *http.ServeMux) {
 		"GET "+initialRoute+"/meta/members",
 		httpx.Handler(listTaskMemberOptions),
 		authn.CheckAuthWithWorkspace,
-		permissions.CheckPermission(repository.TaskObjectType, repository.PermissionLevelRead),
+		authz.CheckPermission(repository.TaskObjectType, repository.PermissionLevelRead),
 	)
 
 	httpx.Route(
@@ -54,7 +54,7 @@ func SetupHTTP(initialRoute string, mux *http.ServeMux) {
 		"GET "+initialRoute+"/views/all",
 		httpx.Handler(listSavedViews),
 		authn.CheckAuthWithWorkspace,
-		permissions.CheckPermission(repository.TaskObjectType, repository.PermissionLevelRead),
+		authz.CheckPermission(repository.TaskObjectType, repository.PermissionLevelRead),
 	)
 
 	httpx.Route(
@@ -62,7 +62,7 @@ func SetupHTTP(initialRoute string, mux *http.ServeMux) {
 		"POST "+initialRoute+"/views/create",
 		httpx.Handler(createSavedView),
 		authn.CheckAuthWithWorkspace,
-		permissions.CheckPermission(repository.TaskObjectType, repository.PermissionLevelRead),
+		authz.CheckPermission(repository.TaskObjectType, repository.PermissionLevelRead),
 	)
 
 	httpx.Route(
@@ -70,7 +70,7 @@ func SetupHTTP(initialRoute string, mux *http.ServeMux) {
 		"POST "+initialRoute+"/views/delete",
 		httpx.Handler(deleteSavedView),
 		authn.CheckAuthWithWorkspace,
-		permissions.CheckPermission(repository.TaskObjectType, repository.PermissionLevelRead),
+		authz.CheckPermission(repository.TaskObjectType, repository.PermissionLevelRead),
 	)
 
 	httpx.Route(
@@ -78,7 +78,7 @@ func SetupHTTP(initialRoute string, mux *http.ServeMux) {
 		"POST "+initialRoute+"/bulk",
 		httpx.Handler(bulkUpdateTasks),
 		authn.CheckAuthWithWorkspace,
-		permissions.CheckPermission(repository.TaskObjectType, repository.PermissionLevelUpdate),
+		authz.CheckPermission(repository.TaskObjectType, repository.PermissionLevelUpdate),
 	)
 
 	httpx.Route(
@@ -86,7 +86,7 @@ func SetupHTTP(initialRoute string, mux *http.ServeMux) {
 		"POST "+initialRoute+"/bulk-delete",
 		httpx.Handler(bulkDeleteTasks),
 		authn.CheckAuthWithWorkspace,
-		permissions.CheckPermission(repository.TaskObjectType, repository.PermissionLevelDelete),
+		authz.CheckPermission(repository.TaskObjectType, repository.PermissionLevelDelete),
 	)
 
 	httpx.Route(
@@ -94,7 +94,7 @@ func SetupHTTP(initialRoute string, mux *http.ServeMux) {
 		"GET "+initialRoute+"/export",
 		httpx.Handler(exportTasks),
 		authn.CheckAuthWithWorkspace,
-		permissions.CheckPermission(repository.TaskObjectType, repository.PermissionLevelExport),
+		authz.CheckPermission(repository.TaskObjectType, repository.PermissionLevelExport),
 	)
 
 	httpx.Route(
@@ -102,7 +102,7 @@ func SetupHTTP(initialRoute string, mux *http.ServeMux) {
 		"POST "+initialRoute+"/import",
 		httpx.Handler(importTasks),
 		authn.CheckAuthWithWorkspace,
-		permissions.CheckPermission(repository.TaskObjectType, repository.PermissionLevelCreate),
+		authz.CheckPermission(repository.TaskObjectType, repository.PermissionLevelCreate),
 	)
 
 	httpx.Route(
@@ -110,7 +110,7 @@ func SetupHTTP(initialRoute string, mux *http.ServeMux) {
 		"POST "+initialRoute+"/create",
 		httpx.Handler(createTask),
 		authn.CheckAuthWithWorkspace,
-		permissions.CheckPermission(repository.TaskObjectType, repository.PermissionLevelCreate),
+		authz.CheckPermission(repository.TaskObjectType, repository.PermissionLevelCreate),
 	)
 
 	httpx.Route(
@@ -118,7 +118,7 @@ func SetupHTTP(initialRoute string, mux *http.ServeMux) {
 		"POST "+initialRoute+"/update",
 		httpx.Handler(updateTask),
 		authn.CheckAuthWithWorkspace,
-		permissions.CheckPermission(repository.TaskObjectType, repository.PermissionLevelUpdate),
+		authz.CheckPermission(repository.TaskObjectType, repository.PermissionLevelUpdate),
 	)
 
 	httpx.Route(
@@ -126,7 +126,7 @@ func SetupHTTP(initialRoute string, mux *http.ServeMux) {
 		"POST "+initialRoute+"/delete/{taskId}",
 		httpx.Handler(deleteTask),
 		authn.CheckAuthWithWorkspace,
-		permissions.CheckPermission(repository.TaskObjectType, repository.PermissionLevelDelete),
+		authz.CheckPermission(repository.TaskObjectType, repository.PermissionLevelDelete),
 	)
 
 	httpx.Route(
@@ -134,7 +134,7 @@ func SetupHTTP(initialRoute string, mux *http.ServeMux) {
 		"POST "+initialRoute+"/labels/create",
 		httpx.Handler(createTaskLabel),
 		authn.CheckAuthWithWorkspace,
-		permissions.CheckPermission(repository.TaskObjectType, repository.PermissionLevelUpdate),
+		authz.CheckPermission(repository.TaskObjectType, repository.PermissionLevelUpdate),
 	)
 
 	httpx.Route(
@@ -142,7 +142,7 @@ func SetupHTTP(initialRoute string, mux *http.ServeMux) {
 		"POST "+initialRoute+"/labels/delete",
 		httpx.Handler(deleteTaskLabel),
 		authn.CheckAuthWithWorkspace,
-		permissions.CheckPermission(repository.TaskObjectType, repository.PermissionLevelUpdate),
+		authz.CheckPermission(repository.TaskObjectType, repository.PermissionLevelUpdate),
 	)
 
 	// status, comments, checklist and attachments share one pattern: separate registration would conflict with /delete/{taskId}
@@ -151,7 +151,7 @@ func SetupHTTP(initialRoute string, mux *http.ServeMux) {
 		"POST "+initialRoute+"/{taskId}/{action}",
 		httpx.Handler(taskAction),
 		authn.CheckAuthWithWorkspace,
-		permissions.CheckPermission(repository.TaskObjectType, repository.PermissionLevelUpdate),
+		authz.CheckPermission(repository.TaskObjectType, repository.PermissionLevelUpdate),
 	)
 
 	httpx.Route(
@@ -159,7 +159,7 @@ func SetupHTTP(initialRoute string, mux *http.ServeMux) {
 		"GET "+initialRoute+"/{taskId}/attachments/{attachmentId}/download",
 		httpx.Handler(downloadTaskAttachment),
 		authn.CheckAuthWithWorkspace,
-		permissions.CheckPermission(repository.TaskObjectType, repository.PermissionLevelRead),
+		authz.CheckPermission(repository.TaskObjectType, repository.PermissionLevelRead),
 	)
 
 	httpx.Route(
@@ -167,7 +167,7 @@ func SetupHTTP(initialRoute string, mux *http.ServeMux) {
 		"GET "+initialRoute+"/{taskId}/attachments/{attachmentId}/thumbnail",
 		httpx.Handler(downloadTaskAttachmentThumbnail),
 		authn.CheckAuthWithWorkspace,
-		permissions.CheckPermission(repository.TaskObjectType, repository.PermissionLevelRead),
+		authz.CheckPermission(repository.TaskObjectType, repository.PermissionLevelRead),
 	)
 
 	httpx.Route(
@@ -175,7 +175,7 @@ func SetupHTTP(initialRoute string, mux *http.ServeMux) {
 		"POST "+initialRoute+"/{taskId}/comments/{commentId}/delete",
 		httpx.Handler(deleteTaskComment),
 		authn.CheckAuthWithWorkspace,
-		permissions.CheckPermission(repository.TaskObjectType, repository.PermissionLevelUpdate),
+		authz.CheckPermission(repository.TaskObjectType, repository.PermissionLevelUpdate),
 	)
 
 	httpx.Route(
@@ -183,7 +183,7 @@ func SetupHTTP(initialRoute string, mux *http.ServeMux) {
 		"POST "+initialRoute+"/{taskId}/checklist/{itemId}/update",
 		httpx.Handler(updateChecklistItem),
 		authn.CheckAuthWithWorkspace,
-		permissions.CheckPermission(repository.TaskObjectType, repository.PermissionLevelUpdate),
+		authz.CheckPermission(repository.TaskObjectType, repository.PermissionLevelUpdate),
 	)
 
 	httpx.Route(
@@ -191,7 +191,7 @@ func SetupHTTP(initialRoute string, mux *http.ServeMux) {
 		"POST "+initialRoute+"/{taskId}/checklist/{itemId}/delete",
 		httpx.Handler(deleteChecklistItem),
 		authn.CheckAuthWithWorkspace,
-		permissions.CheckPermission(repository.TaskObjectType, repository.PermissionLevelUpdate),
+		authz.CheckPermission(repository.TaskObjectType, repository.PermissionLevelUpdate),
 	)
 
 	httpx.Route(
@@ -199,7 +199,7 @@ func SetupHTTP(initialRoute string, mux *http.ServeMux) {
 		"POST "+initialRoute+"/{taskId}/attachments/upload-url",
 		httpx.Handler(createTaskAttachmentUploadUrl),
 		authn.CheckAuthWithWorkspace,
-		permissions.CheckPermission(repository.TaskObjectType, repository.PermissionLevelUpdate),
+		authz.CheckPermission(repository.TaskObjectType, repository.PermissionLevelUpdate),
 	)
 
 	httpx.Route(
@@ -207,7 +207,7 @@ func SetupHTTP(initialRoute string, mux *http.ServeMux) {
 		"POST "+initialRoute+"/{taskId}/attachments/{attachmentId}/delete",
 		httpx.Handler(deleteTaskAttachmentHandler),
 		authn.CheckAuthWithWorkspace,
-		permissions.CheckPermission(repository.TaskObjectType, repository.PermissionLevelUpdate),
+		authz.CheckPermission(repository.TaskObjectType, repository.PermissionLevelUpdate),
 	)
 }
 

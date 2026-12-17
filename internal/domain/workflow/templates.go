@@ -1,17 +1,17 @@
 package workflow
 
-import "bizMate/internal/data/repository"
+import "bizMate/internal/domain/model"
 
 // Template is a ready-made workflow recipe offered in the builder.
 type Template struct {
-	ID            string                           `json:"id"`
-	Name          string                           `json:"name"`
-	Description   string                           `json:"description"`
-	Category      string                           `json:"category"`
-	TriggerType   string                           `json:"trigger_type"`
-	TriggerConfig repository.WorkflowTriggerConfig `json:"trigger_config"`
-	Conditions    repository.WorkflowConditionSet  `json:"conditions"`
-	Actions       repository.WorkflowActionList    `json:"actions"`
+	ID            string                      `json:"id"`
+	Name          string                      `json:"name"`
+	Description   string                      `json:"description"`
+	Category      string                      `json:"category"`
+	TriggerType   string                      `json:"trigger_type"`
+	TriggerConfig model.WorkflowTriggerConfig `json:"trigger_config"`
+	Conditions    model.WorkflowConditionSet  `json:"conditions"`
+	Actions       model.WorkflowActionList    `json:"actions"`
 }
 
 var Templates = []Template{
@@ -21,7 +21,7 @@ var Templates = []Template{
 		Name:        "Application to interview",
 		Description: "When a job application form is submitted, create a review task, book an interview slot and notify the hiring owner.",
 		TriggerType: TriggerFormResponse,
-		Actions: repository.WorkflowActionList{
+		Actions: model.WorkflowActionList{
 			{Type: ActionCreateTask, Config: map[string]interface{}{
 				"title":        "Review application from {{response.name}}",
 				"description":  "New application received. Score: {{response.score}}",
@@ -48,7 +48,7 @@ var Templates = []Template{
 		Name:        "Welcome a new member",
 		Description: "When someone joins the workspace, notify them and give them the Member role.",
 		TriggerType: TriggerUserJoined,
-		Actions: repository.WorkflowActionList{
+		Actions: model.WorkflowActionList{
 			{Type: ActionNotify, Config: map[string]interface{}{
 				"title":    "Welcome to the workspace",
 				"body":     "Hi {{name}}, your workspace access is ready.",
@@ -66,7 +66,7 @@ var Templates = []Template{
 		Name:        "Follow up on a response",
 		Description: "When a form receives a response, create a follow-up task and notify the form owner.",
 		TriggerType: TriggerFormResponse,
-		Actions: repository.WorkflowActionList{
+		Actions: model.WorkflowActionList{
 			{Type: ActionCreateTask, Config: map[string]interface{}{
 				"title":       "Follow up: response to {{form_title}}",
 				"description": "A new response arrived. Reach out within one day.",
@@ -86,8 +86,8 @@ var Templates = []Template{
 		Name:          "Announce a new event",
 		Description:   "When a calendar event is created, notify its attendees with the details.",
 		TriggerType:   TriggerCalendarEvent,
-		TriggerConfig: repository.WorkflowTriggerConfig{"event": "created"},
-		Actions: repository.WorkflowActionList{
+		TriggerConfig: model.WorkflowTriggerConfig{"event": "created"},
+		Actions: model.WorkflowActionList{
 			{Type: ActionNotify, Config: map[string]interface{}{
 				"title":    "New event: {{name}}",
 				"body":     "It starts at {{start_time}}.",
@@ -102,7 +102,7 @@ var Templates = []Template{
 		Name:        "Onboard an accepted invite",
 		Description: "When an invite is accepted, create an onboarding task and notify the inviter.",
 		TriggerType: TriggerInviteAccepted,
-		Actions: repository.WorkflowActionList{
+		Actions: model.WorkflowActionList{
 			{Type: ActionCreateTask, Config: map[string]interface{}{
 				"title":       "Onboard {{email}}",
 				"description": "New teammate joined. Set up their profile and first project.",

@@ -5,7 +5,6 @@ import (
 	"net/http"
 
 	"bizMate/internal/data/contracts"
-	"bizMate/internal/data/dbx"
 	"bizMate/internal/data/repository"
 	"bizMate/internal/domain/workflow"
 	"bizMate/internal/platform/authn"
@@ -113,11 +112,7 @@ func retryRunNode(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid Run ID"))
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 	run, err := queries.GetWorkflowRunById(r.Context(), repository.GetWorkflowRunByIdParams{ID: runId, WorkspaceID: workspaceId})
 	if err != nil {
 		return httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Workflow run not found"))
@@ -130,12 +125,11 @@ func retryRunNode(w http.ResponseWriter, r *http.Request) error {
 	}
 	nodeId := r.PathValue("nodeId")
 
-	tx, err := pgConn.Begin(r.Context())
+	tx, txQueries, err := httpx.BeginTx(r.Context())
 	if err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
 	defer tx.Rollback(r.Context())
-	txQueries := queries.WithTx(tx)
 	node, err := txQueries.ResetWorkflowRunNode(r.Context(), repository.ResetWorkflowRunNodeParams{RunID: runId, NodeID: nodeId})
 	if err != nil {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "This node cannot be retried"))

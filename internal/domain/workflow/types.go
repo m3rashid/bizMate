@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"bizMate/internal/data/repository"
+	"bizMate/internal/domain/model"
 )
 
 // Every core object emits one of these; schedule and manual come from the worker and run endpoint, not a request.
@@ -96,7 +96,7 @@ func IsValidAction(action string) bool {
 }
 
 // ValidateWorkflow rejects definitions the engine cannot execute, so a broken workflow never reaches a trigger.
-func ValidateWorkflow(triggerType string, triggerConfig repository.WorkflowTriggerConfig, conditions repository.WorkflowConditionSet, actions repository.WorkflowActionList) error {
+func ValidateWorkflow(triggerType string, triggerConfig model.WorkflowTriggerConfig, conditions model.WorkflowConditionSet, actions model.WorkflowActionList) error {
 	if !IsValidTrigger(triggerType) {
 		return fmt.Errorf("unknown trigger %q", triggerType)
 	}
@@ -114,7 +114,7 @@ func ValidateWorkflow(triggerType string, triggerConfig repository.WorkflowTrigg
 	return validateActions(actions, 1)
 }
 
-func validateScheduleConfig(config repository.WorkflowTriggerConfig) error {
+func validateScheduleConfig(config model.WorkflowTriggerConfig) error {
 	mode := configString(config, "mode")
 	switch mode {
 	case "", "interval", "daily", "weekly":
@@ -142,7 +142,7 @@ func validateScheduleConfig(config repository.WorkflowTriggerConfig) error {
 	return nil
 }
 
-func validateActions(actions repository.WorkflowActionList, depth int) error {
+func validateActions(actions model.WorkflowActionList, depth int) error {
 	if depth > maxActionsPerRun {
 		return fmt.Errorf("workflow is nested too deeply")
 	}
@@ -195,7 +195,7 @@ func validateActions(actions repository.WorkflowActionList, depth int) error {
 	return nil
 }
 
-func validateConditions(set repository.WorkflowConditionSet) error {
+func validateConditions(set model.WorkflowConditionSet) error {
 	if set.Match != "" && set.Match != "all" && set.Match != "any" {
 		return fmt.Errorf("condition match must be all or any")
 	}
@@ -207,7 +207,7 @@ func validateConditions(set repository.WorkflowConditionSet) error {
 			if strings.TrimSpace(condition.Field) == "" {
 				return fmt.Errorf("condition field is required")
 			}
-			if !repository.IsValidConditionOperator(condition.Operator) {
+			if !model.IsValidConditionOperator(condition.Operator) {
 				return fmt.Errorf("unknown condition operator %q", condition.Operator)
 			}
 		}
@@ -267,34 +267,34 @@ func configStrings(config map[string]interface{}, key string) []string {
 	return out
 }
 
-func configActions(config map[string]interface{}, key string) repository.WorkflowActionList {
+func configActions(config map[string]interface{}, key string) model.WorkflowActionList {
 	value, ok := config[key]
 	if !ok || value == nil {
-		return repository.WorkflowActionList{}
+		return model.WorkflowActionList{}
 	}
 	raw, err := json.Marshal(value)
 	if err != nil {
-		return repository.WorkflowActionList{}
+		return model.WorkflowActionList{}
 	}
-	var actions repository.WorkflowActionList
+	var actions model.WorkflowActionList
 	if err := json.Unmarshal(raw, &actions); err != nil {
-		return repository.WorkflowActionList{}
+		return model.WorkflowActionList{}
 	}
 	return actions
 }
 
-func configConditionSet(config map[string]interface{}, key string) (repository.WorkflowConditionSet, error) {
+func configConditionSet(config map[string]interface{}, key string) (model.WorkflowConditionSet, error) {
 	value, ok := config[key]
 	if !ok || value == nil {
-		return repository.WorkflowConditionSet{}, nil
+		return model.WorkflowConditionSet{}, nil
 	}
 	raw, err := json.Marshal(value)
 	if err != nil {
-		return repository.WorkflowConditionSet{}, err
+		return model.WorkflowConditionSet{}, err
 	}
-	var set repository.WorkflowConditionSet
+	var set model.WorkflowConditionSet
 	if err := json.Unmarshal(raw, &set); err != nil {
-		return repository.WorkflowConditionSet{}, err
+		return model.WorkflowConditionSet{}, err
 	}
 	return set, nil
 }

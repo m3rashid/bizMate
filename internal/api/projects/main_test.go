@@ -5,45 +5,26 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"bizMate/infra/test/harness"
 	"bizMate/internal/data/contracts"
 	"bizMate/internal/platform/env"
 	"bizMate/internal/platform/httpx"
 )
 
-func setProjectsTestEnv(t *testing.T) {
-	t.Helper()
-	original := env.Env
-	env.Env = env.Environment{IsProduction: false, CookieDomain: ".example.com"}
-	t.Cleanup(func() { env.Env = original })
-}
-
 func TestSetupHTTPRegistersRoutesBehindAuth(t *testing.T) {
-	setProjectsTestEnv(t)
+	harness.UseTestEnv(t, env.Environment{IsProduction: false, CookieDomain: ".example.com"})
 	mux := http.NewServeMux()
 	SetupHTTP("/api/{workspaceId}/projects", mux)
 
 	workspaceId := "00000000-0000-0000-0000-000000000001"
 	projectId := "00000000-0000-0000-0000-000000000002"
-	cases := []struct {
-		method string
-		path   string
-	}{
-		{http.MethodGet, "/api/" + workspaceId + "/projects/all"},
-		{http.MethodGet, "/api/" + workspaceId + "/projects/one/" + projectId},
-		{http.MethodPost, "/api/" + workspaceId + "/projects/create"},
-		{http.MethodPost, "/api/" + workspaceId + "/projects/update"},
-		{http.MethodPost, "/api/" + workspaceId + "/projects/delete/" + projectId},
-	}
-
-	for _, tc := range cases {
-		t.Run(tc.method+" "+tc.path, func(t *testing.T) {
-			response := httptest.NewRecorder()
-			mux.ServeHTTP(response, httptest.NewRequest(tc.method, tc.path, nil))
-			if response.Code != http.StatusUnauthorized {
-				t.Fatalf("status = %d, want 401", response.Code)
-			}
-		})
-	}
+	harness.AssertRoutesUnauthorized(t, mux, "/api/"+workspaceId+"/projects", []harness.Route{
+		{Method: http.MethodGet, Path: "/all"},
+		{Method: http.MethodGet, Path: "/one/" + projectId},
+		{Method: http.MethodPost, Path: "/create"},
+		{Method: http.MethodPost, Path: "/update"},
+		{Method: http.MethodPost, Path: "/delete/" + projectId},
+	})
 }
 
 func TestParsePaginationQuery(t *testing.T) {

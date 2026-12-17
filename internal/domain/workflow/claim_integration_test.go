@@ -12,6 +12,7 @@ import (
 
 	"bizMate/infra/test/harness"
 	"bizMate/internal/data/repository"
+	"bizMate/internal/domain/model"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -36,9 +37,9 @@ func createQueuedRun(t *testing.T, env *harness.Env, status string) repository.W
 		WorkspaceID:   env.Workspace.ID,
 		Name:          "claim test",
 		TriggerType:   TriggerManual,
-		TriggerConfig: repository.WorkflowTriggerConfig{},
-		Conditions:    repository.WorkflowConditionSet{Match: "all"},
-		Actions:       repository.WorkflowActionList{},
+		TriggerConfig: model.WorkflowTriggerConfig{},
+		Conditions:    model.WorkflowConditionSet{Match: "all"},
+		Actions:       model.WorkflowActionList{},
 		CreatedByID:   env.User.ID,
 	})
 	if err != nil {
@@ -50,8 +51,8 @@ func createQueuedRun(t *testing.T, env *harness.Env, status string) repository.W
 		WorkspaceID:     env.Workspace.ID,
 		Status:          status,
 		TriggerType:     TriggerManual,
-		TriggerPayload:  repository.WorkflowTriggerConfig{"triggered_by": env.User.ID.String()},
-		ActionsSnapshot: repository.WorkflowActionList{},
+		TriggerPayload:  model.WorkflowTriggerConfig{"triggered_by": env.User.ID.String()},
+		ActionsSnapshot: model.WorkflowActionList{},
 	})
 	if err != nil || len(runs) != 1 {
 		t.Fatalf("create run: %v", err)

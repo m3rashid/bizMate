@@ -7,6 +7,7 @@ import (
 
 	"bizMate/internal/data/contracts"
 	"bizMate/internal/data/repository"
+	"bizMate/internal/domain/model"
 	"bizMate/internal/domain/workflow"
 	"bizMate/internal/platform/authn"
 	"bizMate/internal/platform/httpx"
@@ -61,11 +62,11 @@ func createFromTemplate(w http.ResponseWriter, r *http.Request) error {
 		conditions.Match = "all"
 	}
 	if conditions.Groups == nil {
-		conditions.Groups = []repository.WorkflowConditionGroup{}
+		conditions.Groups = []model.WorkflowConditionGroup{}
 	}
 	triggerConfig := template.TriggerConfig
 	if triggerConfig == nil {
-		triggerConfig = repository.WorkflowTriggerConfig{}
+		triggerConfig = model.WorkflowTriggerConfig{}
 	}
 	id, err := shared.GenerateUuidV7()
 	if err != nil {

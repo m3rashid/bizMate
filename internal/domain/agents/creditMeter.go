@@ -3,6 +3,7 @@ package agents
 import (
 	"context"
 
+	"bizMate/internal/data/repository"
 	"bizMate/internal/services/credits"
 
 	"github.com/google/uuid"
@@ -20,6 +21,7 @@ type Meter interface {
 }
 
 type creditMeter struct {
+	Queries     *repository.Queries
 	WorkspaceID uuid.UUID
 	UserID      uuid.UUID
 	RunID       uuid.UUID
@@ -27,31 +29,32 @@ type creditMeter struct {
 	Target      credits.Target
 }
 
-func NewCreditMeter(workspaceID, userID, runID, actionID uuid.UUID, background bool) Meter {
+func NewCreditMeter(queries *repository.Queries, workspaceID, userID, runID, actionID uuid.UUID, background bool) Meter {
 	target := credits.TargetUser
 	if background {
 		target = credits.TargetBackground
 	}
-	return creditMeter{WorkspaceID: workspaceID, UserID: userID, RunID: runID, ActionID: actionID, Target: target}
+	return creditMeter{Queries: queries, WorkspaceID: workspaceID, UserID: userID, RunID: runID, ActionID: actionID, Target: target}
 }
 
 func (m creditMeter) Reserve(ctx context.Context, estimate int) (Reservation, error) {
-	stepID, err := credits.ReserveFor(ctx, m.WorkspaceID, m.UserID, m.RunID, m.ActionID, int64(estimate), m.Target)
+	stepID, err := credits.ReserveFor(ctx, m.Queries, m.WorkspaceID, m.UserID, m.RunID, m.ActionID, int64(estimate), m.Target)
 	if err != nil {
 		return nil, err
 	}
-	return creditReservation{stepID: stepID}, nil
+	return creditReservation{queries: m.Queries, stepID: stepID}, nil
 }
 
 type creditReservation struct {
-	stepID uuid.UUID
+	queries *repository.Queries
+	stepID  uuid.UUID
 }
 
 // Settle and Release use a background context: accounting must complete even if the run was canceled.
 func (r creditReservation) Settle(actual int) error {
-	return credits.Settle(context.Background(), r.stepID, int64(actual))
+	return credits.Settle(context.Background(), r.queries, r.stepID, int64(actual))
 }
 
 func (r creditReservation) Release() error {
-	return credits.Refund(context.Background(), r.stepID)
+	return credits.Refund(context.Background(), r.queries, r.stepID)
 }

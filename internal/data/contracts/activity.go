@@ -3,7 +3,7 @@ package contracts
 import (
 	"time"
 
-	"bizMate/internal/data/repository"
+	"bizMate/internal/data/mongostore"
 )
 
 type Activity struct {
@@ -17,7 +17,7 @@ type Activity struct {
 	Data        map[string]interface{} `json:"data"`
 }
 
-func ActivityFromLog(entry repository.Log) Activity {
+func ActivityFromLog(entry mongostore.Log) Activity {
 	return Activity{
 		ID:          entry.ID.Hex(),
 		Time:        entry.Time,
@@ -30,7 +30,7 @@ func ActivityFromLog(entry repository.Log) Activity {
 	}
 }
 
-func ActivitiesFromLogs(entries []repository.Log) []Activity {
+func ActivitiesFromLogs(entries []mongostore.Log) []Activity {
 	out := make([]Activity, 0, len(entries))
 	for _, entry := range entries {
 		out = append(out, ActivityFromLog(entry))

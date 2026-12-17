@@ -8,6 +8,7 @@ import (
 
 	"bizMate/infra/test/harness"
 	"bizMate/internal/data/repository"
+	"bizMate/internal/domain/model"
 
 	"github.com/google/uuid"
 )
@@ -23,12 +24,12 @@ func TestGraphRunExecutesInOrder(t *testing.T) {
 		return id
 	}
 
-	graph := repository.WorkflowGraph{
-		Nodes: []repository.WorkflowNode{
+	graph := model.WorkflowGraph{
+		Nodes: []model.WorkflowNode{
 			{ID: "notify", Type: ActionNotify, Config: map[string]interface{}{"title": "hello"}},
 			{ID: "task", Type: ActionCreateTask, Config: map[string]interface{}{"title": "{{steps.notify.notified}} reminder"}},
 		},
-		Edges: []repository.WorkflowEdge{{From: "notify", To: "task"}},
+		Edges: []model.WorkflowEdge{{From: "notify", To: "task"}},
 	}
 
 	wf, err := env.Queries.CreateWorkflow(ctx, repository.CreateWorkflowParams{
@@ -36,9 +37,9 @@ func TestGraphRunExecutesInOrder(t *testing.T) {
 		WorkspaceID:   env.Workspace.ID,
 		Name:          "graph run test",
 		TriggerType:   TriggerManual,
-		TriggerConfig: repository.WorkflowTriggerConfig{},
-		Conditions:    repository.WorkflowConditionSet{Match: "all"},
-		Actions:       repository.WorkflowActionList{},
+		TriggerConfig: model.WorkflowTriggerConfig{},
+		Conditions:    model.WorkflowConditionSet{Match: "all"},
+		Actions:       model.WorkflowActionList{},
 		Graph:         graph,
 		CreatedByID:   env.User.ID,
 	})
@@ -51,8 +52,8 @@ func TestGraphRunExecutesInOrder(t *testing.T) {
 		WorkspaceID:     env.Workspace.ID,
 		Status:          RunStatusQueued,
 		TriggerType:     TriggerManual,
-		TriggerPayload:  repository.WorkflowTriggerConfig{"triggered_by": env.User.ID.String()},
-		ActionsSnapshot: repository.WorkflowActionList{},
+		TriggerPayload:  model.WorkflowTriggerConfig{"triggered_by": env.User.ID.String()},
+		ActionsSnapshot: model.WorkflowActionList{},
 		GraphSnapshot:   graph,
 	})
 	if err != nil || len(runs) != 1 {

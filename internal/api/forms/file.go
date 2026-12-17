@@ -2,7 +2,6 @@ package forms
 
 import (
 	"bizMate/internal/data/contracts"
-	"bizMate/internal/data/dbx"
 	"bizMate/internal/data/repository"
 	"bizMate/internal/platform/authn"
 	"bizMate/internal/platform/httpx"
@@ -58,12 +57,8 @@ func createFormFileUploadUrl(w http.ResponseWriter, r *http.Request) error {
 	if form.ClosesAt.Valid && time.Now().After(form.ClosesAt.Time) {
 		return httpx.NewError(http.StatusGone, i18n.ToLocalStringCtx(r.Context(), "This form is closed"))
 	}
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
 	if form.MaxResponses > 0 {
-		existingResponses, err := repository.GetFormResponsesCount(r.Context(), repository.New(pgConn), repository.GetFormResponsesCountParams{
+		existingResponses, err := repository.GetFormResponsesCount(r.Context(), httpx.QueriesFromContext(r.Context()), repository.GetFormResponsesCountParams{
 			FormID:      form.ID,
 			WorkspaceID: form.WorkspaceID,
 		})
@@ -83,11 +78,7 @@ func createFormFileUploadUrl(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusRequestEntityTooLarge, i18n.ToLocalStringCtx(r.Context(), "File is too large"))
 	}
 
-	pgConn, err = dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	upload, err := storage.CreateUpload(r.Context(), repository.New(pgConn), storage.CreateParams{
+	upload, err := storage.CreateUpload(r.Context(), httpx.QueriesFromContext(r.Context()), storage.CreateParams{
 		WorkspaceID: form.WorkspaceID,
 		CreatedByID: userId,
 		Name:        reqBody.Name,

@@ -9,6 +9,7 @@ import (
 
 	"bizMate/infra/test/harness"
 	"bizMate/internal/data/repository"
+	"bizMate/internal/domain/model"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -33,19 +34,19 @@ func TestChainedTriggerCarriesActionOutput(t *testing.T) {
 		Name:        "chain target",
 		Enabled:     true,
 		TriggerType: TriggerTask,
-		TriggerConfig: repository.WorkflowTriggerConfig{
+		TriggerConfig: model.WorkflowTriggerConfig{
 			"event": "created",
 		},
-		Conditions: repository.WorkflowConditionSet{
+		Conditions: model.WorkflowConditionSet{
 			Match: "all",
-			Groups: []repository.WorkflowConditionGroup{{
+			Groups: []model.WorkflowConditionGroup{{
 				Match: "all",
-				Conditions: []repository.WorkflowCondition{
+				Conditions: []model.WorkflowCondition{
 					{Field: "title", Operator: "equals", Value: title},
 				},
 			}},
 		},
-		Actions:     repository.WorkflowActionList{{Type: ActionNotify, Config: map[string]interface{}{"title": "chained"}}},
+		Actions:     model.WorkflowActionList{{Type: ActionNotify, Config: map[string]interface{}{"title": "chained"}}},
 		CreatedByID: env.User.ID,
 	})
 	if err != nil {
@@ -60,7 +61,7 @@ func TestChainedTriggerCarriesActionOutput(t *testing.T) {
 		ctx,
 		repository.Workflow{WorkspaceID: env.Workspace.ID},
 		repository.WorkflowRun{Depth: 0},
-		repository.WorkflowAction{Type: ActionCreateTask},
+		model.WorkflowAction{Type: ActionCreateTask},
 		map[string]interface{}{"task_id": taskID.String(), "title": title},
 	)
 

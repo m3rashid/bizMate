@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"bizMate/internal/data/repository"
+	"bizMate/internal/domain/model"
 	"bizMate/internal/platform/jobs"
 
 	permissionservice "bizMate/internal/services/permissions"
@@ -168,7 +169,7 @@ func handleNodeMessage(ctx context.Context, queries *repository.Queries, queue j
 		return
 	}
 
-	action := repository.WorkflowAction{Type: definition.Type, Config: definition.Config}
+	action := model.WorkflowAction{Type: definition.Type, Config: definition.Config}
 	output, err := runner.perform(action)
 	if err != nil {
 		// transient failures park the node with a backoff; the scheduler resumes it
@@ -191,7 +192,7 @@ func handleNodeMessage(ctx context.Context, queries *repository.Queries, queue j
 		RunID:  run.ID,
 		NodeID: node.NodeID,
 		Status: "success",
-		Output: repository.WorkflowTriggerConfig(output),
+		Output: model.WorkflowTriggerConfig(output),
 	})
 	runner.payload = withNamedStepResult(runner.payload, node.NodeID, output)
 	emitChainedTrigger(ctx, runner.workflow, run, action, output)
@@ -423,7 +424,7 @@ func loadHeldPermissions(ctx context.Context, queries *repository.Queries, wf re
 	if err != nil || !member {
 		return nil, fmt.Errorf("workflow owner is no longer a member of this workspace")
 	}
-	held, err := permissionservice.GetUserPermissions(ctx, wf.CreatedByID, wf.WorkspaceID)
+	held, err := permissionservice.GetUserPermissions(ctx, queries, wf.CreatedByID, wf.WorkspaceID)
 	if err != nil {
 		return nil, fmt.Errorf("could not load the workflow owner's permissions")
 	}

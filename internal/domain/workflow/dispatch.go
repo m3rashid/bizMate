@@ -7,6 +7,7 @@ import (
 
 	"bizMate/internal/data/dbx"
 	"bizMate/internal/data/repository"
+	"bizMate/internal/domain/model"
 	"bizMate/internal/platform/env"
 	"bizMate/internal/platform/shared"
 
@@ -15,12 +16,12 @@ import (
 )
 
 // Dispatch starts every enabled workflow matching a trigger; best-effort, callers fire it after their write succeeds.
-func Dispatch(ctx context.Context, workspaceID uuid.UUID, triggerType string, payload repository.WorkflowTriggerConfig, idempotencyKey string) {
+func Dispatch(ctx context.Context, workspaceID uuid.UUID, triggerType string, payload model.WorkflowTriggerConfig, idempotencyKey string) {
 	dispatch(ctx, workspaceID, triggerType, sourceFromTrigger(triggerType, payload), payload, idempotencyKey, 0)
 }
 
 // sourceFromTrigger links the run to the trigger payload's object; canonical payload means sites never pass the source.
-func sourceFromTrigger(triggerType string, payload repository.WorkflowTriggerConfig) Source {
+func sourceFromTrigger(triggerType string, payload model.WorkflowTriggerConfig) Source {
 	key := map[string]string{
 		TriggerFormResponse:   "response_id",
 		TriggerTask:           "task_id",
@@ -35,7 +36,7 @@ func sourceFromTrigger(triggerType string, payload repository.WorkflowTriggerCon
 	return Source{Type: triggerType, ID: toString(payload[key])}
 }
 
-func dispatch(ctx context.Context, workspaceID uuid.UUID, triggerType string, source Source, payload repository.WorkflowTriggerConfig, idempotencyKey string, depth int32) {
+func dispatch(ctx context.Context, workspaceID uuid.UUID, triggerType string, source Source, payload model.WorkflowTriggerConfig, idempotencyKey string, depth int32) {
 	// loop protection: automation-created objects re-emit no triggers, and anything that chains stops after maxDepth hops
 	if depth > maxDepth {
 		logWarning("workflow_loop_guard", "", workspaceID, repository.WorkflowObjectType, repository.LogData{
@@ -126,7 +127,7 @@ func triggerMatches(wf repository.Workflow, payload map[string]interface{}) bool
 }
 
 // startRun enforces the per-workflow rate limit and idempotency, recording the run; a duplicate trigger returns nil.
-func startRun(ctx context.Context, queries *repository.Queries, wf repository.Workflow, triggerType string, source Source, payload repository.WorkflowTriggerConfig, idempotencyKey string, depth int32) (*repository.WorkflowRun, error) {
+func startRun(ctx context.Context, queries *repository.Queries, wf repository.Workflow, triggerType string, source Source, payload model.WorkflowTriggerConfig, idempotencyKey string, depth int32) (*repository.WorkflowRun, error) {
 	recent, err := queries.CountWorkflowRunsSince(ctx, repository.CountWorkflowRunsSinceParams{
 		WorkflowID: wf.ID,
 		CreatedAt:  pgtype.Timestamptz{Time: now().Add(-time.Minute), Valid: true},
@@ -181,7 +182,7 @@ func sourceParams(source Source) (*string, *string) {
 }
 
 func RunNow(ctx context.Context, queries *repository.Queries, wf repository.Workflow, actorID uuid.UUID) (*repository.WorkflowRun, error) {
-	run, err := startRun(ctx, queries, wf, TriggerManual, Source{Type: "user", ID: actorID.String()}, repository.WorkflowTriggerConfig{
+	run, err := startRun(ctx, queries, wf, TriggerManual, Source{Type: "user", ID: actorID.String()}, model.WorkflowTriggerConfig{
 		"triggered_by": actorID.String(),
 	}, "", 0)
 	if err != nil || run == nil {

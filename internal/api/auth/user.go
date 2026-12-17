@@ -14,6 +14,7 @@ import (
 	"bizMate/internal/platform/i18n"
 	"bizMate/internal/platform/jobs"
 	"bizMate/internal/platform/shared"
+	"bizMate/internal/services/usertokens"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -27,12 +28,8 @@ func checkAuth(w http.ResponseWriter, r *http.Request) error {
 	var queries *repository.Queries
 	user, ok := getUserFromCache(userId)
 	if !ok {
-		pgConn, err := dbx.GetPostgresDB()
-		if err != nil {
-			return httpx.NewError(http.StatusInternalServerError)
-		}
-
-		queries = repository.New(pgConn)
+		queries = httpx.QueriesFromContext(r.Context())
+		var err error
 		user, err = queries.GetUserById(r.Context(), userId)
 		if err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
@@ -47,9 +44,8 @@ func checkAuth(w http.ResponseWriter, r *http.Request) error {
 
 	if user.Locale != i18n.LangFromContext(r.Context()) {
 		if queries == nil {
-			if pgConn, err := dbx.GetPostgresDB(); err == nil {
-				queries = repository.New(pgConn)
-			}
+			// locale refresh is best-effort: an unavailable database must not fail an otherwise valid session
+			queries, _ = httpx.QueriesFromContextErr(r.Context())
 		}
 		if queries != nil {
 			updateUserLocale(r, queries, &user)
@@ -244,10 +240,10 @@ func credentialsRegister(w http.ResponseWriter, r *http.Request) error {
 	go addUserToCache(user)
 
 	// a password signup has not proven the address: no session, only the verification link; Google arrivals are already verified.
-	if token, err := generateEmailVerificationToken(user.ID, user.Email, user.Password); err != nil {
+	if token, err := usertokens.GenerateEmailVerification(user.ID, user.Email, user.Password); err != nil {
 		go jobs.LogErrorFor(user_register, user.Email, uuid.Nil, repository.UserObjectType, err)
 	} else {
-		sendEmailVerification(user, token, user_register)
+		sendEmailVerification(queries, user, token, user_register)
 	}
 
 	go jobs.LogInfo(user_register, user.Email, uuid.Nil, repository.UserObjectType)

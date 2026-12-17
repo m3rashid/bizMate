@@ -5,9 +5,10 @@ import (
 	"net/http"
 	"sync"
 
-	"bizMate/internal/api/permissions"
+	"bizMate/internal/api/authz"
 	"bizMate/internal/data/contracts"
 	"bizMate/internal/data/repository"
+	"bizMate/internal/domain/model"
 	"bizMate/internal/platform/authn"
 	"bizMate/internal/platform/httpx"
 	"bizMate/internal/platform/i18n"
@@ -42,7 +43,7 @@ func exportTable(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	// the object type depends on the table, so the permission check runs in the handler instead of a route middleware
-	if !permissions.HasPermissionRequest(r, table.objectType, repository.PermissionLevelExport) {
+	if !authz.HasPermissionRequest(r, table.objectType, repository.PermissionLevelExport) {
 		return httpx.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Unauthorized"))
 	}
 
@@ -104,7 +105,7 @@ func getExportTableFields(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "table data not exportable"))
 	}
 
-	if !permissions.HasPermissionRequest(r, table.objectType, repository.PermissionLevelExport) {
+	if !authz.HasPermissionRequest(r, table.objectType, repository.PermissionLevelExport) {
 		return httpx.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Unauthorized"))
 	}
 
@@ -120,10 +121,10 @@ func getExportTableFields(w http.ResponseWriter, r *http.Request) error {
 }
 
 // formInputElementNames flattens the form body into field names, mirroring the keys responses are submitted under.
-func formInputElementNames(formBody repository.FormBody) []string {
+func formInputElementNames(formBody model.FormBody) []string {
 	names := []string{}
-	var walk func(elements repository.FormBody)
-	walk = func(elements repository.FormBody) {
+	var walk func(elements model.FormBody)
+	walk = func(elements model.FormBody) {
 		for _, element := range elements {
 			if name, ok := element.Props["name"].(string); ok && name != "" {
 				names = append(names, name)

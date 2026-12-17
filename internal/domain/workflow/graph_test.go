@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"bizMate/internal/data/repository"
+	"bizMate/internal/domain/model"
 
 	"github.com/jackc/pgx/v5/pgtype"
 )
@@ -70,8 +71,8 @@ func TestValidateGraph(t *testing.T) {
 		},
 		"invalid edge condition": {
 			Nodes: []WorkflowNode{graphNode("a", ActionNotify), graphNode("b", ActionNotify)},
-			Edges: []WorkflowEdge{{From: "a", To: "b", When: &repository.WorkflowConditionSet{
-				Groups: []repository.WorkflowConditionGroup{{Conditions: []repository.WorkflowCondition{{Field: "", Operator: "equals"}}}},
+			Edges: []WorkflowEdge{{From: "a", To: "b", When: &model.WorkflowConditionSet{
+				Groups: []model.WorkflowConditionGroup{{Conditions: []model.WorkflowCondition{{Field: "", Operator: "equals"}}}},
 			}}},
 		},
 	}

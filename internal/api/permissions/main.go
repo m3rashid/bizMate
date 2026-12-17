@@ -3,6 +3,7 @@ package permissions
 import (
 	"net/http"
 
+	"bizMate/internal/api/authz"
 	"bizMate/internal/data/repository"
 	"bizMate/internal/platform/authn"
 	"bizMate/internal/platform/httpx"
@@ -49,7 +50,7 @@ func SetupHTTP(initialRoute string, mux *http.ServeMux) {
 		"POST "+initialRoute+"/roles/create",
 		httpx.Handler(createRole),
 		authn.CheckAuthWithWorkspace,
-		CheckPermission(repository.RoleObjectType, repository.PermissionLevelCreate),
+		authz.CheckPermission(repository.RoleObjectType, repository.PermissionLevelCreate),
 	)
 
 	httpx.Route(
@@ -57,7 +58,7 @@ func SetupHTTP(initialRoute string, mux *http.ServeMux) {
 		"POST "+initialRoute+"/roles/update",
 		httpx.Handler(updateRole),
 		authn.CheckAuthWithWorkspace,
-		CheckPermission(repository.RoleObjectType, repository.PermissionLevelUpdate),
+		authz.CheckPermission(repository.RoleObjectType, repository.PermissionLevelUpdate),
 	)
 
 	httpx.Route(
@@ -65,7 +66,7 @@ func SetupHTTP(initialRoute string, mux *http.ServeMux) {
 		"POST "+initialRoute+"/roles/delete",
 		httpx.Handler(deleteRole),
 		authn.CheckAuthWithWorkspace,
-		CheckPermission(repository.RoleObjectType, repository.PermissionLevelDelete),
+		authz.CheckPermission(repository.RoleObjectType, repository.PermissionLevelDelete),
 	)
 
 	httpx.Route(
@@ -73,7 +74,7 @@ func SetupHTTP(initialRoute string, mux *http.ServeMux) {
 		"POST "+initialRoute+"/roles/add-user",
 		httpx.Handler(addUserToRole),
 		authn.CheckAuthWithWorkspace,
-		CheckPermission(repository.PermissionObjectType, repository.PermissionLevelCreate),
+		authz.CheckPermission(repository.PermissionObjectType, repository.PermissionLevelCreate),
 	)
 
 	httpx.Route(
@@ -81,7 +82,7 @@ func SetupHTTP(initialRoute string, mux *http.ServeMux) {
 		"POST "+initialRoute+"/roles/remove-user",
 		httpx.Handler(removeUserFromRole),
 		authn.CheckAuthWithWorkspace,
-		CheckPermission(repository.RoleObjectType, repository.PermissionLevelDelete),
+		authz.CheckPermission(repository.RoleObjectType, repository.PermissionLevelDelete),
 	)
 
 	httpx.Route(
@@ -89,7 +90,7 @@ func SetupHTTP(initialRoute string, mux *http.ServeMux) {
 		"POST "+initialRoute+"/add-bare-permission",
 		httpx.Handler(addBarePermissionToUser),
 		authn.CheckAuthWithWorkspace,
-		CheckPermission(repository.PermissionObjectType, repository.PermissionLevelCreate),
+		authz.CheckPermission(repository.PermissionObjectType, repository.PermissionLevelCreate),
 	)
 
 	httpx.Route(
@@ -97,6 +98,6 @@ func SetupHTTP(initialRoute string, mux *http.ServeMux) {
 		"POST "+initialRoute+"/remove-bare-permission",
 		httpx.Handler(removeBarePermissionFromUser),
 		authn.CheckAuthWithWorkspace,
-		CheckPermission(repository.PermissionObjectType, repository.PermissionLevelDelete),
+		authz.CheckPermission(repository.PermissionObjectType, repository.PermissionLevelDelete),
 	)
 }

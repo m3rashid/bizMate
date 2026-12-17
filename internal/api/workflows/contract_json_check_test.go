@@ -7,6 +7,7 @@ import (
 
 	"bizMate/internal/data/contracts"
 	"bizMate/internal/data/repository"
+	"bizMate/internal/domain/model"
 	"bizMate/internal/domain/workflow"
 
 	"github.com/google/uuid"
@@ -35,16 +36,16 @@ func TestContractJSONEquivalence(t *testing.T) {
 
 	wf := repository.Workflow{
 		ID: id, WorkspaceID: uuid.New(), Name: "n", Description: "d", Enabled: true,
-		TriggerType: "form_response", TriggerConfig: repository.WorkflowTriggerConfig{"form_id": "x"},
-		Conditions:  repository.WorkflowConditionSet{Match: "all", Groups: []repository.WorkflowConditionGroup{}},
-		Actions:     repository.WorkflowActionList{{Type: "notify", Config: map[string]interface{}{"title": "t"}}},
+		TriggerType: "form_response", TriggerConfig: model.WorkflowTriggerConfig{"form_id": "x"},
+		Conditions:  model.WorkflowConditionSet{Match: "all", Groups: []model.WorkflowConditionGroup{}},
+		Actions:     model.WorkflowActionList{{Type: "notify", Config: map[string]interface{}{"title": "t"}}},
 		CreatedByID: uuid.New(), UpdatedByID: updatedBy, RunCount: 2, LastRunAt: now,
 		Deleted: false, CreatedAt: now, UpdatedAt: now, LastRunStatus: strPtr("success"),
-		LastRunError: nil, Graph: repository.WorkflowGraph{Nodes: []repository.WorkflowNode{}, Edges: []repository.WorkflowEdge{}},
+		LastRunError: nil, Graph: model.WorkflowGraph{Nodes: []model.WorkflowNode{}, Edges: []model.WorkflowEdge{}},
 		ConsecutiveFailures: 1,
-		Draft: repository.WorkflowDefinition{
-			TriggerType: "manual", TriggerConfig: repository.WorkflowTriggerConfig{}, Conditions: repository.WorkflowConditionSet{Match: "", Groups: nil},
-			Actions: nil, Graph: repository.WorkflowGraph{},
+		Draft: model.WorkflowDefinition{
+			TriggerType: "manual", TriggerConfig: model.WorkflowTriggerConfig{}, Conditions: model.WorkflowConditionSet{Match: "", Groups: nil},
+			Actions: nil, Graph: model.WorkflowGraph{},
 		},
 	}
 	mustSameJSON(t, "workflow", wf, contracts.WorkflowFromModel(wf))
@@ -52,12 +53,12 @@ func TestContractJSONEquivalence(t *testing.T) {
 
 	run := repository.WorkflowRun{
 		ID: id, WorkflowID: uuid.New(), WorkspaceID: uuid.New(), Status: "failed", TriggerType: "task",
-		TriggerPayload: repository.WorkflowTriggerConfig{"task_id": "t"}, IdempotencyKey: nil,
-		ActionsSnapshot: repository.WorkflowActionList{}, ActionLog: repository.WorkflowActionLogList{},
+		TriggerPayload: model.WorkflowTriggerConfig{"task_id": "t"}, IdempotencyKey: nil,
+		ActionsSnapshot: model.WorkflowActionList{}, ActionLog: model.WorkflowActionLogList{},
 		NextActionIndex: 1, ConditionsMatched: boolPtr(false), Depth: 0,
 		RetryOf: updatedBy, Error: strPtr("boom"), StartedAt: now, ResumeAt: pgtype.Timestamptz{},
 		FinishedAt: now, CreatedAt: now, ClaimedAt: now, SourceType: strPtr("task"), SourceID: nil,
-		CancelRequestedAt: pgtype.Timestamptz{}, GraphSnapshot: repository.WorkflowGraph{}, DeadlineAt: now,
+		CancelRequestedAt: pgtype.Timestamptz{}, GraphSnapshot: model.WorkflowGraph{}, DeadlineAt: now,
 		OutcomeRecorded: true, RetryAttempt: 2,
 	}
 	mustSameJSON(t, "run", run, contracts.WorkflowRunFromModel(run))
@@ -67,31 +68,31 @@ func TestContractJSONEquivalence(t *testing.T) {
 
 	row := repository.ListWorkflowRunsRow{
 		ID: id, WorkflowID: uuid.New(), WorkspaceID: uuid.New(), Status: "success", TriggerType: "manual",
-		TriggerPayload: repository.WorkflowTriggerConfig{}, IdempotencyKey: strPtr("k"),
-		ActionsSnapshot: repository.WorkflowActionList{}, ActionLog: repository.WorkflowActionLogList{},
+		TriggerPayload: model.WorkflowTriggerConfig{}, IdempotencyKey: strPtr("k"),
+		ActionsSnapshot: model.WorkflowActionList{}, ActionLog: model.WorkflowActionLogList{},
 		NextActionIndex: 0, ConditionsMatched: nil, Depth: 1, RetryOf: pgtype.UUID{}, Error: nil,
 		StartedAt: now, ResumeAt: now, FinishedAt: now, CreatedAt: now, ClaimedAt: now,
-		SourceType: nil, SourceID: strPtr("s"), CancelRequestedAt: now, GraphSnapshot: repository.WorkflowGraph{},
+		SourceType: nil, SourceID: strPtr("s"), CancelRequestedAt: now, GraphSnapshot: model.WorkflowGraph{},
 		DeadlineAt: now, OutcomeRecorded: false, RetryAttempt: 0, WorkflowName: "wf",
 	}
 	mustSameJSON(t, "run list item", row, contracts.WorkflowRunListItemFromRow(row))
 
 	node := repository.WorkflowRunNode{
 		RunID: id, NodeID: "a", Status: "failed", Attempt: 1,
-		Output: repository.WorkflowTriggerConfig{"k": "v"}, Error: strPtr("e"),
+		Output: model.WorkflowTriggerConfig{"k": "v"}, Error: strPtr("e"),
 		StartedAt: now, FinishedAt: pgtype.Timestamptz{}, ResumeAt: now,
 	}
 	mustSameJSON(t, "run node", node, contracts.WorkflowRunNodeFromModel(node))
 
 	version := repository.WorkflowVersion{
 		ID: id, WorkflowID: uuid.New(), WorkspaceID: uuid.New(),
-		Definition:  repository.WorkflowDefinition{TriggerType: "task", TriggerConfig: repository.WorkflowTriggerConfig{"a": 1}, Conditions: repository.WorkflowConditionSet{Match: "any"}, Actions: repository.WorkflowActionList{}, Graph: repository.WorkflowGraph{}},
+		Definition:  model.WorkflowDefinition{TriggerType: "task", TriggerConfig: model.WorkflowTriggerConfig{"a": 1}, Conditions: model.WorkflowConditionSet{Match: "any"}, Actions: model.WorkflowActionList{}, Graph: model.WorkflowGraph{}},
 		CreatedByID: uuid.New(), CreatedAt: now,
 	}
 	mustSameJSON(t, "version", version, contracts.WorkflowVersionFromModel(version))
 
 	templates := []workflow.Template{
-		{ID: "a", Name: "n", Description: "d", Category: "c", TriggerType: "manual", TriggerConfig: repository.WorkflowTriggerConfig{"x": nil}, Conditions: repository.WorkflowConditionSet{}, Actions: repository.WorkflowActionList{}},
+		{ID: "a", Name: "n", Description: "d", Category: "c", TriggerType: "manual", TriggerConfig: model.WorkflowTriggerConfig{"x": nil}, Conditions: model.WorkflowConditionSet{}, Actions: model.WorkflowActionList{}},
 		{ID: "b"},
 	}
 	mustSameJSON(t, "templates", templates, templateContracts(templates))

@@ -6,13 +6,13 @@ import (
 	"sort"
 	"strings"
 
-	"bizMate/internal/data/repository"
+	"bizMate/internal/domain/model"
 )
 
-// The graph types live in repository so sqlc models can use them; these aliases keep the engine readable.
-type WorkflowGraph = repository.WorkflowGraph
-type WorkflowNode = repository.WorkflowNode
-type WorkflowEdge = repository.WorkflowEdge
+// The graph types live in internal/domain/model so sqlc models can use them; these aliases keep the engine readable.
+type WorkflowGraph = model.WorkflowGraph
+type WorkflowNode = model.WorkflowNode
+type WorkflowEdge = model.WorkflowEdge
 
 // ValidateGraph rejects unexecutable graphs: unknown nodes, dangling edges, duplicate ids, cycles (Kahn's algorithm).
 func ValidateGraph(graph WorkflowGraph) error {
@@ -40,8 +40,8 @@ func ValidateGraph(graph WorkflowGraph) error {
 		if node.Join != "" && node.Join != "all" && node.Join != "any" {
 			return fmt.Errorf("node %q: join must be all or any", node.ID)
 		}
-		action := repository.WorkflowAction{Type: node.Type, Config: node.Config}
-		if err := validateActions(repository.WorkflowActionList{action}, 1); err != nil {
+		action := model.WorkflowAction{Type: node.Type, Config: node.Config}
+		if err := validateActions(model.WorkflowActionList{action}, 1); err != nil {
 			return fmt.Errorf("node %q: %w", node.ID, err)
 		}
 		nodes[node.ID] = node
@@ -106,7 +106,7 @@ func ValidateGraph(graph WorkflowGraph) error {
 	return nil
 }
 
-func ValidateGraphWorkflow(triggerType string, triggerConfig repository.WorkflowTriggerConfig, conditions repository.WorkflowConditionSet, graph WorkflowGraph) error {
+func ValidateGraphWorkflow(triggerType string, triggerConfig model.WorkflowTriggerConfig, conditions model.WorkflowConditionSet, graph WorkflowGraph) error {
 	if !IsValidTrigger(triggerType) {
 		return fmt.Errorf("unknown trigger %q", triggerType)
 	}

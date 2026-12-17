@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"bizMate/internal/data/contracts"
-	"bizMate/internal/data/dbx"
 	"bizMate/internal/data/repository"
 	"bizMate/internal/platform/authn"
 	"bizMate/internal/platform/httpx"
@@ -102,18 +101,13 @@ func createProject(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 
-	tx, err := pgConn.Begin(r.Context())
+	tx, txQueries, err := httpx.BeginTx(r.Context())
 	if err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
 	defer tx.Rollback(r.Context())
-	txQueries := queries.WithTx(tx)
 
 	project, err := txQueries.CreateProject(r.Context(), repository.CreateProjectParams{
 		ID:          id,
@@ -160,11 +154,7 @@ func updateProject(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid project name"))
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 
 	existing, err := queries.GetProjectById(r.Context(), repository.GetProjectByIdParams{ID: reqBody.ID, WorkspaceID: workspaceId})
 	if err != nil {
@@ -192,12 +182,11 @@ func updateProject(w http.ResponseWriter, r *http.Request) error {
 		targetDate = toPgTimestamptz(reqBody.TargetDate)
 	}
 
-	tx, err := pgConn.Begin(r.Context())
+	tx, txQueries, err := httpx.BeginTx(r.Context())
 	if err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
 	defer tx.Rollback(r.Context())
-	txQueries := queries.WithTx(tx)
 
 	if err := txQueries.UpdateProject(r.Context(), repository.UpdateProjectParams{
 		ID:          existing.ID,
@@ -245,11 +234,7 @@ func deleteProject(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown project"))
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 	if _, err := queries.GetProjectById(r.Context(), repository.GetProjectByIdParams{ID: projectId, WorkspaceID: workspaceId}); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown project"))
@@ -257,12 +242,11 @@ func deleteProject(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
 
-	tx, err := pgConn.Begin(r.Context())
+	tx, txQueries, err := httpx.BeginTx(r.Context())
 	if err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
 	defer tx.Rollback(r.Context())
-	txQueries := queries.WithTx(tx)
 
 	// tasks outlive the project: drop the reference so kept tasks don't point at a deleted row
 	if err := txQueries.UnassignProjectFromTasks(r.Context(), repository.UnassignProjectFromTasksParams{ProjectID: pgtype.UUID{Bytes: projectId, Valid: true}, WorkspaceID: workspaceId}); err != nil {

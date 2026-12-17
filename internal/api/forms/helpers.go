@@ -1,7 +1,7 @@
 package forms
 
 import (
-	"bizMate/internal/data/repository"
+	"bizMate/internal/domain/model"
 	"bizMate/internal/platform/i18n"
 	"context"
 	"strings"
@@ -20,10 +20,10 @@ func normalizeFormTitle(title string) (string, bool) {
 }
 
 // formFieldNames flattens the form body into field names, mirroring the keys responses are submitted under.
-func formFieldNames(formBody repository.FormBody) []string {
+func formFieldNames(formBody model.FormBody) []string {
 	names := []string{}
-	var walk func(elements repository.FormBody)
-	walk = func(elements repository.FormBody) {
+	var walk func(elements model.FormBody)
+	walk = func(elements model.FormBody) {
 		for _, element := range elements {
 			if name, ok := element.Props["name"].(string); ok && name != "" {
 				names = append(names, name)
@@ -110,8 +110,8 @@ type Analysis struct {
 	Answered int `json:"answered"`
 }
 
-// localizeFormValidationErrors turns repository validation keys into the localized strings the API returns.
-func localizeFormValidationErrors(ctx context.Context, groups [][]repository.FormValidationError) [][]string {
+// localizeFormValidationErrors turns form validation keys into the localized strings the API returns.
+func localizeFormValidationErrors(ctx context.Context, groups [][]model.FormValidationError) [][]string {
 	localized := make([][]string, len(groups))
 	for i, group := range groups {
 		localized[i] = localizeFormValidationErrorList(ctx, group)
@@ -119,7 +119,7 @@ func localizeFormValidationErrors(ctx context.Context, groups [][]repository.For
 	return localized
 }
 
-func localizeFormValidationErrorList(ctx context.Context, group []repository.FormValidationError) []string {
+func localizeFormValidationErrorList(ctx context.Context, group []model.FormValidationError) []string {
 	localized := make([]string, len(group))
 	for i, validationError := range group {
 		localized[i] = i18n.ToLocalStringCtxWithParams(ctx, validationError.Key, validationError.Params)

@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"bizMate/infra/test/harness"
 	"bizMate/internal/data/repository"
 	"bizMate/internal/platform/env"
 
@@ -19,12 +20,10 @@ var rfc6238Secret = base32.StdEncoding.EncodeToString([]byte("123456789012345678
 
 func withTwoFactorEnv(t *testing.T) {
 	t.Helper()
-	prev := env.Env
-	t.Cleanup(func() { env.Env = prev })
-	env.Env = env.Environment{
+	harness.UseTestEnv(t, env.Environment{
 		SessionSecret:          "0123456789abcdef0123456789abcdef",
 		TwoFactorEncryptionKey: "abcdef0123456789abcdef0123456789",
-	}
+	})
 }
 
 func testTOTP(t *testing.T, secret string) string {

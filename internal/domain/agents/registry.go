@@ -159,7 +159,7 @@ func (r *Registry) Check(ctx context.Context, env ToolEnv, name string) (Tool, p
 	if !ok {
 		return Tool{}, "", ErrUnknownTool
 	}
-	reason, err := permissionservice.CanActor(ctx, env.Actor, tool.ObjectType, uuid.Nil, tool.Level)
+	reason, err := permissionservice.CanActor(ctx, env.Queries, env.Actor, tool.ObjectType, uuid.Nil, tool.Level)
 	if err != nil {
 		return tool, "", err
 	}

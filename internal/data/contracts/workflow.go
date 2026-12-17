@@ -4,20 +4,21 @@ import (
 	"time"
 
 	"bizMate/internal/data/repository"
+	"bizMate/internal/domain/model"
 
 	"github.com/google/uuid"
 )
 
 // WorkflowDefinition is a workflow's editable setup (live, draft or published); rich JSON stays opaque.
 type WorkflowDefinition struct {
-	TriggerType   string                           `json:"trigger_type"`
-	TriggerConfig repository.WorkflowTriggerConfig `json:"trigger_config"`
-	Conditions    repository.WorkflowConditionSet  `json:"conditions"`
-	Actions       repository.WorkflowActionList    `json:"actions"`
-	Graph         repository.WorkflowGraph         `json:"graph"`
+	TriggerType   string                      `json:"trigger_type"`
+	TriggerConfig model.WorkflowTriggerConfig `json:"trigger_config"`
+	Conditions    model.WorkflowConditionSet  `json:"conditions"`
+	Actions       model.WorkflowActionList    `json:"actions"`
+	Graph         model.WorkflowGraph         `json:"graph"`
 }
 
-func WorkflowDefinitionFromModel(definition repository.WorkflowDefinition) WorkflowDefinition {
+func WorkflowDefinitionFromModel(definition model.WorkflowDefinition) WorkflowDefinition {
 	return WorkflowDefinition{
 		TriggerType:   definition.TriggerType,
 		TriggerConfig: definition.TriggerConfig,
@@ -29,27 +30,27 @@ func WorkflowDefinitionFromModel(definition repository.WorkflowDefinition) Workf
 
 // Workflow mirrors the workflow row returned by the workflow endpoints.
 type Workflow struct {
-	ID                  uuid.UUID                        `json:"id"`
-	WorkspaceID         uuid.UUID                        `json:"workspace_id"`
-	Name                string                           `json:"name"`
-	Description         string                           `json:"description"`
-	Enabled             bool                             `json:"enabled"`
-	TriggerType         string                           `json:"trigger_type"`
-	TriggerConfig       repository.WorkflowTriggerConfig `json:"trigger_config"`
-	Conditions          repository.WorkflowConditionSet  `json:"conditions"`
-	Actions             repository.WorkflowActionList    `json:"actions"`
-	CreatedByID         uuid.UUID                        `json:"created_by_id"`
-	UpdatedByID         *string                          `json:"updated_by_id"`
-	RunCount            int32                            `json:"run_count"`
-	LastRunAt           *time.Time                       `json:"last_run_at"`
-	Deleted             bool                             `json:"deleted"`
-	CreatedAt           time.Time                        `json:"created_at"`
-	UpdatedAt           time.Time                        `json:"updated_at"`
-	LastRunStatus       *string                          `json:"last_run_status"`
-	LastRunError        *string                          `json:"last_run_error"`
-	Graph               repository.WorkflowGraph         `json:"graph"`
-	ConsecutiveFailures int32                            `json:"consecutive_failures"`
-	Draft               WorkflowDefinition               `json:"draft"`
+	ID                  uuid.UUID                   `json:"id"`
+	WorkspaceID         uuid.UUID                   `json:"workspace_id"`
+	Name                string                      `json:"name"`
+	Description         string                      `json:"description"`
+	Enabled             bool                        `json:"enabled"`
+	TriggerType         string                      `json:"trigger_type"`
+	TriggerConfig       model.WorkflowTriggerConfig `json:"trigger_config"`
+	Conditions          model.WorkflowConditionSet  `json:"conditions"`
+	Actions             model.WorkflowActionList    `json:"actions"`
+	CreatedByID         uuid.UUID                   `json:"created_by_id"`
+	UpdatedByID         *string                     `json:"updated_by_id"`
+	RunCount            int32                       `json:"run_count"`
+	LastRunAt           *time.Time                  `json:"last_run_at"`
+	Deleted             bool                        `json:"deleted"`
+	CreatedAt           time.Time                   `json:"created_at"`
+	UpdatedAt           time.Time                   `json:"updated_at"`
+	LastRunStatus       *string                     `json:"last_run_status"`
+	LastRunError        *string                     `json:"last_run_error"`
+	Graph               model.WorkflowGraph         `json:"graph"`
+	ConsecutiveFailures int32                       `json:"consecutive_failures"`
+	Draft               WorkflowDefinition          `json:"draft"`
 }
 
 func WorkflowFromModel(wf repository.Workflow) Workflow {
@@ -87,32 +88,32 @@ func WorkflowsFromModels(workflows []repository.Workflow) []Workflow {
 }
 
 type WorkflowRun struct {
-	ID                uuid.UUID                        `json:"id"`
-	WorkflowID        uuid.UUID                        `json:"workflow_id"`
-	WorkspaceID       uuid.UUID                        `json:"workspace_id"`
-	Status            string                           `json:"status"`
-	TriggerType       string                           `json:"trigger_type"`
-	TriggerPayload    repository.WorkflowTriggerConfig `json:"trigger_payload"`
-	IdempotencyKey    *string                          `json:"idempotency_key"`
-	ActionsSnapshot   repository.WorkflowActionList    `json:"actions_snapshot"`
-	ActionLog         repository.WorkflowActionLogList `json:"action_log"`
-	NextActionIndex   int32                            `json:"next_action_index"`
-	ConditionsMatched *bool                            `json:"conditions_matched"`
-	Depth             int32                            `json:"depth"`
-	RetryOf           *string                          `json:"retry_of"`
-	Error             *string                          `json:"error"`
-	StartedAt         *time.Time                       `json:"started_at"`
-	ResumeAt          *time.Time                       `json:"resume_at"`
-	FinishedAt        *time.Time                       `json:"finished_at"`
-	CreatedAt         time.Time                        `json:"created_at"`
-	ClaimedAt         *time.Time                       `json:"claimed_at"`
-	SourceType        *string                          `json:"source_type"`
-	SourceID          *string                          `json:"source_id"`
-	CancelRequestedAt *time.Time                       `json:"cancel_requested_at"`
-	GraphSnapshot     repository.WorkflowGraph         `json:"graph_snapshot"`
-	DeadlineAt        time.Time                        `json:"deadline_at"`
-	OutcomeRecorded   bool                             `json:"outcome_recorded"`
-	RetryAttempt      int32                            `json:"retry_attempt"`
+	ID                uuid.UUID                   `json:"id"`
+	WorkflowID        uuid.UUID                   `json:"workflow_id"`
+	WorkspaceID       uuid.UUID                   `json:"workspace_id"`
+	Status            string                      `json:"status"`
+	TriggerType       string                      `json:"trigger_type"`
+	TriggerPayload    model.WorkflowTriggerConfig `json:"trigger_payload"`
+	IdempotencyKey    *string                     `json:"idempotency_key"`
+	ActionsSnapshot   model.WorkflowActionList    `json:"actions_snapshot"`
+	ActionLog         model.WorkflowActionLogList `json:"action_log"`
+	NextActionIndex   int32                       `json:"next_action_index"`
+	ConditionsMatched *bool                       `json:"conditions_matched"`
+	Depth             int32                       `json:"depth"`
+	RetryOf           *string                     `json:"retry_of"`
+	Error             *string                     `json:"error"`
+	StartedAt         *time.Time                  `json:"started_at"`
+	ResumeAt          *time.Time                  `json:"resume_at"`
+	FinishedAt        *time.Time                  `json:"finished_at"`
+	CreatedAt         time.Time                   `json:"created_at"`
+	ClaimedAt         *time.Time                  `json:"claimed_at"`
+	SourceType        *string                     `json:"source_type"`
+	SourceID          *string                     `json:"source_id"`
+	CancelRequestedAt *time.Time                  `json:"cancel_requested_at"`
+	GraphSnapshot     model.WorkflowGraph         `json:"graph_snapshot"`
+	DeadlineAt        time.Time                   `json:"deadline_at"`
+	OutcomeRecorded   bool                        `json:"outcome_recorded"`
+	RetryAttempt      int32                       `json:"retry_attempt"`
 }
 
 func WorkflowRunFromModel(run repository.WorkflowRun) WorkflowRun {
@@ -148,33 +149,33 @@ func WorkflowRunFromModel(run repository.WorkflowRun) WorkflowRun {
 
 // WorkflowRunListItem is one row of the run list: the run plus the workflow name the list query joins in.
 type WorkflowRunListItem struct {
-	ID                uuid.UUID                        `json:"id"`
-	WorkflowID        uuid.UUID                        `json:"workflow_id"`
-	WorkspaceID       uuid.UUID                        `json:"workspace_id"`
-	Status            string                           `json:"status"`
-	TriggerType       string                           `json:"trigger_type"`
-	TriggerPayload    repository.WorkflowTriggerConfig `json:"trigger_payload"`
-	IdempotencyKey    *string                          `json:"idempotency_key"`
-	ActionsSnapshot   repository.WorkflowActionList    `json:"actions_snapshot"`
-	ActionLog         repository.WorkflowActionLogList `json:"action_log"`
-	NextActionIndex   int32                            `json:"next_action_index"`
-	ConditionsMatched *bool                            `json:"conditions_matched"`
-	Depth             int32                            `json:"depth"`
-	RetryOf           *string                          `json:"retry_of"`
-	Error             *string                          `json:"error"`
-	StartedAt         *time.Time                       `json:"started_at"`
-	ResumeAt          *time.Time                       `json:"resume_at"`
-	FinishedAt        *time.Time                       `json:"finished_at"`
-	CreatedAt         time.Time                        `json:"created_at"`
-	ClaimedAt         *time.Time                       `json:"claimed_at"`
-	SourceType        *string                          `json:"source_type"`
-	SourceID          *string                          `json:"source_id"`
-	CancelRequestedAt *time.Time                       `json:"cancel_requested_at"`
-	GraphSnapshot     repository.WorkflowGraph         `json:"graph_snapshot"`
-	DeadlineAt        time.Time                        `json:"deadline_at"`
-	OutcomeRecorded   bool                             `json:"outcome_recorded"`
-	RetryAttempt      int32                            `json:"retry_attempt"`
-	WorkflowName      string                           `json:"workflow_name"`
+	ID                uuid.UUID                   `json:"id"`
+	WorkflowID        uuid.UUID                   `json:"workflow_id"`
+	WorkspaceID       uuid.UUID                   `json:"workspace_id"`
+	Status            string                      `json:"status"`
+	TriggerType       string                      `json:"trigger_type"`
+	TriggerPayload    model.WorkflowTriggerConfig `json:"trigger_payload"`
+	IdempotencyKey    *string                     `json:"idempotency_key"`
+	ActionsSnapshot   model.WorkflowActionList    `json:"actions_snapshot"`
+	ActionLog         model.WorkflowActionLogList `json:"action_log"`
+	NextActionIndex   int32                       `json:"next_action_index"`
+	ConditionsMatched *bool                       `json:"conditions_matched"`
+	Depth             int32                       `json:"depth"`
+	RetryOf           *string                     `json:"retry_of"`
+	Error             *string                     `json:"error"`
+	StartedAt         *time.Time                  `json:"started_at"`
+	ResumeAt          *time.Time                  `json:"resume_at"`
+	FinishedAt        *time.Time                  `json:"finished_at"`
+	CreatedAt         time.Time                   `json:"created_at"`
+	ClaimedAt         *time.Time                  `json:"claimed_at"`
+	SourceType        *string                     `json:"source_type"`
+	SourceID          *string                     `json:"source_id"`
+	CancelRequestedAt *time.Time                  `json:"cancel_requested_at"`
+	GraphSnapshot     model.WorkflowGraph         `json:"graph_snapshot"`
+	DeadlineAt        time.Time                   `json:"deadline_at"`
+	OutcomeRecorded   bool                        `json:"outcome_recorded"`
+	RetryAttempt      int32                       `json:"retry_attempt"`
+	WorkflowName      string                      `json:"workflow_name"`
 }
 
 func WorkflowRunListItemFromRow(row repository.ListWorkflowRunsRow) WorkflowRunListItem {
@@ -218,15 +219,15 @@ func WorkflowRunListItemsFromRows(rows []repository.ListWorkflowRunsRow) []Workf
 }
 
 type WorkflowRunNode struct {
-	RunID      uuid.UUID                        `json:"run_id"`
-	NodeID     string                           `json:"node_id"`
-	Status     string                           `json:"status"`
-	Attempt    int32                            `json:"attempt"`
-	Output     repository.WorkflowTriggerConfig `json:"output"`
-	Error      *string                          `json:"error"`
-	StartedAt  *time.Time                       `json:"started_at"`
-	FinishedAt *time.Time                       `json:"finished_at"`
-	ResumeAt   *time.Time                       `json:"resume_at"`
+	RunID      uuid.UUID                   `json:"run_id"`
+	NodeID     string                      `json:"node_id"`
+	Status     string                      `json:"status"`
+	Attempt    int32                       `json:"attempt"`
+	Output     model.WorkflowTriggerConfig `json:"output"`
+	Error      *string                     `json:"error"`
+	StartedAt  *time.Time                  `json:"started_at"`
+	FinishedAt *time.Time                  `json:"finished_at"`
+	ResumeAt   *time.Time                  `json:"resume_at"`
 }
 
 func WorkflowRunNodeFromModel(node repository.WorkflowRunNode) WorkflowRunNode {
@@ -282,14 +283,14 @@ func WorkflowVersionsFromModels(versions []repository.WorkflowVersion) []Workflo
 
 // WorkflowTemplate is a ready-made workflow recipe offered in the builder.
 type WorkflowTemplate struct {
-	ID            string                           `json:"id"`
-	Name          string                           `json:"name"`
-	Description   string                           `json:"description"`
-	Category      string                           `json:"category"`
-	TriggerType   string                           `json:"trigger_type"`
-	TriggerConfig repository.WorkflowTriggerConfig `json:"trigger_config"`
-	Conditions    repository.WorkflowConditionSet  `json:"conditions"`
-	Actions       repository.WorkflowActionList    `json:"actions"`
+	ID            string                      `json:"id"`
+	Name          string                      `json:"name"`
+	Description   string                      `json:"description"`
+	Category      string                      `json:"category"`
+	TriggerType   string                      `json:"trigger_type"`
+	TriggerConfig model.WorkflowTriggerConfig `json:"trigger_config"`
+	Conditions    model.WorkflowConditionSet  `json:"conditions"`
+	Actions       model.WorkflowActionList    `json:"actions"`
 }
 
 // WorkflowMeta lists the trigger types, action types and condition operators the builder can offer.
@@ -342,34 +343,34 @@ type WorkflowTestResult struct {
 
 // SaveWorkflowReqBody is the create/update workflow request.
 type SaveWorkflowReqBody struct {
-	ID            uuid.UUID                        `json:"id"`
-	Name          string                           `json:"name" validate:"required"`
-	Description   string                           `json:"description"`
-	Enabled       bool                             `json:"enabled"`
-	TriggerType   string                           `json:"trigger_type" validate:"required"`
-	TriggerConfig repository.WorkflowTriggerConfig `json:"trigger_config"`
-	Conditions    repository.WorkflowConditionSet  `json:"conditions"`
-	Actions       repository.WorkflowActionList    `json:"actions"`
-	Graph         repository.WorkflowGraph         `json:"graph"`
+	ID            uuid.UUID                   `json:"id"`
+	Name          string                      `json:"name" validate:"required"`
+	Description   string                      `json:"description"`
+	Enabled       bool                        `json:"enabled"`
+	TriggerType   string                      `json:"trigger_type" validate:"required"`
+	TriggerConfig model.WorkflowTriggerConfig `json:"trigger_config"`
+	Conditions    model.WorkflowConditionSet  `json:"conditions"`
+	Actions       model.WorkflowActionList    `json:"actions"`
+	Graph         model.WorkflowGraph         `json:"graph"`
 }
 
 // TestWorkflowReqBody dry-runs a workflow definition.
 type TestWorkflowReqBody struct {
-	TriggerType    string                           `json:"trigger_type"`
-	TriggerConfig  repository.WorkflowTriggerConfig `json:"trigger_config"`
-	Conditions     repository.WorkflowConditionSet  `json:"conditions"`
-	Actions        repository.WorkflowActionList    `json:"actions"`
-	Graph          repository.WorkflowGraph         `json:"graph"`
-	TriggerPayload repository.WorkflowTriggerConfig `json:"trigger_payload"`
+	TriggerType    string                      `json:"trigger_type"`
+	TriggerConfig  model.WorkflowTriggerConfig `json:"trigger_config"`
+	Conditions     model.WorkflowConditionSet  `json:"conditions"`
+	Actions        model.WorkflowActionList    `json:"actions"`
+	Graph          model.WorkflowGraph         `json:"graph"`
+	TriggerPayload model.WorkflowTriggerConfig `json:"trigger_payload"`
 }
 
 // WorkflowDefinitionReqBody is an unpublished workflow definition.
 type WorkflowDefinitionReqBody struct {
-	TriggerType   string                           `json:"trigger_type"`
-	TriggerConfig repository.WorkflowTriggerConfig `json:"trigger_config"`
-	Conditions    repository.WorkflowConditionSet  `json:"conditions"`
-	Actions       repository.WorkflowActionList    `json:"actions"`
-	Graph         repository.WorkflowGraph         `json:"graph"`
+	TriggerType   string                      `json:"trigger_type"`
+	TriggerConfig model.WorkflowTriggerConfig `json:"trigger_config"`
+	Conditions    model.WorkflowConditionSet  `json:"conditions"`
+	Actions       model.WorkflowActionList    `json:"actions"`
+	Graph         model.WorkflowGraph         `json:"graph"`
 }
 
 // CreateFromTemplateReqBody optionally names a workflow created from a template.

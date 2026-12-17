@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"bizMate/internal/api/permissions"
+	"bizMate/internal/api/authz"
 	"bizMate/internal/data/contracts"
 	"bizMate/internal/data/repository"
 	agentdomain "bizMate/internal/domain/agents"
@@ -252,7 +252,7 @@ func loadRunForActor(r *http.Request, queries *repository.Queries) (repository.A
 	if err != nil {
 		return repository.AgentRun{}, repository.Agent{}, httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Agent not found"))
 	}
-	if agent.OwnerID != userId && !permissions.HasPermissionRequest(r, repository.AgentObjectType, repository.PermissionLevelUpdate) {
+	if agent.OwnerID != userId && !authz.HasPermissionRequest(r, repository.AgentObjectType, repository.PermissionLevelUpdate) {
 		return repository.AgentRun{}, repository.Agent{}, httpx.NewError(http.StatusForbidden, i18n.ToLocalStringCtx(r.Context(), "You cannot access this agent run"))
 	}
 

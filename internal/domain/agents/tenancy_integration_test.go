@@ -154,7 +154,7 @@ func TestWorkspaceQueriesStayInsideTheTenant(t *testing.T) {
 		}
 	}
 
-	reason, err := permissionservice.CanActor(ctx, permissionservice.Actor{UserID: env.User.ID, WorkspaceID: other.ID},
+	reason, err := permissionservice.CanActor(ctx, env.Queries, permissionservice.Actor{UserID: env.User.ID, WorkspaceID: other.ID},
 		repository.TaskObjectType, uuid.Nil, repository.PermissionLevelRead)
 	if err != nil || reason != permissionservice.ReasonNotMember {
 		t.Fatalf("reason = %q, err = %v, want not_member", reason, err)
@@ -215,7 +215,7 @@ func TestCreditsStayInTheirWorkspace(t *testing.T) {
 	other := secondWorkspace(t, env)
 	enableAgentsFor(t, env, other.ID)
 
-	if _, err := credits.ReserveFor(ctx, env.Workspace.ID, env.User.ID, uuid.Nil, uuid.Nil, 10, credits.TargetUser); err != nil {
+	if _, err := credits.ReserveFor(ctx, env.Queries, env.Workspace.ID, env.User.ID, uuid.Nil, uuid.Nil, 10, credits.TargetUser); err != nil {
 		t.Fatalf("reserve: %v", err)
 	}
 

@@ -10,8 +10,8 @@ import (
 	"bizMate/internal/platform/i18n"
 	"bizMate/internal/platform/jobs"
 	"bizMate/internal/platform/shared"
+	"bizMate/internal/services/usertokens"
 	"fmt"
-	"strings"
 
 	"github.com/google/uuid"
 	"golang.org/x/crypto/bcrypt"
@@ -54,7 +54,7 @@ func updateUserLocale(r *http.Request, queries *repository.Queries, user *reposi
 
 // normalizeEmail lowercases emails (RFC 5321); mixed-case squatting defeated uniqueness and hijacked invites.
 func normalizeEmail(email string) string {
-	return strings.ToLower(strings.TrimSpace(email))
+	return usertokens.NormalizeEmail(email)
 }
 
 // bcrypt reads only 72 bytes; the validator counts characters, so multi-byte passwords need this byte check.

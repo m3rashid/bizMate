@@ -9,6 +9,7 @@ import (
 
 	"bizMate/infra/test/harness"
 	"bizMate/internal/data/repository"
+	"bizMate/internal/domain/model"
 	"bizMate/internal/platform/storage"
 
 	"github.com/google/uuid"
@@ -27,8 +28,8 @@ func createFileFormForTest(t *testing.T, env *testEnv) uuid.UUID {
 		Title: "File harness form", Description: "file test",
 		Active: &active, SendResponseEmail: &active,
 		AllowAnonymousResponses: &anonymous, AllowMultipleResponses: &multiple,
-		FormBody: repository.FormBody{
-			{ID: "file", Name: repository.FileUploadInput, Props: map[string]interface{}{"name": "resume", "label": "Resume"}},
+		FormBody: model.FormBody{
+			{ID: "file", Name: model.FileUploadInput, Props: map[string]interface{}{"name": "resume", "label": "Resume"}},
 		},
 	}); err != nil {
 		t.Fatalf("seed form: %v", err)

@@ -3,6 +3,7 @@ package forms
 import (
 	"bizMate/internal/data/contracts"
 	"bizMate/internal/data/repository"
+	formdomain "bizMate/internal/domain/forms"
 	"bizMate/internal/platform/authn"
 	"bizMate/internal/platform/httpx"
 	"bizMate/internal/platform/i18n"
@@ -47,7 +48,7 @@ func updateFormBody(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Form not found"))
 	}
 
-	validationErrors := repository.ValidateFormBodyMeta(reqBody.FormBody)
+	validationErrors := formdomain.ValidateFormBodyMeta(reqBody.FormBody)
 	if len(validationErrors) > 0 {
 		jsonStr, err := json.Marshal(localizeFormValidationErrors(r.Context(), validationErrors))
 		go jobs.LogError(

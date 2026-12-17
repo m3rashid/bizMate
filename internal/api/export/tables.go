@@ -5,6 +5,7 @@ import (
 
 	"bizMate/internal/data/contracts"
 	"bizMate/internal/data/repository"
+	"bizMate/internal/domain/model"
 	"bizMate/internal/platform/httpx"
 	"bizMate/internal/platform/i18n"
 	"bizMate/internal/platform/shared"
@@ -75,8 +76,8 @@ func formResponseFields(r *http.Request, reqBody contracts.ExportTableFieldsReqB
 	}
 
 	seen := map[string]bool{}
-	var walk func(elements repository.FormBody)
-	walk = func(elements repository.FormBody) {
+	var walk func(elements model.FormBody)
+	walk = func(elements model.FormBody) {
 		for _, element := range elements {
 			name, hasName := element.Props["name"].(string)
 			label, hasLabel := element.Props["label"].(string)

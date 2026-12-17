@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	"bizMate/internal/data/repository"
+	"bizMate/internal/domain/model"
 )
 
 // LookupPath resolves a dotted path ("trigger.task_id") against the trigger payload; the "trigger." prefix is optional.
@@ -30,7 +30,7 @@ func LookupPath(payload map[string]interface{}, path string) (interface{}, bool)
 }
 
 // EvaluateConditions applies the stored tree: root Match joins groups, group Match joins conditions; empty runs all.
-func EvaluateConditions(set repository.WorkflowConditionSet, payload map[string]interface{}) bool {
+func EvaluateConditions(set model.WorkflowConditionSet, payload map[string]interface{}) bool {
 	if len(set.Groups) == 0 {
 		return true
 	}
@@ -59,7 +59,7 @@ func EvaluateConditions(set repository.WorkflowConditionSet, payload map[string]
 	return !any
 }
 
-func EvaluateCondition(condition repository.WorkflowCondition, payload map[string]interface{}) bool {
+func EvaluateCondition(condition model.WorkflowCondition, payload map[string]interface{}) bool {
 	actual, exists := LookupPath(payload, condition.Field)
 	operator := condition.Operator
 	if operator == "" {

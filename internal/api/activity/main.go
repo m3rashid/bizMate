@@ -3,7 +3,7 @@ package activity
 import (
 	"net/http"
 
-	"bizMate/internal/api/permissions"
+	"bizMate/internal/api/authz"
 	"bizMate/internal/data/repository"
 	"bizMate/internal/platform/authn"
 	"bizMate/internal/platform/httpx"
@@ -15,7 +15,7 @@ func SetupHTTP(initialRoute string, mux *http.ServeMux) {
 		"GET "+initialRoute+"/all",
 		httpx.Handler(paginateWorkspaceActivity),
 		authn.CheckAuthWithWorkspace,
-		permissions.CheckPermission(repository.ActivityObjectType, repository.PermissionLevelRead),
+		authz.CheckPermission(repository.ActivityObjectType, repository.PermissionLevelRead),
 	)
 
 	httpx.Route(
@@ -23,7 +23,7 @@ func SetupHTTP(initialRoute string, mux *http.ServeMux) {
 		"GET "+initialRoute+"/export",
 		httpx.Handler(exportWorkspaceActivity),
 		authn.CheckAuthWithWorkspace,
-		permissions.CheckPermission(repository.ActivityObjectType, repository.PermissionLevelExport),
+		authz.CheckPermission(repository.ActivityObjectType, repository.PermissionLevelExport),
 	)
 
 	httpx.Route(
@@ -31,6 +31,6 @@ func SetupHTTP(initialRoute string, mux *http.ServeMux) {
 		"GET "+initialRoute+"/user/{email}/all",
 		httpx.Handler(paginateSingleUserActivity),
 		authn.CheckAuthWithWorkspace,
-		permissions.CheckPermission(repository.ActivityObjectType, repository.PermissionLevelRead),
+		authz.CheckPermission(repository.ActivityObjectType, repository.PermissionLevelRead),
 	)
 }

@@ -1,37 +1,41 @@
-package repository
+package forms
 
-import "testing"
+import (
+	"testing"
+
+	"bizMate/internal/domain/model"
+)
 
 func TestSelectFormElementsRequireValidOptions(t *testing.T) {
-	base := FormElementType{
+	base := model.FormElementType{
 		ID:   "field",
-		Name: SingleSelectInput,
+		Name: model.SingleSelectInput,
 		Props: map[string]interface{}{
 			"name": "choice", "label": "Choice",
 		},
 	}
-	if errs := base.validateFormElementInstance(); len(errs) == 0 {
+	if errs := validateFormElementInstance(base); len(errs) == 0 {
 		t.Fatal("missing options should be rejected")
 	}
 
 	base.Props["options"] = []interface{}{42}
-	if errs := base.validateFormElementInstance(); len(errs) == 0 {
+	if errs := validateFormElementInstance(base); len(errs) == 0 {
 		t.Fatal("malformed options should be rejected")
 	}
 
 	base.Props["options"] = []interface{}{"one", map[string]interface{}{"value": "two", "label": "Two"}}
-	if errs := base.validateFormElementInstance(); len(errs) != 0 {
+	if errs := validateFormElementInstance(base); len(errs) != 0 {
 		t.Fatalf("valid options should pass, got %v", errs)
 	}
 }
 
 func TestPageJumpMustTargetAnExistingPage(t *testing.T) {
-	body := FormBody{
-		{ID: "a", Name: Input, Props: map[string]interface{}{"name": "a"}},
-		{ID: "b", Name: PageBreak, Props: map[string]interface{}{"logic": map[string]interface{}{
+	body := model.FormBody{
+		{ID: "a", Name: model.Input, Props: map[string]interface{}{"name": "a"}},
+		{ID: "b", Name: model.PageBreak, Props: map[string]interface{}{"logic": map[string]interface{}{
 			"jumps": []interface{}{map[string]interface{}{"condition": map[string]interface{}{}, "target": float64(3)}},
 		}}},
-		{ID: "c", Name: Input, Props: map[string]interface{}{"name": "c"}},
+		{ID: "c", Name: model.Input, Props: map[string]interface{}{"name": "c"}},
 	}
 	if errs := ValidateFormBodyMeta(body); len(errs) == 0 {
 		t.Fatal("a jump past the last page must be rejected")
@@ -53,9 +57,9 @@ func TestPageJumpMustTargetAnExistingPage(t *testing.T) {
 }
 
 func TestLogicConditionsMustReferenceExistingFields(t *testing.T) {
-	body := FormBody{
-		{ID: "a", Name: Input, Props: map[string]interface{}{"name": "a"}},
-		{ID: "b", Name: Input, Props: map[string]interface{}{"name": "b", "logic": map[string]interface{}{
+	body := model.FormBody{
+		{ID: "a", Name: model.Input, Props: map[string]interface{}{"name": "a"}},
+		{ID: "b", Name: model.Input, Props: map[string]interface{}{"name": "b", "logic": map[string]interface{}{
 			"show": map[string]interface{}{
 				"match": "any",
 				"groups": []interface{}{map[string]interface{}{

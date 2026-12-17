@@ -1,7 +1,7 @@
 package forms
 
 import (
-	"bizMate/internal/data/repository"
+	"bizMate/internal/domain/model"
 	formservice "bizMate/internal/services/forms"
 	"testing"
 
@@ -9,9 +9,9 @@ import (
 )
 
 func TestResponseAssetIdsOnlyReadsFileFields(t *testing.T) {
-	formBody := repository.FormBody{
-		{Name: repository.FileUploadInput, Props: map[string]interface{}{"name": "resume"}},
-		{Name: repository.Input, Props: map[string]interface{}{"name": "note"}},
+	formBody := model.FormBody{
+		{Name: model.FileUploadInput, Props: map[string]interface{}{"name": "resume"}},
+		{Name: model.Input, Props: map[string]interface{}{"name": "note"}},
 	}
 	assetId := uuid.Must(uuid.NewV7())
 	ids := formservice.ResponseAssetIDs(formBody, map[string]interface{}{
@@ -28,8 +28,8 @@ func TestResponseAssetIdsOnlyReadsFileFields(t *testing.T) {
 }
 
 func TestFindResponseEmailNormalizesAndRequiresAValidAddress(t *testing.T) {
-	formBody := repository.FormBody{
-		{Name: repository.Input, Props: map[string]interface{}{"name": "contact", "type": "email"}},
+	formBody := model.FormBody{
+		{Name: model.Input, Props: map[string]interface{}{"name": "contact", "type": "email"}},
 	}
 	if got := formservice.FindResponseEmail(formBody, map[string]interface{}{"contact": "A@Example.COM"}); got != "a@example.com" {
 		t.Fatalf("email = %q, want normalized a@example.com", got)

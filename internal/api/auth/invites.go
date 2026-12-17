@@ -2,8 +2,8 @@ package auth
 
 import (
 	"bizMate/internal/data/contracts"
-	"bizMate/internal/data/dbx"
 	"bizMate/internal/data/repository"
+	"bizMate/internal/domain/model"
 	"bizMate/internal/domain/workflow"
 	"bizMate/internal/platform/authn"
 	"bizMate/internal/platform/httpx"
@@ -44,12 +44,7 @@ func acceptOrRejectWorkspaceInvite(w http.ResponseWriter, r *http.Request) error
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invite token is required"))
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 
 	user, err := queries.GetUserById(r.Context(), userId)
 	if err != nil {
@@ -67,11 +62,10 @@ func acceptOrRejectWorkspaceInvite(w http.ResponseWriter, r *http.Request) error
 	}
 
 	if *reqBody.Accepted {
-		tx, err := pgConn.Begin(r.Context())
+		tx, txQueries, err := httpx.BeginTx(r.Context())
 		if err != nil {
 			return httpx.NewError(http.StatusInternalServerError)
 		}
-		txQueries := queries.WithTx(tx)
 
 		invite, err := txQueries.GetInviteById(r.Context(), reqBody.InviteID)
 		if err != nil {
@@ -137,14 +131,14 @@ func acceptOrRejectWorkspaceInvite(w http.ResponseWriter, r *http.Request) error
 			repository.LogData{"invite_id": reqBody.InviteID.String()},
 		)
 		go sendInviteStatusUpdateToCreator(queries, invite, user.Name, true)
-		go workflow.Dispatch(context.Background(), invite.WorkspaceID, workflow.TriggerInviteAccepted, repository.WorkflowTriggerConfig{
+		go workflow.Dispatch(context.Background(), invite.WorkspaceID, workflow.TriggerInviteAccepted, model.WorkflowTriggerConfig{
 			"invite_id":     invite.ID.String(),
 			"email":         user.Email,
 			"user_id":       user.ID.String(),
 			"invited_by_id": invite.CreatedByID.String(),
 			"workspace_id":  invite.WorkspaceID.String(),
 		}, "invite_accepted:"+invite.ID.String())
-		go workflow.Dispatch(context.Background(), invite.WorkspaceID, workflow.TriggerUserJoined, repository.WorkflowTriggerConfig{
+		go workflow.Dispatch(context.Background(), invite.WorkspaceID, workflow.TriggerUserJoined, model.WorkflowTriggerConfig{
 			"user_id":      user.ID.String(),
 			"email":        user.Email,
 			"name":         user.Name,

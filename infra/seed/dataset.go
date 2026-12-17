@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"bizMate/internal/data/repository"
+	"bizMate/internal/domain/model"
 	"bizMate/internal/domain/workflow"
 	"bizMate/internal/services/roles"
 
@@ -106,7 +107,7 @@ type seedForm struct {
 	CreatedByID uuid.UUID
 	Title       string
 	Description string
-	Body        repository.FormBody
+	Body        model.FormBody
 	InputNames  []string
 	Active      bool
 }
@@ -161,9 +162,9 @@ type seedWorkflow struct {
 	Description   string
 	Enabled       bool
 	TriggerType   string
-	TriggerConfig repository.WorkflowTriggerConfig
-	Conditions    repository.WorkflowConditionSet
-	Actions       repository.WorkflowActionList
+	TriggerConfig model.WorkflowTriggerConfig
+	Conditions    model.WorkflowConditionSet
+	Actions       model.WorkflowActionList
 	CreatedByID   uuid.UUID
 }
 
@@ -476,8 +477,8 @@ func buildDataset(scale int, seed int64, now time.Time, password, passwordHash s
 			Description:   template.Description,
 			Enabled:       i%totalWorkspaces != 0,
 			TriggerType:   workflow.TriggerFormResponse,
-			TriggerConfig: repository.WorkflowTriggerConfig{"form_id": form.ID.String(), "event": "created"},
-			Conditions:    repository.WorkflowConditionSet{Match: "all", Groups: []repository.WorkflowConditionGroup{}},
+			TriggerConfig: model.WorkflowTriggerConfig{"form_id": form.ID.String(), "event": "created"},
+			Conditions:    model.WorkflowConditionSet{Match: "all", Groups: []model.WorkflowConditionGroup{}},
 			Actions:       template.Actions,
 			CreatedByID:   members[rnd2.Intn(len(members))],
 		})
@@ -501,14 +502,14 @@ func permissionsWithLevel(base repository.RolePermissions, level repository.Perm
 	return permissions
 }
 
-func makeFormBody(n int) (repository.FormBody, []string) {
+func makeFormBody(n int) (model.FormBody, []string) {
 	prefix := fmt.Sprintf("f%04d", n)
-	children := []repository.FormElementType{}
-	body := repository.FormBody{
-		{ID: prefix + "-heading", Name: repository.Heading, Props: map[string]interface{}{"text": "Share your feedback", "className": ""}, Children: children},
-		{ID: prefix + "-name", Name: repository.Input, Props: map[string]interface{}{"name": "fullName", "label": "Full name", "required": true, "labelClassName": "", "descriptionText": ""}, Children: children},
-		{ID: prefix + "-email", Name: repository.Input, Props: map[string]interface{}{"name": "email", "label": "Email", "required": true, "labelClassName": "", "descriptionText": ""}, Children: children},
-		{ID: prefix + "-feedback", Name: repository.TextareaInput, Props: map[string]interface{}{"name": "feedback", "label": "Feedback", "required": false, "labelClassName": "", "descriptionText": ""}, Children: children},
+	children := []model.FormElementType{}
+	body := model.FormBody{
+		{ID: prefix + "-heading", Name: model.Heading, Props: map[string]interface{}{"text": "Share your feedback", "className": ""}, Children: children},
+		{ID: prefix + "-name", Name: model.Input, Props: map[string]interface{}{"name": "fullName", "label": "Full name", "required": true, "labelClassName": "", "descriptionText": ""}, Children: children},
+		{ID: prefix + "-email", Name: model.Input, Props: map[string]interface{}{"name": "email", "label": "Email", "required": true, "labelClassName": "", "descriptionText": ""}, Children: children},
+		{ID: prefix + "-feedback", Name: model.TextareaInput, Props: map[string]interface{}{"name": "feedback", "label": "Feedback", "required": false, "labelClassName": "", "descriptionText": ""}, Children: children},
 	}
 	return body, []string{"fullName", "email", "feedback"}
 }

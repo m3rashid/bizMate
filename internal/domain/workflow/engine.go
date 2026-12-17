@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"bizMate/internal/data/repository"
+	"bizMate/internal/domain/model"
 	"bizMate/internal/platform/jobs"
 	notificationservice "bizMate/internal/services/notifications"
 	permissionservice "bizMate/internal/services/permissions"
@@ -71,8 +72,8 @@ type runContext struct {
 	workflow repository.Workflow
 	run      repository.WorkflowRun
 	payload  map[string]interface{}
-	actions  repository.WorkflowActionList
-	log      repository.WorkflowActionLogList
+	actions  model.WorkflowActionList
+	log      model.WorkflowActionLogList
 	index    int32
 	// nodeID is set when one graph node executes; it names the command instead of the action index.
 	nodeID string
@@ -114,7 +115,7 @@ func ExecuteRun(ctx context.Context, queries *repository.Queries, wf repository.
 		auditRun(ctx, queries, wf, run, RunStatusFailed, msg)
 		return
 	}
-	held, err := permissionservice.GetUserPermissions(ctx, wf.CreatedByID, wf.WorkspaceID)
+	held, err := permissionservice.GetUserPermissions(ctx, queries, wf.CreatedByID, wf.WorkspaceID)
 	if err != nil {
 		msg := "could not load the workflow owner's permissions"
 		persistRun(ctx, queries, run, RunStatusFailed, run.ActionLog, run.NextActionIndex, pgtype.Timestamptz{}, &msg, true)
@@ -148,7 +149,7 @@ func (r *runContext) loop() {
 			return
 		}
 		action := r.actions[r.index]
-		entry := repository.WorkflowActionLog{
+		entry := model.WorkflowActionLog{
 			Index:     len(r.log),
 			Type:      action.Type,
 			Input:     action.Config,
@@ -227,8 +228,8 @@ func (r *runContext) loop() {
 }
 
 // splice substitutes the taken branch's actions at the index and stores the list, so a delay inside the branch resumes.
-func (r *runContext) splice(nested repository.WorkflowActionList) {
-	next := make(repository.WorkflowActionList, 0, len(r.actions)-1+len(nested))
+func (r *runContext) splice(nested model.WorkflowActionList) {
+	next := make(model.WorkflowActionList, 0, len(r.actions)-1+len(nested))
 	next = append(next, r.actions[:r.index]...)
 	next = append(next, nested...)
 	next = append(next, r.actions[r.index+1:]...)
@@ -292,9 +293,9 @@ func retryBackoff(attempt int32) time.Duration {
 	return time.Duration(1<<(attempt-1)) * time.Minute
 }
 
-func persistRun(ctx context.Context, queries *repository.Queries, run repository.WorkflowRun, status string, actionLog repository.WorkflowActionLogList, index int32, resumeAt pgtype.Timestamptz, errMsg *string, finished bool) error {
+func persistRun(ctx context.Context, queries *repository.Queries, run repository.WorkflowRun, status string, actionLog model.WorkflowActionLogList, index int32, resumeAt pgtype.Timestamptz, errMsg *string, finished bool) error {
 	if actionLog == nil {
-		actionLog = repository.WorkflowActionLogList{}
+		actionLog = model.WorkflowActionLogList{}
 	}
 	var finishedAt pgtype.Timestamptz
 	if finished {

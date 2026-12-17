@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"bizMate/internal/data/repository"
+	"bizMate/internal/domain/model"
 )
 
 // TestRunResult is what the builder shows for a dry run: condition match, actions that would fire, templates rendered.
@@ -32,7 +33,7 @@ type ConditionCheck struct {
 }
 
 // TestWorkflow simulates a workflow against sample data without side effects.
-func TestWorkflow(wf repository.Workflow, payload repository.WorkflowTriggerConfig) TestRunResult {
+func TestWorkflow(wf repository.Workflow, payload model.WorkflowTriggerConfig) TestRunResult {
 	result := TestRunResult{
 		ConditionsMatched: EvaluateConditions(wf.Conditions, payload),
 		FailedConditions:  []ConditionCheck{},
@@ -94,7 +95,7 @@ func simulateGraph(result *TestRunResult, graph WorkflowGraph, payload map[strin
 	}
 }
 
-func ExplainConditions(set repository.WorkflowConditionSet, payload map[string]interface{}) []ConditionCheck {
+func ExplainConditions(set model.WorkflowConditionSet, payload map[string]interface{}) []ConditionCheck {
 	checks := []ConditionCheck{}
 	for _, group := range set.Groups {
 		for _, condition := range group.Conditions {
@@ -114,7 +115,7 @@ func ExplainConditions(set repository.WorkflowConditionSet, payload map[string]i
 	return checks
 }
 
-func simulateActions(result *TestRunResult, actions repository.WorkflowActionList, payload map[string]interface{}, depth int) {
+func simulateActions(result *TestRunResult, actions model.WorkflowActionList, payload map[string]interface{}, depth int) {
 	if depth > maxActionsPerRun {
 		return
 	}
@@ -156,7 +157,7 @@ func simulateActions(result *TestRunResult, actions repository.WorkflowActionLis
 	}
 }
 
-func conditionSetReferencesSteps(set repository.WorkflowConditionSet) bool {
+func conditionSetReferencesSteps(set model.WorkflowConditionSet) bool {
 	for _, group := range set.Groups {
 		for _, condition := range group.Conditions {
 			if strings.HasPrefix(strings.TrimSpace(condition.Field), "steps.") {

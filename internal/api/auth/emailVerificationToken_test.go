@@ -6,13 +6,11 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
-	"time"
 
 	"bizMate/internal/data/repository"
-	"bizMate/internal/platform/authn"
 	"bizMate/internal/platform/httpx"
+	"bizMate/internal/services/usertokens"
 
-	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
 )
 
@@ -25,125 +23,10 @@ func testEmailVerificationUser(passwordHash string) repository.User {
 	}
 }
 
-func TestEmailVerificationTokenRoundTrip(t *testing.T) {
-	setPasswordResetTestEnv()
-	user := testEmailVerificationUser("$2a$14$original-hash")
-
-	token, err := generateEmailVerificationToken(user.ID, user.Email, user.Password)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	claims, err := parseEmailVerificationToken(token)
-	if err != nil {
-		t.Fatalf("a freshly generated verification token must parse: %v", err)
-	}
-	if claims.userID() != user.ID {
-		t.Fatalf("subject = %s, want user id %s", claims.Subject, user.ID)
-	}
-	if claims.Purpose != emailVerificationTokenPurpose {
-		t.Fatalf("purpose = %q, want %q", claims.Purpose, emailVerificationTokenPurpose)
-	}
-	if !claims.matchesUser(user) {
-		t.Fatal("a token must match the user whose current password hash produced it")
-	}
-}
-
-func TestEmailVerificationTokenRejectsExpiredTamperedAndForeignTokens(t *testing.T) {
-	setPasswordResetTestEnv()
-	user := testEmailVerificationUser("$2a$14$original-hash")
-
-	expired, err := SignEmailVerificationToken(user.ID, user.Email, user.Password, time.Now().Add(-time.Minute))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := parseEmailVerificationToken(expired); err == nil {
-		t.Fatal("an expired verification token must be rejected")
-	}
-
-	token, err := generateEmailVerificationToken(user.ID, user.Email, user.Password)
-	if err != nil {
-		t.Fatal(err)
-	}
-	// flip a char early in the signature: the last one only touches base64 padding bits and decodes identically.
-	sigIndex := strings.LastIndex(token, ".") + 2
-	replacement := "A"
-	if token[sigIndex] == 'A' {
-		replacement = "B"
-	}
-	tampered := token[:sigIndex] + replacement + token[sigIndex+1:]
-	if _, err := parseEmailVerificationToken(tampered); err == nil {
-		t.Fatal("a tampered verification token must be rejected")
-	}
-
-	sessionToken, err := authn.GenerateJWT(user.ID, user.Email, "", 0, uuid.New())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := parseEmailVerificationToken(sessionToken); err == nil {
-		t.Fatal("a session JWT must not be usable as a verification token")
-	}
-
-	resetToken, err := generatePasswordResetToken(user.ID, user.Email, user.Password)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := parseEmailVerificationToken(resetToken); err == nil {
-		t.Fatal("a password reset token must not be usable as a verification token")
-	}
-
-	unsigned, err := jwt.NewWithClaims(jwt.SigningMethodNone, userActionTokenClaims{
-		Purpose:     emailVerificationTokenPurpose,
-		Fingerprint: emailVerificationFingerprint(user.Email, user.Password),
-		RegisteredClaims: jwt.RegisteredClaims{
-			Issuer:    userActionTokenIssuer,
-			Subject:   user.ID.String(),
-			ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Hour)),
-		},
-	}).SignedString(jwt.UnsafeAllowNoneSignatureType)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := parseEmailVerificationToken(unsigned); err == nil {
-		t.Fatal("a token with a non-HS256 algorithm must be rejected")
-	}
-}
-
-func TestEmailVerificationTokenIsInvalidatedByAPasswordChange(t *testing.T) {
-	setPasswordResetTestEnv()
-	user := testEmailVerificationUser("$2a$14$original-hash")
-
-	token, err := generateEmailVerificationToken(user.ID, user.Email, user.Password)
-	if err != nil {
-		t.Fatal(err)
-	}
-	claims, err := parseEmailVerificationToken(token)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	changed := user
-	changed.Password = "$2a$14$new-hash-after-reset"
-	if claims.matchesUser(changed) {
-		t.Fatal("a verification token must die once the stored password hash changes")
-	}
-
-	changedEmail := user
-	changedEmail.Email = "mallory@company.com"
-	if claims.matchesUser(changedEmail) {
-		t.Fatal("a verification token must die once the stored email changes")
-	}
-
-	other := testEmailVerificationUser(user.Password)
-	if claims.matchesUser(other) {
-		t.Fatal("a verification token must not match a different user")
-	}
-}
-
 func TestEmailVerificationLinkCarriesTheToken(t *testing.T) {
 	setPasswordResetTestEnv()
 	user := testEmailVerificationUser("$2a$14$original-hash")
-	token, err := generateEmailVerificationToken(user.ID, user.Email, user.Password)
+	token, err := usertokens.GenerateEmailVerification(user.ID, user.Email, user.Password)
 	if err != nil {
 		t.Fatal(err)
 	}

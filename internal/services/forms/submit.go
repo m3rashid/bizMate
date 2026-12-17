@@ -8,6 +8,7 @@ import (
 
 	"bizMate/internal/data/dbx"
 	"bizMate/internal/data/repository"
+	"bizMate/internal/domain/model"
 	"bizMate/internal/domain/workflow"
 	"bizMate/internal/platform/jobs"
 	"bizMate/internal/platform/shared"
@@ -150,7 +151,7 @@ func SubmitResponse(ctx context.Context, queries *repository.Queries, input Subm
 				}
 			}
 			ClearDraft(ctx, form, input.DraftKey)
-			go workflow.Dispatch(context.Background(), form.WorkspaceID, workflow.TriggerFormResponse, repository.WorkflowTriggerConfig{
+			go workflow.Dispatch(context.Background(), form.WorkspaceID, workflow.TriggerFormResponse, model.WorkflowTriggerConfig{
 				"event":        "updated",
 				"form_id":      form.ID.String(),
 				"form_title":   form.Title,

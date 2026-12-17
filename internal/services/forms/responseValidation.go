@@ -1,7 +1,7 @@
 package forms
 
 import (
-	"bizMate/internal/data/repository"
+	"bizMate/internal/domain/model"
 	"bizMate/internal/domain/workflow"
 	"bizMate/internal/platform/i18n"
 	"fmt"
@@ -11,7 +11,7 @@ import (
 )
 
 // CollectFormElements flattens the form body into a map keyed by props.name, the key responses are submitted under.
-func CollectFormElements(formBody repository.FormBody, elements map[string]repository.FormElementType) {
+func CollectFormElements(formBody model.FormBody, elements map[string]model.FormElementType) {
 	for _, element := range formBody {
 		if name, ok := element.Props["name"].(string); ok && name != "" {
 			elements[name] = element
@@ -35,29 +35,29 @@ func isEmptyResponse(value interface{}) bool {
 	}
 }
 
-func ElementIsVisible(element repository.FormElementType, responses map[string]interface{}) bool {
-	logic := repository.ParseFormLogic(element)
+func ElementIsVisible(element model.FormElementType, responses map[string]interface{}) bool {
+	logic := model.ParseFormLogic(element)
 	if logic.Show == nil {
 		return true
 	}
 	return workflow.EvaluateConditions(*logic.Show, responses)
 }
 
-func elementIsRequired(element repository.FormElementType, responses map[string]interface{}) bool {
+func elementIsRequired(element model.FormElementType, responses map[string]interface{}) bool {
 	if !ElementIsVisible(element, responses) {
 		return false
 	}
 	if required, ok := element.Props["required"].(bool); ok && required {
 		return true
 	}
-	logic := repository.ParseFormLogic(element)
+	logic := model.ParseFormLogic(element)
 	if logic.Require == nil {
 		return false
 	}
 	return workflow.EvaluateConditions(*logic.Require, responses)
 }
 
-func elementAllowsOther(element repository.FormElementType) bool {
+func elementAllowsOther(element model.FormElementType) bool {
 	allowOther, ok := element.Props["allowOther"].(bool)
 	return ok && allowOther
 }
@@ -123,7 +123,7 @@ func validateWidgetValue(lang, name string, value interface{}) string {
 }
 
 // validateTextConstraints enforces the designer's length and pattern rules.
-func validateTextConstraints(lang, name string, element repository.FormElementType, text string) []string {
+func validateTextConstraints(lang, name string, element model.FormElementType, text string) []string {
 	errorArr := []string{}
 	length := float64(len([]rune(text)))
 	if minLength, ok := numberProp(element.Props["minLength"]); ok && length < minLength {
@@ -164,15 +164,15 @@ func parseFormDate(value string) (time.Time, error) {
 }
 
 type logicPage struct {
-	elements  []repository.FormElementType
-	pageBreak *repository.FormElementType
+	elements  []model.FormElementType
+	pageBreak *model.FormElementType
 }
 
 // visibleElementCount matches browser page grouping, dropping hidden elements before deciding emptiness.
-func visibleElementCount(elements []repository.FormElementType, responses map[string]interface{}) int {
+func visibleElementCount(elements []model.FormElementType, responses map[string]interface{}) int {
 	count := 0
-	var walk func(items []repository.FormElementType)
-	walk = func(items []repository.FormElementType) {
+	var walk func(items []model.FormElementType)
+	walk = func(items []model.FormElementType) {
 		for _, element := range items {
 			if ElementIsVisible(element, responses) {
 				count++
@@ -189,7 +189,7 @@ func nextPageIndex(pages []logicPage, current int, responses map[string]interfac
 	target := current + 1
 	jumped := false
 	if pageBreak := pages[current].pageBreak; pageBreak != nil {
-		for _, jump := range repository.ParseFormLogic(*pageBreak).Jumps {
+		for _, jump := range model.ParseFormLogic(*pageBreak).Jumps {
 			if !workflow.EvaluateConditions(jump.Condition, responses) {
 				continue
 			}
@@ -224,11 +224,11 @@ func nextPageIndex(pages []logicPage, current int, responses map[string]interfac
 	return current
 }
 
-func formPages(formBody repository.FormBody) []logicPage {
+func formPages(formBody model.FormBody) []logicPage {
 	pages := []logicPage{{}}
 	for index := range formBody {
 		element := formBody[index]
-		if element.Name == repository.PageBreak {
+		if element.Name == model.PageBreak {
 			pages[len(pages)-1].pageBreak = &formBody[index]
 			pages = append(pages, logicPage{})
 			continue
@@ -241,7 +241,7 @@ func formPages(formBody repository.FormBody) []logicPage {
 // pageIsDisplayable: a page shows when its page break is not hidden and at least one element is visible.
 func pageIsDisplayable(page logicPage, responses map[string]interface{}) bool {
 	if page.pageBreak != nil {
-		logic := repository.ParseFormLogic(*page.pageBreak)
+		logic := model.ParseFormLogic(*page.pageBreak)
 		if logic.Show != nil && !workflow.EvaluateConditions(*logic.Show, responses) {
 			return false
 		}
@@ -259,15 +259,15 @@ func firstPageIndex(pages []logicPage, responses map[string]interface{}) int {
 }
 
 // ReachableFieldNames follows the page flow; nil without page breaks. shortcut: backward jumps stop the walk.
-func ReachableFieldNames(formBody repository.FormBody, responses map[string]interface{}) map[string]bool {
+func ReachableFieldNames(formBody model.FormBody, responses map[string]interface{}) map[string]bool {
 	pages := formPages(formBody)
 	if len(pages) == 1 {
 		return nil
 	}
 
 	reachable := map[string]bool{}
-	var collect func(elements []repository.FormElementType)
-	collect = func(elements []repository.FormElementType) {
+	var collect func(elements []model.FormElementType)
+	collect = func(elements []model.FormElementType) {
 		for _, element := range elements {
 			if name, ok := element.Props["name"].(string); ok && name != "" {
 				reachable[name] = true
@@ -285,7 +285,7 @@ func ReachableFieldNames(formBody repository.FormBody, responses map[string]inte
 }
 
 // PruneUnreachableResponses drops answers to skipped pages, so unvalidated values are not stored.
-func PruneUnreachableResponses(formBody repository.FormBody, responses map[string]interface{}) {
+func PruneUnreachableResponses(formBody model.FormBody, responses map[string]interface{}) {
 	reachable := ReachableFieldNames(formBody, responses)
 	if reachable == nil {
 		return
@@ -298,10 +298,10 @@ func PruneUnreachableResponses(formBody repository.FormBody, responses map[strin
 }
 
 // HiddenByAncestor marks elements inside a hidden parent: hiding a section hides everything in it.
-func HiddenByAncestor(formBody repository.FormBody, responses map[string]interface{}) map[string]bool {
+func HiddenByAncestor(formBody model.FormBody, responses map[string]interface{}) map[string]bool {
 	hidden := map[string]bool{}
-	var walk func(items []repository.FormElementType, ancestorHidden bool)
-	walk = func(items []repository.FormElementType, ancestorHidden bool) {
+	var walk func(items []model.FormElementType, ancestorHidden bool)
+	walk = func(items []model.FormElementType, ancestorHidden bool) {
 		for _, element := range items {
 			if ancestorHidden {
 				if name, ok := element.Props["name"].(string); ok && name != "" {
@@ -316,8 +316,8 @@ func HiddenByAncestor(formBody repository.FormBody, responses map[string]interfa
 }
 
 // ValidateFormResponses rejects unknown fields, requires required ones non-empty, and type-checks values per element.
-func ValidateFormResponses(lang string, formBody repository.FormBody, responses map[string]interface{}) []string {
-	elements := map[string]repository.FormElementType{}
+func ValidateFormResponses(lang string, formBody model.FormBody, responses map[string]interface{}) []string {
+	elements := map[string]model.FormElementType{}
 	CollectFormElements(formBody, elements)
 
 	validationErrors := []string{}
@@ -339,11 +339,11 @@ func ValidateFormResponses(lang string, formBody repository.FormBody, responses 
 		}
 
 		switch element.Name {
-		case repository.TogglerInput:
+		case model.TogglerInput:
 			if _, isBool := value.(bool); !isBool {
 				validationErrors = append(validationErrors, i18n.ToLocalStringInLang(lang, "field \"{{.Name}}\" must be a boolean", map[string]interface{}{"Name": name}))
 			}
-		case repository.SingleSelectInput, repository.RadioInput:
+		case model.SingleSelectInput, model.RadioInput:
 			option, isString := value.(string)
 			if !isString || option == "" {
 				validationErrors = append(validationErrors, i18n.ToLocalStringInLang(lang, "field \"{{.Name}}\" must be a non-empty string", map[string]interface{}{"Name": name}))
@@ -352,7 +352,7 @@ func ValidateFormResponses(lang string, formBody repository.FormBody, responses 
 			if !optionValues(element.Props["options"])[option] && !elementAllowsOther(element) {
 				validationErrors = append(validationErrors, i18n.ToLocalStringInLang(lang, "field \"{{.Name}}\": \"{{.Option}}\" is not one of its options", map[string]interface{}{"Name": name, "Option": option}))
 			}
-		case repository.MultiSelectInput:
+		case model.MultiSelectInput:
 			selected, isList := value.([]interface{})
 			if !isList {
 				validationErrors = append(validationErrors, i18n.ToLocalStringInLang(lang, "field \"{{.Name}}\" must be a list", map[string]interface{}{"Name": name}))
@@ -376,7 +376,7 @@ func ValidateFormResponses(lang string, formBody repository.FormBody, responses 
 			if maxSelections, ok := numberProp(element.Props["maxSelections"]); ok && float64(len(selected)) > maxSelections {
 				validationErrors = append(validationErrors, i18n.ToLocalStringInLang(lang, "field \"{{.Name}}\" allows at most {{.Max}} selections", map[string]interface{}{"Name": name, "Max": maxSelections}))
 			}
-		case repository.NumberInput:
+		case model.NumberInput:
 			if text, ok := value.(string); ok && text == "" {
 				continue
 			}
@@ -391,7 +391,7 @@ func ValidateFormResponses(lang string, formBody repository.FormBody, responses 
 			if max, ok := numberProp(element.Props["max"]); ok && number > max {
 				validationErrors = append(validationErrors, i18n.ToLocalStringInLang(lang, "field \"{{.Name}}\" must be at most {{.Max}}", map[string]interface{}{"Name": name, "Max": max}))
 			}
-		case repository.RatingInput:
+		case model.RatingInput:
 			if text, ok := value.(string); ok && text == "" {
 				continue
 			}
@@ -403,18 +403,18 @@ func ValidateFormResponses(lang string, formBody repository.FormBody, responses 
 			if !isNumber || number != math.Trunc(number) || number < 1 || number > max {
 				validationErrors = append(validationErrors, i18n.ToLocalStringInLang(lang, "field \"{{.Name}}\" must be a rating from 1 to {{.Max}}", map[string]interface{}{"Name": name, "Max": max}))
 			}
-		case repository.FileUploadInput:
+		case model.FileUploadInput:
 			fileId, isString := value.(string)
 			if !isString {
 				validationErrors = append(validationErrors, i18n.ToLocalStringInLang(lang, "field \"{{.Name}}\" must be a string", map[string]interface{}{"Name": name}))
 			} else if len(fileId) > maxResponseValueLength {
 				validationErrors = append(validationErrors, i18n.ToLocalStringInLang(lang, "field \"{{.Name}}\" exceeds the maximum length of {{.Max}} characters", map[string]interface{}{"Name": name, "Max": maxResponseValueLength}))
 			}
-		case repository.HiddenInput:
+		case model.HiddenInput:
 			if _, isString := value.(string); !isString {
 				validationErrors = append(validationErrors, i18n.ToLocalStringInLang(lang, "field \"{{.Name}}\" must be a string", map[string]interface{}{"Name": name}))
 			}
-		case repository.Input, repository.TextareaInput, repository.PhoneNumberInput, repository.RichTextInput:
+		case model.Input, model.TextareaInput, model.PhoneNumberInput, model.RichTextInput:
 			text, isString := value.(string)
 			if !isString {
 				validationErrors = append(validationErrors, i18n.ToLocalStringInLang(lang, "field \"{{.Name}}\" must be a string", map[string]interface{}{"Name": name}))
@@ -423,10 +423,10 @@ func ValidateFormResponses(lang string, formBody repository.FormBody, responses 
 			if err := validateScalarValue(lang, name, value); err != "" {
 				validationErrors = append(validationErrors, err)
 			}
-			if element.Name == repository.Input || element.Name == repository.TextareaInput {
+			if element.Name == model.Input || element.Name == model.TextareaInput {
 				validationErrors = append(validationErrors, validateTextConstraints(lang, name, element, text)...)
 			}
-		case repository.DateInput:
+		case model.DateInput:
 			dateText, isString := value.(string)
 			if !isString {
 				validationErrors = append(validationErrors, i18n.ToLocalStringInLang(lang, "field \"{{.Name}}\" must be a string", map[string]interface{}{"Name": name}))

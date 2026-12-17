@@ -56,12 +56,10 @@ func doAs(t *testing.T, member harness.Member, method, path string, body any) ha
 }
 
 func TestLogoutIsPostAndRejectsForeignOrigin(t *testing.T) {
-	prevEnv := env.Env
-	t.Cleanup(func() { env.Env = prevEnv })
-	env.Env = env.Environment{
+	harness.UseTestEnv(t, env.Environment{
 		IsProduction:   false,
 		FrontendOrigin: "https://app.example.com",
-	}
+	})
 
 	mux := http.NewServeMux()
 	SetupHTTP("/api/auth", mux)

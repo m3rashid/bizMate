@@ -1,4 +1,4 @@
-package repository
+package mongostore
 
 import (
 	"context"
@@ -10,6 +10,8 @@ import (
 	"go.mongodb.org/mongo-driver/mongo"
 	"go.mongodb.org/mongo-driver/mongo/options"
 )
+
+const FORM_VIEWS_COLLECTION_NAME = "form_views"
 
 // FormView keeps one document per form and viewer; repeat views update it so traffic cannot grow the collection.
 type FormView struct {

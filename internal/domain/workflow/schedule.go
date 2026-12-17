@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"bizMate/internal/data/repository"
+	"bizMate/internal/domain/model"
 )
 
 // StartScheduler re-enqueues Postgres-resident work (due runs, schedules, lost messages); idempotency keeps it safe.
@@ -67,7 +68,7 @@ func RunScheduledWorkflows(ctx context.Context, queries *repository.Queries) {
 		if !due {
 			continue
 		}
-		payload := repository.WorkflowTriggerConfig{"scheduled_at": now().UTC().Format(time.RFC3339)}
+		payload := model.WorkflowTriggerConfig{"scheduled_at": now().UTC().Format(time.RFC3339)}
 		run, err := startRun(ctx, queries, wf, TriggerSchedule, Source{}, payload, key, 0)
 		if err != nil || run == nil {
 			continue

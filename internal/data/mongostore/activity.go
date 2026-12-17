@@ -1,4 +1,4 @@
-package repository
+package mongostore
 
 import (
 	"context"
@@ -9,7 +9,12 @@ import (
 	"go.mongodb.org/mongo-driver/bson/primitive"
 	"go.mongodb.org/mongo-driver/mongo"
 	"go.mongodb.org/mongo-driver/mongo/options"
+
+	// repository types still shared with the Postgres layer; split when they diverge.
+	"bizMate/internal/data/repository"
 )
+
+const LOG_COLLECTION_NAME = "logs"
 
 type LogLevel int
 
@@ -19,7 +24,6 @@ const (
 	LogLevelError
 )
 
-type LogData map[string]interface{}
 type Log struct {
 	ID          primitive.ObjectID `json:"id" bson:"_id"`
 	Time        time.Time          `json:"time" bson:"time"`
@@ -28,7 +32,7 @@ type Log struct {
 	WorkspaceID string             `json:"workspaceId" bson:"wId"`
 	ObjectType  string             `json:"objectType" bson:"oType"`
 	Code        string             `json:"code" bson:"code"`
-	Data        LogData            `json:"data" bson:"data"`
+	Data        repository.LogData `json:"data" bson:"data"`
 }
 
 func InsertLogs(ctx context.Context, db *mongo.Database, logs []interface{}) error {

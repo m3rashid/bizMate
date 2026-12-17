@@ -7,9 +7,8 @@ import (
 	"net/http"
 	"strings"
 
-	"bizMate/internal/api/permissions"
+	"bizMate/internal/api/authz"
 	"bizMate/internal/data/contracts"
-	"bizMate/internal/data/dbx"
 	"bizMate/internal/data/repository"
 	"bizMate/internal/platform/authn"
 	"bizMate/internal/platform/httpx"
@@ -38,11 +37,7 @@ func updateAllowance(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid user ID"))
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 	period := pgtype.Date{Time: credits.CurrentPeriod(), Valid: true}
 
 	member, err := queries.IsUserWorkspaceMember(r.Context(), repository.IsUserWorkspaceMemberParams{
@@ -57,12 +52,11 @@ func updateAllowance(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	// the allowance row and the account limit must move together
-	tx, err := pgConn.Begin(r.Context())
+	tx, txQueries, err := httpx.BeginTx(r.Context())
 	if err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
 	defer tx.Rollback(r.Context())
-	txQueries := queries.WithTx(tx)
 	if _, err := txQueries.UpsertUserAllowance(r.Context(), repository.UpsertUserAllowanceParams{
 		WorkspaceID: workspaceId,
 		UserID:      targetUserID,
@@ -162,7 +156,7 @@ func getUsage(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	// admins see every member's allowance and the per-agent breakdown
-	if permissions.HasPermissionRequest(r, repository.AgentObjectType, repository.PermissionLevelUpdate) {
+	if authz.HasPermissionRequest(r, repository.AgentObjectType, repository.PermissionLevelUpdate) {
 		users, err := queries.ListAllowanceAccountsForWorkspace(r.Context(), repository.ListAllowanceAccountsForWorkspaceParams{
 			WorkspaceID: workspaceId,
 			PeriodStart: period,

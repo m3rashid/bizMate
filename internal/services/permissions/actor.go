@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 
-	"bizMate/internal/data/dbx"
 	"bizMate/internal/data/repository"
 
 	"github.com/google/uuid"
@@ -80,16 +79,10 @@ func scopeAllows(scopes []repository.AgentScope, objectType repository.ObjectTyp
 }
 
 // CanActor loads what Evaluate needs and applies it; used by HTTP, agent executor and MCP, so it must stay fiber-free.
-func CanActor(ctx context.Context, actor Actor, objectType repository.ObjectType, objectID uuid.UUID, level repository.PermissionLevel) (Reason, error) {
+func CanActor(ctx context.Context, queries *repository.Queries, actor Actor, objectType repository.ObjectType, objectID uuid.UUID, level repository.PermissionLevel) (Reason, error) {
 	if actor.UserID == uuid.Nil || actor.WorkspaceID == uuid.Nil {
 		return ReasonNotMember, nil
 	}
-
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return "", err
-	}
-	queries := repository.New(pgConn)
 
 	member, err := queries.IsUserWorkspaceMember(ctx, repository.IsUserWorkspaceMemberParams{
 		UserID:      actor.UserID,
@@ -104,7 +97,7 @@ func CanActor(ctx context.Context, actor Actor, objectType repository.ObjectType
 
 	// Management endpoints check the user's own RBAC; only agent actions go through the agent intersection.
 	if actor.AgentID == nil {
-		userPermissions, err := GetUserPermissionsUncached(ctx, actor.UserID, actor.WorkspaceID)
+		userPermissions, err := GetUserPermissionsUncached(ctx, queries, actor.UserID, actor.WorkspaceID)
 		if err != nil {
 			return "", err
 		}
@@ -169,7 +162,7 @@ func CanActor(ctx context.Context, actor Actor, objectType repository.ObjectType
 		_ = json.Unmarshal(policyRow.ForbiddenObjectTypes, &policy.ForbiddenObjectTypes)
 	}
 
-	ownerPermissions, err := GetUserPermissionsUncached(ctx, actor.UserID, actor.WorkspaceID)
+	ownerPermissions, err := GetUserPermissionsUncached(ctx, queries, actor.UserID, actor.WorkspaceID)
 	if err != nil {
 		return "", err
 	}

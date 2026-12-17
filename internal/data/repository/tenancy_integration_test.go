@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	"bizMate/internal/domain/model"
+
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -314,7 +316,7 @@ func TestTenantIsolation(t *testing.T) {
 		Title: "A private survey", Description: "cross-tenant probe",
 		Active: &active, SendResponseEmail: &active,
 		AllowAnonymousResponses: &anonymous, AllowMultipleResponses: &multiple,
-		FormBody: FormBody{},
+		FormBody: model.FormBody{},
 	}); err != nil {
 		t.Fatalf("seed form: %v", err)
 	}
@@ -348,7 +350,7 @@ func TestTenantIsolation(t *testing.T) {
 		// omitted optional switches keep their stored value instead of NULLing
 		if err := queries.UpdateForm(ctx, UpdateFormParams{
 			ID: formID, WorkspaceID: workspaceA.ID, Title: "A private survey", Description: "cross-tenant probe",
-			NotificationRules: FormNotificationRuleList{},
+			NotificationRules: model.FormNotificationRuleList{},
 		}); err != nil {
 			t.Fatalf("partial update: %v", err)
 		}
@@ -551,7 +553,7 @@ func TestTenantIsolation(t *testing.T) {
 			Title: "B survey", Description: "response probe",
 			Active: &active, SendResponseEmail: &active,
 			AllowAnonymousResponses: &anonymous, AllowMultipleResponses: &multiple,
-			FormBody: FormBody{},
+			FormBody: model.FormBody{},
 		}); err != nil {
 			t.Fatalf("seed form B: %v", err)
 		}
@@ -596,7 +598,7 @@ func TestTenantIsolation(t *testing.T) {
 		pagingFormID := mustUuidV7(t)
 		if err := queries.CreateForm(ctx, CreateFormParams{
 			ID: pagingFormID, WorkspaceID: workspaceA.ID, CreatedByID: userA,
-			Title: "paging probe", Description: "keyset probe", FormBody: FormBody{},
+			Title: "paging probe", Description: "keyset probe", FormBody: model.FormBody{},
 		}); err != nil {
 			t.Fatalf("seed paging form: %v", err)
 		}

@@ -3,7 +3,7 @@ package projects
 import (
 	"net/http"
 
-	"bizMate/internal/api/permissions"
+	"bizMate/internal/api/authz"
 	"bizMate/internal/data/repository"
 	"bizMate/internal/platform/authn"
 	"bizMate/internal/platform/httpx"
@@ -15,7 +15,7 @@ func SetupHTTP(initialRoute string, mux *http.ServeMux) {
 		"GET "+initialRoute+"/all",
 		httpx.Handler(paginateProjects),
 		authn.CheckAuthWithWorkspace,
-		permissions.CheckPermission(repository.ProjectObjectType, repository.PermissionLevelRead),
+		authz.CheckPermission(repository.ProjectObjectType, repository.PermissionLevelRead),
 	)
 
 	httpx.Route(
@@ -23,7 +23,7 @@ func SetupHTTP(initialRoute string, mux *http.ServeMux) {
 		"GET "+initialRoute+"/one/{projectId}",
 		httpx.Handler(getProject),
 		authn.CheckAuthWithWorkspace,
-		permissions.CheckPermission(repository.ProjectObjectType, repository.PermissionLevelRead),
+		authz.CheckPermission(repository.ProjectObjectType, repository.PermissionLevelRead),
 	)
 
 	httpx.Route(
@@ -31,7 +31,7 @@ func SetupHTTP(initialRoute string, mux *http.ServeMux) {
 		"POST "+initialRoute+"/create",
 		httpx.Handler(createProject),
 		authn.CheckAuthWithWorkspace,
-		permissions.CheckPermission(repository.ProjectObjectType, repository.PermissionLevelCreate),
+		authz.CheckPermission(repository.ProjectObjectType, repository.PermissionLevelCreate),
 	)
 
 	httpx.Route(
@@ -39,7 +39,7 @@ func SetupHTTP(initialRoute string, mux *http.ServeMux) {
 		"POST "+initialRoute+"/update",
 		httpx.Handler(updateProject),
 		authn.CheckAuthWithWorkspace,
-		permissions.CheckPermission(repository.ProjectObjectType, repository.PermissionLevelUpdate),
+		authz.CheckPermission(repository.ProjectObjectType, repository.PermissionLevelUpdate),
 	)
 
 	httpx.Route(
@@ -47,6 +47,6 @@ func SetupHTTP(initialRoute string, mux *http.ServeMux) {
 		"POST "+initialRoute+"/delete/{projectId}",
 		httpx.Handler(deleteProject),
 		authn.CheckAuthWithWorkspace,
-		permissions.CheckPermission(repository.ProjectObjectType, repository.PermissionLevelDelete),
+		authz.CheckPermission(repository.ProjectObjectType, repository.PermissionLevelDelete),
 	)
 }

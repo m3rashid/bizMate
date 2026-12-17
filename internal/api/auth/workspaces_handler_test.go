@@ -9,6 +9,7 @@ import (
 
 	"bizMate/infra/test/harness"
 	"bizMate/internal/data/repository"
+	"bizMate/internal/domain/model"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -47,7 +48,7 @@ func newForm(t *testing.T, env *harness.Env, workspaceID uuid.UUID) uuid.UUID {
 		Title: "Handler form", Description: "handler test",
 		Active: &active, SendResponseEmail: &active,
 		AllowAnonymousResponses: &anonymous, AllowMultipleResponses: &multiple,
-		FormBody: repository.FormBody{},
+		FormBody: model.FormBody{},
 	}); err != nil {
 		t.Fatalf("create form: %v", err)
 	}

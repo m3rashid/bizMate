@@ -189,7 +189,7 @@ func ProposeExternalAction(ctx context.Context, queries *repository.Queries, act
 		return uuid.Nil, uuid.Nil, errors.New("external action needs an agent")
 	}
 
-	reason, err := permissionservice.CanActor(ctx, actor, tool.ObjectType, uuid.Nil, tool.Level)
+	reason, err := permissionservice.CanActor(ctx, queries, actor, tool.ObjectType, uuid.Nil, tool.Level)
 	if err != nil {
 		return uuid.Nil, uuid.Nil, err
 	}

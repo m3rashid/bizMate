@@ -1,7 +1,7 @@
 package calendar
 
 import (
-	"bizMate/internal/api/permissions"
+	"bizMate/internal/api/authz"
 	"bizMate/internal/data/contracts"
 	"bizMate/internal/data/repository"
 	"bizMate/internal/platform/httpx"
@@ -350,7 +350,7 @@ func saveCalendarInvites(ctx context.Context, queries *repository.Queries, event
 
 // canManageCalendarEvent lets the creator edit or delete; everyone else needs workspace-wide admin rights.
 func canManageCalendarEvent(r *http.Request, creatorId, userId uuid.UUID) bool {
-	return creatorId == userId || permissions.HasPermissionRequest(r, repository.WorkspaceObjectType, repository.PermissionLevelAdmin)
+	return creatorId == userId || authz.HasPermissionRequest(r, repository.WorkspaceObjectType, repository.PermissionLevelAdmin)
 }
 
 // createCalendarEventRow inserts an event with its participants and invites.

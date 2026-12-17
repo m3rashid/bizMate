@@ -7,8 +7,8 @@ import (
 	"net/http"
 
 	"bizMate/internal/data/contracts"
-	"bizMate/internal/data/dbx"
 	"bizMate/internal/data/repository"
+	"bizMate/internal/domain/model"
 	"bizMate/internal/domain/workflow"
 	"bizMate/internal/platform/authn"
 	"bizMate/internal/platform/httpx"
@@ -17,11 +17,10 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-func definitionFromReq(req contracts.WorkflowDefinitionReqBody) repository.WorkflowDefinition {
-	return repository.WorkflowDefinition{
+func definitionFromReq(req contracts.WorkflowDefinitionReqBody) model.WorkflowDefinition {
+	return model.WorkflowDefinition{
 		TriggerType:   req.TriggerType,
 		TriggerConfig: req.TriggerConfig,
 		Conditions:    req.Conditions,
@@ -30,7 +29,7 @@ func definitionFromReq(req contracts.WorkflowDefinitionReqBody) repository.Workf
 	}
 }
 
-func validateDefinition(definition repository.WorkflowDefinition) error {
+func validateDefinition(definition model.WorkflowDefinition) error {
 	if !definition.Graph.IsEmpty() {
 		if len(definition.Actions) > 0 {
 			return errors.New("a workflow uses actions or a graph, not both")
@@ -77,24 +76,20 @@ func publishWorkflow(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid Workflow ID"))
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 	wf, err := queries.GetWorkflowById(r.Context(), repository.GetWorkflowByIdParams{ID: workflowId, WorkspaceID: workspaceId})
 	if err != nil {
 		return httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Workflow not found"))
 	}
 	definition := wf.Draft
 	if definition.IsEmpty() {
-		definition = repository.WorkflowDefinition{
+		definition = model.WorkflowDefinition{
 			TriggerType: wf.TriggerType, TriggerConfig: wf.TriggerConfig,
 			Conditions: wf.Conditions, Actions: wf.Actions, Graph: wf.Graph,
 		}
 	}
 
-	version, err := applyDefinition(r.Context(), queries, pgConn, wf, definition, userId)
+	version, err := applyDefinition(r.Context(), wf, definition, userId)
 	if err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
@@ -114,11 +109,7 @@ func rollbackWorkflowVersion(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid version"))
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 	wf, err := queries.GetWorkflowById(r.Context(), repository.GetWorkflowByIdParams{ID: workflowId, WorkspaceID: workspaceId})
 	if err != nil {
 		return httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Workflow not found"))
@@ -128,7 +119,7 @@ func rollbackWorkflowVersion(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Invalid version"))
 	}
 
-	published, err := applyDefinition(r.Context(), queries, pgConn, wf, version.Definition, userId)
+	published, err := applyDefinition(r.Context(), wf, version.Definition, userId)
 	if err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
@@ -151,13 +142,12 @@ func listWorkflowVersions(w http.ResponseWriter, r *http.Request) error {
 }
 
 // applyDefinition writes the definition live, snapshots it and clears the draft, all in one transaction.
-func applyDefinition(ctx context.Context, queries *repository.Queries, pgConn *pgxpool.Pool, wf repository.Workflow, definition repository.WorkflowDefinition, userId uuid.UUID) (repository.WorkflowVersion, error) {
-	tx, err := pgConn.Begin(ctx)
+func applyDefinition(ctx context.Context, wf repository.Workflow, definition model.WorkflowDefinition, userId uuid.UUID) (repository.WorkflowVersion, error) {
+	tx, txQueries, err := httpx.BeginTx(ctx)
 	if err != nil {
 		return repository.WorkflowVersion{}, err
 	}
 	defer tx.Rollback(ctx)
-	txQueries := queries.WithTx(tx)
 
 	if err := txQueries.UpdateWorkflow(ctx, repository.UpdateWorkflowParams{
 		ID:            wf.ID,

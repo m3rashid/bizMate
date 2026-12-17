@@ -8,6 +8,7 @@ import (
 
 	"bizMate/internal/data/dbx"
 	"bizMate/internal/data/repository"
+	"bizMate/internal/domain/model"
 	"bizMate/internal/domain/workflow"
 	"bizMate/internal/platform/shared"
 	"bizMate/internal/services/notifications"
@@ -185,7 +186,7 @@ func UpdateStatus(ctx context.Context, actor permissions.Actor, input StatusInpu
 		return repository.Task{}, ErrTaskNotFound
 	}
 
-	go workflow.Dispatch(context.Background(), actor.WorkspaceID, workflow.TriggerTask, repository.WorkflowTriggerConfig{
+	go workflow.Dispatch(context.Background(), actor.WorkspaceID, workflow.TriggerTask, model.WorkflowTriggerConfig{
 		"event":        "status_changed",
 		"task_id":      existing.ID.String(),
 		"status":       status,

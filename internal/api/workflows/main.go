@@ -3,7 +3,7 @@ package workflows
 import (
 	"net/http"
 
-	"bizMate/internal/api/permissions"
+	"bizMate/internal/api/authz"
 	"bizMate/internal/data/repository"
 	"bizMate/internal/platform/authn"
 	"bizMate/internal/platform/httpx"
@@ -15,7 +15,7 @@ func SetupHTTP(initialRoute string, mux *http.ServeMux) {
 		"GET "+initialRoute+"/all",
 		httpx.Handler(listWorkflows),
 		authn.CheckAuthWithWorkspace,
-		permissions.CheckPermission(repository.WorkflowObjectType, repository.PermissionLevelRead),
+		authz.CheckPermission(repository.WorkflowObjectType, repository.PermissionLevelRead),
 	)
 
 	httpx.Route(
@@ -23,7 +23,7 @@ func SetupHTTP(initialRoute string, mux *http.ServeMux) {
 		"GET "+initialRoute+"/meta",
 		httpx.Handler(getWorkflowMeta),
 		authn.CheckAuthWithWorkspace,
-		permissions.CheckPermission(repository.WorkflowObjectType, repository.PermissionLevelRead),
+		authz.CheckPermission(repository.WorkflowObjectType, repository.PermissionLevelRead),
 	)
 
 	// ServeMux rejects overlapping wildcards, so the two read routes share a pattern and dispatch inside workflowReadAction.
@@ -32,7 +32,7 @@ func SetupHTTP(initialRoute string, mux *http.ServeMux) {
 		"GET "+initialRoute+"/{workflowId}/{action}",
 		httpx.Handler(workflowReadAction),
 		authn.CheckAuthWithWorkspace,
-		permissions.CheckPermission(repository.WorkflowObjectType, repository.PermissionLevelRead),
+		authz.CheckPermission(repository.WorkflowObjectType, repository.PermissionLevelRead),
 	)
 
 	httpx.Route(
@@ -40,7 +40,7 @@ func SetupHTTP(initialRoute string, mux *http.ServeMux) {
 		"POST "+initialRoute+"/create",
 		httpx.Handler(createWorkflow),
 		authn.CheckAuthWithWorkspace,
-		permissions.CheckPermission(repository.WorkflowObjectType, repository.PermissionLevelCreate),
+		authz.CheckPermission(repository.WorkflowObjectType, repository.PermissionLevelCreate),
 	)
 
 	httpx.Route(
@@ -48,7 +48,7 @@ func SetupHTTP(initialRoute string, mux *http.ServeMux) {
 		"POST "+initialRoute+"/update",
 		httpx.Handler(updateWorkflow),
 		authn.CheckAuthWithWorkspace,
-		permissions.CheckPermission(repository.WorkflowObjectType, repository.PermissionLevelUpdate),
+		authz.CheckPermission(repository.WorkflowObjectType, repository.PermissionLevelUpdate),
 	)
 
 	httpx.Route(
@@ -56,7 +56,7 @@ func SetupHTTP(initialRoute string, mux *http.ServeMux) {
 		"POST "+initialRoute+"/delete/{workflowId}",
 		httpx.Handler(deleteWorkflow),
 		authn.CheckAuthWithWorkspace,
-		permissions.CheckPermission(repository.WorkflowObjectType, repository.PermissionLevelDelete),
+		authz.CheckPermission(repository.WorkflowObjectType, repository.PermissionLevelDelete),
 	)
 
 	// Same overlap reason: /{workflowId}/run, /draft and /publish share a pattern; /delete/{workflowId} stays more specific.
@@ -65,7 +65,7 @@ func SetupHTTP(initialRoute string, mux *http.ServeMux) {
 		"POST "+initialRoute+"/{workflowId}/{action}",
 		httpx.Handler(workflowAction),
 		authn.CheckAuthWithWorkspace,
-		permissions.CheckPermission(repository.WorkflowObjectType, repository.PermissionLevelUpdate),
+		authz.CheckPermission(repository.WorkflowObjectType, repository.PermissionLevelUpdate),
 	)
 
 	httpx.Route(
@@ -73,7 +73,7 @@ func SetupHTTP(initialRoute string, mux *http.ServeMux) {
 		"POST "+initialRoute+"/test",
 		httpx.Handler(testWorkflow),
 		authn.CheckAuthWithWorkspace,
-		permissions.CheckPermission(repository.WorkflowObjectType, repository.PermissionLevelUpdate),
+		authz.CheckPermission(repository.WorkflowObjectType, repository.PermissionLevelUpdate),
 	)
 
 	httpx.Route(
@@ -81,7 +81,7 @@ func SetupHTTP(initialRoute string, mux *http.ServeMux) {
 		"GET "+initialRoute+"/runs/all",
 		httpx.Handler(listRuns),
 		authn.CheckAuthWithWorkspace,
-		permissions.CheckPermission(repository.WorkflowObjectType, repository.PermissionLevelRead),
+		authz.CheckPermission(repository.WorkflowObjectType, repository.PermissionLevelRead),
 	)
 
 	httpx.Route(
@@ -89,7 +89,7 @@ func SetupHTTP(initialRoute string, mux *http.ServeMux) {
 		"GET "+initialRoute+"/runs/one/{runId}",
 		httpx.Handler(getRun),
 		authn.CheckAuthWithWorkspace,
-		permissions.CheckPermission(repository.WorkflowObjectType, repository.PermissionLevelRead),
+		authz.CheckPermission(repository.WorkflowObjectType, repository.PermissionLevelRead),
 	)
 
 	httpx.Route(
@@ -97,7 +97,7 @@ func SetupHTTP(initialRoute string, mux *http.ServeMux) {
 		"POST "+initialRoute+"/runs/{runId}/retry",
 		httpx.Handler(retryRun),
 		authn.CheckAuthWithWorkspace,
-		permissions.CheckPermission(repository.WorkflowObjectType, repository.PermissionLevelUpdate),
+		authz.CheckPermission(repository.WorkflowObjectType, repository.PermissionLevelUpdate),
 	)
 
 	httpx.Route(
@@ -105,7 +105,7 @@ func SetupHTTP(initialRoute string, mux *http.ServeMux) {
 		"POST "+initialRoute+"/runs/{runId}/cancel",
 		httpx.Handler(cancelRun),
 		authn.CheckAuthWithWorkspace,
-		permissions.CheckPermission(repository.WorkflowObjectType, repository.PermissionLevelUpdate),
+		authz.CheckPermission(repository.WorkflowObjectType, repository.PermissionLevelUpdate),
 	)
 
 	httpx.Route(
@@ -113,7 +113,7 @@ func SetupHTTP(initialRoute string, mux *http.ServeMux) {
 		"POST "+initialRoute+"/runs/{runId}/nodes/{nodeId}/retry",
 		httpx.Handler(retryRunNode),
 		authn.CheckAuthWithWorkspace,
-		permissions.CheckPermission(repository.WorkflowObjectType, repository.PermissionLevelUpdate),
+		authz.CheckPermission(repository.WorkflowObjectType, repository.PermissionLevelUpdate),
 	)
 
 	httpx.Route(
@@ -121,7 +121,7 @@ func SetupHTTP(initialRoute string, mux *http.ServeMux) {
 		"GET "+initialRoute+"/runs/one/{runId}/nodes",
 		httpx.Handler(listRunNodes),
 		authn.CheckAuthWithWorkspace,
-		permissions.CheckPermission(repository.WorkflowObjectType, repository.PermissionLevelRead),
+		authz.CheckPermission(repository.WorkflowObjectType, repository.PermissionLevelRead),
 	)
 
 	httpx.Route(
@@ -129,7 +129,7 @@ func SetupHTTP(initialRoute string, mux *http.ServeMux) {
 		"GET "+initialRoute+"/templates/all",
 		httpx.Handler(listTemplates),
 		authn.CheckAuthWithWorkspace,
-		permissions.CheckPermission(repository.WorkflowObjectType, repository.PermissionLevelRead),
+		authz.CheckPermission(repository.WorkflowObjectType, repository.PermissionLevelRead),
 	)
 
 	httpx.Route(
@@ -137,7 +137,7 @@ func SetupHTTP(initialRoute string, mux *http.ServeMux) {
 		"GET "+initialRoute+"/analytics/all",
 		httpx.Handler(getWorkflowAnalytics),
 		authn.CheckAuthWithWorkspace,
-		permissions.CheckPermission(repository.WorkflowObjectType, repository.PermissionLevelRead),
+		authz.CheckPermission(repository.WorkflowObjectType, repository.PermissionLevelRead),
 	)
 
 	httpx.Route(
@@ -145,7 +145,7 @@ func SetupHTTP(initialRoute string, mux *http.ServeMux) {
 		"POST "+initialRoute+"/{workflowId}/versions/{versionId}/rollback",
 		httpx.Handler(rollbackWorkflowVersion),
 		authn.CheckAuthWithWorkspace,
-		permissions.CheckPermission(repository.WorkflowObjectType, repository.PermissionLevelUpdate),
+		authz.CheckPermission(repository.WorkflowObjectType, repository.PermissionLevelUpdate),
 	)
 
 	httpx.Route(
@@ -153,7 +153,7 @@ func SetupHTTP(initialRoute string, mux *http.ServeMux) {
 		"POST "+initialRoute+"/templates/{templateId}/create",
 		httpx.Handler(createFromTemplate),
 		authn.CheckAuthWithWorkspace,
-		permissions.CheckPermission(repository.WorkflowObjectType, repository.PermissionLevelCreate),
+		authz.CheckPermission(repository.WorkflowObjectType, repository.PermissionLevelCreate),
 	)
 }
 

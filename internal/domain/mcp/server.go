@@ -63,7 +63,7 @@ func (s Server) allowed(ctx context.Context, session Session, tool agents.Tool) 
 	if s.Check != nil {
 		return s.Check(ctx, session.Actor, tool)
 	}
-	reason, err := permissions.CanActor(ctx, session.Actor, tool.ObjectType, uuid.Nil, tool.Level)
+	reason, err := permissions.CanActor(ctx, s.Queries, session.Actor, tool.ObjectType, uuid.Nil, tool.Level)
 	return err == nil && reason == permissions.ReasonAllowed
 }
 

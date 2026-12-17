@@ -3,7 +3,9 @@ package forms
 import (
 	"bizMate/internal/data/contracts"
 	"bizMate/internal/data/dbx"
+	"bizMate/internal/data/mongostore"
 	"bizMate/internal/data/repository"
+	formdomain "bizMate/internal/domain/forms"
 	"bizMate/internal/platform/authn"
 	"bizMate/internal/platform/httpx"
 	"bizMate/internal/platform/i18n"
@@ -44,7 +46,7 @@ func createNewForm(w http.ResponseWriter, r *http.Request) error {
 		closesAt = pgtype.Timestamptz{Time: *reqBody.ClosesAt, Valid: true}
 	}
 
-	if validationErrors := repository.ValidateFormBodyMeta(reqBody.FormBody); len(validationErrors) > 0 {
+	if validationErrors := formdomain.ValidateFormBodyMeta(reqBody.FormBody); len(validationErrors) > 0 {
 		jsonStr, err := json.Marshal(localizeFormValidationErrors(r.Context(), validationErrors))
 		if err != nil {
 			return httpx.NewError(http.StatusInternalServerError)
@@ -235,7 +237,7 @@ func updateFormById(w http.ResponseWriter, r *http.Request) error {
 		// an older client may omit the rules: keep what the form already has
 		rules = form.NotificationRules
 	}
-	if validationErrors := repository.ValidateNotificationRules(rules, form.FormBody); len(validationErrors) > 0 {
+	if validationErrors := formdomain.ValidateNotificationRules(rules, form.FormBody); len(validationErrors) > 0 {
 		jsonStr, _ := json.Marshal(localizeFormValidationErrorList(r.Context(), validationErrors))
 		return httpx.NewError(http.StatusBadRequest, string(jsonStr))
 	}
@@ -348,13 +350,13 @@ func deleteFormById(w http.ResponseWriter, r *http.Request) error {
 
 	// Mongo cleanup is best-effort: the form is already deleted in Postgres, so a failure here must not report an error.
 	if mongoDb, err := dbx.GetMongoDB(); err == nil {
-		if err := repository.DeleteFormDraftsByFormId(r.Context(), mongoDb, repository.GetAllFormResponsesParams{
+		if err := mongostore.DeleteFormDraftsByFormId(r.Context(), mongoDb, repository.GetAllFormResponsesParams{
 			FormID:      formId,
 			WorkspaceID: workspaceId,
 		}); err != nil {
 			go jobs.LogError(delete_form, userEmail, workspaceId, repository.FormObjectType, repository.LogData{"error": "cascade delete of drafts failed: " + err.Error(), "formId": formId.String()})
 		}
-		if err := repository.DeleteFormViewsByFormId(r.Context(), mongoDb, formId); err != nil {
+		if err := mongostore.DeleteFormViewsByFormId(r.Context(), mongoDb, formId); err != nil {
 			go jobs.LogError(delete_form, userEmail, workspaceId, repository.FormObjectType, repository.LogData{"error": "cascade delete of views failed: " + err.Error(), "formId": formId.String()})
 		}
 	}

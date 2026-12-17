@@ -7,8 +7,8 @@ import (
 	"net/http"
 
 	"bizMate/internal/data/contracts"
-	"bizMate/internal/data/dbx"
 	"bizMate/internal/data/repository"
+	"bizMate/internal/domain/model"
 	"bizMate/internal/domain/workflow"
 	"bizMate/internal/platform/authn"
 	"bizMate/internal/platform/httpx"
@@ -81,11 +81,7 @@ func updateTask(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid task title"))
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 
 	existing, err := queries.GetTaskById(r.Context(), repository.GetTaskByIdParams{ID: reqBody.ID, WorkspaceID: workspaceId})
 	if err != nil {
@@ -144,12 +140,11 @@ func updateTask(w http.ResponseWriter, r *http.Request) error {
 	}
 	dueDateChanged := existing.DueDate.Valid != dueDate.Valid || (dueDate.Valid && !existing.DueDate.Time.Equal(dueDate.Time))
 
-	tx, err := pgConn.Begin(r.Context())
+	tx, txQueries, err := httpx.BeginTx(r.Context())
 	if err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
 	defer tx.Rollback(r.Context())
-	txQueries := queries.WithTx(tx)
 
 	if err := txQueries.UpdateTask(r.Context(), repository.UpdateTaskParams{
 		ID:          existing.ID,
@@ -241,7 +236,7 @@ func updateTaskStatus(w http.ResponseWriter, r *http.Request) error {
 	if rows == 0 {
 		return httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Task not found"))
 	}
-	go workflow.Dispatch(context.Background(), workspaceId, workflow.TriggerTask, repository.WorkflowTriggerConfig{
+	go workflow.Dispatch(context.Background(), workspaceId, workflow.TriggerTask, model.WorkflowTriggerConfig{
 		"event":        "status_changed",
 		"task_id":      taskId.String(),
 		"status":       status,

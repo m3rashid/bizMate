@@ -2,6 +2,7 @@ package forms
 
 import (
 	"bizMate/internal/data/repository"
+	"bizMate/internal/domain/model"
 	"testing"
 
 	"go.mongodb.org/mongo-driver/bson/primitive"
@@ -9,22 +10,22 @@ import (
 
 func TestAnalyticsIncludesNestedFieldsAndIgnoresMalformedOptions(t *testing.T) {
 	form := repository.Form{
-		FormBody: repository.FormBody{{
-			Name: repository.FormElementName("layout"),
-			Children: []repository.FormElementType{
+		FormBody: model.FormBody{{
+			Name: model.FormElementName("layout"),
+			Children: []model.FormElementType{
 				{
-					Name:  repository.TogglerInput,
+					Name:  model.TogglerInput,
 					Props: map[string]interface{}{"name": "nested_toggle", "label": "Nested toggle"},
 				},
 				{
-					Name: repository.RadioInput,
+					Name: model.RadioInput,
 					Props: map[string]interface{}{
 						"name": "nested_choice", "label": "Nested choice",
 						"options": []interface{}{map[string]interface{}{"value": "yes", "label": "Yes"}},
 					},
 				},
 				{
-					Name:  repository.SingleSelectInput,
+					Name:  model.SingleSelectInput,
 					Props: map[string]interface{}{"name": "broken", "label": "Broken"},
 				},
 			},
@@ -47,13 +48,13 @@ func TestAnalyticsIncludesNestedFieldsAndIgnoresMalformedOptions(t *testing.T) {
 }
 
 func TestAnalyticsCountsEveryFieldTypeAndSummarizes(t *testing.T) {
-	form := repository.Form{FormBody: repository.FormBody{
-		{Name: repository.MultiSelectInput, Props: map[string]interface{}{"name": "skills", "label": "Skills", "options": []interface{}{"go", "ts"}}},
-		{Name: repository.RatingInput, Props: map[string]interface{}{"name": "rating", "label": "Rating", "max": float64(5)}},
-		{Name: repository.NumberInput, Props: map[string]interface{}{"name": "age", "label": "Age"}},
-		{Name: repository.Input, Props: map[string]interface{}{"name": "email", "label": "Email"}},
-		{Name: repository.FileUploadInput, Props: map[string]interface{}{"name": "resume", "label": "Resume"}},
-		{Name: repository.DateInput, Props: map[string]interface{}{"name": "due", "label": "Due"}},
+	form := repository.Form{FormBody: model.FormBody{
+		{Name: model.MultiSelectInput, Props: map[string]interface{}{"name": "skills", "label": "Skills", "options": []interface{}{"go", "ts"}}},
+		{Name: model.RatingInput, Props: map[string]interface{}{"name": "rating", "label": "Rating", "max": float64(5)}},
+		{Name: model.NumberInput, Props: map[string]interface{}{"name": "age", "label": "Age"}},
+		{Name: model.Input, Props: map[string]interface{}{"name": "email", "label": "Email"}},
+		{Name: model.FileUploadInput, Props: map[string]interface{}{"name": "resume", "label": "Resume"}},
+		{Name: model.DateInput, Props: map[string]interface{}{"name": "due", "label": "Due"}},
 	}}
 
 	analysis := newFormAnalysis(&form)

@@ -2,16 +2,14 @@ package tasks
 
 import (
 	"net/http"
-	"net/http/httptest"
 	"testing"
 
+	"bizMate/infra/test/harness"
 	"bizMate/internal/platform/env"
 )
 
 func TestSetupHTTPRegistersRoutesBehindAuth(t *testing.T) {
-	original := env.Env
-	env.Env = env.Environment{IsProduction: false, CookieDomain: ".example.com"}
-	t.Cleanup(func() { env.Env = original })
+	harness.UseTestEnv(t, env.Environment{IsProduction: false, CookieDomain: ".example.com"})
 
 	mux := http.NewServeMux()
 	SetupHTTP("/api/{workspaceId}/tasks", mux)
@@ -21,47 +19,33 @@ func TestSetupHTTPRegistersRoutesBehindAuth(t *testing.T) {
 	attachmentId := "00000000-0000-0000-0000-000000000003"
 	commentId := "00000000-0000-0000-0000-000000000004"
 	itemId := "00000000-0000-0000-0000-000000000005"
-	base := "/api/" + workspaceId + "/tasks"
-	cases := []struct {
-		method string
-		path   string
-	}{
-		{http.MethodGet, "/all"},
-		{http.MethodGet, "/one/" + taskId},
-		{http.MethodGet, "/labels/all"},
-		{http.MethodGet, "/meta/members"},
-		{http.MethodGet, "/views/all"},
-		{http.MethodPost, "/views/create"},
-		{http.MethodPost, "/views/delete"},
-		{http.MethodPost, "/bulk"},
-		{http.MethodPost, "/bulk-delete"},
-		{http.MethodGet, "/export"},
-		{http.MethodPost, "/import"},
-		{http.MethodPost, "/create"},
-		{http.MethodPost, "/update"},
-		{http.MethodPost, "/delete/" + taskId},
-		{http.MethodPost, "/labels/create"},
-		{http.MethodPost, "/labels/delete"},
-		{http.MethodPost, "/" + taskId + "/status"},
-		{http.MethodPost, "/" + taskId + "/comments"},
-		{http.MethodPost, "/" + taskId + "/comments/" + commentId + "/delete"},
-		{http.MethodPost, "/" + taskId + "/checklist"},
-		{http.MethodPost, "/" + taskId + "/checklist/" + itemId + "/update"},
-		{http.MethodPost, "/" + taskId + "/checklist/" + itemId + "/delete"},
-		{http.MethodPost, "/" + taskId + "/attachments/upload-url"},
-		{http.MethodPost, "/" + taskId + "/attachments"},
-		{http.MethodGet, "/" + taskId + "/attachments/" + attachmentId + "/download"},
-		{http.MethodGet, "/" + taskId + "/attachments/" + attachmentId + "/thumbnail"},
-		{http.MethodPost, "/" + taskId + "/attachments/" + attachmentId + "/delete"},
-	}
-
-	for _, tc := range cases {
-		t.Run(tc.method+" "+tc.path, func(t *testing.T) {
-			response := httptest.NewRecorder()
-			mux.ServeHTTP(response, httptest.NewRequest(tc.method, base+tc.path, nil))
-			if response.Code != http.StatusUnauthorized {
-				t.Fatalf("status = %d, want 401", response.Code)
-			}
-		})
-	}
+	harness.AssertRoutesUnauthorized(t, mux, "/api/"+workspaceId+"/tasks", []harness.Route{
+		{Method: http.MethodGet, Path: "/all"},
+		{Method: http.MethodGet, Path: "/one/" + taskId},
+		{Method: http.MethodGet, Path: "/labels/all"},
+		{Method: http.MethodGet, Path: "/meta/members"},
+		{Method: http.MethodGet, Path: "/views/all"},
+		{Method: http.MethodPost, Path: "/views/create"},
+		{Method: http.MethodPost, Path: "/views/delete"},
+		{Method: http.MethodPost, Path: "/bulk"},
+		{Method: http.MethodPost, Path: "/bulk-delete"},
+		{Method: http.MethodGet, Path: "/export"},
+		{Method: http.MethodPost, Path: "/import"},
+		{Method: http.MethodPost, Path: "/create"},
+		{Method: http.MethodPost, Path: "/update"},
+		{Method: http.MethodPost, Path: "/delete/" + taskId},
+		{Method: http.MethodPost, Path: "/labels/create"},
+		{Method: http.MethodPost, Path: "/labels/delete"},
+		{Method: http.MethodPost, Path: "/" + taskId + "/status"},
+		{Method: http.MethodPost, Path: "/" + taskId + "/comments"},
+		{Method: http.MethodPost, Path: "/" + taskId + "/comments/" + commentId + "/delete"},
+		{Method: http.MethodPost, Path: "/" + taskId + "/checklist"},
+		{Method: http.MethodPost, Path: "/" + taskId + "/checklist/" + itemId + "/update"},
+		{Method: http.MethodPost, Path: "/" + taskId + "/checklist/" + itemId + "/delete"},
+		{Method: http.MethodPost, Path: "/" + taskId + "/attachments/upload-url"},
+		{Method: http.MethodPost, Path: "/" + taskId + "/attachments"},
+		{Method: http.MethodGet, Path: "/" + taskId + "/attachments/" + attachmentId + "/download"},
+		{Method: http.MethodGet, Path: "/" + taskId + "/attachments/" + attachmentId + "/thumbnail"},
+		{Method: http.MethodPost, Path: "/" + taskId + "/attachments/" + attachmentId + "/delete"},
+	})
 }

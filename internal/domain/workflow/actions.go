@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"bizMate/internal/data/repository"
+	"bizMate/internal/domain/model"
 	"bizMate/internal/platform/shared"
 	notificationservice "bizMate/internal/services/notifications"
 	permissionservice "bizMate/internal/services/permissions"
@@ -16,7 +17,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-func (r *runContext) perform(action repository.WorkflowAction) (map[string]interface{}, error) {
+func (r *runContext) perform(action model.WorkflowAction) (map[string]interface{}, error) {
 	switch action.Type {
 	case ActionNotify:
 		return r.notify(action.Config)

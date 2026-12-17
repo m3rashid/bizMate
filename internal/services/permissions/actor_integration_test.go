@@ -57,16 +57,16 @@ func TestCanActorIntersectsAgentOwnerAndPolicy(t *testing.T) {
 	agentActor := Actor{UserID: plain.User.ID, WorkspaceID: env.Workspace.ID, AgentID: &agentID}
 
 	// management endpoints use the user's own RBAC: the fixture user is an admin, so everything is allowed
-	if reason, err := CanActor(ctx, Actor{UserID: env.User.ID, WorkspaceID: env.Workspace.ID}, repository.TaskObjectType, uuid.Nil, repository.PermissionLevelRead); err != nil || reason != ReasonAllowed {
+	if reason, err := CanActor(ctx, env.Queries, Actor{UserID: env.User.ID, WorkspaceID: env.Workspace.ID}, repository.TaskObjectType, uuid.Nil, repository.PermissionLevelRead); err != nil || reason != ReasonAllowed {
 		t.Fatalf("management read = %s (%v), want allowed", reason, err)
 	}
 	// a plain member without a grant is denied
-	if reason, err := CanActor(ctx, Actor{UserID: plain.User.ID, WorkspaceID: env.Workspace.ID}, repository.TaskObjectType, uuid.Nil, repository.PermissionLevelUpdate); err != nil || reason != ReasonNotOwner {
+	if reason, err := CanActor(ctx, env.Queries, Actor{UserID: plain.User.ID, WorkspaceID: env.Workspace.ID}, repository.TaskObjectType, uuid.Nil, repository.PermissionLevelUpdate); err != nil || reason != ReasonNotOwner {
 		t.Fatalf("management update without grants = %s (%v), want not_owner", reason, err)
 	}
 
 	// the agent is bounded by the owner's current permissions
-	if reason, err := CanActor(ctx, agentActor, repository.TaskObjectType, uuid.Nil, repository.PermissionLevelUpdate); err != nil || reason != ReasonOwnerLostPermission {
+	if reason, err := CanActor(ctx, env.Queries, agentActor, repository.TaskObjectType, uuid.Nil, repository.PermissionLevelUpdate); err != nil || reason != ReasonOwnerLostPermission {
 		t.Fatalf("owner-bounded = %s (%v), want owner_lost_permission", reason, err)
 	}
 	if err := env.Queries.AddBarePermissionToUser(ctx, repository.AddBarePermissionToUserParams{
@@ -75,7 +75,7 @@ func TestCanActorIntersectsAgentOwnerAndPolicy(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("owner update: %v", err)
 	}
-	if reason, err := CanActor(ctx, agentActor, repository.TaskObjectType, uuid.Nil, repository.PermissionLevelUpdate); err != nil || reason != ReasonAllowed {
+	if reason, err := CanActor(ctx, env.Queries, agentActor, repository.TaskObjectType, uuid.Nil, repository.PermissionLevelUpdate); err != nil || reason != ReasonAllowed {
 		t.Fatalf("after grant = %s (%v), want allowed", reason, err)
 	}
 
@@ -88,7 +88,7 @@ func TestCanActorIntersectsAgentOwnerAndPolicy(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("narrow scope: %v", err)
 	}
-	if reason, _ := CanActor(ctx, agentActor, repository.TaskObjectType, uuid.Nil, repository.PermissionLevelUpdate); reason != ReasonOutOfScope {
+	if reason, _ := CanActor(ctx, env.Queries, agentActor, repository.TaskObjectType, uuid.Nil, repository.PermissionLevelUpdate); reason != ReasonOutOfScope {
 		t.Fatalf("narrowed = %s, want out_of_scope", reason)
 	}
 
@@ -97,7 +97,7 @@ func TestCanActorIntersectsAgentOwnerAndPolicy(t *testing.T) {
 	if _, err := env.Queries.UpsertWorkspaceAgentPolicy(ctx, policy); err != nil {
 		t.Fatalf("cap policy: %v", err)
 	}
-	if reason, _ := CanActor(ctx, agentActor, repository.TaskObjectType, uuid.Nil, repository.PermissionLevelRead); reason != ReasonWorkspaceCap {
+	if reason, _ := CanActor(ctx, env.Queries, agentActor, repository.TaskObjectType, uuid.Nil, repository.PermissionLevelRead); reason != ReasonWorkspaceCap {
 		t.Fatalf("capped = %s, want workspace_cap", reason)
 	}
 }

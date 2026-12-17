@@ -116,48 +116,38 @@ func (s Service) CreateCode(ctx context.Context, userID, workspaceID, clientID u
 
 // ExchangeCode turns a valid code into a token pair, upserting this client/user/workspace's agent connection.
 func (s Service) ExchangeCode(ctx context.Context, clientID uuid.UUID, code, redirectURI, verifier, resource string) (Tokens, error) {
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return Tokens{}, err
-	}
-	tx, err := pgConn.Begin(ctx)
-	if err != nil {
-		return Tokens{}, err
-	}
-	defer tx.Rollback(ctx)
-	q := s.Queries.WithTx(tx)
+	var tokens Tokens
+	err := s.Queries.WithinTx(ctx, func(q *repository.Queries) error {
+		row, err := q.GetAuthorizationCodeForUpdate(ctx, HashSecret(code))
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrInvalidGrant
+		}
+		if err != nil {
+			return err
+		}
+		if row.Used ||
+			row.ClientID != clientID ||
+			row.RedirectUri != redirectURI ||
+			row.Resource != resource ||
+			!row.ExpiresAt.Valid ||
+			time.Now().After(row.ExpiresAt.Time) ||
+			!VerifyPKCE(row.CodeChallenge, "S256", verifier) {
+			return ErrInvalidGrant
+		}
 
-	row, err := q.GetAuthorizationCodeForUpdate(ctx, HashSecret(code))
-	if errors.Is(err, pgx.ErrNoRows) {
-		return Tokens{}, ErrInvalidGrant
-	}
-	if err != nil {
-		return Tokens{}, err
-	}
-	if row.Used ||
-		row.ClientID != clientID ||
-		row.RedirectUri != redirectURI ||
-		row.Resource != resource ||
-		!row.ExpiresAt.Valid ||
-		time.Now().After(row.ExpiresAt.Time) ||
-		!VerifyPKCE(row.CodeChallenge, "S256", verifier) {
-		return Tokens{}, ErrInvalidGrant
-	}
+		if err := q.MarkAuthorizationCodeUsed(ctx, HashSecret(code)); err != nil {
+			return err
+		}
 
-	if err := q.MarkAuthorizationCodeUsed(ctx, HashSecret(code)); err != nil {
-		return Tokens{}, err
-	}
-
-	scopes := UnmarshalScopes(row.Scopes)
-	connection, err := ensureConnection(ctx, q, clientID, row.UserID, row.WorkspaceID, scopes)
+		scopes := UnmarshalScopes(row.Scopes)
+		connection, err := ensureConnection(ctx, q, clientID, row.UserID, row.WorkspaceID, scopes)
+		if err != nil {
+			return err
+		}
+		tokens, err = issueTokens(ctx, q, connection, uuid.New(), scopes, row.Resource)
+		return err
+	})
 	if err != nil {
-		return Tokens{}, err
-	}
-	tokens, err := issueTokens(ctx, q, connection, uuid.New(), scopes, row.Resource)
-	if err != nil {
-		return Tokens{}, err
-	}
-	if err := tx.Commit(ctx); err != nil {
 		return Tokens{}, err
 	}
 	return tokens, nil
@@ -406,36 +396,32 @@ func (s Service) Refresh(ctx context.Context, clientID uuid.UUID, refreshToken s
 
 // Revoke is idempotent and never reveals whether the token existed.
 func (s Service) Revoke(ctx context.Context, clientID uuid.UUID, token string) error {
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return err
-	}
-	tx, err := pgConn.Begin(ctx)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback(ctx)
-	q := s.Queries.WithTx(tx)
+	var revoked *repository.AgentConnection
+	err := s.Queries.WithinTx(ctx, func(q *repository.Queries) error {
+		row, err := q.GetOAuthTokenByHashForUpdate(ctx, HashSecret(token))
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if row.ClientID != clientID {
+			return nil
+		}
 
-	row, err := q.GetOAuthTokenByHashForUpdate(ctx, HashSecret(token))
-	if errors.Is(err, pgx.ErrNoRows) {
+		// revoking either token kills the whole grant: access and refresh tokens of a connection die together (PRD 8.3)
+		_ = q.RevokeOAuthToken(ctx, row.ID)
+		connection, _ := q.GetAgentConnection(ctx, row.ConnectionID)
+		revoked = &connection
+		_ = q.RevokeTokenFamily(ctx, row.FamilyID)
+		_, _ = q.RevokeAgentConnection(ctx, row.ConnectionID)
 		return nil
-	}
+	})
 	if err != nil {
 		return err
 	}
-	if row.ClientID != clientID {
-		return nil
+	if revoked != nil {
+		logConnectionRevoked(revoked.WorkspaceID, revoked.AgentID, revoked.UserID, revoked.ID, "client_revoke")
 	}
-
-	// revoking either token kills the whole grant: access and refresh tokens of a connection die together (PRD 8.3)
-	_ = q.RevokeOAuthToken(ctx, row.ID)
-	connection, _ := q.GetAgentConnection(ctx, row.ConnectionID)
-	_ = q.RevokeTokenFamily(ctx, row.FamilyID)
-	_, _ = q.RevokeAgentConnection(ctx, row.ConnectionID)
-	if err := tx.Commit(ctx); err != nil {
-		return err
-	}
-	logConnectionRevoked(connection.WorkspaceID, connection.AgentID, connection.UserID, connection.ID, "client_revoke")
 	return nil
 }

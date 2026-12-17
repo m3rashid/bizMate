@@ -1,4 +1,4 @@
-package permissions
+package authz
 
 import (
 	"net/http"
@@ -24,7 +24,7 @@ func CheckPermission(
 				return
 			}
 
-			permissions, err := permissionservice.GetUserPermissions(r.Context(), userID, workspaceID)
+			permissions, err := permissionservice.GetUserPermissions(r.Context(), httpx.QueriesFromContext(r.Context()), userID, workspaceID)
 			if err != nil {
 				httpx.WriteError(w, r, httpx.NewError(http.StatusInternalServerError))
 				return
@@ -45,7 +45,7 @@ func HasPermissionRequest(r *http.Request, objectType repository.ObjectType, lev
 	if userID == uuid.Nil || workspaceID == uuid.Nil {
 		return false
 	}
-	permissions, err := permissionservice.GetUserPermissions(r.Context(), userID, workspaceID)
+	permissions, err := permissionservice.GetUserPermissions(r.Context(), httpx.QueriesFromContext(r.Context()), userID, workspaceID)
 	if err != nil {
 		return false
 	}

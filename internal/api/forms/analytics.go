@@ -2,6 +2,7 @@ package forms
 
 import (
 	"bizMate/internal/data/repository"
+	"bizMate/internal/domain/model"
 	formservice "bizMate/internal/services/forms"
 	"math"
 	"strconv"
@@ -41,24 +42,24 @@ func optionCounts(rawOptions interface{}) map[string]int {
 
 func newFormAnalysis(form *repository.Form) []Analysis {
 	fields := []Analysis{}
-	var walk func(repository.FormBody)
-	walk = func(elements repository.FormBody) {
+	var walk func(model.FormBody)
+	walk = func(elements model.FormBody) {
 		for _, element := range elements {
 			name, nameOK := element.Props["name"].(string)
 			label, labelOK := element.Props["label"].(string)
 			if nameOK && labelOK {
 				field := Field{Name: name, Label: label}
 				switch element.Name {
-				case repository.TogglerInput:
+				case model.TogglerInput:
 					field.Type = booleanField
 					fields = append(fields, Analysis{Field: field, Counts: map[string]int{"True": 0, "False": 0}})
-				case repository.RadioInput, repository.SingleSelectInput:
+				case model.RadioInput, model.SingleSelectInput:
 					field.Type = singleSelectField
 					fields = append(fields, Analysis{Field: field, Counts: optionCounts(element.Props["options"])})
-				case repository.MultiSelectInput:
+				case model.MultiSelectInput:
 					field.Type = multiSelectField
 					fields = append(fields, Analysis{Field: field, Counts: optionCounts(element.Props["options"])})
-				case repository.RatingInput:
+				case model.RatingInput:
 					field.Type = singleSelectField
 					max := 5
 					if configured, ok := element.Props["max"].(float64); ok && configured >= 1 {
@@ -69,16 +70,16 @@ func newFormAnalysis(form *repository.Form) []Analysis {
 						counts[strconv.Itoa(star)] = 0
 					}
 					fields = append(fields, Analysis{Field: field, Counts: counts})
-				case repository.NumberInput:
+				case model.NumberInput:
 					field.Type = numberField
 					fields = append(fields, Analysis{Field: field, Counts: map[string]int{}})
-				case repository.DateInput:
+				case model.DateInput:
 					field.Type = dateField
 					fields = append(fields, Analysis{Field: field, Counts: map[string]int{}})
-				case repository.FileUploadInput:
+				case model.FileUploadInput:
 					field.Type = fileField
 					fields = append(fields, Analysis{Field: field, Counts: map[string]int{"Uploaded": 0, "Skipped": 0}})
-				case repository.Input, repository.TextareaInput, repository.PhoneNumberInput, repository.RichTextInput:
+				case model.Input, model.TextareaInput, model.PhoneNumberInput, model.RichTextInput:
 					field.Type = textField
 					fields = append(fields, Analysis{Field: field, Counts: map[string]int{"Answered": 0, "Skipped": 0}})
 				}
@@ -162,10 +163,10 @@ func (counters *analysisCounters) summary(views int64, sources, devices map[stri
 }
 
 // addShownToAnalysis replays responses through form logic so branch analytics can compare shown vs answered per field.
-func addShownToAnalysis(fields []Analysis, formBody repository.FormBody, responses map[string]interface{}) {
+func addShownToAnalysis(fields []Analysis, formBody model.FormBody, responses map[string]interface{}) {
 	reachable := formservice.ReachableFieldNames(formBody, responses)
 	hiddenParents := formservice.HiddenByAncestor(formBody, responses)
-	elements := map[string]repository.FormElementType{}
+	elements := map[string]model.FormElementType{}
 	formservice.CollectFormElements(formBody, elements)
 	for i := range fields {
 		if reachable != nil && !reachable[fields[i].Name] {

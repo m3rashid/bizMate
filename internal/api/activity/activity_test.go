@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"bizMate/infra/test/harness"
+	"bizMate/internal/data/mongostore"
 	"bizMate/internal/data/repository"
 	"bizMate/internal/platform/env"
 
@@ -14,10 +16,10 @@ import (
 
 func TestActivityCsvRowNeutralizesFormulaColumns(t *testing.T) {
 	when := time.Date(2026, 12, 11, 9, 30, 0, 0, time.UTC)
-	row := activityCsvRow(repository.Log{
+	row := activityCsvRow(mongostore.Log{
 		Time:       when,
 		UserEmail:  "=HYPERLINK(\"http://evil\")",
-		LogLevel:   repository.LogLevelWarning,
+		LogLevel:   mongostore.LogLevelWarning,
 		ObjectType: "+workspace",
 		Code:       "-delete",
 		Data:       repository.LogData{"note": "@SUM(A1:A2)"},
@@ -42,10 +44,10 @@ func TestActivityCsvRowNeutralizesFormulaColumns(t *testing.T) {
 }
 
 func TestLogLevelName(t *testing.T) {
-	for level, want := range map[repository.LogLevel]string{
-		repository.LogLevelInfo:    "info",
-		repository.LogLevelWarning: "warning",
-		repository.LogLevelError:   "error",
+	for level, want := range map[mongostore.LogLevel]string{
+		mongostore.LogLevelInfo:    "info",
+		mongostore.LogLevelWarning: "warning",
+		mongostore.LogLevelError:   "error",
 	} {
 		if got := logLevelName(level); got != want {
 			t.Errorf("logLevelName(%d) = %q, want %q", level, got, want)
@@ -65,7 +67,7 @@ func TestParseActivityFilters(t *testing.T) {
 	if filters.UserEmail != "a@b.co" || filters.ObjectType != "task" || filters.Code != "create" || filters.AgentID != "agent-1" {
 		t.Fatalf("unexpected filters: %+v", filters)
 	}
-	if filters.LogLevel == nil || *filters.LogLevel != repository.LogLevelError {
+	if filters.LogLevel == nil || *filters.LogLevel != mongostore.LogLevelError {
 		t.Fatalf("log level = %v, want error", filters.LogLevel)
 	}
 	if filters.From == nil || !filters.From.Equal(time.Date(2026, 1, 2, 0, 0, 0, 0, time.UTC)) {
@@ -83,22 +85,14 @@ func TestParseActivityFilters(t *testing.T) {
 }
 
 func TestSetupHTTPRejectsUnauthenticatedRequests(t *testing.T) {
-	originalEnv := env.Env
-	env.Env = env.Environment{IsProduction: false}
-	t.Cleanup(func() { env.Env = originalEnv })
+	harness.UseTestEnv(t, env.Environment{IsProduction: false})
 
 	mux := http.NewServeMux()
 	SetupHTTP("/api/{workspaceId}/activity", mux)
 
-	for _, path := range []string{
-		"/api/" + uuid.NewString() + "/activity/all",
-		"/api/" + uuid.NewString() + "/activity/export",
-		"/api/" + uuid.NewString() + "/activity/user/a@b.co/all",
-	} {
-		recorder := httptest.NewRecorder()
-		mux.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, path, nil))
-		if recorder.Code != http.StatusUnauthorized {
-			t.Errorf("%s status = %d, want %d", path, recorder.Code, http.StatusUnauthorized)
-		}
-	}
+	harness.AssertRoutesUnauthorized(t, mux, "/api/"+uuid.NewString()+"/activity", []harness.Route{
+		{Method: http.MethodGet, Path: "/all"},
+		{Method: http.MethodGet, Path: "/export"},
+		{Method: http.MethodGet, Path: "/user/a@b.co/all"},
+	})
 }

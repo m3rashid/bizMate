@@ -3,6 +3,7 @@ package auth
 import (
 	"bizMate/internal/data/contracts"
 	"bizMate/internal/data/dbx"
+	"bizMate/internal/data/mongostore"
 	"bizMate/internal/data/repository"
 	"bizMate/internal/platform/authn"
 	"bizMate/internal/platform/httpx"
@@ -71,7 +72,7 @@ func createWorkspace(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, err.Error())
 	}
 
-	workspace, err := workspaces.Create(r.Context(), userId, workspaces.CreateInput{
+	workspace, err := workspaces.Create(r.Context(), httpx.QueriesFromContext(r.Context()), userId, workspaces.CreateInput{
 		Name:        reqBody.Name,
 		Color:       reqBody.Color,
 		Description: reqBody.Description,
@@ -178,12 +179,7 @@ func deleteWorkspace(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, err.Error())
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 	workspace, err := queries.GetWorkspaceById(r.Context(), workspaceId)
 	if err != nil {
 		return httpx.NewError(http.StatusNotFound)
@@ -203,12 +199,11 @@ func deleteWorkspace(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	// the soft delete and access cleanup must commit together: a deleted workspace with reachable members is unrecoverable.
-	tx, err := pgConn.Begin(r.Context())
+	tx, txQueries, err := httpx.BeginTx(r.Context())
 	if err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
 	defer tx.Rollback(r.Context())
-	txQueries := queries.WithTx(tx)
 
 	rows, err := txQueries.SoftDeleteWorkspace(r.Context(), workspaceId)
 	if err != nil {
@@ -263,10 +258,10 @@ func deleteWorkspace(w http.ResponseWriter, r *http.Request) error {
 	// Mongo data has no FK to Postgres: drop the workspace's drafts and views instead of waiting for their TTLs.
 	// Best-effort after the commit: the workspace is already gone, so a cleanup failure must not fail the request.
 	if mongoConn, err := dbx.GetMongoDB(); err == nil {
-		if err := repository.DeleteFormDraftsByWorkspace(r.Context(), mongoConn, workspaceId); err != nil {
+		if err := mongostore.DeleteFormDraftsByWorkspace(r.Context(), mongoConn, workspaceId); err != nil {
 			go jobs.LogError(delete_workspace, userEmail, workspaceId, repository.WorkspaceObjectType, repository.LogData{"error": "mongo drafts cleanup failed: " + err.Error()})
 		}
-		if err := repository.DeleteFormViewsByWorkspace(r.Context(), mongoConn, workspaceId); err != nil {
+		if err := mongostore.DeleteFormViewsByWorkspace(r.Context(), mongoConn, workspaceId); err != nil {
 			go jobs.LogError(delete_workspace, userEmail, workspaceId, repository.WorkspaceObjectType, repository.LogData{"error": "mongo views cleanup failed: " + err.Error()})
 		}
 	}
@@ -412,16 +407,19 @@ func pauseAgentsForDepartingMember(ctx context.Context, queries *repository.Quer
 
 func removeMemberAndGrants(ctx context.Context, queries *repository.Queries, userId, workspaceId uuid.UUID) error {
 	// one transaction for the membership and what it carried: a partial failure would strand grants or pause agents
-	pool, err := dbx.GetPostgresDB()
+	tx, txQueries, err := httpx.BeginTx(ctx)
 	if err != nil {
-		return err
-	}
-	tx, err := pool.Begin(ctx)
-	if err != nil {
-		return err
+		// shortcut: direct callers without a request context (tests) fall back to the global pool; drop once tests use httpx
+		pool, poolErr := dbx.GetPostgresDB()
+		if poolErr != nil {
+			return poolErr
+		}
+		if tx, err = pool.Begin(ctx); err != nil {
+			return err
+		}
+		txQueries = queries.WithTx(tx)
 	}
 	defer tx.Rollback(ctx)
-	txQueries := queries.WithTx(tx)
 
 	if err := txQueries.RemoveUserFromWorkspace(ctx, repository.RemoveUserFromWorkspaceParams{
 		UserID:      userId,

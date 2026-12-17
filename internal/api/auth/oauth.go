@@ -13,7 +13,6 @@ import (
 	"strings"
 	"time"
 
-	"bizMate/internal/data/dbx"
 	"bizMate/internal/data/repository"
 	"bizMate/internal/platform/authn"
 	"bizMate/internal/platform/env"
@@ -209,13 +208,7 @@ func authCallback(w http.ResponseWriter, r *http.Request) error {
 
 	toCreateNewUser := false
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		http.Redirect(w, r, getRedirectUrl(false, "error=internal_server_error"), http.StatusFound)
-		return nil
-	}
-
-	queries := repository.New(pgConn)
+	queries := httpx.QueriesFromContext(r.Context())
 	dbUser, err := queries.GetUserByEmail(r.Context(), authCallbackUser.Email)
 	if err != nil {
 		toCreateNewUser = true
@@ -315,9 +308,7 @@ func logout(w http.ResponseWriter, r *http.Request) error {
 
 	// the route is public so logout always clears the cookie, but a valid session should also stop being listed as a device.
 	if userID, sessionID := authn.ParseSessionFromToken(cookieValue(r, "token")); userID != uuid.Nil && sessionID != uuid.Nil {
-		if pgConn, err := dbx.GetPostgresDB(); err == nil {
-			repository.New(pgConn).RevokeUserSession(r.Context(), repository.RevokeUserSessionParams{ID: sessionID, UserID: userID})
-		}
+		httpx.QueriesFromContext(r.Context()).RevokeUserSession(r.Context(), repository.RevokeUserSessionParams{ID: sessionID, UserID: userID})
 	}
 
 	removeCookie(w)

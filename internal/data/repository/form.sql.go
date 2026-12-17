@@ -8,6 +8,7 @@ package repository
 import (
 	"context"
 
+	"bizMate/internal/domain/model"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 )
@@ -49,7 +50,7 @@ type CreateFormParams struct {
 	AllowMultipleResponses  *bool              `json:"allow_multiple_responses"`
 	SubmitText              *string            `json:"submit_text"`
 	CancelText              *string            `json:"cancel_text"`
-	FormBody                FormBody           `json:"form_body"`
+	FormBody                model.FormBody     `json:"form_body"`
 	LogoUrl                 string             `json:"logo_url"`
 	PrimaryColor            string             `json:"primary_color"`
 	ThankYouMessage         string             `json:"thank_you_message"`
@@ -298,25 +299,25 @@ where id = $1 and workspace_id = $2 and deleted = false
 `
 
 type UpdateFormParams struct {
-	ID                      uuid.UUID                `json:"id"`
-	WorkspaceID             uuid.UUID                `json:"workspace_id"`
-	Title                   string                   `json:"title"`
-	Description             string                   `json:"description"`
-	Active                  *bool                    `json:"active"`
-	SendResponseEmail       *bool                    `json:"send_response_email"`
-	AllowAnonymousResponses *bool                    `json:"allow_anonymous_responses"`
-	AllowMultipleResponses  *bool                    `json:"allow_multiple_responses"`
-	SubmitText              *string                  `json:"submit_text"`
-	CancelText              *string                  `json:"cancel_text"`
-	LogoUrl                 string                   `json:"logo_url"`
-	PrimaryColor            string                   `json:"primary_color"`
-	ThankYouMessage         string                   `json:"thank_you_message"`
-	RedirectUrl             string                   `json:"redirect_url"`
-	MaxResponses            int32                    `json:"max_responses"`
-	ClosesAt                pgtype.Timestamptz       `json:"closes_at"`
-	OneResponsePerEmail     bool                     `json:"one_response_per_email"`
-	AllowResponseUpdate     bool                     `json:"allow_response_update"`
-	NotificationRules       FormNotificationRuleList `json:"notification_rules"`
+	ID                      uuid.UUID                      `json:"id"`
+	WorkspaceID             uuid.UUID                      `json:"workspace_id"`
+	Title                   string                         `json:"title"`
+	Description             string                         `json:"description"`
+	Active                  *bool                          `json:"active"`
+	SendResponseEmail       *bool                          `json:"send_response_email"`
+	AllowAnonymousResponses *bool                          `json:"allow_anonymous_responses"`
+	AllowMultipleResponses  *bool                          `json:"allow_multiple_responses"`
+	SubmitText              *string                        `json:"submit_text"`
+	CancelText              *string                        `json:"cancel_text"`
+	LogoUrl                 string                         `json:"logo_url"`
+	PrimaryColor            string                         `json:"primary_color"`
+	ThankYouMessage         string                         `json:"thank_you_message"`
+	RedirectUrl             string                         `json:"redirect_url"`
+	MaxResponses            int32                          `json:"max_responses"`
+	ClosesAt                pgtype.Timestamptz             `json:"closes_at"`
+	OneResponsePerEmail     bool                           `json:"one_response_per_email"`
+	AllowResponseUpdate     bool                           `json:"allow_response_update"`
+	NotificationRules       model.FormNotificationRuleList `json:"notification_rules"`
 }
 
 func (q *Queries) UpdateForm(ctx context.Context, arg UpdateFormParams) error {
@@ -353,11 +354,11 @@ where id = $1 and workspace_id = $2 and deleted = false
 `
 
 type UpdateFormBodyParams struct {
-	ID          uuid.UUID `json:"id"`
-	WorkspaceID uuid.UUID `json:"workspace_id"`
-	FormBody    FormBody  `json:"form_body"`
-	SubmitText  *string   `json:"submit_text"`
-	CancelText  *string   `json:"cancel_text"`
+	ID          uuid.UUID      `json:"id"`
+	WorkspaceID uuid.UUID      `json:"workspace_id"`
+	FormBody    model.FormBody `json:"form_body"`
+	SubmitText  *string        `json:"submit_text"`
+	CancelText  *string        `json:"cancel_text"`
 }
 
 func (q *Queries) UpdateFormBody(ctx context.Context, arg UpdateFormBodyParams) error {

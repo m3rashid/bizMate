@@ -5,7 +5,7 @@ import (
 	"errors"
 	"net/http"
 
-	"bizMate/internal/api/permissions"
+	"bizMate/internal/api/authz"
 	"bizMate/internal/data/contracts"
 	"bizMate/internal/data/repository"
 	agentdomain "bizMate/internal/domain/agents"
@@ -29,7 +29,7 @@ func listApprovals(w http.ResponseWriter, r *http.Request) error {
 
 	// managers see the whole workspace's pending approvals; everyone else sees their own
 	ownerID := pgtype.UUID{Bytes: userId, Valid: true}
-	if permissions.HasPermissionRequest(r, repository.AgentObjectType, repository.PermissionLevelUpdate) {
+	if authz.HasPermissionRequest(r, repository.AgentObjectType, repository.PermissionLevelUpdate) {
 		ownerID = pgtype.UUID{}
 	}
 
@@ -77,7 +77,7 @@ func getApproval(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
-	if approval.OwnerID != userId && !permissions.HasPermissionRequest(r, repository.AgentObjectType, repository.PermissionLevelUpdate) {
+	if approval.OwnerID != userId && !authz.HasPermissionRequest(r, repository.AgentObjectType, repository.PermissionLevelUpdate) {
 		return httpx.NewError(http.StatusForbidden, i18n.ToLocalStringCtx(r.Context(), "You cannot view this approval"))
 	}
 
@@ -144,7 +144,7 @@ func decideApproval(w http.ResponseWriter, r *http.Request) error {
 		ApprovalID:     approvalId,
 		ApproverID:     userId,
 		WorkspaceID:    workspaceId,
-		CanManage:      permissions.HasPermissionRequest(r, repository.AgentObjectType, repository.PermissionLevelUpdate),
+		CanManage:      authz.HasPermissionRequest(r, repository.AgentObjectType, repository.PermissionLevelUpdate),
 		Decision:       decision,
 		Note:           req.Note,
 		CorrectedInput: req.Input,
@@ -206,7 +206,7 @@ func undoAction(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
-	if run.OwnerID != userId && !permissions.HasPermissionRequest(r, repository.AgentObjectType, repository.PermissionLevelUpdate) {
+	if run.OwnerID != userId && !authz.HasPermissionRequest(r, repository.AgentObjectType, repository.PermissionLevelUpdate) {
 		return httpx.NewError(http.StatusForbidden, i18n.ToLocalStringCtx(r.Context(), "You cannot undo this action"))
 	}
 

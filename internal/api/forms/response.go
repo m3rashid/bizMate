@@ -3,6 +3,7 @@ package forms
 import (
 	"bizMate/internal/data/contracts"
 	"bizMate/internal/data/dbx"
+	"bizMate/internal/data/mongostore"
 	"bizMate/internal/data/repository"
 	"bizMate/internal/platform/authn"
 	"bizMate/internal/platform/httpx"
@@ -170,7 +171,7 @@ func getFormResponseAnalysis(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
 
-	views, sources, devices, err := repository.GetFormViewStats(r.Context(), mongoDb, formId, workspaceId)
+	views, sources, devices, err := mongostore.GetFormViewStats(r.Context(), mongoDb, formId, workspaceId)
 	if err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
