@@ -524,6 +524,7 @@
 	"Allowance updated successfully": "Allowance updated successfully",
 	"Invalid timezone": "Invalid timezone",
 	"Request sent to your workspace admin": "Request sent to your workspace admin",
+	"The agent has no budget left for this action": "The agent has no budget left for this action",
 	"You control the workspace budget": "You control the workspace budget",
 	"Connection approved": "Connection approved",
 	"Invalid action input": "Invalid action input",

@@ -58,15 +58,28 @@ func getPostgresDbConnection() (*pgxpool.Pool, error) {
 	}
 
 	// explicit sizing: the pgx default (max(4, NumCPU)) starves a server that runs several queries per request
-	config.MaxConns = int32(env.Env.PostgresMaxConns)
-	config.MinConns = int32(env.Env.PostgresMinConns)
+	// explicit sizing: the pgx default (max(4, NumCPU)) starves a server that runs several queries per request.
+	// Tests build Environment literals without these fields, so fall back to the documented defaults.
+	maxConns, minConns := env.Env.PostgresMaxConns, env.Env.PostgresMinConns
+	if maxConns < 1 {
+		maxConns = 20
+	}
+	if minConns < 0 || minConns > maxConns {
+		minConns = 2
+	}
+	config.MaxConns = int32(maxConns)
+	config.MinConns = int32(minConns)
 	config.MaxConnLifetime = time.Hour
 	config.MaxConnIdleTime = 5 * time.Minute
 	config.HealthCheckPeriod = time.Minute
 	if config.ConnConfig.RuntimeParams == nil {
 		config.ConnConfig.RuntimeParams = map[string]string{}
 	}
-	config.ConnConfig.RuntimeParams["statement_timeout"] = env.Env.PostgresStatementTimeout
+	statementTimeout := env.Env.PostgresStatementTimeout
+	if statementTimeout == "" {
+		statementTimeout = defaultStatementTimeout
+	}
+	config.ConnConfig.RuntimeParams["statement_timeout"] = statementTimeout
 
 	return pgxpool.NewWithConfig(context.Background(), config)
 }

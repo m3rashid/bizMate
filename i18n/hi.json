@@ -524,6 +524,7 @@
 	"Allowance updated successfully": "कोटा अपडेट हो गया",
 	"Invalid timezone": "अमान्य टाइमज़ोन",
 	"Request sent to your workspace admin": "अनुरोध आपके वर्कस्पेस एडमिन को भेज दिया गया",
+	"The agent has no budget left for this action": "एजेंट के पास इस कार्रवाई के लिए बजट नहीं बचा है",
 	"You control the workspace budget": "वर्कस्पेस बजट आपके नियंत्रण में है",
 	"Connection approved": "कनेक्शन स्वीकृत हुआ",
 	"Invalid action input": "अमान्य क्रिया इनपुट",

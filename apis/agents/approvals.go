@@ -3,20 +3,15 @@ package agents
 import (
 	"encoding/json"
 	"errors"
-	"fmt"
 	"net/http"
 
 	agentdomain "bizMate/agents"
 	"bizMate/apis/permissions"
 	"bizMate/authn"
 	"bizMate/contracts"
-	"bizMate/dbx"
 	"bizMate/httpx"
 	"bizMate/i18n"
-	"bizMate/jobs"
 	"bizMate/repository"
-	"bizMate/services/notifications"
-	permissionservice "bizMate/services/permissions"
 	"bizMate/shared"
 
 	"github.com/google/uuid"
@@ -144,179 +139,42 @@ func decideApproval(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Decision must be approve or reject"))
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	queries := repository.New(pgConn)
-
-	approval, err := queries.GetApprovalRequest(r.Context(), approvalId)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Approval not found"))
-	}
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	if approval.OwnerID != userId && !permissions.HasPermissionRequest(r, repository.AgentObjectType, repository.PermissionLevelUpdate) {
-		return httpx.NewError(http.StatusForbidden, i18n.ToLocalStringCtx(r.Context(), "You cannot decide this approval"))
-	}
-
-	action, err := queries.GetAgentAction(r.Context(), approval.ActionID)
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	run, err := queries.GetAgentRun(r.Context(), action.RunID)
-	if errors.Is(err, pgx.ErrNoRows) || (err == nil && run.WorkspaceID != workspaceId) {
-		return httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Approval not found"))
-	}
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-
-	note := req.Note
-	approver := pgtype.UUID{Bytes: userId, Valid: true}
-
-	tx, err := pgConn.Begin(r.Context())
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	defer tx.Rollback(r.Context())
-	txQueries := queries.WithTx(tx)
-
-	lockedApproval, err := txQueries.GetApprovalRequestForUpdate(r.Context(), approvalId)
-	if err != nil || lockedApproval.Status != "pending" {
-		return httpx.NewError(http.StatusConflict, i18n.ToLocalStringCtx(r.Context(), "This approval was already decided"))
-	}
-	lockedAction, err := txQueries.GetAgentActionForUpdate(r.Context(), approval.ActionID)
-	if err != nil || lockedAction.Status != "pending_approval" {
-		return httpx.NewError(http.StatusConflict, i18n.ToLocalStringCtx(r.Context(), "This action is no longer waiting for approval"))
-	}
-
-	if req.Decision == "reject" {
-		rejectedCode := "approval_rejected"
-		if _, err := txQueries.DecideApprovalRequest(r.Context(), repository.DecideApprovalRequestParams{
-			ID: approvalId, Status: "rejected", ApproverID: approver, DecisionNote: &note,
-		}); err != nil {
-			return httpx.NewError(http.StatusInternalServerError)
-		}
-		if _, err := txQueries.SetAgentActionStatus(r.Context(), repository.SetAgentActionStatusParams{
-			ID: action.ID, Status: "rejected", Status_2: "pending_approval",
-		}); err != nil {
-			return httpx.NewError(http.StatusInternalServerError)
-		}
-		if _, err := txQueries.UpdateAgentRunStatus(r.Context(), repository.UpdateAgentRunStatusParams{
-			ID: run.ID, Status: "canceled", ErrorCode: &rejectedCode, Status_2: "waiting_approval",
-		}); err != nil {
-			if errors.Is(err, pgx.ErrNoRows) {
-				return httpx.NewError(http.StatusConflict, i18n.ToLocalStringCtx(r.Context(), "This run is no longer waiting for approval"))
-			}
-			return httpx.NewError(http.StatusInternalServerError)
-		}
-		if err := tx.Commit(r.Context()); err != nil {
-			return httpx.NewError(http.StatusInternalServerError)
-		}
-
-		_, _ = (agentdomain.RunStore{Queries: queries}).AppendEvent(r.Context(), run.ID, "approval.decided", map[string]interface{}{"approvalId": approvalId.String(), "decision": "rejected"})
-		go jobs.LogInfo(repository.AgentEventActionRejected, authn.UserEmailFromContext(r.Context()), workspaceId, repository.AgentObjectType, repository.LogData{
-			"agent_id": run.AgentID.String(), "owner_id": run.OwnerID.String(), "approval_id": approvalId.String(),
-		})
-		notifications.NotifyAgentUser(r.Context(), queries, workspaceId, approval.OwnerID, "Approval rejected",
-			action.ToolName+" was not approved.", fmt.Sprintf("/app/%s/approvals", workspaceId), approvalId)
-		httpx.SendJSON(w, http.StatusOK, httpx.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "Approval rejected")))
-		return nil
-	}
-
-	// an approver may correct the proposal before it runs; the diff stays in sync
-	if req.Decision == "approve" && len(req.Input) > 0 {
-		if !json.Valid(req.Input) {
-			return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid action input"))
-		}
-		diff := action.Diff
-		var parsed map[string]json.RawMessage
-		if json.Unmarshal(diff, &parsed) == nil {
-			parsed["after"] = req.Input
-			if merged, marshalErr := json.Marshal(parsed); marshalErr == nil {
-				diff = merged
-			}
-		}
-		if _, err := txQueries.UpdateAgentActionProposal(r.Context(), repository.UpdateAgentActionProposalParams{
-			ID:    action.ID,
-			Input: req.Input,
-			Diff:  diff,
-		}); err != nil {
-			return httpx.NewError(http.StatusInternalServerError)
-		}
-		action.Input = req.Input
-	}
-
-	// the proposal is re-checked at decision time: permissions may have been revoked while the approval was waiting
-	registry := agentdomain.DefaultRegistry()
-	env := agentdomain.ActorEnv(queries, run)
-	_, reason, checkErr := registry.Check(r.Context(), env, action.ToolName)
-	deniedCode := ""
-	deniedMessage := ""
-	if checkErr != nil || reason != permissionservice.ReasonAllowed {
-		deniedCode = "permission_denied"
-		deniedMessage = "The agent no longer has permission for this action"
-	} else {
-		exhausted, budgetErr := agentdomain.BudgetExhausted(r.Context(), txQueries, run)
-		if budgetErr != nil {
-			return httpx.NewError(http.StatusInternalServerError)
-		}
-		if exhausted {
-			deniedCode = "budget_exhausted"
-			deniedMessage = "The agent has no budget left for this action"
-		}
-	}
-	if deniedCode != "" {
-		_, _ = txQueries.DecideApprovalRequest(r.Context(), repository.DecideApprovalRequestParams{
-			ID: approvalId, Status: "canceled", ApproverID: approver, DecisionNote: &note,
-		})
-		_, _ = txQueries.SetAgentActionStatus(r.Context(), repository.SetAgentActionStatusParams{
-			ID: action.ID, Status: "failed", Status_2: "pending_approval",
-		})
-		_, _ = txQueries.UpdateAgentRunStatus(r.Context(), repository.UpdateAgentRunStatusParams{
-			ID: run.ID, Status: "failed", ErrorCode: &deniedCode, Status_2: "waiting_approval",
-		})
-		if err := tx.Commit(r.Context()); err != nil {
-			return httpx.NewError(http.StatusInternalServerError)
-		}
-		return httpx.NewError(http.StatusConflict, i18n.ToLocalStringCtx(r.Context(), deniedMessage))
-	}
-
-	if _, err := txQueries.DecideApprovalRequest(r.Context(), repository.DecideApprovalRequestParams{
-		ID: approvalId, Status: "approved", ApproverID: approver, DecisionNote: &note,
-	}); err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	if _, err := txQueries.SetAgentActionStatus(r.Context(), repository.SetAgentActionStatusParams{
-		ID: action.ID, Status: "approved", Status_2: "pending_approval",
-	}); err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	if _, err := txQueries.UpdateAgentRunStatus(r.Context(), repository.UpdateAgentRunStatusParams{
-		ID: run.ID, Status: "queued", Status_2: "waiting_approval",
-	}); err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			// canceled or paused after the decision was read: nothing to resume
-			return httpx.NewError(http.StatusConflict, i18n.ToLocalStringCtx(r.Context(), "This run is no longer waiting for approval"))
-		}
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	if err := tx.Commit(r.Context()); err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-
-	_, _ = (agentdomain.RunStore{Queries: queries}).AppendEvent(r.Context(), run.ID, "approval.decided", map[string]interface{}{"approvalId": approvalId.String(), "decision": "approved"})
-	agentdomain.StartApprovalResume(r.Context(), queries, action.ID)
-
-	go jobs.LogInfo(repository.AgentEventActionApproved, authn.UserEmailFromContext(r.Context()), workspaceId, repository.AgentObjectType, repository.LogData{
-		"agent_id": run.AgentID.String(), "owner_id": run.OwnerID.String(), "approval_id": approvalId.String(),
+	decision := agentdomain.ApprovalDecision(req.Decision)
+	_, err = agentdomain.DecideApproval(r.Context(), httpx.QueriesFromContext(r.Context()), agentdomain.DecideApprovalInput{
+		ApprovalID:     approvalId,
+		ApproverID:     userId,
+		WorkspaceID:    workspaceId,
+		CanManage:      permissions.HasPermissionRequest(r, repository.AgentObjectType, repository.PermissionLevelUpdate),
+		Decision:       decision,
+		Note:           req.Note,
+		CorrectedInput: req.Input,
+		ActorEmail:     authn.UserEmailFromContext(r.Context()),
 	})
-	notifications.NotifyAgentUser(r.Context(), queries, workspaceId, approval.OwnerID, "Approval accepted",
-		action.ToolName+" was approved.", fmt.Sprintf("/app/%s/approvals", workspaceId), approvalId)
+	switch {
+	case err == nil:
+	case errors.Is(err, agentdomain.ErrApprovalNotFound):
+		return httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Approval not found"))
+	case errors.Is(err, agentdomain.ErrApprovalForbidden):
+		return httpx.NewError(http.StatusForbidden, i18n.ToLocalStringCtx(r.Context(), "You cannot decide this approval"))
+	case errors.Is(err, agentdomain.ErrApprovalDecided):
+		return httpx.NewError(http.StatusConflict, i18n.ToLocalStringCtx(r.Context(), "This approval was already decided"))
+	case errors.Is(err, agentdomain.ErrApprovalRunGone):
+		return httpx.NewError(http.StatusConflict, i18n.ToLocalStringCtx(r.Context(), "This run is no longer waiting for approval"))
+	case errors.Is(err, agentdomain.ErrApprovalBudget):
+		return httpx.NewError(http.StatusConflict, i18n.ToLocalStringCtx(r.Context(), "The agent has no budget left for this action"))
+	case errors.Is(err, agentdomain.ErrApprovalStale):
+		return httpx.NewError(http.StatusConflict, i18n.ToLocalStringCtx(r.Context(), "This action is no longer waiting for approval"))
+	case errors.Is(err, agentdomain.ErrApprovalInvalidInput):
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid action input"))
+	default:
+		return httpx.NewError(http.StatusInternalServerError)
+	}
 
-	httpx.SendJSON(w, http.StatusOK, httpx.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "Approval accepted")))
+	message := "Approval accepted"
+	if decision == agentdomain.ApprovalReject {
+		message = "Approval rejected"
+	}
+	httpx.SendJSON(w, http.StatusOK, httpx.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), message)))
 	return nil
 }
 

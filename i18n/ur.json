@@ -524,6 +524,7 @@
 	"Allowance updated successfully": "الاؤنس کامیابی سے اپ ڈیٹ ہو گیا",
 	"Invalid timezone": "غلط ٹائم زون",
 	"Request sent to your workspace admin": "درخواست آپ کے ورک اسپیس ایڈمن کو بھیج دی گئی",
+	"The agent has no budget left for this action": "ایجنٹ کے پاس اس اقدام کے لیے بجٹ باقی نہیں ہے",
 	"You control the workspace budget": "ورک اسپیس بجٹ آپ کے کنٹرول میں ہے",
 	"Connection approved": "کنکشن منظور ہو گیا",
 	"Invalid action input": "غلط ایکشن ان پٹ",
