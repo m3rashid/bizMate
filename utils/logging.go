@@ -164,6 +164,9 @@ func LogErrorFor(
 			payload[key] = value
 		}
 	}
-	payload["error"] = err.Error()
+	// callers may reach the log with a nil err (e.g. a missing form id): never panic a background goroutine
+	if err != nil {
+		payload["error"] = err.Error()
+	}
 	LogError(code, userEmail, workspaceId, objectType, payload)
 }
