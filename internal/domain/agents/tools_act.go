@@ -24,6 +24,7 @@ type createEventInput struct {
 	EndTime   string `json:"end_time"`
 	Location  string `json:"location"`
 	IsAllDay  bool   `json:"is_all_day"`
+	IsPrivate *bool  `json:"is_private"`
 }
 
 func createEventTool() Tool {
@@ -48,6 +49,10 @@ func createEventTool() Tool {
 			}
 			env.ObjectID = id
 		}
+		isPrivate := false
+		if in.IsPrivate != nil {
+			isPrivate = *in.IsPrivate
+		}
 		if err := env.Queries.CreateCalendarEvent(ctx, repository.CreateCalendarEventParams{
 			WorkspaceID: env.Actor.WorkspaceID,
 			ID:          env.ObjectID,
@@ -57,13 +62,20 @@ func createEventTool() Tool {
 			CreatedByID: env.Actor.UserID,
 			Location:    optionalString(in.Location),
 			IsAllDay:    in.IsAllDay,
+			IsPrivate:   &isPrivate,
+		}); err != nil {
+			return nil, err
+		}
+		// the creator is a participant, or a private event would be invisible to the person who made it
+		if err := env.Queries.AddCalendarEventParticipant(ctx, repository.AddCalendarEventParticipantParams{
+			UserID: env.Actor.UserID, EventID: env.ObjectID,
 		}); err != nil {
 			return nil, err
 		}
 		return map[string]string{"id": env.ObjectID.String()}, nil
 	}, ToolOptions[createEventInput, map[string]string]{
 		Description: "Create a calendar event. The change is proposed and needs approval unless the agent may act within scope.",
-		Schema:      json.RawMessage(`{"type":"object","required":["name","start_time","end_time"],"properties":{"name":{"type":"string"},"start_time":{"type":"string","description":"RFC3339"},"end_time":{"type":"string","description":"RFC3339"},"location":{"type":"string"},"is_all_day":{"type":"boolean"}}}`),
+		Schema:      json.RawMessage(`{"type":"object","required":["name","start_time","end_time"],"properties":{"name":{"type":"string"},"start_time":{"type":"string","description":"RFC3339"},"end_time":{"type":"string","description":"RFC3339"},"location":{"type":"string"},"is_all_day":{"type":"boolean"},"is_private":{"type":"boolean"}}}`),
 		ObjectType:  repository.CalendarEventObjectType,
 		Level:       repository.PermissionLevelCreate,
 		Risk:        RiskLowWrite,
@@ -185,27 +197,7 @@ func publishFormTool() Tool {
 			return nil, err
 		}
 		activeValue := true
-		if err := env.Queries.UpdateForm(ctx, repository.UpdateFormParams{
-			ID:                      form.ID,
-			WorkspaceID:             form.WorkspaceID,
-			Title:                   form.Title,
-			Description:             form.Description,
-			Active:                  &activeValue,
-			SendResponseEmail:       form.SendResponseEmail,
-			AllowAnonymousResponses: form.AllowAnonymousResponses,
-			AllowMultipleResponses:  form.AllowMultipleResponses,
-			SubmitText:              form.SubmitText,
-			CancelText:              form.CancelText,
-			LogoUrl:                 form.LogoUrl,
-			PrimaryColor:            form.PrimaryColor,
-			ThankYouMessage:         form.ThankYouMessage,
-			RedirectUrl:             form.RedirectUrl,
-			MaxResponses:            form.MaxResponses,
-			ClosesAt:                form.ClosesAt,
-			OneResponsePerEmail:     form.OneResponsePerEmail,
-			AllowResponseUpdate:     form.AllowResponseUpdate,
-			NotificationRules:       form.NotificationRules,
-		}); err != nil {
+		if err := updateFormRow(ctx, env.Queries, form, &activeValue); err != nil {
 			return nil, err
 		}
 		return map[string]string{"id": form.ID.String()}, nil

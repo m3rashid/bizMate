@@ -10,6 +10,7 @@ import (
 	"bizMate/internal/data/dbx"
 	"bizMate/internal/data/mongostore"
 	"bizMate/internal/data/repository"
+	formdomain "bizMate/internal/domain/forms"
 	"bizMate/internal/services/tasks"
 
 	"github.com/google/uuid"
@@ -267,27 +268,79 @@ func getFormTool() Tool {
 }
 
 type listFormResponsesInput struct {
-	FormID string `json:"form_id"`
-	Search string `json:"search"`
-	Limit  int    `json:"limit"`
+	FormID     string `json:"form_id"`
+	Search     string `json:"search"`
+	Status     string `json:"status"`
+	AssigneeID string `json:"assignee_id"`
+	From       string `json:"from"`
+	To         string `json:"to"`
+	Limit      int    `json:"limit"`
+}
+
+// parseFilterTime accepts RFC3339 or YYYY-MM-DD; a date-only upper bound covers the whole day.
+func parseFilterTime(raw string, isUpperBound bool) (*time.Time, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return nil, nil
+	}
+	if parsed, err := time.Parse(time.RFC3339, raw); err == nil {
+		return &parsed, nil
+	}
+	parsed, err := time.Parse("2006-01-02", raw)
+	if err != nil {
+		return nil, ErrInvalidInput
+	}
+	if isUpperBound {
+		parsed = parsed.Add(24*time.Hour - time.Nanosecond)
+	}
+	return &parsed, nil
 }
 
 func listFormResponsesTool() Tool {
-	return NewReadTool("forms.responses.list", "List responses submitted to a form, newest first.",
-		json.RawMessage(`{"type":"object","required":["form_id"],"properties":{"form_id":{"type":"string"},"search":{"type":"string"},"limit":{"type":"integer","minimum":1,"maximum":50}}}`),
+	return NewReadTool("forms.responses.list", "List responses submitted to a form, newest first, optionally filtered by text, status, assignee or date range.",
+		json.RawMessage(`{"type":"object","required":["form_id"],"properties":{"form_id":{"type":"string"},"search":{"type":"string"},"status":{"type":"string","enum":["new","reviewed","archived"]},"assignee_id":{"type":"string","description":"a user id, or unassigned"},"from":{"type":"string","description":"RFC3339 or YYYY-MM-DD"},"to":{"type":"string","description":"RFC3339 or YYYY-MM-DD"},"limit":{"type":"integer","minimum":1,"maximum":50}}}`),
 		repository.FormResponsesObjectType,
-		func(rows []repository.FormResponse) string { return fmt.Sprintf("Found %d responses.", len(rows)) },
-		func(ctx context.Context, env ToolEnv, in listFormResponsesInput) ([]repository.FormResponse, error) {
-			formID, err := uuid.Parse(in.FormID)
+		func(rows []repository.FormResponseView) string { return fmt.Sprintf("Found %d responses.", len(rows)) },
+		func(ctx context.Context, env ToolEnv, in listFormResponsesInput) ([]repository.FormResponseView, error) {
+			formID, err := parseUuidArg(in.FormID)
 			if err != nil {
-				return nil, ErrInvalidInput
+				return nil, err
 			}
-			return env.Queries.ListFormResponsesPage(ctx, repository.ListFormResponsesPageParams{
-				FormID:       formID,
-				WorkspaceID:  env.Actor.WorkspaceID,
-				Search:       optionalString(in.Search),
-				SearchFields: []string{},
-				Limit:        clampLimit(in.Limit),
+			form, err := env.Queries.GetFormById(ctx, repository.GetFormByIdParams{ID: formID, WorkspaceID: env.Actor.WorkspaceID})
+			if err != nil {
+				return nil, err
+			}
+			filter := repository.FormResponsesFilter{FormID: formID, WorkspaceID: env.Actor.WorkspaceID}
+			if search := strings.TrimSpace(in.Search); search != "" {
+				filter.Search = search
+				filter.SearchFields = formdomain.FieldNames(form.FormBody)
+			}
+			if in.Status != "" {
+				if in.Status != "new" && in.Status != "reviewed" && in.Status != "archived" {
+					return nil, ErrInvalidInput
+				}
+				status := in.Status
+				filter.Status = &status
+			}
+			if in.AssigneeID != "" {
+				assignee := in.AssigneeID
+				if assignee != "unassigned" {
+					if _, err := parseUuidArg(assignee); err != nil {
+						return nil, err
+					}
+				}
+				filter.AssigneeID = &assignee
+			}
+			if filter.From, err = parseFilterTime(in.From, false); err != nil {
+				return nil, err
+			}
+			if filter.To, err = parseFilterTime(in.To, true); err != nil {
+				return nil, err
+			}
+			return repository.PaginateFormResponses(ctx, env.Queries, repository.PaginateFormResponsesParams{
+				Limit:  int64(clampLimit(in.Limit)),
+				Offset: 0,
+				Filter: filter,
 			})
 		})
 }
