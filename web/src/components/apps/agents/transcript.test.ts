@@ -47,6 +47,15 @@ describe('applyStreamEvent', () => {
 		expect(messages[0]).toMatchObject({ approvalStatus: 'approved' });
 	});
 
+	it('keeps the tool link on the result message', () => {
+		const messages = applyStreamEvent(
+			[],
+			{ type: 'tool.result', payload: { tool: 'forms.create', result: 'Created form', link: '/app/w/forms/1/designer' } },
+			makeId
+		);
+		expect(messages[0]).toMatchObject({ link: '/app/w/forms/1/designer' });
+	});
+
 	it('ignores events that carry no message', () => {
 		const messages = [{ id: 'm1', role: 'user' as const, text: 'hi' }];
 		expect(applyStreamEvent(messages, { type: 'usage', payload: {} }, makeId)).toBe(messages);

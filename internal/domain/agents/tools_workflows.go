@@ -65,6 +65,7 @@ func createWorkflowTool() Tool {
 		MCPTier:     MCPTierAct,
 		Undo:        UndoNone,
 		Summary:     func(out map[string]string) string { return "Created workflow " + out["id"] },
+		Link:        func(_ contracts.SaveWorkflowReqBody, out map[string]string) string { return "/workflows/" + out["id"] },
 	})
 }
 
@@ -104,6 +105,7 @@ func updateWorkflowTool() Tool {
 		MCPTier:     MCPTierAct,
 		Undo:        UndoNone,
 		Summary:     func(out map[string]string) string { return "Updated workflow " + out["id"] },
+		Link:        func(_ contracts.SaveWorkflowReqBody, out map[string]string) string { return "/workflows/" + out["id"] },
 	})
 }
 
@@ -157,6 +159,7 @@ func runWorkflowTool() Tool {
 		MCPTier:     MCPTierAct,
 		Undo:        UndoNone,
 		Summary:     func(out map[string]string) string { return "Started workflow run " + out["id"] },
+		Link:        func(in getWorkflowInput, _ map[string]string) string { return "/workflows/" + in.ID },
 	})
 }
 

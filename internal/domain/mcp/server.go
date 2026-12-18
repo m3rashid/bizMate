@@ -207,7 +207,7 @@ func (s Server) callTool(ctx context.Context, session Session, id json.RawMessag
 	}
 
 	return okResponse(id, map[string]interface{}{
-		"content":           []map[string]string{{"type": "text", "text": result.Content}},
+		"content":           []map[string]string{{"type": "text", "text": result.ModelContent()}},
 		"structuredContent": result.Data,
 		"isError":           false,
 	})

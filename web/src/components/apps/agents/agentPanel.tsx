@@ -336,7 +336,14 @@ export function AgentPanel(props: { workspaceId: string }) {
 								<div>
 									<span>
 										<span className='font-medium'>{message.toolName}</span>
-										{message.text ? ` → ${message.text}` : null}
+										{message.text ? ' → ' : null}
+										{message.link ? (
+											<Link href={message.link} className='underline'>
+												{message.text}
+											</Link>
+										) : (
+											message.text
+										)}
 									</span>
 									{message.approvalId ? (
 										<InlineApproval workspaceId={props.workspaceId} approvalId={message.approvalId} status={message.approvalStatus ?? 'pending'} />

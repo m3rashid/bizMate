@@ -208,6 +208,7 @@ func createFormTool() Tool {
 		// shortcut: no undo for form writes until the task-only undo machinery is generalized, add it when form undo matters
 		Undo:    UndoNone,
 		Summary: func(out map[string]string) string { return "Created form " + out["id"] },
+		Link:    func(_ createFormInput, out map[string]string) string { return "/forms/" + out["id"] + "/designer" },
 	})
 }
 
@@ -318,6 +319,7 @@ func updateFormTool() Tool {
 		MCPTier:     MCPTierAct,
 		Undo:        UndoNone,
 		Summary:     func(out map[string]string) string { return "Updated form " + out["id"] },
+		Link:        func(_ updateFormInput, out map[string]string) string { return "/forms/" + out["id"] + "/designer" },
 	})
 }
 
@@ -355,6 +357,7 @@ func updateFormBodyTool() Tool {
 		MCPTier:     MCPTierAct,
 		Undo:        UndoNone,
 		Summary:     func(out map[string]string) string { return "Updated fields of form " + out["id"] },
+		Link:        func(_ updateFormBodyInput, out map[string]string) string { return "/forms/" + out["id"] + "/designer" },
 	})
 }
 
@@ -377,6 +380,7 @@ func unpublishFormTool() Tool {
 		MCPTier:     MCPTierAct,
 		Undo:        UndoNone,
 		Summary:     func(out map[string]string) string { return "Unpublished form " + out["id"] },
+		Link:        func(_ publishFormInput, out map[string]string) string { return "/forms/" + out["id"] + "/designer" },
 	})
 }
 
@@ -473,6 +477,9 @@ func updateFormResponseTool() Tool {
 		MCPTier:     MCPTierAct,
 		Undo:        UndoNone,
 		Summary:     func(out map[string]string) string { return "Updated response " + out["id"] },
+		Link: func(in updateFormResponseInput, _ map[string]string) string {
+			return "/forms/" + in.FormID + "/responses"
+		},
 	})
 }
 
@@ -498,6 +505,7 @@ func deleteFormResponseTool() Tool {
 		MCPTier:     MCPTierAct,
 		Undo:        UndoNone,
 		Summary:     func(out map[string]string) string { return "Deleted response " + out["id"] },
+		Link:        func(in getFormResponseInput, _ map[string]string) string { return "/forms/" + in.FormID + "/responses" },
 	})
 }
 
@@ -542,6 +550,9 @@ func addFormResponseNoteTool() Tool {
 		MCPTier:     MCPTierAct,
 		Undo:        UndoNone,
 		Summary:     func(out map[string]string) string { return "Added note " + out["id"] },
+		Link: func(in formResponseNoteInput, _ map[string]string) string {
+			return "/forms/" + in.FormID + "/responses"
+		},
 	})
 }
 
@@ -576,6 +587,9 @@ func deleteFormResponseNoteTool() Tool {
 		MCPTier:     MCPTierAct,
 		Undo:        UndoNone,
 		Summary:     func(out map[string]string) string { return "Removed note " + out["id"] },
+		Link: func(in deleteFormResponseNoteInput, _ map[string]string) string {
+			return "/forms/" + in.FormID + "/responses"
+		},
 	})
 }
 

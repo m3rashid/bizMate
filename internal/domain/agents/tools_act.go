@@ -80,6 +80,7 @@ func createEventTool() Tool {
 		Risk:        RiskLowWrite,
 		MCPTier:     MCPTierAct,
 		Summary:     func(out map[string]string) string { return "Created event " + out["id"] },
+		Link:        func(_ createEventInput, _ map[string]string) string { return "/calendar" },
 	})
 }
 
@@ -176,6 +177,7 @@ func publishWorkflowTool() Tool {
 		Risk:        RiskHighWrite,
 		MCPTier:     MCPTierAct,
 		Summary:     func(out map[string]string) string { return "Published workflow " + out["id"] },
+		Link:        func(_ publishWorkflowInput, out map[string]string) string { return "/workflows/" + out["id"] },
 	})
 }
 
@@ -205,6 +207,7 @@ func publishFormTool() Tool {
 		Risk:        RiskHighWrite,
 		MCPTier:     MCPTierAct,
 		Summary:     func(out map[string]string) string { return "Published form " + out["id"] },
+		Link:        func(_ publishFormInput, out map[string]string) string { return "/forms/" + out["id"] + "/designer" },
 	})
 }
 
@@ -240,6 +243,7 @@ func inviteMemberTool() Tool {
 		Risk:        RiskHighWrite,
 		MCPTier:     MCPTierAct,
 		Summary:     func(out map[string]string) string { return "Invited member " + out["id"] },
+		Link:        func(_ inviteMemberInput, _ map[string]string) string { return "/hr?tab=users" },
 	})
 }
 
@@ -261,6 +265,7 @@ func CreateTools() []Tool {
 			Summary: func(task repository.Task) string {
 				return fmt.Sprintf("Created task %q.", task.Title)
 			},
+			Link: func(_ taskcore.CreateInput, _ repository.Task) string { return "/tasks" },
 			Prepare: func(input *taskcore.CreateInput, env ToolEnv) {
 				// the approval stored this id: the created task must carry it so undo can find the object
 				input.ID = env.ObjectID
@@ -283,6 +288,7 @@ func CreateTools() []Tool {
 			Undo:        UndoRestore,
 			TargetID:    taskIDFromInput,
 			Summary:     func(task repository.Task) string { return fmt.Sprintf("Updated task %q.", task.Title) },
+			Link:        func(_ tasks.UpdateInput, _ repository.Task) string { return "/tasks" },
 		}),
 		NewTool("tasks.status", tasks.UpdateStatus, ToolOptions[tasks.StatusInput, repository.Task]{
 			Description: "Change a task's status.",
@@ -294,6 +300,7 @@ func CreateTools() []Tool {
 			Undo:        UndoRestore,
 			TargetID:    taskIDFromInput,
 			Summary:     func(task repository.Task) string { return fmt.Sprintf("Task %q is now %s.", task.Title, task.Status) },
+			Link:        func(_ tasks.StatusInput, _ repository.Task) string { return "/tasks" },
 		}),
 		NewTool("tasks.assign", tasks.Assign, ToolOptions[tasks.AssignInput, repository.Task]{
 			Description: "Replace the assignees of a task.",
@@ -305,6 +312,7 @@ func CreateTools() []Tool {
 			Undo:        UndoRestore,
 			TargetID:    taskIDFromInput,
 			Summary:     func(task repository.Task) string { return fmt.Sprintf("Reassigned task %q.", task.Title) },
+			Link:        func(_ tasks.AssignInput, _ repository.Task) string { return "/tasks" },
 		}),
 		NewTool("tasks.comment", tasks.Comment, ToolOptions[tasks.CommentInput, repository.TaskComment]{
 			Description: "Add a comment to a task.",
@@ -315,6 +323,7 @@ func CreateTools() []Tool {
 			MCPTier:     MCPTierAct,
 			Undo:        UndoNone,
 			Summary:     func(comment repository.TaskComment) string { return "Comment added." },
+			Link:        func(_ tasks.CommentInput, _ repository.TaskComment) string { return "/tasks" },
 		}),
 	}
 }
