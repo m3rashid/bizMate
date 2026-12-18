@@ -12,7 +12,6 @@ import (
 	"bizMate/internal/data/repository"
 	"bizMate/internal/platform/jobs"
 	"bizMate/internal/platform/shared"
-	"bizMate/internal/services/notifications"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -85,15 +84,6 @@ func expireStaleApprovals(ctx context.Context, queries *repository.Queries) {
 			ErrorCode: &code,
 			Status_2:  "waiting_approval",
 		})
-		if run, err := queries.GetAgentRun(ctx, action.RunID); err == nil {
-			agentName := "Your agent"
-			if agentRow, err := queries.GetAgentById(ctx, run.AgentID); err == nil {
-				agentName = agentRow.Name
-			}
-			notifications.NotifyAgentUser(ctx, queries, run.WorkspaceID, run.OwnerID, "Approval expired",
-				agentName+"'s action waited 7 days without a decision and was canceled.",
-				"/app/"+run.WorkspaceID.String()+"/approvals", approval.ID)
-		}
 	}
 }
 
