@@ -9,17 +9,12 @@ RUN pnpm install --frozen-lockfile
 FROM base AS builder
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-ARG NEXT_PUBLIC_BACKEND_API
-ENV NEXT_PUBLIC_BACKEND_API=$NEXT_PUBLIC_BACKEND_API
+# baked into the static bundle at build time: there is no server to read env at runtime
+ARG VITE_BACKEND_API
+ENV VITE_BACKEND_API=$VITE_BACKEND_API
 RUN pnpm build
 
-FROM base AS runner
-ENV NODE_ENV=production
-COPY --from=builder /app/.next ./.next
-COPY --from=builder /app/public ./public
-COPY --from=builder /app/node_modules ./node_modules
-COPY --from=builder /app/package.json ./package.json
-COPY --from=builder /app/next.config.mjs ./next.config.mjs
-
+FROM caddy:2-alpine AS runner
+COPY --from=builder /app/dist/client /srv
+COPY Caddyfile /etc/caddy/Caddyfile
 EXPOSE 3000
-CMD ["pnpm", "start"]

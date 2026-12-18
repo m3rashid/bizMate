@@ -14,7 +14,7 @@ import { cn } from '@/utils/helpers';
 import { User } from '@/utils/types';
 import CalendarDaysIcon from '@heroicons/react/24/outline/CalendarDaysIcon';
 import InformationCircleIcon from '@heroicons/react/24/outline/InformationCircleIcon';
-import { useRouter } from 'next/navigation';
+import { useRouter } from '@/compat/navigation';
 import { useDebouncedEffect } from '@/hooks/useDebouncedEffect';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';

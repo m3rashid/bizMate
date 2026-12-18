@@ -10,7 +10,7 @@ submits.
 
 ```bash
 docker compose -f docker-compose.test.yml up -d --wait
-docker run --rm -i --network bizmate-test --add-host bizmate.test:172.28.0.10 \
+docker run --rm -i --network bizmate-test --add-host bizmate.test:172.28.0.100 \
   -e BASE_URL=https://bizmate.test -e K6_INSECURE_SKIP_TLS_VERIFY=true \
   grafana/k6 run - < infra/loadtest/bizmate.js
 ```

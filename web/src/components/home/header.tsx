@@ -1,4 +1,4 @@
-import { getUserFromCookie, logout } from '@/actions/auth';
+import { currentUserQuery } from '@/api/session';
 import { CommandBar } from '@/components/apps/agents/commandBar';
 import { AppDrawer } from '@/components/home/appDrawer';
 import { LanguageSwitcher } from '@/components/home/languageSwitcher';
@@ -9,7 +9,8 @@ import { BrandLogo } from '@/components/lib/brandLogo';
 import { Avatar } from '@/components/lib/image';
 import { PopoverMenu } from '@/components/lib/popoverMenu';
 import { TranslatedText } from '@/translations/translatedText';
-import Link from 'next/link';
+import { useQuery } from '@tanstack/react-query';
+import Link from '@/compat/link';
 
 function UserAvatar(props: { email: string; avatar?: string }) {
 	if (props.avatar) return <Avatar src={props.avatar} alt='' size='small' />;
@@ -20,8 +21,10 @@ function UserAvatar(props: { email: string; avatar?: string }) {
 	);
 }
 
-export async function Header(props: { workspaceId?: string; currentPage?: 'account' | 'workspacePicker' }) {
-	const user = await getUserFromCookie();
+export function Header(props: { workspaceId?: string; currentPage?: 'account' | 'workspacePicker' }) {
+	// public pages stay request-free: they show Login unless the session is already in the query cache
+	const { data } = useQuery({ ...currentUserQuery, enabled: !!props.workspaceId });
+	const user = data?.data;
 
 	return (
 		<div className='flex h-12 items-center justify-between border-b-2 px-2 print:hidden'>
@@ -70,7 +73,7 @@ export async function Header(props: { workspaceId?: string; currentPage?: 'accou
 									<TranslatedText text='Account Settings' />
 								</Link>
 							)}
-							<Logout handleClick={logout} />
+							<Logout />
 							{props.currentPage === 'workspacePicker' ? (
 								<div aria-disabled='true' className='text-disabled cursor-not-allowed rounded-lg px-2 py-1'>
 									<TranslatedText text='Change Workspace' />
@@ -84,7 +87,7 @@ export async function Header(props: { workspaceId?: string; currentPage?: 'accou
 					</>
 				) : (
 					<div className='flex gap-2'>
-						{!user || !user.userId ? (
+						{!user ? (
 							<Link href='/auth/login'>
 								<TranslatedText text='Login' />
 							</Link>

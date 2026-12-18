@@ -16,7 +16,7 @@ BizMate is an open-source business management system that aims to streamline the
 
 #### Tech Stack
 
-- **Frontend**: TypeScript, NextJs, React, HeadlessUI, Tailwindcss
+- **Frontend**: TypeScript, TanStack Start/Router, React, HeadlessUI, Tailwindcss
 - **Backend**: Golang, net/http, AWS
 - **Database**: PostgreSQL, SQLC (query-parser and codegen), Goose (database migrations), MongoDB (activity logs and form drafts), Redis (shared rate limits and throttles when scaled)
 - **Others**: Docker, Docker compose, Makefile, Shell, Caddy server, Air (hot-reload)
@@ -128,7 +128,7 @@ make migrate-up
 curl -fs http://localhost:4000/health
 ```
 
-The API speaks plain HTTP — put TLS in front with a reverse proxy (Caddy/Nginx) and set `COOKIE_DOMAIN`, `FRONTEND_URL`, and `AUTH_CLIENT_CALLBACK` to your real hosts. `FRONTEND_URL` is the exact browser origin allowed by credentialed CORS and cookie-write CSRF checks. Set `TRUSTED_PROXIES` to the API process's actual proxy IPs so rate limiting can safely use the client IP; do not trust arbitrary forwarded headers. When running more than one API instance, set `REDIS_URL` so rate limits and login/email throttles are shared; without it that state is per-process. The Next.js frontend builds and deploys on its own (`cd web && pnpm build`) and points at the API via `NEXT_PUBLIC_BACKEND_API`. Rollbacks are the previous image tag plus `make migrate-down` if a migration must be reverted (every migration ships a tested down path).
+The API speaks plain HTTP — put TLS in front with a reverse proxy (Caddy/Nginx) and set `COOKIE_DOMAIN`, `FRONTEND_URL`, and `AUTH_CLIENT_CALLBACK` to your real hosts. `FRONTEND_URL` is the exact browser origin allowed by credentialed CORS and cookie-write CSRF checks. Set `TRUSTED_PROXIES` to the API process's actual proxy IPs so rate limiting can safely use the client IP; do not trust arbitrary forwarded headers. When running more than one API instance, set `REDIS_URL` so rate limits and login/email throttles are shared; without it that state is per-process. The frontend builds to static files (`cd web && pnpm build`, output in `web/dist/client`) and points at the API via `VITE_BACKEND_API` at build time; it needs no server runtime. Rollbacks are the previous image tag plus `make migrate-down` if a migration must be reverted (every migration ships a tested down path).
 
 Thumbnails run as a second process from the same image (`/app/thumbnail-worker`, unit in `infra/bizmathumbnailworker.service`). It needs `THUMBNAIL_QUEUE_ENABLED=true`, `THUMBNAIL_JOBS_QUEUE_URL`, and the bucket configured to send `s3:ObjectCreated:*` events for the `workspaces/` prefix to that SQS queue (the queue needs a policy allowing S3 to send to it). Generated previews are stored under the `thumbnails/` prefix, so they never re-trigger the worker. `ffmpeg` and `poppler-utils` are baked into the image for video and PDF previews.
 

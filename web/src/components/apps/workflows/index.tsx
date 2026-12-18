@@ -28,7 +28,7 @@ import PlusIcon from '@heroicons/react/24/outline/PlusIcon';
 import Squares2X2Icon from '@heroicons/react/24/outline/Squares2X2Icon';
 import TrashIcon from '@heroicons/react/24/outline/TrashIcon';
 import { useQuery } from '@tanstack/react-query';
-import { useRouter } from 'next/navigation';
+import { useRouter } from '@/compat/navigation';
 import { useDebouncedEffect } from '@/hooks/useDebouncedEffect';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';

@@ -8,7 +8,7 @@ import { useCalendar } from '@/hooks/calendar';
 import { CalendarParams, getCalendarUrlQuery } from '@/hooks/calendarHelpers';
 import { ApiResponse, CalendarEvent } from '@/utils/types';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { useParams } from 'next/navigation';
+import { useParams } from '@/compat/navigation';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
 

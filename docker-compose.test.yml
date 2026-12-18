@@ -131,7 +131,7 @@ services:
       PASSKEYS_ENABLED: 'true'
       SEED_DEFAULT_PASSWORD: password123
       FRONTEND_URL: https://bizmate.test
-      TRUSTED_PROXIES: 172.28.0.10
+      TRUSTED_PROXIES: 172.28.0.100
       COOKIE_DOMAIN: ''
       RATE_LIMIT_MAX: '100000'
       AWS_REGION: us-east-1
@@ -190,7 +190,7 @@ services:
       SESSION_SECRET: test-session-secret-0123456789abcdef
       TWO_FACTOR_ENCRYPTION_KEY: test-two-factor-encryption-key-0123456789
       FRONTEND_URL: https://bizmate.test
-      TRUSTED_PROXIES: 172.28.0.10
+      TRUSTED_PROXIES: 172.28.0.100
       MAILER_EMAIL: no-reply@bizmate.test
       AWS_REGION: us-east-1
       AWS_BUCKET_NAME: bizmate
@@ -215,7 +215,7 @@ services:
     image: caddy:2-alpine
     networks:
       default:
-        ipv4_address: 172.28.0.10
+        ipv4_address: 172.28.0.100
     volumes:
       - ./infra/test/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
@@ -234,33 +234,17 @@ services:
       context: ./web
       dockerfile: Dockerfile
       args:
-        NEXT_PUBLIC_BACKEND_API: https://bizmate.test/api
+        VITE_BACKEND_API: https://bizmate.test/api
       cache_from:
         - ${GHA_CACHE:+type=gha,scope=frontend}
       cache_to:
         - ${GHA_CACHE:+type=gha,scope=frontend,mode=max}
-    environment:
-      NODE_ENV: production
-      NEXT_PUBLIC_BACKEND_API: https://bizmate.test/api
-      # server-side (middleware) fetches go through Caddy, so trust its CA
-      NODE_EXTRA_CA_CERTS: /caddy-ca/caddy/pki/authorities/local/root.crt
-    extra_hosts:
-      - 'bizmate.test:172.28.0.10'
-    volumes:
-      - caddy_data:/caddy-ca:ro
-    # the CA is generated when Caddy first starts; wait for it before Node boots.
-    # pnpm 12 re-installs when it cannot verify the shipped node_modules, so the
-    # check is turned off: the image already contains the frozen install.
-    command: ['sh', '-c', 'until [ -f "$$NODE_EXTRA_CA_CERTS" ]; do sleep 1; done; pnpm --config.verify-deps-before-run=false start']
-    depends_on:
-      caddy:
-        condition: service_healthy
     healthcheck:
       test: ['CMD-SHELL', 'wget -qO- http://127.0.0.1:3000/ > /dev/null || exit 1']
       interval: 5s
       timeout: 3s
       retries: 30
-      start_period: 30s
+      start_period: 10s
 
   playwright:
     build:
@@ -273,7 +257,7 @@ services:
       cache_to:
         - ${GHA_CACHE:+type=gha,scope=playwright,mode=max}
     extra_hosts:
-      - 'bizmate.test:172.28.0.10'
+      - 'bizmate.test:172.28.0.100'
     environment:
       CI: 'true'
       E2E_FIXTURES_PATH: /fixtures/fixtures.json

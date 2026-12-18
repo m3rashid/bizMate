@@ -6,7 +6,7 @@ import { BrandLogo } from '@/components/lib/brandLogo';
 import { Button } from '@/components/lib/button';
 import { Input } from '@/components/lib/input';
 import { PingLoader } from '@/components/lib/loaders';
-import Link from 'next/link';
+import Link from '@/compat/link';
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -17,6 +17,13 @@ export function VerifyEmailForm(props: { token?: string; defaultEmail?: string }
 	const [state, setState] = useState<VerificationState>(props.token ? 'verifying' : 'invalid');
 	const [loading, setLoading] = useState(false);
 	const [resent, setResent] = useState(false);
+	// the last email typed on a login/register form: read on the client, after hydration, so the
+	// prerendered HTML stays deterministic (the cookie is set by client-side form code)
+	const [defaultEmail, setDefaultEmail] = useState(props.defaultEmail);
+	useEffect(() => {
+		const match = document.cookie.match(/(?:^|; )last-auth-email=([^;]*)/);
+		if (match) setDefaultEmail(decodeURIComponent(match[1]));
+	}, []);
 	// strict mode runs effects twice: the second verify would report the consumed token as invalid and hide the success
 	const requested = useRef(false);
 
@@ -83,11 +90,12 @@ export function VerifyEmailForm(props: { token?: string; defaultEmail?: string }
 						) : (
 							<form className='flex w-full flex-col gap-4' onSubmit={onResend}>
 								<Input
+									key={defaultEmail ?? 'empty'}
 									name='email'
 									type='email'
 									label={t('Email')}
 									placeholder={t('rashid@bizmate.com')}
-									defaultValue={props.defaultEmail}
+									defaultValue={defaultEmail}
 									required
 								/>
 								<Button type='submit' className='mt-2' {...(loading ? { RightIcon: <PingLoader /> } : {})} label={t('Resend verification email')} />

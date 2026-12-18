@@ -20,7 +20,7 @@ import { usePermission } from '@/hooks/permission';
 import { PERMISSION_UPDATE } from '@/utils/constants';
 import { ApiResponse, PaginationResponse, User } from '@/utils/types';
 import { useQuery } from '@tanstack/react-query';
-import { useRouter } from 'next/navigation';
+import { useRouter } from '@/compat/navigation';
 import { FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 

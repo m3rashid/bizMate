@@ -8,7 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { activateOnKey, cn } from '@/utils/helpers';
 import { CalendarEvent } from '@/utils/types';
 import { addDays, eachDayOfInterval, format, isSameDay, startOfWeek } from 'date-fns';
-import { useParams } from 'next/navigation';
+import { useParams } from '@/compat/navigation';
 import { MouseEvent, useState } from 'react';
 
 type CalendarEventBox = {

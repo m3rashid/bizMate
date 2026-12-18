@@ -11,7 +11,7 @@ import { usePermission } from '@/hooks/permission';
 import { UnAuthorizedPage } from '@/components/lib/notFound';
 import { PERMISSION_READ, PERMISSION_UPDATE } from '@/utils/constants';
 import { cn } from '@/utils/helpers';
-import Link from 'next/link';
+import Link from '@/compat/link';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 

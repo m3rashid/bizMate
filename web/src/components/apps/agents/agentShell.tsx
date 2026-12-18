@@ -1,7 +1,7 @@
 'use client';
 
 import { cn } from '@/utils/helpers';
-import dynamic from 'next/dynamic';
+import dynamic from '@/compat/dynamic';
 import { PropsWithChildren, ReactNode } from 'react';
 import { AgentSurfaceProvider, useAgentSurface } from './agentSurfaceProvider';
 

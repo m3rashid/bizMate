@@ -48,7 +48,7 @@ import ArrowLeftIcon from '@heroicons/react/24/outline/ArrowLeftIcon';
 import TrashIcon from '@heroicons/react/24/outline/TrashIcon';
 import { useFormatDateTime } from '@/hooks/dateLocale';
 import { useQuery } from '@tanstack/react-query';
-import { useRouter } from 'next/navigation';
+import { useRouter } from '@/compat/navigation';
 import { FormEvent, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BuilderState, collectBuilderErrors, graphHasNodes } from './builder/validation';

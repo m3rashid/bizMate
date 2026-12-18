@@ -28,7 +28,7 @@ import { PERMISSION_CREATE, PERMISSION_DELETE, PERMISSION_UPDATE } from '@/utils
 import { buildRepeatRule, parseRepeatRule } from '@/utils/recurrence';
 import { CalendarEvent, Option } from '@/utils/types';
 import { endOfDay, startOfDay, addHours, setHours, addDays, addMinutes, eachDayOfInterval, format, parseISO } from 'date-fns';
-import { useParams } from 'next/navigation';
+import { useParams } from '@/compat/navigation';
 import { FormEvent, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';

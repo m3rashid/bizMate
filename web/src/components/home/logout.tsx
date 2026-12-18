@@ -5,7 +5,7 @@ import { getQueryClient } from '@/api/provider';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
 
-export function Logout(props: { handleClick: () => Promise<void> }) {
+export function Logout(props: { handleClick?: () => Promise<void> }) {
 	const { t } = useTranslation();
 
 	async function handleLogout() {
@@ -17,9 +17,9 @@ export function Logout(props: { handleClick: () => Promise<void> }) {
 			return;
 		}
 
-		// the API already expired the httpOnly cookie; the server action clears it, but failure must not block the redirect
+		// the API already expired the httpOnly cookie; a server-side clear (when one exists) must not block the redirect
 		try {
-			await props.handleClick();
+			await props.handleClick?.();
 		} catch {
 			// navigate anyway: the backend session is gone
 		}

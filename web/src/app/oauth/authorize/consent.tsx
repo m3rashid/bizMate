@@ -4,8 +4,8 @@ import { apiClient, getApiErrorMessage } from '@/api/config';
 import { OAuthConsent, OAuthRedirect } from '@/api/generated/contracts';
 import { BrandLogo } from '@/components/lib/brandLogo';
 import { ApiResponse } from '@/utils/types';
-import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
+import Link from '@/compat/link';
+import { useSearchParams } from '@/compat/navigation';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 

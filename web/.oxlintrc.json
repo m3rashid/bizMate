@@ -1,6 +1,6 @@
 {
 	"$schema": "./node_modules/oxlint/configuration_schema.json",
-	"plugins": ["react", "nextjs", "jsx-a11y", "import", "typescript", "unicorn", "oxc", "promise"],
+	"plugins": ["react", "jsx-a11y", "import", "typescript", "unicorn", "oxc", "promise"],
 	"env": {
 		"browser": true,
 		"node": true
@@ -12,7 +12,6 @@
 		"react/rules-of-hooks": "error",
 		"react/exhaustive-deps": "warn",
 		"react/react-in-jsx-scope": "off",
-		"nextjs/no-img-element": "warn",
 		"import/no-anonymous-default-export": "warn",
 		"eslint/no-unused-vars": [
 			"warn",
@@ -38,5 +37,5 @@
 		"unicorn/no-useless-spread": "off",
 		"unicorn/no-thenable": "off"
 	},
-	"ignorePatterns": [".next/**", "node_modules/**", "playwright-report/**", "test-results/**", "e2e/.auth/**"]
+	"ignorePatterns": ["dist/**", "node_modules/**", "playwright-report/**", "test-results/**", "e2e/.auth/**"]
 }

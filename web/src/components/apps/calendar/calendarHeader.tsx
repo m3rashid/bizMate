@@ -12,7 +12,7 @@ import { toSentenceCase } from '@/utils/helpers';
 import ChevronLeftIcon from '@heroicons/react/24/outline/ChevronLeftIcon';
 import ChevronRightIcon from '@heroicons/react/24/outline/ChevronRightIcon';
 import { isToday } from 'date-fns';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams, useRouter } from '@/compat/navigation';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CalendarInterop } from './calendarInterop';

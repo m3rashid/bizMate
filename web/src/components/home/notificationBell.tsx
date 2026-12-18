@@ -10,12 +10,12 @@ import { cn, safeHref } from '@/utils/helpers';
 import { Popover, PopoverButton, PopoverPanel } from '@headlessui/react';
 import BellIcon from '@heroicons/react/24/outline/BellIcon';
 import { useFormatDateTime } from '@/hooks/dateLocale';
-import Link from 'next/link';
+import Link from '@/compat/link';
 import { RefObject, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
 // closes the popover on any press outside it, including presses on elements that swallow the event before Headless UI
-function CloseOnOutsidePress(props: { open: boolean; close: () => void; containers: Array<RefObject<HTMLElement>> }) {
+function CloseOnOutsidePress(props: { open: boolean; close: () => void; containers: Array<RefObject<HTMLElement | null>> }) {
 	const { open, close, containers } = props;
 	useEffect(() => {
 		if (!open) return;

@@ -3,7 +3,7 @@
 import { useCreateFormMutation } from '@/api/forms/client';
 import { Modal } from '@/components/lib/modal';
 import { formTemplates } from '@/components/apps/forms/templates';
-import { useRouter } from 'next/navigation';
+import { useRouter } from '@/compat/navigation';
 import { useTranslation } from 'react-i18next';
 
 export type TemplateGalleryProps = {

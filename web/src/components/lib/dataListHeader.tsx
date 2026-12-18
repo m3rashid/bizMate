@@ -5,7 +5,7 @@ import { TableExport, TableExportProps } from '@/components/lib/tableExport';
 import { cn } from '@/utils/helpers';
 import ArrowPathIcon from '@heroicons/react/24/outline/ArrowPathIcon';
 import PlusIcon from '@heroicons/react/24/outline/PlusIcon';
-import { useRouter } from 'next/navigation';
+import { useRouter } from '@/compat/navigation';
 import { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 

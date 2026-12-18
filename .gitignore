@@ -57,6 +57,7 @@ next-env.d.ts
 
 mobile/.yarn
 web/.next
+web/dist
 web/.vercel
 
 .pnp.*

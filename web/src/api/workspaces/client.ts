@@ -14,6 +14,15 @@ export type { WorkspaceMember } from './members';
 export { workspaceMemberOptions } from './members';
 
 // Member lookup for pickers: needs only workspace membership, unlike the paginated users list (user-management permission).
+export async function checkWorkspaceExists(workspaceId: string) {
+	try {
+		const res = await apiClient<ApiResponse<unknown>>(`/auth/${workspaceId}/check-workspace`);
+		return !!res;
+	} catch {
+		return false;
+	}
+}
+
 export function useGetWorkspaceMembersQuery(workspaceId: string) {
 	return useQuery({
 		queryKey: [queryKeys.users, workspaceId, 'members'],
@@ -71,7 +80,7 @@ export function useGetWorkspaceInvitesQuery(workspaceId: string) {
 	});
 }
 
-export function useSendWorkspaceInviteMutation(formRef: RefObject<HTMLFormElement>, workspaceId: string | string[]) {
+export function useSendWorkspaceInviteMutation(formRef: RefObject<HTMLFormElement | null>, workspaceId: string | string[]) {
 	const { t } = useTranslation();
 	return useMutation({
 		mutationKey: [queryKeys.workspaceInvites],

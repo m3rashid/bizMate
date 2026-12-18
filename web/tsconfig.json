@@ -10,14 +10,14 @@
 		"moduleResolution": "bundler",
 		"resolveJsonModule": true,
 		"isolatedModules": true,
-		"jsx": "preserve",
+		"jsx": "react-jsx",
 		"incremental": true,
-		"plugins": [{ "name": "next" }],
 		"paths": {
 			"@/*": ["./src/*"]
 		},
-		"target": "ES2017"
+		"target": "ES2022",
+		"types": ["vite/client", "node"]
 	},
-	"include": ["next-env.d.ts", "**/*.ts", "**/*.tsx", ".next/types/**/*.ts"],
+	"include": ["src", "e2e", "vite.config.ts", "vitest.config.mts", "playwright.config.ts", "scripts"],
 	"exclude": ["node_modules"]
 }

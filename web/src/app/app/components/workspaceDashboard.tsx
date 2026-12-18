@@ -2,7 +2,7 @@
 
 import { useGetWorkspaceDashboardData } from '@/api/dashboard/client';
 import { PropsWithChildren } from 'react';
-import Link from 'next/link';
+import Link from '@/compat/link';
 import { useTranslation } from 'react-i18next';
 
 function DataCard(props: PropsWithChildren<{ title: string; description: string }>) {

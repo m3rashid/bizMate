@@ -14,7 +14,7 @@ import { Switch } from '@headlessui/react';
 import ArrowUturnLeftIcon from '@heroicons/react/24/outline/ArrowUturnLeftIcon';
 import ArrowUturnRightIcon from '@heroicons/react/24/outline/ArrowUturnRightIcon';
 import InformationCircleIcon from '@heroicons/react/24/outline/InformationCircleIcon';
-import { useRouter } from 'next/navigation';
+import { useRouter } from '@/compat/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';

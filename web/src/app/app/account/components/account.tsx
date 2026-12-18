@@ -30,7 +30,7 @@ import { useFormatDateTime } from '@/hooks/dateLocale';
 import { humanizeActivityCode } from '@/utils/activity';
 import { describeUserAgent } from '@/utils/helpers';
 import { startRegistration } from '@simplewebauthn/browser';
-import { useRouter } from 'next/navigation';
+import { useRouter } from '@/compat/navigation';
 import { QRCodeSVG } from 'qrcode.react';
 import { FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';

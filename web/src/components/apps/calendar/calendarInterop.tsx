@@ -7,13 +7,13 @@ import { Modal } from '@/components/lib/modal';
 import { ModalFooter } from '@/components/lib/modalFooter';
 import { usePermission } from '@/hooks/permission';
 import { PERMISSION_CREATE } from '@/utils/constants';
-import { useParams } from 'next/navigation';
+import { useParams } from '@/compat/navigation';
 import { ChangeEvent, useRef } from 'react';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
 
 // the API base is the Go backend in dev and /api in prod, so one link serves download and calendar subscription
-const apiBase = process.env.NEXT_PUBLIC_BACKEND_API || '';
+const apiBase = import.meta.env.VITE_BACKEND_API || '';
 
 export function CalendarInterop(props: { open: boolean; setOpen: (open: boolean) => void }) {
 	const { t } = useTranslation();

@@ -19,7 +19,7 @@ import PauseIcon from '@heroicons/react/24/outline/PauseIcon';
 import PlayIcon from '@heroicons/react/24/outline/PlayIcon';
 import SparklesIcon from '@heroicons/react/24/outline/SparklesIcon';
 import XMarkIcon from '@heroicons/react/24/outline/XMarkIcon';
-import Link from 'next/link';
+import Link from '@/compat/link';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';

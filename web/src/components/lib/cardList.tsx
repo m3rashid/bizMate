@@ -13,7 +13,7 @@ import { cn } from '@/utils/helpers';
 import { ApiResponse, DbRow, PaginationResponse } from '@/utils/types';
 import PlusIcon from '@heroicons/react/24/outline/PlusIcon';
 import { useQuery } from '@tanstack/react-query';
-import { useRouter } from 'next/navigation';
+import { useRouter } from '@/compat/navigation';
 import qs from 'query-string';
 import { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
