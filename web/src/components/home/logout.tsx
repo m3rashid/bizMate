@@ -2,6 +2,7 @@
 
 import { apiClient, getApiErrorMessage } from '@/api/config';
 import { getQueryClient } from '@/api/provider';
+import { clearStoredPrefix } from '@/hooks/usePersistentState';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
 
@@ -24,6 +25,8 @@ export function Logout(props: { handleClick?: () => Promise<void> }) {
 			// navigate anyway: the backend session is gone
 		}
 		getQueryClient().clear();
+		// the agent transcript is not persisted, but purge anything an older build left behind
+		clearStoredPrefix(window.localStorage, 'bizmate:agent:messages:');
 		// full navigation drops every cached RSC/query payload from the old user
 		window.location.assign('/auth/login');
 	}
