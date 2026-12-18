@@ -1298,6 +1298,8 @@
 	"Approve": "स्वीकृत करें",
 	"Approved": "स्वीकृत किया गया",
 	"Rejected": "अस्वीकृत किया गया",
+	"Approval needed": "स्वीकृति आवश्यक है",
+	"This approval is no longer pending": "यह स्वीकृति अब लंबित नहीं है",
 	"No field details for this change": "इस बदलाव के लिए कोई फ़ील्ड विवरण नहीं",
 	"Action undone": "कार्रवाई पूर्ववत की गई",
 	"Background run budget": "बैकग्राउंड रन बजट",

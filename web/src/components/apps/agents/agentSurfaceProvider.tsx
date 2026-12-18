@@ -1,6 +1,12 @@
 'use client';
 
-import { useCreateAgentRunMutation, useGetAgentRunQuery, useGetAgentUsageQuery, useGetAgentsQuery, useUpdateAgentStatusMutation } from '@/api/agents/client';
+import {
+	useCreateAgentRunMutation,
+	useGetAgentRunQuery,
+	useGetAgentUsageQuery,
+	useGetAgentsQuery,
+	useUpdateAgentStatusMutation,
+} from '@/api/agents/client';
 import { baseUrl, getApiErrorMessage } from '@/api/config';
 import { usePermission } from '@/hooks/permission';
 import { clearStoredPrefix, usePersistentState } from '@/hooks/usePersistentState';
@@ -123,6 +129,14 @@ export function AgentSurfaceProvider(props: PropsWithChildren<{ workspaceId: str
 					case 'run.failed': {
 						setStreaming(false);
 						source.close();
+						break;
+					}
+					// a rejected approval cancels the run; the stream has no terminal event of its own
+					case 'approval.decided': {
+						if (payload.decision === 'rejected') {
+							setStreaming(false);
+							source.close();
+						}
 						break;
 					}
 				}

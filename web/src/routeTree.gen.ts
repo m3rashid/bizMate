@@ -27,7 +27,6 @@ import { Route as AuthVerifyEmailRouteImport } from './routes/auth/verify-email'
 import { Route as OauthAuthorizeRouteImport } from './routes/oauth/authorize'
 import { Route as AppWorkspaceIdIndexRouteImport } from './routes/app/$workspaceId/index'
 import { Route as AppWorkspaceIdAdminRouteImport } from './routes/app/$workspaceId/admin'
-import { Route as AppWorkspaceIdApprovalsRouteImport } from './routes/app/$workspaceId/approvals'
 import { Route as AppWorkspaceIdConnectionsRouteImport } from './routes/app/$workspaceId/connections'
 import { Route as AppWorkspaceIdNotificationsRouteImport } from './routes/app/$workspaceId/notifications'
 import { Route as AppWorkspaceIdTasksRouteImport } from './routes/app/$workspaceId/tasks'
@@ -137,11 +136,6 @@ const AppWorkspaceIdIndexRoute = AppWorkspaceIdIndexRouteImport.update({
 const AppWorkspaceIdAdminRoute = AppWorkspaceIdAdminRouteImport.update({
   id: '/admin',
   path: '/admin',
-  getParentRoute: () => AppWorkspaceIdRouteRoute,
-} as any)
-const AppWorkspaceIdApprovalsRoute = AppWorkspaceIdApprovalsRouteImport.update({
-  id: '/approvals',
-  path: '/approvals',
   getParentRoute: () => AppWorkspaceIdRouteRoute,
 } as any)
 const AppWorkspaceIdConnectionsRoute =
@@ -279,7 +273,6 @@ export interface FileRoutesByFullPath {
   '/oauth/authorize': typeof OauthAuthorizeRoute
   '/app/': typeof AppIndexRoute
   '/app/$workspaceId/admin': typeof AppWorkspaceIdAdminRoute
-  '/app/$workspaceId/approvals': typeof AppWorkspaceIdApprovalsRoute
   '/app/$workspaceId/connections': typeof AppWorkspaceIdConnectionsRoute
   '/app/$workspaceId/notifications': typeof AppWorkspaceIdNotificationsRoute
   '/app/$workspaceId/tasks': typeof AppWorkspaceIdTasksRoute
@@ -318,7 +311,6 @@ export interface FileRoutesByTo {
   '/oauth/authorize': typeof OauthAuthorizeRoute
   '/app': typeof AppIndexRoute
   '/app/$workspaceId/admin': typeof AppWorkspaceIdAdminRoute
-  '/app/$workspaceId/approvals': typeof AppWorkspaceIdApprovalsRoute
   '/app/$workspaceId/connections': typeof AppWorkspaceIdConnectionsRoute
   '/app/$workspaceId/notifications': typeof AppWorkspaceIdNotificationsRoute
   '/app/$workspaceId/tasks': typeof AppWorkspaceIdTasksRoute
@@ -360,7 +352,6 @@ export interface FileRoutesById {
   '/oauth/authorize': typeof OauthAuthorizeRoute
   '/app/': typeof AppIndexRoute
   '/app/$workspaceId/admin': typeof AppWorkspaceIdAdminRoute
-  '/app/$workspaceId/approvals': typeof AppWorkspaceIdApprovalsRoute
   '/app/$workspaceId/connections': typeof AppWorkspaceIdConnectionsRoute
   '/app/$workspaceId/notifications': typeof AppWorkspaceIdNotificationsRoute
   '/app/$workspaceId/tasks': typeof AppWorkspaceIdTasksRoute
@@ -403,7 +394,6 @@ export interface FileRouteTypes {
     | '/oauth/authorize'
     | '/app/'
     | '/app/$workspaceId/admin'
-    | '/app/$workspaceId/approvals'
     | '/app/$workspaceId/connections'
     | '/app/$workspaceId/notifications'
     | '/app/$workspaceId/tasks'
@@ -442,7 +432,6 @@ export interface FileRouteTypes {
     | '/oauth/authorize'
     | '/app'
     | '/app/$workspaceId/admin'
-    | '/app/$workspaceId/approvals'
     | '/app/$workspaceId/connections'
     | '/app/$workspaceId/notifications'
     | '/app/$workspaceId/tasks'
@@ -483,7 +472,6 @@ export interface FileRouteTypes {
     | '/oauth/authorize'
     | '/app/'
     | '/app/$workspaceId/admin'
-    | '/app/$workspaceId/approvals'
     | '/app/$workspaceId/connections'
     | '/app/$workspaceId/notifications'
     | '/app/$workspaceId/tasks'
@@ -645,13 +633,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppWorkspaceIdAdminRouteImport
       parentRoute: typeof AppWorkspaceIdRouteRoute
     }
-    '/app/$workspaceId/approvals': {
-      id: '/app/$workspaceId/approvals'
-      path: '/approvals'
-      fullPath: '/app/$workspaceId/approvals'
-      preLoaderRoute: typeof AppWorkspaceIdApprovalsRouteImport
-      parentRoute: typeof AppWorkspaceIdRouteRoute
-    }
     '/app/$workspaceId/connections': {
       id: '/app/$workspaceId/connections'
       path: '/connections'
@@ -797,7 +778,6 @@ declare module '@tanstack/react-router' {
 
 interface AppWorkspaceIdRouteRouteChildren {
   AppWorkspaceIdAdminRoute: typeof AppWorkspaceIdAdminRoute
-  AppWorkspaceIdApprovalsRoute: typeof AppWorkspaceIdApprovalsRoute
   AppWorkspaceIdConnectionsRoute: typeof AppWorkspaceIdConnectionsRoute
   AppWorkspaceIdNotificationsRoute: typeof AppWorkspaceIdNotificationsRoute
   AppWorkspaceIdTasksRoute: typeof AppWorkspaceIdTasksRoute
@@ -823,7 +803,6 @@ interface AppWorkspaceIdRouteRouteChildren {
 
 const AppWorkspaceIdRouteRouteChildren: AppWorkspaceIdRouteRouteChildren = {
   AppWorkspaceIdAdminRoute: AppWorkspaceIdAdminRoute,
-  AppWorkspaceIdApprovalsRoute: AppWorkspaceIdApprovalsRoute,
   AppWorkspaceIdConnectionsRoute: AppWorkspaceIdConnectionsRoute,
   AppWorkspaceIdNotificationsRoute: AppWorkspaceIdNotificationsRoute,
   AppWorkspaceIdTasksRoute: AppWorkspaceIdTasksRoute,

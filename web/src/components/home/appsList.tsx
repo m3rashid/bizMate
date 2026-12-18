@@ -11,7 +11,6 @@ import UsersIcon from '@heroicons/react/24/outline/UsersIcon';
 import ClipboardDocumentCheckIcon from '@heroicons/react/24/outline/ClipboardDocumentCheckIcon';
 import FolderIcon from '@heroicons/react/24/outline/FolderIcon';
 import BoltIcon from '@heroicons/react/24/outline/BoltIcon';
-import InboxIcon from '@heroicons/react/24/outline/InboxIcon';
 import ChartBarIcon from '@heroicons/react/24/outline/ChartBarIcon';
 import LinkIcon from '@heroicons/react/24/outline/LinkIcon';
 import { FC } from 'react';
@@ -130,14 +129,6 @@ export const apps: App[] = [
 		name: 'Agent',
 		description: 'Your AI workspace agent and its connections',
 		routes: [
-			{
-				name: 'Approvals',
-				objectType: 'agent',
-				icon: InboxIcon,
-				hideInSidebar: false,
-				description: 'Review actions the agent wants to take',
-				link: `/app/${workspaceKey}/approvals`,
-			},
 			{
 				name: 'Usage',
 				objectType: 'agent',

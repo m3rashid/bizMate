@@ -7,10 +7,9 @@ test.describe('agent access gating', () => {
 	test.use({ storageState: authFile('member') });
 
 	test('@core a member can open the agent surfaces', async ({ page, fixtures }) => {
-		await page.goto(`/app/${fixtures.workspace.id}/approvals`);
+		await page.goto(`/app/${fixtures.workspace.id}/usage`);
 		await expect(page.getByText('Sorry, you are not authorized to view this page')).toHaveCount(0);
-		// exact: substring matching would also match the "No pending approvals" heading
-		await expect(page.getByRole('heading', { name: 'Approvals', exact: true })).toBeVisible();
+		await expect(page.getByRole('heading', { name: 'Usage', exact: true })).toBeVisible();
 	});
 });
 
@@ -65,10 +64,7 @@ test.describe('agent surfaces', () => {
 		await expect(panel.getByPlaceholder('Ask a question or describe a task')).toBeVisible();
 	});
 
-	test('@core the approval inbox and usage screen render their empty states', async ({ page, fixtures }) => {
-		await page.goto(`/app/${fixtures.workspace.id}/approvals`);
-		await expect(page.getByText('No pending approvals')).toBeVisible();
-
+	test('@core the usage screen renders', async ({ page, fixtures }) => {
 		await page.goto(`/app/${fixtures.workspace.id}/usage`);
 		await expect(page.getByRole('heading', { name: 'Usage' })).toBeVisible();
 		await expect(page.getByText('Workspace pool')).toBeVisible();

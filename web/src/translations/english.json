@@ -1298,6 +1298,8 @@
 	"Approve": "Approve",
 	"Approved": "Approved",
 	"Rejected": "Rejected",
+	"Approval needed": "Approval needed",
+	"This approval is no longer pending": "This approval is no longer pending",
 	"No field details for this change": "No field details for this change",
 	"Action undone": "Action undone",
 	"Background run budget": "Background run budget",

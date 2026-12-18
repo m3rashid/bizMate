@@ -4,7 +4,6 @@ import { useCreateAgentMutation, useGetAgentRunsQuery, useUndoRunMutation, useUp
 import { getApiErrorMessage } from '@/api/config';
 import { cn } from '@/utils/helpers';
 import Cog6ToothIcon from '@heroicons/react/24/outline/Cog6ToothIcon';
-import InboxIcon from '@heroicons/react/24/outline/InboxIcon';
 import PaperAirplaneIcon from '@heroicons/react/24/outline/PaperAirplaneIcon';
 import PauseIcon from '@heroicons/react/24/outline/PauseIcon';
 import PlayIcon from '@heroicons/react/24/outline/PlayIcon';
@@ -15,6 +14,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { useAgentSurface } from './agentSurfaceProvider';
+import { InlineApproval } from './inlineApproval';
 
 const iconButtonClass =
 	'flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-gray-500 hover:bg-gray-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-300 disabled:cursor-not-allowed disabled:opacity-50';
@@ -129,9 +129,6 @@ export function AgentPanel(props: { workspaceId: string }) {
 					</div>
 				</div>
 				<div className='flex items-center gap-1'>
-					<Link href={`/app/${props.workspaceId}/approvals`} aria-label={t('Approvals')} title={t('Approvals')} className={iconButtonClass}>
-						<InboxIcon aria-hidden className='h-5 w-5' />
-					</Link>
 					{agent ? (
 						<button
 							type='button'
@@ -335,18 +332,15 @@ export function AgentPanel(props: { workspaceId: string }) {
 							)}
 						>
 							{message.role === 'tool' ? (
-								<span>
-									<span className='font-medium'>{message.toolName}</span>
-									{message.text ? ` → ${message.text}` : null}
+								<div>
+									<span>
+										<span className='font-medium'>{message.toolName}</span>
+										{message.text ? ` → ${message.text}` : null}
+									</span>
 									{message.approvalId ? (
-										<>
-											{' · '}
-											<Link href={`/app/${props.workspaceId}/approvals`} className='underline'>
-												{t('Review approval')}
-											</Link>
-										</>
+										<InlineApproval workspaceId={props.workspaceId} approvalId={message.approvalId} status={message.approvalStatus ?? 'pending'} />
 									) : null}
-								</span>
+								</div>
 							) : (
 								message.text
 							)}

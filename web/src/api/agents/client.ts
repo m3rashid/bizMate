@@ -3,17 +3,7 @@
 import { apiClient } from '@/api/config';
 import { queryKeys } from '@/api/queryKeys';
 import { AgentDetail, AgentRunDetail, AgentUndoRequested, CreateAgentRequest, UpdateAgentApprovalPolicyRequest } from '@/api/generated/contracts';
-import {
-	Agent,
-	AgentConnection,
-	AgentRun,
-	AgentUsage,
-	ApiResponse,
-	ApprovalCard,
-	ApprovalDetail,
-	ExternalClients,
-	WorkspaceAgentPolicy,
-} from '@/utils/types';
+import { Agent, AgentConnection, AgentRun, AgentUsage, ApiResponse, ApprovalDetail, ExternalClients, WorkspaceAgentPolicy } from '@/utils/types';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 export function useGetAgentsQuery(workspaceId: string, enabled = true) {
@@ -56,13 +46,6 @@ export function useUpdateAgentStatusMutation(workspaceId: string) {
 	});
 }
 
-export function useGetApprovalCardsQuery(workspaceId: string) {
-	return useQuery({
-		queryKey: [queryKeys.agentApprovals, workspaceId],
-		queryFn: () => apiClient<ApiResponse<ApprovalCard[]>>(`/${workspaceId}/agents/approvals/all`),
-	});
-}
-
 export function useGetApprovalDetailQuery(workspaceId: string, approvalId?: string) {
 	return useQuery({
 		queryKey: [queryKeys.agentApproval, workspaceId, approvalId],
@@ -79,17 +62,6 @@ export function useDecideApprovalMutation(workspaceId: string) {
 				method: 'POST',
 				data: { decision: input.decision, input: input.input },
 			}),
-		onSuccess: () => {
-			queryClient.invalidateQueries({ queryKey: [queryKeys.agentApprovals, workspaceId] });
-			queryClient.invalidateQueries({ queryKey: [queryKeys.agentRuns, workspaceId] });
-		},
-	});
-}
-
-export function useUndoActionMutation(workspaceId: string) {
-	const queryClient = useQueryClient();
-	return useMutation({
-		mutationFn: (actionId: string) => apiClient<ApiResponse<unknown>>(`/${workspaceId}/agents/actions/one/${actionId}/undo`, { method: 'POST' }),
 		onSuccess: () => {
 			queryClient.invalidateQueries({ queryKey: [queryKeys.agentApprovals, workspaceId] });
 			queryClient.invalidateQueries({ queryKey: [queryKeys.agentRuns, workspaceId] });

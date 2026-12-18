@@ -36,6 +36,17 @@ describe('applyStreamEvent', () => {
 		expect(messages[1]).toMatchObject({ role: 'error', text: 'Run failed: budget' });
 	});
 
+	it('settles an approval when its decision arrives', () => {
+		let messages = applyStreamEvent([], { type: 'approval.required', payload: { tool: 'delete_task', approvalId: 'a1' } }, makeId);
+		expect(messages[0]).toMatchObject({ approvalStatus: 'pending' });
+
+		messages = applyStreamEvent(messages, { type: 'approval.decided', payload: { approvalId: 'a1', decision: 'approved' } }, makeId);
+		expect(messages[0]).toMatchObject({ approvalStatus: 'approved' });
+
+		messages = applyStreamEvent(messages, { type: 'approval.decided', payload: { approvalId: 'other', decision: 'rejected' } }, makeId);
+		expect(messages[0]).toMatchObject({ approvalStatus: 'approved' });
+	});
+
 	it('ignores events that carry no message', () => {
 		const messages = [{ id: 'm1', role: 'user' as const, text: 'hi' }];
 		expect(applyStreamEvent(messages, { type: 'usage', payload: {} }, makeId)).toBe(messages);
