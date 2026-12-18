@@ -189,6 +189,17 @@ func DecideApproval(ctx context.Context, queries *repository.Queries, input Deci
 		return outcome, nil
 	}
 
+	// a read-only agent may not create or edit, even through a proposal made before its mode changed
+	if agentRow, err := q.GetAgentById(ctx, run.AgentID); err == nil && agentRow.ApprovalPolicy == ApprovalPolicyReadOnly {
+		if err := cancelStaleDecision(ctx, q, input.ApprovalID, action, run, "agent_read_only"); err != nil {
+			return outcome, err
+		}
+		if err := tx.Commit(ctx); err != nil {
+			return outcome, err
+		}
+		return outcome, ErrApprovalStale
+	}
+
 	if len(input.CorrectedInput) > 0 {
 		if !json.Valid(input.CorrectedInput) {
 			return outcome, ErrApprovalInvalidInput

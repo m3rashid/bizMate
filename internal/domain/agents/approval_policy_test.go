@@ -1,6 +1,9 @@
 package agents
 
-import "testing"
+import (
+	"errors"
+	"testing"
+)
 
 func TestNeedsHumanApproval(t *testing.T) {
 	floor := map[string]bool{"workflow": true}
@@ -12,7 +15,6 @@ func TestNeedsHumanApproval(t *testing.T) {
 	}{
 		{"read never asks", Tool{Risk: RiskRead, ObjectType: "task"}, "read_only", false},
 		{"ask policy", Tool{Risk: RiskLowWrite, ObjectType: "task"}, "ask", true},
-		{"read-only policy", Tool{Risk: RiskLowWrite, ObjectType: "task"}, "read_only", true},
 		{"act within scope", Tool{Risk: RiskLowWrite, ObjectType: "task"}, "act_within_scope", false},
 		{"act within scope, high risk", Tool{Risk: RiskHighWrite, ObjectType: "task"}, "act_within_scope", true},
 		{"act within scope, floor object", Tool{Risk: RiskLowWrite, ObjectType: "workflow"}, "act_within_scope", true},
@@ -40,6 +42,16 @@ func TestPrepareWrite(t *testing.T) {
 	}
 	if _, needsApproval, _ := PrepareWrite(ToolEnv{}, create, "act_within_scope", map[string]bool{"task": true}); !needsApproval {
 		t.Fatal("an approval-floor object must propose")
+	}
+
+	// read-only is a hard stop, not a proposal: nothing may be created or edited
+	_, _, err = PrepareWrite(ToolEnv{}, create, "read_only", map[string]bool{})
+	var denied *DeniedError
+	if !errors.As(err, &denied) || denied.Reason != ReasonReadOnlyAgent {
+		t.Fatalf("read-only write err = %v, want DeniedError(%s)", err, ReasonReadOnlyAgent)
+	}
+	if _, _, err := PrepareWrite(ToolEnv{}, Tool{Risk: RiskRead}, "read_only", map[string]bool{}); err != nil {
+		t.Fatalf("read-only read err = %v, want nil", err)
 	}
 }
 
