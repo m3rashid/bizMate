@@ -6,7 +6,6 @@ const (
 	AgentEventPaused            = "agent_paused"
 	AgentEventResumed           = "agent_resumed"
 	AgentEventArchived          = "agent_archived"
-	AgentEventScopesUpdated     = "agent_scopes_updated"
 	AgentEventPolicyUpdated     = "agent_policy_updated"
 	AgentEventConnectionCreated = "agent_connection_created"
 	AgentEventConnectionRevoked = "agent_connection_revoked"
@@ -28,7 +27,6 @@ var AgentEventCodes = []string{
 	AgentEventPaused,
 	AgentEventResumed,
 	AgentEventArchived,
-	AgentEventScopesUpdated,
 	AgentEventPolicyUpdated,
 	AgentEventConnectionCreated,
 	AgentEventConnectionRevoked,

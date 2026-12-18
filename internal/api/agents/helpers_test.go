@@ -5,8 +5,6 @@ import (
 
 	"bizMate/internal/data/contracts"
 	"bizMate/internal/data/repository"
-
-	"github.com/google/uuid"
 )
 
 func TestAgentAccountUsageFromModelClampsRemaining(t *testing.T) {
@@ -27,38 +25,6 @@ func TestNormalizeApprovalPolicy(t *testing.T) {
 	}
 	if _, err := normalizeApprovalPolicy("everything"); err == nil {
 		t.Fatal("unknown policy must be rejected")
-	}
-}
-
-func TestRequestedPermissions(t *testing.T) {
-	userId := uuid.New()
-	scopes := []contracts.AgentScopeInput{
-		{ObjectType: string(repository.FormObjectType), Level: int32(repository.PermissionLevelCreate | repository.PermissionLevelUpdate)},
-		{ObjectType: string(repository.TaskObjectType), Level: int32(repository.PermissionLevelRead)},
-	}
-
-	got, err := requestedPermissions(scopes, userId)
-	if err != nil {
-		t.Fatalf("requestedPermissions() error = %v", err)
-	}
-	if len(got) != 2 {
-		t.Fatalf("got %d permissions, want 2", len(got))
-	}
-	if got[0].ObjectID != uuid.Nil || got[0].UserID != userId {
-		t.Fatal("scope must be a workspace-wide grant owned by the user")
-	}
-
-	if _, err := requestedPermissions([]contracts.AgentScopeInput{{ObjectType: "form", Level: 1}, {ObjectType: "form", Level: 2}}, userId); err == nil {
-		t.Fatal("duplicate object type must be rejected")
-	}
-	if _, err := requestedPermissions([]contracts.AgentScopeInput{{ObjectType: "form", Level: 0}}, userId); err == nil {
-		t.Fatal("zero level must be rejected")
-	}
-	if _, err := requestedPermissions([]contracts.AgentScopeInput{{ObjectType: "form", Level: 128}}, userId); err == nil {
-		t.Fatal("level outside the mask must be rejected")
-	}
-	if _, err := requestedPermissions([]contracts.AgentScopeInput{{ObjectType: " ", Level: 2}}, userId); err == nil {
-		t.Fatal("blank object type must be rejected")
 	}
 }
 

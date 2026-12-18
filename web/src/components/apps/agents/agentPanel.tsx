@@ -1,17 +1,8 @@
 'use client';
 
-import {
-	useCreateAgentMutation,
-	useGetAgentQuery,
-	useGetAgentRunsQuery,
-	useUndoRunMutation,
-	useUpdateAgentScopesMutation,
-} from '@/api/agents/client';
+import { useCreateAgentMutation, useGetAgentRunsQuery, useUndoRunMutation, useUpdateAgentApprovalPolicyMutation } from '@/api/agents/client';
 import { getApiErrorMessage } from '@/api/config';
-import { usePermission } from '@/hooks/permission';
-import { PERMISSION_READ } from '@/utils/constants';
 import { cn } from '@/utils/helpers';
-import { PermissionObjectType } from '@/utils/types';
 import Cog6ToothIcon from '@heroicons/react/24/outline/Cog6ToothIcon';
 import InboxIcon from '@heroicons/react/24/outline/InboxIcon';
 import PaperAirplaneIcon from '@heroicons/react/24/outline/PaperAirplaneIcon';
@@ -28,38 +19,22 @@ import { useAgentSurface } from './agentSurfaceProvider';
 const iconButtonClass =
 	'flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-gray-500 hover:bg-gray-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-300 disabled:cursor-not-allowed disabled:opacity-50';
 
-// the scope editor offers workspace content only; roles, grants and other agents stay out of a default agent's reach
-const scopeObjectTypes = [
-	{ type: 'task', label: 'Tasks' },
-	{ type: 'project', label: 'Projects' },
-	{ type: 'form', label: 'Forms' },
-	{ type: 'form_responses', label: 'Form responses' },
-	{ type: 'form_analysis', label: 'Form analysis' },
-	{ type: 'calendar_event', label: 'Calendar' },
-	{ type: 'workflow', label: 'Workflows' },
-	{ type: 'user', label: 'Members' },
-	{ type: 'workspace', label: 'Workspace' },
-	{ type: 'activity', label: 'Activity' },
-];
-
-// levels are the same bitmask as role permissions
-const scopeLevels = [
-	{ value: 0, label: 'None' },
-	{ value: 2, label: 'Read' },
-	{ value: 30, label: 'Read and write' },
-	{ value: 62, label: 'Full' },
+// one mode per agent; the stored values are the agent's approval policy
+const modes = [
+	{ value: 'read_only', label: 'Read only', hint: 'Can read, but cannot create or edit anything.' },
+	{ value: 'ask', label: 'Manual', hint: 'Asks for approval before every create or edit.' },
+	{ value: 'act_within_scope', label: 'Auto', hint: 'Works on its own and asks only before destructive actions.' },
 ];
 
 const suggestions = ['Summarize my tasks', 'What is on my calendar today?', 'Find my latest form responses'];
 
 export function AgentPanel(props: { workspaceId: string }) {
 	const { t } = useTranslation();
-	const { hasPermission } = usePermission();
 	const surface = useAgentSurface();
 	const runs = useGetAgentRunsQuery(props.workspaceId, surface.agent?.id, surface.open);
 	const undoRun = useUndoRunMutation(props.workspaceId);
 	const createAgent = useCreateAgentMutation(props.workspaceId);
-	const updateScopes = useUpdateAgentScopesMutation(props.workspaceId);
+	const updatePolicy = useUpdateAgentApprovalPolicyMutation(props.workspaceId);
 	const bottomRef = useRef<HTMLDivElement | null>(null);
 	const composerRef = useRef<HTMLTextAreaElement | null>(null);
 	const { open, closeAgent, messages, streaming, agent } = surface;
@@ -67,8 +42,7 @@ export function AgentPanel(props: { workspaceId: string }) {
 	const [settingsOpen, setSettingsOpen] = useState(false);
 	const [newAgentName, setNewAgentName] = useState('Assistant');
 	const [newApprovalPolicy, setNewApprovalPolicy] = useState('ask');
-	const [scopeDraft, setScopeDraft] = useState<Record<string, number>>({});
-	const agentDetail = useGetAgentQuery(props.workspaceId, agent?.id, settingsOpen);
+	const [settingsPolicy, setSettingsPolicy] = useState('ask');
 
 	useEffect(() => {
 		bottomRef.current?.scrollIntoView({ block: 'end' });
@@ -90,11 +64,8 @@ export function AgentPanel(props: { workspaceId: string }) {
 	}, [open, closeAgent]);
 
 	useEffect(() => {
-		if (!agentDetail.data) return;
-		const draft: Record<string, number> = {};
-		for (const scope of agentDetail.data.data.scopes ?? []) draft[scope.object_type] = scope.level;
-		setScopeDraft(draft);
-	}, [agentDetail.data]);
+		if (settingsOpen) setSettingsPolicy(agent?.approval_policy ?? 'ask');
+	}, [settingsOpen, agent?.approval_policy]);
 
 	if (!open || !surface.canUseAgent) return null;
 
@@ -105,15 +76,7 @@ export function AgentPanel(props: { workspaceId: string }) {
 
 	function createDefaultAgent() {
 		createAgent.mutate(
-			{
-				name: newAgentName.trim() || 'Assistant',
-				avatar: '',
-				approval_policy: newApprovalPolicy,
-				// only scopes the owner holds can be granted; the rest are rejected by the API
-				scopes: scopeObjectTypes
-					.filter((row) => hasPermission(row.type as PermissionObjectType, PERMISSION_READ))
-					.map((row) => ({ object_type: row.type, level: 2 })),
-			},
+			{ name: newAgentName.trim() || 'Assistant', avatar: '', approval_policy: newApprovalPolicy },
 			{
 				onSuccess: () => toast.success(t('Agent created')),
 				onError: (error) => toast.error(getApiErrorMessage(error)),
@@ -121,16 +84,13 @@ export function AgentPanel(props: { workspaceId: string }) {
 		);
 	}
 
-	function saveScopes() {
+	function savePolicy() {
 		if (!agent) return;
-		const scopes = Object.entries(scopeDraft)
-			.filter(([, level]) => level > 0)
-			.map(([object_type, level]) => ({ object_type, level }));
-		updateScopes.mutate(
-			{ agentId: agent.id, scopes },
+		updatePolicy.mutate(
+			{ agentId: agent.id, approvalPolicy: settingsPolicy },
 			{
 				onSuccess: () => {
-					toast.success(t('Agent scopes updated'));
+					toast.success(t('Agent updated'));
 					setSettingsOpen(false);
 				},
 				onError: (error) => toast.error(getApiErrorMessage(error)),
@@ -203,26 +163,25 @@ export function AgentPanel(props: { workspaceId: string }) {
 			{settingsOpen && agent ? (
 				<section className='border-b p-3' aria-label={t('Agent settings')}>
 					<p className='text-xs text-gray-500'>{t('What this agent may do. It never exceeds your own permissions.')}</p>
-					{agentDetail.isPending ? <p className='mt-2 text-sm text-gray-500'>{t('Loading')}…</p> : null}
-					<ul className='mt-2 flex max-h-56 flex-col gap-1 overflow-y-auto'>
-						{scopeObjectTypes.map((row) => (
-							<li key={row.type} className='flex items-center justify-between gap-2 text-xs'>
-								<span className='text-gray-700'>{t(row.label)}</span>
-								<select
-									aria-label={t(row.label)}
-									value={scopeDraft[row.type] ?? 0}
-									onChange={(event) => setScopeDraft((previous) => ({ ...previous, [row.type]: Number(event.target.value) }))}
-									className='rounded-md border border-gray-300 px-1.5 py-1 text-xs outline-none focus:border-gray-400'
-								>
-									{scopeLevels.map((level) => (
-										<option key={level.value} value={level.value}>
-											{t(level.label)}
-										</option>
-									))}
-								</select>
-							</li>
+					<fieldset className='mt-2 flex flex-col gap-2'>
+						<legend className='text-xs font-medium text-gray-700'>{t('Mode')}</legend>
+						{modes.map((mode) => (
+							<div key={mode.value} className='flex items-start gap-2 text-xs'>
+								<input
+									id={`agent-mode-${mode.value}`}
+									type='radio'
+									name='agent-mode'
+									checked={settingsPolicy === mode.value}
+									onChange={() => setSettingsPolicy(mode.value)}
+									className='mt-0.5'
+								/>
+								<label htmlFor={`agent-mode-${mode.value}`} className='min-w-0'>
+									<span className='block font-medium text-gray-700'>{t(mode.label)}</span>
+									<span className='block text-gray-500'>{t(mode.hint)}</span>
+								</label>
+							</div>
 						))}
-					</ul>
+					</fieldset>
 					<div className='mt-2 flex justify-end gap-2'>
 						<button
 							type='button'
@@ -233,8 +192,8 @@ export function AgentPanel(props: { workspaceId: string }) {
 						</button>
 						<button
 							type='button'
-							onClick={saveScopes}
-							disabled={updateScopes.isPending}
+							onClick={savePolicy}
+							disabled={updatePolicy.isPending}
 							className='cursor-pointer rounded-md bg-gray-900 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-gray-700 disabled:cursor-not-allowed disabled:opacity-50'
 						>
 							{t('Save')}
@@ -324,12 +283,14 @@ export function AgentPanel(props: { workspaceId: string }) {
 							<select
 								value={newApprovalPolicy}
 								onChange={(event) => setNewApprovalPolicy(event.target.value)}
-								aria-label={t('Approval policy')}
+								aria-label={t('Mode')}
 								className='rounded-md border border-gray-300 px-2 py-1.5 text-sm outline-none focus:border-gray-400'
 							>
-								<option value='ask'>{t('Ask before changes')}</option>
-								<option value='act_within_scope'>{t('Act within scope')}</option>
-								<option value='read_only'>{t('Read only')}</option>
+								{modes.map((mode) => (
+									<option key={mode.value} value={mode.value}>
+										{t(mode.label)}
+									</option>
+								))}
 							</select>
 							<button
 								type='button'

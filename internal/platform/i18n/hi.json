@@ -542,7 +542,6 @@
 	"Agent run not found": "एजेंट रन नहीं मिला",
 	"Agent run started": "एजेंट रन शुरू हुआ",
 	"Agent runs fetched successfully": "एजेंट रन सफलतापूर्वक प्राप्त हुए",
-	"Agent scopes updated successfully": "एजेंट की अनुमतियाँ सफलतापूर्वक अपडेट हुईं",
 	"Agent updated successfully": "एजेंट सफलतापूर्वक अपडेट हुआ",
 	"Agent usage fetched successfully": "एजेंट उपयोग सफलतापूर्वक प्राप्त हुआ",
 	"Agents are not enabled in this workspace": "इस वर्कस्पेस में एजेंट सक्षम नहीं हैं",

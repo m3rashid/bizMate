@@ -9,8 +9,6 @@ import (
 	"errors"
 	"net/url"
 	"strings"
-
-	"bizMate/internal/data/repository"
 )
 
 const (
@@ -154,41 +152,4 @@ func MCPTierForScopes(scopes []string) string {
 		}
 	}
 	return tier
-}
-
-// agentObjectTypes are the domains an external agent can touch; permissions are still intersected at call time.
-var agentObjectTypes = []repository.ObjectType{
-	repository.WorkspaceObjectType,
-	repository.FormObjectType,
-	repository.FormResponsesObjectType,
-	repository.ActivityObjectType,
-	repository.TaskObjectType,
-	repository.ProjectObjectType,
-	repository.CalendarEventObjectType,
-	repository.WorkflowObjectType,
-	repository.AgentObjectType,
-}
-
-// AgentScopesForOAuth maps coarse OAuth scopes to agent scope rows; OAuth scopes stay the outer envelope.
-func AgentScopesForOAuth(scopes []string) []repository.SingleRolePermission {
-	level := repository.PermissionLevel(0)
-	for _, scope := range scopes {
-		switch scope {
-		case ScopeRead:
-			level |= repository.PermissionLevelRead
-		case ScopeDraft:
-			level |= repository.PermissionLevelCreate
-		case ScopeAct:
-			level |= repository.PermissionLevelCreate | repository.PermissionLevelUpdate
-		}
-	}
-	if level == 0 {
-		return nil
-	}
-
-	out := []repository.SingleRolePermission{}
-	for _, objectType := range agentObjectTypes {
-		out = append(out, repository.SingleRolePermission{ObjectType: objectType, Level: level})
-	}
-	return out
 }

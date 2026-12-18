@@ -44,11 +44,6 @@ func TestMCPReadToolEndToEnd(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create agent: %v", err)
 	}
-	if err := env.Queries.AddAgentScope(ctx, repository.AddAgentScopeParams{
-		AgentID: agent.ID, ObjectType: string(repository.TaskObjectType), Level: int32(repository.PermissionLevelRead),
-	}); err != nil {
-		t.Fatalf("agent scope: %v", err)
-	}
 
 	client, err := env.Queries.CreateOAuthClient(ctx, repository.CreateOAuthClientParams{
 		ID: uuid.Must(uuid.NewV7()), Name: "MCP client", RedirectUris: []byte("[]"), Status: "approved",
@@ -134,11 +129,6 @@ func TestMCPReadToolEndToEnd(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("owner create: %v", err)
 	}
-	if err := env.Queries.AddAgentScope(ctx, repository.AddAgentScopeParams{
-		AgentID: agent.ID, ObjectType: string(repository.TaskObjectType), Level: int32(repository.PermissionLevelCreate),
-	}); err != nil {
-		t.Fatalf("agent create scope: %v", err)
-	}
 	if _, err := env.Queries.UpdateConnectionScopes(ctx, repository.UpdateConnectionScopesParams{
 		ID: connection.ID, Scopes: []byte(`["mcp:read","mcp:act"]`),
 	}); err != nil {
@@ -184,11 +174,6 @@ func TestMCPReadToolEndToEnd(t *testing.T) {
 		ObjectType: repository.CalendarEventObjectType, ObjectID: uuid.Nil, Level: repository.PermissionLevelCreate,
 	}); err != nil {
 		t.Fatalf("owner calendar create: %v", err)
-	}
-	if err := env.Queries.AddAgentScope(ctx, repository.AddAgentScopeParams{
-		AgentID: agent.ID, ObjectType: string(repository.CalendarEventObjectType), Level: int32(repository.PermissionLevelCreate),
-	}); err != nil {
-		t.Fatalf("agent calendar scope: %v", err)
 	}
 	response = decodeResponse(t, server.Handle(ctx, session, []byte(`{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"events.create","arguments":{"name":"Direct event","start_time":"2026-12-16T09:00:00Z","end_time":"2026-12-16T10:00:00Z"}}}`)))
 	if response.Error != nil {

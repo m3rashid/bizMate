@@ -2,7 +2,7 @@
 
 import { apiClient } from '@/api/config';
 import { queryKeys } from '@/api/queryKeys';
-import { AgentDetail, AgentRunDetail, AgentUndoRequested, CreateAgentRequest, UpdateAgentScopesRequest } from '@/api/generated/contracts';
+import { AgentDetail, AgentRunDetail, AgentUndoRequested, CreateAgentRequest, UpdateAgentApprovalPolicyRequest } from '@/api/generated/contracts';
 import {
 	Agent,
 	AgentConnection,
@@ -24,35 +24,23 @@ export function useGetAgentsQuery(workspaceId: string, enabled = true) {
 	});
 }
 
-export function useGetAgentQuery(workspaceId: string, agentId?: string, enabled = true) {
-	return useQuery({
-		queryKey: [queryKeys.agent, workspaceId, agentId],
-		queryFn: () => apiClient<ApiResponse<AgentDetail>>(`/${workspaceId}/agents/one/${agentId}`),
-		enabled: !!agentId && enabled,
-	});
-}
-
 export function useCreateAgentMutation(workspaceId: string) {
 	const queryClient = useQueryClient();
 	return useMutation({
-		mutationFn: (input: CreateAgentRequest) =>
-			apiClient<ApiResponse<AgentDetail>>(`/${workspaceId}/agents/create`, { method: 'POST', data: input }),
+		mutationFn: (input: CreateAgentRequest) => apiClient<ApiResponse<AgentDetail>>(`/${workspaceId}/agents/create`, { method: 'POST', data: input }),
 		onSuccess: () => queryClient.invalidateQueries({ queryKey: [queryKeys.agents, workspaceId] }),
 	});
 }
 
-export function useUpdateAgentScopesMutation(workspaceId: string) {
+export function useUpdateAgentApprovalPolicyMutation(workspaceId: string) {
 	const queryClient = useQueryClient();
 	return useMutation({
-		mutationFn: (input: { agentId: string; scopes: UpdateAgentScopesRequest['scopes'] }) =>
-			apiClient<ApiResponse<AgentDetail>>(`/${workspaceId}/agents/one/${input.agentId}/scopes`, {
+		mutationFn: (input: { agentId: string; approvalPolicy: UpdateAgentApprovalPolicyRequest['approval_policy'] }) =>
+			apiClient<ApiResponse<AgentDetail>>(`/${workspaceId}/agents/one/${input.agentId}/approval-policy`, {
 				method: 'POST',
-				data: { scopes: input.scopes },
+				data: { approval_policy: input.approvalPolicy },
 			}),
-		onSuccess: (_data, input) => {
-			queryClient.invalidateQueries({ queryKey: [queryKeys.agents, workspaceId] });
-			queryClient.invalidateQueries({ queryKey: [queryKeys.agent, workspaceId, input.agentId] });
-		},
+		onSuccess: () => queryClient.invalidateQueries({ queryKey: [queryKeys.agents, workspaceId] }),
 	});
 }
 

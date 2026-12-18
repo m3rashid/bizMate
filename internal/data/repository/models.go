@@ -107,12 +107,6 @@ type AgentSchedule struct {
 	CreatedAt   pgtype.Timestamptz `json:"created_at"`
 }
 
-type AgentScope struct {
-	AgentID    uuid.UUID `json:"agent_id"`
-	ObjectType string    `json:"object_type"`
-	Level      int32     `json:"level"`
-}
-
 type AgentToolCall struct {
 	ID           uuid.UUID          `json:"id"`
 	ConnectionID uuid.UUID          `json:"connection_id"`

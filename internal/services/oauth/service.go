@@ -167,19 +167,6 @@ func ensureConnection(ctx context.Context, q *repository.Queries, clientID, user
 		if err := q.RevokeConnectionTokens(ctx, existing.ID); err != nil {
 			return repository.AgentConnection{}, err
 		}
-		// mirror the scopes on the agent
-		if err := q.DeleteAgentScopes(ctx, existing.AgentID); err != nil {
-			return repository.AgentConnection{}, err
-		}
-		for _, scope := range AgentScopesForOAuth(scopes) {
-			if err := q.AddAgentScope(ctx, repository.AddAgentScopeParams{
-				AgentID:    existing.AgentID,
-				ObjectType: string(scope.ObjectType),
-				Level:      int32(scope.Level),
-			}); err != nil {
-				return repository.AgentConnection{}, err
-			}
-		}
 		return updated, nil
 	}
 	if !errors.Is(err, pgx.ErrNoRows) {
@@ -205,15 +192,6 @@ func ensureConnection(ctx context.Context, q *repository.Queries, clientID, user
 		ApprovalPolicy: "ask",
 	}); err != nil {
 		return repository.AgentConnection{}, err
-	}
-	for _, scope := range AgentScopesForOAuth(scopes) {
-		if err := q.AddAgentScope(ctx, repository.AddAgentScopeParams{
-			AgentID:    agentID,
-			ObjectType: string(scope.ObjectType),
-			Level:      int32(scope.Level),
-		}); err != nil {
-			return repository.AgentConnection{}, err
-		}
 	}
 
 	connectionID, err := shared.GenerateUuidV7()

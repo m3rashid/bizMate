@@ -12,23 +12,6 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const addAgentScope = `-- name: AddAgentScope :exec
-insert into agent_scopes (agent_id, object_type, level)
-values ($1, $2, $3)
-on conflict (agent_id, object_type) do update set level = excluded.level
-`
-
-type AddAgentScopeParams struct {
-	AgentID    uuid.UUID `json:"agent_id"`
-	ObjectType string    `json:"object_type"`
-	Level      int32     `json:"level"`
-}
-
-func (q *Queries) AddAgentScope(ctx context.Context, arg AddAgentScopeParams) error {
-	_, err := q.db.Exec(ctx, addAgentScope, arg.AgentID, arg.ObjectType, arg.Level)
-	return err
-}
-
 const cancelPendingApprovalsForAgent = `-- name: CancelPendingApprovalsForAgent :exec
 with canceled as (
   update approval_requests set status = 'canceled', decided_at = now()
@@ -97,15 +80,6 @@ func (q *Queries) CreateAgent(ctx context.Context, arg CreateAgentParams) (Agent
 		&i.UpdatedAt,
 	)
 	return i, err
-}
-
-const deleteAgentScopes = `-- name: DeleteAgentScopes :exec
-delete from agent_scopes where agent_id = $1
-`
-
-func (q *Queries) DeleteAgentScopes(ctx context.Context, agentID uuid.UUID) error {
-	_, err := q.db.Exec(ctx, deleteAgentScopes, agentID)
-	return err
 }
 
 const getAgentById = `-- name: GetAgentById :one
@@ -179,30 +153,6 @@ func (q *Queries) GetWorkspaceAgentPolicy(ctx context.Context, workspaceID uuid.
 		&i.BackgroundLimit,
 	)
 	return i, err
-}
-
-const listAgentScopes = `-- name: ListAgentScopes :many
-select agent_id, object_type, level from agent_scopes where agent_id = $1 order by object_type
-`
-
-func (q *Queries) ListAgentScopes(ctx context.Context, agentID uuid.UUID) ([]AgentScope, error) {
-	rows, err := q.db.Query(ctx, listAgentScopes, agentID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []AgentScope
-	for rows.Next() {
-		var i AgentScope
-		if err := rows.Scan(&i.AgentID, &i.ObjectType, &i.Level); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
 }
 
 const listAgentsByOwner = `-- name: ListAgentsByOwner :many

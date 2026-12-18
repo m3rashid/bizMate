@@ -69,12 +69,6 @@ func TestStreamToolCallElicitsAndDeclines(t *testing.T) {
 	if err != nil {
 		t.Fatalf("agent: %v", err)
 	}
-	if err := env.Queries.AddAgentScope(ctx, repository.AddAgentScopeParams{
-		AgentID: agentRow.ID, ObjectType: string(repository.TaskObjectType),
-		Level: int32(repository.PermissionLevelRead | repository.PermissionLevelCreate),
-	}); err != nil {
-		t.Fatalf("scope: %v", err)
-	}
 	client, err := env.Queries.CreateOAuthClient(ctx, repository.CreateOAuthClientParams{
 		ID: uuid.New(), Name: "SSE client", RedirectUris: []byte("[]"), Status: "approved",
 	})

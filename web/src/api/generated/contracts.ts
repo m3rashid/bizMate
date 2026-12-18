@@ -32,13 +32,8 @@ export interface Agent {
   created_at: string;
   updated_at: string;
 }
-export interface AgentScope {
-  agent_id: uuid;
-  object_type: string;
-  level: number /* int32 */;
-}
 /**
- * AgentDetail is the agent document plus its scopes; fields are flat because tygo does not flatten Go embedding.
+ * AgentDetail is the full agent document; fields are flat because tygo does not flatten Go embedding.
  */
 export interface AgentDetail {
   id: uuid;
@@ -51,7 +46,6 @@ export interface AgentDetail {
   approval_policy: string;
   created_at: string;
   updated_at: string;
-  scopes: AgentScope[];
 }
 export interface AgentRun {
   id: uuid;
@@ -253,15 +247,10 @@ export interface AgentAllowanceUpdate {
 export interface AgentUndoRequested {
   requested: number /* int */;
 }
-export interface AgentScopeInput {
-  object_type: string;
-  level: number /* int32 */;
-}
 export interface CreateAgentRequest {
   name: string;
   avatar: string;
   approval_policy: string;
-  scopes: AgentScopeInput[];
 }
 /**
  * UpdateAgentStatusRequest pauses, resumes or archives an agent.
@@ -270,10 +259,10 @@ export interface UpdateAgentStatusRequest {
   status: string;
 }
 /**
- * UpdateAgentScopesRequest replaces an agent's permission scopes.
+ * UpdateAgentApprovalPolicyRequest changes an agent's mode: read_only, ask (manual) or act_within_scope (auto).
  */
-export interface UpdateAgentScopesRequest {
-  scopes: AgentScopeInput[];
+export interface UpdateAgentApprovalPolicyRequest {
+  approval_policy: string;
 }
 export interface CreateScheduleRequest {
   prompt: string;

@@ -25,16 +25,6 @@ CREATE INDEX IF NOT EXISTS agents_workspace_owner_idx ON agents (workspace_id, o
 ALTER TABLE ONLY agents ADD CONSTRAINT fk_agents_workspace FOREIGN KEY (workspace_id) REFERENCES workspaces(id) ON DELETE CASCADE;
 ALTER TABLE ONLY agents ADD CONSTRAINT fk_agents_owner FOREIGN KEY (owner_id) REFERENCES users(id) ON DELETE CASCADE;
 
--- granted scope, in the same object-type/level vocabulary as roles
-CREATE TABLE IF NOT EXISTS agent_scopes (
-  agent_id uuid NOT NULL,
-  object_type text NOT NULL,
-  level int NOT NULL CHECK (level > 0 AND level <= 127),
-  PRIMARY KEY (agent_id, object_type)
-);
-
-ALTER TABLE ONLY agent_scopes ADD CONSTRAINT fk_agent_scopes_agent FOREIGN KEY (agent_id) REFERENCES agents(id) ON DELETE CASCADE;
-
 -- one row per workspace: the admin-controlled envelope for every agent
 CREATE TABLE IF NOT EXISTS workspace_agent_policies (
   workspace_id uuid PRIMARY KEY,
@@ -309,6 +299,5 @@ DROP TABLE IF EXISTS agent_actions CASCADE;
 DROP TABLE IF EXISTS agent_runs CASCADE;
 DROP TABLE IF EXISTS user_allowances CASCADE;
 DROP TABLE IF EXISTS workspace_agent_policies CASCADE;
-DROP TABLE IF EXISTS agent_scopes CASCADE;
 DROP TABLE IF EXISTS agents CASCADE;
 -- +goose StatementEnd

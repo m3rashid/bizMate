@@ -61,7 +61,6 @@ const actionLabels: Record<string, string> = {
 	agent_paused: 'Paused an agent',
 	agent_resumed: 'Resumed an agent',
 	agent_archived: 'Archived an agent',
-	agent_scopes_updated: 'Updated agent scopes',
 	agent_policy_updated: 'Updated the agent policy',
 	agent_connection_created: 'Connected an external agent',
 	agent_connection_revoked: 'Revoked an external agent',

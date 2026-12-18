@@ -66,29 +66,6 @@ func TestMCPTierForScopes(t *testing.T) {
 	}
 }
 
-func TestAgentScopesForOAuth(t *testing.T) {
-	readOnly := AgentScopesForOAuth([]string{ScopeRead})
-	if len(readOnly) == 0 {
-		t.Fatal("read scope must map to agent scopes")
-	}
-	for _, scope := range readOnly {
-		if scope.Level != repository.PermissionLevelRead {
-			t.Fatalf("read scope mapped to level %d", scope.Level)
-		}
-	}
-
-	acting := AgentScopesForOAuth([]string{ScopeRead, ScopeAct})
-	for _, scope := range acting {
-		if scope.Level&repository.PermissionLevelCreate == 0 || scope.Level&repository.PermissionLevelUpdate == 0 {
-			t.Fatalf("act scope mapped to level %d, want create|update", scope.Level)
-		}
-	}
-
-	if got := AgentScopesForOAuth([]string{ScopeOffline}); len(got) != 0 {
-		t.Fatalf("offline_access must not grant agent scopes, got %v", got)
-	}
-}
-
 func TestRedirectURIValidation(t *testing.T) {
 	registered := []string{"https://client.test/callback"}
 	if !RedirectURIMatches(registered, "https://client.test/callback") {
