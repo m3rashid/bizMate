@@ -166,12 +166,14 @@ export function AgentsSettingsTab(props: { workspaceId: string; currentUserId: s
 
 	const { data: policyResponse, isPending: policyPending } = useGetAgentPolicyQuery(props.workspaceId);
 	const { data: clientsResponse } = useGetExternalClientsQuery(props.workspaceId);
-	const { data: agentsResponse } = useGetAgentsQuery(props.workspaceId);
+	const { data: agentsResponse, isPending: agentsPending } = useGetAgentsQuery(props.workspaceId);
 	const updatePolicy = useUpdateAgentPolicyMutation(props.workspaceId);
 
 	const policy = policyResponse?.data;
 	const clients = clientsResponse?.data;
 	const myAgent = (agentsResponse?.data ?? []).find((item) => item.owner_id === props.currentUserId && item.kind === 'builtin');
+	// the setup card is only useful while something is missing; once everything is set up it is noise
+	const setupComplete = !!policy?.enabled && policy.pool_limit > 0 && !agentsPending && !!myAgent;
 
 	const [enabled, setEnabled] = useState(false);
 	const [poolLimit, setPoolLimit] = useState(0);
@@ -208,7 +210,7 @@ export function AgentsSettingsTab(props: { workspaceId: string; currentUserId: s
 
 	return (
 		<div className='flex max-w-3xl flex-col gap-6'>
-			{policy ? (
+			{policy && !setupComplete ? (
 				<section className='rounded-lg border border-gray-200 p-3'>
 					<h2 className='text-lg font-semibold text-gray-900'>{t('Agent setup')}</h2>
 					<p className='mt-1 text-sm text-gray-600'>{t('What still keeps the agent from answering.')}</p>
