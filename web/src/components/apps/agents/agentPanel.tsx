@@ -15,6 +15,7 @@ import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { useAgentSurface } from './agentSurfaceProvider';
 import { InlineApproval } from './inlineApproval';
+import { MarkdownMessage } from './markdownMessage';
 
 const iconButtonClass =
 	'flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-gray-500 hover:bg-gray-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-300 disabled:cursor-not-allowed disabled:opacity-50';
@@ -326,7 +327,7 @@ export function AgentPanel(props: { workspaceId: string }) {
 							className={cn(
 								'text-sm',
 								message.role === 'user' && 'ms-auto max-w-[85%] rounded-lg bg-gray-100 px-3 py-2',
-								message.role === 'assistant' && 'max-w-[95%] whitespace-pre-wrap text-gray-800',
+								message.role === 'assistant' && 'max-w-[95%] text-gray-800',
 								message.role === 'tool' && 'text-xs text-gray-500',
 								message.role === 'error' && 'text-red-600'
 							)}
@@ -341,6 +342,8 @@ export function AgentPanel(props: { workspaceId: string }) {
 										<InlineApproval workspaceId={props.workspaceId} approvalId={message.approvalId} status={message.approvalStatus ?? 'pending'} />
 									) : null}
 								</div>
+							) : message.role === 'assistant' ? (
+								<MarkdownMessage text={message.text} />
 							) : (
 								message.text
 							)}
