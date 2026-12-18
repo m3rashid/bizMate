@@ -6,8 +6,11 @@ export function diffEntries(after: unknown): DiffEntry[] {
 	return Object.entries(after as Record<string, unknown>).map(([key, value]) => ({ key, value }));
 }
 
-export function renderDiffValue(value: unknown): string {
-	if (value === null || value === undefined) return '-';
-	if (typeof value === 'object') return JSON.stringify(value);
-	return String(value);
+// field keys are JSON names (form_body, project_id): show them as words, keeping the ID suffix recognizable
+export function humanizeKey(key: string): string {
+	return key
+		.split('_')
+		.filter(Boolean)
+		.map((word, index) => (word === 'id' ? 'ID' : index === 0 ? word.charAt(0).toUpperCase() + word.slice(1) : word))
+		.join(' ');
 }

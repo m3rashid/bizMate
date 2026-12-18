@@ -1298,6 +1298,7 @@
 	"Approve": "स्वीकृत करें",
 	"Approved": "स्वीकृत किया गया",
 	"Rejected": "अस्वीकृत किया गया",
+	"No field details for this change": "इस बदलाव के लिए कोई फ़ील्ड विवरण नहीं",
 	"Action undone": "कार्रवाई पूर्ववत की गई",
 	"Background run budget": "बैकग्राउंड रन बजट",
 	"Allow scheduled background runs": "निर्धारित बैकग्राउंड रन की अनुमति दें",
