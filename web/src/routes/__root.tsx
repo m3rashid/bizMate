@@ -31,6 +31,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 			{ title: 'Bizmate' },
 			{ name: 'description', content: 'Bizmate' },
 		],
+		links: [{ rel: 'icon', href: '/favicon.ico' }],
 	}),
 	component: RootComponent,
 	pendingComponent: PageLoader,
