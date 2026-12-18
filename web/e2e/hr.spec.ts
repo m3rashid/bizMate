@@ -199,7 +199,10 @@ test.describe('hr as a workspace admin', () => {
 		await expect(async () => {
 			userPage = await findUserPage(owner, fixtures.workspace.id, email);
 		}).toPass({ timeout: 30_000 });
-		await page.goto(`/app/${fixtures.workspace.id}/hr?tab=users&page=${userPage}`);
+		// webkit can interrupt a goto while the SPA is still settling its own navigation; a retried goto is the fix
+		await expect(async () => {
+			await page.goto(`/app/${fixtures.workspace.id}/hr?tab=users&page=${userPage}`);
+		}).toPass();
 		// retry only the opening click: once the dialog is open the row is covered by its overlay, so a blind re-click can never succeed
 		await expect(async () => {
 			if (!(await dialog.isVisible())) {

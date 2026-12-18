@@ -50,7 +50,10 @@ test.describe('form logic designer', () => {
 			// save, then reload the designer: the server accepted the new prop shape
 			await page.getByRole('button', { name: 'Save & preview' }).click();
 			await page.waitForURL(/\/preview/);
-			await page.goto(`/app/${fixtures.workspace.id}/forms/${formId}/designer`);
+			// the preview route keeps navigating (to ?page=1) after the first URL change; webkit interrupts a goto that races it
+			await expect(async () => {
+				await page.goto(`/app/${fixtures.workspace.id}/forms/${formId}/designer`);
+			}).toPass();
 			await page.locator('div.group').filter({ hasText: 'Company' }).first().click();
 			await expect(
 				page
