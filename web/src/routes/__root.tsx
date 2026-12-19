@@ -2,7 +2,7 @@ import '@fontsource-variable/inter';
 import '@fontsource-variable/noto-sans-devanagari';
 import '@fontsource-variable/noto-sans-arabic';
 import { setUnauthorizedHandler } from '@/api/config';
-import '@/views/globals.css';
+import '@/styles/globals.css';
 import '@xyflow/react/dist/style.css';
 import { PageLoader } from '@/components/lib/loaders';
 import { PageNotFound } from '@/components/lib/notFound';
