@@ -1,3 +1,4 @@
+import { useParams } from '@tanstack/react-router';
 
 import { apiClient } from '@/api/config';
 import { getQueryClient } from '@/api/provider';
@@ -7,13 +8,12 @@ import { useCalendar } from '@/hooks/calendar';
 import { CalendarParams, getCalendarUrlQuery } from '@/hooks/calendarHelpers';
 import { ApiResponse, CalendarEvent } from '@/utils/types';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { useParams } from '@/compat/navigation';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
 
 export function useGetCalendarEventsQuery(workspaceId: string) {
 	const { calendar } = useCalendar();
-	const params = useParams();
+	const params = useParams({ strict: false });
 	// [userId] names whose calendar is open: others get public events, your own id adds private ones
 	const requestedUserId = typeof params?.userId === 'string' ? params.userId : '';
 	// agenda lists the same range as the month grid; there is no /agenda route

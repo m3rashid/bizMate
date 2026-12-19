@@ -1,3 +1,4 @@
+import { useNavigate } from '@tanstack/react-router';
 import { useCreateFormMutation, useGetSingleFormById, useUpdateFormMutation } from '@/api/forms/client';
 import { useGetWorkspaceMembersQuery, workspaceMemberOptions } from '@/api/workspaces/client';
 import { getDefaultFormBody } from '@/components/apps/forms/defaultFormBody';
@@ -11,7 +12,6 @@ import { snakeCaseToSentenceCase } from '@/utils/helpers';
 import { Form, FormNotificationRule, StringBoolean } from '@/utils/types';
 import TrashIcon from '@heroicons/react/24/outline/TrashIcon';
 import dynamic from '@/compat/dynamic';
-import { useRouter } from '@/compat/navigation';
 import { FormEvent, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
@@ -54,12 +54,12 @@ function editFormBody(form: EditFormBody, t: (key: string) => string) {
 
 function AddEditForm(props: AddEditFormProps) {
 	const { t } = useTranslation();
-	const router = useRouter();
+	const navigate = useNavigate();
 
 	const { mutate: createForm } = useCreateFormMutation(props.workspaceId, {
 		onSuccess: (data) => {
 			props.onClose();
-			router.push(`/app/${props.workspaceId}/forms/${data.data}/designer`);
+			navigate({ href: `/app/${props.workspaceId}/forms/${data.data}/designer` });
 		},
 	});
 

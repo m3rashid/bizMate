@@ -1,3 +1,4 @@
+import { useNavigate } from '@tanstack/react-router';
 
 import { Button, ButtonProps } from '@/components/lib/button';
 import { EmptyState } from '@/components/lib/emptyState';
@@ -5,7 +6,6 @@ import { TableExport, TableExportProps } from '@/components/lib/tableExport';
 import { cn } from '@/utils/helpers';
 import { DbRow } from '@/utils/types';
 import PlusIcon from '@heroicons/react/24/outline/PlusIcon';
-import { useRouter } from '@/compat/navigation';
 import { FC, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -37,7 +37,7 @@ export type SimpleTableProps<T> = {
 };
 
 export function SimpleTable<T extends DbRow>(props: SimpleTableProps<T>) {
-	const router = useRouter();
+	const navigate = useNavigate();
 	const { t } = useTranslation();
 
 	return (
@@ -56,7 +56,7 @@ export function SimpleTable<T extends DbRow>(props: SimpleTableProps<T>) {
 						<Button
 							label={`${t('New')} ${props.title || t(props.defaultEmptyStateName || '')}`}
 							LeftIcon={<PlusIcon className='h-5 w-5' />}
-							onClick={() => router.push(props.addButtonLink || '')}
+							onClick={() => navigate({ href: props.addButtonLink || '' })}
 							{...props.addButtonProps}
 						/>
 					) : null}
@@ -76,7 +76,7 @@ export function SimpleTable<T extends DbRow>(props: SimpleTableProps<T>) {
 								props.addButtonLink ? (
 									<Button
 										LeftIcon={<PlusIcon className='h-5 w-5' />}
-										onClick={() => router.push(props.addButtonLink || '')}
+										onClick={() => navigate({ href: props.addButtonLink || '' })}
 										label={props.addButtonProps?.label ?? `${t('New')} ${props.title || t(props.defaultEmptyStateName || '')}`}
 										{...props.addButtonProps}
 									/>

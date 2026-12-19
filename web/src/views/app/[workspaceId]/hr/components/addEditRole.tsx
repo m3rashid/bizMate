@@ -1,3 +1,4 @@
+import { useNavigate } from '@tanstack/react-router';
 
 import { useCreateRoleMutation, useUpdateRoleMutation } from '@/api/permissions/client';
 import { Button } from '@/components/lib/button';
@@ -18,7 +19,6 @@ import {
 	permissionObjectTypes,
 } from '@/utils/constants';
 import { Role, RolePermission } from '@/utils/types';
-import { useRouter } from '@/compat/navigation';
 import { FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
@@ -30,16 +30,16 @@ type AddEditRoleProps = {
 
 export function AddEditRole(props: AddEditRoleProps) {
 	const { t } = useTranslation();
-	const router = useRouter();
+	const navigate = useNavigate();
 	const { hasPermission } = usePermission();
 	const [addEditPermissionModalOpen, setAddEditPermissionModalOpen] = useState(false);
 	const [editPermissionRow, setEditPermissionRow] = useState<(RolePermission & { index: number }) | undefined>(undefined);
 	const [permissions, setPermissions] = useState(props.role ? props.role.permissions : []);
 	const { mutate: createRole } = useCreateRoleMutation(props.workspaceId, {
-		onSuccess: () => router.push(`/app/${props.workspaceId}/hr?tab=roles&page=1`),
+		onSuccess: () => navigate({ href: `/app/${props.workspaceId}/hr?tab=roles&page=1` }),
 	});
 	const { mutate: updateRole } = useUpdateRoleMutation(props.workspaceId, {
-		onSuccess: () => router.push(`/app/${props.workspaceId}/hr?tab=roles&page=1`),
+		onSuccess: () => navigate({ href: `/app/${props.workspaceId}/hr?tab=roles&page=1` }),
 	});
 
 	function handleAddEditRole(e: FormEvent<HTMLFormElement>) {

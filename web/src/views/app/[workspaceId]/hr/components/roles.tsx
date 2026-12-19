@@ -1,3 +1,4 @@
+import { useNavigate } from '@tanstack/react-router';
 
 import { queryKeys } from '@/api/queryKeys';
 import { CardList } from '@/components/lib/cardList';
@@ -8,7 +9,6 @@ import { usePermission } from '@/hooks/permission';
 import { PERMISSION_READ, permissionLevelLabels } from '@/utils/constants';
 import { Role } from '@/utils/types';
 import PencilSquareIcon from '@heroicons/react/24/outline/PencilSquareIcon';
-import { useRouter } from '@/compat/navigation';
 import { useTranslation } from 'react-i18next';
 
 function RoleCard({ ...role }: Role & { onEdit: () => void }) {
@@ -37,7 +37,7 @@ function RoleCard({ ...role }: Role & { onEdit: () => void }) {
 
 export function Roles(props: { workspaceId: string }) {
 	const { t } = useTranslation();
-	const router = useRouter();
+	const navigate = useNavigate();
 	const { hasPermission } = usePermission();
 
 	if (!hasPermission('role', PERMISSION_READ)) return <UnAuthorizedPage />;
@@ -51,7 +51,7 @@ export function Roles(props: { workspaceId: string }) {
 			addButtonLink={`/app/${props.workspaceId}/hr/add-role`}
 			addButtonProps={{ label: t('New role') }}
 			description={t('Manage all roles')}
-			cardRenderer={(role) => <RoleCard onEdit={() => router.push(`/app/${props.workspaceId}/hr/edit-role/${role.id}`)} {...role} />}
+			cardRenderer={(role) => <RoleCard onEdit={() => navigate({ href: `/app/${props.workspaceId}/hr/edit-role/${role.id}` })} {...role} />}
 		/>
 	);
 }

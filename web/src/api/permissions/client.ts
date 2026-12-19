@@ -1,3 +1,4 @@
+import { useParams } from '@tanstack/react-router';
 
 import { apiClient } from '@/api/config';
 import { getQueryClient } from '@/api/provider';
@@ -5,12 +6,11 @@ import { queryKeys } from '@/api/queryKeys';
 import { ApiResponse, BarePermission, PaginationResponse, Role, RolePermission } from '@/utils/types';
 import { PermissionObjectType, PermissionLevel } from '@/utils/types';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { useParams } from '@/compat/navigation';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
 
 export function useGetUserPermissions() {
-	const params = useParams();
+	const params = useParams({ strict: false });
 	return useQuery({
 		queryKey: [queryKeys.permissions, params.workspaceId],
 		enabled: !!params.workspaceId,

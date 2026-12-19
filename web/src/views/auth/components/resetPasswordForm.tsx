@@ -1,3 +1,4 @@
+import { useNavigate } from '@tanstack/react-router';
 
 import { baseUrl } from '@/api/config';
 import { getCookieLanguage } from '@/translations/locale';
@@ -6,7 +7,6 @@ import { Button } from '@/components/lib/button';
 import { Input } from '@/components/lib/input';
 import { PingLoader } from '@/components/lib/loaders';
 import Link from '@/compat/link';
-import { useRouter } from '@/compat/navigation';
 import { FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
@@ -25,7 +25,7 @@ function resetTokenExpired(token?: string) {
 
 export function ResetPasswordForm(props: { token?: string }) {
 	const { t } = useTranslation();
-	const router = useRouter();
+	const navigate = useNavigate();
 	const [loading, setLoading] = useState(false);
 	const [invalidToken, setInvalidToken] = useState(resetTokenExpired(props.token));
 	const [confirmError, setConfirmError] = useState('');
@@ -57,7 +57,7 @@ export function ResetPasswordForm(props: { token?: string }) {
 
 			if (data && data.success) {
 				toast.success(t('Password reset successfully'));
-				router.replace('/auth/login');
+				navigate({ href: '/auth/login', replace: true });
 				return;
 			}
 

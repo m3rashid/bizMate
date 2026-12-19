@@ -1,3 +1,4 @@
+import { useNavigate } from '@tanstack/react-router';
 
 import {
 	useBeginPasskeyRegistrationMutation,
@@ -29,7 +30,6 @@ import { useFormatDateTime } from '@/hooks/dateLocale';
 import { humanizeActivityCode } from '@/utils/activity';
 import { describeUserAgent } from '@/utils/helpers';
 import { startRegistration } from '@simplewebauthn/browser';
-import { useRouter } from '@/compat/navigation';
 import { QRCodeSVG } from 'qrcode.react';
 import { FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -51,14 +51,14 @@ const securityFilterOptions = [
 export function Account() {
 	const { t } = useTranslation();
 	const formatDateTime = useFormatDateTime();
-	const router = useRouter();
+	const navigate = useNavigate();
 	const { data } = useGetAccountQuery();
 	const { data: sessions } = useGetAccountSessionsQuery();
 	const updateProfile = useUpdateProfileMutation();
 	const changePassword = useChangePasswordMutation();
 	const changeEmail = useChangeEmailMutation();
 	const revokeSession = useRevokeSessionMutation();
-	const deleteAccount = useDeleteAccountMutation({ onSuccess: () => router.push('/auth/login') });
+	const deleteAccount = useDeleteAccountMutation({ onSuccess: () => navigate({ href: '/auth/login' }) });
 	const [setupData, setSetupData] = useState<{ secret: string; otpauthUri: string } | null>(null);
 	const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null);
 	const [newRecoveryCodes, setNewRecoveryCodes] = useState<string[] | null>(null);

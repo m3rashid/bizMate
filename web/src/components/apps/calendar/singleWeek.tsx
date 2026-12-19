@@ -1,3 +1,4 @@
+import { useParams } from '@tanstack/react-router';
 
 import { useGetCalendarEventsQuery, useUpdateCalendarEventMutation } from '@/api/calendar/clients';
 import { CalendarEmptyState } from './calendarEmptyState';
@@ -7,7 +8,6 @@ import { useTranslation } from 'react-i18next';
 import { activateOnKey, cn } from '@/utils/helpers';
 import { CalendarEvent } from '@/utils/types';
 import { addDays, eachDayOfInterval, format, isSameDay, startOfWeek } from 'date-fns';
-import { useParams } from '@/compat/navigation';
 import { MouseEvent, useState } from 'react';
 
 type CalendarEventBox = {
@@ -46,7 +46,7 @@ export function SingleWeekCalendar() {
 	const { getActiveDate, changeCalendarDay, setCalendar, setEditEvent } = useCalendar();
 	const locale = useDateLocale();
 	const { t } = useTranslation();
-	const params = useParams();
+	const params = useParams({ strict: false });
 	const workspaceId = params.workspaceId as string;
 	const { data: eventsRes } = useGetCalendarEventsQuery(workspaceId);
 	const rawEvents = eventsRes?.data || [];

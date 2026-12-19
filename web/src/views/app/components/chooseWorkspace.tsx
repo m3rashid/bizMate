@@ -1,3 +1,4 @@
+import { useNavigate } from '@tanstack/react-router';
 
 import { useCreateWorkspaceMutation } from '@/api/workspaces/client';
 import { Button } from '@/components/lib/button';
@@ -9,7 +10,6 @@ import { TextAreaInput } from '@/components/lib/textAreaInput';
 import { isUuid } from '@/utils/helpers';
 import { Workspace } from '@/utils/types';
 import PlusIcon from '@heroicons/react/24/outline/PlusIcon';
-import { useRouter } from '@/compat/navigation';
 import { FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -29,11 +29,11 @@ function WorkspaceCardBg(props: { color: string }) {
 }
 
 export function WorkspaceCard(workspace: Workspace) {
-	const router = useRouter();
+	const navigate = useNavigate();
 
 	function handleSelectWorkspace() {
 		if (!isUuid(workspace.id)) return;
-		router.push('/app/' + workspace.id);
+		navigate({ href: '/app/' + workspace.id });
 	}
 
 	return (

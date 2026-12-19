@@ -1,10 +1,10 @@
+import { useNavigate } from '@tanstack/react-router';
 
 import { Button, ButtonProps } from '@/components/lib/button';
 import { TableExport, TableExportProps } from '@/components/lib/tableExport';
 import { cn } from '@/utils/helpers';
 import ArrowPathIcon from '@heroicons/react/24/outline/ArrowPathIcon';
 import PlusIcon from '@heroicons/react/24/outline/PlusIcon';
-import { useRouter } from '@/compat/navigation';
 import { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -24,7 +24,7 @@ type DataListHeaderProps = {
 
 export function DataListHeader(props: DataListHeaderProps) {
 	const { t } = useTranslation();
-	const router = useRouter();
+	const navigate = useNavigate();
 
 	return (
 		<div className={cn('@vsm:flex @vsm:items-center', props.title || props.description || props.addButtonLink ? 'mb-8' : '')}>
@@ -51,7 +51,7 @@ export function DataListHeader(props: DataListHeaderProps) {
 					<Button
 						size='small'
 						LeftIcon={<PlusIcon className='h-5 w-5' />}
-						onClick={() => router.push(props.addButtonLink || '/not-found')}
+						onClick={() => navigate({ href: props.addButtonLink || '/not-found' })}
 						label={props.addButtonProps?.label ?? `${t('Create')} ${props.title || t(props.defaultEmptyStateName || '')}`}
 						{...props.addButtonProps}
 					/>

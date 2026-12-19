@@ -1,3 +1,4 @@
+import { useParams } from '@tanstack/react-router';
 
 import { useGetCalendarEventsQuery, useUpdateCalendarEventMutation } from '@/api/calendar/clients';
 import { useGetTasks } from '@/api/tasks/client';
@@ -10,7 +11,6 @@ import { CalendarEvent } from '@/utils/types';
 import { endOfDay, format, isSameDay, startOfDay } from 'date-fns';
 import { useState } from 'react';
 import Link from '@/compat/link';
-import { useParams } from '@/compat/navigation';
 
 const hourHeight = 36.9;
 const maxBoxHeight = 24 * hourHeight;
@@ -19,7 +19,7 @@ export function SingleDayCalendar() {
 	const { getActiveDate, setCalendar, setEditEvent } = useCalendar();
 	const locale = useDateLocale();
 	const { t } = useTranslation();
-	const params = useParams();
+	const params = useParams({ strict: false });
 	const workspaceId = params.workspaceId as string;
 	const { data: eventsRes } = useGetCalendarEventsQuery(workspaceId);
 	const rawEvents = eventsRes?.data || [];

@@ -1,3 +1,5 @@
+import { searchParamsFromSearch } from '@/utils/helpers';
+import { useSearch } from '@tanstack/react-router';
 
 import { useGetProjects } from '@/api/projects/client';
 import {
@@ -35,7 +37,6 @@ import { usePermission } from '@/hooks/permission';
 import { PERMISSION_CREATE, PERMISSION_DELETE, PERMISSION_EXPORT, PERMISSION_UPDATE } from '@/utils/constants';
 import { Task, TaskDetail } from '@/utils/types';
 import TableCellsIcon from '@heroicons/react/24/outline/TableCellsIcon';
-import { useSearchParams } from '@/compat/navigation';
 import { useDebouncedEffect } from '@/hooks/useDebouncedEffect';
 import { FormEvent, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -53,7 +54,7 @@ export function ListTasks(props: { workspaceId: string }) {
 	const [formTask, setFormTask] = useState<TaskDetail | Task | null>(null);
 	const [parentId, setParentId] = useState<string | null>(null);
 	// the command palette deep-links a task as ?task=<id>
-	const searchParams = useSearchParams();
+	const searchParams = searchParamsFromSearch(useSearch({ strict: false }));
 	const [detailTaskId, setDetailTaskId] = useState<string | null>(searchParams.get('task'));
 	const [labelsOpen, setLabelsOpen] = useState(false);
 	const [saveViewOpen, setSaveViewOpen] = useState(false);

@@ -1,10 +1,11 @@
+import { searchParamsFromSearch } from '@/utils/helpers';
+import { useSearch } from '@tanstack/react-router';
 
 import { apiClient, getApiErrorMessage } from '@/api/config';
 import { OAuthConsent, OAuthRedirect } from '@/api/generated/contracts';
 import { BrandLogo } from '@/components/lib/brandLogo';
 import { ApiResponse } from '@/utils/types';
 import Link from '@/compat/link';
-import { useSearchParams } from '@/compat/navigation';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -17,7 +18,7 @@ const scopeLabels: Record<string, string> = {
 
 export function AuthorizeConsent() {
 	const { t } = useTranslation();
-	const searchParams = useSearchParams();
+	const searchParams = searchParamsFromSearch(useSearch({ strict: false }));
 	const params = searchParams.toString();
 
 	const [details, setDetails] = useState<OAuthConsent | null>(null);

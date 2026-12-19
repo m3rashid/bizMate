@@ -163,3 +163,14 @@ export function describeUserAgent(userAgent?: string | null): string {
 	if (browser && os) return `${browser} on ${os}`;
 	return browser || os || userAgent.slice(0, 60);
 }
+
+// searchParamsFromSearch turns TanStack's parsed search object into the URLSearchParams UI code expects.
+export function searchParamsFromSearch(search: Record<string, unknown>): URLSearchParams {
+	const params = new URLSearchParams();
+	for (const [key, value] of Object.entries(search)) {
+		for (const item of Array.isArray(value) ? value : [value]) {
+			if (item !== undefined && item !== null) params.append(key, String(item));
+		}
+	}
+	return params;
+}

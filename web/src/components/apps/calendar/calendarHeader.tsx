@@ -1,3 +1,4 @@
+import { useNavigate, useParams } from '@tanstack/react-router';
 
 import { useGetWorkspaceMembersQuery } from '@/api/workspaces/client';
 import { Button } from '@/components/lib/button';
@@ -11,7 +12,6 @@ import { toSentenceCase } from '@/utils/helpers';
 import ChevronLeftIcon from '@heroicons/react/24/outline/ChevronLeftIcon';
 import ChevronRightIcon from '@heroicons/react/24/outline/ChevronRightIcon';
 import { isToday } from 'date-fns';
-import { useParams, useRouter } from '@/compat/navigation';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CalendarInterop } from './calendarInterop';
@@ -19,8 +19,8 @@ import { CalendarInterop } from './calendarInterop';
 export function CalendarHeader(props: { readOnly?: boolean }) {
 	const { t } = useTranslation();
 	const { openAddEditModal, calendar, changeCalendarView, handleNext, handlePrevious, resetCalendar, getActiveDate } = useCalendar();
-	const params = useParams();
-	const router = useRouter();
+	const params = useParams({ strict: false });
+	const navigate = useNavigate();
 	const workspaceId = params.workspaceId as string;
 	const viewedUserId = typeof params.userId === 'string' ? params.userId : '';
 	const { data: members } = useGetWorkspaceMembersQuery(workspaceId);
@@ -57,7 +57,7 @@ export function CalendarHeader(props: { readOnly?: boolean }) {
 					label={t('Calendar')}
 					value={viewedUserId}
 					buttonClassName='min-h-7 max-h-[34px]'
-					onChange={(value) => router.push(`/app/${workspaceId}/calendar/${value}`)}
+					onChange={(value) => navigate({ href: `/app/${workspaceId}/calendar/${value}` })}
 					options={(members?.data || []).map((member) => ({ label: member.name, value: member.id }))}
 				/>
 

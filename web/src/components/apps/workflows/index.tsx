@@ -1,3 +1,4 @@
+import { useNavigate } from '@tanstack/react-router';
 
 import { runStatusLabel, triggerOptions, triggerSummary } from './meta';
 import { WorkflowRunHistory } from './runHistory';
@@ -27,14 +28,13 @@ import PlusIcon from '@heroicons/react/24/outline/PlusIcon';
 import Squares2X2Icon from '@heroicons/react/24/outline/Squares2X2Icon';
 import TrashIcon from '@heroicons/react/24/outline/TrashIcon';
 import { useQuery } from '@tanstack/react-query';
-import { useRouter } from '@/compat/navigation';
 import { useDebouncedEffect } from '@/hooks/useDebouncedEffect';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 export function ListWorkflows(props: { workspaceId: string }) {
 	const { t } = useTranslation();
-	const router = useRouter();
+	const navigate = useNavigate();
 	const { hasPermission } = usePermission();
 	const [templatesOpen, setTemplatesOpen] = useState(false);
 	const [historyOpen, setHistoryOpen] = useState(false);
@@ -98,7 +98,7 @@ export function ListWorkflows(props: { workspaceId: string }) {
 				setOpen={setTemplatesOpen}
 				workspaceId={props.workspaceId}
 				onUse={(template) => {
-					router.push(`/app/${props.workspaceId}/workflows/new?template=${template.id}`);
+					navigate({ href: `/app/${props.workspaceId}/workflows/new?template=${template.id}` });
 				}}
 			/>
 			<WorkflowRunHistory open={historyOpen} setOpen={setHistoryOpen} workspaceId={props.workspaceId} workflowId={historyWorkflowId} />
@@ -158,7 +158,7 @@ export function ListWorkflows(props: { workspaceId: string }) {
 								{canCreate ? (
 									<Button
 										onClick={() => {
-											router.push(`/app/${props.workspaceId}/workflows/new`);
+											navigate({ href: `/app/${props.workspaceId}/workflows/new` });
 										}}
 										LeftIcon={<PlusIcon className='h-5 w-5' />}
 									>
@@ -199,7 +199,7 @@ export function ListWorkflows(props: { workspaceId: string }) {
 							<Button
 								size='small'
 								onClick={() => {
-									router.push(`/app/${props.workspaceId}/workflows/new`);
+									navigate({ href: `/app/${props.workspaceId}/workflows/new` });
 								}}
 								LeftIcon={<PlusIcon className='h-4 w-4' />}
 							>
@@ -215,7 +215,7 @@ export function ListWorkflows(props: { workspaceId: string }) {
 						canUpdate={canUpdate}
 						canDelete={canDelete}
 						onEdit={() => {
-							router.push(`/app/${props.workspaceId}/workflows/${workflow.id}`);
+							navigate({ href: `/app/${props.workspaceId}/workflows/${workflow.id}` });
 						}}
 						onRun={() => runWorkflow(workflow.id)}
 						running={running && runningWorkflowId === workflow.id}

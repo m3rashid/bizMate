@@ -1,3 +1,4 @@
+import { useNavigate } from '@tanstack/react-router';
 
 import { ActionListEditor } from './actionEditor';
 import { ConditionSetEditor } from './conditionEditor';
@@ -46,7 +47,6 @@ import ArrowLeftIcon from '@heroicons/react/24/outline/ArrowLeftIcon';
 import TrashIcon from '@heroicons/react/24/outline/TrashIcon';
 import { useFormatDateTime } from '@/hooks/dateLocale';
 import { useQuery } from '@tanstack/react-query';
-import { useRouter } from '@/compat/navigation';
 import { FormEvent, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BuilderState, collectBuilderErrors, graphHasNodes } from './builder/validation';
@@ -66,7 +66,7 @@ const emptyState: BuilderState = {
 
 export function WorkflowEditor(props: { workspaceId: string; workflowId?: string; templateId?: string }) {
 	const { t } = useTranslation();
-	const router = useRouter();
+	const navigate = useNavigate();
 	const formatDateTime = useFormatDateTime();
 	const listUrl = `/app/${props.workspaceId}/workflows`;
 	const [payloadRunId, setPayloadRunId] = useState('');
@@ -139,7 +139,7 @@ export function WorkflowEditor(props: { workspaceId: string; workflowId?: string
 			setDiscardOpen(true);
 			return;
 		}
-		router.push(listUrl);
+		navigate({ href: listUrl });
 	}
 
 	useEffect(() => {
@@ -151,10 +151,10 @@ export function WorkflowEditor(props: { workspaceId: string; workflowId?: string
 	}, [isDirty]);
 
 	const { mutate: createWorkflow, isPending: creating } = useCreateWorkflowMutation(props.workspaceId, {
-		onSuccess: () => router.push(listUrl),
+		onSuccess: () => navigate({ href: listUrl }),
 	});
 	const { mutate: updateWorkflow, isPending: updating } = useUpdateWorkflowMutation(props.workspaceId, {
-		onSuccess: () => router.push(listUrl),
+		onSuccess: () => navigate({ href: listUrl }),
 	});
 	const workflowId = props.workflowId ?? '';
 	const { mutateAsync: saveDraftAsync, isPending: savingDraft } = useSaveWorkflowDraftMutation(props.workspaceId, workflowId);
@@ -666,7 +666,7 @@ export function WorkflowEditor(props: { workspaceId: string; workflowId?: string
 							size='small'
 							onClick={() => {
 								setDiscardOpen(false);
-								router.push(listUrl);
+								navigate({ href: listUrl });
 							}}
 						>
 							{t('Discard')}

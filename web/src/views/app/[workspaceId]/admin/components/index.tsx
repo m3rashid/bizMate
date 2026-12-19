@@ -1,16 +1,17 @@
+import { searchParamsFromSearch } from '@/utils/helpers';
+import { useSearch } from '@tanstack/react-router';
 
 import { ActivityTab } from './activity';
 import { AgentsSettingsTab } from './agents';
 import { WorkspaceSettingsTab } from './workspaceSettings';
 import { Tab, Tabs } from '@/components/lib/tabs';
 import { useSearchParamsState } from '@/hooks/helpers';
-import { useSearchParams } from '@/compat/navigation';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
 export function AdminTabs(props: { currentUserId: string; workspaceId: string }) {
 	const { t } = useTranslation();
-	const params = useSearchParams();
+	const params = searchParamsFromSearch(useSearch({ strict: false }));
 
 	const tabList: Tab<any>[] = useMemo(
 		() => [

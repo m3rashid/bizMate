@@ -1,8 +1,8 @@
+import { useNavigate } from '@tanstack/react-router';
 
 import { useCreateFormMutation } from '@/api/forms/client';
 import { Modal } from '@/components/lib/modal';
 import { formTemplates } from '@/components/apps/forms/templates';
-import { useRouter } from '@/compat/navigation';
 import { useTranslation } from 'react-i18next';
 
 export type TemplateGalleryProps = {
@@ -13,11 +13,11 @@ export type TemplateGalleryProps = {
 
 export function TemplateGallery({ open, setOpen, workspaceId }: TemplateGalleryProps) {
 	const { t } = useTranslation();
-	const router = useRouter();
+	const navigate = useNavigate();
 	const { mutate, isPending } = useCreateFormMutation(workspaceId, {
 		onSuccess: (data) => {
 			setOpen(false);
-			router.push(`/app/${workspaceId}/forms/${data.data}/designer`);
+			navigate({ href: `/app/${workspaceId}/forms/${data.data}/designer` });
 		},
 	});
 

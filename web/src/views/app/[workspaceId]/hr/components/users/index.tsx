@@ -1,3 +1,4 @@
+import { useNavigate } from '@tanstack/react-router';
 
 import { UserDetailDrawer } from './userDetailTabs';
 import { queryKeys } from '@/api/queryKeys';
@@ -13,14 +14,13 @@ import { cn } from '@/utils/helpers';
 import { User } from '@/utils/types';
 import CalendarDaysIcon from '@heroicons/react/24/outline/CalendarDaysIcon';
 import InformationCircleIcon from '@heroicons/react/24/outline/InformationCircleIcon';
-import { useRouter } from '@/compat/navigation';
 import { useDebouncedEffect } from '@/hooks/useDebouncedEffect';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 function UserCard({ workspaceId, onShowDetail, ...user }: User & { workspaceId: string; onShowDetail: () => void }) {
 	const { t } = useTranslation();
-	const router = useRouter();
+	const navigate = useNavigate();
 	return (
 		<div className='hover:ring-primary relative h-min rounded-lg p-2.5 shadow-xs ring-1 ring-gray-100 select-none'>
 			<div>
@@ -55,7 +55,7 @@ function UserCard({ workspaceId, onShowDetail, ...user }: User & { workspaceId: 
 					{
 						label: t('View {{name}} calendar', { name: user.name }),
 						icon: <CalendarDaysIcon className='h-8 w-8 p-1.5' />,
-						onClick: () => router.push(`/app/${workspaceId}/calendar/${user.id}`),
+						onClick: () => navigate({ href: `/app/${workspaceId}/calendar/${user.id}` }),
 					},
 				]}
 			/>

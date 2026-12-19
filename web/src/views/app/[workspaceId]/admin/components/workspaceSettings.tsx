@@ -1,3 +1,4 @@
+import { useNavigate } from '@tanstack/react-router';
 
 import { apiClient } from '@/api/config';
 import { queryKeys } from '@/api/queryKeys';
@@ -19,13 +20,12 @@ import { usePermission } from '@/hooks/permission';
 import { PERMISSION_UPDATE } from '@/utils/constants';
 import { ApiResponse, PaginationResponse, User } from '@/utils/types';
 import { useQuery } from '@tanstack/react-query';
-import { useRouter } from '@/compat/navigation';
 import { FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 export function WorkspaceSettingsTab(props: { workspaceId: string; currentUserId: string }) {
 	const { t } = useTranslation();
-	const router = useRouter();
+	const navigate = useNavigate();
 	const { hasPermission } = usePermission();
 	const { data } = useGetWorkspaceListQuery();
 	const workspace = data?.data.find((item) => item.id === props.workspaceId);
@@ -38,9 +38,9 @@ export function WorkspaceSettingsTab(props: { workspaceId: string; currentUserId
 	const [newOwnerId, setNewOwnerId] = useState('');
 	const [deletePassword, setDeletePassword] = useState('');
 	const updateWorkspace = useUpdateWorkspaceMutation(props.workspaceId);
-	const deleteWorkspace = useDeleteWorkspaceMutation(props.workspaceId, { onSuccess: () => router.push('/app') });
+	const deleteWorkspace = useDeleteWorkspaceMutation(props.workspaceId, { onSuccess: () => navigate({ href: '/app' }) });
 	const transferOwnership = useTransferWorkspaceOwnershipMutation(props.workspaceId);
-	const leaveWorkspace = useLeaveWorkspaceMutation(props.workspaceId, { onSuccess: () => router.push('/app') });
+	const leaveWorkspace = useLeaveWorkspaceMutation(props.workspaceId, { onSuccess: () => navigate({ href: '/app' }) });
 
 	if (!workspace) return null;
 
