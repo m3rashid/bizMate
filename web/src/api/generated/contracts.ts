@@ -1468,16 +1468,6 @@ export interface BulkDeleteTasksReqBody {
 // source: workflow.go
 
 /**
- * WorkflowDefinition is a workflow's editable setup (live, draft or published); rich JSON stays opaque.
- */
-export interface WorkflowDefinition {
-  trigger_type: string;
-  trigger_config: Domain.WorkflowTriggerConfig;
-  conditions: Domain.WorkflowConditionSet;
-  actions: Domain.WorkflowActionList;
-  graph: Domain.WorkflowGraph;
-}
-/**
  * Workflow mirrors the workflow row returned by the workflow endpoints.
  */
 export interface Workflow {
@@ -1501,7 +1491,7 @@ export interface Workflow {
   last_run_error: string | null;
   graph: Domain.WorkflowGraph;
   consecutive_failures: number /* int32 */;
-  draft: WorkflowDefinition;
+  draft: Domain.WorkflowDefinition;
 }
 export interface WorkflowRun {
   id: uuid;
@@ -1581,7 +1571,7 @@ export interface WorkflowVersion {
   id: uuid;
   workflow_id: uuid;
   workspace_id: uuid;
-  definition: WorkflowDefinition;
+  definition: Domain.WorkflowDefinition;
   created_by_id: uuid;
   created_at: string;
 }
@@ -1676,16 +1666,6 @@ export interface TestWorkflowReqBody {
   actions: Domain.WorkflowActionList;
   graph: Domain.WorkflowGraph;
   trigger_payload: Domain.WorkflowTriggerConfig;
-}
-/**
- * WorkflowDefinitionReqBody is an unpublished workflow definition.
- */
-export interface WorkflowDefinitionReqBody {
-  trigger_type: string;
-  trigger_config: Domain.WorkflowTriggerConfig;
-  conditions: Domain.WorkflowConditionSet;
-  actions: Domain.WorkflowActionList;
-  graph: Domain.WorkflowGraph;
 }
 /**
  * CreateFromTemplateReqBody optionally names a workflow created from a template.

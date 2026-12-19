@@ -19,7 +19,6 @@ import {
 	triggerOptions,
 	weekdayOptions,
 } from './meta';
-import type { WorkflowDefinitionReqBody } from '@/api/generated/contracts';
 import { apiClient } from '@/api/config';
 import { queryKeys } from '@/api/queryKeys';
 import {
@@ -42,7 +41,7 @@ import { ModalFooter } from '@/components/lib/modalFooter';
 import { PageNotFound } from '@/components/lib/notFound';
 import { SingleSelectInput } from '@/components/lib/singleSelectInput';
 import { TextAreaInput } from '@/components/lib/textAreaInput';
-import { ApiResponse, Form, PaginationResponse, WorkflowTestResult, WorkflowTriggerType } from '@/utils/types';
+import { ApiResponse, Form, PaginationResponse, WorkflowDefinition, WorkflowTestResult, WorkflowTriggerType } from '@/utils/types';
 import PlusIcon from '@heroicons/react/24/outline/PlusIcon';
 import ArrowLeftIcon from '@heroicons/react/24/outline/ArrowLeftIcon';
 import TrashIcon from '@heroicons/react/24/outline/TrashIcon';
@@ -177,7 +176,7 @@ export function WorkflowEditor(props: { workspaceId: string; workflowId?: string
 		onSuccess: setTestResult,
 	});
 
-	function currentDefinition(): WorkflowDefinitionReqBody {
+	function currentDefinition(): WorkflowDefinition {
 		return {
 			trigger_type: form.triggerType,
 			trigger_config: form.triggerConfig,

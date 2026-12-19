@@ -19,7 +19,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-func definitionFromReq(req contracts.WorkflowDefinitionReqBody) model.WorkflowDefinition {
+func definitionFromReq(req model.WorkflowDefinition) model.WorkflowDefinition {
 	return model.WorkflowDefinition{
 		TriggerType:   req.TriggerType,
 		TriggerConfig: req.TriggerConfig,
@@ -46,7 +46,7 @@ func saveWorkflowDraft(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid Workflow ID"))
 	}
-	reqBody := contracts.WorkflowDefinitionReqBody{}
+	reqBody := model.WorkflowDefinition{}
 	if err := json.NewDecoder(r.Body).Decode(&reqBody); err != nil {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "invalid data provided"))
 	}
@@ -64,7 +64,7 @@ func saveWorkflowDraft(w http.ResponseWriter, r *http.Request) error {
 	}); err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
-	httpx.SendJSON(w, http.StatusOK, httpx.SendResponse(contracts.WorkflowDefinitionFromModel(definition), i18n.ToLocalStringCtx(r.Context(), "Workflow draft saved")))
+	httpx.SendJSON(w, http.StatusOK, httpx.SendResponse(definition, i18n.ToLocalStringCtx(r.Context(), "Workflow draft saved")))
 	return nil
 }
 
