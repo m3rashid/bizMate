@@ -4,6 +4,8 @@ import (
 	"bizMate/internal/api/authz"
 	"bizMate/internal/data/contracts"
 	"bizMate/internal/data/repository"
+	"bizMate/internal/domain/model"
+	"bizMate/internal/domain/workflow"
 	"bizMate/internal/platform/httpx"
 	"bizMate/internal/platform/i18n"
 	"bizMate/internal/platform/shared"
@@ -157,6 +159,53 @@ func skippedOccurrences(ctx context.Context, queries *repository.Queries, events
 		skipped[exception.EventID][exception.OccurrenceTime.Time.UnixNano()] = true
 	}
 	return skipped
+}
+
+// splitRecurringEvent applies a scoped change to a series: "this" stores an exception for one occurrence,
+// "future" truncates the rule just before it. The caller decides what happens to the split-off occurrence.
+func splitRecurringEvent(ctx context.Context, queries *repository.Queries, eventID, workspaceID, userID uuid.UUID, recurrenceRule, occurrenceTime, scope string) error {
+	occurrence, err := time.Parse(time.RFC3339, occurrenceTime)
+	if err != nil {
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(ctx, "Invalid occurrence time"))
+	}
+	if scope == "this" {
+		exceptionID, err := shared.GenerateUuidV7()
+		if err != nil {
+			return httpx.NewError(http.StatusInternalServerError)
+		}
+		if err := queries.CreateCalendarEventException(ctx, repository.CreateCalendarEventExceptionParams{
+			ID:             exceptionID,
+			EventID:        eventID,
+			OccurrenceTime: pgtype.Timestamptz{Time: occurrence, Valid: true},
+			Action:         0,
+			CreatedByID:    userID,
+		}); err != nil {
+			return httpx.NewError(http.StatusInternalServerError)
+		}
+		return nil
+	}
+	untilRule := withUntil(recurrenceRule, occurrence.Add(-time.Second))
+	if err := queries.UpdateCalendarEventRecurrenceRule(ctx, repository.UpdateCalendarEventRecurrenceRuleParams{
+		ID:             eventID,
+		WorkspaceID:    workspaceID,
+		RecurrenceRule: &untilRule,
+	}); err != nil {
+		return httpx.NewError(http.StatusInternalServerError)
+	}
+	return nil
+}
+
+// dispatchCalendarTrigger notifies workflows of a calendar change; dedupeKey makes repeats idempotent.
+func dispatchCalendarTrigger(kind string, eventID, workspaceID uuid.UUID, name string, startTime, endTime pgtype.Timestamptz, attendeeIds []uuid.UUID, dedupeKey string) {
+	go workflow.Dispatch(context.Background(), workspaceID, workflow.TriggerCalendarEvent, model.WorkflowTriggerConfig{
+		"event":        kind,
+		"event_id":     eventID.String(),
+		"name":         name,
+		"start_time":   startTime.Time.Format(time.RFC3339),
+		"end_time":     endTime.Time.Format(time.RFC3339),
+		"attendee_ids": shared.UUIDsToStrings(attendeeIds),
+		"workspace_id": workspaceID.String(),
+	}, dedupeKey)
 }
 
 // withUntil caps a recurrence rule just before an occurrence, splitting a series into "before" and "from here on".

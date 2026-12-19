@@ -3,8 +3,6 @@ package calendar
 import (
 	"bizMate/internal/data/contracts"
 	"bizMate/internal/data/repository"
-	"bizMate/internal/domain/model"
-	"bizMate/internal/domain/workflow"
 	"bizMate/internal/platform/authn"
 	"bizMate/internal/platform/httpx"
 	"bizMate/internal/platform/i18n"
@@ -12,7 +10,6 @@ import (
 	"bizMate/internal/platform/shared"
 	"bizMate/internal/services/notifications"
 	"bytes"
-	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -24,42 +21,33 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-func getCalendarEventsByMonth(w http.ResponseWriter, r *http.Request) error {
+// calendarRangeFallback computes a view's window when the client sends no explicit start/end.
+type calendarRangeFallback func(r *http.Request) (pgtype.Timestamptz, pgtype.Timestamptz, error)
+
+// getCalendarEvents serves one calendar view: an explicit local-time window wins over the view's fallback range.
+func getCalendarEvents(w http.ResponseWriter, r *http.Request, fallback calendarRangeFallback) error {
 	userId, workspaceId := authn.UserAndWorkspaceIDsFromContext(r.Context())
 	if userId == uuid.Nil || workspaceId == uuid.Nil {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
 	}
 
-	_monthNumber := r.URL.Query().Get("month")
-	_yearNumber := r.URL.Query().Get("year")
-	_requestedUserId := r.URL.Query().Get("user_id")
-
-	requestedUserId, err := requestedUserIdToUuid(_requestedUserId, userId)
+	requestedUserId, err := requestedUserIdToUuid(r.URL.Query().Get("user_id"), userId)
 	if err != nil {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid user id"))
 	}
 
-	monthNumber, err := monthOrYearStringToNumber(_monthNumber, int(time.Now().Month()))
+	fallbackStart, fallbackEnd, err := fallback(r)
 	if err != nil {
-		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid month number"))
+		return err
 	}
-
-	yearNumber, err := monthOrYearStringToNumber(_yearNumber, time.Now().Year())
-	if err != nil {
-		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid year number"))
-	}
-
-	fallbackStart, fallbackEnd := getMonthStartAndEnd(yearNumber, monthNumber)
 	startTime, endTime, err := requestedRangeOrFallback(r, fallbackStart, fallbackEnd)
 	if err != nil {
 		return err
 	}
-	isPrivate := requestedUserId == userId
 
 	queries := httpx.QueriesFromContext(r.Context())
-
 	events, err := queries.GetCalendarEventsInRangeByWorkspace(r.Context(), repository.GetCalendarEventsInRangeByWorkspaceParams{
-		IsPrivate:   isPrivate,
+		IsPrivate:   requestedUserId == userId,
 		WorkspaceID: workspaceId,
 		UserID:      requestedUserId,
 		StartTime:   startTime,
@@ -70,107 +58,56 @@ func getCalendarEventsByMonth(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	return sendExpandedCalendarEvents(w, r, queries, events, startTime, endTime)
+}
+
+func getCalendarEventsByMonth(w http.ResponseWriter, r *http.Request) error {
+	return getCalendarEvents(w, r, func(r *http.Request) (pgtype.Timestamptz, pgtype.Timestamptz, error) {
+		monthNumber, err := monthOrYearStringToNumber(r.URL.Query().Get("month"), int(time.Now().Month()))
+		if err != nil {
+			return pgtype.Timestamptz{}, pgtype.Timestamptz{}, httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid month number"))
+		}
+		yearNumber, err := monthOrYearStringToNumber(r.URL.Query().Get("year"), time.Now().Year())
+		if err != nil {
+			return pgtype.Timestamptz{}, pgtype.Timestamptz{}, httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid year number"))
+		}
+		start, end := getMonthStartAndEnd(yearNumber, monthNumber)
+		return start, end, nil
+	})
 }
 
 func getCalendarEventsByWeek(w http.ResponseWriter, r *http.Request) error {
-	userId, workspaceId := authn.UserAndWorkspaceIDsFromContext(r.Context())
-	if userId == uuid.Nil || workspaceId == uuid.Nil {
-		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
-	}
-
-	_yearNumber := r.URL.Query().Get("year")
-	_weekNumber := r.URL.Query().Get("week")
-	_requestedUserId := r.URL.Query().Get("user_id")
-
-	requestedUserId, err := requestedUserIdToUuid(_requestedUserId, userId)
-	if err != nil {
-		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid user id"))
-	}
-
-	yearNumber, err := monthOrYearStringToNumber(_yearNumber, time.Now().Year())
-	if err != nil {
-		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid year number"))
-	}
-
-	_, currentWeek := time.Now().ISOWeek()
-	weekNumber, err := monthOrYearStringToNumber(_weekNumber, currentWeek)
-	if err != nil {
-		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid week number"))
-	}
-
-	fallbackStart, fallbackEnd := getWeekStartAndEnd(yearNumber, weekNumber)
-	startTime, endTime, err := requestedRangeOrFallback(r, fallbackStart, fallbackEnd)
-	if err != nil {
-		return err
-	}
-	isPrivate := requestedUserId == userId
-
-	queries := httpx.QueriesFromContext(r.Context())
-	events, err := queries.GetCalendarEventsInRangeByWorkspace(r.Context(), repository.GetCalendarEventsInRangeByWorkspaceParams{
-		IsPrivate:   isPrivate,
-		WorkspaceID: workspaceId,
-		UserID:      requestedUserId,
-		StartTime:   startTime,
-		EndTime:     endTime,
+	return getCalendarEvents(w, r, func(r *http.Request) (pgtype.Timestamptz, pgtype.Timestamptz, error) {
+		yearNumber, err := monthOrYearStringToNumber(r.URL.Query().Get("year"), time.Now().Year())
+		if err != nil {
+			return pgtype.Timestamptz{}, pgtype.Timestamptz{}, httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid year number"))
+		}
+		_, currentWeek := time.Now().ISOWeek()
+		weekNumber, err := monthOrYearStringToNumber(r.URL.Query().Get("week"), currentWeek)
+		if err != nil {
+			return pgtype.Timestamptz{}, pgtype.Timestamptz{}, httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid week number"))
+		}
+		start, end := getWeekStartAndEnd(yearNumber, weekNumber)
+		return start, end, nil
 	})
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-
-	return sendExpandedCalendarEvents(w, r, queries, events, startTime, endTime)
 }
 
 func getCalendarEventsByDay(w http.ResponseWriter, r *http.Request) error {
-	userId, workspaceId := authn.UserAndWorkspaceIDsFromContext(r.Context())
-	if userId == uuid.Nil || workspaceId == uuid.Nil {
-		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
-	}
-
-	_yearNumber := r.URL.Query().Get("year")
-	_monthNumber := r.URL.Query().Get("month")
-	_dayNumber := r.URL.Query().Get("day")
-	_requestedUserId := r.URL.Query().Get("user_id")
-
-	requestedUserId, err := requestedUserIdToUuid(_requestedUserId, userId)
-	if err != nil {
-		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid user id"))
-	}
-
-	yearNumber, err := monthOrYearStringToNumber(_yearNumber, time.Now().Year())
-	if err != nil {
-		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid year number"))
-	}
-
-	monthNumber, err := monthOrYearStringToNumber(_monthNumber, int(time.Now().Month()))
-	if err != nil {
-		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid month number"))
-	}
-
-	dayNumber, err := monthOrYearStringToNumber(_dayNumber, time.Now().Day())
-	if err != nil {
-		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid day number"))
-	}
-
-	fallbackStart, fallbackEnd := getDayStartAndEnd(yearNumber, monthNumber, dayNumber)
-	startTime, endTime, err := requestedRangeOrFallback(r, fallbackStart, fallbackEnd)
-	if err != nil {
-		return err
-	}
-	isPrivate := requestedUserId == userId
-
-	queries := httpx.QueriesFromContext(r.Context())
-	events, err := queries.GetCalendarEventsInRangeByWorkspace(r.Context(), repository.GetCalendarEventsInRangeByWorkspaceParams{
-		IsPrivate:   isPrivate,
-		WorkspaceID: workspaceId,
-		UserID:      requestedUserId,
-		StartTime:   startTime,
-		EndTime:     endTime,
+	return getCalendarEvents(w, r, func(r *http.Request) (pgtype.Timestamptz, pgtype.Timestamptz, error) {
+		yearNumber, err := monthOrYearStringToNumber(r.URL.Query().Get("year"), time.Now().Year())
+		if err != nil {
+			return pgtype.Timestamptz{}, pgtype.Timestamptz{}, httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid year number"))
+		}
+		monthNumber, err := monthOrYearStringToNumber(r.URL.Query().Get("month"), int(time.Now().Month()))
+		if err != nil {
+			return pgtype.Timestamptz{}, pgtype.Timestamptz{}, httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid month number"))
+		}
+		dayNumber, err := monthOrYearStringToNumber(r.URL.Query().Get("day"), time.Now().Day())
+		if err != nil {
+			return pgtype.Timestamptz{}, pgtype.Timestamptz{}, httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid day number"))
+		}
+		start, end := getDayStartAndEnd(yearNumber, monthNumber, dayNumber)
+		return start, end, nil
 	})
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-
-	return sendExpandedCalendarEvents(w, r, queries, events, startTime, endTime)
 }
 
 func getSingleCalendarEventById(w http.ResponseWriter, r *http.Request) error {
@@ -264,15 +201,7 @@ func createCalendarEvent(w http.ResponseWriter, r *http.Request) error {
 		WorkspaceID: workspaceId,
 		CreatedByID: userId,
 	}, userId, attendeeIds)
-	go workflow.Dispatch(context.Background(), workspaceId, workflow.TriggerCalendarEvent, model.WorkflowTriggerConfig{
-		"event":        "created",
-		"event_id":     id.String(),
-		"name":         reqBody.Name,
-		"start_time":   startTime.Time.Format(time.RFC3339),
-		"end_time":     endTime.Time.Format(time.RFC3339),
-		"attendee_ids": shared.UUIDsToStrings(attendeeIds),
-		"workspace_id": workspaceId.String(),
-	}, "calendar_event_created:"+id.String())
+	dispatchCalendarTrigger("created", id, workspaceId, reqBody.Name, startTime, endTime, attendeeIds, "calendar_event_created:"+id.String())
 
 	go jobs.LogInfo(
 		create_event,
@@ -336,35 +265,8 @@ func updateCalendarEvent(w http.ResponseWriter, r *http.Request) error {
 		scope = ""
 	}
 	if scope == "this" || scope == "future" {
-		occurrence, err := time.Parse(time.RFC3339, reqBody.OccurrenceTime)
-		if err != nil {
-			return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid occurrence time"))
-		}
-		occurrenceTime := pgtype.Timestamptz{Time: occurrence, Valid: true}
-
-		if scope == "this" {
-			exceptionId, err := shared.GenerateUuidV7()
-			if err != nil {
-				return httpx.NewError(http.StatusInternalServerError)
-			}
-			if err := txQueries.CreateCalendarEventException(r.Context(), repository.CreateCalendarEventExceptionParams{
-				ID:             exceptionId,
-				EventID:        reqBody.EventId,
-				OccurrenceTime: occurrenceTime,
-				Action:         0,
-				CreatedByID:    userId,
-			}); err != nil {
-				return httpx.NewError(http.StatusInternalServerError)
-			}
-		} else {
-			untilRule := withUntil(*meta.RecurrenceRule, occurrence.Add(-time.Second))
-			if err := txQueries.UpdateCalendarEventRecurrenceRule(r.Context(), repository.UpdateCalendarEventRecurrenceRuleParams{
-				ID:             reqBody.EventId,
-				WorkspaceID:    workspaceId,
-				RecurrenceRule: &untilRule,
-			}); err != nil {
-				return httpx.NewError(http.StatusInternalServerError)
-			}
+		if err := splitRecurringEvent(r.Context(), txQueries, reqBody.EventId, workspaceId, userId, *meta.RecurrenceRule, reqBody.OccurrenceTime, scope); err != nil {
+			return err
 		}
 
 		// the occurrence (or the rest of the series) starts life as its own event
@@ -388,15 +290,7 @@ func updateCalendarEvent(w http.ResponseWriter, r *http.Request) error {
 			WorkspaceID: workspaceId,
 			CreatedByID: userId,
 		}, userId, attendeeIds)
-		go workflow.Dispatch(context.Background(), workspaceId, workflow.TriggerCalendarEvent, model.WorkflowTriggerConfig{
-			"event":        "created",
-			"event_id":     newEventId.String(),
-			"name":         reqBody.Name,
-			"start_time":   startTime.Time.Format(time.RFC3339),
-			"end_time":     endTime.Time.Format(time.RFC3339),
-			"attendee_ids": shared.UUIDsToStrings(attendeeIds),
-			"workspace_id": workspaceId.String(),
-		}, "calendar_event_created:"+newEventId.String())
+		dispatchCalendarTrigger("created", newEventId, workspaceId, reqBody.Name, startTime, endTime, attendeeIds, "calendar_event_created:"+newEventId.String())
 		httpx.SendJSON(w, http.StatusOK,
 			httpx.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "Calendar event updated successfully")),
 		)
@@ -483,15 +377,7 @@ func updateCalendarEvent(w http.ResponseWriter, r *http.Request) error {
 	}
 	notifications.NotifyCalendarInvite(r.Context(), queries, event, userId, newlyAdded)
 	notifications.NotifyCalendarUpdated(r.Context(), queries, event, userId, updateRecipients)
-	go workflow.Dispatch(context.Background(), workspaceId, workflow.TriggerCalendarEvent, model.WorkflowTriggerConfig{
-		"event":        "updated",
-		"event_id":     reqBody.EventId.String(),
-		"name":         reqBody.Name,
-		"start_time":   startTime.Time.Format(time.RFC3339),
-		"end_time":     endTime.Time.Format(time.RFC3339),
-		"attendee_ids": shared.UUIDsToStrings(attendeeIds),
-		"workspace_id": workspaceId.String(),
-	}, fmt.Sprintf("calendar_event_updated:%s:%d", reqBody.EventId, startTime.Time.UnixNano()))
+	dispatchCalendarTrigger("updated", reqBody.EventId, workspaceId, reqBody.Name, startTime, endTime, attendeeIds, fmt.Sprintf("calendar_event_updated:%s:%d", reqBody.EventId, startTime.Time.UnixNano()))
 
 	go jobs.LogInfo(
 		update_event,
@@ -547,33 +433,8 @@ func deleteCalendarEvent(w http.ResponseWriter, r *http.Request) error {
 		}
 	}
 	if (deleteBody.DeleteScope == "this" || deleteBody.DeleteScope == "future") && meta.RecurrenceRule != nil && *meta.RecurrenceRule != "" {
-		occurrence, err := time.Parse(time.RFC3339, deleteBody.OccurrenceTime)
-		if err != nil {
-			return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid occurrence time"))
-		}
-		if deleteBody.DeleteScope == "this" {
-			exceptionId, err := shared.GenerateUuidV7()
-			if err != nil {
-				return httpx.NewError(http.StatusInternalServerError)
-			}
-			if err := queries.CreateCalendarEventException(r.Context(), repository.CreateCalendarEventExceptionParams{
-				ID:             exceptionId,
-				EventID:        eventIdUuid,
-				OccurrenceTime: pgtype.Timestamptz{Time: occurrence, Valid: true},
-				Action:         0,
-				CreatedByID:    userId,
-			}); err != nil {
-				return httpx.NewError(http.StatusInternalServerError)
-			}
-		} else {
-			untilRule := withUntil(*meta.RecurrenceRule, occurrence.Add(-time.Second))
-			if err := queries.UpdateCalendarEventRecurrenceRule(r.Context(), repository.UpdateCalendarEventRecurrenceRuleParams{
-				ID:             eventIdUuid,
-				WorkspaceID:    workspaceId,
-				RecurrenceRule: &untilRule,
-			}); err != nil {
-				return httpx.NewError(http.StatusInternalServerError)
-			}
+		if err := splitRecurringEvent(r.Context(), queries, eventIdUuid, workspaceId, userId, *meta.RecurrenceRule, deleteBody.OccurrenceTime, deleteBody.DeleteScope); err != nil {
+			return err
 		}
 		httpx.SendJSON(w, http.StatusOK,
 			httpx.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "Calendar event deleted successfully")),
