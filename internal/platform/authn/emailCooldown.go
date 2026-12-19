@@ -23,7 +23,9 @@ func allowEmailCooldown(kind, email string) bool {
 }
 
 // AllowVerificationEmail claims the send slot; tracking every email, existing or not, prevents account enumeration.
-func AllowVerificationEmail(email string) bool { return allowEmailCooldown("verification-email", email) }
+func AllowVerificationEmail(email string) bool {
+	return allowEmailCooldown("verification-email", email)
+}
 
 // AllowPasswordResetEmail claims the send slot; tracking every email, existing or not, prevents account enumeration.
 func AllowPasswordResetEmail(email string) bool { return allowEmailCooldown("password-reset", email) }

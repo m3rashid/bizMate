@@ -14,9 +14,9 @@ import (
 	"bizMate/internal/platform/i18n"
 	"bizMate/internal/platform/jobs"
 	"bizMate/internal/platform/mailer"
+	"bizMate/internal/platform/shared"
 	oauthdomain "bizMate/internal/services/oauth"
 	"bizMate/internal/services/usertokens"
-	"bizMate/internal/platform/shared"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
