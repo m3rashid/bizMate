@@ -52,36 +52,6 @@ func AgentsFromModels(agents []repository.Agent) []Agent {
 	return out
 }
 
-// AgentDetail is the full agent document; fields are flat because tygo does not flatten Go embedding.
-type AgentDetail struct {
-	ID             uuid.UUID `json:"id"`
-	WorkspaceID    uuid.UUID `json:"workspace_id"`
-	OwnerID        uuid.UUID `json:"owner_id"`
-	Kind           string    `json:"kind"`
-	Name           string    `json:"name"`
-	Avatar         string    `json:"avatar"`
-	Status         string    `json:"status"`
-	ApprovalPolicy string    `json:"approval_policy"`
-	CreatedAt      time.Time `json:"created_at"`
-	UpdatedAt      time.Time `json:"updated_at"`
-}
-
-func AgentDetailFromModel(agent repository.Agent) AgentDetail {
-	base := AgentFromModel(agent)
-	return AgentDetail{
-		ID:             base.ID,
-		WorkspaceID:    base.WorkspaceID,
-		OwnerID:        base.OwnerID,
-		Kind:           base.Kind,
-		Name:           base.Name,
-		Avatar:         base.Avatar,
-		Status:         base.Status,
-		ApprovalPolicy: base.ApprovalPolicy,
-		CreatedAt:      base.CreatedAt,
-		UpdatedAt:      base.UpdatedAt,
-	}
-}
-
 type AgentRun struct {
 	ID              uuid.UUID `json:"id"`
 	AgentID         uuid.UUID `json:"agent_id"`
