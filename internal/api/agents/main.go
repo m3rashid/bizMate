@@ -27,7 +27,7 @@ func SetupHTTP(initialRoute string, mux *http.ServeMux) {
 		authn.CheckAuthWithWorkspace,
 		authz.CheckPermission(repository.AgentObjectType, repository.PermissionLevelRead))
 
-	httpx.Route(mux, "POST "+initialRoute+"/one/{agentId}/scopes", httpx.Handler(updateAgentScopes),
+	httpx.Route(mux, "POST "+initialRoute+"/one/{agentId}/approval-policy", httpx.Handler(updateAgentApprovalPolicy),
 		authn.CheckAuthWithWorkspace,
 		authz.CheckPermission(repository.AgentObjectType, repository.PermissionLevelRead))
 

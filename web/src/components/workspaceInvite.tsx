@@ -21,7 +21,7 @@ import { PERMISSION_CREATE, PERMISSION_DELETE } from '@/utils/constants';
 import { cn } from '@/utils/helpers';
 import { WorkspaceInvite } from '@/utils/types';
 import UserPlusIcon from '@heroicons/react/24/outline/UserPlusIcon';
-import { useParams } from 'next/navigation';
+import { useParams } from '@/compat/navigation';
 import { FormEvent, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';

@@ -7,14 +7,28 @@ vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => k
 
 describe('DiffView', () => {
 	// the rendered diff must stay left-to-right even in an RTL document
-	it('renders proposed fields in an LTR block', () => {
+	it('renders proposed fields as readable rows, not JSON', () => {
 		const html = renderToStaticMarkup(
-			createElement(DiffView, { diff: { operation: 'update', object_type: 'task', after: { title: 'Follow up', status: 'todo' } } })
+			createElement(DiffView, {
+				diff: {
+					operation: 'create',
+					object_type: 'form',
+					after: { title: 'Student Registration', form_body: { elements: [{ label: 'Name', type: 'text' }] } },
+				},
+			})
 		);
 		expect(html).toContain('dir="ltr"');
-		expect(html).toContain('Follow up');
-		expect(html).toMatchInlineSnapshot(
-			`"<div class="mt-2 text-xs"><p class="font-medium text-gray-700">Proposed change: update task</p><dl dir="ltr" class="mt-2 grid grid-cols-1 gap-1 font-mono"><div class="flex gap-2 rounded bg-emerald-50/60 px-1"><span aria-hidden="true" class="shrink-0 text-emerald-700">+</span><dt class="w-32 shrink-0 text-gray-500">title</dt><dd class="min-w-0 break-words text-gray-800">Follow up</dd></div><div class="flex gap-2 rounded bg-emerald-50/60 px-1"><span aria-hidden="true" class="shrink-0 text-emerald-700">+</span><dt class="w-32 shrink-0 text-gray-500">status</dt><dd class="min-w-0 break-words text-gray-800">todo</dd></div></dl></div>"`
-		);
+		expect(html).toContain('Title');
+		expect(html).toContain('Student Registration');
+		expect(html).toContain('Form body');
+		expect(html).toContain('Name');
+		expect(html).not.toContain('{');
+		expect(html).not.toContain('&quot;');
+	});
+
+	it('shows a plain message when there are no field details', () => {
+		const html = renderToStaticMarkup(createElement(DiffView, { diff: { operation: 'delete', object_type: 'task' } }));
+		expect(html).toContain('No field details for this change');
+		expect(html).not.toContain('{');
 	});
 });

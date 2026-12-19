@@ -5,7 +5,7 @@ import { useCalendar } from '@/hooks/calendar';
 import { useDateLocale } from '@/hooks/dateLocale';
 import { CalendarEvent } from '@/utils/types';
 import { format } from 'date-fns';
-import { useParams } from 'next/navigation';
+import { useParams } from '@/compat/navigation';
 import { useTranslation } from 'react-i18next';
 import { CalendarEmptyState } from './calendarEmptyState';
 

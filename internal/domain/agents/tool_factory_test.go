@@ -32,6 +32,7 @@ func TestNewToolBindsOperation(t *testing.T) {
 	}, ToolOptions[echoInput, echoOutput]{
 		Schema:  json.RawMessage(`{"type":"object"}`),
 		Summary: func(out echoOutput) string { return out.Greeting },
+		Link:    func(in echoInput, _ echoOutput) string { return "/echo/" + in.Name },
 		Prepare: func(in *echoInput, env ToolEnv) {
 			if env.RunID != uuid.Nil {
 				in.Name += "-prepared"
@@ -40,7 +41,11 @@ func TestNewToolBindsOperation(t *testing.T) {
 	})
 
 	userId := uuid.New()
-	result, err := tool.Handler(context.Background(), ToolEnv{Actor: permissions.Actor{UserID: userId}, RunID: uuid.New()}, json.RawMessage(`{"name":"x"}`))
+	workspaceId := uuid.New()
+	result, err := tool.Handler(context.Background(), ToolEnv{
+		Actor: permissions.Actor{UserID: userId, WorkspaceID: workspaceId},
+		RunID: uuid.New(),
+	}, json.RawMessage(`{"name":"x"}`))
 	if err != nil {
 		t.Fatalf("handler error = %v", err)
 	}
@@ -52,6 +57,13 @@ func TestNewToolBindsOperation(t *testing.T) {
 	}
 	if out, ok := result.Data.(echoOutput); !ok || out.Greeting != "hi x-prepared" {
 		t.Fatalf("data = %+v", result.Data)
+	}
+	wantLink := "/app/" + workspaceId.String() + "/echo/x-prepared"
+	if result.Link != wantLink {
+		t.Fatalf("link = %q, want %q", result.Link, wantLink)
+	}
+	if !strings.Contains(result.ModelContent(), "Link: "+wantLink) {
+		t.Fatalf("model content %q is missing the link", result.ModelContent())
 	}
 
 	if _, err := tool.Handler(context.Background(), ToolEnv{}, json.RawMessage(`{`)); err != ErrInvalidInput {

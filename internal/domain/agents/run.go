@@ -158,6 +158,9 @@ func ExecuteRun(ctx context.Context, queries *repository.Queries, runID uuid.UUI
 		}
 		if event.Result != nil {
 			payload["result"] = event.Result.Content
+			if event.Result.Link != "" {
+				payload["link"] = event.Result.Link
+			}
 		}
 		if event.Denied {
 			payload["denied"] = true

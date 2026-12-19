@@ -67,19 +67,6 @@ func TestListAgentsProvisionsTheDefaultAgent(t *testing.T) {
 		t.Fatalf("agents = %+v, want one builtin agent owned by the fixture user with approval policy ask", agents)
 	}
 
-	scopes, err := env.Queries.ListAgentScopes(ctx, agents[0].ID)
-	if err != nil {
-		t.Fatalf("scopes: %v", err)
-	}
-	if len(scopes) != len(defaultAgentObjectTypes) {
-		t.Fatalf("got %d scopes, want %d", len(scopes), len(defaultAgentObjectTypes))
-	}
-	for _, scope := range scopes {
-		if repository.PermissionLevel(scope.Level) != repository.PermissionLevelRead {
-			t.Fatalf("%s scope = %d, want read", scope.ObjectType, scope.Level)
-		}
-	}
-
 	// a second call reuses the agent instead of hitting the unique index
 	if again := listAgentsForUser(t, env); len(again) != 1 || again[0].ID != agents[0].ID {
 		t.Fatalf("agents after second call = %+v, want the same single agent", again)

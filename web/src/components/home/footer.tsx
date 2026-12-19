@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import Link from '@/compat/link';
 import { useTranslation } from 'react-i18next';
 
 export const footerLinks = [

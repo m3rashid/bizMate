@@ -1,5 +1,12 @@
 @import 'tailwindcss';
 
+/* self-hosted originals of the fonts next/font used to provide */
+:root {
+	--font-inter: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+	--font-devanagari: 'Noto Sans Devanagari Variable', sans-serif;
+	--font-arabic: 'Noto Sans Arabic Variable', sans-serif;
+}
+
 @theme {
 	--font-sans:
 		var(--font-inter), var(--font-devanagari), var(--font-arabic), ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,

@@ -542,7 +542,6 @@
 	"Agent run not found": "Agent run not found",
 	"Agent run started": "Agent run started",
 	"Agent runs fetched successfully": "Agent runs fetched successfully",
-	"Agent scopes updated successfully": "Agent scopes updated successfully",
 	"Agent updated successfully": "Agent updated successfully",
 	"Agent usage fetched successfully": "Agent usage fetched successfully",
 	"Agents are not enabled in this workspace": "Agents are not enabled in this workspace",

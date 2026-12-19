@@ -16,8 +16,8 @@ import { PhoneNumberInput } from '@/components/lib/phoneNumberInput';
 import { getCookieLanguage } from '@/translations/locale';
 import LockClosedIcon from '@heroicons/react/20/solid/LockClosedIcon';
 import { startAuthentication } from '@simplewebauthn/browser';
-import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import Link from '@/compat/link';
+import { useRouter } from '@/compat/navigation';
 import { FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
@@ -74,7 +74,7 @@ export function CredentialsAuthForm(props: CredentialsAuthFormProps) {
 			}
 			if (data && data.success && data.data) {
 				toast.success(props.type === 'login' ? t('Successfully Logged in') : t('Successfully Created account'));
-				router.refresh();
+				router.push(props.next ?? '/app');
 			} else if (data && data.success) {
 				// no account or session created: the email may be registered, so show the server's generic message, not a confirmation
 				setRegisterError(data.message);
@@ -106,7 +106,7 @@ export function CredentialsAuthForm(props: CredentialsAuthFormProps) {
 				toast.info(result.message);
 			} else if (result?.success && result.data) {
 				toast.success(t('Successfully Logged in'));
-				router.refresh();
+				router.push(props.next ?? '/app');
 			} else {
 				toast.error(result?.message || t('Login failed'));
 			}

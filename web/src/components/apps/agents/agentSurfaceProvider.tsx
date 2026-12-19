@@ -1,9 +1,15 @@
 'use client';
 
-import { useCreateAgentRunMutation, useGetAgentRunQuery, useGetAgentUsageQuery, useGetAgentsQuery, useUpdateAgentStatusMutation } from '@/api/agents/client';
+import {
+	useCreateAgentRunMutation,
+	useGetAgentRunQuery,
+	useGetAgentUsageQuery,
+	useGetAgentsQuery,
+	useUpdateAgentStatusMutation,
+} from '@/api/agents/client';
 import { baseUrl, getApiErrorMessage } from '@/api/config';
 import { usePermission } from '@/hooks/permission';
-import { readStored, usePersistentState, writeStored } from '@/hooks/usePersistentState';
+import { clearStoredPrefix, usePersistentState } from '@/hooks/usePersistentState';
 import { PERMISSION_READ, PERMISSION_UPDATE } from '@/utils/constants';
 import { Agent, AgentAccountUsage, AgentStreamEvent } from '@/utils/types';
 import { createContext, PropsWithChildren, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
@@ -78,27 +84,11 @@ export function AgentSurfaceProvider(props: PropsWithChildren<{ workspaceId: str
 
 	const closeAgent = useCallback(() => setOpen(false), [setOpen]);
 
-	// the transcript is restored after mount and saved again whenever a run goes
-	// idle; mid-stream partial text is not worth a storage write per delta
-	const historyKey = `bizmate:agent:messages:${props.workspaceId}`;
-	const historyHydrated = useRef(false);
+	// the transcript lives only in memory (the server keeps the run records);
+	// older builds cached it in localStorage, so any leftover copy is purged
 	useEffect(() => {
-		const storage = window.localStorage;
-		if (!historyHydrated.current) {
-			historyHydrated.current = true;
-			const raw = readStored(storage, historyKey);
-			if (raw !== null) {
-				try {
-					setMessages(JSON.parse(raw) as AgentChatMessage[]);
-				} catch {
-					// a corrupt transcript falls back to an empty chat
-				}
-			}
-			return;
-		}
-		if (streaming) return;
-		writeStored(storage, historyKey, JSON.stringify(messages.slice(-100)));
-	}, [historyKey, messages, streaming]);
+		clearStoredPrefix(window.localStorage, 'bizmate:agent:messages:');
+	}, []);
 
 	// a prompt handed over by the command bar lands in the composer
 	useEffect(() => {
@@ -139,6 +129,14 @@ export function AgentSurfaceProvider(props: PropsWithChildren<{ workspaceId: str
 					case 'run.failed': {
 						setStreaming(false);
 						source.close();
+						break;
+					}
+					// a rejected approval cancels the run; the stream has no terminal event of its own
+					case 'approval.decided': {
+						if (payload.decision === 'rejected') {
+							setStreaming(false);
+							source.close();
+						}
 						break;
 					}
 				}

@@ -10,7 +10,7 @@ import { TextAreaInput } from '@/components/lib/textAreaInput';
 import { isUuid } from '@/utils/helpers';
 import { Workspace } from '@/utils/types';
 import PlusIcon from '@heroicons/react/24/outline/PlusIcon';
-import { useRouter } from 'next/navigation';
+import { useRouter } from '@/compat/navigation';
 import { FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 

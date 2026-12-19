@@ -33,11 +33,6 @@ export type ExplicitAndAllObject<Partical> = Record<ExplicitAndAll<string, Parti
 export type DbRow = ExplicitAndAllObject<'id'>;
 export type Option = { value: string; label: ReactNode };
 
-export type NextjsPageProps<Params = {}, SearchParams = {}> = {
-	// Next 15: params and searchParams arrive as promises in server components
-	params: Promise<Params>;
-	searchParams: Promise<SearchParams>;
-};
 
 export type { ApiResponse, PaginationResponse } from '@/api/generated/contracts';
 import type { PaginationResponse as GeneratedPaginationResponse } from '@/api/generated/contracts';

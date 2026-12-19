@@ -6,9 +6,20 @@ import (
 
 	"bizMate/internal/data/repository"
 	"bizMate/internal/platform/shared"
+	permissionservice "bizMate/internal/services/permissions"
 
 	"github.com/google/uuid"
 )
+
+// The three agent modes, stored in agents.approval_policy.
+const (
+	ApprovalPolicyReadOnly = "read_only"
+	ApprovalPolicyManual   = "ask"
+	ApprovalPolicyAuto     = "act_within_scope"
+)
+
+// ReasonReadOnlyAgent denies every write for an agent in read-only mode.
+const ReasonReadOnlyAgent permissionservice.Reason = "agent_read_only"
 
 func LoadApprovalFloor(ctx context.Context, queries *repository.Queries, workspaceID uuid.UUID) map[string]bool {
 	floor := map[string]bool{}
@@ -35,12 +46,16 @@ func needsHumanApproval(tool Tool, approvalPolicy string, approvalFloor map[stri
 	if tool.Risk == RiskHighWrite || approvalFloor[string(tool.ObjectType)] {
 		return true
 	}
-	return approvalPolicy != "act_within_scope"
+	return approvalPolicy != ApprovalPolicyAuto
 }
 
 // PrepareWrite is the one write gate for the internal runtime and MCP: it decides whether a write
 // must be proposed, and pre-generates the object id for creates that execute directly.
 func PrepareWrite(env ToolEnv, tool Tool, approvalPolicy string, approvalFloor map[string]bool) (ToolEnv, bool, error) {
+	// read-only never proposes: nothing may be created or edited, even with a later approval
+	if tool.Risk != RiskRead && approvalPolicy == ApprovalPolicyReadOnly {
+		return env, false, &DeniedError{Reason: ReasonReadOnlyAgent}
+	}
 	if needsHumanApproval(tool, approvalPolicy, approvalFloor) {
 		return env, true, nil
 	}

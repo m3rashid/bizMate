@@ -5,7 +5,7 @@ import { AgentsSettingsTab } from './agents';
 import { WorkspaceSettingsTab } from './workspaceSettings';
 import { Tab, Tabs } from '@/components/lib/tabs';
 import { useSearchParamsState } from '@/hooks/helpers';
-import { useSearchParams } from 'next/navigation';
+import { useSearchParams } from '@/compat/navigation';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 

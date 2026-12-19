@@ -5,7 +5,6 @@ import (
 	"errors"
 	"strings"
 
-	"bizMate/internal/data/contracts"
 	"bizMate/internal/data/dbx"
 	"bizMate/internal/data/repository"
 	"bizMate/internal/platform/shared"
@@ -46,20 +45,6 @@ var knownObjectTypes = map[string]bool{
 }
 
 const defaultAgentName = "Assistant"
-
-// defaultAgentObjectTypes is what a fresh builtin agent may read: workspace content, never roles, grants or other agents.
-var defaultAgentObjectTypes = []repository.ObjectType{
-	repository.UserObjectType,
-	repository.WorkspaceObjectType,
-	repository.FormObjectType,
-	repository.FormResponsesObjectType,
-	repository.FormAnalysisObjectType,
-	repository.ActivityObjectType,
-	repository.CalendarEventObjectType,
-	repository.TaskObjectType,
-	repository.ProjectObjectType,
-	repository.WorkflowObjectType,
-}
 
 func hasBuiltinAgent(agents []repository.Agent, userId uuid.UUID) bool {
 	for _, agent := range agents {
@@ -107,15 +92,6 @@ func ensureDefaultAgent(ctx context.Context, pgConn *pgxpool.Pool, userId, works
 		}
 		return nil, err
 	}
-	for _, objectType := range defaultAgentObjectTypes {
-		if err := txQueries.AddAgentScope(ctx, repository.AddAgentScopeParams{
-			AgentID:    created.ID,
-			ObjectType: string(objectType),
-			Level:      int32(repository.PermissionLevelRead),
-		}); err != nil {
-			return nil, err
-		}
-	}
 	if err := tx.Commit(ctx); err != nil {
 		return nil, err
 	}
@@ -131,37 +107,6 @@ func normalizeApprovalPolicy(raw string) (string, error) {
 		return "", errInvalidApprovalPolicy
 	}
 	return policy, nil
-}
-
-// requestedPermissions converts scopes to permissions so CanGrantPermissions can decide what the owner may delegate.
-func requestedPermissions(scopes []contracts.AgentScopeInput, userId uuid.UUID) (repository.RolePermissions, error) {
-	out := repository.RolePermissions{}
-	seen := map[string]bool{}
-
-	for _, scope := range scopes {
-		objectType := strings.TrimSpace(scope.ObjectType)
-		if objectType == "" {
-			return nil, errObjectTypeRequired
-		}
-		if seen[objectType] {
-			return nil, errDuplicateObjectType
-		}
-		seen[objectType] = true
-
-		level := repository.PermissionLevel(scope.Level)
-		if level <= 0 || level&^repository.PermissionLevelAll != 0 {
-			return nil, errInvalidPermissionLevel
-		}
-
-		out = append(out, repository.SingleRolePermission{
-			ObjectType: repository.ObjectType(objectType),
-			ObjectID:   uuid.Nil,
-			UserID:     userId,
-			Level:      level,
-		})
-	}
-
-	return out, nil
 }
 
 func agentStatusEventCode(status string) string {

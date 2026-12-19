@@ -12,7 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-// TestCanActorIntersectsAgentOwnerAndPolicy covers the enforcement order: scope, owner, workspace cap and plain RBAC.
+// TestCanActorIntersectsAgentOwnerAndPolicy covers the enforcement order: owner, workspace cap and plain RBAC.
 func TestCanActorIntersectsAgentOwnerAndPolicy(t *testing.T) {
 	env := harness.Require(t)
 	ctx := context.Background()
@@ -48,11 +48,6 @@ func TestCanActorIntersectsAgentOwnerAndPolicy(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create agent: %v", err)
 	}
-	if err := env.Queries.AddAgentScope(ctx, repository.AddAgentScopeParams{
-		AgentID: agent.ID, ObjectType: string(repository.TaskObjectType), Level: int32(repository.PermissionLevelAll),
-	}); err != nil {
-		t.Fatalf("agent scope: %v", err)
-	}
 	agentID := agent.ID
 	agentActor := Actor{UserID: plain.User.ID, WorkspaceID: env.Workspace.ID, AgentID: &agentID}
 
@@ -77,19 +72,6 @@ func TestCanActorIntersectsAgentOwnerAndPolicy(t *testing.T) {
 	}
 	if reason, err := CanActor(ctx, env.Queries, agentActor, repository.TaskObjectType, uuid.Nil, repository.PermissionLevelUpdate); err != nil || reason != ReasonAllowed {
 		t.Fatalf("after grant = %s (%v), want allowed", reason, err)
-	}
-
-	// scope still narrows below the owner
-	if err := env.Queries.DeleteAgentScopes(ctx, agent.ID); err != nil {
-		t.Fatalf("clear scopes: %v", err)
-	}
-	if err := env.Queries.AddAgentScope(ctx, repository.AddAgentScopeParams{
-		AgentID: agent.ID, ObjectType: string(repository.TaskObjectType), Level: int32(repository.PermissionLevelRead),
-	}); err != nil {
-		t.Fatalf("narrow scope: %v", err)
-	}
-	if reason, _ := CanActor(ctx, env.Queries, agentActor, repository.TaskObjectType, uuid.Nil, repository.PermissionLevelUpdate); reason != ReasonOutOfScope {
-		t.Fatalf("narrowed = %s, want out_of_scope", reason)
 	}
 
 	// workspace cap wins over both

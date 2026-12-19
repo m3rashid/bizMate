@@ -34,17 +34,6 @@ update agents set approval_policy = $3, updated_at = now()
 where id = $1 and workspace_id = $2
 returning *;
 
--- name: AddAgentScope :exec
-insert into agent_scopes (agent_id, object_type, level)
-values ($1, $2, $3)
-on conflict (agent_id, object_type) do update set level = excluded.level;
-
--- name: DeleteAgentScopes :exec
-delete from agent_scopes where agent_id = $1;
-
--- name: ListAgentScopes :many
-select * from agent_scopes where agent_id = $1 order by object_type;
-
 -- name: UpsertWorkspaceAgentPolicy :one
 insert into workspace_agent_policies
   (workspace_id, enabled, external_policy, forbidden_object_types, approval_floor, pool_limit, period_start, background_enabled, background_limit, updated_at)

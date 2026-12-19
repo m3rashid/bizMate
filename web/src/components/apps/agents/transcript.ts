@@ -6,6 +6,9 @@ export type AgentChatMessage = {
 	text: string;
 	toolName?: string;
 	approvalId?: string;
+	// approvalStatus is kept on the message, not the component: a replay or refetch rebuilds it from the events
+	approvalStatus?: 'pending' | 'approved' | 'rejected' | 'canceled';
+	link?: string;
 };
 
 export function newId() {
@@ -47,10 +50,31 @@ export function applyStreamEvent(
 		case 'approval.required':
 			return [
 				...messages,
-				{ id: makeId(), role: 'tool', toolName: String(payload.tool ?? ''), text: 'Approval required', approvalId: String(payload.approvalId ?? '') },
+				{
+					id: makeId(),
+					role: 'tool',
+					toolName: String(payload.tool ?? ''),
+					text: 'Approval required',
+					approvalId: String(payload.approvalId ?? ''),
+					approvalStatus: 'pending',
+				},
 			];
+		case 'approval.decided': {
+			const approvalId = String(payload.approvalId ?? '');
+			const approvalStatus = payload.decision === 'approved' ? 'approved' : payload.decision === 'rejected' ? 'rejected' : 'canceled';
+			return messages.map((message) => (message.approvalId === approvalId ? { ...message, approvalStatus } : message));
+		}
 		case 'tool.result':
-			return [...messages, { id: makeId(), role: 'tool', toolName: String(payload.tool ?? ''), text: String(payload.result ?? '') }];
+			return [
+				...messages,
+				{
+					id: makeId(),
+					role: 'tool',
+					toolName: String(payload.tool ?? ''),
+					text: String(payload.result ?? ''),
+					link: payload.link ? String(payload.link) : undefined,
+				},
+			];
 		case 'budget.warning':
 			return [...messages, { id: makeId(), role: 'tool', toolName: 'Budget', text: '80% of the allowance is used' }];
 		case 'run.failed': {

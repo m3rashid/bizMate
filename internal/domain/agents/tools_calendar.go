@@ -126,6 +126,7 @@ func updateCalendarEventTool() Tool {
 		MCPTier:     MCPTierAct,
 		Undo:        UndoNone,
 		Summary:     func(out map[string]string) string { return "Updated event " + out["id"] },
+		Link:        func(_ updateCalendarEventInput, _ map[string]string) string { return "/calendar" },
 	})
 }
 

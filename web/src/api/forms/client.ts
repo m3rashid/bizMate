@@ -64,7 +64,7 @@ export async function deleteFormDraft(workspaceId: string, formId: string, token
 	return apiClient(`/${workspaceId}/forms/response/${formId}/draft/delete?token=${encodeURIComponent(token)}`, { method: 'POST' });
 }
 
-export function useSubmitFormResponseMutation(workspaceId: string, formId: string, formRef: RefObject<HTMLFormElement>) {
+export function useSubmitFormResponseMutation(workspaceId: string, formId: string, formRef: RefObject<HTMLFormElement | null>) {
 	const { t } = useTranslation();
 	return useMutation({
 		mutationKey: ['sumitFormResponse'],

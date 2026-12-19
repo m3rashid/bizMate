@@ -31,20 +31,14 @@ func enableAgentsFor(t *testing.T, env *harness.Env, workspaceID uuid.UUID) {
 	}
 }
 
-func newScopedAgent(t *testing.T, env *harness.Env, ownerID uuid.UUID, level repository.PermissionLevel) repository.Agent {
+func newTenancyAgent(t *testing.T, env *harness.Env, ownerID uuid.UUID) repository.Agent {
 	t.Helper()
-	ctx := context.Background()
-	agentRow, err := env.Queries.CreateAgent(ctx, repository.CreateAgentParams{
+	agentRow, err := env.Queries.CreateAgent(context.Background(), repository.CreateAgentParams{
 		ID: uuid.New(), WorkspaceID: env.Workspace.ID, OwnerID: ownerID,
 		Kind: "builtin", Name: "Tenancy agent", ApprovalPolicy: "ask",
 	})
 	if err != nil {
 		t.Fatalf("agent: %v", err)
-	}
-	if err := env.Queries.AddAgentScope(ctx, repository.AddAgentScopeParams{
-		AgentID: agentRow.ID, ObjectType: string(repository.TaskObjectType), Level: int32(level),
-	}); err != nil {
-		t.Fatalf("scope: %v", err)
 	}
 	return agentRow
 }
@@ -174,7 +168,7 @@ func TestExecutionRechecksPermissionAfterApproval(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("permission: %v", err)
 	}
-	agentRow := newScopedAgent(t, env, owner.User.ID, repository.PermissionLevelCreate)
+	agentRow := newTenancyAgent(t, env, owner.User.ID)
 
 	action := approvedCreate(t, env, agentRow, owner.User.ID)
 	ExecuteApprovedAction(ctx, env.Queries, action.ID)

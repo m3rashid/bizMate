@@ -36,7 +36,7 @@ import { usePermission } from '@/hooks/permission';
 import { PERMISSION_CREATE, PERMISSION_DELETE, PERMISSION_EXPORT, PERMISSION_UPDATE } from '@/utils/constants';
 import { Task, TaskDetail } from '@/utils/types';
 import TableCellsIcon from '@heroicons/react/24/outline/TableCellsIcon';
-import { useSearchParams } from 'next/navigation';
+import { useSearchParams } from '@/compat/navigation';
 import { useDebouncedEffect } from '@/hooks/useDebouncedEffect';
 import { FormEvent, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';

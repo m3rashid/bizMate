@@ -19,7 +19,7 @@ import { Activity } from '@/utils/types';
 import { useFormatDateTime } from '@/hooks/dateLocale';
 import FunnelIcon from '@heroicons/react/24/outline/FunnelIcon';
 import TableCellsIcon from '@heroicons/react/24/outline/TableCellsIcon';
-import Link from 'next/link';
+import Link from '@/compat/link';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 

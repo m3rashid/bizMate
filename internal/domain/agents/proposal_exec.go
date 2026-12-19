@@ -4,14 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"time"
 
 	"bizMate/internal/data/dbx"
 	"bizMate/internal/data/repository"
 	"bizMate/internal/platform/jobs"
 	"bizMate/internal/platform/shared"
-	"bizMate/internal/services/notifications"
 	permissionservice "bizMate/internal/services/permissions"
 
 	"github.com/google/uuid"
@@ -163,14 +161,6 @@ func ProposeAction(ctx context.Context, queries *repository.Queries, run reposit
 	go jobs.LogInfo(repository.AgentEventActionProposed, "", run.WorkspaceID, repository.AgentObjectType, repository.LogData{
 		"agent_id": agent.ID.String(), "owner_id": run.OwnerID.String(), "action_id": actionID.String(),
 	})
-
-	notifications.NotifyAgentUser(
-		ctx, queries, run.WorkspaceID, run.OwnerID,
-		"Approval needed",
-		fmt.Sprintf("%s wants to run %s", agent.Name, tool.Name),
-		fmt.Sprintf("/app/%s/approvals", run.WorkspaceID),
-		approvalID,
-	)
 
 	return approvalID, nil
 }

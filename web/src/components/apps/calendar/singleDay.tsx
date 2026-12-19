@@ -10,8 +10,8 @@ import { activateOnKey } from '@/utils/helpers';
 import { CalendarEvent } from '@/utils/types';
 import { endOfDay, format, isSameDay, startOfDay } from 'date-fns';
 import { useState } from 'react';
-import Link from 'next/link';
-import { useParams } from 'next/navigation';
+import Link from '@/compat/link';
+import { useParams } from '@/compat/navigation';
 
 const hourHeight = 36.9;
 const maxBoxHeight = 24 * hourHeight;

@@ -15,9 +15,6 @@ func TestEvaluate(t *testing.T) {
 	activeAgent := AgentAccess{
 		OwnerID: uuid.New(),
 		Status:  "active",
-		Scopes: []repository.AgentScope{
-			{ObjectType: string(repository.FormObjectType), Level: int32(repository.PermissionLevelCreate | repository.PermissionLevelUpdate)},
-		},
 	}
 	enabledPolicy := PolicyAccess{Enabled: true}
 
@@ -40,35 +37,26 @@ func TestEvaluate(t *testing.T) {
 			want:       ReasonAllowed,
 		},
 		{
-			name:       "combined scope level covers one of its bits",
-			agent:      activeAgent,
-			policy:     enabledPolicy,
-			ownerPerms: repository.RolePermissions{{ObjectType: repository.FormObjectType, Level: repository.PermissionLevelUpdate}},
-			objectType: repository.FormObjectType,
-			level:      repository.PermissionLevelUpdate,
-			want:       ReasonAllowed,
-		},
-		{
-			name:       "scope bit not granted",
+			name:       "owner level not held",
 			agent:      activeAgent,
 			policy:     enabledPolicy,
 			ownerPerms: repository.RolePermissions{formCreate},
 			objectType: repository.FormObjectType,
 			level:      repository.PermissionLevelDelete,
-			want:       ReasonOutOfScope,
+			want:       ReasonOwnerLostPermission,
 		},
 		{
-			name:       "scope for another object type",
+			name:       "owner permission for another object type",
 			agent:      activeAgent,
 			policy:     enabledPolicy,
 			ownerPerms: repository.RolePermissions{formCreate},
 			objectType: repository.TaskObjectType,
 			level:      repository.PermissionLevelCreate,
-			want:       ReasonOutOfScope,
+			want:       ReasonOwnerLostPermission,
 		},
 		{
 			name:       "inactive agent",
-			agent:      AgentAccess{Status: "paused", Scopes: activeAgent.Scopes},
+			agent:      AgentAccess{Status: "paused"},
 			policy:     enabledPolicy,
 			ownerPerms: repository.RolePermissions{formCreate},
 			objectType: repository.FormObjectType,
@@ -103,16 +91,7 @@ func TestEvaluate(t *testing.T) {
 			want:       ReasonOwnerLostPermission,
 		},
 		{
-			name:       "workspace admin owner still bounded by the agent scope",
-			agent:      activeAgent,
-			policy:     enabledPolicy,
-			ownerPerms: repository.RolePermissions{workspaceAdmin},
-			objectType: repository.TaskObjectType,
-			level:      repository.PermissionLevelCreate,
-			want:       ReasonOutOfScope,
-		},
-		{
-			name:       "workspace admin owner passes the owner check within scope",
+			name:       "workspace admin owner passes the owner check",
 			agent:      activeAgent,
 			policy:     enabledPolicy,
 			ownerPerms: repository.RolePermissions{workspaceAdmin},

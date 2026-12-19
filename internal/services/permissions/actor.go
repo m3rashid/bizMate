@@ -29,7 +29,6 @@ const (
 	ReasonAgentInactive       Reason = "agent_inactive"
 	ReasonWorkspaceDisabled   Reason = "workspace_disabled"
 	ReasonWorkspaceCap        Reason = "workspace_cap"
-	ReasonOutOfScope          Reason = "out_of_scope"
 	ReasonOwnerLostPermission Reason = "owner_lost_permission"
 	ReasonClientNotAllowed    Reason = "client_not_allowed"
 )
@@ -38,7 +37,6 @@ const (
 type AgentAccess struct {
 	OwnerID uuid.UUID
 	Status  string
-	Scopes  []repository.AgentScope
 }
 
 // PolicyAccess is the workspace envelope every agent action is checked against.
@@ -47,7 +45,7 @@ type PolicyAccess struct {
 	ForbiddenObjectTypes []string
 }
 
-// Evaluate is the pure decision: active agent, allowed type, granted scope, owner permission; owner never widens scope.
+// Evaluate is the pure decision: active agent, workspace envelope, owner permission; owner never widens access.
 func Evaluate(agent AgentAccess, policy PolicyAccess, ownerPermissions repository.RolePermissions, objectType repository.ObjectType, level repository.PermissionLevel) Reason {
 	if agent.Status != "active" {
 		return ReasonAgentInactive
@@ -60,22 +58,10 @@ func Evaluate(agent AgentAccess, policy PolicyAccess, ownerPermissions repositor
 			return ReasonWorkspaceCap
 		}
 	}
-	if !scopeAllows(agent.Scopes, objectType, level) {
-		return ReasonOutOfScope
-	}
 	if !Allows(ownerPermissions, objectType, level) {
 		return ReasonOwnerLostPermission
 	}
 	return ReasonAllowed
-}
-
-func scopeAllows(scopes []repository.AgentScope, objectType repository.ObjectType, level repository.PermissionLevel) bool {
-	for _, scope := range scopes {
-		if scope.ObjectType == string(objectType) && scope.Level&int32(level) != 0 {
-			return true
-		}
-	}
-	return false
 }
 
 // CanActor loads what Evaluate needs and applies it; used by HTTP, agent executor and MCP, so it must stay fiber-free.
@@ -145,11 +131,6 @@ func CanActor(ctx context.Context, queries *repository.Queries, actor Actor, obj
 		return ReasonNotOwner, nil
 	}
 
-	scopes, err := queries.ListAgentScopes(ctx, agentRow.ID)
-	if err != nil {
-		return "", err
-	}
-
 	policy := PolicyAccess{}
 	policyRow, err := queries.GetWorkspaceAgentPolicy(ctx, actor.WorkspaceID)
 	switch {
@@ -168,7 +149,7 @@ func CanActor(ctx context.Context, queries *repository.Queries, actor Actor, obj
 	}
 
 	return Evaluate(
-		AgentAccess{OwnerID: agentRow.OwnerID, Status: agentRow.Status, Scopes: scopes},
+		AgentAccess{OwnerID: agentRow.OwnerID, Status: agentRow.Status},
 		policy,
 		ownerPermissions,
 		objectType,

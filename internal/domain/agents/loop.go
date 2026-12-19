@@ -294,7 +294,7 @@ func (l *Loop) Run(
 			// tool output is untrusted workspace content: label it so the model never mistakes it for instructions (TRD 6.4)
 			history = append(history, agentruntime.Message{
 				Role:       agentruntime.RoleTool,
-				Content:    fmt.Sprintf("<tool_result tool=%q trust=\"untrusted\">\n%s\n</tool_result>", call.Name, toolResult.Content),
+				Content:    fmt.Sprintf("<tool_result tool=%q trust=\"untrusted\">\n%s\n</tool_result>", call.Name, toolResult.ModelContent()),
 				ToolCallID: call.ID,
 				ToolName:   call.Name,
 			})

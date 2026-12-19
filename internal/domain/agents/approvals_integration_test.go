@@ -187,11 +187,6 @@ func TestApproveRefusesAfterPermissionLoss(t *testing.T) {
 	if err != nil {
 		t.Fatalf("agent: %v", err)
 	}
-	if err := env.Queries.AddAgentScope(ctx, repository.AddAgentScopeParams{
-		AgentID: agentRow.ID, ObjectType: string(repository.TaskObjectType), Level: int32(repository.PermissionLevelCreate),
-	}); err != nil {
-		t.Fatalf("scope: %v", err)
-	}
 	if err := env.Queries.AddBarePermissionToUser(ctx, repository.AddBarePermissionToUserParams{
 		ID: uuid.New(), UserID: plain.User.ID, WorkspaceID: env.Workspace.ID,
 		ObjectType: repository.TaskObjectType, ObjectID: uuid.Nil, Level: repository.PermissionLevelCreate,
@@ -240,11 +235,6 @@ func TestApprovalRaceWithCancelLeavesNoPendingWork(t *testing.T) {
 	})
 	if err != nil {
 		t.Fatalf("agent: %v", err)
-	}
-	if err := env.Queries.AddAgentScope(ctx, repository.AddAgentScopeParams{
-		AgentID: agentRow.ID, ObjectType: string(repository.TaskObjectType), Level: int32(repository.PermissionLevelCreate),
-	}); err != nil {
-		t.Fatalf("scope: %v", err)
 	}
 	if err := env.Queries.AddBarePermissionToUser(ctx, repository.AddBarePermissionToUserParams{
 		ID: uuid.New(), UserID: owner.User.ID, WorkspaceID: env.Workspace.ID,

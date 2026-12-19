@@ -11,12 +11,13 @@ import {
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 // fixtures.json is written by infra/seed and mounted read-only into the Playwright container (see docker-compose.test.yml).
 export const FIXTURES_PATH = process.env.E2E_FIXTURES_PATH ?? '/fixtures/fixtures.json';
 
 // Storage states are written once by global-setup and reused by every worker.
-export const AUTH_DIR = process.env.E2E_AUTH_DIR ?? path.join(__dirname, '.auth');
+export const AUTH_DIR = process.env.E2E_AUTH_DIR ?? path.join(path.dirname(fileURLToPath(import.meta.url)), '.auth');
 
 export type FixtureUser = {
 	id: string;

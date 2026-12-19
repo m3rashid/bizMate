@@ -167,6 +167,10 @@ func (s Server) callTool(ctx context.Context, session Session, id json.RawMessag
 			} else {
 				env, propose, err = agents.PrepareWrite(env, tool, agentRow.ApprovalPolicy, agents.LoadApprovalFloor(ctx, s.Queries, session.Actor.WorkspaceID))
 				if err != nil {
+					var denied *agents.DeniedError
+					if errors.As(err, &denied) {
+						return domainError(id, string(denied.Reason))
+					}
 					return errorResponse(id, InternalError, "could not run the tool")
 				}
 			}
@@ -203,7 +207,7 @@ func (s Server) callTool(ctx context.Context, session Session, id json.RawMessag
 	}
 
 	return okResponse(id, map[string]interface{}{
-		"content":           []map[string]string{{"type": "text", "text": result.Content}},
+		"content":           []map[string]string{{"type": "text", "text": result.ModelContent()}},
 		"structuredContent": result.Data,
 		"isError":           false,
 	})

@@ -15,7 +15,7 @@ import {
 import { PageLoader } from '@/components/lib/loaders';
 import { BrandLogo } from '@/components/lib/brandLogo';
 import HandThumbUpIcon from '@heroicons/react/24/outline/HandThumbUpIcon';
-import Link from 'next/link';
+import Link from '@/compat/link';
 import { FormEvent, MouseEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';

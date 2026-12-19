@@ -20,6 +20,7 @@ export function ShowRichText(props: ShowRichTextProps) {
 	return (
 		<BlockNoteView
 			theme='light'
+			// @ts-expect-error @blocknote/mantine 0.15 prop types predate React 19
 			editor={editor}
 			editable={false}
 			className={cn('my-4 block w-full rounded-md border-0 text-gray-900 shadow-md @vsm:text-sm @vsm:leading-6', props.className)}

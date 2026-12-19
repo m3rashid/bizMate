@@ -156,7 +156,7 @@ func TestLoopDeniedToolFeedsBack(t *testing.T) {
 		{toolCallEvent("call_1", "tasks.list", `{}`)},
 		{textEvent("I cannot do that.")},
 	}}
-	invoker := &fakeInvoker{err: &DeniedError{Reason: permissionservice.ReasonOutOfScope}}
+	invoker := &fakeInvoker{err: &DeniedError{Reason: permissionservice.ReasonOwnerLostPermission}}
 	loop := testLoop(provider, invoker, LoopConfig{MaxSteps: 5, MaxToolCalls: 5})
 
 	events := []LoopEvent{}

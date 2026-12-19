@@ -50,3 +50,18 @@ export function usePersistentState<T>(key: string, initial: T): [T, Dispatch<Set
 
 	return [value, setValue];
 }
+
+// Removes every stored key with the given prefix (best effort, like the rest of this module).
+export function clearStoredPrefix(storage: Storage | undefined, prefix: string) {
+	try {
+		if (!storage) return;
+		const keys: string[] = [];
+		for (let i = 0; i < storage.length; i++) {
+			const key = storage.key(i);
+			if (key?.startsWith(prefix)) keys.push(key);
+		}
+		for (const key of keys) storage.removeItem(key);
+	} catch {
+		// ignore: persistence is a convenience, not a requirement
+	}
+}

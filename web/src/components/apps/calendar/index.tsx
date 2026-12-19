@@ -6,7 +6,7 @@ import { FullSizeCalendar } from './fullCalendar';
 import { LeftCalendarSidebar } from './leftCalendarSidebar';
 import { CalendarProvider } from '@/hooks/calendar';
 import { CalendarParamsReturnType } from '@/hooks/calendarHelpers';
-import { useParams } from 'next/navigation';
+import { useParams } from '@/compat/navigation';
 
 export type FullSizeCalendarProps = CalendarParamsReturnType & {};
 

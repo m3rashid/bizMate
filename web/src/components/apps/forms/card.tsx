@@ -19,7 +19,7 @@ import PencilSquareIcon from '@heroicons/react/24/outline/PencilSquareIcon';
 import ShareIcon from '@heroicons/react/24/outline/ShareIcon';
 import TrashIcon from '@heroicons/react/24/outline/TrashIcon';
 import { useFormatDateTime } from '@/hooks/dateLocale';
-import Link from 'next/link';
+import Link from '@/compat/link';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';

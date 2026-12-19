@@ -9,7 +9,7 @@ import { usePermission } from '@/hooks/permission';
 import { PERMISSION_READ, permissionLevelLabels } from '@/utils/constants';
 import { Role } from '@/utils/types';
 import PencilSquareIcon from '@heroicons/react/24/outline/PencilSquareIcon';
-import { useRouter } from 'next/navigation';
+import { useRouter } from '@/compat/navigation';
 import { useTranslation } from 'react-i18next';
 
 function RoleCard({ ...role }: Role & { onEdit: () => void }) {

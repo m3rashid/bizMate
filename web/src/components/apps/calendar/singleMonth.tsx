@@ -8,8 +8,8 @@ import { useDateLocale } from '@/hooks/dateLocale';
 import { activateOnKey, cn } from '@/utils/helpers';
 import { addWeeks, eachDayOfInterval, endOfMonth, endOfWeek, format, isSameDay, isSameMonth, startOfMonth, startOfWeek } from 'date-fns';
 import { MouseEvent } from 'react';
-import Link from 'next/link';
-import { useParams } from 'next/navigation';
+import Link from '@/compat/link';
+import { useParams } from '@/compat/navigation';
 
 export function SingleMonthCalendar() {
 	const { getActiveDate, setCalendar, setEditEvent } = useCalendar();

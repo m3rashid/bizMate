@@ -7,7 +7,7 @@ import { Chip } from '@/components/lib/chip';
 import { Modal } from '@/components/lib/modal';
 import { TableColumn } from '@/components/lib/table';
 import { Form, FormResponse, PaginationResponse } from '@/utils/types';
-import dynamic from 'next/dynamic';
+import dynamic from '@/compat/dynamic';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 

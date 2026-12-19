@@ -7,7 +7,7 @@ import { usePermission } from '@/hooks/permission';
 import { PERMISSION_CREATE, PERMISSION_UPDATE } from '@/utils/constants';
 import { cn } from '@/utils/helpers';
 import { Role } from '@/utils/types';
-import { useRouter } from 'next/navigation';
+import { useRouter } from '@/compat/navigation';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
 

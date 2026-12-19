@@ -123,6 +123,7 @@ func createProjectTool() Tool {
 		MCPTier:     MCPTierAct,
 		Undo:        UndoNone,
 		Summary:     func(out map[string]string) string { return "Created project " + out["id"] },
+		Link:        func(_ createProjectInput, out map[string]string) string { return "/projects/" + out["id"] },
 	})
 }
 
@@ -194,6 +195,7 @@ func updateProjectTool() Tool {
 		MCPTier:     MCPTierAct,
 		Undo:        UndoNone,
 		Summary:     func(out map[string]string) string { return "Updated project " + out["id"] },
+		Link:        func(_ updateProjectInput, out map[string]string) string { return "/projects/" + out["id"] },
 	})
 }
 

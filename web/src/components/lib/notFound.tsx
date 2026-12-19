@@ -1,7 +1,7 @@
 'use client';
 
 import ArrowRightIcon from '@heroicons/react/24/outline/ArrowRightIcon';
-import Link from 'next/link';
+import Link from '@/compat/link';
 import { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 

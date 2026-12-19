@@ -1,6 +1,6 @@
 'use client';
 
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from '@/compat/navigation';
 
 export function useSearchParamsState(queryKey: string, inititalState: string) {
 	const router = useRouter();

@@ -9,7 +9,6 @@ import (
 	"bizMate/internal/data/repository"
 	"bizMate/internal/platform/jobs"
 	"bizMate/internal/services/credits"
-	"bizMate/internal/services/notifications"
 	permissionservice "bizMate/internal/services/permissions"
 
 	"github.com/google/uuid"
@@ -184,9 +183,18 @@ func DecideApproval(ctx context.Context, queries *repository.Queries, input Deci
 		go jobs.LogInfo(repository.AgentEventActionRejected, input.ActorEmail, run.WorkspaceID, repository.AgentObjectType, repository.LogData{
 			"agent_id": run.AgentID.String(), "owner_id": run.OwnerID.String(), "action_id": action.ID.String(), "approval_id": input.ApprovalID.String(),
 		})
-		notifications.NotifyAgentUser(ctx, queries, run.WorkspaceID, run.OwnerID, "Approval rejected",
-			agentName(ctx, queries, run)+"'s action was rejected.", "/app/"+run.WorkspaceID.String()+"/approvals", input.ApprovalID)
 		return outcome, nil
+	}
+
+	// a read-only agent may not create or edit, even through a proposal made before its mode changed
+	if agentRow, err := q.GetAgentById(ctx, run.AgentID); err == nil && agentRow.ApprovalPolicy == ApprovalPolicyReadOnly {
+		if err := cancelStaleDecision(ctx, q, input.ApprovalID, action, run, "agent_read_only"); err != nil {
+			return outcome, err
+		}
+		if err := tx.Commit(ctx); err != nil {
+			return outcome, err
+		}
+		return outcome, ErrApprovalStale
 	}
 
 	if len(input.CorrectedInput) > 0 {
@@ -266,17 +274,8 @@ func DecideApproval(ctx context.Context, queries *repository.Queries, input Deci
 	go jobs.LogInfo(repository.AgentEventActionApproved, input.ActorEmail, run.WorkspaceID, repository.AgentObjectType, repository.LogData{
 		"agent_id": run.AgentID.String(), "owner_id": run.OwnerID.String(), "action_id": action.ID.String(), "approval_id": input.ApprovalID.String(),
 	})
-	notifications.NotifyAgentUser(ctx, queries, run.WorkspaceID, run.OwnerID, "Approval accepted",
-		agentName(ctx, queries, run)+"'s action was approved and is running.", "/app/"+run.WorkspaceID.String()+"/approvals", input.ApprovalID)
 	StartApprovalResume(ctx, queries, action.ID)
 	return outcome, nil
-}
-
-func agentName(ctx context.Context, queries *repository.Queries, run repository.AgentRun) string {
-	if agentRow, err := queries.GetAgentById(ctx, run.AgentID); err == nil {
-		return agentRow.Name
-	}
-	return "Your agent"
 }
 
 // cancelStaleDecision resolves invalid decisions: approval canceled, action and run failed with code, no orphan waits.

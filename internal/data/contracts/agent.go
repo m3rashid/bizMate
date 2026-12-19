@@ -52,44 +52,21 @@ func AgentsFromModels(agents []repository.Agent) []Agent {
 	return out
 }
 
-type AgentScope struct {
-	AgentID    uuid.UUID `json:"agent_id"`
-	ObjectType string    `json:"object_type"`
-	Level      int32     `json:"level"`
-}
-
-func AgentScopeFromModel(scope repository.AgentScope) AgentScope {
-	return AgentScope{AgentID: scope.AgentID, ObjectType: scope.ObjectType, Level: scope.Level}
-}
-
-// AgentScopesFromModels keeps a nil list nil: the detail endpoint returned null when an agent had no scopes.
-func AgentScopesFromModels(scopes []repository.AgentScope) []AgentScope {
-	if scopes == nil {
-		return nil
-	}
-	out := make([]AgentScope, 0, len(scopes))
-	for _, scope := range scopes {
-		out = append(out, AgentScopeFromModel(scope))
-	}
-	return out
-}
-
-// AgentDetail is the agent document plus its scopes; fields are flat because tygo does not flatten Go embedding.
+// AgentDetail is the full agent document; fields are flat because tygo does not flatten Go embedding.
 type AgentDetail struct {
-	ID             uuid.UUID    `json:"id"`
-	WorkspaceID    uuid.UUID    `json:"workspace_id"`
-	OwnerID        uuid.UUID    `json:"owner_id"`
-	Kind           string       `json:"kind"`
-	Name           string       `json:"name"`
-	Avatar         string       `json:"avatar"`
-	Status         string       `json:"status"`
-	ApprovalPolicy string       `json:"approval_policy"`
-	CreatedAt      time.Time    `json:"created_at"`
-	UpdatedAt      time.Time    `json:"updated_at"`
-	Scopes         []AgentScope `json:"scopes"`
+	ID             uuid.UUID `json:"id"`
+	WorkspaceID    uuid.UUID `json:"workspace_id"`
+	OwnerID        uuid.UUID `json:"owner_id"`
+	Kind           string    `json:"kind"`
+	Name           string    `json:"name"`
+	Avatar         string    `json:"avatar"`
+	Status         string    `json:"status"`
+	ApprovalPolicy string    `json:"approval_policy"`
+	CreatedAt      time.Time `json:"created_at"`
+	UpdatedAt      time.Time `json:"updated_at"`
 }
 
-func AgentDetailFromModel(agent repository.Agent, scopes []repository.AgentScope) AgentDetail {
+func AgentDetailFromModel(agent repository.Agent) AgentDetail {
 	base := AgentFromModel(agent)
 	return AgentDetail{
 		ID:             base.ID,
@@ -102,7 +79,6 @@ func AgentDetailFromModel(agent repository.Agent, scopes []repository.AgentScope
 		ApprovalPolicy: base.ApprovalPolicy,
 		CreatedAt:      base.CreatedAt,
 		UpdatedAt:      base.UpdatedAt,
-		Scopes:         AgentScopesFromModels(scopes),
 	}
 }
 
@@ -554,16 +530,10 @@ type AgentUndoRequested struct {
 	Requested int `json:"requested"`
 }
 
-type AgentScopeInput struct {
-	ObjectType string `json:"object_type"`
-	Level      int32  `json:"level"`
-}
-
 type CreateAgentRequest struct {
-	Name           string            `json:"name"`
-	Avatar         string            `json:"avatar"`
-	ApprovalPolicy string            `json:"approval_policy"`
-	Scopes         []AgentScopeInput `json:"scopes"`
+	Name           string `json:"name"`
+	Avatar         string `json:"avatar"`
+	ApprovalPolicy string `json:"approval_policy"`
 }
 
 // UpdateAgentStatusRequest pauses, resumes or archives an agent.
@@ -571,9 +541,9 @@ type UpdateAgentStatusRequest struct {
 	Status string `json:"status"`
 }
 
-// UpdateAgentScopesRequest replaces an agent's permission scopes.
-type UpdateAgentScopesRequest struct {
-	Scopes []AgentScopeInput `json:"scopes"`
+// UpdateAgentApprovalPolicyRequest changes an agent's mode: read_only, ask (manual) or act_within_scope (auto).
+type UpdateAgentApprovalPolicyRequest struct {
+	ApprovalPolicy string `json:"approval_policy"`
 }
 
 type CreateScheduleRequest struct {

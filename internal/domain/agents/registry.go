@@ -67,6 +67,17 @@ type ToolResult struct {
 	Content string
 	// Data is the structured result returned to MCP clients.
 	Data interface{}
+	// Link is the in-app URL of the object the tool touched, shown to the user and the model.
+	Link string
+}
+
+// ModelContent is what the model and external clients read: the summary plus the ready-made link,
+// because the model copies what it sees and will link the object only if the URL is in front of it.
+func (r ToolResult) ModelContent() string {
+	if r.Link == "" {
+		return r.Content
+	}
+	return r.Content + "\nLink: " + r.Link
 }
 
 type Tool struct {

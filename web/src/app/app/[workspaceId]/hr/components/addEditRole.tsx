@@ -19,7 +19,7 @@ import {
 	permissionObjectTypes,
 } from '@/utils/constants';
 import { Role, RolePermission } from '@/utils/types';
-import { useRouter } from 'next/navigation';
+import { useRouter } from '@/compat/navigation';
 import { FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';

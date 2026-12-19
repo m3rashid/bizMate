@@ -41,6 +41,8 @@ type ToolOptions[In, Out any] struct {
 	Undo       UndoKind
 	TargetID   func(input json.RawMessage) (uuid.UUID, error)
 	Summary    func(Out) string
+	// Link is the in-app path of the object a tool touched (e.g. "/forms/<id>/designer"); the workspace prefix is added.
+	Link func(In, Out) string
 	// Prepare injects context the model must not provide (proposed object id, provenance); runs after decoding.
 	Prepare func(*In, ToolEnv)
 }
@@ -104,7 +106,13 @@ func buildTool[In, Out any](name, source string, options ToolOptions[In, Out], c
 			if options.Summary != nil {
 				summary = options.Summary(output)
 			}
-			return ToolResult{Content: summary, Data: output}, nil
+			link := ""
+			if options.Link != nil {
+				if path := options.Link(input, output); path != "" {
+					link = "/app/" + env.Actor.WorkspaceID.String() + path
+				}
+			}
+			return ToolResult{Content: summary, Data: output, Link: link}, nil
 		},
 	}
 }

@@ -28,7 +28,7 @@ export type FormViewProps = {
 	| { type: 'preview' }
 	| {
 			type: 'fill';
-			formRef: RefObject<HTMLFormElement>;
+			formRef: RefObject<HTMLFormElement | null>;
 			onSubmitClick: (e: FormEvent<HTMLFormElement>) => void;
 			onCancelClick: (e: MouseEvent<HTMLButtonElement>) => void;
 	  }

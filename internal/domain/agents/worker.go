@@ -170,7 +170,8 @@ func notifyUndoOutcome(ctx context.Context, queries *repository.Queries, actionI
 	if undoErr != nil {
 		title, body = "Undo failed", agentName+"'s change could not be undone because the object changed."
 	}
-	notifications.NotifyAgentUser(ctx, queries, run.WorkspaceID, run.OwnerID, title, body, "/app/"+run.WorkspaceID.String()+"/approvals", actionID)
+	// the approvals screen is gone: the agent panel on the workspace home is where the run is reviewed
+	notifications.NotifyAgentUser(ctx, queries, run.WorkspaceID, run.OwnerID, title, body, "/app/"+run.WorkspaceID.String(), actionID)
 }
 
 // runJobSafely keeps one bad tool or model response from killing the whole worker process.
