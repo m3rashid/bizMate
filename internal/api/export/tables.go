@@ -14,9 +14,7 @@ import (
 )
 
 type exportableTable struct {
-	name       string
 	objectType repository.ObjectType
-	schema     map[string]repository.JsonFieldType
 	fetch      func(r *http.Request, reqBody contracts.ExportTableReqBody, workspaceId uuid.UUID) ([]map[string]interface{}, error)
 	stream     func(r *http.Request, reqBody contracts.ExportTableReqBody, workspaceId uuid.UUID, writeRow func(map[string]interface{}) error) error
 	fields     func(r *http.Request, reqBody contracts.ExportTableFieldsReqBody, workspaceId uuid.UUID) ([]contracts.ExportField, error)
@@ -24,22 +22,17 @@ type exportableTable struct {
 
 var exportableTables = map[string]exportableTable{
 	"form_response_table": {
-		name:       repository.FORM_RESPONSES_COLLECTION_NAME,
 		objectType: repository.FormResponsesObjectType,
 		stream:     streamFormResponseRows,
 		fields:     formResponseFields,
 	},
 	"user_table": {
-		name:       repository.USERS_MODEL_NAME,
 		objectType: repository.UserObjectType,
-		schema:     repository.UserJsonModel.Fields,
 		fetch:      fetchUserRows,
 		fields:     jsonModelFields(repository.UserJsonModel.Fields),
 	},
 	"forms_table": {
-		name:       repository.FORMS_MODEL_NAME,
 		objectType: repository.FormObjectType,
-		schema:     repository.FormJsonModel.Fields,
 		fetch:      fetchFormRows,
 		fields:     jsonModelFields(repository.FormJsonModel.Fields),
 	},
