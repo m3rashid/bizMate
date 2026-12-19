@@ -1,4 +1,4 @@
-import { AnalyticsList } from '@/app/app/[workspaceId]/forms/[formId]/analytics/components/analyticsList';
+import { AnalyticsList } from '@/views/app/[workspaceId]/forms/[formId]/analytics/components/analyticsList';
 import { FormNav } from '@/components/apps/forms/formNav';
 import { PageNotFound } from '@/components/lib/notFound';
 import { PermissionGate } from '@/components/lib/permissionGate';

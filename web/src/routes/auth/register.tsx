@@ -1,4 +1,4 @@
-import { AuthRoot } from '@/app/auth/components/root';
+import { AuthRoot } from '@/views/auth/components/root';
 import { currentUserQuery } from '@/api/session';
 import { metadataToHead } from '@/compat/metadata';
 import { safeNextAppPath } from '@/utils/authRedirect';

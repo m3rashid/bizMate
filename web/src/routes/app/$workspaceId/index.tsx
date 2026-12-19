@@ -1,5 +1,5 @@
-import { ProjectsGrid } from '@/app/app/components/projectsGrid';
-import { WorkspaceDashboard } from '@/app/app/components/workspaceDashboard';
+import { ProjectsGrid } from '@/views/app/components/projectsGrid';
+import { WorkspaceDashboard } from '@/views/app/components/workspaceDashboard';
 import { PageContainer } from '@/components/pageContainer';
 import { metadataToHead } from '@/compat/metadata';
 import { createDefaultMeta } from '@/utils/helpers';

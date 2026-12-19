@@ -1,5 +1,5 @@
 import { currentUserQuery } from '@/api/session';
-import { AuthRoot } from '@/app/auth/components/root';
+import { AuthRoot } from '@/views/auth/components/root';
 import { metadataToHead } from '@/compat/metadata';
 import { safeNextAppPath } from '@/utils/authRedirect';
 import { createDefaultMeta } from '@/utils/helpers';

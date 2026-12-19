@@ -1,5 +1,5 @@
-import { changelogs } from '@/app/changelogs/components/data';
-import { ChangelogItem } from '@/app/changelogs/components/item';
+import { changelogs } from '@/views/changelogs/components/data';
+import { ChangelogItem } from '@/views/changelogs/components/item';
 import { Footer } from '@/components/home/footer';
 import { FeedSequence } from '@/components/lib/feedSequence';
 import { PageContainer } from '@/components/pageContainer';

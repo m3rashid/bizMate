@@ -1,4 +1,4 @@
-import { AddEditRole } from '@/app/app/[workspaceId]/hr/components/addEditRole';
+import { AddEditRole } from '@/views/app/[workspaceId]/hr/components/addEditRole';
 import { PermissionGate } from '@/components/lib/permissionGate';
 import { PageContainer } from '@/components/pageContainer';
 import { metadataToHead } from '@/compat/metadata';

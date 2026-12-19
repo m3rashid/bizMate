@@ -1,4 +1,4 @@
-import { ForgotPasswordForm } from '@/app/auth/components/forgotPasswordForm';
+import { ForgotPasswordForm } from '@/views/auth/components/forgotPasswordForm';
 import { metadataToHead } from '@/compat/metadata';
 import { createDefaultMeta } from '@/utils/helpers';
 import { createFileRoute } from '@tanstack/react-router';

@@ -1,4 +1,4 @@
-import { ResetPasswordForm } from '@/app/auth/components/resetPasswordForm';
+import { ResetPasswordForm } from '@/views/auth/components/resetPasswordForm';
 import { metadataToHead } from '@/compat/metadata';
 import { createDefaultMeta } from '@/utils/helpers';
 import { createFileRoute } from '@tanstack/react-router';

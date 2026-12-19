@@ -1,4 +1,4 @@
-import { VerifyEmailForm } from '@/app/auth/components/verifyEmail';
+import { VerifyEmailForm } from '@/views/auth/components/verifyEmail';
 import { metadataToHead } from '@/compat/metadata';
 import { createDefaultMeta } from '@/utils/helpers';
 import { createFileRoute } from '@tanstack/react-router';

@@ -1,4 +1,4 @@
-import { HrTabs } from '@/app/app/[workspaceId]/hr/components/hrTabs';
+import { HrTabs } from '@/views/app/[workspaceId]/hr/components/hrTabs';
 import { PageContainer } from '@/components/pageContainer';
 import { metadataToHead } from '@/compat/metadata';
 import { createDefaultMeta } from '@/utils/helpers';

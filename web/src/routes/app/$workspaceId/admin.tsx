@@ -1,5 +1,5 @@
 import { useCurrentUser } from '@/api/session';
-import { AdminTabs } from '@/app/app/[workspaceId]/admin/components';
+import { AdminTabs } from '@/views/app/[workspaceId]/admin/components';
 import { PageLoader } from '@/components/lib/loaders';
 import { PageContainer } from '@/components/pageContainer';
 import { metadataToHead } from '@/compat/metadata';
