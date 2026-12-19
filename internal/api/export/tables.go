@@ -69,20 +69,14 @@ func formResponseFields(r *http.Request, reqBody contracts.ExportTableFieldsReqB
 	}
 
 	seen := map[string]bool{}
-	var walk func(elements model.FormBody)
-	walk = func(elements model.FormBody) {
-		for _, element := range elements {
-			name, hasName := element.Props["name"].(string)
-			label, hasLabel := element.Props["label"].(string)
-			if hasName && hasLabel && name != "" && !seen[name] {
-				seen[name] = true
-				fields = append(fields, contracts.ExportField{Name: name, Label: label})
-			}
-			if len(element.Children) > 0 {
-				walk(element.Children)
-			}
+	form.FormBody.Walk(func(element model.FormElementType) bool {
+		name, hasName := element.Props["name"].(string)
+		label, hasLabel := element.Props["label"].(string)
+		if hasName && hasLabel && name != "" && !seen[name] {
+			seen[name] = true
+			fields = append(fields, contracts.ExportField{Name: name, Label: label})
 		}
-	}
-	walk(form.FormBody)
+		return true
+	})
 	return fields, nil
 }

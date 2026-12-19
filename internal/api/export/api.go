@@ -123,18 +123,12 @@ func getExportTableFields(w http.ResponseWriter, r *http.Request) error {
 // formInputElementNames flattens the form body into field names, mirroring the keys responses are submitted under.
 func formInputElementNames(formBody model.FormBody) []string {
 	names := []string{}
-	var walk func(elements model.FormBody)
-	walk = func(elements model.FormBody) {
-		for _, element := range elements {
-			if name, ok := element.Props["name"].(string); ok && name != "" {
-				names = append(names, name)
-			}
-			if len(element.Children) > 0 {
-				walk(element.Children)
-			}
+	formBody.Walk(func(element model.FormElementType) bool {
+		if name, ok := element.Props["name"].(string); ok && name != "" {
+			names = append(names, name)
 		}
-	}
-	walk(formBody)
+		return true
+	})
 	return names
 }
 

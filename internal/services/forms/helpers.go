@@ -19,18 +19,14 @@ import (
 // FormFileFieldNames lists the answer names of every file upload element.
 func FormFileFieldNames(formBody model.FormBody) []string {
 	names := []string{}
-	var walk func(elements model.FormBody)
-	walk = func(elements model.FormBody) {
-		for _, element := range elements {
-			if element.Name == model.FileUploadInput {
-				if name, ok := element.Props["name"].(string); ok && name != "" {
-					names = append(names, name)
-				}
+	formBody.Walk(func(element model.FormElementType) bool {
+		if element.Name == model.FileUploadInput {
+			if name, ok := element.Props["name"].(string); ok && name != "" {
+				names = append(names, name)
 			}
-			walk(element.Children)
 		}
-	}
-	walk(formBody)
+		return true
+	})
 	return names
 }
 
@@ -60,25 +56,21 @@ func ResponseAnswersHash(responses map[string]interface{}) string {
 // FindResponseEmail returns the normalized email for one-response-per-email from an email field or email-typed input.
 func FindResponseEmail(formBody model.FormBody, responses map[string]interface{}) string {
 	email := ""
-	var walk func(elements model.FormBody)
-	walk = func(elements model.FormBody) {
-		for _, element := range elements {
-			if email != "" {
-				return
-			}
-			name, _ := element.Props["name"].(string)
-			isEmailField := name == "email" || (element.Name == model.Input && element.Props["type"] == "email")
-			if isEmailField {
-				if value, ok := responses[name].(string); ok {
-					if address, err := mail.ParseAddress(value); err == nil {
-						email = strings.ToLower(address.Address)
-					}
+	formBody.Walk(func(element model.FormElementType) bool {
+		if email != "" {
+			return false
+		}
+		name, _ := element.Props["name"].(string)
+		isEmailField := name == "email" || (element.Name == model.Input && element.Props["type"] == "email")
+		if isEmailField {
+			if value, ok := responses[name].(string); ok {
+				if address, err := mail.ParseAddress(value); err == nil {
+					email = strings.ToLower(address.Address)
 				}
 			}
-			walk(element.Children)
 		}
-	}
-	walk(formBody)
+		return true
+	})
 	return email
 }
 

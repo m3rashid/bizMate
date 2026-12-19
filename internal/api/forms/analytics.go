@@ -42,52 +42,48 @@ func optionCounts(rawOptions interface{}) map[string]int {
 
 func newFormAnalysis(form *repository.Form) []Analysis {
 	fields := []Analysis{}
-	var walk func(model.FormBody)
-	walk = func(elements model.FormBody) {
-		for _, element := range elements {
-			name, nameOK := element.Props["name"].(string)
-			label, labelOK := element.Props["label"].(string)
-			if nameOK && labelOK {
-				field := Field{Name: name, Label: label}
-				switch element.Name {
-				case model.TogglerInput:
-					field.Type = booleanField
-					fields = append(fields, Analysis{Field: field, Counts: map[string]int{"True": 0, "False": 0}})
-				case model.RadioInput, model.SingleSelectInput:
-					field.Type = singleSelectField
-					fields = append(fields, Analysis{Field: field, Counts: optionCounts(element.Props["options"])})
-				case model.MultiSelectInput:
-					field.Type = multiSelectField
-					fields = append(fields, Analysis{Field: field, Counts: optionCounts(element.Props["options"])})
-				case model.RatingInput:
-					field.Type = singleSelectField
-					max := 5
-					if configured, ok := element.Props["max"].(float64); ok && configured >= 1 {
-						max = int(configured)
-					}
-					counts := map[string]int{}
-					for star := 1; star <= max; star++ {
-						counts[strconv.Itoa(star)] = 0
-					}
-					fields = append(fields, Analysis{Field: field, Counts: counts})
-				case model.NumberInput:
-					field.Type = numberField
-					fields = append(fields, Analysis{Field: field, Counts: map[string]int{}})
-				case model.DateInput:
-					field.Type = dateField
-					fields = append(fields, Analysis{Field: field, Counts: map[string]int{}})
-				case model.FileUploadInput:
-					field.Type = fileField
-					fields = append(fields, Analysis{Field: field, Counts: map[string]int{"Uploaded": 0, "Skipped": 0}})
-				case model.Input, model.TextareaInput, model.PhoneNumberInput, model.RichTextInput:
-					field.Type = textField
-					fields = append(fields, Analysis{Field: field, Counts: map[string]int{"Answered": 0, "Skipped": 0}})
+	form.FormBody.Walk(func(element model.FormElementType) bool {
+		name, nameOK := element.Props["name"].(string)
+		label, labelOK := element.Props["label"].(string)
+		if nameOK && labelOK {
+			field := Field{Name: name, Label: label}
+			switch element.Name {
+			case model.TogglerInput:
+				field.Type = booleanField
+				fields = append(fields, Analysis{Field: field, Counts: map[string]int{"True": 0, "False": 0}})
+			case model.RadioInput, model.SingleSelectInput:
+				field.Type = singleSelectField
+				fields = append(fields, Analysis{Field: field, Counts: optionCounts(element.Props["options"])})
+			case model.MultiSelectInput:
+				field.Type = multiSelectField
+				fields = append(fields, Analysis{Field: field, Counts: optionCounts(element.Props["options"])})
+			case model.RatingInput:
+				field.Type = singleSelectField
+				max := 5
+				if configured, ok := element.Props["max"].(float64); ok && configured >= 1 {
+					max = int(configured)
 				}
+				counts := map[string]int{}
+				for star := 1; star <= max; star++ {
+					counts[strconv.Itoa(star)] = 0
+				}
+				fields = append(fields, Analysis{Field: field, Counts: counts})
+			case model.NumberInput:
+				field.Type = numberField
+				fields = append(fields, Analysis{Field: field, Counts: map[string]int{}})
+			case model.DateInput:
+				field.Type = dateField
+				fields = append(fields, Analysis{Field: field, Counts: map[string]int{}})
+			case model.FileUploadInput:
+				field.Type = fileField
+				fields = append(fields, Analysis{Field: field, Counts: map[string]int{"Uploaded": 0, "Skipped": 0}})
+			case model.Input, model.TextareaInput, model.PhoneNumberInput, model.RichTextInput:
+				field.Type = textField
+				fields = append(fields, Analysis{Field: field, Counts: map[string]int{"Answered": 0, "Skipped": 0}})
 			}
-			walk(element.Children)
 		}
-	}
-	walk(form.FormBody)
+		return true
+	})
 	return fields
 }
 
