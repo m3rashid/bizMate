@@ -3,11 +3,11 @@ package usertokens
 import (
 	"crypto/sha256"
 	"encoding/hex"
-	"strings"
 	"time"
 
 	"bizMate/internal/data/repository"
 	"bizMate/internal/platform/env"
+	"bizMate/internal/platform/shared"
 
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
@@ -30,14 +30,9 @@ type actionToken struct {
 	err     error
 }
 
-// NormalizeEmail lowercases emails (RFC 5321); mixed-case squatting defeated uniqueness and hijacked invites.
-func NormalizeEmail(email string) string {
-	return strings.ToLower(strings.TrimSpace(email))
-}
-
 // fingerprint makes the link single-use: it dies when the email or password changes.
 func fingerprint(email string, passwordHash string) string {
-	sum := sha256.Sum256([]byte(NormalizeEmail(email) + ":" + passwordHash))
+	sum := sha256.Sum256([]byte(shared.NormalizeEmail(email) + ":" + passwordHash))
 	return hex.EncodeToString(sum[:])
 }
 

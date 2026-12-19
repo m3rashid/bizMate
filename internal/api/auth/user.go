@@ -99,7 +99,7 @@ func credentialsLogin(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	// throttles all emails equally so lockouts cannot be used to enumerate accounts
-	reqBody.Email = normalizeEmail(reqBody.Email)
+	reqBody.Email = shared.NormalizeEmail(reqBody.Email)
 	if authn.IsLoginLocked(reqBody.Email) {
 		return httpx.NewError(http.StatusTooManyRequests, i18n.ToLocalStringCtx(r.Context(), "Too many attempts, try again in some time"))
 	}
@@ -175,7 +175,7 @@ func credentialsRegister(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, err.Error())
 	}
 
-	reqBody.Email = normalizeEmail(reqBody.Email)
+	reqBody.Email = shared.NormalizeEmail(reqBody.Email)
 
 	if passwordExceedsBcryptLimit(reqBody.Password) {
 		return httpx.NewError(

@@ -16,6 +16,7 @@ import (
 	"bizMate/internal/platform/mailer"
 	oauthdomain "bizMate/internal/services/oauth"
 	"bizMate/internal/services/usertokens"
+	"bizMate/internal/platform/shared"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -31,7 +32,7 @@ func forgotPassword(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, err.Error())
 	}
 
-	email := normalizeEmail(reqBody.Email)
+	email := shared.NormalizeEmail(reqBody.Email)
 	genericMessage := i18n.ToLocalStringCtx(r.Context(), "If an account with that email exists, a password reset link has been sent")
 
 	// same generic response while cooling down, checked before the lookup so the throttle cannot enumerate accounts.

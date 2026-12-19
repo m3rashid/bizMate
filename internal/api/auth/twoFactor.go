@@ -17,6 +17,7 @@ import (
 	"bizMate/internal/data/dbx"
 	"bizMate/internal/data/repository"
 	"bizMate/internal/platform/env"
+	"bizMate/internal/platform/shared"
 
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
@@ -249,7 +250,7 @@ func generateTwoFactorChallenge(user repository.User) (string, error) {
 
 // twoFactorChallengeMatches rejects challenges minted before an email, password or verification change.
 func twoFactorChallengeMatches(user repository.User, email string, tokenVersion int64) bool {
-	return user.TokenVersion == tokenVersion && normalizeEmail(user.Email) == normalizeEmail(email) && user.EmailVerified
+	return user.TokenVersion == tokenVersion && shared.NormalizeEmail(user.Email) == shared.NormalizeEmail(email) && user.EmailVerified
 }
 
 func parseTwoFactorChallenge(token string) (uuid.UUID, string, int64, error) {

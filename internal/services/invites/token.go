@@ -8,6 +8,7 @@ import (
 
 	"bizMate/internal/data/repository"
 	"bizMate/internal/platform/env"
+	"bizMate/internal/platform/shared"
 
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
@@ -29,10 +30,6 @@ type TokenClaims struct {
 	jwt.RegisteredClaims
 }
 
-func NormalizeEmail(email string) string {
-	return strings.ToLower(strings.TrimSpace(email))
-}
-
 func GenerateToken(inviteID, workspaceID uuid.UUID, email string) (string, error) {
 	return SignToken(inviteID, workspaceID, email, time.Now().Add(tokenTTL))
 }
@@ -42,7 +39,7 @@ func SignToken(inviteID, workspaceID uuid.UUID, email string, expiresAt time.Tim
 		Purpose:     TokenPurpose,
 		InviteID:    inviteID,
 		WorkspaceID: workspaceID,
-		Email:       NormalizeEmail(email),
+		Email:       shared.NormalizeEmail(email),
 		RegisteredClaims: jwt.RegisteredClaims{
 			Issuer:    TokenIssuer,
 			Subject:   inviteID.String(),
@@ -77,7 +74,7 @@ func ParseToken(token string) (*TokenClaims, error) {
 		claims.Purpose != TokenPurpose ||
 		claims.InviteID == uuid.Nil ||
 		claims.WorkspaceID == uuid.Nil ||
-		NormalizeEmail(claims.Email) == "" {
+		shared.NormalizeEmail(claims.Email) == "" {
 		return nil, ErrInvalidToken
 	}
 
