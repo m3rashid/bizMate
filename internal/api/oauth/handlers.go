@@ -17,7 +17,6 @@ import (
 	"bizMate/internal/platform/i18n"
 	"bizMate/internal/platform/shared"
 	oauthdomain "bizMate/internal/services/oauth"
-	permissionservice "bizMate/internal/services/permissions"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -133,48 +132,6 @@ func limited(w http.ResponseWriter, r *http.Request, perMinute, burst float64) b
 }
 
 // capScopesToUser drops scopes the user cannot exercise; the workspace is chosen at decision time, so POST only.
-func capScopesToUser(scopes []string, permissions repository.RolePermissions) []string {
-	out := []string{}
-	for _, scope := range scopes {
-		if scope == oauthdomain.ScopeOffline {
-			out = append(out, scope)
-			continue
-		}
-		level := repository.PermissionLevelRead
-		switch scope {
-		case oauthdomain.ScopeDraft:
-			level = repository.PermissionLevelCreate
-		case oauthdomain.ScopeAct:
-			level = repository.PermissionLevelUpdate
-		}
-		if userCanAny(permissions, level) {
-			out = append(out, scope)
-		}
-	}
-	return out
-}
-
-func userCanAny(permissions repository.RolePermissions, level repository.PermissionLevel) bool {
-	for _, permission := range permissions {
-		if permission.ObjectID != uuid.Nil {
-			continue
-		}
-		if permission.ObjectType == repository.WorkspaceObjectType && permission.Level&repository.PermissionLevelAdmin != 0 {
-			return true
-		}
-		// scopes are verbs, not object types: any object type holding the level is enough here;
-		// the object-level check happens later in CanActor.
-		if permission.Level&level != 0 {
-			return true
-		}
-	}
-	return false
-}
-
-func canUseAgents(permissions repository.RolePermissions) bool {
-	return permissionservice.Allows(permissions, repository.AgentObjectType, repository.PermissionLevelRead)
-}
-
 // validateClient checks the client exists, allows this redirect URI, and that it is PKCE for our MCP resource.
 func validateClient(r *http.Request, queries *repository.Queries, clientID uuid.UUID, redirectURI, responseType, challenge, challengeMethod, resource string) (repository.OauthClient, error) {
 	client, err := queries.GetOAuthClient(r.Context(), clientID)
@@ -243,34 +200,23 @@ func getAuthorize(w http.ResponseWriter, r *http.Request) error {
 	// only offer workspaces where this client is allowed and the user can exercise the requested scopes (PRD AC-8)
 	requested := oauthdomain.ParseScopes(query.Get("scope"))
 	workspaceViews := []contracts.OAuthConsentWorkspace{}
+	oauthService := oauthdomain.Service{Queries: queries}
 	for _, workspace := range workspaces {
-		externalPolicy := "allowlist"
-		if policy, err := queries.GetWorkspaceAgentPolicy(r.Context(), workspace.ID); err == nil {
-			externalPolicy = policy.ExternalPolicy
-		} else if !errors.Is(err, pgx.ErrNoRows) {
-			return httpx.NewError(http.StatusInternalServerError)
-		}
-		if externalPolicy == "closed" {
+		_, maxScopes, err := oauthService.ResolveClientPolicy(r.Context(), workspace.ID, client.ID)
+		if errors.Is(err, oauthdomain.ErrExternalClosed) || errors.Is(err, oauthdomain.ErrClientNotAllowed) {
 			continue
 		}
-
-		maxScopes := oauthdomain.KnownScopes
-		allowed, err := queries.GetAllowedClient(r.Context(), repository.GetAllowedClientParams{WorkspaceID: workspace.ID, ClientID: client.ID})
-		if errors.Is(err, pgx.ErrNoRows) {
-			if externalPolicy != "open" {
-				continue
-			}
-		} else if err != nil {
+		if err != nil {
 			return httpx.NewError(http.StatusInternalServerError)
-		} else {
-			maxScopes = oauthdomain.UnmarshalStrings(allowed.MaxScopes)
 		}
 
-		userPermissions, err := permissionservice.GetUserPermissions(r.Context(), httpx.QueriesFromContext(r.Context()), userId, workspace.ID)
-		if err != nil || !canUseAgents(userPermissions) {
+		granted, err := oauthService.GrantScopes(r.Context(), userId, workspace.ID, oauthdomain.IntersectScopes(requested, maxScopes))
+		if errors.Is(err, oauthdomain.ErrNoAgentAccess) {
 			continue
 		}
-		granted := capScopesToUser(intersectScopes(requested, maxScopes), userPermissions)
+		if err != nil {
+			return httpx.NewError(http.StatusInternalServerError)
+		}
 		if len(granted) == 0 {
 			continue
 		}
@@ -341,28 +287,15 @@ func decideAuthorize(w http.ResponseWriter, r *http.Request) error {
 		return oauthJSONError(w, r, http.StatusForbidden, "client_not_allowed", "This client is waiting for an admin to approve it")
 	}
 
-	policy, err := queries.GetWorkspaceAgentPolicy(r.Context(), workspaceID)
-	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	externalPolicy := "allowlist"
-	if err == nil {
-		externalPolicy = policy.ExternalPolicy
-	}
-	if externalPolicy == "closed" {
+	oauthService := oauthdomain.Service{Queries: queries}
+	_, maxScopes, err := oauthService.ResolveClientPolicy(r.Context(), workspaceID, clientID)
+	switch {
+	case errors.Is(err, oauthdomain.ErrExternalClosed):
 		return oauthJSONError(w, r, http.StatusForbidden, "client_not_allowed", "External connections are disabled in this workspace")
-	}
-
-	maxScopes := oauthdomain.KnownScopes
-	allowed, err := queries.GetAllowedClient(r.Context(), repository.GetAllowedClientParams{WorkspaceID: workspaceID, ClientID: clientID})
-	if errors.Is(err, pgx.ErrNoRows) {
-		if externalPolicy != "open" {
-			return oauthJSONError(w, r, http.StatusForbidden, "client_not_allowed", "This client is not allowed in this workspace")
-		}
-	} else if err != nil {
+	case errors.Is(err, oauthdomain.ErrClientNotAllowed):
+		return oauthJSONError(w, r, http.StatusForbidden, "client_not_allowed", "This client is not allowed in this workspace")
+	case err != nil:
 		return httpx.NewError(http.StatusInternalServerError)
-	} else {
-		maxScopes = oauthdomain.UnmarshalStrings(allowed.MaxScopes)
 	}
 
 	granted := body.GrantedScopes
@@ -373,15 +306,13 @@ func decideAuthorize(w http.ResponseWriter, r *http.Request) error {
 		return oauthJSONError(w, r, http.StatusBadRequest, err.Error(), "invalid scope")
 	}
 
-	userPermissions, err := permissionservice.GetUserPermissions(r.Context(), httpx.QueriesFromContext(r.Context()), userId, workspaceID)
+	granted, err = oauthService.GrantScopes(r.Context(), userId, workspaceID, granted)
+	if errors.Is(err, oauthdomain.ErrNoAgentAccess) {
+		return httpx.NewError(http.StatusForbidden, i18n.ToLocalStringCtx(r.Context(), "You do not have access to agents in this workspace"))
+	}
 	if err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
-	if !canUseAgents(userPermissions) {
-		return httpx.NewError(http.StatusForbidden, i18n.ToLocalStringCtx(r.Context(), "You do not have access to agents in this workspace"))
-	}
-
-	granted = capScopesToUser(granted, userPermissions)
 	if len(granted) == 0 {
 		return oauthJSONError(w, r, http.StatusForbidden, "invalid_scope", "You do not have permission for the requested scopes")
 	}

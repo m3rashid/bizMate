@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"bizMate/infra/test/harness"
+	oauthdomain "bizMate/internal/services/oauth"
 )
 
 func TestMain(m *testing.M) {
@@ -26,11 +27,11 @@ func TestSetupHTTPWellKnownRoutes(t *testing.T) {
 }
 
 func TestIntersectScopes(t *testing.T) {
-	got := intersectScopes([]string{"mcp:read", "mcp:act"}, []string{"mcp:read", "offline_access"})
+	got := oauthdomain.IntersectScopes([]string{"mcp:read", "mcp:act"}, []string{"mcp:read", "offline_access"})
 	if len(got) != 1 || got[0] != "mcp:read" {
 		t.Fatalf("got %v, want [mcp:read]", got)
 	}
-	if got := intersectScopes(nil, []string{"mcp:read"}); len(got) != 0 {
+	if got := oauthdomain.IntersectScopes(nil, []string{"mcp:read"}); len(got) != 0 {
 		t.Fatalf("got %v, want empty", got)
 	}
 }
