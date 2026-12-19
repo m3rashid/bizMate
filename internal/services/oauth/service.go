@@ -56,16 +56,17 @@ func marshalJSON(value interface{}) []byte {
 	return raw
 }
 
-func UnmarshalScopes(raw []byte) []string {
+// UnmarshalStrings decodes a jsonb string list (scopes, redirect URIs); malformed JSON becomes an empty list.
+func UnmarshalStrings(raw []byte) []string {
 	out := []string{}
 	_ = json.Unmarshal(raw, &out)
 	return out
 }
 
-func UnmarshalStrings(raw []byte) []string {
-	out := []string{}
-	_ = json.Unmarshal(raw, &out)
-	return out
+// MarshalScopes encodes a string list for a jsonb column.
+func MarshalScopes(scopes []string) []byte {
+	raw, _ := json.Marshal(scopes)
+	return raw
 }
 
 func (s Service) RegisterClient(ctx context.Context, name string, redirectURIs []string) (repository.OauthClient, error) {
@@ -138,7 +139,7 @@ func (s Service) ExchangeCode(ctx context.Context, clientID uuid.UUID, code, red
 			return err
 		}
 
-		scopes := UnmarshalScopes(row.Scopes)
+		scopes := UnmarshalStrings(row.Scopes)
 		connection, err := ensureConnection(ctx, q, clientID, row.UserID, row.WorkspaceID, scopes)
 		if err != nil {
 			return err
@@ -356,7 +357,7 @@ func (s Service) Refresh(ctx context.Context, clientID uuid.UUID, refreshToken s
 		if err := q.RevokeOAuthToken(ctx, row.ID); err != nil {
 			return err
 		}
-		tokens, err = issueTokens(ctx, q, connection, row.FamilyID, UnmarshalScopes(row.Scopes), row.Resource)
+		tokens, err = issueTokens(ctx, q, connection, row.FamilyID, UnmarshalStrings(row.Scopes), row.Resource)
 		return err
 	})
 	if err != nil {
