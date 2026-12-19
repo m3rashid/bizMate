@@ -1,4 +1,3 @@
-'use client';
 
 import { Button, ButtonProps } from '@/components/lib/button';
 import { TableExport, TableExportProps } from '@/components/lib/tableExport';

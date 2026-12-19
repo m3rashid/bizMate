@@ -1,4 +1,3 @@
-'use client';
 
 import { useDeleteProjectMutation } from '@/api/projects/client';
 import { CardActions } from '@/components/lib/cardActions';

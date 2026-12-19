@@ -1,4 +1,3 @@
-'use client';
 
 import { Input } from '@/components/lib/input';
 import { useFormDesigner } from '@/hooks/formDesigner';

@@ -1,4 +1,3 @@
-'use client';
 
 import { useGetProject } from '@/api/projects/client';
 import { useGetTasks } from '@/api/tasks/client';

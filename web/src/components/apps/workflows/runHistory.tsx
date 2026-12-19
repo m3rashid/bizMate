@@ -1,4 +1,3 @@
-'use client';
 
 import { actionLabel, triggerLabel } from './meta';
 import {

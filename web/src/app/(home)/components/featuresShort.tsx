@@ -1,4 +1,3 @@
-'use client';
 
 import { features } from './featureList';
 import { useTranslation } from 'react-i18next';

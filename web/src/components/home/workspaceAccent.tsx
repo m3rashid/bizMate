@@ -1,4 +1,3 @@
-'use client';
 
 import { useGetWorkspaceListQuery } from '@/api/workspaces/client';
 import { CSSProperties, PropsWithChildren } from 'react';

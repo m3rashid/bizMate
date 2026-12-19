@@ -1,4 +1,3 @@
-'use client';
 
 import { ConditionSetEditor } from './conditionEditor';
 import { actionOptions, permissionLevelOptions, permissionObjectTypeOptions } from './meta';

@@ -1,4 +1,3 @@
-'use client';
 
 import { useGetSingleFormById } from '@/api/forms/client';
 import { useGetFormResponseQuery } from '@/api/forms/formResponses';

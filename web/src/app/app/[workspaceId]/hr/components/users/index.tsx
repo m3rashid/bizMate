@@ -1,4 +1,3 @@
-'use client';
 
 import { UserDetailDrawer } from './userDetailTabs';
 import { queryKeys } from '@/api/queryKeys';

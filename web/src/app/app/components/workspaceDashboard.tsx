@@ -1,4 +1,3 @@
-'use client';
 
 import { useGetWorkspaceDashboardData } from '@/api/dashboard/client';
 import { PropsWithChildren } from 'react';

@@ -1,4 +1,3 @@
-'use client';
 
 import { operatorOptions, operatorsWithoutValue } from './meta';
 import { Button } from '@/components/lib/button';

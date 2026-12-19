@@ -1,4 +1,3 @@
-'use client';
 
 import { useApproveConnectionMutation, useGetConnectionsQuery, useGetExternalClientsQuery, useRevokeConnectionMutation } from '@/api/agents/client';
 import { EmptyState } from '@/components/lib/emptyState';

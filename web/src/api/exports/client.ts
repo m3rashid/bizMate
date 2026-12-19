@@ -1,4 +1,3 @@
-'use client';
 
 import { apiClient, getApiErrorMessage } from '../config';
 import { ExportTableFields } from '@/api/generated/contracts';

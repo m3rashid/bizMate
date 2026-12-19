@@ -1,4 +1,3 @@
-'use client';
 
 import { CredentialsAuthForm, CredentialsAuthFormProps } from './form';
 import { BrandLogo } from '@/components/lib/brandLogo';

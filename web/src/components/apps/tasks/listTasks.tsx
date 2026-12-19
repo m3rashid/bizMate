@@ -1,4 +1,3 @@
-'use client';
 
 import { useGetProjects } from '@/api/projects/client';
 import {

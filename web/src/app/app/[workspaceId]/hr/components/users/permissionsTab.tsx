@@ -1,4 +1,3 @@
-'use client';
 
 import { useAddBarePermissionToUserMutation, useGetUserBarePermissions, useRemovePermissionToUserMutation } from '@/api/permissions/client';
 import { Button } from '@/components/lib/button';

@@ -1,4 +1,3 @@
-'use client';
 
 import { queryKeys } from '@/api/queryKeys';
 import { CardList } from '@/components/lib/cardList';

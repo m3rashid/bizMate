@@ -1,4 +1,3 @@
-'use client';
 
 import { apiClient } from '@/api/config';
 import { Button, ButtonProps } from '@/components/lib/button';

@@ -1,4 +1,3 @@
-'use client';
 
 import { ReactNode, useEffect, useState } from 'react';
 import Masonry, { ResponsiveMasonry, ResponsiveMasonryProps } from 'react-responsive-masonry';

@@ -1,4 +1,3 @@
-'use client';
 
 import { queryKeys } from '@/api/queryKeys';
 import { ProjectFormModal } from '@/components/apps/projects/projectForm';

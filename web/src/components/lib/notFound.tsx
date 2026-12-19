@@ -1,4 +1,3 @@
-'use client';
 
 import ArrowRightIcon from '@heroicons/react/24/outline/ArrowRightIcon';
 import Link from '@/compat/link';

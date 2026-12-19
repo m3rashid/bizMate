@@ -1,4 +1,3 @@
-'use client';
 
 import { useGetCalendarEventsQuery } from '@/api/calendar/clients';
 import { useCalendar } from '@/hooks/calendar';

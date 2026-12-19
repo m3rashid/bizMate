@@ -1,4 +1,3 @@
-'use client';
 
 import { useGetFormAnalyticsByFormId } from '@/api/forms/client';
 import { FormAnalyticsGraphs } from '@/components/apps/forms/designer/analytics';

@@ -1,4 +1,3 @@
-'use client';
 
 import { runStatusLabel, triggerOptions, triggerSummary } from './meta';
 import { WorkflowRunHistory } from './runHistory';

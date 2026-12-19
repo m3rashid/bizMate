@@ -1,4 +1,3 @@
-'use client';
 
 import { UserDetails } from './detailsTab';
 import { UserBarePermissions } from './permissionsTab';

@@ -1,4 +1,3 @@
-'use client';
 
 import { cn } from '@/utils/helpers';
 import EyeOpen from '@heroicons/react/20/solid/EyeIcon';

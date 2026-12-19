@@ -1,4 +1,3 @@
-'use client';
 
 import { AddEditRole } from '../../components/addEditRole';
 import { useGetRoleByRoleIdQuery } from '@/api/permissions/client';

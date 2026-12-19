@@ -1,4 +1,3 @@
-'use client';
 
 import { useCreateWorkspaceMutation } from '@/api/workspaces/client';
 import { Button } from '@/components/lib/button';

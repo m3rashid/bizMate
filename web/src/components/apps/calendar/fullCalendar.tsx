@@ -1,4 +1,3 @@
-'use client';
 
 import { AgendaCalendar } from './agenda';
 import { SingleDayCalendar } from './singleDay';

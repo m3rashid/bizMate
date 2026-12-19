@@ -1,4 +1,3 @@
-'use client';
 
 import { NotFound } from '@/components/lib/notFound';
 import { SingleSelectInput } from '@/components/lib/singleSelectInput';

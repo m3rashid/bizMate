@@ -1,4 +1,3 @@
-'use client';
 
 import { parseFormFields } from './parseFormResponseFields';
 import { WorkspaceMember } from '@/api/workspaces/members';

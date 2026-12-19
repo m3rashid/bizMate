@@ -1,4 +1,3 @@
-'use client';
 
 import { FormCard } from './card';
 import AddEditForm from './editForm';

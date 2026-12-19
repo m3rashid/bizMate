@@ -1,4 +1,3 @@
-'use client';
 
 import { useCreateCalendarEventMutation } from '@/api/calendar/clients';
 import { baseUrl } from '@/api/config';

@@ -1,4 +1,3 @@
-'use client';
 
 import { useGetCalendarEventsQuery, useUpdateCalendarEventMutation } from '@/api/calendar/clients';
 import { CalendarEmptyState } from './calendarEmptyState';

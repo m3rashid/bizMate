@@ -1,4 +1,3 @@
-'use client';
 
 import { useDeleteTaskMutation } from '@/api/tasks/client';
 import { CardActions } from '@/components/lib/cardActions';

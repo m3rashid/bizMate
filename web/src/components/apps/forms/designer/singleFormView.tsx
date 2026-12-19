@@ -1,4 +1,3 @@
-'use client';
 
 import FormBuilder from '@/components/apps/forms/renderer';
 import { FormElementType } from '@/components/apps/forms/renderer/types';

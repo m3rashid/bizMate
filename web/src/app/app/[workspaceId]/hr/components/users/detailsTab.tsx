@@ -1,4 +1,3 @@
-'use client';
 
 import { useGetUserBarePermissions, useRemoveUserFromWorkspace } from '@/api/permissions/client';
 import { AlertDialog } from '@/components/lib/alertDialog';

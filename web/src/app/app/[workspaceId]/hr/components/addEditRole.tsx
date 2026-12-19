@@ -1,4 +1,3 @@
-'use client';
 
 import { useCreateRoleMutation, useUpdateRoleMutation } from '@/api/permissions/client';
 import { Button } from '@/components/lib/button';

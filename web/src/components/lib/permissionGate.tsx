@@ -1,4 +1,3 @@
-'use client';
 
 import { PageLoader } from '@/components/lib/loaders';
 import { UnAuthorizedPage } from '@/components/lib/notFound';

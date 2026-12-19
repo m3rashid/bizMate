@@ -1,4 +1,3 @@
-'use client';
 
 import { useGetSingleFormById } from '@/api/forms/client';
 import { FormDesignerCore } from '@/components/apps/forms/designer/designerCore';

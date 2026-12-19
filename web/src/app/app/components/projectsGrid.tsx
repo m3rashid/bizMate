@@ -1,4 +1,3 @@
-'use client';
 
 import { App, apps, sideApp } from '@/components/home/appsList';
 import { MasonryGrid } from '@/components/lib/masonry';

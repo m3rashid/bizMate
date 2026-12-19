@@ -1,4 +1,3 @@
-'use client';
 
 import { apiClient, getApiErrorMessage } from '@/api/config';
 import { OAuthConsent, OAuthRedirect } from '@/api/generated/contracts';

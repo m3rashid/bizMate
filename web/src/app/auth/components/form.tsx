@@ -1,4 +1,3 @@
-'use client';
 
 import { baseUrl, getApiErrorMessage } from '@/api/config';
 import {

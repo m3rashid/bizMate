@@ -1,4 +1,3 @@
-'use client';
 
 import { AddEditEvent } from './addEditEvent';
 import { CalendarHeader } from './calendarHeader';

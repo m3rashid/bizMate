@@ -1,4 +1,3 @@
-'use client';
 
 import { triggerOptions } from './meta';
 import { useGetWorkflowTemplates } from '@/api/workflows/client';

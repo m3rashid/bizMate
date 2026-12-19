@@ -1,4 +1,3 @@
-'use client';
 
 import { daysOfWeek, months } from '@/components/lib/datePicker';
 import { useCalendar } from '@/hooks/calendar';

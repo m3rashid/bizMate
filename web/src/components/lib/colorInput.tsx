@@ -1,4 +1,3 @@
-'use client';
 
 import { normalizeHex } from '@/utils/color';
 import { cn } from '@/utils/helpers';

@@ -1,4 +1,3 @@
-'use client';
 
 import { RenderApp } from '@/components/home/apps';
 import { apps, sideApp } from '@/components/home/appsList';

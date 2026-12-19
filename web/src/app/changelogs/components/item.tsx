@@ -1,4 +1,3 @@
-'use client';
 
 import { ChangeLog } from './data';
 import ClockIcon from '@heroicons/react/24/outline/ClockIcon';

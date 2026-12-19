@@ -1,4 +1,3 @@
-'use client';
 
 import type { ChartType } from '@/components/apps/forms/designer/analyticsCard';
 import type { Analysis } from '@/api/forms/types';

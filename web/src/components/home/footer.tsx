@@ -1,4 +1,3 @@
-'use client';
 
 import Link from '@/compat/link';
 import { useTranslation } from 'react-i18next';

@@ -1,4 +1,3 @@
-'use client';
 
 import { FormView } from './singleFormView';
 import { FormAnswers, isElementRequired, isElementVisible } from './logic';

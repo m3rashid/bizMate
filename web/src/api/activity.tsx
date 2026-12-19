@@ -1,4 +1,3 @@
-'use client';
 
 import { apiClient } from './config';
 import { queryKeys } from './queryKeys';

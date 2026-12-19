@@ -1,4 +1,3 @@
-'use client';
 
 import { useGetCalendarFeedTokenQuery, useImportCalendarICSMutation } from '@/api/calendar/clients';
 import { Button } from '@/components/lib/button';

@@ -1,4 +1,3 @@
-'use client';
 
 import { App } from '@/components/home/appsList';
 import { Tooltip } from '@/components/lib/tooltip';

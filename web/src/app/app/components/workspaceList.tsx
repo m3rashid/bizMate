@@ -1,4 +1,3 @@
-'use client';
 
 import { WorkspaceCard } from './chooseWorkspace';
 import { useGetWorkspaceListQuery } from '@/api/workspaces/client';

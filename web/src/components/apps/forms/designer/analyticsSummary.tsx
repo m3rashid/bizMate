@@ -1,4 +1,3 @@
-'use client';
 
 import type { FormAnalyticsSummary } from '@/api/forms/client';
 import { useTranslation } from 'react-i18next';

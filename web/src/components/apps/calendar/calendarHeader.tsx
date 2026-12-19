@@ -1,4 +1,3 @@
-'use client';
 
 import { useGetWorkspaceMembersQuery } from '@/api/workspaces/client';
 import { Button } from '@/components/lib/button';

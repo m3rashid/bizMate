@@ -1,4 +1,3 @@
-'use client';
 
 import { Roles } from './roles';
 import { Users } from './users';

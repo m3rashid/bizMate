@@ -1,4 +1,3 @@
-'use client';
 
 import { getCookieLanguage, getLocaleDirection, isSupportedLanguage, languageCookie, SupportedLanguage } from '@/translations';
 import { useEffect, useState } from 'react';

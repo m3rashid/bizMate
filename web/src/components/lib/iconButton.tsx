@@ -1,4 +1,3 @@
-'use client';
 
 import { cn } from '@/utils/helpers';
 import { ButtonHTMLAttributes, ReactNode } from 'react';

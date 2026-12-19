@@ -1,4 +1,3 @@
-'use client';
 
 import { useCreateFormMutation } from '@/api/forms/client';
 import { Modal } from '@/components/lib/modal';

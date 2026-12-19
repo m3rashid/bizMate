@@ -1,4 +1,3 @@
-'use client';
 
 import { ActionListEditor } from './actionEditor';
 import { ConditionSetEditor } from './conditionEditor';

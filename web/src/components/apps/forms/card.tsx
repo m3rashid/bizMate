@@ -1,4 +1,3 @@
-'use client';
 
 import { useDeleteFormMutation } from '@/api/forms/client';
 import { ShareFormModal } from '@/components/apps/forms/shareForm';

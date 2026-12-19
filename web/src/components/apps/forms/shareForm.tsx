@@ -1,4 +1,3 @@
-'use client';
 
 import { Button } from '@/components/lib/button';
 import { Modal } from '@/components/lib/modal';

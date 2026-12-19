@@ -1,4 +1,3 @@
-'use client';
 
 import { useCreateAgentMutation, useGetAgentRunsQuery, useUndoRunMutation, useUpdateAgentApprovalPolicyMutation } from '@/api/agents/client';
 import { getApiErrorMessage } from '@/api/config';

@@ -1,4 +1,3 @@
-'use client';
 
 import { HomeBackgroundWithSvg } from '@/components/home/homeBgSvg';
 import { BrandLogo } from '@/components/lib/brandLogo';

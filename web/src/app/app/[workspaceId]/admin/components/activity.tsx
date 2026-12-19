@@ -1,4 +1,3 @@
-'use client';
 
 import { ActivityFilters, activityQueryString, useGetWorkspaceActivityQuery } from '@/api/activity';
 import { baseUrl } from '@/api/config';

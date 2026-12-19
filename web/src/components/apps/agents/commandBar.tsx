@@ -1,4 +1,3 @@
-'use client';
 
 import { apps } from '@/components/home/appsList';
 import { apiClient } from '@/api/config';

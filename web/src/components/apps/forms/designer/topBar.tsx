@@ -1,4 +1,3 @@
-'use client';
 
 import { useGetSingleFormById, useUpdateFormBodyMutation, useUpdateFormMutation } from '@/api/forms/client';
 import AddEditForm from '@/components/apps/forms/editForm';

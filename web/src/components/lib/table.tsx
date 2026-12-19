@@ -1,4 +1,3 @@
-'use client';
 
 import { Button, ButtonProps } from './button';
 import { NotFound } from './notFound';

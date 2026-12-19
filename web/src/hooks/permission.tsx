@@ -1,4 +1,3 @@
-'use client';
 
 import { checkPermission } from './checkPermission';
 import { useGetUserPermissions } from '@/api/permissions/client';

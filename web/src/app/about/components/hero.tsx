@@ -1,4 +1,3 @@
-'use client';
 
 import { HomeBackgroundWithSvg } from '@/components/home/homeBgSvg';
 import { useTranslation } from 'react-i18next';

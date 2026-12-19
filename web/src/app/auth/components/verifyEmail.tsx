@@ -1,4 +1,3 @@
-'use client';
 
 import { baseUrl } from '@/api/config';
 import { getCookieLanguage } from '@/translations/locale';

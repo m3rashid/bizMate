@@ -1,4 +1,3 @@
-'use client';
 
 import { ActivityTab } from './activity';
 import { AgentsSettingsTab } from './agents';

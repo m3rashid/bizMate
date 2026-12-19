@@ -1,4 +1,3 @@
-'use client';
 
 import { useGetAgentUsageQuery, useRequestAgentBudgetMutation, useUpdateAgentAllowanceMutation } from '@/api/agents/client';
 import { baseUrl } from '@/api/config';

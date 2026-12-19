@@ -1,4 +1,3 @@
-'use client';
 
 import { usePathname, useRouter, useSearchParams } from '@/compat/navigation';
 

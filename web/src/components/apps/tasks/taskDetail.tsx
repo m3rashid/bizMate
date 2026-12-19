@@ -1,4 +1,3 @@
-'use client';
 
 import { getQueryClient } from '@/api/provider';
 import { baseUrl } from '@/api/config';
