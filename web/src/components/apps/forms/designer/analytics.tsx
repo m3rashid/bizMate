@@ -4,13 +4,10 @@ import type { Analysis } from '@/api/forms/types';
 import type { FormAnalyticsSummary } from '@/api/forms/client';
 import { FormAnalyticsSummaryCards } from '@/components/apps/forms/designer/analyticsSummary';
 import { Modal } from '@/components/lib/modal';
-import dynamic from '@/compat/dynamic';
+import { lazyComponent } from '@/components/lib/lazy';
 import { useState } from 'react';
 
-const AnalyticsCard = dynamic(() => import('@/components/apps/forms/designer/analyticsCard').then((mod) => mod.AnalyticsCard), {
-	ssr: false,
-	loading: () => <div className='h-96' />,
-});
+const AnalyticsCard = lazyComponent(() => import('@/components/apps/forms/designer/analyticsCard').then((mod) => ({ default: mod.AnalyticsCard })), <div className='h-96' />);
 
 export function FormAnalyticsGraphs(props: { analysis: Analysis[]; summary?: FormAnalyticsSummary }) {
 	const [detailAnalytic, setDetailAnalytic] = useState<{ analysis: Analysis; chartType: ChartType } | null>(null);

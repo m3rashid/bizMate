@@ -6,11 +6,11 @@ import { Chip } from '@/components/lib/chip';
 import { Modal } from '@/components/lib/modal';
 import { TableColumn } from '@/components/lib/table';
 import { Form, FormResponse, PaginationResponse } from '@/utils/types';
-import dynamic from '@/compat/dynamic';
+import { lazyComponent } from '@/components/lib/lazy';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-const ShowRichText = dynamic(() => import('@/components/lib/showRichText').then((mod) => mod.ShowRichText), { ssr: false });
+const ShowRichText = lazyComponent(() => import('@/components/lib/showRichText').then((mod) => ({ default: mod.ShowRichText })));
 
 export type FormResponsesType = {
 	form: Form;
