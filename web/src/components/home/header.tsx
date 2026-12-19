@@ -10,7 +10,7 @@ import { Avatar } from '@/components/lib/image';
 import { PopoverMenu } from '@/components/lib/popoverMenu';
 import { TranslatedText } from '@/translations/translatedText';
 import { useQuery } from '@tanstack/react-query';
-import Link from '@/compat/link';
+import Link from '@/components/lib/link';
 
 function UserAvatar(props: { email: string; avatar?: string }) {
 	if (props.avatar) return <Avatar src={props.avatar} alt='' size='small' />;

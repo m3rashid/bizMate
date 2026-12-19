@@ -9,7 +9,7 @@ import { cn, safeHref } from '@/utils/helpers';
 import { Popover, PopoverButton, PopoverPanel } from '@headlessui/react';
 import BellIcon from '@heroicons/react/24/outline/BellIcon';
 import { useFormatDateTime } from '@/hooks/dateLocale';
-import Link from '@/compat/link';
+import Link from '@/components/lib/link';
 import { RefObject, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 

@@ -3,7 +3,7 @@ import { App, apps, sideApp } from '@/components/home/appsList';
 import { MasonryGrid } from '@/components/lib/masonry';
 import { usePermission } from '@/hooks/permission';
 import { PERMISSION_READ, workspaceKey } from '@/utils/constants';
-import Link from '@/compat/link';
+import Link from '@/components/lib/link';
 import { useTranslation } from 'react-i18next';
 
 export function SingleApp(props: { app: App; workspaceId: string }) {

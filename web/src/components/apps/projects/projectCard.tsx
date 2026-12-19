@@ -8,7 +8,7 @@ import { Project } from '@/utils/types';
 import { useFormatDateTime } from '@/hooks/dateLocale';
 import PencilSquareIcon from '@heroicons/react/24/outline/PencilSquareIcon';
 import TrashIcon from '@heroicons/react/24/outline/TrashIcon';
-import Link from '@/compat/link';
+import Link from '@/components/lib/link';
 import { useTranslation } from 'react-i18next';
 
 export const projectStatusVariants: Record<string, 'primary' | 'success' | 'disabled' | 'secondary'> = {

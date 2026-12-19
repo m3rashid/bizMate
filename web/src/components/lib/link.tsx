@@ -3,8 +3,8 @@ import type { AnchorHTMLAttributes, MouseEvent, PropsWithChildren } from 'react'
 
 type LinkProps = PropsWithChildren<AnchorHTMLAttributes<HTMLAnchorElement> & { href: string }>;
 
-// shortcut: compat shim while migrating off next/link; replace with typed <Link to> per route.
 // Client-side navigation for internal hrefs, browser default for external ones.
+// shortcut: href-based; migrate to typed <Link to> per route when the route tree is stable.
 export default function Link({ href, children, onClick, ...rest }: LinkProps) {
 	const router = useRouter();
 

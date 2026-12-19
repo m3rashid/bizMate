@@ -2,7 +2,7 @@
 import { HomeBackgroundWithSvg } from '@/components/home/homeBgSvg';
 import { BrandLogo } from '@/components/lib/brandLogo';
 import ArrowRightIcon from '@heroicons/react/24/outline/ArrowRightIcon';
-import Link from '@/compat/link';
+import Link from '@/components/lib/link';
 import { useTranslation } from 'react-i18next';
 
 export function Hero() {

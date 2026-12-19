@@ -5,7 +5,7 @@ import { apiClient, getApiErrorMessage } from '@/api/config';
 import { OAuthConsent, OAuthRedirect } from '@/api/generated/contracts';
 import { BrandLogo } from '@/components/lib/brandLogo';
 import { ApiResponse } from '@/utils/types';
-import Link from '@/compat/link';
+import Link from '@/components/lib/link';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 

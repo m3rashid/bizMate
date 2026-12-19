@@ -3,7 +3,7 @@ import { useGetAgentUsageQuery, useRequestAgentBudgetMutation, useUpdateAgentAll
 import { baseUrl } from '@/api/config';
 import { AgentAccountUsage, AgentUsageUser } from '@/utils/types';
 import { cn } from '@/utils/helpers';
-import Link from '@/compat/link';
+import Link from '@/components/lib/link';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';

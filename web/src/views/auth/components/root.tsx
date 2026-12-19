@@ -1,7 +1,7 @@
 
 import { CredentialsAuthForm, CredentialsAuthFormProps } from './form';
 import { BrandLogo } from '@/components/lib/brandLogo';
-import Link from '@/compat/link';
+import Link from '@/components/lib/link';
 import { useTranslation } from 'react-i18next';
 
 export type AuthRootProps = {

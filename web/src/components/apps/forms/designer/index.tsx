@@ -17,7 +17,7 @@ import { closestCorners, DndContext, KeyboardSensor, PointerSensor, useSensor, u
 import { sortableKeyboardCoordinates } from '@dnd-kit/sortable';
 import ArrowLeftIcon from '@heroicons/react/24/outline/ArrowLeftIcon';
 import FaceFrownIcon from '@heroicons/react/24/outline/FaceFrownIcon';
-import Link from '@/compat/link';
+import Link from '@/components/lib/link';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 

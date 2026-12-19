@@ -40,7 +40,7 @@ To get started with BizMate, follow these steps:
 git clone https://github.com/m3rashid/bizMate.git
 ```
 
-2. Navigate to the project directory (repo root — the Go backend lives at the root, the Next.js app in `web/`):
+2. Navigate to the project directory (repo root — the Go backend lives at the root, the TanStack Start app in `web/`):
 
 ```bash
 cd bizMate
