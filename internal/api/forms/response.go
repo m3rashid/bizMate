@@ -5,6 +5,7 @@ import (
 	"bizMate/internal/data/dbx"
 	"bizMate/internal/data/mongostore"
 	"bizMate/internal/data/repository"
+	formdomain "bizMate/internal/domain/forms"
 	"bizMate/internal/platform/authn"
 	"bizMate/internal/platform/httpx"
 	"bizMate/internal/platform/i18n"
@@ -258,17 +259,18 @@ func paginateFormResponses(w http.ResponseWriter, r *http.Request) error {
 		filter.Search = search
 		filter.SearchFields = formFieldNames(form.FormBody)
 	}
-	if filter.From, err = parseResponseFilterTime(r.URL.Query().Get("from"), false); err != nil {
+	if filter.From, err = formdomain.ParseResponseFilterTime(r.URL.Query().Get("from"), false); err != nil {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid date, use RFC3339 or YYYY-MM-DD"))
 	}
-	if filter.To, err = parseResponseFilterTime(r.URL.Query().Get("to"), true); err != nil {
+	if filter.To, err = formdomain.ParseResponseFilterTime(r.URL.Query().Get("to"), true); err != nil {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid date, use RFC3339 or YYYY-MM-DD"))
 	}
 	if status := r.URL.Query().Get("status"); status != "" {
-		if status != "new" && status != "reviewed" && status != "archived" {
+		normalized, ok := formdomain.NormalizeResponseStatus(status)
+		if !ok {
 			return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid response status"))
 		}
-		filter.Status = &status
+		filter.Status = &normalized
 	}
 	if assignee := r.URL.Query().Get("assignee"); assignee != "" {
 		if assignee == "unassigned" {

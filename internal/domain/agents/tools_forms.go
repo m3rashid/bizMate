@@ -23,14 +23,6 @@ import (
 // actor's permissions with the agent's scopes. Activation stays on forms.publish /
 // forms.unpublish so the high-risk approval gate cannot be bypassed by an update.
 
-func normalizeFormTitle(title string) (string, bool) {
-	title = strings.TrimSpace(title)
-	if title == "" || len(title) > 50 {
-		return "", false
-	}
-	return title, true
-}
-
 func parseUuidArg(raw string) (uuid.UUID, error) {
 	id, err := uuid.Parse(strings.TrimSpace(raw))
 	if err != nil || id == uuid.Nil {
@@ -132,7 +124,7 @@ func updateFormRow(ctx context.Context, queries *repository.Queries, form reposi
 }
 
 type createFormInput struct {
-	Title                   string         `json:"title" desc:"1-50 characters"`
+	Title                   string         `json:"title" desc:"5-50 characters"`
 	Description             string         `json:"description" desc:"max 50 characters" optional:"true"`
 	FormBody                model.FormBody `json:"form_body" required:"true"`
 	SendResponseEmail       *bool          `json:"send_response_email"`
@@ -152,8 +144,8 @@ type createFormInput struct {
 
 func createFormTool() Tool {
 	return NewQueriesTool("forms.create", func(ctx context.Context, env ToolEnv, in createFormInput) (map[string]string, error) {
-		title, ok := normalizeFormTitle(in.Title)
-		if !ok || len(in.Description) > 50 || len(in.ThankYouMessage) > 500 || in.MaxResponses < 0 || in.MaxResponses > 1000000 {
+		title, ok := formdomain.NormalizeFormTitle(in.Title)
+		if !ok || len(in.Description) > formdomain.MaxFormDescriptionLength || len(in.ThankYouMessage) > formdomain.MaxFormThankYouMessageLength || in.MaxResponses < 0 || in.MaxResponses > formdomain.MaxFormResponses {
 			return nil, ErrInvalidInput
 		}
 		if err := validateFormBody(in.FormBody); err != nil {
@@ -214,7 +206,7 @@ func createFormTool() Tool {
 
 type updateFormInput struct {
 	FormID                  string                          `json:"form_id"`
-	Title                   *string                         `json:"title" desc:"1-50 characters"`
+	Title                   *string                         `json:"title" desc:"5-50 characters"`
 	Description             *string                         `json:"description" desc:"max 50 characters"`
 	SendResponseEmail       *bool                           `json:"send_response_email"`
 	AllowAnonymousResponses *bool                           `json:"allow_anonymous_responses"`
@@ -240,20 +232,20 @@ func updateFormTool() Tool {
 			return nil, err
 		}
 		if in.Title != nil {
-			title, ok := normalizeFormTitle(*in.Title)
+			title, ok := formdomain.NormalizeFormTitle(*in.Title)
 			if !ok {
 				return nil, ErrInvalidInput
 			}
 			form.Title = title
 		}
 		if in.Description != nil {
-			if len(*in.Description) > 50 {
+			if len(*in.Description) > formdomain.MaxFormDescriptionLength {
 				return nil, ErrInvalidInput
 			}
 			form.Description = *in.Description
 		}
 		if in.ThankYouMessage != nil {
-			if len(*in.ThankYouMessage) > 500 {
+			if len(*in.ThankYouMessage) > formdomain.MaxFormThankYouMessageLength {
 				return nil, ErrInvalidInput
 			}
 			form.ThankYouMessage = *in.ThankYouMessage
@@ -283,7 +275,7 @@ func updateFormTool() Tool {
 			form.RedirectUrl = *in.RedirectUrl
 		}
 		if in.MaxResponses != nil {
-			if *in.MaxResponses < 0 || *in.MaxResponses > 1000000 {
+			if *in.MaxResponses < 0 || *in.MaxResponses > formdomain.MaxFormResponses {
 				return nil, ErrInvalidInput
 			}
 			form.MaxResponses = *in.MaxResponses
@@ -440,8 +432,12 @@ func updateFormResponseTool() Tool {
 		if in.Status == nil && in.AssigneeID == nil {
 			return nil, fmt.Errorf("%w: nothing to update", ErrInvalidInput)
 		}
-		if in.Status != nil && *in.Status != "new" && *in.Status != "reviewed" && *in.Status != "archived" {
-			return nil, fmt.Errorf("%w: status must be new, reviewed or archived", ErrInvalidInput)
+		if in.Status != nil {
+			normalized, ok := formdomain.NormalizeResponseStatus(*in.Status)
+			if !ok {
+				return nil, fmt.Errorf("%w: status must be new, reviewed or archived", ErrInvalidInput)
+			}
+			in.Status = &normalized
 		}
 		if in.AssigneeID != nil && *in.AssigneeID != "" {
 			assigneeID, err := parseUuidArg(*in.AssigneeID)
