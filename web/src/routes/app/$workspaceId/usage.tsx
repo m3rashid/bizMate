@@ -1,6 +1,6 @@
 import { UsageView } from '@/components/apps/agents/usageView';
 import { PageContainer } from '@/components/pageContainer';
-import { metadataToHead } from '@/compat/metadata';
+import { metadataToHead } from '@/utils/metadata';
 import { createDefaultMeta } from '@/utils/helpers';
 import { createFileRoute } from '@tanstack/react-router';
 

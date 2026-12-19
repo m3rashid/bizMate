@@ -3,7 +3,7 @@ import { ChangelogItem } from '@/views/changelogs/components/item';
 import { Footer } from '@/components/home/footer';
 import { FeedSequence } from '@/components/lib/feedSequence';
 import { PageContainer } from '@/components/pageContainer';
-import { metadataToHead } from '@/compat/metadata';
+import { metadataToHead } from '@/utils/metadata';
 import { TranslatedText } from '@/translations/translatedText';
 import { createDefaultMeta } from '@/utils/helpers';
 import { createFileRoute } from '@tanstack/react-router';

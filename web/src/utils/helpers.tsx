@@ -1,5 +1,5 @@
 import { type ClassValue, clsx } from 'clsx';
-import { Metadata } from '@/compat/metadata';
+import { PageMetadata } from '@/utils/metadata';
 import { twMerge } from 'tailwind-merge';
 
 export function cn(...inputs: ClassValue[]) {
@@ -117,7 +117,7 @@ export function sessionTokenExpired(sessionCookie: string) {
 	}
 }
 
-export function createDefaultMeta(_title: string, _description?: string): Metadata {
+export function createDefaultMeta(_title: string, _description?: string): PageMetadata {
 	const title = `${_title} - Bizmate`;
 	const description = _description || 'Manage your organization with confidence';
 	return {

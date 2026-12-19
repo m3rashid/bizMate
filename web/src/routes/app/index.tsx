@@ -3,7 +3,7 @@ import { CreateWorkspace } from '@/views/app/components/chooseWorkspace';
 import { WorkspaceList } from '@/views/app/components/workspaceList';
 import { PageContainer } from '@/components/pageContainer';
 import { WorkspaceInvites } from '@/components/workspaceInvite';
-import { metadataToHead } from '@/compat/metadata';
+import { metadataToHead } from '@/utils/metadata';
 import { TranslatedText } from '@/translations/translatedText';
 import { createDefaultMeta } from '@/utils/helpers';
 import { createFileRoute } from '@tanstack/react-router';

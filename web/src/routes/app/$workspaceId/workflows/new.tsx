@@ -1,7 +1,7 @@
 import { WorkflowEditor } from '@/components/apps/workflows/editor';
 import { PermissionGate } from '@/components/lib/permissionGate';
 import { PageContainer } from '@/components/pageContainer';
-import { metadataToHead } from '@/compat/metadata';
+import { metadataToHead } from '@/utils/metadata';
 import { PERMISSION_CREATE } from '@/utils/constants';
 import { createDefaultMeta } from '@/utils/helpers';
 import { createFileRoute } from '@tanstack/react-router';

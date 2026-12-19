@@ -1,6 +1,6 @@
 import { Footer } from '@/components/home/footer';
 import { PageContainer } from '@/components/pageContainer';
-import { metadataToHead } from '@/compat/metadata';
+import { metadataToHead } from '@/utils/metadata';
 import { TranslatedText } from '@/translations/translatedText';
 import { supportEmail } from '@/utils/constants';
 import { createDefaultMeta } from '@/utils/helpers';

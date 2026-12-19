@@ -2,7 +2,7 @@ import { FormNav } from '@/components/apps/forms/formNav';
 import { PreviewForm } from '@/components/apps/forms/designer/previewForm';
 import { PageNotFound } from '@/components/lib/notFound';
 import { PageContainer } from '@/components/pageContainer';
-import { metadataToHead } from '@/compat/metadata';
+import { metadataToHead } from '@/utils/metadata';
 import { createDefaultMeta, isUuid } from '@/utils/helpers';
 import { createFileRoute } from '@tanstack/react-router';
 
