@@ -5,7 +5,6 @@ import (
 	"errors"
 	"net/http"
 	"strings"
-	"time"
 
 	"bizMate/internal/data/contracts"
 	"bizMate/internal/data/repository"
@@ -13,6 +12,7 @@ import (
 	"bizMate/internal/platform/httpx"
 	"bizMate/internal/platform/i18n"
 	"bizMate/internal/platform/shared"
+	"bizMate/internal/services/taskcore"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -115,7 +115,7 @@ func createProject(w http.ResponseWriter, r *http.Request) error {
 		Name:        name,
 		Description: reqBody.Description,
 		Status:      status,
-		TargetDate:  toPgTimestamptz(reqBody.TargetDate),
+		TargetDate:  taskcore.ToPgTimestamptz(reqBody.TargetDate),
 		CreatedByID: userId,
 	})
 	if err != nil {
@@ -179,7 +179,7 @@ func updateProject(w http.ResponseWriter, r *http.Request) error {
 	}
 	targetDate := existing.TargetDate
 	if _, present := fields["target_date"]; present {
-		targetDate = toPgTimestamptz(reqBody.TargetDate)
+		targetDate = taskcore.ToPgTimestamptz(reqBody.TargetDate)
 	}
 
 	tx, txQueries, err := httpx.BeginTx(r.Context())
@@ -372,11 +372,4 @@ func replaceProjectMembers(ctx context.Context, queries *repository.Queries, pro
 		}
 	}
 	return nil
-}
-
-func toPgTimestamptz(value *time.Time) pgtype.Timestamptz {
-	if value == nil {
-		return pgtype.Timestamptz{}
-	}
-	return pgtype.Timestamptz{Time: *value, Valid: true}
 }
