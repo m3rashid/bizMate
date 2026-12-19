@@ -14,12 +14,7 @@ import (
 // Users are cached briefly: instance-local entries miss updates from elsewhere, so a short TTL bounds disagreement.
 const localUserCacheTTL = time.Minute
 
-var localUsersCache *dbx.LocalCache[string, repository.User] = dbx.NewLocalCache[string, repository.User](
-	"users",
-	1000,
-	localUserCacheTTL,
-	nil,
-)
+var localUsersCache *dbx.LocalCache[string, repository.User] = dbx.NewLocalCache[string, repository.User](1000, localUserCacheTTL)
 
 func addUserToCache(user repository.User) {
 	localUsersCache.Set(user.ID.String(), user)
