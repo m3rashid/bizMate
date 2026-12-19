@@ -1,7 +1,6 @@
 package agents
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -19,11 +18,6 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
-
-func marshalScopes(scopes []string) []byte {
-	raw, _ := json.Marshal(scopes)
-	return raw
-}
 
 func listConnections(w http.ResponseWriter, r *http.Request) error {
 	userId, workspaceId := authn.UserAndWorkspaceIDsFromContext(r.Context())

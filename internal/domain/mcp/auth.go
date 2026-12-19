@@ -73,7 +73,7 @@ func ResolveBearer(ctx context.Context, queries *repository.Queries, header stri
 	}
 
 	// authority comes from the token, not the connection row: re-consent must not widen tokens issued under narrower scopes
-	scopes := oauth.UnmarshalScopes(row.Scopes)
+	scopes := oauth.UnmarshalStrings(row.Scopes)
 	agentID := connection.AgentID
 	clientID := connection.ClientID
 	_ = queries.TouchOAuthToken(ctx, row.ID)

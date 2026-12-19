@@ -42,15 +42,19 @@ func Get(ctx context.Context, actor permissions.Actor, input GetInput) (reposito
 }
 
 type UpdateInput struct {
-	ID          uuid.UUID  `json:"id" validate:"required"`
-	Title       *string    `json:"title"`
-	Description *string    `json:"description"`
-	Priority    *int16     `json:"priority"`
-	DueDate     *time.Time `json:"due_date"`
-	ProjectID   *uuid.UUID `json:"project_id"`
+	ID          uuid.UUID    `json:"id" validate:"required"`
+	Title       *string      `json:"title"`
+	Description *string      `json:"description"`
+	Status      *string      `json:"status"`
+	Priority    *int16       `json:"priority"`
+	DueDate     *time.Time   `json:"due_date"`
+	ProjectID   *uuid.UUID   `json:"project_id"`
+	Assignees   *[]uuid.UUID `json:"assignees"`
+	LabelIDs    *[]uuid.UUID `json:"label_ids"`
 }
 
-// Update changes editable fields and dispatches the trigger; nil fields stay untouched for the agent, the UI sends all.
+// Update changes editable fields (nil stays untouched), replaces assignees/labels when given, and
+// dispatches the trigger once; the row lock keeps a concurrent status change from being reverted.
 func Update(ctx context.Context, actor permissions.Actor, input UpdateInput) (repository.Task, error) {
 	pgConn, err := dbx.GetPostgresDB()
 	if err != nil {
@@ -106,6 +110,32 @@ func Update(ctx context.Context, actor permissions.Actor, input UpdateInput) (re
 	if input.ProjectID != nil {
 		projectID = taskcore.ToPgUUID(input.ProjectID)
 	}
+	status := existing.Status
+	if input.Status != nil {
+		normalized, ok := taskcore.NormalizeTaskStatus(*input.Status)
+		if !ok {
+			return repository.Task{}, taskcore.ErrInvalidStatus
+		}
+		status = normalized
+	}
+
+	// read the current assignees before replacing them: only the new ones get a notification
+	newlyAssigned := []uuid.UUID{}
+	if input.Assignees != nil {
+		current, err := txQueries.ListTaskAssignees(ctx, repository.ListTaskAssigneesParams{TaskID: existing.ID, WorkspaceID: actor.WorkspaceID})
+		if err != nil {
+			return repository.Task{}, err
+		}
+		already := make(map[uuid.UUID]bool, len(current))
+		for _, assignee := range current {
+			already[assignee.ID] = true
+		}
+		for _, assignee := range *input.Assignees {
+			if !already[assignee] {
+				newlyAssigned = append(newlyAssigned, assignee)
+			}
+		}
+	}
 
 	dueDateChanged := existing.DueDate.Valid != dueDate.Valid || (dueDate.Valid && !existing.DueDate.Time.Equal(dueDate.Time))
 
@@ -114,7 +144,7 @@ func Update(ctx context.Context, actor permissions.Actor, input UpdateInput) (re
 		WorkspaceID: actor.WorkspaceID,
 		Title:       title,
 		Description: description,
-		Status:      existing.Status,
+		Status:      status,
 		Priority:    priority,
 		DueDate:     dueDate,
 		ProjectID:   projectID,
@@ -126,6 +156,17 @@ func Update(ctx context.Context, actor permissions.Actor, input UpdateInput) (re
 	if dueDateChanged {
 		// a moved deadline deserves fresh due-soon/overdue notices
 		if err := txQueries.DeleteTaskReminders(ctx, existing.ID); err != nil {
+			return repository.Task{}, err
+		}
+	}
+
+	if input.Assignees != nil {
+		if err := taskcore.ReplaceTaskAssignees(ctx, txQueries, existing.ID, actor.WorkspaceID, *input.Assignees); err != nil {
+			return repository.Task{}, err
+		}
+	}
+	if input.LabelIDs != nil {
+		if err := taskcore.ReplaceTaskLabels(ctx, txQueries, existing.ID, actor.WorkspaceID, *input.LabelIDs); err != nil {
 			return repository.Task{}, err
 		}
 	}
@@ -146,6 +187,9 @@ func Update(ctx context.Context, actor permissions.Actor, input UpdateInput) (re
 	assigneeIds := make([]uuid.UUID, 0, len(assignees))
 	for _, assignee := range assignees {
 		assigneeIds = append(assigneeIds, assignee.ID)
+	}
+	if input.Assignees != nil {
+		notifications.NotifyTaskAssigned(ctx, queries, updated, actor.UserID, newlyAssigned)
 	}
 	go workflow.Dispatch(context.Background(), actor.WorkspaceID, workflow.TriggerTask, TaskTriggerPayload("updated", updated, assigneeIds), "task_updated:"+updated.ID.String()+":"+updated.UpdatedAt.Time.Format(time.RFC3339Nano))
 

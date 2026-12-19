@@ -12,14 +12,12 @@ import (
 
 // CollectFormElements flattens the form body into a map keyed by props.name, the key responses are submitted under.
 func CollectFormElements(formBody model.FormBody, elements map[string]model.FormElementType) {
-	for _, element := range formBody {
+	formBody.Walk(func(element model.FormElementType) bool {
 		if name, ok := element.Props["name"].(string); ok && name != "" {
 			elements[name] = element
 		}
-		if len(element.Children) > 0 {
-			CollectFormElements(element.Children, elements)
-		}
-	}
+		return true
+	})
 }
 
 func isEmptyResponse(value interface{}) bool {
@@ -171,16 +169,12 @@ type logicPage struct {
 // visibleElementCount matches browser page grouping, dropping hidden elements before deciding emptiness.
 func visibleElementCount(elements []model.FormElementType, responses map[string]interface{}) int {
 	count := 0
-	var walk func(items []model.FormElementType)
-	walk = func(items []model.FormElementType) {
-		for _, element := range items {
-			if ElementIsVisible(element, responses) {
-				count++
-			}
-			walk(element.Children)
+	model.FormBody(elements).Walk(func(element model.FormElementType) bool {
+		if ElementIsVisible(element, responses) {
+			count++
 		}
-	}
-	walk(elements)
+		return true
+	})
 	return count
 }
 

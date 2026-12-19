@@ -16,7 +16,9 @@ import (
 
 	"bizMate/internal/data/dbx"
 	"bizMate/internal/data/repository"
+	"bizMate/internal/platform/authn"
 	"bizMate/internal/platform/env"
+	"bizMate/internal/platform/shared"
 
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
@@ -243,13 +245,12 @@ func generateTwoFactorChallenge(user repository.User) (string, error) {
 			IssuedAt:  jwt.NewNumericDate(time.Now()),
 		},
 	}
-	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
-	return token.SignedString(twoFactorChallengeKey())
+	return authn.SignClaims(claims, twoFactorChallengeKey())
 }
 
 // twoFactorChallengeMatches rejects challenges minted before an email, password or verification change.
 func twoFactorChallengeMatches(user repository.User, email string, tokenVersion int64) bool {
-	return user.TokenVersion == tokenVersion && normalizeEmail(user.Email) == normalizeEmail(email) && user.EmailVerified
+	return user.TokenVersion == tokenVersion && shared.NormalizeEmail(user.Email) == shared.NormalizeEmail(email) && user.EmailVerified
 }
 
 func parseTwoFactorChallenge(token string) (uuid.UUID, string, int64, error) {
@@ -261,13 +262,7 @@ func parseTwoFactorChallenge(token string) (uuid.UUID, string, int64, error) {
 
 	for _, key := range keys {
 		claims := &twoFactorChallengeClaims{}
-		parsed, err := jwt.ParseWithClaims(token, claims, func(t *jwt.Token) (interface{}, error) {
-			if t.Method.Alg() != jwt.SigningMethodHS256.Alg() {
-				return nil, fmt.Errorf("unexpected signing method")
-			}
-			return key, nil
-		})
-		if err != nil || !parsed.Valid || claims.Purpose != twoFactorChallengePurpose {
+		if err := authn.ParseClaims(token, key, claims); err != nil || claims.Purpose != twoFactorChallengePurpose {
 			continue
 		}
 		userID, err := uuid.Parse(claims.UserID)

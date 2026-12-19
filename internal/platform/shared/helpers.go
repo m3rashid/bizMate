@@ -30,6 +30,11 @@ func SafeNotificationLink(link string) string {
 	return link
 }
 
+// NormalizeEmail lowercases emails (RFC 5321); mixed-case squatting defeated uniqueness and hijacked invites.
+func NormalizeEmail(email string) string {
+	return strings.ToLower(strings.TrimSpace(email))
+}
+
 func Ternary[T any](condition bool, trueVal T, falseVal T) T {
 	if condition {
 		return trueVal

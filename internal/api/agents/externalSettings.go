@@ -91,7 +91,7 @@ func allowClient(w http.ResponseWriter, r *http.Request) error {
 	if _, err := txQueries.UpsertAllowedClient(r.Context(), repository.UpsertAllowedClientParams{
 		WorkspaceID:     workspaceId,
 		ClientID:        clientID,
-		MaxScopes:       marshalScopes(req.MaxScopes),
+		MaxScopes:       oauthdomain.MarshalScopes(req.MaxScopes),
 		RequireApproval: req.RequireApproval,
 	}); err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
@@ -225,7 +225,7 @@ func approvePendingClient(w http.ResponseWriter, r *http.Request) error {
 	if _, err := txQueries.UpsertAllowedClient(r.Context(), repository.UpsertAllowedClientParams{
 		WorkspaceID:     workspaceId,
 		ClientID:        clientID,
-		MaxScopes:       marshalScopes(req.MaxScopes),
+		MaxScopes:       oauthdomain.MarshalScopes(req.MaxScopes),
 		RequireApproval: req.RequireApproval,
 	}); err != nil {
 		return httpx.NewError(http.StatusInternalServerError)

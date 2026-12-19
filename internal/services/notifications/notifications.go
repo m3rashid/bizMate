@@ -22,7 +22,7 @@ var Categories = []string{FormResponseCategory, TaskAssignedCategory, TaskCommen
 // IsCategory reports whether category is one a user can configure.
 func IsCategory(category string) bool {
 	for _, known := range Categories {
-		if known == category {
+		if category == known {
 			return true
 		}
 	}
@@ -50,18 +50,45 @@ func NotifyWorkflowAction(
 	link string,
 	entityID uuid.UUID,
 ) {
+	notifyWorkspaceUsers(ctx, queries, workspaceID, userIDs, WorkflowCategory, title, body, link, entityID)
+}
+
+// NotifyAgentUser creates an inbox row about an agent event honoring preferences; best-effort, never fails the run.
+func NotifyAgentUser(
+	ctx context.Context,
+	queries *repository.Queries,
+	workspaceID uuid.UUID,
+	userID uuid.UUID,
+	title string,
+	body string,
+	link string,
+	entityID uuid.UUID,
+) {
+	notifyWorkspaceUsers(ctx, queries, workspaceID, []uuid.UUID{userID}, AgentCategory, title, body, link, entityID)
+}
+
+// notifyWorkspaceUsers writes one inbox row per recipient, deduplicated and honoring preferences.
+func notifyWorkspaceUsers(
+	ctx context.Context,
+	queries *repository.Queries,
+	workspaceID uuid.UUID,
+	userIDs []uuid.UUID,
+	category string,
+	title, body, link string,
+	entityID uuid.UUID,
+) {
+	// a stored href is rendered in the inbox: never keep javascript:/data:
+	safeLink := shared.SafeNotificationLink(link)
+	if safeLink == "" {
+		safeLink = "/app/" + workspaceID.String()
+	}
+
 	seen := map[uuid.UUID]bool{}
 	for _, userID := range userIDs {
 		if userID == uuid.Nil || seen[userID] {
 			continue
 		}
 		seen[userID] = true
-
-		// a stored href is rendered in the inbox: never keep javascript:/data:
-		safeLink := shared.SafeNotificationLink(link)
-		if safeLink == "" {
-			safeLink = "/app/" + workspaceID.String()
-		}
 
 		member, err := queries.IsUserWorkspaceMember(ctx, repository.IsUserWorkspaceMemberParams{
 			UserID:      userID,
@@ -78,7 +105,7 @@ func NotifyWorkflowAction(
 		if err != nil {
 			continue
 		}
-		inApp, email := ResolveNotificationDelivery(stored, WorkflowCategory)
+		inApp, email := ResolveNotificationDelivery(stored, category)
 		if !inApp && !email {
 			continue
 		}
@@ -92,7 +119,7 @@ func NotifyWorkflowAction(
 			ID:           id,
 			WorkspaceID:  workspaceID,
 			UserID:       userID,
-			Category:     WorkflowCategory,
+			Category:     category,
 			Title:        title,
 			Body:         body,
 			Link:         safeLink,
@@ -103,64 +130,4 @@ func NotifyWorkflowAction(
 			continue
 		}
 	}
-}
-
-// NotifyAgentUser creates an inbox row about an agent event honoring preferences; best-effort, never fails the run.
-func NotifyAgentUser(
-	ctx context.Context,
-	queries *repository.Queries,
-	workspaceID uuid.UUID,
-	userID uuid.UUID,
-	title string,
-	body string,
-	link string,
-	entityID uuid.UUID,
-) {
-	if userID == uuid.Nil {
-		return
-	}
-
-	member, err := queries.IsUserWorkspaceMember(ctx, repository.IsUserWorkspaceMemberParams{
-		UserID:      userID,
-		WorkspaceID: workspaceID,
-	})
-	if err != nil || !member {
-		return
-	}
-
-	stored, err := queries.GetNotificationPreferences(ctx, repository.GetNotificationPreferencesParams{
-		UserID:      userID,
-		WorkspaceID: workspaceID,
-	})
-	if err != nil {
-		return
-	}
-	inApp, email := ResolveNotificationDelivery(stored, AgentCategory)
-	if !inApp && !email {
-		return
-	}
-
-	id, err := shared.GenerateUuidV7()
-	if err != nil {
-		return
-	}
-
-	// a stored href is rendered in the inbox: never keep javascript:/data:
-	safeLink := shared.SafeNotificationLink(link)
-	if safeLink == "" {
-		safeLink = "/app/" + workspaceID.String()
-	}
-
-	_, _ = queries.CreateNotification(ctx, repository.CreateNotificationParams{
-		ID:           id,
-		WorkspaceID:  workspaceID,
-		UserID:       userID,
-		Category:     AgentCategory,
-		Title:        title,
-		Body:         body,
-		Link:         safeLink,
-		EntityID:     pgtype.UUID{Bytes: entityID, Valid: entityID != uuid.Nil},
-		InApp:        inApp,
-		PendingEmail: email,
-	})
 }

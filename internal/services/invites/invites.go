@@ -18,13 +18,13 @@ import (
 
 // Create records the invite, checks the inviter can grant Member, and emails the link (best-effort).
 func Create(ctx context.Context, queries *repository.Queries, workspaceID, inviterID uuid.UUID, email string) (uuid.UUID, error) {
-	email = NormalizeEmail(email)
+	email = shared.NormalizeEmail(email)
 	// the agent tool passes the model's string through: a malformed address means an unclaimable invite and invalid To
 	parsed, err := netmail.ParseAddress(email)
 	if err != nil {
 		return uuid.Nil, httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(ctx, "Invalid email address"))
 	}
-	email = NormalizeEmail(parsed.Address)
+	email = shared.NormalizeEmail(parsed.Address)
 	inviteID, err := shared.GenerateUuidV7()
 	if err != nil {
 		return uuid.Nil, err

@@ -82,43 +82,35 @@ func validateFormElementInstance(el model.FormElementType) []model.FormValidatio
 }
 
 func collectElementNames(els []model.FormElementType, names map[string]bool) {
-	for _, el := range els {
+	model.FormBody(els).Walk(func(el model.FormElementType) bool {
 		if name, ok := el.Props["name"].(string); ok && name != "" {
 			names[name] = true
 		}
-		collectElementNames(el.Children, names)
-	}
+		return true
+	})
 }
 
 // countPages counts the pages a form body renders as: one more than its page breaks.
 func countPages(els []model.FormElementType) int {
 	pages := 1
-	var walk func([]model.FormElementType)
-	walk = func(items []model.FormElementType) {
-		for _, el := range items {
-			if el.Name == model.PageBreak {
-				pages++
-			}
-			walk(el.Children)
+	model.FormBody(els).Walk(func(el model.FormElementType) bool {
+		if el.Name == model.PageBreak {
+			pages++
 		}
-	}
-	walk(els)
+		return true
+	})
 	return pages
 }
 
 // FieldNames flattens the form body into field names, mirroring the keys responses are submitted under.
 func FieldNames(formBody model.FormBody) []string {
 	names := []string{}
-	var walk func(model.FormBody)
-	walk = func(elements model.FormBody) {
-		for _, element := range elements {
-			if name, ok := element.Props["name"].(string); ok && name != "" {
-				names = append(names, name)
-			}
-			walk(element.Children)
+	formBody.Walk(func(element model.FormElementType) bool {
+		if name, ok := element.Props["name"].(string); ok && name != "" {
+			names = append(names, name)
 		}
-	}
-	walk(formBody)
+		return true
+	})
 	return names
 }
 

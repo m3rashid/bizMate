@@ -218,7 +218,7 @@ func sendWorkspaceInvite(w http.ResponseWriter, r *http.Request) error {
 		go jobs.LogErrorFor(send_workspace_invite, userEmail, workspaceId, repository.WorkspaceInviteObjectType, err)
 		return httpx.NewError(http.StatusBadRequest, err.Error())
 	}
-	reqBody.Email = normalizeEmail(reqBody.Email)
+	reqBody.Email = shared.NormalizeEmail(reqBody.Email)
 
 	queries := httpx.QueriesFromContext(r.Context())
 
@@ -299,7 +299,7 @@ func resendWorkspaceInvite(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	// only the invited address may trigger a resend, and a miss looks like any unknown invite so ids cannot be probed.
-	if !strings.EqualFold(invite.Email, normalizeEmail(userEmail)) {
+	if !strings.EqualFold(invite.Email, shared.NormalizeEmail(userEmail)) {
 		return httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Invite not found"))
 	}
 

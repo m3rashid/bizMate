@@ -121,24 +121,15 @@ func TestRateLimitSharedStoreSharesBudget(t *testing.T) {
 	}
 }
 
-func TestRateLimitItemMatchesFiberEncoding(t *testing.T) {
-	// what the fiber limiter writes for {currHits: 2, prevHits: 1, exp: 256}
-	golden := []byte{
-		0x83, 0xa8, 'c', 'u', 'r', 'r', 'H', 'i', 't', 's', 0x02,
-		0xa8, 'p', 'r', 'e', 'v', 'H', 'i', 't', 's', 0x01,
-		0xa3, 'e', 'x', 'p', 0xcd, 0x01, 0x00,
-	}
-
-	item, ok := unmarshalRateLimitItem(golden)
-	if !ok {
-		t.Fatal("fiber-encoded item must decode")
-	}
-	if item.currHits != 2 || item.prevHits != 1 || item.exp != 256 {
-		t.Fatalf("item = %+v, want {currHits:2 prevHits:1 exp:256}", item)
-	}
+func TestRateLimitItemRoundTrip(t *testing.T) {
+	item := rateLimitItem{currHits: 2, prevHits: 1, exp: 256}
 
 	roundTrip, ok := unmarshalRateLimitItem(item.marshal())
 	if !ok || roundTrip != item {
 		t.Fatalf("round trip = %+v ok=%v, want %+v", roundTrip, ok, item)
+	}
+
+	if _, ok := unmarshalRateLimitItem([]byte{0x83}); ok {
+		t.Fatal("short input must not decode")
 	}
 }

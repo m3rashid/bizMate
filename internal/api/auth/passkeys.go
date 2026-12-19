@@ -124,7 +124,7 @@ func setCeremonyCookie(w http.ResponseWriter, purpose string, user *repository.U
 		claims.UserID = user.ID.String()
 		claims.TokenVersion = user.TokenVersion
 	}
-	token, err := jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString(webauthnCeremonyKey())
+	token, err := authn.SignClaims(claims, webauthnCeremonyKey())
 	if err != nil {
 		return err
 	}
@@ -138,13 +138,7 @@ func readCeremonyCookie(r *http.Request, purpose string) (*webauthnCeremonyClaim
 		return nil, nil, httpx.NewError(http.StatusUnauthorized)
 	}
 	claims := &webauthnCeremonyClaims{}
-	parsed, err := jwt.ParseWithClaims(token, claims, func(t *jwt.Token) (interface{}, error) {
-		if t.Method.Alg() != jwt.SigningMethodHS256.Alg() {
-			return nil, httpx.NewError(http.StatusUnauthorized)
-		}
-		return webauthnCeremonyKey(), nil
-	})
-	if err != nil || !parsed.Valid || claims.Purpose != purpose {
+	if err := authn.ParseClaims(token, webauthnCeremonyKey(), claims); err != nil || claims.Purpose != purpose {
 		return nil, nil, httpx.NewError(http.StatusUnauthorized)
 	}
 	raw, err := base64.StdEncoding.DecodeString(claims.Session)

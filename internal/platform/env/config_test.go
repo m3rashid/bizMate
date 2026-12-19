@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -119,5 +120,37 @@ func TestSetupEnvLoadsGivenPaths(t *testing.T) {
 
 	if got := os.Getenv("BIZMATE_SETUP_ENV_TEST"); got != "loaded" {
 		t.Fatalf("env file not loaded: got %q", got)
+	}
+}
+
+// Every variable the env package reads must be documented in cmd/api/.env.sample,
+// so a new setting cannot land as an undocumented silent default.
+func TestEnvKeysAreDocumented(t *testing.T) {
+	configSrc, err := os.ReadFile("config.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sample, err := os.ReadFile(filepath.Join("..", "..", "..", "cmd", "api", ".env.sample"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	documented := map[string]bool{}
+	keyLine := regexp.MustCompile(`^\s*#?\s*([A-Z][A-Z0-9_]*)=`)
+	for _, line := range strings.Split(string(sample), "\n") {
+		if match := keyLine.FindStringSubmatch(line); match != nil {
+			documented[match[1]] = true
+		}
+	}
+
+	readKey := regexp.MustCompile(`getEnv(?:Int|Duration)?\("([A-Z0-9_]+)"`)
+	missing := []string{}
+	for _, match := range readKey.FindAllStringSubmatch(string(configSrc), -1) {
+		if !documented[match[1]] {
+			missing = append(missing, match[1])
+		}
+	}
+	if len(missing) > 0 {
+		t.Fatalf("env vars read by config.go but missing from cmd/api/.env.sample: %v", missing)
 	}
 }

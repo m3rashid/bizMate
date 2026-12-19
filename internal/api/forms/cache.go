@@ -8,7 +8,7 @@ import (
 	"github.com/google/uuid"
 )
 
-var localFormAnalyticsCache *dbx.LocalCache[string, FormAnalysisResponse] = dbx.NewLocalCache[string, FormAnalysisResponse]("formAnalytics", 100, 1*time.Hour, nil)
+var localFormAnalyticsCache *dbx.LocalCache[string, FormAnalysisResponse] = dbx.NewLocalCache[string, FormAnalysisResponse](100, 1*time.Hour)
 
 func addFormAnalyticsToCache(formId uuid.UUID, formAnalytics FormAnalysisResponse) {
 	localFormAnalyticsCache.Set(formId.String(), formAnalytics)

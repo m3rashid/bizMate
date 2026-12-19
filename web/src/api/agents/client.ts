@@ -2,7 +2,7 @@
 
 import { apiClient } from '@/api/config';
 import { queryKeys } from '@/api/queryKeys';
-import { AgentDetail, AgentRunDetail, AgentUndoRequested, CreateAgentRequest, UpdateAgentApprovalPolicyRequest } from '@/api/generated/contracts';
+import { AgentRunDetail, AgentUndoRequested, CreateAgentRequest, UpdateAgentApprovalPolicyRequest } from '@/api/generated/contracts';
 import { Agent, AgentConnection, AgentRun, AgentUsage, ApiResponse, ApprovalDetail, ExternalClients, WorkspaceAgentPolicy } from '@/utils/types';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
@@ -17,7 +17,7 @@ export function useGetAgentsQuery(workspaceId: string, enabled = true) {
 export function useCreateAgentMutation(workspaceId: string) {
 	const queryClient = useQueryClient();
 	return useMutation({
-		mutationFn: (input: CreateAgentRequest) => apiClient<ApiResponse<AgentDetail>>(`/${workspaceId}/agents/create`, { method: 'POST', data: input }),
+		mutationFn: (input: CreateAgentRequest) => apiClient<ApiResponse<Agent>>(`/${workspaceId}/agents/create`, { method: 'POST', data: input }),
 		onSuccess: () => queryClient.invalidateQueries({ queryKey: [queryKeys.agents, workspaceId] }),
 	});
 }
@@ -26,7 +26,7 @@ export function useUpdateAgentApprovalPolicyMutation(workspaceId: string) {
 	const queryClient = useQueryClient();
 	return useMutation({
 		mutationFn: (input: { agentId: string; approvalPolicy: UpdateAgentApprovalPolicyRequest['approval_policy'] }) =>
-			apiClient<ApiResponse<AgentDetail>>(`/${workspaceId}/agents/one/${input.agentId}/approval-policy`, {
+			apiClient<ApiResponse<Agent>>(`/${workspaceId}/agents/one/${input.agentId}/approval-policy`, {
 				method: 'POST',
 				data: { approval_policy: input.approvalPolicy },
 			}),

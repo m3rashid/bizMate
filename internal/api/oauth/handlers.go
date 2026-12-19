@@ -399,7 +399,7 @@ func decideAuthorize(w http.ResponseWriter, r *http.Request) error {
 		UserID:      userId,
 		ClientID:    clientID,
 		WorkspaceID: workspaceID,
-		Scopes:      marshalScopes(granted),
+		Scopes:      oauthdomain.MarshalScopes(granted),
 		Decision:    decision,
 	}); err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
@@ -510,9 +510,4 @@ func revokeToken(w http.ResponseWriter, r *http.Request) error {
 	}
 	httpx.SendStatus(w, http.StatusOK)
 	return nil
-}
-
-func marshalScopes(scopes []string) []byte {
-	raw, _ := json.Marshal(scopes)
-	return raw
 }

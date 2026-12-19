@@ -5,8 +5,6 @@ import (
 	"bizMate/internal/domain/model"
 	"bizMate/internal/platform/i18n"
 	"context"
-	"strings"
-	"time"
 )
 
 const create_form = "create_form"
@@ -15,32 +13,9 @@ const delete_form = "delete_form"
 const update_form_body = "update_form_body"
 const create_form_response = "create_form_response"
 
-func normalizeFormTitle(title string) (string, bool) {
-	title = strings.TrimSpace(title)
-	return title, title != ""
-}
-
 // formFieldNames flattens the form body into field names, mirroring the keys responses are submitted under.
 func formFieldNames(formBody model.FormBody) []string {
 	return formdomain.FieldNames(formBody)
-}
-
-// parseResponseFilterTime accepts RFC3339 or YYYY-MM-DD; a date-only upper bound covers the whole day, not midnight.
-func parseResponseFilterTime(raw string, isUpperBound bool) (*time.Time, error) {
-	if raw == "" {
-		return nil, nil
-	}
-	if parsed, err := time.Parse(time.RFC3339, raw); err == nil {
-		return &parsed, nil
-	}
-	parsed, err := time.Parse("2006-01-02", raw)
-	if err != nil {
-		return nil, err
-	}
-	if isUpperBound {
-		parsed = parsed.Add(24*time.Hour - time.Nanosecond)
-	}
-	return &parsed, nil
 }
 
 type FormAnalysisResponse struct {

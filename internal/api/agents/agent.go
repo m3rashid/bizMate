@@ -90,7 +90,7 @@ func createAgent(w http.ResponseWriter, r *http.Request) error {
 	})
 
 	httpx.SendJSON(w, http.StatusCreated,
-		httpx.SendResponse(contracts.AgentDetailFromModel(created), i18n.ToLocalStringCtx(r.Context(), "Agent created successfully")),
+		httpx.SendResponse(contracts.AgentFromModel(created), i18n.ToLocalStringCtx(r.Context(), "Agent created successfully")),
 	)
 	return nil
 }
@@ -149,7 +149,7 @@ func getAgent(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	httpx.SendJSON(w, http.StatusOK,
-		httpx.SendResponse(contracts.AgentDetailFromModel(agent), i18n.ToLocalStringCtx(r.Context(), "Agent fetched successfully")),
+		httpx.SendResponse(contracts.AgentFromModel(agent), i18n.ToLocalStringCtx(r.Context(), "Agent fetched successfully")),
 	)
 	return nil
 }
@@ -234,7 +234,7 @@ func updateAgentApprovalPolicy(w http.ResponseWriter, r *http.Request) error {
 	})
 
 	httpx.SendJSON(w, http.StatusOK,
-		httpx.SendResponse(contracts.AgentDetailFromModel(updated), i18n.ToLocalStringCtx(r.Context(), "Agent updated successfully")),
+		httpx.SendResponse(contracts.AgentFromModel(updated), i18n.ToLocalStringCtx(r.Context(), "Agent updated successfully")),
 	)
 	return nil
 }

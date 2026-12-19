@@ -16,6 +16,7 @@ import (
 	"bizMate/internal/platform/i18n"
 	"bizMate/internal/platform/jobs"
 	"bizMate/internal/platform/mailer"
+	"bizMate/internal/platform/shared"
 	oauthdomain "bizMate/internal/services/oauth"
 	"bizMate/internal/services/usertokens"
 
@@ -185,7 +186,7 @@ func changeEmail(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Password is incorrect"))
 	}
 
-	newEmail := normalizeEmail(reqBody.Email)
+	newEmail := shared.NormalizeEmail(reqBody.Email)
 	if newEmail == user.Email {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "This is already your email address"))
 	}

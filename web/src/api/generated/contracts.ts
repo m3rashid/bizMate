@@ -32,21 +32,6 @@ export interface Agent {
   created_at: string;
   updated_at: string;
 }
-/**
- * AgentDetail is the full agent document; fields are flat because tygo does not flatten Go embedding.
- */
-export interface AgentDetail {
-  id: uuid;
-  workspace_id: uuid;
-  owner_id: uuid;
-  kind: string;
-  name: string;
-  avatar: string;
-  status: string;
-  approval_policy: string;
-  created_at: string;
-  updated_at: string;
-}
 export interface AgentRun {
   id: uuid;
   agent_id: uuid;

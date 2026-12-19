@@ -33,11 +33,6 @@ func LoadApprovalFloor(ctx context.Context, queries *repository.Queries, workspa
 	return floor
 }
 
-// NeedsHumanApproval is the shared write policy for the internal runtime and MCP.
-func NeedsHumanApproval(tool Tool, approvalPolicy string, approvalFloor map[string]bool) bool {
-	return needsHumanApproval(tool, approvalPolicy, approvalFloor)
-}
-
 // needsHumanApproval: writes need a person; act-within-scope never covers high-risk writes or approval-floor objects.
 func needsHumanApproval(tool Tool, approvalPolicy string, approvalFloor map[string]bool) bool {
 	if tool.Risk == RiskRead {

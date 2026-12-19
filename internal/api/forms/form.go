@@ -32,7 +32,7 @@ func createNewForm(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, err.Error())
 	}
 
-	title, validTitle := normalizeFormTitle(reqBody.Title)
+	title, validTitle := formdomain.NormalizeFormTitle(reqBody.Title)
 	if !validTitle {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Title")+i18n.ToLocalStringCtx(r.Context(), "is required"))
 	}
@@ -213,7 +213,7 @@ func updateFormById(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, err.Error())
 	}
 
-	title, validTitle := normalizeFormTitle(reqBody.Title)
+	title, validTitle := formdomain.NormalizeFormTitle(reqBody.Title)
 	if !validTitle {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Title")+i18n.ToLocalStringCtx(r.Context(), "is required"))
 	}

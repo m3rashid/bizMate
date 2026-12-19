@@ -37,13 +37,7 @@ func GenerateJWT(userId uuid.UUID, email string, avatar string, tokenVersion int
 		},
 	}
 
-	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
-	tokenString, err := token.SignedString([]byte(env.Env.SessionSecret))
-	if err != nil {
-		return "", err
-	}
-
-	return tokenString, nil
+	return SignClaims(claims, []byte(env.Env.SessionSecret))
 }
 
 // sessionSnapshot is the single row the auth middleware needs per request.
@@ -105,15 +99,8 @@ func parseTokenToClaims(tokenString string) (*Claims, error) {
 	}
 
 	clientToken := tokenString[7:]
-	token, err := jwt.ParseWithClaims(clientToken, &Claims{}, func(token *jwt.Token) (interface{}, error) {
-		return []byte(env.Env.SessionSecret), nil
-	})
-	if err != nil {
-		return &Claims{}, err
-	}
-
-	claims, ok := token.Claims.(*Claims)
-	if !ok {
+	claims := &Claims{}
+	if err := ParseClaims(clientToken, []byte(env.Env.SessionSecret), claims); err != nil {
 		return &Claims{}, err
 	}
 	return claims, nil

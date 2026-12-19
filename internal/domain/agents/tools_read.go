@@ -269,25 +269,6 @@ type listFormResponsesInput struct {
 	Limit      int    `json:"limit" min:"1" max:"50" optional:"true"`
 }
 
-// parseFilterTime accepts RFC3339 or YYYY-MM-DD; a date-only upper bound covers the whole day.
-func parseFilterTime(raw string, isUpperBound bool) (*time.Time, error) {
-	raw = strings.TrimSpace(raw)
-	if raw == "" {
-		return nil, nil
-	}
-	if parsed, err := time.Parse(time.RFC3339, raw); err == nil {
-		return &parsed, nil
-	}
-	parsed, err := time.Parse("2006-01-02", raw)
-	if err != nil {
-		return nil, ErrInvalidInput
-	}
-	if isUpperBound {
-		parsed = parsed.Add(24*time.Hour - time.Nanosecond)
-	}
-	return &parsed, nil
-}
-
 func listFormResponsesTool() Tool {
 	return NewReadTool("forms.responses.list", "List responses submitted to a form, newest first, optionally filtered by text, status, assignee or date range.",
 		repository.FormResponsesObjectType,
@@ -307,10 +288,10 @@ func listFormResponsesTool() Tool {
 				filter.SearchFields = formdomain.FieldNames(form.FormBody)
 			}
 			if in.Status != "" {
-				if in.Status != "new" && in.Status != "reviewed" && in.Status != "archived" {
+				status, ok := formdomain.NormalizeResponseStatus(in.Status)
+				if !ok {
 					return nil, ErrInvalidInput
 				}
-				status := in.Status
 				filter.Status = &status
 			}
 			if in.AssigneeID != "" {
@@ -322,10 +303,10 @@ func listFormResponsesTool() Tool {
 				}
 				filter.AssigneeID = &assignee
 			}
-			if filter.From, err = parseFilterTime(in.From, false); err != nil {
+			if filter.From, err = formdomain.ParseResponseFilterTime(in.From, false); err != nil {
 				return nil, err
 			}
-			if filter.To, err = parseFilterTime(in.To, true); err != nil {
+			if filter.To, err = formdomain.ParseResponseFilterTime(in.To, true); err != nil {
 				return nil, err
 			}
 			return repository.PaginateFormResponses(ctx, env.Queries, repository.PaginateFormResponsesParams{

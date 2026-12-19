@@ -14,6 +14,7 @@ import (
 	"bizMate/internal/platform/i18n"
 	"bizMate/internal/platform/jobs"
 	"bizMate/internal/platform/mailer"
+	"bizMate/internal/platform/shared"
 	"bizMate/internal/services/usertokens"
 
 	"github.com/google/uuid"
@@ -71,7 +72,7 @@ func resendVerificationEmail(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, err.Error())
 	}
 
-	email := normalizeEmail(reqBody.Email)
+	email := shared.NormalizeEmail(reqBody.Email)
 	genericMessage := i18n.ToLocalStringCtx(r.Context(), "If an account with that email exists, a verification link has been sent")
 
 	// same generic response while cooling down, checked before the lookup so the throttle cannot enumerate accounts.

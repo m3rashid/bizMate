@@ -198,7 +198,7 @@ func authCallback(w http.ResponseWriter, r *http.Request) error {
 		http.Redirect(w, r, getRedirectUrl(false, "error=auth_failed"), http.StatusFound)
 		return nil
 	}
-	authCallbackUser.Email = normalizeEmail(authCallbackUser.Email)
+	authCallbackUser.Email = shared.NormalizeEmail(authCallbackUser.Email)
 	if authCallbackUser.Email == "" {
 		http.Redirect(w, r, getRedirectUrl(false, "error=auth_failed"), http.StatusFound)
 		return nil
