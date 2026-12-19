@@ -2,10 +2,10 @@ package agents
 
 import (
 	"context"
-	"strings"
 	"time"
 
 	"bizMate/internal/data/repository"
+	"bizMate/internal/domain/model"
 	"bizMate/internal/platform/shared"
 
 	"github.com/google/uuid"
@@ -17,29 +17,6 @@ func timeOrZero(value *time.Time) time.Time {
 		return time.Time{}
 	}
 	return *value
-}
-
-var projectStatuses = []string{"active", "paused", "completed", "archived"}
-
-func normalizeProjectStatus(status string) (string, bool) {
-	status = strings.TrimSpace(status)
-	if status == "" {
-		return "active", true
-	}
-	for _, known := range projectStatuses {
-		if known == status {
-			return status, true
-		}
-	}
-	return "", false
-}
-
-func normalizeProjectName(name string) (string, bool) {
-	name = strings.TrimSpace(name)
-	if name == "" || len([]rune(name)) > 150 {
-		return "", false
-	}
-	return name, true
 }
 
 // checkProjectMembers validates every member before any write, so a bad id cannot leave a half-applied project.
@@ -58,18 +35,6 @@ func checkProjectMembers(ctx context.Context, env ToolEnv, members []uuid.UUID) 
 	return nil
 }
 
-func replaceProjectMembers(ctx context.Context, queries *repository.Queries, projectID, workspaceID uuid.UUID, members []uuid.UUID) error {
-	if err := queries.RemoveAllProjectMembers(ctx, repository.RemoveAllProjectMembersParams{ProjectID: projectID, WorkspaceID: workspaceID}); err != nil {
-		return err
-	}
-	for _, member := range members {
-		if err := queries.AddProjectMember(ctx, repository.AddProjectMemberParams{ProjectID: projectID, UserID: member, WorkspaceID: workspaceID}); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
 type createProjectInput struct {
 	Name        string      `json:"name"`
 	Description string      `json:"description" optional:"true"`
@@ -80,11 +45,11 @@ type createProjectInput struct {
 
 func createProjectTool() Tool {
 	return NewQueriesTool("projects.create", func(ctx context.Context, env ToolEnv, in createProjectInput) (map[string]string, error) {
-		name, ok := normalizeProjectName(in.Name)
+		name, ok := model.NormalizeProjectName(in.Name)
 		if !ok {
 			return nil, ErrInvalidInput
 		}
-		status, ok := normalizeProjectStatus(in.Status)
+		status, ok := model.NormalizeProjectStatus(in.Status)
 		if !ok {
 			return nil, ErrInvalidInput
 		}
@@ -111,7 +76,7 @@ func createProjectTool() Tool {
 		}); err != nil {
 			return nil, err
 		}
-		if err := replaceProjectMembers(ctx, env.Queries, id, env.Actor.WorkspaceID, in.Members); err != nil {
+		if err := repository.ReplaceProjectMembers(ctx, env.Queries, id, env.Actor.WorkspaceID, in.Members); err != nil {
 			return nil, err
 		}
 		return map[string]string{"id": id.String()}, nil
@@ -142,7 +107,7 @@ func updateProjectTool() Tool {
 		if err != nil {
 			return nil, err
 		}
-		name, ok := normalizeProjectName(in.Name)
+		name, ok := model.NormalizeProjectName(in.Name)
 		if !ok {
 			return nil, ErrInvalidInput
 		}
@@ -152,7 +117,7 @@ func updateProjectTool() Tool {
 		}
 		status := existing.Status
 		if in.Status != nil {
-			if status, ok = normalizeProjectStatus(*in.Status); !ok {
+			if status, ok = model.NormalizeProjectStatus(*in.Status); !ok {
 				return nil, ErrInvalidInput
 			}
 		}
@@ -182,7 +147,7 @@ func updateProjectTool() Tool {
 			return nil, err
 		}
 		if in.Members != nil {
-			if err := replaceProjectMembers(ctx, env.Queries, existing.ID, existing.WorkspaceID, in.Members); err != nil {
+			if err := repository.ReplaceProjectMembers(ctx, env.Queries, existing.ID, existing.WorkspaceID, in.Members); err != nil {
 				return nil, err
 			}
 		}
