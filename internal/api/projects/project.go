@@ -81,31 +81,29 @@ func createProject(w http.ResponseWriter, r *http.Request) error {
 
 	queries := httpx.QueriesFromContext(r.Context())
 
-	tx, txQueries, err := httpx.BeginTx(r.Context())
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	defer tx.Rollback(r.Context())
+	var project repository.Project
+	if err := queries.WithinTx(r.Context(), func(txQueries *repository.Queries) error {
 
-	project, err := txQueries.CreateProject(r.Context(), repository.CreateProjectParams{
-		ID:          id,
-		WorkspaceID: workspaceId,
-		Name:        name,
-		Description: reqBody.Description,
-		Status:      status,
-		TargetDate:  taskcore.ToPgTimestamptz(reqBody.TargetDate),
-		CreatedByID: userId,
-	})
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
+		project, err = txQueries.CreateProject(r.Context(), repository.CreateProjectParams{
+			ID:          id,
+			WorkspaceID: workspaceId,
+			Name:        name,
+			Description: reqBody.Description,
+			Status:      status,
+			TargetDate:  taskcore.ToPgTimestamptz(reqBody.TargetDate),
+			CreatedByID: userId,
+		})
+		if err != nil {
+			return httpx.NewError(http.StatusInternalServerError)
+		}
 
-	if err := replaceProjectMembersHTTP(r.Context(), txQueries, project.ID, workspaceId, reqBody.Members); err != nil {
+		if err := replaceProjectMembersHTTP(r.Context(), txQueries, project.ID, workspaceId, reqBody.Members); err != nil {
+			return err
+		}
+
+		return nil
+	}); err != nil {
 		return err
-	}
-
-	if err := tx.Commit(r.Context()); err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
 	}
 
 	detail, err := loadProjectDetail(r.Context(), queries, project)
@@ -160,33 +158,30 @@ func updateProject(w http.ResponseWriter, r *http.Request) error {
 		targetDate = taskcore.ToPgTimestamptz(reqBody.TargetDate)
 	}
 
-	tx, txQueries, err := httpx.BeginTx(r.Context())
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	defer tx.Rollback(r.Context())
+	if err := queries.WithinTx(r.Context(), func(txQueries *repository.Queries) error {
 
-	if err := txQueries.UpdateProject(r.Context(), repository.UpdateProjectParams{
-		ID:          existing.ID,
-		WorkspaceID: workspaceId,
-		Name:        name,
-		Description: description,
-		Status:      status,
-		TargetDate:  targetDate,
-		UpdatedByID: pgtype.UUID{Bytes: userId, Valid: true},
-	}); err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-
-	// members are optional: an absent field leaves the project's members untouched
-	if reqBody.Members != nil {
-		if err := replaceProjectMembersHTTP(r.Context(), txQueries, existing.ID, workspaceId, reqBody.Members); err != nil {
-			return err
+		if err := txQueries.UpdateProject(r.Context(), repository.UpdateProjectParams{
+			ID:          existing.ID,
+			WorkspaceID: workspaceId,
+			Name:        name,
+			Description: description,
+			Status:      status,
+			TargetDate:  targetDate,
+			UpdatedByID: pgtype.UUID{Bytes: userId, Valid: true},
+		}); err != nil {
+			return httpx.NewError(http.StatusInternalServerError)
 		}
-	}
 
-	if err := tx.Commit(r.Context()); err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
+		// members are optional: an absent field leaves the project's members untouched
+		if reqBody.Members != nil {
+			if err := replaceProjectMembersHTTP(r.Context(), txQueries, existing.ID, workspaceId, reqBody.Members); err != nil {
+				return err
+			}
+		}
+
+		return nil
+	}); err != nil {
+		return err
 	}
 
 	updated, err := queries.GetProjectById(r.Context(), repository.GetProjectByIdParams{ID: existing.ID, WorkspaceID: workspaceId})
@@ -220,21 +215,18 @@ func deleteProject(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
 
-	tx, txQueries, err := httpx.BeginTx(r.Context())
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	defer tx.Rollback(r.Context())
+	if err := queries.WithinTx(r.Context(), func(txQueries *repository.Queries) error {
 
-	// tasks outlive the project: drop the reference so kept tasks don't point at a deleted row
-	if err := txQueries.UnassignProjectFromTasks(r.Context(), repository.UnassignProjectFromTasksParams{ProjectID: pgtype.UUID{Bytes: projectId, Valid: true}, WorkspaceID: workspaceId}); err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	if err := txQueries.DeleteProject(r.Context(), repository.DeleteProjectParams{ID: projectId, WorkspaceID: workspaceId}); err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	if err := tx.Commit(r.Context()); err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
+		// tasks outlive the project: drop the reference so kept tasks don't point at a deleted row
+		if err := txQueries.UnassignProjectFromTasks(r.Context(), repository.UnassignProjectFromTasksParams{ProjectID: pgtype.UUID{Bytes: projectId, Valid: true}, WorkspaceID: workspaceId}); err != nil {
+			return httpx.NewError(http.StatusInternalServerError)
+		}
+		if err := txQueries.DeleteProject(r.Context(), repository.DeleteProjectParams{ID: projectId, WorkspaceID: workspaceId}); err != nil {
+			return httpx.NewError(http.StatusInternalServerError)
+		}
+		return nil
+	}); err != nil {
+		return err
 	}
 	httpx.SendJSON(w, http.StatusOK, httpx.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "Project deleted successfully")))
 	return nil

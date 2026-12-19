@@ -199,60 +199,56 @@ func deleteWorkspace(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	// the soft delete and access cleanup must commit together: a deleted workspace with reachable members is unrecoverable.
-	tx, txQueries, err := httpx.BeginTx(r.Context())
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	defer tx.Rollback(r.Context())
+	if err := queries.WithinTx(r.Context(), func(txQueries *repository.Queries) error {
 
-	rows, err := txQueries.SoftDeleteWorkspace(r.Context(), workspaceId)
-	if err != nil {
-		go jobs.LogError(delete_workspace, userEmail, workspaceId, repository.WorkspaceObjectType, repository.LogData{"error": err.Error()})
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	if rows == 0 {
-		return httpx.NewError(http.StatusNotFound)
-	}
+		rows, err := txQueries.SoftDeleteWorkspace(r.Context(), workspaceId)
+		if err != nil {
+			go jobs.LogError(delete_workspace, userEmail, workspaceId, repository.WorkspaceObjectType, repository.LogData{"error": err.Error()})
+			return httpx.NewError(http.StatusInternalServerError)
+		}
+		if rows == 0 {
+			return httpx.NewError(http.StatusNotFound)
+		}
 
-	// a soft delete alone leaves members and invites reaching the workspace; drop both in the same request.
-	if err := txQueries.RemoveAllUsersFromWorkspace(r.Context(), workspaceId); err != nil {
-		go jobs.LogError(delete_workspace, userEmail, workspaceId, repository.WorkspaceObjectType, repository.LogData{"error": err.Error()})
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	if err := txQueries.DeleteWorkspaceInvites(r.Context(), workspaceId); err != nil {
-		go jobs.LogError(delete_workspace, userEmail, workspaceId, repository.WorkspaceObjectType, repository.LogData{"error": err.Error()})
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	// public form routes skip membership: close the workspace's forms so anonymous links stop serving and accepting
-	if err := txQueries.DeleteWorkspaceForms(r.Context(), workspaceId); err != nil {
-		go jobs.LogError(delete_workspace, userEmail, workspaceId, repository.WorkspaceObjectType, repository.LogData{"error": err.Error()})
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	// forms are soft-deleted, so no cascade fires: purge responses in the same transaction or they outlive the workspace
-	if err := txQueries.PurgeFormResponsesByWorkspace(r.Context(), workspaceId); err != nil {
-		go jobs.LogError(delete_workspace, userEmail, workspaceId, repository.WorkspaceObjectType, repository.LogData{"error": err.Error()})
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	// the agent estate must stop with the workspace: schedules would otherwise keep spending credits nobody can see.
-	if err := txQueries.PauseAllAgentsInWorkspace(r.Context(), workspaceId); err != nil {
-		go jobs.LogError(delete_workspace, userEmail, workspaceId, repository.WorkspaceObjectType, repository.LogData{"error": err.Error()})
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	if err := txQueries.DisableAllAgentSchedulesInWorkspace(r.Context(), workspaceId); err != nil {
-		go jobs.LogError(delete_workspace, userEmail, workspaceId, repository.WorkspaceObjectType, repository.LogData{"error": err.Error()})
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	if err := txQueries.RevokeWorkspaceConnectionTokens(r.Context(), workspaceId); err != nil {
-		go jobs.LogError(delete_workspace, userEmail, workspaceId, repository.WorkspaceObjectType, repository.LogData{"error": err.Error()})
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	if _, err := txQueries.RevokeWorkspaceConnections(r.Context(), workspaceId); err != nil {
-		go jobs.LogError(delete_workspace, userEmail, workspaceId, repository.WorkspaceObjectType, repository.LogData{"error": err.Error()})
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	if err := tx.Commit(r.Context()); err != nil {
-		go jobs.LogError(delete_workspace, userEmail, workspaceId, repository.WorkspaceObjectType, repository.LogData{"error": err.Error()})
-		return httpx.NewError(http.StatusInternalServerError)
+		// a soft delete alone leaves members and invites reaching the workspace; drop both in the same request.
+		if err := txQueries.RemoveAllUsersFromWorkspace(r.Context(), workspaceId); err != nil {
+			go jobs.LogError(delete_workspace, userEmail, workspaceId, repository.WorkspaceObjectType, repository.LogData{"error": err.Error()})
+			return httpx.NewError(http.StatusInternalServerError)
+		}
+		if err := txQueries.DeleteWorkspaceInvites(r.Context(), workspaceId); err != nil {
+			go jobs.LogError(delete_workspace, userEmail, workspaceId, repository.WorkspaceObjectType, repository.LogData{"error": err.Error()})
+			return httpx.NewError(http.StatusInternalServerError)
+		}
+		// public form routes skip membership: close the workspace's forms so anonymous links stop serving and accepting
+		if err := txQueries.DeleteWorkspaceForms(r.Context(), workspaceId); err != nil {
+			go jobs.LogError(delete_workspace, userEmail, workspaceId, repository.WorkspaceObjectType, repository.LogData{"error": err.Error()})
+			return httpx.NewError(http.StatusInternalServerError)
+		}
+		// forms are soft-deleted, so no cascade fires: purge responses in the same transaction or they outlive the workspace
+		if err := txQueries.PurgeFormResponsesByWorkspace(r.Context(), workspaceId); err != nil {
+			go jobs.LogError(delete_workspace, userEmail, workspaceId, repository.WorkspaceObjectType, repository.LogData{"error": err.Error()})
+			return httpx.NewError(http.StatusInternalServerError)
+		}
+		// the agent estate must stop with the workspace: schedules would otherwise keep spending credits nobody can see.
+		if err := txQueries.PauseAllAgentsInWorkspace(r.Context(), workspaceId); err != nil {
+			go jobs.LogError(delete_workspace, userEmail, workspaceId, repository.WorkspaceObjectType, repository.LogData{"error": err.Error()})
+			return httpx.NewError(http.StatusInternalServerError)
+		}
+		if err := txQueries.DisableAllAgentSchedulesInWorkspace(r.Context(), workspaceId); err != nil {
+			go jobs.LogError(delete_workspace, userEmail, workspaceId, repository.WorkspaceObjectType, repository.LogData{"error": err.Error()})
+			return httpx.NewError(http.StatusInternalServerError)
+		}
+		if err := txQueries.RevokeWorkspaceConnectionTokens(r.Context(), workspaceId); err != nil {
+			go jobs.LogError(delete_workspace, userEmail, workspaceId, repository.WorkspaceObjectType, repository.LogData{"error": err.Error()})
+			return httpx.NewError(http.StatusInternalServerError)
+		}
+		if _, err := txQueries.RevokeWorkspaceConnections(r.Context(), workspaceId); err != nil {
+			go jobs.LogError(delete_workspace, userEmail, workspaceId, repository.WorkspaceObjectType, repository.LogData{"error": err.Error()})
+			return httpx.NewError(http.StatusInternalServerError)
+		}
+		return nil
+	}); err != nil {
+		return err
 	}
 
 	// Mongo data has no FK to Postgres: drop the workspace's drafts and views instead of waiting for their TTLs.
@@ -407,48 +403,37 @@ func pauseAgentsForDepartingMember(ctx context.Context, queries *repository.Quer
 
 func removeMemberAndGrants(ctx context.Context, queries *repository.Queries, userId, workspaceId uuid.UUID) error {
 	// one transaction for the membership and what it carried: a partial failure would strand grants or pause agents
-	tx, txQueries, err := httpx.BeginTx(ctx)
-	if err != nil {
-		// shortcut: direct callers without a request context (tests) fall back to the global pool; drop once tests use httpx
-		pool, poolErr := dbx.GetPostgresDB()
-		if poolErr != nil {
-			return poolErr
-		}
-		if tx, err = pool.Begin(ctx); err != nil {
+	if err := queries.WithinTx(ctx, func(txQueries *repository.Queries) error {
+
+		if err := txQueries.RemoveUserFromWorkspace(ctx, repository.RemoveUserFromWorkspaceParams{
+			UserID:      userId,
+			WorkspaceID: workspaceId,
+		}); err != nil {
 			return err
 		}
-		txQueries = queries.WithTx(tx)
-	}
-	defer tx.Rollback(ctx)
-
-	if err := txQueries.RemoveUserFromWorkspace(ctx, repository.RemoveUserFromWorkspaceParams{
-		UserID:      userId,
-		WorkspaceID: workspaceId,
+		if err := txQueries.RemoveUserFromAllRoles(ctx, repository.RemoveUserFromAllRolesParams{
+			UserID:      userId,
+			WorkspaceID: workspaceId,
+		}); err != nil {
+			return err
+		}
+		if err := txQueries.RemoveUserFromAllProjects(ctx, repository.RemoveUserFromAllProjectsParams{
+			UserID:      userId,
+			WorkspaceID: workspaceId,
+		}); err != nil {
+			return err
+		}
+		if err := txQueries.RemoveAllBarePermissionsForUser(ctx, repository.RemoveAllBarePermissionsForUserParams{
+			UserID:      userId,
+			WorkspaceID: workspaceId,
+		}); err != nil {
+			return err
+		}
+		if err := purgeMemberNotificationData(ctx, txQueries, userId, workspaceId); err != nil {
+			return err
+		}
+		return nil
 	}); err != nil {
-		return err
-	}
-	if err := txQueries.RemoveUserFromAllRoles(ctx, repository.RemoveUserFromAllRolesParams{
-		UserID:      userId,
-		WorkspaceID: workspaceId,
-	}); err != nil {
-		return err
-	}
-	if err := txQueries.RemoveUserFromAllProjects(ctx, repository.RemoveUserFromAllProjectsParams{
-		UserID:      userId,
-		WorkspaceID: workspaceId,
-	}); err != nil {
-		return err
-	}
-	if err := txQueries.RemoveAllBarePermissionsForUser(ctx, repository.RemoveAllBarePermissionsForUserParams{
-		UserID:      userId,
-		WorkspaceID: workspaceId,
-	}); err != nil {
-		return err
-	}
-	if err := purgeMemberNotificationData(ctx, txQueries, userId, workspaceId); err != nil {
-		return err
-	}
-	if err := tx.Commit(ctx); err != nil {
 		return err
 	}
 

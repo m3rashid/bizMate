@@ -208,26 +208,23 @@ func deleteRole(w http.ResponseWriter, r *http.Request) error {
 	// role holders lose the role's permissions: drop their cached sets too
 	roleUsers, _ := queries.GetRoleUsers(r.Context(), repository.GetRoleUsersParams{RoleID: reqBody.RoleId, WorkspaceID: workspaceId})
 
-	tx, txQueries, err := httpx.BeginTx(r.Context())
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	defer tx.Rollback(r.Context())
+	if err := queries.WithinTx(r.Context(), func(txQueries *repository.Queries) error {
 
-	// the join rows carry an FK to the role: delete them first or the role delete fails
-	if err := txQueries.RemoveAllUsersFromRole(r.Context(), repository.RemoveAllUsersFromRoleParams{RoleID: reqBody.RoleId, WorkspaceID: workspaceId}); err != nil {
-		go jobs.LogError(delete_role, userEmail, workspaceId, repository.RoleObjectType, repository.LogData{"error": err.Error()})
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	if err := txQueries.DeleteRole(r.Context(), repository.DeleteRoleParams{
-		WorkspaceID: workspaceId,
-		ID:          reqBody.RoleId,
+		// the join rows carry an FK to the role: delete them first or the role delete fails
+		if err := txQueries.RemoveAllUsersFromRole(r.Context(), repository.RemoveAllUsersFromRoleParams{RoleID: reqBody.RoleId, WorkspaceID: workspaceId}); err != nil {
+			go jobs.LogError(delete_role, userEmail, workspaceId, repository.RoleObjectType, repository.LogData{"error": err.Error()})
+			return httpx.NewError(http.StatusInternalServerError)
+		}
+		if err := txQueries.DeleteRole(r.Context(), repository.DeleteRoleParams{
+			WorkspaceID: workspaceId,
+			ID:          reqBody.RoleId,
+		}); err != nil {
+			go jobs.LogErrorFor(delete_role, userEmail, workspaceId, repository.RoleObjectType, err)
+			return httpx.NewError(http.StatusInternalServerError)
+		}
+		return nil
 	}); err != nil {
-		go jobs.LogErrorFor(delete_role, userEmail, workspaceId, repository.RoleObjectType, err)
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	if err := tx.Commit(r.Context()); err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
+		return err
 	}
 	for _, roleUser := range roleUsers {
 		permissionservice.InvalidateUserPermissions(roleUser.UserID, workspaceId)

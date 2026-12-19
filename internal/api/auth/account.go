@@ -22,7 +22,6 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 const (
@@ -426,7 +425,7 @@ func enableTwoFactor(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Invalid two-factor code"))
 	}
 
-	codes, err := rotateRecoveryCodes(r.Context(), nil, queries, userId, true)
+	codes, err := rotateRecoveryCodes(r.Context(), queries, userId, true)
 	if err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
@@ -494,40 +493,30 @@ func sendTwoFactorStatusEmail(queries *repository.Queries, user repository.User,
 }
 
 // rotateRecoveryCodes atomically replaces recovery codes (2FA optional) so failure never leaves 2FA on with no codes.
-func rotateRecoveryCodes(ctx context.Context, pool *pgxpool.Pool, queries *repository.Queries, userId uuid.UUID, enable bool) ([]string, error) {
+func rotateRecoveryCodes(ctx context.Context, queries *repository.Queries, userId uuid.UUID, enable bool) ([]string, error) {
 	codes, err := generateRecoveryCodes()
 	if err != nil {
 		return nil, err
 	}
-	tx, txQueries, err := httpx.BeginTx(ctx)
-	if err != nil {
-		// shortcut: direct callers without a request context (tests) pass the pool; drop once tests use httpx
-		if pool == nil {
-			return nil, err
+	if err := queries.WithinTx(ctx, func(txQueries *repository.Queries) error {
+		if err := txQueries.DeleteRecoveryCodes(ctx, userId); err != nil {
+			return err
 		}
-		if tx, err = pool.Begin(ctx); err != nil {
-			return nil, err
+		for _, code := range codes {
+			if err := txQueries.CreateRecoveryCode(ctx, repository.CreateRecoveryCodeParams{
+				UserID:   userId,
+				CodeHash: hashRecoveryCode(code),
+			}); err != nil {
+				return err
+			}
 		}
-		txQueries = queries.WithTx(tx)
-	}
-	defer tx.Rollback(ctx)
-	if err := txQueries.DeleteRecoveryCodes(ctx, userId); err != nil {
-		return nil, err
-	}
-	for _, code := range codes {
-		if err := txQueries.CreateRecoveryCode(ctx, repository.CreateRecoveryCodeParams{
-			UserID:   userId,
-			CodeHash: hashRecoveryCode(code),
-		}); err != nil {
-			return nil, err
+		if enable {
+			if err := txQueries.EnableUserTwoFactor(ctx, userId); err != nil {
+				return err
+			}
 		}
-	}
-	if enable {
-		if err := txQueries.EnableUserTwoFactor(ctx, userId); err != nil {
-			return nil, err
-		}
-	}
-	if err := tx.Commit(ctx); err != nil {
+		return nil
+	}); err != nil {
 		return nil, err
 	}
 	return codes, nil
@@ -553,7 +542,7 @@ func regenerateRecoveryCodes(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	codes, err := rotateRecoveryCodes(r.Context(), nil, queries, userId, false)
+	codes, err := rotateRecoveryCodes(r.Context(), queries, userId, false)
 	if err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}

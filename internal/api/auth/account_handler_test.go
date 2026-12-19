@@ -168,7 +168,7 @@ func TestRegeneratingRecoveryCodesInvalidatesTheOldOnes(t *testing.T) {
 	if err := env.Queries.EnableUserTwoFactor(ctx, userID); err != nil {
 		t.Fatalf("enable 2fa: %v", err)
 	}
-	oldCodes, err := rotateRecoveryCodes(ctx, env.Pool, env.Queries, userID, false)
+	oldCodes, err := rotateRecoveryCodes(ctx, env.Queries, userID, false)
 	if err != nil {
 		t.Fatalf("seed codes: %v", err)
 	}

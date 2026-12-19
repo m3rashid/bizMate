@@ -125,20 +125,19 @@ func retryRunNode(w http.ResponseWriter, r *http.Request) error {
 	}
 	nodeId := r.PathValue("nodeId")
 
-	tx, txQueries, err := httpx.BeginTx(r.Context())
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	defer tx.Rollback(r.Context())
-	node, err := txQueries.ResetWorkflowRunNode(r.Context(), repository.ResetWorkflowRunNodeParams{RunID: runId, NodeID: nodeId})
-	if err != nil {
-		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "This node cannot be retried"))
-	}
-	if err := txQueries.ReopenWorkflowRun(r.Context(), repository.ReopenWorkflowRunParams{ID: runId, WorkspaceID: workspaceId}); err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	if err := tx.Commit(r.Context()); err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
+	var node repository.WorkflowRunNode
+	if err := queries.WithinTx(r.Context(), func(txQueries *repository.Queries) error {
+		var err error
+		node, err = txQueries.ResetWorkflowRunNode(r.Context(), repository.ResetWorkflowRunNodeParams{RunID: runId, NodeID: nodeId})
+		if err != nil {
+			return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "This node cannot be retried"))
+		}
+		if err := txQueries.ReopenWorkflowRun(r.Context(), repository.ReopenWorkflowRunParams{ID: runId, WorkspaceID: workspaceId}); err != nil {
+			return httpx.NewError(http.StatusInternalServerError)
+		}
+		return nil
+	}); err != nil {
+		return err
 	}
 	if err := workflow.EnqueueNode(runId, workspaceId, nodeId); err != nil {
 		return httpx.NewError(http.StatusServiceUnavailable, i18n.ToLocalStringCtx(r.Context(), "Could not queue the node"))

@@ -178,21 +178,17 @@ func createCalendarEvent(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
-	tx, txQueries, err := httpx.BeginTx(r.Context())
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	defer tx.Rollback(r.Context())
-	if err := createCalendarEventRow(r.Context(), txQueries, calendarEventParamsFromBody(
-		workspaceId, id, userId, reqBody, startTime, endTime,
-		shared.Ternary(reqBody.RecurrenceRule != "", &reqBody.RecurrenceRule, (*string)(nil)),
-	), attendeeIds); err != nil {
-		go jobs.LogErrorFor(create_event, userEmail, workspaceId, repository.CalendarEventObjectType, err)
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	if err := tx.Commit(r.Context()); err != nil {
-		go jobs.LogErrorFor(create_event, userEmail, workspaceId, repository.CalendarEventObjectType, err)
-		return httpx.NewError(http.StatusInternalServerError)
+	if err := queries.WithinTx(r.Context(), func(txQueries *repository.Queries) error {
+		if err := createCalendarEventRow(r.Context(), txQueries, calendarEventParamsFromBody(
+			workspaceId, id, userId, reqBody, startTime, endTime,
+			shared.Ternary(reqBody.RecurrenceRule != "", &reqBody.RecurrenceRule, (*string)(nil)),
+		), attendeeIds); err != nil {
+			go jobs.LogErrorFor(create_event, userEmail, workspaceId, repository.CalendarEventObjectType, err)
+			return httpx.NewError(http.StatusInternalServerError)
+		}
+		return nil
+	}); err != nil {
+		return err
 	}
 
 	notifications.NotifyCalendarInvite(r.Context(), queries, repository.CalendarEvent{
@@ -239,120 +235,122 @@ func updateCalendarEvent(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
-	tx, txQueries, err := httpx.BeginTx(r.Context())
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	defer tx.Rollback(r.Context())
 
-	meta, err := txQueries.GetCalendarEventMeta(r.Context(), repository.GetCalendarEventMetaParams{
-		ID:          reqBody.EventId,
-		WorkspaceID: workspaceId,
-	})
-	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown event"))
+	var meta repository.GetCalendarEventMetaRow
+	var newlyAdded []uuid.UUID
+	var splitEventId uuid.UUID
+	if err := queries.WithinTx(r.Context(), func(txQueries *repository.Queries) error {
+		var err error
+		meta, err = txQueries.GetCalendarEventMeta(r.Context(), repository.GetCalendarEventMetaParams{
+			ID:          reqBody.EventId,
+			WorkspaceID: workspaceId,
+		})
+		if err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown event"))
+			}
+			return httpx.NewError(http.StatusInternalServerError)
 		}
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	if !canManageCalendarEvent(r, meta.CreatedByID, userId) {
-		return httpx.NewError(http.StatusForbidden, i18n.ToLocalStringCtx(r.Context(), "You cannot edit this event"))
-	}
-
-	// a recurring event can be changed for one occurrence, from here on, or entirely; one-off events have nothing to split
-	scope := reqBody.EditScope
-	if meta.RecurrenceRule == nil || *meta.RecurrenceRule == "" {
-		scope = ""
-	}
-	if scope == "this" || scope == "future" {
-		if err := splitRecurringEvent(r.Context(), txQueries, reqBody.EventId, workspaceId, userId, *meta.RecurrenceRule, reqBody.OccurrenceTime, scope); err != nil {
-			return err
+		if !canManageCalendarEvent(r, meta.CreatedByID, userId) {
+			return httpx.NewError(http.StatusForbidden, i18n.ToLocalStringCtx(r.Context(), "You cannot edit this event"))
 		}
 
-		// the occurrence (or the rest of the series) starts life as its own event
-		newEventId, err := shared.GenerateUuidV7()
+		// a recurring event can be changed for one occurrence, from here on, or entirely; one-off events have nothing to split
+		scope := reqBody.EditScope
+		if meta.RecurrenceRule == nil || *meta.RecurrenceRule == "" {
+			scope = ""
+		}
+		if scope == "this" || scope == "future" {
+			if err := splitRecurringEvent(r.Context(), txQueries, reqBody.EventId, workspaceId, userId, *meta.RecurrenceRule, reqBody.OccurrenceTime, scope); err != nil {
+				return err
+			}
+
+			// the occurrence (or the rest of the series) starts life as its own event
+			newEventId, err := shared.GenerateUuidV7()
+			if err != nil {
+				return httpx.NewError(http.StatusInternalServerError)
+			}
+			newRule := shared.Ternary(scope == "future" && reqBody.RecurrenceRule != "", &reqBody.RecurrenceRule, (*string)(nil))
+			if err := createCalendarEventRow(r.Context(), txQueries, calendarEventParamsFromBody(
+				workspaceId, newEventId, userId, createBodyFromUpdate(reqBody), startTime, endTime, newRule,
+			), attendeeIds); err != nil {
+				return httpx.NewError(http.StatusInternalServerError)
+			}
+			splitEventId = newEventId
+			return nil
+		}
+
+		previousParticipants, err := txQueries.GetCalendarEventParticipantsByEventIds(r.Context(), []uuid.UUID{reqBody.EventId})
 		if err != nil {
 			return httpx.NewError(http.StatusInternalServerError)
 		}
-		newRule := shared.Ternary(scope == "future" && reqBody.RecurrenceRule != "", &reqBody.RecurrenceRule, (*string)(nil))
-		if err := createCalendarEventRow(r.Context(), txQueries, calendarEventParamsFromBody(
-			workspaceId, newEventId, userId, createBodyFromUpdate(reqBody), startTime, endTime, newRule,
-		), attendeeIds); err != nil {
-			return httpx.NewError(http.StatusInternalServerError)
+		previouslyOnEvent := map[uuid.UUID]bool{}
+		for _, participant := range previousParticipants {
+			previouslyOnEvent[participant.UserID] = true
 		}
-		if err := tx.Commit(r.Context()); err != nil {
+		newlyAdded = make([]uuid.UUID, 0, len(attendeeIds))
+		for _, attendeeId := range attendeeIds {
+			if !previouslyOnEvent[attendeeId] {
+				newlyAdded = append(newlyAdded, attendeeId)
+			}
+		}
+
+		if err := txQueries.UpdateCalendarEvent(r.Context(), repository.UpdateCalendarEventParams{
+			ID:          reqBody.EventId,
+			WorkspaceID: workspaceId,
+			Name:        reqBody.Name,
+			Description: &reqBody.Description,
+			StartTime:   startTime,
+			EndTime:     endTime,
+			IsPrivate:   reqBody.IsPrivate,
+			RecurrenceRule: shared.Ternary(
+				reqBody.RecurrenceRule != "",
+				&reqBody.RecurrenceRule,
+				(*string)(nil),
+			),
+			Location:        shared.Ternary(reqBody.Location != "", &reqBody.Location, (*string)(nil)),
+			IsAllDay:        reqBody.IsAllDay,
+			Color:           shared.Ternary(reqBody.Color != "", &reqBody.Color, (*string)(nil)),
+			ReminderMinutes: reqBody.ReminderMinutes,
+		}); err != nil {
+			go jobs.LogErrorFor(update_event, userEmail, workspaceId, repository.CalendarEventObjectType, err, repository.LogData{"event_id": reqBody.EventId.String()})
 			return httpx.NewError(http.StatusInternalServerError)
 		}
 
+		// replace the attendee set; the creator stays a participant so a private event never loses access for its owner
+		if err := txQueries.DeleteCalendarEventParticipants(r.Context(), reqBody.EventId); err != nil {
+			return httpx.NewError(http.StatusInternalServerError)
+		}
+		if err := saveCalendarParticipants(r.Context(), txQueries, reqBody.EventId, userId, append(attendeeIds, meta.CreatedByID)); err != nil {
+			go jobs.LogErrorFor(update_event, userEmail, workspaceId, repository.CalendarEventObjectType, err, repository.LogData{"event_id": reqBody.EventId.String()})
+			return httpx.NewError(http.StatusInternalServerError)
+		}
+		if err := txQueries.DeleteCalendarEventInvitesExcept(r.Context(), repository.DeleteCalendarEventInvitesExceptParams{
+			EventID:     reqBody.EventId,
+			KeepUserIds: attendeeIds,
+		}); err != nil {
+			return httpx.NewError(http.StatusInternalServerError)
+		}
+		if err := saveCalendarInvites(r.Context(), txQueries, reqBody.EventId, meta.CreatedByID, attendeeIds); err != nil {
+			return httpx.NewError(http.StatusInternalServerError)
+		}
+		return nil
+	}); err != nil {
+		return err
+	}
+
+	if splitEventId != uuid.Nil {
 		notifications.NotifyCalendarInvite(r.Context(), queries, repository.CalendarEvent{
-			ID:          newEventId,
+			ID:          splitEventId,
 			Name:        reqBody.Name,
 			WorkspaceID: workspaceId,
 			CreatedByID: userId,
 		}, userId, attendeeIds)
-		dispatchCalendarTrigger("created", newEventId, workspaceId, reqBody.Name, startTime, endTime, attendeeIds, "calendar_event_created:"+newEventId.String())
+		dispatchCalendarTrigger("created", splitEventId, workspaceId, reqBody.Name, startTime, endTime, attendeeIds, "calendar_event_created:"+splitEventId.String())
 		httpx.SendJSON(w, http.StatusOK,
 			httpx.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "Calendar event updated successfully")),
 		)
 		return nil
-	}
-
-	previousParticipants, err := txQueries.GetCalendarEventParticipantsByEventIds(r.Context(), []uuid.UUID{reqBody.EventId})
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	previouslyOnEvent := map[uuid.UUID]bool{}
-	for _, participant := range previousParticipants {
-		previouslyOnEvent[participant.UserID] = true
-	}
-	newlyAdded := make([]uuid.UUID, 0, len(attendeeIds))
-	for _, attendeeId := range attendeeIds {
-		if !previouslyOnEvent[attendeeId] {
-			newlyAdded = append(newlyAdded, attendeeId)
-		}
-	}
-
-	if err := txQueries.UpdateCalendarEvent(r.Context(), repository.UpdateCalendarEventParams{
-		ID:          reqBody.EventId,
-		WorkspaceID: workspaceId,
-		Name:        reqBody.Name,
-		Description: &reqBody.Description,
-		StartTime:   startTime,
-		EndTime:     endTime,
-		IsPrivate:   reqBody.IsPrivate,
-		RecurrenceRule: shared.Ternary(
-			reqBody.RecurrenceRule != "",
-			&reqBody.RecurrenceRule,
-			(*string)(nil),
-		),
-		Location:        shared.Ternary(reqBody.Location != "", &reqBody.Location, (*string)(nil)),
-		IsAllDay:        reqBody.IsAllDay,
-		Color:           shared.Ternary(reqBody.Color != "", &reqBody.Color, (*string)(nil)),
-		ReminderMinutes: reqBody.ReminderMinutes,
-	}); err != nil {
-		go jobs.LogErrorFor(update_event, userEmail, workspaceId, repository.CalendarEventObjectType, err, repository.LogData{"event_id": reqBody.EventId.String()})
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-
-	// replace the attendee set; the creator stays a participant so a private event never loses access for its owner
-	if err := txQueries.DeleteCalendarEventParticipants(r.Context(), reqBody.EventId); err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	if err := saveCalendarParticipants(r.Context(), txQueries, reqBody.EventId, userId, append(attendeeIds, meta.CreatedByID)); err != nil {
-		go jobs.LogErrorFor(update_event, userEmail, workspaceId, repository.CalendarEventObjectType, err, repository.LogData{"event_id": reqBody.EventId.String()})
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	if err := txQueries.DeleteCalendarEventInvitesExcept(r.Context(), repository.DeleteCalendarEventInvitesExceptParams{
-		EventID:     reqBody.EventId,
-		KeepUserIds: attendeeIds,
-	}); err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	if err := saveCalendarInvites(r.Context(), txQueries, reqBody.EventId, meta.CreatedByID, attendeeIds); err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	if err := tx.Commit(r.Context()); err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
 	}
 
 	event := repository.CalendarEvent{

@@ -52,29 +52,26 @@ func updateAllowance(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	// the allowance row and the account limit must move together
-	tx, txQueries, err := httpx.BeginTx(r.Context())
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	defer tx.Rollback(r.Context())
-	if _, err := txQueries.UpsertUserAllowance(r.Context(), repository.UpsertUserAllowanceParams{
-		WorkspaceID: workspaceId,
-		UserID:      targetUserID,
-		PeriodStart: period,
-		Limit:       req.Limit,
+	if err := queries.WithinTx(r.Context(), func(txQueries *repository.Queries) error {
+		if _, err := txQueries.UpsertUserAllowance(r.Context(), repository.UpsertUserAllowanceParams{
+			WorkspaceID: workspaceId,
+			UserID:      targetUserID,
+			PeriodStart: period,
+			Limit:       req.Limit,
+		}); err != nil {
+			return httpx.NewError(http.StatusInternalServerError)
+		}
+		if err := txQueries.UpdateAllowanceAccountLimit(r.Context(), repository.UpdateAllowanceAccountLimitParams{
+			WorkspaceID: workspaceId,
+			UserID:      pgtype.UUID{Bytes: targetUserID, Valid: true},
+			Limit:       req.Limit,
+			PeriodStart: period,
+		}); err != nil {
+			return httpx.NewError(http.StatusInternalServerError)
+		}
+		return nil
 	}); err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	if err := txQueries.UpdateAllowanceAccountLimit(r.Context(), repository.UpdateAllowanceAccountLimitParams{
-		WorkspaceID: workspaceId,
-		UserID:      pgtype.UUID{Bytes: targetUserID, Valid: true},
-		Limit:       req.Limit,
-		PeriodStart: period,
-	}); err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	if err := tx.Commit(r.Context()); err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
+		return err
 	}
 
 	httpx.SendJSON(w, http.StatusOK,

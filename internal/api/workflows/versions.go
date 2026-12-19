@@ -143,41 +143,40 @@ func listWorkflowVersions(w http.ResponseWriter, r *http.Request) error {
 
 // applyDefinition writes the definition live, snapshots it and clears the draft, all in one transaction.
 func applyDefinition(ctx context.Context, wf repository.Workflow, definition model.WorkflowDefinition, userId uuid.UUID) (repository.WorkflowVersion, error) {
-	tx, txQueries, err := httpx.BeginTx(ctx)
-	if err != nil {
-		return repository.WorkflowVersion{}, err
-	}
-	defer tx.Rollback(ctx)
+	queries := httpx.QueriesFromContext(ctx)
+	var version repository.WorkflowVersion
+	if err := queries.WithinTx(ctx, func(txQueries *repository.Queries) error {
 
-	if err := txQueries.UpdateWorkflow(ctx, repository.UpdateWorkflowParams{
-		ID:            wf.ID,
-		WorkspaceID:   wf.WorkspaceID,
-		Name:          wf.Name,
-		Description:   wf.Description,
-		Enabled:       wf.Enabled,
-		TriggerType:   definition.TriggerType,
-		TriggerConfig: definition.TriggerConfig,
-		Conditions:    definition.Conditions,
-		Actions:       definition.Actions,
-		Graph:         definition.Graph,
-		UpdatedByID:   pgtype.UUID{Bytes: userId, Valid: true},
+		if err := txQueries.UpdateWorkflow(ctx, repository.UpdateWorkflowParams{
+			ID:            wf.ID,
+			WorkspaceID:   wf.WorkspaceID,
+			Name:          wf.Name,
+			Description:   wf.Description,
+			Enabled:       wf.Enabled,
+			TriggerType:   definition.TriggerType,
+			TriggerConfig: definition.TriggerConfig,
+			Conditions:    definition.Conditions,
+			Actions:       definition.Actions,
+			Graph:         definition.Graph,
+			UpdatedByID:   pgtype.UUID{Bytes: userId, Valid: true},
+		}); err != nil {
+			return err
+		}
+		id, err := shared.GenerateUuidV7()
+		if err != nil {
+			return err
+		}
+		version, err = txQueries.CreateWorkflowVersion(ctx, repository.CreateWorkflowVersionParams{
+			ID: id, WorkflowID: wf.ID, WorkspaceID: wf.WorkspaceID, Definition: definition, CreatedByID: userId,
+		})
+		if err != nil {
+			return err
+		}
+		if err := txQueries.ClearWorkflowDraft(ctx, repository.ClearWorkflowDraftParams{ID: wf.ID, WorkspaceID: wf.WorkspaceID}); err != nil {
+			return err
+		}
+		return nil
 	}); err != nil {
-		return repository.WorkflowVersion{}, err
-	}
-	id, err := shared.GenerateUuidV7()
-	if err != nil {
-		return repository.WorkflowVersion{}, err
-	}
-	version, err := txQueries.CreateWorkflowVersion(ctx, repository.CreateWorkflowVersionParams{
-		ID: id, WorkflowID: wf.ID, WorkspaceID: wf.WorkspaceID, Definition: definition, CreatedByID: userId,
-	})
-	if err != nil {
-		return repository.WorkflowVersion{}, err
-	}
-	if err := txQueries.ClearWorkflowDraft(ctx, repository.ClearWorkflowDraftParams{ID: wf.ID, WorkspaceID: wf.WorkspaceID}); err != nil {
-		return repository.WorkflowVersion{}, err
-	}
-	if err := tx.Commit(ctx); err != nil {
 		return repository.WorkflowVersion{}, err
 	}
 	return version, nil
