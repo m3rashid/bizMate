@@ -11,14 +11,22 @@ import (
 	"encoding/base64"
 	"fmt"
 	"log"
+	"net/http"
 	"strings"
 	"time"
 
+	"bizMate/internal/data/contracts"
 	"bizMate/internal/data/dbx"
 	"bizMate/internal/data/repository"
 	"bizMate/internal/platform/authn"
 	"bizMate/internal/platform/env"
+	"bizMate/internal/platform/httpx"
+	"bizMate/internal/platform/i18n"
+	"bizMate/internal/platform/jobs"
+	"bizMate/internal/platform/mailer"
 	"bizMate/internal/platform/shared"
+
+	oauthdomain "bizMate/internal/services/oauth"
 
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
@@ -272,4 +280,196 @@ func parseTwoFactorChallenge(token string) (uuid.UUID, string, int64, error) {
 		return userID, claims.Email, claims.TokenVersion, nil
 	}
 	return uuid.Nil, "", 0, fmt.Errorf("invalid two-factor challenge")
+}
+
+func setupTwoFactor(w http.ResponseWriter, r *http.Request) error {
+	userId, _ := authn.UserAndWorkspaceIDsFromContext(r.Context())
+
+	reqBody := contracts.TwoFactorPasswordReq{}
+	if err := httpx.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
+		return httpx.NewError(http.StatusBadRequest, err.Error())
+	}
+
+	queries := httpx.QueriesFromContext(r.Context())
+	user, err := queries.GetUserById(r.Context(), userId)
+	if err != nil {
+		return httpx.NewError(http.StatusNotFound)
+	}
+	if user.TwoFactorEnabled {
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Two-factor authentication is already enabled"))
+	}
+	if err := checkAccountPassword(r, user, reqBody.Password); err != nil {
+		return err
+	}
+
+	secret, uri, err := generateTwoFactorSecret(user.Email)
+	if err != nil {
+		return httpx.NewError(http.StatusInternalServerError)
+	}
+	encrypted, err := encryptTwoFactorSecret(secret)
+	if err != nil {
+		return httpx.NewError(http.StatusInternalServerError)
+	}
+	if err := queries.SetUserTwoFactorSecret(r.Context(), repository.SetUserTwoFactorSecretParams{
+		ID:              userId,
+		TwoFactorSecret: &encrypted,
+	}); err != nil {
+		return httpx.NewError(http.StatusInternalServerError)
+	}
+
+	go jobs.LogInfo(setup_2fa, user.Email, uuid.Nil, repository.UserObjectType)
+	httpx.SendJSON(w, http.StatusOK, httpx.SendResponse(contracts.TwoFactorSetup{Secret: secret, OtpauthUri: uri}, i18n.ToLocalStringCtx(r.Context(), "Scan or enter the secret in your authenticator app")))
+	return nil
+}
+
+func enableTwoFactor(w http.ResponseWriter, r *http.Request) error {
+	userId, _ := authn.UserAndWorkspaceIDsFromContext(r.Context())
+
+	reqBody := contracts.TwoFactorCodeReq{}
+	if err := httpx.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
+		return httpx.NewError(http.StatusBadRequest, err.Error())
+	}
+
+	queries := httpx.QueriesFromContext(r.Context())
+	user, err := queries.GetUserById(r.Context(), userId)
+	if err != nil {
+		return httpx.NewError(http.StatusNotFound)
+	}
+	if user.TwoFactorEnabled {
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Two-factor authentication is already enabled"))
+	}
+	if user.TwoFactorSecret == nil {
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Start the two-factor setup first"))
+	}
+
+	secret, err := decryptTwoFactorSecret(*user.TwoFactorSecret)
+	if err != nil || !verifyTOTP(secret, reqBody.Code, time.Now()) {
+		return httpx.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Invalid two-factor code"))
+	}
+
+	codes, err := rotateRecoveryCodes(r.Context(), queries, userId, true)
+	if err != nil {
+		return httpx.NewError(http.StatusInternalServerError)
+	}
+
+	updated, err := queries.GetUserById(r.Context(), userId)
+	if err == nil {
+		go addUserToCache(updated)
+	}
+
+	oauthdomain.RevokeConnectionsForUser(r.Context(), queries, userId)
+	go sendTwoFactorStatusEmail(queries, user, true)
+	go jobs.LogInfo(enable_2fa, user.Email, uuid.Nil, repository.UserObjectType)
+	httpx.SendJSON(w, http.StatusOK, httpx.SendResponse(contracts.RecoveryCodes{RecoveryCodes: codes}, i18n.ToLocalStringCtx(r.Context(), "Two-factor authentication enabled")))
+	return nil
+}
+
+func disableTwoFactor(w http.ResponseWriter, r *http.Request) error {
+	userId, _ := authn.UserAndWorkspaceIDsFromContext(r.Context())
+
+	reqBody := contracts.TwoFactorPasswordReq{}
+	if err := httpx.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
+		return httpx.NewError(http.StatusBadRequest, err.Error())
+	}
+
+	queries := httpx.QueriesFromContext(r.Context())
+	user, err := queries.GetUserById(r.Context(), userId)
+	if err != nil {
+		return httpx.NewError(http.StatusNotFound)
+	}
+	if err := checkReauth(r, queries, user, reqBody.Password); err != nil {
+		return err
+	}
+	if !user.TwoFactorEnabled {
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Two-factor authentication is not enabled"))
+	}
+
+	if err := queries.DisableUserTwoFactor(r.Context(), userId); err != nil {
+		return httpx.NewError(http.StatusInternalServerError)
+	}
+	if err := queries.DeleteRecoveryCodes(r.Context(), userId); err != nil {
+		return httpx.NewError(http.StatusInternalServerError)
+	}
+	removeTrustedDeviceCookie(w)
+
+	updated, err := queries.GetUserById(r.Context(), userId)
+	if err == nil {
+		go addUserToCache(updated)
+	}
+
+	oauthdomain.RevokeConnectionsForUser(r.Context(), queries, userId)
+	go sendTwoFactorStatusEmail(queries, user, false)
+	go jobs.LogInfo(disable_2fa, user.Email, uuid.Nil, repository.UserObjectType)
+	httpx.SendJSON(w, http.StatusOK, httpx.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "Two-factor authentication disabled")))
+	return nil
+}
+
+// sendTwoFactorStatusEmail warns the owner on 2FA changes; a missing mailer must not break the change itself.
+func sendTwoFactorStatusEmail(queries *repository.Queries, user repository.User, enabled bool) {
+	if env.Env.MailerEmail == "" {
+		return
+	}
+	if err := mailer.Enqueue(context.Background(), queries, mailer.EmailTwoFactorStatusToUser(user.Locale, user.Email, user.Name, enabled)); err != nil {
+		jobs.LogError(two_factor_login, user.Email, uuid.Nil, repository.UserObjectType, repository.LogData{"error": err.Error()})
+	}
+}
+
+// rotateRecoveryCodes atomically replaces recovery codes (2FA optional) so failure never leaves 2FA on with no codes.
+func rotateRecoveryCodes(ctx context.Context, queries *repository.Queries, userId uuid.UUID, enable bool) ([]string, error) {
+	codes, err := generateRecoveryCodes()
+	if err != nil {
+		return nil, err
+	}
+	if err := queries.WithinTx(ctx, func(txQueries *repository.Queries) error {
+		if err := txQueries.DeleteRecoveryCodes(ctx, userId); err != nil {
+			return err
+		}
+		for _, code := range codes {
+			if err := txQueries.CreateRecoveryCode(ctx, repository.CreateRecoveryCodeParams{
+				UserID:   userId,
+				CodeHash: hashRecoveryCode(code),
+			}); err != nil {
+				return err
+			}
+		}
+		if enable {
+			if err := txQueries.EnableUserTwoFactor(ctx, userId); err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
+		return nil, err
+	}
+	return codes, nil
+}
+
+func regenerateRecoveryCodes(w http.ResponseWriter, r *http.Request) error {
+	userId, _ := authn.UserAndWorkspaceIDsFromContext(r.Context())
+
+	reqBody := contracts.TwoFactorPasswordReq{}
+	if err := httpx.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
+		return httpx.NewError(http.StatusBadRequest, err.Error())
+	}
+
+	queries := httpx.QueriesFromContext(r.Context())
+	user, err := queries.GetUserById(r.Context(), userId)
+	if err != nil {
+		return httpx.NewError(http.StatusNotFound)
+	}
+	if !user.TwoFactorEnabled {
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Two-factor authentication is not enabled"))
+	}
+	if err := checkReauth(r, queries, user, reqBody.Password); err != nil {
+		return err
+	}
+
+	codes, err := rotateRecoveryCodes(r.Context(), queries, userId, false)
+	if err != nil {
+		return httpx.NewError(http.StatusInternalServerError)
+	}
+
+	go jobs.LogInfo(regenerate_recovery_codes, user.Email, uuid.Nil, repository.UserObjectType)
+	httpx.SendJSON(w, http.StatusOK, httpx.SendResponse(contracts.RecoveryCodes{RecoveryCodes: codes}, i18n.ToLocalStringCtx(r.Context(), "Recovery codes regenerated")))
+	return nil
 }

@@ -7,6 +7,7 @@ import (
 	"bizMate/internal/data/repository"
 	"bizMate/internal/platform/authn"
 	"bizMate/internal/platform/env"
+	"bizMate/internal/platform/httpx"
 	"bizMate/internal/platform/i18n"
 	"bizMate/internal/platform/jobs"
 	"bizMate/internal/platform/shared"
@@ -112,4 +113,38 @@ func hashPassword(password string) (string, error) {
 	}
 
 	return string(bytes), nil
+}
+
+func checkAccountPassword(r *http.Request, user repository.User, password string) error {
+	if user.Provider != repository.PROVIDER_CREDENTIALS {
+		return nil
+	}
+	// same lockout as login: a stolen session must not become an unthrottled password oracle through reauth.
+	if authn.IsLoginLocked(user.Email) {
+		return httpx.NewError(http.StatusTooManyRequests, i18n.ToLocalStringCtx(r.Context(), "Too many attempts, try again in some time"))
+	}
+	if !comparePasswords(user.Password, password) {
+		authn.RecordLoginFailure(user.Email)
+		return httpx.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Password is incorrect"))
+	}
+	authn.RecordLoginSuccess(user.Email)
+	return nil
+}
+
+// checkReauth proves control before sensitive changes: password for credentials, 2FA for OAuth with it enabled.
+func checkReauth(r *http.Request, queries *repository.Queries, user repository.User, proof string) error {
+	if user.Provider == repository.PROVIDER_CREDENTIALS {
+		return checkAccountPassword(r, user, proof)
+	}
+	if user.TwoFactorEnabled {
+		if authn.IsLoginLocked(user.Email) {
+			return httpx.NewError(http.StatusTooManyRequests, i18n.ToLocalStringCtx(r.Context(), "Too many attempts, try again in some time"))
+		}
+		if !verifyTwoFactor(r.Context(), queries, user, proof) {
+			authn.RecordLoginFailure(user.Email)
+			return httpx.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Invalid two-factor code"))
+		}
+		authn.RecordLoginSuccess(user.Email)
+	}
+	return nil
 }

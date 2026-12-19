@@ -316,3 +316,56 @@ func listWorkspaceMembers(w http.ResponseWriter, r *http.Request) error {
 	httpx.SendJSON(w, http.StatusOK, httpx.SendResponse(contracts.WorkspaceMembersFromRows(members), i18n.ToLocalStringCtx(r.Context(), "Workspace members fetched successfully")))
 	return nil
 }
+
+func twoFactorLogin(w http.ResponseWriter, r *http.Request) error {
+	reqBody := contracts.TwoFactorLoginReq{}
+	if err := httpx.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
+		return httpx.NewError(http.StatusBadRequest, err.Error())
+	}
+
+	userID, email, tokenVersion, err := parseTwoFactorChallenge(reqBody.Challenge)
+	if err != nil {
+		return httpx.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Invalid or expired login challenge"))
+	}
+	if authn.IsLoginLocked(email) {
+		return httpx.NewError(http.StatusTooManyRequests, i18n.ToLocalStringCtx(r.Context(), "Too many attempts, try again in some time"))
+	}
+
+	queries := httpx.QueriesFromContext(r.Context())
+	user, err := queries.GetUserById(r.Context(), userID)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return httpx.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Invalid or expired login challenge"))
+		}
+		return httpx.NewError(http.StatusInternalServerError)
+	}
+	if !user.TwoFactorEnabled {
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Two-factor authentication is not enabled"))
+	}
+	if !twoFactorChallengeMatches(user, email, tokenVersion) {
+		return httpx.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Invalid or expired login challenge"))
+	}
+
+	if !verifyTwoFactor(r.Context(), queries, user, reqBody.Code) && !verifyEmailOtp(r, queries, user, reqBody.Code) {
+		authn.RecordLoginFailure(email)
+		go jobs.LogError(two_factor_login, user.Email, uuid.Nil, repository.UserObjectType)
+		return httpx.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Invalid two-factor code"))
+	}
+
+	if reqBody.RememberDevice {
+		// a trusted device is a convenience, never a reason to fail the login
+		if token, err := generateTrustedDeviceToken(user); err == nil {
+			setTrustedDeviceCookie(w, token)
+		}
+	}
+
+	if err := startSession(w, r, queries, user); err != nil {
+		return httpx.NewError(http.StatusInternalServerError)
+	}
+
+	authn.RecordLoginSuccess(user.Email)
+	updateUserLocale(r, queries, &user)
+	go jobs.LogInfo(user_login, user.Email, uuid.Nil, repository.UserObjectType)
+	httpx.SendJSON(w, http.StatusOK, httpx.SendResponse(toPartialUser(user), i18n.ToLocalStringCtx(r.Context(), "User logged in successfully")))
+	return nil
+}
