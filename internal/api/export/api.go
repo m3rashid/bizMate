@@ -177,7 +177,7 @@ func streamFormResponseRows(
 
 	// a single-response export reuses the table pipeline: same permission, slot caps, column whitelist and CSV formula escaping
 	if reqBody.ResponseId != "" {
-		responseId, err := repository.ResolveFormResponseID(r.Context(), queries, form.ID, form.WorkspaceID, reqBody.ResponseId)
+		responseId, err := shared.StringToUuid(reqBody.ResponseId)
 		if err != nil {
 			return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid response id"))
 		}

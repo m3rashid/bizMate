@@ -346,35 +346,6 @@ func (q *Queries) GetUserTokenVersion(ctx context.Context, id uuid.UUID) (int64,
 	return token_version, err
 }
 
-const listUsersWithTwoFactorSecret = `-- name: ListUsersWithTwoFactorSecret :many
-select id, two_factor_secret from users where deleted = false and two_factor_secret is not null
-`
-
-type ListUsersWithTwoFactorSecretRow struct {
-	ID              uuid.UUID `json:"id"`
-	TwoFactorSecret *string   `json:"two_factor_secret"`
-}
-
-func (q *Queries) ListUsersWithTwoFactorSecret(ctx context.Context) ([]ListUsersWithTwoFactorSecretRow, error) {
-	rows, err := q.db.Query(ctx, listUsersWithTwoFactorSecret)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ListUsersWithTwoFactorSecretRow
-	for rows.Next() {
-		var i ListUsersWithTwoFactorSecretRow
-		if err := rows.Scan(&i.ID, &i.TwoFactorSecret); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const markUserEmailVerified = `-- name: MarkUserEmailVerified :execrows
 update users set email_verified = true where deleted = false and id = $1 and email_verified = false
 `
@@ -586,23 +557,4 @@ func (q *Queries) UpdateUserProfile(ctx context.Context, arg UpdateUserProfilePa
 		&i.TwoFactorEnabled,
 	)
 	return i, err
-}
-
-const updateUserTwoFactorSecretIfUnchanged = `-- name: UpdateUserTwoFactorSecretIfUnchanged :execrows
-update users set two_factor_secret = $2
-where deleted = false and id = $1 and two_factor_secret = $3
-`
-
-type UpdateUserTwoFactorSecretIfUnchangedParams struct {
-	ID        uuid.UUID `json:"id"`
-	NewSecret *string   `json:"new_secret"`
-	OldSecret *string   `json:"old_secret"`
-}
-
-func (q *Queries) UpdateUserTwoFactorSecretIfUnchanged(ctx context.Context, arg UpdateUserTwoFactorSecretIfUnchangedParams) (int64, error) {
-	result, err := q.db.Exec(ctx, updateUserTwoFactorSecretIfUnchanged, arg.ID, arg.NewSecret, arg.OldSecret)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
 }

@@ -5,7 +5,6 @@ package tasks
 import (
 	"context"
 
-	"bizMate/internal/data/dbx"
 	"bizMate/internal/data/repository"
 	"bizMate/internal/domain/model"
 	"bizMate/internal/domain/workflow"
@@ -18,16 +17,14 @@ import (
 )
 
 // Create is the HTTP/agent create path: core validation and persistence, then notify and dispatch.
-func Create(ctx context.Context, actor permissions.Actor, input taskcore.CreateInput) (repository.Task, error) {
-	created, err := taskcore.Create(ctx, actor, input)
+func Create(ctx context.Context, queries *repository.Queries, actor permissions.Actor, input taskcore.CreateInput) (repository.Task, error) {
+	created, err := taskcore.Create(ctx, queries, actor, input)
 	if err != nil {
 		return repository.Task{}, err
 	}
 
 	// after the commit: a notification or trigger failure must not lose the task
-	if pgConn, err := dbx.GetPostgresDB(); err == nil {
-		notifications.NotifyTaskAssigned(ctx, repository.New(pgConn), created, actor.UserID, input.Assignees)
-	}
+	notifications.NotifyTaskAssigned(ctx, queries, created, actor.UserID, input.Assignees)
 	go workflow.Dispatch(context.Background(), actor.WorkspaceID, workflow.TriggerTask, TaskTriggerPayload("created", created, input.Assignees), "task_created:"+created.ID.String())
 
 	return created, nil

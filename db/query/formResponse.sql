@@ -1,7 +1,6 @@
 -- name: InsertFormResponse :one
 insert into form_responses (
   id,
-  legacy_mongo_id,
   form_id,
   workspace_id,
   created_by_id,
@@ -18,7 +17,6 @@ insert into form_responses (
   notes
 ) values (
   sqlc.arg('id'),
-  sqlc.narg('legacy_mongo_id'),
   sqlc.arg('form_id'),
   sqlc.arg('workspace_id'),
   sqlc.arg('created_by_id'),
@@ -38,10 +36,6 @@ insert into form_responses (
 -- name: GetFormResponseRowById :one
 select * from form_responses
 where id = sqlc.arg('id') and form_id = sqlc.arg('form_id') and workspace_id = sqlc.arg('workspace_id') and deleted = false;
-
--- name: GetFormResponseRowByLegacyId :one
-select * from form_responses
-where legacy_mongo_id = sqlc.arg('legacy_mongo_id') and form_id = sqlc.arg('form_id') and workspace_id = sqlc.arg('workspace_id') and deleted = false;
 
 -- name: ListFormResponsesPage :many
 select * from form_responses

@@ -10,7 +10,6 @@ networks:
 
 volumes:
   postgres_data:
-  mongo_data:
   caddy_data:
   caddy_config:
   # fixtures.json written by the seeder and read by Playwright (MD-91 specs)
@@ -31,19 +30,6 @@ services:
       timeout: 3s
       retries: 10
 
-  mongo:
-    image: mongo:8
-    environment:
-      MONGO_INITDB_ROOT_USERNAME: genos
-      MONGO_INITDB_ROOT_PASSWORD: genos
-      MONGO_INITDB_DATABASE: bizmatedb
-    volumes:
-      - mongo_data:/data/db
-    healthcheck:
-      test: ['CMD', 'mongosh', '--quiet', '--eval', "db.adminCommand('ping').ok"]
-      interval: 5s
-      timeout: 3s
-      retries: 10
 
   # Shared short-lived state (rate limits, throttles).
   redis:
@@ -86,8 +72,6 @@ services:
       - /usr/local/bin/seed && exec tail -f /dev/null
     environment:
       POSTGRES_URI: postgres://genos:genos@postgres:5432/bizmatedb
-      MONGO_URI: mongodb://genos:genos@mongo:27017/bizmatedb?ssl=false&authSource=admin
-      MONGO_DATABASE_NAME: bizmatedb
       SESSION_SECRET: test-session-secret-0123456789abcdef
       TWO_FACTOR_ENCRYPTION_KEY: test-two-factor-encryption-key-0123456789
       SEED_DEFAULT_PASSWORD: password123
@@ -102,8 +86,6 @@ services:
       - fixtures_data:/fixtures
     depends_on:
       postgres:
-        condition: service_healthy
-      mongo:
         condition: service_healthy
     healthcheck:
       test: ['CMD-SHELL', 'test -f /tmp/migrated']
@@ -123,8 +105,6 @@ services:
       SERVER_MODE: production
       PORT: '4000'
       POSTGRES_URI: postgres://genos:genos@postgres:5432/bizmatedb
-      MONGO_URI: mongodb://genos:genos@mongo:27017/bizmatedb?ssl=false&authSource=admin
-      MONGO_DATABASE_NAME: bizmatedb
       REDIS_URL: redis://redis:6379
       SESSION_SECRET: test-session-secret-0123456789abcdef
       TWO_FACTOR_ENCRYPTION_KEY: test-two-factor-encryption-key-0123456789
@@ -157,8 +137,6 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-      mongo:
-        condition: service_healthy
       seed:
         condition: service_healthy
       localstack:
@@ -186,7 +164,6 @@ services:
     environment:
       SERVER_MODE: production
       POSTGRES_URI: postgres://genos:genos@postgres:5432/bizmatedb
-      MONGO_URI: mongodb://genos:genos@mongo:27017/bizmatedb?ssl=false&authSource=admin
       SESSION_SECRET: test-session-secret-0123456789abcdef
       TWO_FACTOR_ENCRYPTION_KEY: test-two-factor-encryption-key-0123456789
       FRONTEND_URL: https://bizmate.test

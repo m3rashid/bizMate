@@ -18,7 +18,7 @@ BizMate is an open-source business management system that aims to streamline the
 
 - **Frontend**: TypeScript, TanStack Start/Router, React, HeadlessUI, Tailwindcss
 - **Backend**: Golang, net/http, AWS
-- **Database**: PostgreSQL, SQLC (query-parser and codegen), Goose (database migrations), MongoDB (activity logs and form drafts), Redis (shared rate limits and throttles when scaled)
+- **Database**: PostgreSQL, SQLC (query-parser and codegen), Goose (database migrations), Redis (shared rate limits and throttles when scaled)
 - **Others**: Docker, Docker compose, Makefile, Shell, Caddy server, Air (hot-reload)
 
 #### Installation
@@ -137,11 +137,9 @@ Backups are standard tooling, verified as a dump/restore roundtrip:
 ```bash
 # postgres (system of record)
 docker compose exec -T postgresdb pg_dump -U genos --no-owner bizmatedb > backup.sql
-# mongo (activity logs and form drafts)
-docker compose exec -T mongodb mongodump -u genos -p genos --authenticationDatabase admin --archive > backup.mongo.archive
 ```
 
-Restore with `psql -U genos <databasename> < backup.sql` / `mongorestore --archive < backup.mongo.archive`.
+Restore with `psql -U genos <databasename> < backup.sql`.
 
 #### Two-factor authentication recovery
 

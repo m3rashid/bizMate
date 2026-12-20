@@ -7,6 +7,7 @@ import (
 	"bizMate/internal/data/repository"
 	"bizMate/internal/domain/model"
 	"bizMate/internal/platform/shared"
+	projectservice "bizMate/internal/services/projects"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -65,7 +66,7 @@ func createProjectTool() Tool {
 			}
 			id = generated
 		}
-		if _, err := env.Queries.CreateProject(ctx, repository.CreateProjectParams{
+		if _, err := projectservice.Create(ctx, env.Queries, repository.CreateProjectParams{
 			ID:          id,
 			WorkspaceID: env.Actor.WorkspaceID,
 			Name:        name,
@@ -73,10 +74,7 @@ func createProjectTool() Tool {
 			Status:      status,
 			TargetDate:  pgtype.Timestamptz{Time: timeOrZero(in.TargetDate), Valid: in.TargetDate != nil},
 			CreatedByID: env.Actor.UserID,
-		}); err != nil {
-			return nil, err
-		}
-		if err := repository.ReplaceProjectMembers(ctx, env.Queries, id, env.Actor.WorkspaceID, in.Members); err != nil {
+		}, in.Members); err != nil {
 			return nil, err
 		}
 		return map[string]string{"id": id.String()}, nil
@@ -135,7 +133,11 @@ func updateProjectTool() Tool {
 			}
 		}
 
-		if err := env.Queries.UpdateProject(ctx, repository.UpdateProjectParams{
+		var members *[]uuid.UUID
+		if in.Members != nil {
+			members = &in.Members
+		}
+		if err := projectservice.Update(ctx, env.Queries, repository.UpdateProjectParams{
 			ID:          existing.ID,
 			WorkspaceID: existing.WorkspaceID,
 			Name:        name,
@@ -143,13 +145,8 @@ func updateProjectTool() Tool {
 			Status:      status,
 			TargetDate:  targetDate,
 			UpdatedByID: pgtype.UUID{Bytes: env.Actor.UserID, Valid: true},
-		}); err != nil {
+		}, members); err != nil {
 			return nil, err
-		}
-		if in.Members != nil {
-			if err := repository.ReplaceProjectMembers(ctx, env.Queries, existing.ID, existing.WorkspaceID, in.Members); err != nil {
-				return nil, err
-			}
 		}
 		return map[string]string{"id": existing.ID.String()}, nil
 	}, ToolOptions[updateProjectInput, map[string]string]{
@@ -173,13 +170,7 @@ func deleteProjectTool() Tool {
 		if _, err := env.Queries.GetProjectById(ctx, repository.GetProjectByIdParams{ID: id, WorkspaceID: env.Actor.WorkspaceID}); err != nil {
 			return nil, err
 		}
-		// tasks outlive the project: drop the reference so kept tasks don't point at a deleted row
-		if err := env.Queries.UnassignProjectFromTasks(ctx, repository.UnassignProjectFromTasksParams{
-			ProjectID: pgtype.UUID{Bytes: id, Valid: true}, WorkspaceID: env.Actor.WorkspaceID,
-		}); err != nil {
-			return nil, err
-		}
-		if err := env.Queries.DeleteProject(ctx, repository.DeleteProjectParams{ID: id, WorkspaceID: env.Actor.WorkspaceID}); err != nil {
+		if err := projectservice.Delete(ctx, env.Queries, id, env.Actor.WorkspaceID); err != nil {
 			return nil, err
 		}
 		return map[string]string{"id": id.String()}, nil

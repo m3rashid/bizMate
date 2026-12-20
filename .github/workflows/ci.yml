@@ -22,23 +22,10 @@ jobs:
           --health-interval 5s
           --health-timeout 3s
           --health-retries 10
-      mongo:
-        image: mongo:8
-        env:
-          MONGO_INITDB_ROOT_USERNAME: genos
-          MONGO_INITDB_ROOT_PASSWORD: genos
-        ports:
-          - 27017:27017
-        options: >-
-          --health-cmd "mongosh --quiet --eval 'db.adminCommand( { ping: 1 } ).ok'"
-          --health-interval 5s
-          --health-timeout 3s
-          --health-retries 10
     env:
       # the tenancy suite creates and drops its own scratch database; without
       # these vars it skips, keeping plain go test runs fast and offline
       TEST_POSTGRES_URI: postgres://genos:genos@localhost:5432/bizmatedb
-      TEST_MONGO_URI: mongodb://genos:genos@localhost:27017/?authSource=admin
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -48,6 +35,12 @@ jobs:
       - run: go vet ./...
       # internal/api is the top layer: only cmd/* may import it
       - run: make check-imports
+      # internal/data/repository holds sqlc output: regenerate and fail on drift, like the contracts mirror below
+      - uses: sqlc-dev/setup-sqlc@v4
+        with:
+          sqlc-version: '1.31.1'
+      - run: make gen
+      - run: git diff --exit-code -- internal/data/repository
       # web/src/api/generated mirrors bizMate/contracts; a stale mirror fails CI
       - run: make types
       - run: git diff --exit-code -- web/src/api/generated

@@ -10,6 +10,17 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type ActivityLog struct {
+	ID          uuid.UUID          `json:"id"`
+	Time        pgtype.Timestamptz `json:"time"`
+	UserEmail   string             `json:"user_email"`
+	LogLevel    int16              `json:"log_level"`
+	WorkspaceID uuid.UUID          `json:"workspace_id"`
+	ObjectType  string             `json:"object_type"`
+	Code        string             `json:"code"`
+	Data        LogData            `json:"data"`
+}
+
 type Agent struct {
 	ID             uuid.UUID          `json:"id"`
 	WorkspaceID    uuid.UUID          `json:"workspace_id"`
@@ -233,9 +244,17 @@ type Form struct {
 	NotificationRules       model.FormNotificationRuleList `json:"notification_rules"`
 }
 
+type FormDraft struct {
+	ID          uuid.UUID              `json:"id"`
+	FormID      uuid.UUID              `json:"form_id"`
+	WorkspaceID uuid.UUID              `json:"workspace_id"`
+	DraftKey    string                 `json:"draft_key"`
+	Response    map[string]interface{} `json:"response"`
+	UpdatedAt   pgtype.Timestamptz     `json:"updated_at"`
+}
+
 type FormResponse struct {
 	ID                   uuid.UUID              `json:"id"`
-	LegacyMongoID        *string                `json:"legacy_mongo_id"`
 	FormID               uuid.UUID              `json:"form_id"`
 	WorkspaceID          uuid.UUID              `json:"workspace_id"`
 	CreatedByID          uuid.UUID              `json:"created_by_id"`

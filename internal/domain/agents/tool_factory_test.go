@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"bizMate/internal/data/repository"
 	"bizMate/internal/services/permissions"
 	"bizMate/internal/services/taskcore"
 
@@ -25,7 +26,7 @@ func TestNewToolBindsOperation(t *testing.T) {
 	called := false
 	actorSeen := uuid.Nil
 
-	tool := NewTool("test.echo", func(_ context.Context, actor permissions.Actor, in echoInput) (echoOutput, error) {
+	tool := NewTool("test.echo", func(_ context.Context, _ *repository.Queries, actor permissions.Actor, in echoInput) (echoOutput, error) {
 		called = true
 		actorSeen = actor.UserID
 		return echoOutput{Greeting: "hi " + in.Name}, nil

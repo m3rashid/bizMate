@@ -9,6 +9,7 @@ import (
 	"bizMate/internal/data/repository"
 	"bizMate/internal/domain/model"
 	"bizMate/internal/platform/shared"
+	calendarservice "bizMate/internal/services/calendar"
 	notificationservice "bizMate/internal/services/notifications"
 	permissionservice "bizMate/internal/services/permissions"
 	"bizMate/internal/services/taskcore"
@@ -102,7 +103,7 @@ func (r *runContext) createTask(config map[string]interface{}) (map[string]inter
 	}
 
 	sourceID := r.workflow.ID.String()
-	created, err := taskcore.Create(r.ctx, permissionservice.Actor{
+	created, err := taskcore.Create(r.ctx, r.queries, permissionservice.Actor{
 		UserID:      r.workflow.CreatedByID,
 		WorkspaceID: r.workflow.WorkspaceID,
 	}, taskcore.CreateInput{
@@ -154,9 +155,15 @@ func (r *runContext) createEvent(config map[string]interface{}) (map[string]inte
 	if err != nil {
 		return nil, err
 	}
+	attendeeIDs := []uuid.UUID{}
+	for _, raw := range configStrings(config, "attendee_ids") {
+		if userID, err := uuid.Parse(raw); err == nil {
+			attendeeIDs = append(attendeeIDs, userID)
+		}
+	}
 	description := RenderTemplate(configString(config, "description"), r.payload)
 	isPrivate := false
-	if err := r.queries.CreateCalendarEvent(r.ctx, repository.CreateCalendarEventParams{
+	if err := calendarservice.CreateEvent(r.ctx, r.queries, repository.CreateCalendarEventParams{
 		WorkspaceID:     r.workflow.WorkspaceID,
 		ID:              id,
 		Name:            name,
@@ -167,22 +174,8 @@ func (r *runContext) createEvent(config map[string]interface{}) (map[string]inte
 		CreatedByID:     r.workflow.CreatedByID,
 		IsAllDay:        false,
 		ReminderMinutes: 0,
-	}); err != nil {
+	}, attendeeIDs); err != nil {
 		return nil, err
-	}
-
-	for _, raw := range configStrings(config, "attendee_ids") {
-		userID, err := uuid.Parse(raw)
-		if err != nil {
-			continue
-		}
-		member, err := r.queries.IsUserWorkspaceMember(r.ctx, repository.IsUserWorkspaceMemberParams{UserID: userID, WorkspaceID: r.workflow.WorkspaceID})
-		if err != nil || !member {
-			continue
-		}
-		_ = r.queries.AddCalendarEventParticipant(r.ctx, repository.AddCalendarEventParticipantParams{
-			UserID: userID, EventID: id,
-		})
 	}
 	return map[string]interface{}{"event_id": id.String(), "name": name, "start_time": start.Format(time.RFC3339)}, nil
 }

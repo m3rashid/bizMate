@@ -324,93 +324,9 @@ func sendExpandedCalendarEvents(w http.ResponseWriter, r *http.Request, queries 
 	return nil
 }
 
-// calendarParticipantIds is the creator plus every distinct attendee.
-func calendarParticipantIds(creatorId uuid.UUID, attendeeIds []uuid.UUID) []uuid.UUID {
-	ids := []uuid.UUID{creatorId}
-	seen := map[uuid.UUID]struct{}{creatorId: {}}
-	for _, id := range attendeeIds {
-		if id == uuid.Nil {
-			continue
-		}
-		if _, ok := seen[id]; ok {
-			continue
-		}
-		seen[id] = struct{}{}
-		ids = append(ids, id)
-	}
-	return ids
-}
-
-// workspaceMemberIds drops non-member ids so an attendee list cannot leak a private event to an outside user.
-func workspaceMemberIds(ctx context.Context, queries *repository.Queries, workspaceId uuid.UUID, ids []uuid.UUID) ([]uuid.UUID, error) {
-	if len(ids) == 0 {
-		return nil, nil
-	}
-	return queries.FilterUsersInWorkspace(ctx, repository.FilterUsersInWorkspaceParams{WorkspaceID: workspaceId, UserIds: ids})
-}
-
-// resolvedAttendeeIds expands role selections to their current members, then keeps only active workspace members.
-func resolvedAttendeeIds(ctx context.Context, queries *repository.Queries, workspaceId uuid.UUID, attendeeIds, roleIds []uuid.UUID) ([]uuid.UUID, error) {
-	ids := append([]uuid.UUID{}, attendeeIds...)
-	if len(roleIds) > 0 {
-		roleUserIds, err := queries.GetUserIdsByRoleIds(ctx, repository.GetUserIdsByRoleIdsParams{
-			WorkspaceID: workspaceId,
-			RoleIds:     roleIds,
-		})
-		if err != nil {
-			return nil, err
-		}
-		ids = append(ids, roleUserIds...)
-	}
-	return workspaceMemberIds(ctx, queries, workspaceId, ids)
-}
-
-// saveCalendarParticipants adds creator and attendees to an event; caller clears old rows first when replacing.
-func saveCalendarParticipants(ctx context.Context, queries *repository.Queries, eventId, creatorId uuid.UUID, attendeeIds []uuid.UUID) error {
-	for _, userId := range calendarParticipantIds(creatorId, attendeeIds) {
-		if err := queries.AddCalendarEventParticipant(ctx, repository.AddCalendarEventParticipantParams{UserID: userId, EventID: eventId}); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// saveCalendarInvites keeps one invite per attendee; existing rows keep accepted/declined status rather than resetting.
-func saveCalendarInvites(ctx context.Context, queries *repository.Queries, eventId, organizerId uuid.UUID, attendeeIds []uuid.UUID) error {
-	for _, userId := range attendeeIds {
-		if userId == organizerId || userId == uuid.Nil {
-			continue
-		}
-		id, err := shared.GenerateUuidV7()
-		if err != nil {
-			return err
-		}
-		if err := queries.EnsureCalendarEventInvite(ctx, repository.EnsureCalendarEventInviteParams{
-			ID:          id,
-			EventID:     eventId,
-			UserID:      userId,
-			CreatedByID: organizerId,
-		}); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
 // canManageCalendarEvent lets the creator edit or delete; everyone else needs workspace-wide admin rights.
 func canManageCalendarEvent(r *http.Request, creatorId, userId uuid.UUID) bool {
 	return creatorId == userId || authz.HasPermissionRequest(r, repository.WorkspaceObjectType, repository.PermissionLevelAdmin)
-}
-
-// createCalendarEventRow inserts an event with its participants and invites.
-func createCalendarEventRow(ctx context.Context, queries *repository.Queries, event repository.CreateCalendarEventParams, attendeeIds []uuid.UUID) error {
-	if err := queries.CreateCalendarEvent(ctx, event); err != nil {
-		return err
-	}
-	if err := saveCalendarParticipants(ctx, queries, event.ID, event.CreatedByID, attendeeIds); err != nil {
-		return err
-	}
-	return saveCalendarInvites(ctx, queries, event.ID, event.CreatedByID, attendeeIds)
 }
 
 // createBodyFromUpdate flattens an update body into the create shape; tygo cannot flatten embedded structs.

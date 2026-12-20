@@ -49,7 +49,7 @@ func resolveFormResponse(ctx context.Context, env ToolEnv, formIDRaw, responseID
 	if _, err := env.Queries.GetFormById(ctx, repository.GetFormByIdParams{ID: formID, WorkspaceID: env.Actor.WorkspaceID}); err != nil {
 		return repository.FormResponseRefParams{}, err
 	}
-	responseID, err := repository.ResolveFormResponseID(ctx, env.Queries, formID, env.Actor.WorkspaceID, strings.TrimSpace(responseIDRaw))
+	responseID, err := shared.StringToUuid(strings.TrimSpace(responseIDRaw))
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return repository.FormResponseRefParams{}, fmt.Errorf("%w: unknown response", ErrInvalidInput)
@@ -77,14 +77,21 @@ func invalidFormErrors(groups [][]model.FormValidationError) error {
 	return fmt.Errorf("%w: %s", ErrInvalidInput, strings.Join(messages, "; "))
 }
 
-func validateFormBody(body model.FormBody) error {
-	if len(body) == 0 {
-		return fmt.Errorf("%w: form_body needs at least one element", ErrInvalidInput)
+// mapFormWriteError keeps the tool surface stable while the service reports typed problems.
+func mapFormWriteError(err error) error {
+	var bodyErr *formservice.FormBodyError
+	var rulesErr *formservice.NotificationRulesError
+	switch {
+	case errors.Is(err, formservice.ErrFormNotFound),
+		errors.Is(err, formservice.ErrInvalidFormTitle),
+		errors.Is(err, formservice.ErrInvalidFormField):
+		return ErrInvalidInput
+	case errors.As(err, &bodyErr):
+		return invalidFormErrors(bodyErr.Groups)
+	case errors.As(err, &rulesErr):
+		return invalidFormErrors([][]model.FormValidationError{rulesErr.Errors})
 	}
-	if groups := formdomain.ValidateFormBodyMeta(body); len(groups) > 0 {
-		return invalidFormErrors(groups)
-	}
-	return nil
+	return err
 }
 
 func parseOptionalTime(raw string) (pgtype.Timestamptz, error) {
@@ -144,33 +151,15 @@ type createFormInput struct {
 
 func createFormTool() Tool {
 	return NewQueriesTool("forms.create", func(ctx context.Context, env ToolEnv, in createFormInput) (map[string]string, error) {
-		title, ok := formdomain.NormalizeFormTitle(in.Title)
-		if !ok || len(in.Description) > formdomain.MaxFormDescriptionLength || len(in.ThankYouMessage) > formdomain.MaxFormThankYouMessageLength || in.MaxResponses < 0 || in.MaxResponses > formdomain.MaxFormResponses {
-			return nil, ErrInvalidInput
-		}
-		if err := validateFormBody(in.FormBody); err != nil {
-			return nil, err
-		}
 		closesAt, err := parseOptionalTime(in.ClosesAt)
 		if err != nil {
 			return nil, err
 		}
 
-		id := env.ObjectID
-		if id == uuid.Nil {
-			// act-within-scope and MCP act calls reach the handler without the pre-generated id the approval path provides
-			generated, err := shared.GenerateUuidV7()
-			if err != nil {
-				return nil, err
-			}
-			id = generated
-		}
 		inactive := false
-		if err := env.Queries.CreateForm(ctx, repository.CreateFormParams{
-			ID:                      id,
-			WorkspaceID:             env.Actor.WorkspaceID,
-			CreatedByID:             env.Actor.UserID,
-			Title:                   title,
+		id, err := formservice.CreateForm(ctx, env.Queries, env.Actor, formservice.CreateInput{
+			ID:                      env.ObjectID,
+			Title:                   in.Title,
 			Description:             in.Description,
 			Active:                  &inactive,
 			SendResponseEmail:       in.SendResponseEmail,
@@ -187,8 +176,9 @@ func createFormTool() Tool {
 			ClosesAt:                closesAt,
 			OneResponsePerEmail:     in.OneResponsePerEmail,
 			AllowResponseUpdate:     in.AllowResponseUpdate,
-		}); err != nil {
-			return nil, err
+		})
+		if err != nil {
+			return nil, mapFormWriteError(err)
 		}
 		return map[string]string{"id": id.String()}, nil
 	}, ToolOptions[createFormInput, map[string]string]{
@@ -227,82 +217,41 @@ type updateFormInput struct {
 
 func updateFormTool() Tool {
 	return NewQueriesTool("forms.update", func(ctx context.Context, env ToolEnv, in updateFormInput) (map[string]string, error) {
-		form, err := loadForm(ctx, env, in.FormID)
+		formID, err := parseUuidArg(in.FormID)
 		if err != nil {
 			return nil, err
 		}
-		if in.Title != nil {
-			title, ok := formdomain.NormalizeFormTitle(*in.Title)
-			if !ok {
-				return nil, ErrInvalidInput
-			}
-			form.Title = title
-		}
-		if in.Description != nil {
-			if len(*in.Description) > formdomain.MaxFormDescriptionLength {
-				return nil, ErrInvalidInput
-			}
-			form.Description = *in.Description
-		}
-		if in.ThankYouMessage != nil {
-			if len(*in.ThankYouMessage) > formdomain.MaxFormThankYouMessageLength {
-				return nil, ErrInvalidInput
-			}
-			form.ThankYouMessage = *in.ThankYouMessage
-		}
-		if in.SendResponseEmail != nil {
-			form.SendResponseEmail = in.SendResponseEmail
-		}
-		if in.AllowAnonymousResponses != nil {
-			form.AllowAnonymousResponses = in.AllowAnonymousResponses
-		}
-		if in.AllowMultipleResponses != nil {
-			form.AllowMultipleResponses = in.AllowMultipleResponses
+		input := formservice.UpdateInput{
+			ID:                      formID,
+			Title:                   in.Title,
+			Description:             in.Description,
+			SendResponseEmail:       in.SendResponseEmail,
+			AllowAnonymousResponses: in.AllowAnonymousResponses,
+			AllowMultipleResponses:  in.AllowMultipleResponses,
+			LogoUrl:                 in.LogoUrl,
+			PrimaryColor:            in.PrimaryColor,
+			ThankYouMessage:         in.ThankYouMessage,
+			RedirectUrl:             in.RedirectUrl,
+			MaxResponses:            in.MaxResponses,
+			OneResponsePerEmail:     in.OneResponsePerEmail,
+			AllowResponseUpdate:     in.AllowResponseUpdate,
+			NotificationRules:       in.NotificationRules,
 		}
 		if in.SubmitText != nil {
-			form.SubmitText = optionalString(*in.SubmitText)
+			input.SubmitText = optionalString(*in.SubmitText)
 		}
 		if in.CancelText != nil {
-			form.CancelText = optionalString(*in.CancelText)
-		}
-		if in.LogoUrl != nil {
-			form.LogoUrl = *in.LogoUrl
-		}
-		if in.PrimaryColor != nil {
-			form.PrimaryColor = *in.PrimaryColor
-		}
-		if in.RedirectUrl != nil {
-			form.RedirectUrl = *in.RedirectUrl
-		}
-		if in.MaxResponses != nil {
-			if *in.MaxResponses < 0 || *in.MaxResponses > formdomain.MaxFormResponses {
-				return nil, ErrInvalidInput
-			}
-			form.MaxResponses = *in.MaxResponses
+			input.CancelText = optionalString(*in.CancelText)
 		}
 		if in.ClosesAt != nil {
-			form.ClosesAt = pgtype.Timestamptz{Time: *in.ClosesAt, Valid: true}
+			input.ClosesAt = &pgtype.Timestamptz{Time: *in.ClosesAt, Valid: true}
+		} else if in.ClearClosesAt {
+			input.ClosesAt = &pgtype.Timestamptz{}
 		}
-		if in.ClearClosesAt {
-			form.ClosesAt = pgtype.Timestamptz{}
+		if _, err := formservice.UpdateForm(ctx, env.Queries, env.Actor, input); err != nil {
+			return nil, mapFormWriteError(err)
 		}
-		if in.OneResponsePerEmail != nil {
-			form.OneResponsePerEmail = *in.OneResponsePerEmail
-		}
-		if in.AllowResponseUpdate != nil {
-			form.AllowResponseUpdate = *in.AllowResponseUpdate
-		}
-		if in.NotificationRules != nil {
-			if groups := formdomain.ValidateNotificationRules(*in.NotificationRules, form.FormBody); len(groups) > 0 {
-				return nil, invalidFormErrors([][]model.FormValidationError{groups})
-			}
-			form.NotificationRules = *in.NotificationRules
-		}
-
-		if err := updateFormRow(ctx, env.Queries, form, nil); err != nil {
-			return nil, err
-		}
-		return map[string]string{"id": form.ID.String()}, nil
+		return map[string]string{"id": formID.String()}, nil
 	}, ToolOptions[updateFormInput, map[string]string]{
 		Description: "Update a form's settings. Activation is not changed here: use forms.publish or forms.unpublish.",
 		ObjectType:  repository.FormObjectType,
@@ -324,23 +273,14 @@ type updateFormBodyInput struct {
 
 func updateFormBodyTool() Tool {
 	return NewQueriesTool("forms.update_body", func(ctx context.Context, env ToolEnv, in updateFormBodyInput) (map[string]string, error) {
-		form, err := loadForm(ctx, env, in.FormID)
+		formID, err := parseUuidArg(in.FormID)
 		if err != nil {
 			return nil, err
 		}
-		if err := validateFormBody(in.FormBody); err != nil {
-			return nil, err
+		if err := formservice.UpdateFormBody(ctx, env.Queries, env.Actor, formID, in.FormBody, in.SubmitText, in.CancelText); err != nil {
+			return nil, mapFormWriteError(err)
 		}
-		if err := env.Queries.UpdateFormBody(ctx, repository.UpdateFormBodyParams{
-			ID:          form.ID,
-			WorkspaceID: form.WorkspaceID,
-			FormBody:    in.FormBody,
-			SubmitText:  in.SubmitText,
-			CancelText:  in.CancelText,
-		}); err != nil {
-			return nil, err
-		}
-		return map[string]string{"id": form.ID.String()}, nil
+		return map[string]string{"id": formID.String()}, nil
 	}, ToolOptions[updateFormBodyInput, map[string]string]{
 		Description: "Replace a form's fields (its element tree), optionally with new button labels.",
 		ObjectType:  repository.FormObjectType,

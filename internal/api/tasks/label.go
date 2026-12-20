@@ -40,7 +40,7 @@ func createTaskLabel(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, err.Error())
 	}
 
-	label, err := taskservice.CreateLabel(r.Context(), permissionservice.Actor{UserID: userId, WorkspaceID: workspaceId}, taskservice.LabelCreateInput{
+	label, err := taskservice.CreateLabel(r.Context(), httpx.QueriesFromContext(r.Context()), permissionservice.Actor{UserID: userId, WorkspaceID: workspaceId}, taskservice.LabelCreateInput{
 		Name: reqBody.Name, Color: reqBody.Color,
 	})
 	if err != nil {
@@ -65,7 +65,7 @@ func deleteTaskLabel(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, err.Error())
 	}
 
-	if _, err := taskservice.DeleteLabel(r.Context(), permissionservice.Actor{UserID: userId, WorkspaceID: workspaceId}, taskservice.LabelDeleteInput{ID: reqBody.ID}); err != nil {
+	if _, err := taskservice.DeleteLabel(r.Context(), httpx.QueriesFromContext(r.Context()), permissionservice.Actor{UserID: userId, WorkspaceID: workspaceId}, taskservice.LabelDeleteInput{ID: reqBody.ID}); err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
 

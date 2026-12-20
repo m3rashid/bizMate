@@ -8,6 +8,7 @@ import (
 	"bizMate/internal/platform/i18n"
 	"bizMate/internal/platform/jobs"
 	"bizMate/internal/platform/shared"
+	calendarservice "bizMate/internal/services/calendar"
 	"bizMate/internal/services/notifications"
 	"bytes"
 	"errors"
@@ -174,12 +175,12 @@ func createCalendarEvent(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	queries := httpx.QueriesFromContext(r.Context())
-	attendeeIds, err := resolvedAttendeeIds(r.Context(), queries, workspaceId, reqBody.AttendeeIDs, reqBody.AttendeeRoleIDs)
+	attendeeIds, err := calendarservice.ResolveAttendeeIDs(r.Context(), queries, workspaceId, reqBody.AttendeeIDs, reqBody.AttendeeRoleIDs)
 	if err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
 	if err := queries.WithinTx(r.Context(), func(txQueries *repository.Queries) error {
-		if err := createCalendarEventRow(r.Context(), txQueries, calendarEventParamsFromBody(
+		if err := calendarservice.CreateEvent(r.Context(), txQueries, calendarEventParamsFromBody(
 			workspaceId, id, userId, reqBody, startTime, endTime,
 			shared.Ternary(reqBody.RecurrenceRule != "", &reqBody.RecurrenceRule, (*string)(nil)),
 		), attendeeIds); err != nil {
@@ -231,7 +232,7 @@ func updateCalendarEvent(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	queries := httpx.QueriesFromContext(r.Context())
-	attendeeIds, err := resolvedAttendeeIds(r.Context(), queries, workspaceId, reqBody.AttendeeIDs, reqBody.AttendeeRoleIDs)
+	attendeeIds, err := calendarservice.ResolveAttendeeIDs(r.Context(), queries, workspaceId, reqBody.AttendeeIDs, reqBody.AttendeeRoleIDs)
 	if err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
@@ -271,7 +272,7 @@ func updateCalendarEvent(w http.ResponseWriter, r *http.Request) error {
 				return httpx.NewError(http.StatusInternalServerError)
 			}
 			newRule := shared.Ternary(scope == "future" && reqBody.RecurrenceRule != "", &reqBody.RecurrenceRule, (*string)(nil))
-			if err := createCalendarEventRow(r.Context(), txQueries, calendarEventParamsFromBody(
+			if err := calendarservice.CreateEvent(r.Context(), txQueries, calendarEventParamsFromBody(
 				workspaceId, newEventId, userId, createBodyFromUpdate(reqBody), startTime, endTime, newRule,
 			), attendeeIds); err != nil {
 				return httpx.NewError(http.StatusInternalServerError)
@@ -321,7 +322,7 @@ func updateCalendarEvent(w http.ResponseWriter, r *http.Request) error {
 		if err := txQueries.DeleteCalendarEventParticipants(r.Context(), reqBody.EventId); err != nil {
 			return httpx.NewError(http.StatusInternalServerError)
 		}
-		if err := saveCalendarParticipants(r.Context(), txQueries, reqBody.EventId, userId, append(attendeeIds, meta.CreatedByID)); err != nil {
+		if err := calendarservice.SaveParticipants(r.Context(), txQueries, reqBody.EventId, userId, append(attendeeIds, meta.CreatedByID)); err != nil {
 			go jobs.LogErrorFor(update_event, userEmail, workspaceId, repository.CalendarEventObjectType, err, repository.LogData{"event_id": reqBody.EventId.String()})
 			return httpx.NewError(http.StatusInternalServerError)
 		}
@@ -331,7 +332,7 @@ func updateCalendarEvent(w http.ResponseWriter, r *http.Request) error {
 		}); err != nil {
 			return httpx.NewError(http.StatusInternalServerError)
 		}
-		if err := saveCalendarInvites(r.Context(), txQueries, reqBody.EventId, meta.CreatedByID, attendeeIds); err != nil {
+		if err := calendarservice.SaveInvites(r.Context(), txQueries, reqBody.EventId, meta.CreatedByID, attendeeIds); err != nil {
 			return httpx.NewError(http.StatusInternalServerError)
 		}
 		return nil

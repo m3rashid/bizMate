@@ -3,8 +3,6 @@ package forms
 import (
 	"context"
 
-	"bizMate/internal/data/dbx"
-	"bizMate/internal/data/mongostore"
 	"bizMate/internal/data/repository"
 	"bizMate/internal/platform/jobs"
 	"bizMate/internal/platform/storage"
@@ -51,14 +49,12 @@ func DeleteForm(ctx context.Context, queries *repository.Queries, workspaceID, f
 		}
 	}
 
-	// Mongo cleanup is best-effort: the form is already deleted in Postgres, so a failure here must not report an error
-	if mongoDb, err := dbx.GetMongoDB(); err == nil {
-		if err := mongostore.DeleteFormDraftsByFormId(ctx, mongoDb, repository.GetAllFormResponsesParams{FormID: formID, WorkspaceID: workspaceID}); err != nil {
-			go jobs.LogError("delete_form", "", workspaceID, repository.FormObjectType, repository.LogData{"error": "cascade delete of drafts failed: " + err.Error(), "formId": formID.String()})
-		}
-		if err := mongostore.DeleteFormViewsByFormId(ctx, mongoDb, formID); err != nil {
-			go jobs.LogError("delete_form", "", workspaceID, repository.FormObjectType, repository.LogData{"error": "cascade delete of views failed: " + err.Error(), "formId": formID.String()})
-		}
+	// cleanup is best-effort: the form is already deleted, so a failure here must not report an error
+	if err := queries.DeleteFormDraftsByForm(ctx, repository.DeleteFormDraftsByFormParams{FormID: formID, WorkspaceID: workspaceID}); err != nil {
+		go jobs.LogError("delete_form", "", workspaceID, repository.FormObjectType, repository.LogData{"error": "cascade delete of drafts failed: " + err.Error(), "formId": formID.String()})
+	}
+	if err := queries.DeleteFormViewsByForm(ctx, formID); err != nil {
+		go jobs.LogError("delete_form", "", workspaceID, repository.FormObjectType, repository.LogData{"error": "cascade delete of views failed: " + err.Error(), "formId": formID.String()})
 	}
 	return nil
 }

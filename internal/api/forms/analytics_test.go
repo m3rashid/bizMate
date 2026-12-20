@@ -4,8 +4,6 @@ import (
 	"bizMate/internal/data/repository"
 	"bizMate/internal/domain/model"
 	"testing"
-
-	"go.mongodb.org/mongo-driver/bson/primitive"
 )
 
 func TestAnalyticsIncludesNestedFieldsAndIgnoresMalformedOptions(t *testing.T) {
@@ -114,11 +112,11 @@ func indexOfField(fields []Analysis, name string) int {
 	return -1
 }
 
-func TestResponseFieldAnsweredHandlesMongoArrays(t *testing.T) {
-	if responseFieldAnswered(primitive.A{}) {
+func TestResponseFieldAnsweredHandlesSelections(t *testing.T) {
+	if responseFieldAnswered([]interface{}{}) {
 		t.Fatal("an empty selection is not an answer")
 	}
-	if !responseFieldAnswered(primitive.A{"go"}) {
+	if !responseFieldAnswered([]interface{}{"go"}) {
 		t.Fatal("a non-empty selection is an answer")
 	}
 	if responseFieldAnswered("") || !responseFieldAnswered("text") {

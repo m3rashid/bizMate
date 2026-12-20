@@ -6,10 +6,11 @@ import (
 	"testing"
 
 	"bizMate/internal/data/repository"
+	"bizMate/internal/services/accounts"
 )
 
 func TestCheckReauthRequiresProofForCredentials(t *testing.T) {
-	hash, err := hashPassword("correct-password")
+	hash, err := accounts.HashPassword("correct-password")
 	if err != nil {
 		t.Fatal(err)
 	}

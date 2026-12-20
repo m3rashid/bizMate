@@ -18,6 +18,7 @@ import (
 	"bizMate/internal/platform/httpx"
 	"bizMate/internal/platform/i18n"
 	"bizMate/internal/platform/shared"
+	calendarservice "bizMate/internal/services/calendar"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -193,7 +194,7 @@ func importCalendarICS(w http.ResponseWriter, r *http.Request) error {
 				return httpx.NewError(http.StatusInternalServerError)
 			}
 			isPrivate := false
-			if err := createCalendarEventRow(r.Context(), txQueries, repository.CreateCalendarEventParams{
+			if err := calendarservice.CreateEvent(r.Context(), txQueries, repository.CreateCalendarEventParams{
 				WorkspaceID:    workspaceId,
 				ID:             id,
 				Name:           event.Name,

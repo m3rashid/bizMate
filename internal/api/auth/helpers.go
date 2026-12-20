@@ -11,10 +11,9 @@ import (
 	"bizMate/internal/platform/i18n"
 	"bizMate/internal/platform/jobs"
 	"bizMate/internal/platform/shared"
-	"fmt"
+	"bizMate/internal/services/accounts"
 
 	"github.com/google/uuid"
-	"golang.org/x/crypto/bcrypt"
 )
 
 const user_login = "user_login"
@@ -31,8 +30,6 @@ const transfer_workspace_ownership = "transfer_workspace_ownership"
 const leave_workspace = "leave_workspace"
 const send_workspace_invite = "send_workspace_invite"
 const resend_workspace_invite = "resend_workspace_invite"
-const reject_workspace_invite = "reject_workspace_invite"
-const accept_workspace_invite = "accept_workspace_invite"
 const revoke_workspace_invite = "revoke_workspace_invite"
 
 // updateUserLocale syncs the stored language with the UI so emails go out in the recipient's language.
@@ -50,11 +47,6 @@ func updateUserLocale(r *http.Request, queries *repository.Queries, user *reposi
 	}
 	user.Locale = lang
 	go addUserToCache(*user)
-}
-
-// bcrypt reads only 72 bytes; the validator counts characters, so multi-byte passwords need this byte check.
-func passwordExceedsBcryptLimit(password string) bool {
-	return len(password) > 72
 }
 
 const remove_user_from_workspace = "remove_user_from_workspace"
@@ -95,26 +87,6 @@ func removeCookie(w http.ResponseWriter) {
 	authn.ExpireTokenCookieHTTP(w)
 }
 
-// dummyPasswordHash equalizes timing of "no such account" and wrong-provider paths via bcrypt, preventing enumeration.
-const dummyPasswordHash = "$2a$14$Ujd6QmqLoQVlkssjby1N..XWg6bMxtPXgOQjE8OI8R2ichQfYFuqy"
-
-func comparePasswords(hashedPassword string, password string) bool {
-	if err := bcrypt.CompareHashAndPassword([]byte(hashedPassword), []byte(password)); err != nil {
-		fmt.Println(err)
-		return false
-	}
-	return true
-}
-
-func hashPassword(password string) (string, error) {
-	bytes, err := bcrypt.GenerateFromPassword([]byte(password), 14)
-	if err != nil {
-		return "", err
-	}
-
-	return string(bytes), nil
-}
-
 func checkAccountPassword(r *http.Request, user repository.User, password string) error {
 	if user.Provider != repository.PROVIDER_CREDENTIALS {
 		return nil
@@ -123,7 +95,7 @@ func checkAccountPassword(r *http.Request, user repository.User, password string
 	if authn.IsLoginLocked(user.Email) {
 		return httpx.NewError(http.StatusTooManyRequests, i18n.ToLocalStringCtx(r.Context(), "Too many attempts, try again in some time"))
 	}
-	if !comparePasswords(user.Password, password) {
+	if !accounts.ComparePassword(user.Password, password) {
 		authn.RecordLoginFailure(user.Email)
 		return httpx.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Password is incorrect"))
 	}

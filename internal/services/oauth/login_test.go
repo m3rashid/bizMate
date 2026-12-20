@@ -1,4 +1,4 @@
-package auth
+package oauth
 
 import (
 	"context"
@@ -14,22 +14,22 @@ import (
 )
 
 func TestOAuthStateRoundTrip(t *testing.T) {
-	state, err := newOAuthState()
+	state, err := NewState()
 	if err != nil {
 		t.Fatal(err)
 	}
-	nonce := oauthStateNonce(state)
+	nonce := StateNonce(state)
 	if nonce == "" || strings.Contains(nonce, ".") {
 		t.Fatalf("nonce %q must be the first dot-separated part", nonce)
 	}
 	// the provider echoes back only the nonce; the cookie carries the signature
-	if got := validOAuthState(state); got != nonce {
+	if got := ValidState(state); got != nonce {
 		t.Fatalf("validated nonce %q does not match the sent state %q", got, nonce)
 	}
 }
 
 func TestOAuthStateRejectsTampering(t *testing.T) {
-	state, err := newOAuthState()
+	state, err := NewState()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -42,18 +42,18 @@ func TestOAuthStateRejectsTampering(t *testing.T) {
 		nonce[0] = 'a'
 	}
 	tampered := string(nonce) + "." + parts[1] + "." + parts[2]
-	if validOAuthState(tampered) != "" {
+	if ValidState(tampered) != "" {
 		t.Fatal("a tampered state must not validate")
 	}
-	if validOAuthState("garbage") != "" {
+	if ValidState("garbage") != "" {
 		t.Fatal("garbage must not validate")
 	}
 }
 
 func TestOAuthStateRejectsExpired(t *testing.T) {
 	payload := "nonce." + strconv.FormatInt(time.Now().Add(-time.Minute).Unix(), 10)
-	expired := payload + "." + signOAuthState(payload)
-	if validOAuthState(expired) != "" {
+	expired := payload + "." + signState(payload)
+	if ValidState(expired) != "" {
 		t.Fatal("an expired state must not validate")
 	}
 }
@@ -76,18 +76,18 @@ func TestFetchOAuthUserReadsUserinfo(t *testing.T) {
 	}))
 	defer server.Close()
 
-	provider := oauthProvider{
-		config: &oauth2.Config{
+	provider := LoginProvider{
+		Config: &oauth2.Config{
 			ClientID:     "id",
 			ClientSecret: "secret",
 			RedirectURL:  server.URL + "/callback",
 			Endpoint:     oauth2.Endpoint{AuthURL: server.URL + "/authorize", TokenURL: server.URL + "/token"},
 		},
-		userInfoURL: server.URL + "/userinfo",
+		UserInfoURL: server.URL + "/userinfo",
 	}
 
-	ctx := context.WithValue(context.Background(), oauth2.HTTPClient, oauthHTTPClient)
-	user, err := fetchOAuthUser(ctx, provider, "test-code")
+	ctx := context.WithValue(context.Background(), oauth2.HTTPClient, loginHTTPClient)
+	user, err := FetchUser(ctx, provider, "test-code")
 	if err != nil {
 		t.Fatal(err)
 	}

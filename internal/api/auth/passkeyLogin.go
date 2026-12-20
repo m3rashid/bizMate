@@ -1,7 +1,6 @@
 package auth
 
 import (
-	"encoding/json"
 	"io"
 	"net/http"
 
@@ -11,6 +10,7 @@ import (
 	"bizMate/internal/platform/httpx"
 	"bizMate/internal/platform/i18n"
 	"bizMate/internal/platform/jobs"
+	"bizMate/internal/services/passkeys"
 
 	"github.com/go-webauthn/webauthn/protocol"
 	"github.com/go-webauthn/webauthn/webauthn"
@@ -18,7 +18,7 @@ import (
 )
 
 func beginPasskeyLogin(w http.ResponseWriter, r *http.Request) error {
-	if !passkeysEnabled() {
+	if !passkeys.Enabled() {
 		return passkeyDenied(r)
 	}
 	reqBody := contracts.TwoFactorChallengeReq{}
@@ -34,14 +34,14 @@ func beginPasskeyLogin(w http.ResponseWriter, r *http.Request) error {
 	if err != nil || !user.TwoFactorEnabled || !twoFactorChallengeMatches(user, email, tokenVersion) {
 		return httpx.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Invalid or expired login challenge"))
 	}
-	adapter, err := webauthnUserFor(r.Context(), queries, user)
+	adapter, err := passkeys.UserFor(r.Context(), queries, user)
 	if err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
-	if len(adapter.credentials) == 0 {
+	if len(adapter.Credentials) == 0 {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "No passkeys registered for this account"))
 	}
-	wa, err := webauthnInstance()
+	wa, err := passkeys.Instance()
 	if err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
@@ -49,7 +49,7 @@ func beginPasskeyLogin(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Could not start passkey login"))
 	}
-	if err := setCeremonyCookie(w, passkeyLoginPurpose, &user, session); err != nil {
+	if err := setCeremonyCookie(w, passkeys.PurposeLogin, &user, session); err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
 	httpx.SendJSON(w, http.StatusOK, assertion)
@@ -57,10 +57,10 @@ func beginPasskeyLogin(w http.ResponseWriter, r *http.Request) error {
 }
 
 func finishPasskeyLogin(w http.ResponseWriter, r *http.Request) error {
-	if !passkeysEnabled() {
+	if !passkeys.Enabled() {
 		return passkeyDenied(r)
 	}
-	claims, session, err := readCeremonyCookie(r, passkeyLoginPurpose)
+	claims, session, err := readCeremonyCookie(r, passkeys.PurposeLogin)
 	if err != nil {
 		return httpx.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Invalid or expired passkey ceremony"))
 	}
@@ -73,7 +73,7 @@ func finishPasskeyLogin(w http.ResponseWriter, r *http.Request) error {
 	if err != nil || !user.TwoFactorEnabled || user.TokenVersion != claims.TokenVersion {
 		return httpx.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Invalid or expired passkey ceremony"))
 	}
-	adapter, err := webauthnUserFor(r.Context(), queries, user)
+	adapter, err := passkeys.UserFor(r.Context(), queries, user)
 	if err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
@@ -85,7 +85,7 @@ func finishPasskeyLogin(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid passkey response"))
 	}
-	wa, err := webauthnInstance()
+	wa, err := passkeys.Instance()
 	if err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
@@ -101,7 +101,7 @@ func finishPasskeyLogin(w http.ResponseWriter, r *http.Request) error {
 		go jobs.LogError(passkey_login, user.Email, uuid.Nil, repository.UserObjectType, repository.LogData{"error": "authenticator clone warning"})
 		return httpx.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Passkey verification failed"))
 	}
-	if err := updatePasskeyCredential(r, queries, credential); err != nil {
+	if err := passkeys.UpdateCredential(r.Context(), queries, credential); err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
 	clearCeremonyCookie(w)
@@ -115,23 +115,12 @@ func finishPasskeyLogin(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-func updatePasskeyCredential(r *http.Request, queries *repository.Queries, credential *webauthn.Credential) error {
-	encoded, err := json.Marshal(credential)
-	if err != nil {
-		return err
-	}
-	return queries.UpdateUserPasskeyCredential(r.Context(), repository.UpdateUserPasskeyCredentialParams{
-		CredentialID: credential.ID,
-		Credential:   string(encoded),
-	})
-}
-
 // beginPasskeyPrimaryLogin starts a discoverable assertion: no user known up front, authenticator picks passkey.
 func beginPasskeyPrimaryLogin(w http.ResponseWriter, r *http.Request) error {
-	if !passkeysEnabled() {
+	if !passkeys.Enabled() {
 		return passkeyDenied(r)
 	}
-	wa, err := webauthnInstance()
+	wa, err := passkeys.Instance()
 	if err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
@@ -139,7 +128,7 @@ func beginPasskeyPrimaryLogin(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Could not start passkey login"))
 	}
-	if err := setCeremonyCookie(w, passkeyPrimaryPurpose, nil, session); err != nil {
+	if err := setCeremonyCookie(w, passkeys.PurposePrimary, nil, session); err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
 	httpx.SendJSON(w, http.StatusOK, assertion)
@@ -147,10 +136,10 @@ func beginPasskeyPrimaryLogin(w http.ResponseWriter, r *http.Request) error {
 }
 
 func finishPasskeyPrimaryLogin(w http.ResponseWriter, r *http.Request) error {
-	if !passkeysEnabled() {
+	if !passkeys.Enabled() {
 		return passkeyDenied(r)
 	}
-	_, session, err := readCeremonyCookie(r, passkeyPrimaryPurpose)
+	_, session, err := readCeremonyCookie(r, passkeys.PurposePrimary)
 	if err != nil {
 		return httpx.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Invalid or expired passkey ceremony"))
 	}
@@ -174,7 +163,7 @@ func finishPasskeyPrimaryLogin(w http.ResponseWriter, r *http.Request) error {
 		if err != nil {
 			return nil, err
 		}
-		adapter, err := webauthnUserFor(r.Context(), queries, user)
+		adapter, err := passkeys.UserFor(r.Context(), queries, user)
 		if err != nil {
 			return nil, err
 		}
@@ -182,7 +171,7 @@ func finishPasskeyPrimaryLogin(w http.ResponseWriter, r *http.Request) error {
 		return adapter, nil
 	}
 
-	wa, err := webauthnInstance()
+	wa, err := passkeys.Instance()
 	if err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
@@ -200,7 +189,7 @@ func finishPasskeyPrimaryLogin(w http.ResponseWriter, r *http.Request) error {
 		go jobs.LogError(passkey_login, loggedInUser.Email, uuid.Nil, repository.UserObjectType, repository.LogData{"error": "authenticator clone warning"})
 		return httpx.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Passkey verification failed"))
 	}
-	if err := updatePasskeyCredential(r, queries, credential); err != nil {
+	if err := passkeys.UpdateCredential(r.Context(), queries, credential); err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
 	clearCeremonyCookie(w)

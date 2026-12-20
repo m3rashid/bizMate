@@ -31,7 +31,6 @@ func (notes FormResponseNoteList) MarshalJSON() ([]byte, error) {
 
 type FormResponseView struct {
 	ID                   uuid.UUID              `json:"id"`
-	LegacyMongoID        *string                `json:"-"`
 	FormID               string                 `json:"form_id"`
 	Deleted              bool                   `json:"deleted"`
 	WorkspaceID          string                 `json:"workspace_id"`
@@ -142,7 +141,6 @@ func pgTime(value *time.Time) pgtype.Timestamptz {
 func formResponseViewFromRow(row FormResponse) FormResponseView {
 	return FormResponseView{
 		ID:                   row.ID,
-		LegacyMongoID:        row.LegacyMongoID,
 		FormID:               row.FormID.String(),
 		Deleted:              row.Deleted,
 		WorkspaceID:          row.WorkspaceID.String(),
@@ -189,20 +187,6 @@ func GetFormResponseById(ctx context.Context, queries *Queries, ref FormResponse
 		return FormResponseView{}, err
 	}
 	return formResponseViewFromRow(row), nil
-}
-
-// ResolveFormResponseID accepts a uuid or a legacy Mongo id so old response links keep working.
-func ResolveFormResponseID(ctx context.Context, queries *Queries, formID, workspaceID uuid.UUID, raw string) (uuid.UUID, error) {
-	if id, err := uuid.Parse(raw); err == nil {
-		return id, nil
-	}
-	row, err := queries.GetFormResponseRowByLegacyId(ctx, GetFormResponseRowByLegacyIdParams{
-		LegacyMongoID: &raw, FormID: formID, WorkspaceID: workspaceID,
-	})
-	if err != nil {
-		return uuid.Nil, err
-	}
-	return row.ID, nil
 }
 
 func DeleteFormResponse(ctx context.Context, queries *Queries, ref FormResponseRefParams) (bool, error) {

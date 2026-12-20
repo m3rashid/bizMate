@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	"bizMate/internal/data/contracts"
-	"bizMate/internal/data/dbx"
 	"bizMate/internal/data/repository"
 	"bizMate/internal/platform/authn"
 	"bizMate/internal/platform/env"
@@ -14,11 +13,12 @@ import (
 	"bizMate/internal/platform/i18n"
 	"bizMate/internal/platform/jobs"
 	"bizMate/internal/platform/shared"
+	"bizMate/internal/services/accounts"
+	"bizMate/internal/services/twofactor"
 	"bizMate/internal/services/usertokens"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"golang.org/x/crypto/bcrypt"
 )
 
 func checkAuth(w http.ResponseWriter, r *http.Request) error {
@@ -105,10 +105,15 @@ func credentialsLogin(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	queries := httpx.QueriesFromContext(r.Context())
-	user, err := queries.GetUserByEmail(r.Context(), reqBody.Email)
+	user, err := accounts.Login(r.Context(), queries, reqBody.Email, reqBody.Password)
 	if err != nil {
-		// same bcrypt cost as a real check: an unknown email must not answer faster than a wrong password
-		_ = bcrypt.CompareHashAndPassword([]byte(dummyPasswordHash), []byte(reqBody.Password))
+		if errors.Is(err, accounts.ErrEmailUnverified) {
+			go jobs.LogError(user_login, user.Email, uuid.Nil, repository.UserObjectType, repository.LogData{"error": "unverified email"})
+			return httpx.NewError(
+				http.StatusForbidden,
+				i18n.ToLocalStringCtx(r.Context(), "Please verify your email address before logging in. Check your inbox for the verification link."),
+			)
+		}
 		go jobs.LogErrorFor(user_login, reqBody.Email, uuid.Nil, repository.UserObjectType, err, repository.LogData{"email": reqBody.Email})
 		// same response as a wrong password: no account enumeration
 		authn.RecordLoginFailure(reqBody.Email)
@@ -116,34 +121,6 @@ func credentialsLogin(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	go addUserToCache(user)
-
-	if user.Provider != repository.PROVIDER_CREDENTIALS {
-		_ = bcrypt.CompareHashAndPassword([]byte(dummyPasswordHash), []byte(reqBody.Password))
-		go jobs.LogError(user_login, user.Email, uuid.Nil, repository.UserObjectType)
-		authn.RecordLoginFailure(reqBody.Email)
-		return httpx.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Invalid credentials"))
-	}
-
-	if !comparePasswords(user.Password, reqBody.Password) {
-		go jobs.LogError(user_login, user.Email, uuid.Nil, repository.UserObjectType)
-		authn.RecordLoginFailure(reqBody.Email)
-		return httpx.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Invalid credentials"))
-	}
-
-	// only revealed after a correct password, so it cannot be used to enumerate
-	if !user.EmailVerified {
-		go jobs.LogError(
-			user_login,
-			user.Email,
-			uuid.Nil,
-			repository.UserObjectType,
-			repository.LogData{"error": "unverified email"},
-		)
-		return httpx.NewError(
-			http.StatusForbidden,
-			i18n.ToLocalStringCtx(r.Context(), "Please verify your email address before logging in. Check your inbox for the verification link."),
-		)
-	}
 
 	if user.TwoFactorEnabled && !isTrustedDevice(r, user) {
 		challenge, err := generateTwoFactorChallenge(user)
@@ -177,13 +154,6 @@ func credentialsRegister(w http.ResponseWriter, r *http.Request) error {
 
 	reqBody.Email = shared.NormalizeEmail(reqBody.Email)
 
-	if passwordExceedsBcryptLimit(reqBody.Password) {
-		return httpx.NewError(
-			http.StatusBadRequest,
-			i18n.ToLocalStringCtx(r.Context(), "Password must be at most 72 characters"),
-		)
-	}
-
 	// signup needs a working mailer: without a sender the verification email is skipped and the account is unrecoverable.
 	if env.Env.MailerEmail == "" {
 		go jobs.LogError(
@@ -199,38 +169,22 @@ func credentialsRegister(w http.ResponseWriter, r *http.Request) error {
 		)
 	}
 
-	password, err := hashPassword(reqBody.Password)
-	if err != nil {
-		go jobs.LogErrorFor(user_register, reqBody.Email, uuid.Nil, repository.UserObjectType, err)
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-
-	id, err := shared.GenerateUuidV7()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-
-	newUser := repository.CreateUserParams{
-		Name:         reqBody.Name,
-		Email:        reqBody.Email,
-		Password:     password,
-		Provider:     repository.PROVIDER_CREDENTIALS,
-		Phone:        reqBody.Phone,
-		ID:           id,
-		Avatar:       "",
-		RefreshToken: "",
-		Locale:       i18n.LangFromContext(r.Context()),
-		// the address is not proven yet: no session until it is verified
-		EmailVerified: false,
-	}
-
 	queries := httpx.QueriesFromContext(r.Context())
-	user, err := queries.CreateUser(r.Context(), newUser)
+	user, err := accounts.Register(r.Context(), queries, accounts.RegisterInput{
+		Name:     reqBody.Name,
+		Email:    reqBody.Email,
+		Password: reqBody.Password,
+		Phone:    reqBody.Phone,
+		Locale:   i18n.LangFromContext(r.Context()),
+	})
 	if err != nil {
-		go jobs.LogErrorFor(user_register, reqBody.Email, uuid.Nil, repository.UserObjectType, err)
-		if dbx.IsUniqueViolation(err) {
+		switch {
+		case errors.Is(err, accounts.ErrEmailTaken):
 			return sendRegistrationEmailTaken(w, r)
+		case errors.Is(err, accounts.ErrPasswordTooLong):
+			return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Password must be at most 72 characters"))
 		}
+		go jobs.LogErrorFor(user_register, reqBody.Email, uuid.Nil, repository.UserObjectType, err)
 		return httpx.NewError(
 			http.StatusInternalServerError,
 			i18n.ToLocalStringCtx(r.Context(), "User account creation failed"),
@@ -354,7 +308,7 @@ func twoFactorLogin(w http.ResponseWriter, r *http.Request) error {
 
 	if reqBody.RememberDevice {
 		// a trusted device is a convenience, never a reason to fail the login
-		if token, err := generateTrustedDeviceToken(user); err == nil {
+		if token, err := twofactor.GenerateTrustedDeviceToken(user); err == nil {
 			setTrustedDeviceCookie(w, token)
 		}
 	}

@@ -1,11 +1,10 @@
 package auth
 
 import (
+	"errors"
 	"net/http"
 
 	"bizMate/internal/data/contracts"
-	"bizMate/internal/data/dbx"
-	"bizMate/internal/data/mongostore"
 	"bizMate/internal/data/repository"
 	"bizMate/internal/platform/authn"
 	"bizMate/internal/platform/env"
@@ -13,7 +12,7 @@ import (
 	"bizMate/internal/platform/i18n"
 	"bizMate/internal/platform/jobs"
 	"bizMate/internal/platform/shared"
-	oauthdomain "bizMate/internal/services/oauth"
+	"bizMate/internal/services/accounts"
 	"bizMate/internal/services/usertokens"
 
 	"github.com/google/uuid"
@@ -76,13 +75,7 @@ func updateAccountProfile(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	queries := httpx.QueriesFromContext(r.Context())
-	user, err := queries.UpdateUserProfile(r.Context(), repository.UpdateUserProfileParams{
-		ID:     userId,
-		Name:   reqBody.Name,
-		Phone:  reqBody.Phone,
-		Avatar: reqBody.Avatar,
-		Locale: i18n.MatchLang(reqBody.Locale),
-	})
+	user, err := accounts.UpdateProfile(r.Context(), queries, userId, reqBody.Name, reqBody.Phone, reqBody.Avatar, i18n.MatchLang(reqBody.Locale))
 	if err != nil {
 		go jobs.LogError(update_profile, userEmail, uuid.Nil, repository.UserObjectType, repository.LogData{"error": err.Error()})
 		return httpx.NewError(http.StatusInternalServerError)
@@ -101,52 +94,26 @@ func changePassword(w http.ResponseWriter, r *http.Request) error {
 	if err := httpx.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
 		return httpx.NewError(http.StatusBadRequest, err.Error())
 	}
-	if passwordExceedsBcryptLimit(reqBody.NewPassword) {
+	if accounts.ExceedsBcryptLimit(reqBody.NewPassword) {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Password must be at most 72 characters"))
 	}
 
 	queries := httpx.QueriesFromContext(r.Context())
-	user, err := queries.GetUserById(r.Context(), userId)
+	updated, err := accounts.ChangePassword(r.Context(), queries, userId, reqBody.CurrentPassword, reqBody.NewPassword, authn.SessionIDFromContext(r.Context()))
 	if err != nil {
-		return httpx.NewError(http.StatusNotFound)
-	}
-	if user.Provider != repository.PROVIDER_CREDENTIALS {
-		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "This account does not use a password"))
-	}
-	if !comparePasswords(user.Password, reqBody.CurrentPassword) {
-		return httpx.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Current password is incorrect"))
-	}
-
-	password, err := hashPassword(reqBody.NewPassword)
-	if err != nil {
+		switch {
+		case errors.Is(err, accounts.ErrNoPassword):
+			return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "This account does not use a password"))
+		case errors.Is(err, accounts.ErrCurrentPassword):
+			return httpx.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Current password is incorrect"))
+		case errors.Is(err, accounts.ErrPasswordChanged):
+			return httpx.NewError(http.StatusConflict, i18n.ToLocalStringCtx(r.Context(), "Password changed meanwhile, try again"))
+		case errors.Is(err, accounts.ErrUserNotFound):
+			return httpx.NewError(http.StatusNotFound)
+		}
 		return httpx.NewError(http.StatusInternalServerError)
 	}
 
-	rows, err := queries.UpdateUserPassword(r.Context(), repository.UpdateUserPasswordParams{
-		ID:          user.ID,
-		Password:    password,
-		OldPassword: user.Password,
-	})
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	if rows == 0 {
-		return httpx.NewError(http.StatusConflict, i18n.ToLocalStringCtx(r.Context(), "Password changed meanwhile, try again"))
-	}
-
-	// revoke every other device; the current one keeps working with a re-minted token
-	if err := queries.RevokeOtherUserSessions(r.Context(), repository.RevokeOtherUserSessionsParams{
-		UserID: userId,
-		ID:     authn.SessionIDFromContext(r.Context()),
-	}); err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	oauthdomain.RevokeConnectionsForUser(r.Context(), queries, userId)
-
-	updated, err := queries.GetUserById(r.Context(), userId)
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
 	go addUserToCache(updated)
 	token, err := authn.GenerateJWT(updated.ID, updated.Email, updated.Avatar, updated.TokenVersion, authn.SessionIDFromContext(r.Context()))
 	if err != nil {
@@ -169,59 +136,34 @@ func changeEmail(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	queries := httpx.QueriesFromContext(r.Context())
-	user, err := queries.GetUserById(r.Context(), userId)
+	updated, err := accounts.ChangeEmail(r.Context(), queries, userId, reqBody.Password, shared.NormalizeEmail(reqBody.Email))
 	if err != nil {
-		return httpx.NewError(http.StatusNotFound)
-	}
-	if user.Provider != repository.PROVIDER_CREDENTIALS {
-		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "This account does not use a password"))
-	}
-	if !comparePasswords(user.Password, reqBody.Password) {
-		return httpx.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Password is incorrect"))
-	}
-
-	newEmail := shared.NormalizeEmail(reqBody.Email)
-	if newEmail == user.Email {
-		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "This is already your email address"))
-	}
-
-	rows, err := queries.UpdateUserEmail(r.Context(), repository.UpdateUserEmailParams{
-		ID:       user.ID,
-		Email:    newEmail,
-		Password: user.Password,
-	})
-	if err != nil {
-		if dbx.IsUniqueViolation(err) {
+		switch {
+		case errors.Is(err, accounts.ErrNoPassword):
+			return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "This account does not use a password"))
+		case errors.Is(err, accounts.ErrWrongPassword):
+			return httpx.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Password is incorrect"))
+		case errors.Is(err, accounts.ErrSameEmail):
+			return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "This is already your email address"))
+		case errors.Is(err, accounts.ErrEmailInUse):
 			return httpx.NewError(http.StatusConflict, i18n.ToLocalStringCtx(r.Context(), "That email address is already in use"))
+		case errors.Is(err, accounts.ErrPasswordChanged):
+			return httpx.NewError(http.StatusConflict, i18n.ToLocalStringCtx(r.Context(), "Password changed meanwhile, try again"))
+		case errors.Is(err, accounts.ErrUserNotFound):
+			return httpx.NewError(http.StatusNotFound)
 		}
 		return httpx.NewError(http.StatusInternalServerError)
 	}
-	if rows == 0 {
-		return httpx.NewError(http.StatusConflict, i18n.ToLocalStringCtx(r.Context(), "Password changed meanwhile, try again"))
-	}
 
-	// activity logs are keyed by email: re-key them so the history survives the change. Best-effort, never blocks the change.
-	if mongoConn, err := dbx.GetMongoDB(); err == nil {
-		if err := mongostore.UpdateActivityUserEmail(r.Context(), mongoConn, user.Email, newEmail); err != nil {
-			go jobs.LogError(change_email, userEmail, uuid.Nil, repository.UserObjectType, repository.LogData{"error": "activity email re-key failed: " + err.Error()})
-		}
-	}
-
-	if err := queries.RevokeAllUserSessions(r.Context(), userId); err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
 	removeCookie(w)
 
 	// the new address has not been proven: it must verify before the account can log in again
-	updated, err := queries.GetUserById(r.Context(), userId)
-	if err == nil {
-		go addUserToCache(updated)
-		if token, err := usertokens.GenerateEmailVerification(updated.ID, updated.Email, updated.Password); err == nil {
-			sendEmailVerification(queries, updated, token, change_email)
-		}
+	go addUserToCache(updated)
+	if token, err := usertokens.GenerateEmailVerification(updated.ID, updated.Email, updated.Password); err == nil {
+		sendEmailVerification(queries, updated, token, change_email)
 	}
 
-	go jobs.LogInfo(change_email, userEmail, uuid.Nil, repository.UserObjectType, repository.LogData{"new_email": newEmail})
+	go jobs.LogInfo(change_email, userEmail, uuid.Nil, repository.UserObjectType, repository.LogData{"new_email": updated.Email})
 	httpx.SendJSON(w, http.StatusOK, httpx.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "Check your new inbox to verify the address, then log in again")))
 	return nil
 }
@@ -244,23 +186,13 @@ func deleteAccount(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	ownedWorkspaces, err := queries.CountWorkspacesOwnedByUser(r.Context(), userId)
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	if ownedWorkspaces > 0 {
-		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Transfer or delete the workspaces you own first"))
-	}
-
-	if rows, err := queries.SoftDeleteUser(r.Context(), userId); err != nil || rows == 0 {
-		go jobs.LogError(delete_account, userEmail, uuid.Nil, repository.UserObjectType, repository.LogData{"error": "could not delete user"})
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	if err := queries.RevokeAllUserSessions(r.Context(), userId); err != nil {
+	if err := accounts.DeleteAccount(r.Context(), queries, userId); err != nil {
+		if errors.Is(err, accounts.ErrOwnsWorkspaces) {
+			return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Transfer or delete the workspaces you own first"))
+		}
 		go jobs.LogError(delete_account, userEmail, uuid.Nil, repository.UserObjectType, repository.LogData{"error": err.Error()})
+		return httpx.NewError(http.StatusInternalServerError)
 	}
-	// external agent connections are not sessions: their OAuth tokens would survive the soft delete and keep acting.
-	oauthdomain.RevokeConnectionsForUser(r.Context(), queries, userId)
 
 	removeCookie(w)
 	go jobs.LogInfo(delete_account, userEmail, uuid.Nil, repository.UserObjectType)
@@ -271,7 +203,7 @@ func deleteAccount(w http.ResponseWriter, r *http.Request) error {
 func getAccountSessions(w http.ResponseWriter, r *http.Request) error {
 	userId, _ := authn.UserAndWorkspaceIDsFromContext(r.Context())
 
-	sessions, err := httpx.QueriesFromContext(r.Context()).ListUserSessions(r.Context(), userId)
+	sessions, err := accounts.ListSessions(r.Context(), httpx.QueriesFromContext(r.Context()), userId)
 	if err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
@@ -301,14 +233,11 @@ func revokeAccountSession(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, err.Error())
 	}
 
-	rows, err := httpx.QueriesFromContext(r.Context()).RevokeUserSession(r.Context(), repository.RevokeUserSessionParams{
-		ID:     reqBody.SessionId,
-		UserID: userId,
-	})
+	revoked, err := accounts.RevokeSession(r.Context(), httpx.QueriesFromContext(r.Context()), userId, reqBody.SessionId)
 	if err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
-	if rows == 0 {
+	if !revoked {
 		return httpx.NewError(http.StatusNotFound)
 	}
 

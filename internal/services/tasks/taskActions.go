@@ -6,7 +6,6 @@ import (
 	"strings"
 	"time"
 
-	"bizMate/internal/data/dbx"
 	"bizMate/internal/data/repository"
 	"bizMate/internal/domain/model"
 	"bizMate/internal/domain/workflow"
@@ -29,12 +28,8 @@ type GetInput struct {
 	ID uuid.UUID `json:"id" validate:"required"`
 }
 
-func Get(ctx context.Context, actor permissions.Actor, input GetInput) (repository.Task, error) {
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return repository.Task{}, err
-	}
-	task, err := repository.New(pgConn).GetTaskById(ctx, repository.GetTaskByIdParams{ID: input.ID, WorkspaceID: actor.WorkspaceID})
+func Get(ctx context.Context, queries *repository.Queries, actor permissions.Actor, input GetInput) (repository.Task, error) {
+	task, err := queries.GetTaskById(ctx, repository.GetTaskByIdParams{ID: input.ID, WorkspaceID: actor.WorkspaceID})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return repository.Task{}, ErrTaskNotFound
 	}
@@ -55,123 +50,115 @@ type UpdateInput struct {
 
 // Update changes editable fields (nil stays untouched), replaces assignees/labels when given, and
 // dispatches the trigger once; the row lock keeps a concurrent status change from being reverted.
-func Update(ctx context.Context, actor permissions.Actor, input UpdateInput) (repository.Task, error) {
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return repository.Task{}, err
-	}
-	queries := repository.New(pgConn)
-
+func Update(ctx context.Context, queries *repository.Queries, actor permissions.Actor, input UpdateInput) (repository.Task, error) {
 	if err := taskcore.ValidateProjectID(ctx, queries, actor.WorkspaceID, input.ProjectID); err != nil {
 		return repository.Task{}, err
 	}
 
-	tx, err := pgConn.Begin(ctx)
-	if err != nil {
-		return repository.Task{}, err
-	}
-	defer tx.Rollback(ctx)
-	txQueries := queries.WithTx(tx)
-
-	// row lock: a concurrent status change must not be reverted by this write
-	existing, err := txQueries.GetTaskByIdForUpdate(ctx, repository.GetTaskByIdForUpdateParams{ID: input.ID, WorkspaceID: actor.WorkspaceID})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return repository.Task{}, ErrTaskNotFound
-	}
-	if err != nil {
-		return repository.Task{}, err
-	}
-
-	title := existing.Title
-	if input.Title != nil {
-		normalized, ok := taskcore.NormalizeTaskTitle(*input.Title)
-		if !ok {
-			return repository.Task{}, taskcore.ErrInvalidTitle
-		}
-		title = normalized
-	}
-	description := existing.Description
-	if input.Description != nil {
-		description = *input.Description
-	}
-	priority := existing.Priority
-	if input.Priority != nil {
-		normalized, ok := taskcore.NormalizeTaskPriority(*input.Priority)
-		if !ok {
-			return repository.Task{}, taskcore.ErrInvalidPriority
-		}
-		priority = normalized
-	}
-	dueDate := existing.DueDate
-	if input.DueDate != nil {
-		dueDate = taskcore.ToPgTimestamptz(input.DueDate)
-	}
-	projectID := existing.ProjectID
-	if input.ProjectID != nil {
-		projectID = taskcore.ToPgUUID(input.ProjectID)
-	}
-	status := existing.Status
-	if input.Status != nil {
-		normalized, ok := taskcore.NormalizeTaskStatus(*input.Status)
-		if !ok {
-			return repository.Task{}, taskcore.ErrInvalidStatus
-		}
-		status = normalized
-	}
-
+	var existing repository.Task
 	// read the current assignees before replacing them: only the new ones get a notification
 	newlyAssigned := []uuid.UUID{}
-	if input.Assignees != nil {
-		current, err := txQueries.ListTaskAssignees(ctx, repository.ListTaskAssigneesParams{TaskID: existing.ID, WorkspaceID: actor.WorkspaceID})
+
+	err := queries.WithinTx(ctx, func(txQueries *repository.Queries) error {
+		// row lock: a concurrent status change must not be reverted by this write
+		var err error
+		existing, err = txQueries.GetTaskByIdForUpdate(ctx, repository.GetTaskByIdForUpdateParams{ID: input.ID, WorkspaceID: actor.WorkspaceID})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrTaskNotFound
+		}
 		if err != nil {
-			return repository.Task{}, err
+			return err
 		}
-		already := make(map[uuid.UUID]bool, len(current))
-		for _, assignee := range current {
-			already[assignee.ID] = true
+
+		title := existing.Title
+		if input.Title != nil {
+			normalized, ok := taskcore.NormalizeTaskTitle(*input.Title)
+			if !ok {
+				return taskcore.ErrInvalidTitle
+			}
+			title = normalized
 		}
-		for _, assignee := range *input.Assignees {
-			if !already[assignee] {
-				newlyAssigned = append(newlyAssigned, assignee)
+		description := existing.Description
+		if input.Description != nil {
+			description = *input.Description
+		}
+		priority := existing.Priority
+		if input.Priority != nil {
+			normalized, ok := taskcore.NormalizeTaskPriority(*input.Priority)
+			if !ok {
+				return taskcore.ErrInvalidPriority
+			}
+			priority = normalized
+		}
+		dueDate := existing.DueDate
+		if input.DueDate != nil {
+			dueDate = taskcore.ToPgTimestamptz(input.DueDate)
+		}
+		projectID := existing.ProjectID
+		if input.ProjectID != nil {
+			projectID = taskcore.ToPgUUID(input.ProjectID)
+		}
+		status := existing.Status
+		if input.Status != nil {
+			normalized, ok := taskcore.NormalizeTaskStatus(*input.Status)
+			if !ok {
+				return taskcore.ErrInvalidStatus
+			}
+			status = normalized
+		}
+
+		if input.Assignees != nil {
+			current, err := txQueries.ListTaskAssignees(ctx, repository.ListTaskAssigneesParams{TaskID: existing.ID, WorkspaceID: actor.WorkspaceID})
+			if err != nil {
+				return err
+			}
+			already := make(map[uuid.UUID]bool, len(current))
+			for _, assignee := range current {
+				already[assignee.ID] = true
+			}
+			for _, assignee := range *input.Assignees {
+				if !already[assignee] {
+					newlyAssigned = append(newlyAssigned, assignee)
+				}
 			}
 		}
-	}
 
-	dueDateChanged := existing.DueDate.Valid != dueDate.Valid || (dueDate.Valid && !existing.DueDate.Time.Equal(dueDate.Time))
+		dueDateChanged := existing.DueDate.Valid != dueDate.Valid || (dueDate.Valid && !existing.DueDate.Time.Equal(dueDate.Time))
 
-	if err := txQueries.UpdateTask(ctx, repository.UpdateTaskParams{
-		ID:          existing.ID,
-		WorkspaceID: actor.WorkspaceID,
-		Title:       title,
-		Description: description,
-		Status:      status,
-		Priority:    priority,
-		DueDate:     dueDate,
-		ProjectID:   projectID,
-		UpdatedByID: taskcore.ToPgUUID(&actor.UserID),
-	}); err != nil {
-		return repository.Task{}, err
-	}
-
-	if dueDateChanged {
-		// a moved deadline deserves fresh due-soon/overdue notices
-		if err := txQueries.DeleteTaskReminders(ctx, existing.ID); err != nil {
-			return repository.Task{}, err
+		if err := txQueries.UpdateTask(ctx, repository.UpdateTaskParams{
+			ID:          existing.ID,
+			WorkspaceID: actor.WorkspaceID,
+			Title:       title,
+			Description: description,
+			Status:      status,
+			Priority:    priority,
+			DueDate:     dueDate,
+			ProjectID:   projectID,
+			UpdatedByID: taskcore.ToPgUUID(&actor.UserID),
+		}); err != nil {
+			return err
 		}
-	}
 
-	if input.Assignees != nil {
-		if err := taskcore.ReplaceTaskAssignees(ctx, txQueries, existing.ID, actor.WorkspaceID, *input.Assignees); err != nil {
-			return repository.Task{}, err
+		if dueDateChanged {
+			// a moved deadline deserves fresh due-soon/overdue notices
+			if err := txQueries.DeleteTaskReminders(ctx, existing.ID); err != nil {
+				return err
+			}
 		}
-	}
-	if input.LabelIDs != nil {
-		if err := taskcore.ReplaceTaskLabels(ctx, txQueries, existing.ID, actor.WorkspaceID, *input.LabelIDs); err != nil {
-			return repository.Task{}, err
-		}
-	}
 
-	if err := tx.Commit(ctx); err != nil {
+		if input.Assignees != nil {
+			if err := taskcore.ReplaceTaskAssignees(ctx, txQueries, existing.ID, actor.WorkspaceID, *input.Assignees); err != nil {
+				return err
+			}
+		}
+		if input.LabelIDs != nil {
+			if err := taskcore.ReplaceTaskLabels(ctx, txQueries, existing.ID, actor.WorkspaceID, *input.LabelIDs); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
 		return repository.Task{}, err
 	}
 
@@ -201,7 +188,7 @@ type StatusInput struct {
 	Status string    `json:"status" validate:"required"`
 }
 
-func UpdateStatus(ctx context.Context, actor permissions.Actor, input StatusInput) (repository.Task, error) {
+func UpdateStatus(ctx context.Context, queries *repository.Queries, actor permissions.Actor, input StatusInput) (repository.Task, error) {
 	if strings.TrimSpace(input.Status) == "" {
 		return repository.Task{}, taskcore.ErrInvalidStatus
 	}
@@ -210,16 +197,11 @@ func UpdateStatus(ctx context.Context, actor permissions.Actor, input StatusInpu
 		return repository.Task{}, taskcore.ErrInvalidStatus
 	}
 
-	existing, err := Get(ctx, actor, GetInput{ID: input.ID})
+	existing, err := Get(ctx, queries, actor, GetInput{ID: input.ID})
 	if err != nil {
 		return repository.Task{}, err
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return repository.Task{}, err
-	}
-	queries := repository.New(pgConn)
 	rows, err := queries.UpdateTaskStatus(ctx, repository.UpdateTaskStatusParams{
 		ID:          existing.ID,
 		WorkspaceID: actor.WorkspaceID,
@@ -250,20 +232,14 @@ type AssignInput struct {
 	Assignees *[]uuid.UUID `json:"assignees" validate:"required"`
 }
 
-func Assign(ctx context.Context, actor permissions.Actor, input AssignInput) (repository.Task, error) {
+func Assign(ctx context.Context, queries *repository.Queries, actor permissions.Actor, input AssignInput) (repository.Task, error) {
 	if input.Assignees == nil {
 		return repository.Task{}, taskcore.ErrInvalidAssignees
 	}
-	existing, err := Get(ctx, actor, GetInput{ID: input.ID})
+	existing, err := Get(ctx, queries, actor, GetInput{ID: input.ID})
 	if err != nil {
 		return repository.Task{}, err
 	}
-
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return repository.Task{}, err
-	}
-	queries := repository.New(pgConn)
 
 	current, err := queries.ListTaskAssignees(ctx, repository.ListTaskAssigneesParams{TaskID: existing.ID, WorkspaceID: actor.WorkspaceID})
 	if err != nil {
@@ -280,16 +256,9 @@ func Assign(ctx context.Context, actor permissions.Actor, input AssignInput) (re
 		}
 	}
 
-	tx, err := pgConn.Begin(ctx)
-	if err != nil {
-		return repository.Task{}, err
-	}
-	defer tx.Rollback(ctx)
-	txQueries := queries.WithTx(tx)
-	if err := taskcore.ReplaceTaskAssignees(ctx, txQueries, existing.ID, actor.WorkspaceID, *input.Assignees); err != nil {
-		return repository.Task{}, err
-	}
-	if err := tx.Commit(ctx); err != nil {
+	if err := queries.WithinTx(ctx, func(txQueries *repository.Queries) error {
+		return taskcore.ReplaceTaskAssignees(ctx, txQueries, existing.ID, actor.WorkspaceID, *input.Assignees)
+	}); err != nil {
 		return repository.Task{}, err
 	}
 
@@ -304,22 +273,16 @@ type CommentInput struct {
 	Body string    `json:"body"`
 }
 
-func Comment(ctx context.Context, actor permissions.Actor, input CommentInput) (repository.TaskComment, error) {
+func Comment(ctx context.Context, queries *repository.Queries, actor permissions.Actor, input CommentInput) (repository.TaskComment, error) {
 	body := strings.TrimSpace(input.Body)
 	if body == "" || len([]rune(body)) > 2000 {
 		return repository.TaskComment{}, ErrInvalidComment
 	}
 
-	task, err := Get(ctx, actor, GetInput{ID: input.ID})
+	task, err := Get(ctx, queries, actor, GetInput{ID: input.ID})
 	if err != nil {
 		return repository.TaskComment{}, err
 	}
-
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return repository.TaskComment{}, err
-	}
-	queries := repository.New(pgConn)
 
 	commentId, err := shared.GenerateUuidV7()
 	if err != nil {
@@ -352,13 +315,7 @@ type DeleteInput struct {
 	ID uuid.UUID `json:"id" validate:"required"`
 }
 
-func Delete(ctx context.Context, actor permissions.Actor, input DeleteInput) (uuid.UUID, error) {
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return uuid.Nil, err
-	}
-	queries := repository.New(pgConn)
-
+func Delete(ctx context.Context, queries *repository.Queries, actor permissions.Actor, input DeleteInput) (uuid.UUID, error) {
 	if _, err := queries.GetTaskById(ctx, repository.GetTaskByIdParams{ID: input.ID, WorkspaceID: actor.WorkspaceID}); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return uuid.Nil, ErrTaskNotFound
@@ -386,12 +343,8 @@ type CommentDeleteInput struct {
 	CommentID uuid.UUID `json:"comment_id" validate:"required"`
 }
 
-func DeleteComment(ctx context.Context, actor permissions.Actor, input CommentDeleteInput) (uuid.UUID, error) {
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return uuid.Nil, err
-	}
-	return input.CommentID, repository.New(pgConn).DeleteTaskComment(ctx, repository.DeleteTaskCommentParams{
+func DeleteComment(ctx context.Context, queries *repository.Queries, actor permissions.Actor, input CommentDeleteInput) (uuid.UUID, error) {
+	return input.CommentID, queries.DeleteTaskComment(ctx, repository.DeleteTaskCommentParams{
 		ID: input.CommentID, TaskID: input.TaskID, WorkspaceID: actor.WorkspaceID,
 	})
 }
@@ -413,16 +366,11 @@ type ChecklistAddInput struct {
 	Position int32     `json:"position"`
 }
 
-func AddChecklistItem(ctx context.Context, actor permissions.Actor, input ChecklistAddInput) (repository.TaskChecklistItem, error) {
+func AddChecklistItem(ctx context.Context, queries *repository.Queries, actor permissions.Actor, input ChecklistAddInput) (repository.TaskChecklistItem, error) {
 	text, ok := NormalizeChecklistText(input.Text)
 	if !ok {
 		return repository.TaskChecklistItem{}, ErrInvalidChecklist
 	}
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return repository.TaskChecklistItem{}, err
-	}
-	queries := repository.New(pgConn)
 	if _, err := queries.GetTaskById(ctx, repository.GetTaskByIdParams{ID: input.TaskID, WorkspaceID: actor.WorkspaceID}); err != nil {
 		return repository.TaskChecklistItem{}, ErrTaskNotFound
 	}
@@ -444,16 +392,12 @@ type ChecklistUpdateInput struct {
 	Position int32     `json:"position"`
 }
 
-func UpdateChecklistItem(ctx context.Context, actor permissions.Actor, input ChecklistUpdateInput) (uuid.UUID, error) {
+func UpdateChecklistItem(ctx context.Context, queries *repository.Queries, actor permissions.Actor, input ChecklistUpdateInput) (uuid.UUID, error) {
 	text, ok := NormalizeChecklistText(input.Text)
 	if !ok {
 		return uuid.Nil, ErrInvalidChecklist
 	}
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return uuid.Nil, err
-	}
-	return input.ItemID, repository.New(pgConn).UpdateTaskChecklistItem(ctx, repository.UpdateTaskChecklistItemParams{
+	return input.ItemID, queries.UpdateTaskChecklistItem(ctx, repository.UpdateTaskChecklistItemParams{
 		ID: input.ItemID, TaskID: input.TaskID, WorkspaceID: actor.WorkspaceID,
 		Text: text, Done: input.Done, Position: input.Position,
 	})
@@ -464,12 +408,8 @@ type ChecklistDeleteInput struct {
 	ItemID uuid.UUID `json:"item_id" validate:"required"`
 }
 
-func DeleteChecklistItem(ctx context.Context, actor permissions.Actor, input ChecklistDeleteInput) (uuid.UUID, error) {
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return uuid.Nil, err
-	}
-	return input.ItemID, repository.New(pgConn).DeleteTaskChecklistItem(ctx, repository.DeleteTaskChecklistItemParams{
+func DeleteChecklistItem(ctx context.Context, queries *repository.Queries, actor permissions.Actor, input ChecklistDeleteInput) (uuid.UUID, error) {
+	return input.ItemID, queries.DeleteTaskChecklistItem(ctx, repository.DeleteTaskChecklistItemParams{
 		ID: input.ItemID, TaskID: input.TaskID, WorkspaceID: actor.WorkspaceID,
 	})
 }
@@ -479,20 +419,16 @@ type LabelCreateInput struct {
 	Color string `json:"color"`
 }
 
-func CreateLabel(ctx context.Context, actor permissions.Actor, input LabelCreateInput) (repository.TaskLabel, error) {
+func CreateLabel(ctx context.Context, queries *repository.Queries, actor permissions.Actor, input LabelCreateInput) (repository.TaskLabel, error) {
 	name := strings.TrimSpace(input.Name)
 	if name == "" || len([]rune(name)) > 50 {
 		return repository.TaskLabel{}, ErrInvalidLabel
-	}
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return repository.TaskLabel{}, err
 	}
 	id, err := shared.GenerateUuidV7()
 	if err != nil {
 		return repository.TaskLabel{}, err
 	}
-	return repository.New(pgConn).CreateTaskLabel(ctx, repository.CreateTaskLabelParams{
+	return queries.CreateTaskLabel(ctx, repository.CreateTaskLabelParams{
 		ID: id, WorkspaceID: actor.WorkspaceID, Name: name, Color: strings.TrimSpace(input.Color),
 	})
 }
@@ -501,18 +437,10 @@ type LabelDeleteInput struct {
 	ID uuid.UUID `json:"id" validate:"required"`
 }
 
-func DeleteLabel(ctx context.Context, actor permissions.Actor, input LabelDeleteInput) (uuid.UUID, error) {
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return uuid.Nil, err
-	}
-	return input.ID, repository.New(pgConn).DeleteTaskLabel(ctx, repository.DeleteTaskLabelParams{ID: input.ID, WorkspaceID: actor.WorkspaceID})
+func DeleteLabel(ctx context.Context, queries *repository.Queries, actor permissions.Actor, input LabelDeleteInput) (uuid.UUID, error) {
+	return input.ID, queries.DeleteTaskLabel(ctx, repository.DeleteTaskLabelParams{ID: input.ID, WorkspaceID: actor.WorkspaceID})
 }
 
-func ListLabels(ctx context.Context, actor permissions.Actor, _ struct{}) ([]repository.TaskLabel, error) {
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return nil, err
-	}
-	return repository.New(pgConn).ListTaskLabels(ctx, actor.WorkspaceID)
+func ListLabels(ctx context.Context, queries *repository.Queries, actor permissions.Actor, _ struct{}) ([]repository.TaskLabel, error) {
+	return queries.ListTaskLabels(ctx, actor.WorkspaceID)
 }

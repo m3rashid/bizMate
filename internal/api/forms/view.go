@@ -1,8 +1,6 @@
 package forms
 
 import (
-	"bizMate/internal/data/dbx"
-	"bizMate/internal/data/mongostore"
 	"bizMate/internal/data/repository"
 	"bizMate/internal/platform/authn"
 	"bizMate/internal/platform/env"
@@ -88,13 +86,14 @@ func recordFormView(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown form"))
 	}
 
-	mongoDb, err := dbx.GetMongoDB()
+	viewID, err := shared.GenerateUuidV7()
 	if err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
 	userAgent := r.Header.Get("User-Agent")
 	viewerKey := formViewerKey(env.Env.SessionSecret, httpx.ClientIP(r))
-	if err := mongostore.CreateFormView(r.Context(), mongoDb, mongostore.CreateFormViewParams{
+	if err := queries.UpsertFormView(r.Context(), repository.UpsertFormViewParams{
+		ID:          viewID,
 		FormID:      formId,
 		WorkspaceID: workspaceId,
 		ViewerKey:   viewerKey,

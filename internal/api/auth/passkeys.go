@@ -1,8 +1,6 @@
 package auth
 
 import (
-	"context"
-	"encoding/base64"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -11,15 +9,14 @@ import (
 	"bizMate/internal/data/contracts"
 	"bizMate/internal/data/repository"
 	"bizMate/internal/platform/authn"
-	"bizMate/internal/platform/env"
 	"bizMate/internal/platform/httpx"
 	"bizMate/internal/platform/i18n"
 	"bizMate/internal/platform/jobs"
 	"bizMate/internal/platform/shared"
+	"bizMate/internal/services/passkeys"
 
 	"github.com/go-webauthn/webauthn/protocol"
 	"github.com/go-webauthn/webauthn/webauthn"
-	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
 )
 
@@ -29,124 +26,24 @@ const (
 	passkey_login  = "passkey_login"
 
 	webauthnCeremonyCookieName = "webauthn_ceremony"
-	webauthnCeremonyDuration   = 5 * time.Minute
-
-	passkeyRegisterPurpose = "passkey_register"
-	passkeyLoginPurpose    = "passkey_login"
-	passkeyPrimaryPurpose  = "passkey_primary"
 )
 
-func passkeysEnabled() bool {
-	return env.Env.PasskeysEnabled
-}
-
-func webauthnInstance() (*webauthn.WebAuthn, error) {
-	return webauthn.New(&webauthn.Config{
-		RPDisplayName: env.Env.AppName,
-		RPID:          env.Env.WebauthnRpID,
-		RPOrigins:     env.Env.WebauthnOrigins,
-	})
-}
-
-// webauthnUser adapts a repository user plus its stored credentials to the interface the WebAuthn library expects.
-type webauthnUser struct {
-	user        repository.User
-	credentials []webauthn.Credential
-}
-
-func (u webauthnUser) WebAuthnID() []byte {
-	id := u.user.ID
-	return id[:]
-}
-
-func (u webauthnUser) WebAuthnName() string {
-	return u.user.Email
-}
-
-func (u webauthnUser) WebAuthnDisplayName() string {
-	return u.user.Name
-}
-
-func (u webauthnUser) WebAuthnCredentials() []webauthn.Credential {
-	return u.credentials
-}
-
-func loadWebauthnCredentials(ctx context.Context, queries *repository.Queries, userID uuid.UUID) ([]webauthn.Credential, []repository.ListUserPasskeysRow, error) {
-	rows, err := queries.ListUserPasskeys(ctx, userID)
-	if err != nil {
-		return nil, nil, err
-	}
-	credentials := make([]webauthn.Credential, 0, len(rows))
-	for _, row := range rows {
-		var credential webauthn.Credential
-		if err := json.Unmarshal([]byte(row.Credential), &credential); err != nil {
-			continue
-		}
-		credentials = append(credentials, credential)
-	}
-	return credentials, rows, nil
-}
-
-func webauthnUserFor(ctx context.Context, queries *repository.Queries, user repository.User) (webauthnUser, error) {
-	credentials, _, err := loadWebauthnCredentials(ctx, queries, user.ID)
-	if err != nil {
-		return webauthnUser{}, err
-	}
-	return webauthnUser{user: user, credentials: credentials}, nil
-}
-
-type webauthnCeremonyClaims struct {
-	Purpose      string `json:"purpose"`
-	UserID       string `json:"userId,omitempty"`
-	TokenVersion int64  `json:"tokenVersion,omitempty"`
-	Session      string `json:"session"`
-	jwt.RegisteredClaims
-}
-
-func webauthnCeremonyKey() []byte {
-	return deriveTwoFactorKey("webauthn-ceremony")
-}
-
 func setCeremonyCookie(w http.ResponseWriter, purpose string, user *repository.User, session *webauthn.SessionData) error {
-	encoded, err := json.Marshal(session)
+	token, err := passkeys.SignCeremony(purpose, user, session)
 	if err != nil {
 		return err
 	}
-	claims := webauthnCeremonyClaims{
-		Purpose: purpose,
-		Session: base64.StdEncoding.EncodeToString(encoded),
-		RegisteredClaims: jwt.RegisteredClaims{
-			ExpiresAt: jwt.NewNumericDate(time.Now().Add(webauthnCeremonyDuration)),
-			IssuedAt:  jwt.NewNumericDate(time.Now()),
-		},
-	}
-	if user != nil {
-		claims.UserID = user.ID.String()
-		claims.TokenVersion = user.TokenVersion
-	}
-	token, err := authn.SignClaims(claims, webauthnCeremonyKey())
-	if err != nil {
-		return err
-	}
-	setAuthCookie(w, webauthnCeremonyCookieName, token, int(webauthnCeremonyDuration.Seconds()))
+	setAuthCookie(w, webauthnCeremonyCookieName, token, int(passkeys.CeremonyDuration.Seconds()))
 	return nil
 }
 
-func readCeremonyCookie(r *http.Request, purpose string) (*webauthnCeremonyClaims, *webauthn.SessionData, error) {
+func readCeremonyCookie(r *http.Request, purpose string) (*passkeys.CeremonyClaims, *webauthn.SessionData, error) {
 	token := cookieValue(r, webauthnCeremonyCookieName)
 	if token == "" {
 		return nil, nil, httpx.NewError(http.StatusUnauthorized)
 	}
-	claims := &webauthnCeremonyClaims{}
-	if err := authn.ParseClaims(token, webauthnCeremonyKey(), claims); err != nil || claims.Purpose != purpose {
-		return nil, nil, httpx.NewError(http.StatusUnauthorized)
-	}
-	raw, err := base64.StdEncoding.DecodeString(claims.Session)
+	claims, session, err := passkeys.ParseCeremony(token, purpose)
 	if err != nil {
-		return nil, nil, httpx.NewError(http.StatusUnauthorized)
-	}
-	session := &webauthn.SessionData{}
-	if err := json.Unmarshal(raw, session); err != nil {
 		return nil, nil, httpx.NewError(http.StatusUnauthorized)
 	}
 	return claims, session, nil
@@ -161,7 +58,7 @@ func passkeyDenied(r *http.Request) error {
 }
 
 func listPasskeys(w http.ResponseWriter, r *http.Request) error {
-	if !passkeysEnabled() {
+	if !passkeys.Enabled() {
 		return passkeyDenied(r)
 	}
 	userId, _ := authn.UserAndWorkspaceIDsFromContext(r.Context())
@@ -183,7 +80,7 @@ func listPasskeys(w http.ResponseWriter, r *http.Request) error {
 }
 
 func beginPasskeyRegistration(w http.ResponseWriter, r *http.Request) error {
-	if !passkeysEnabled() {
+	if !passkeys.Enabled() {
 		return passkeyDenied(r)
 	}
 	userId, _ := authn.UserAndWorkspaceIDsFromContext(r.Context())
@@ -199,11 +96,11 @@ func beginPasskeyRegistration(w http.ResponseWriter, r *http.Request) error {
 	if err := checkReauth(r, queries, user, reqBody.Password); err != nil {
 		return err
 	}
-	wa, err := webauthnInstance()
+	wa, err := passkeys.Instance()
 	if err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
-	adapter, err := webauthnUserFor(r.Context(), queries, user)
+	adapter, err := passkeys.UserFor(r.Context(), queries, user)
 	if err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
@@ -214,7 +111,7 @@ func beginPasskeyRegistration(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Could not start passkey registration"))
 	}
-	if err := setCeremonyCookie(w, passkeyRegisterPurpose, &user, session); err != nil {
+	if err := setCeremonyCookie(w, passkeys.PurposeRegister, &user, session); err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
 	httpx.SendJSON(w, http.StatusOK, creation)
@@ -222,10 +119,10 @@ func beginPasskeyRegistration(w http.ResponseWriter, r *http.Request) error {
 }
 
 func finishPasskeyRegistration(w http.ResponseWriter, r *http.Request) error {
-	if !passkeysEnabled() {
+	if !passkeys.Enabled() {
 		return passkeyDenied(r)
 	}
-	claims, session, err := readCeremonyCookie(r, passkeyRegisterPurpose)
+	claims, session, err := readCeremonyCookie(r, passkeys.PurposeRegister)
 	if err != nil {
 		return httpx.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Invalid or expired passkey ceremony"))
 	}
@@ -242,11 +139,11 @@ func finishPasskeyRegistration(w http.ResponseWriter, r *http.Request) error {
 	if err != nil || user.TokenVersion != claims.TokenVersion {
 		return httpx.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Invalid or expired passkey ceremony"))
 	}
-	wa, err := webauthnInstance()
+	wa, err := passkeys.Instance()
 	if err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
-	adapter, err := webauthnUserFor(r.Context(), queries, user)
+	adapter, err := passkeys.UserFor(r.Context(), queries, user)
 	if err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
@@ -271,7 +168,7 @@ func finishPasskeyRegistration(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
-	name := passkeyName(r.URL.Query().Get("name"))
+	name := passkeys.Name(r.URL.Query().Get("name"))
 	if err := queries.CreateUserPasskey(r.Context(), repository.CreateUserPasskeyParams{
 		ID:           id,
 		UserID:       user.ID,
@@ -288,19 +185,8 @@ func finishPasskeyRegistration(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-func passkeyName(raw string) string {
-	name := []rune(raw)
-	if len(name) == 0 {
-		return "Passkey"
-	}
-	if len(name) > 50 {
-		name = name[:50]
-	}
-	return string(name)
-}
-
 func deletePasskey(w http.ResponseWriter, r *http.Request) error {
-	if !passkeysEnabled() {
+	if !passkeys.Enabled() {
 		return passkeyDenied(r)
 	}
 	userId, _ := authn.UserAndWorkspaceIDsFromContext(r.Context())

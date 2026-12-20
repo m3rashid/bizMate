@@ -2,6 +2,7 @@ package tasks
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strings"
 
@@ -11,7 +12,9 @@ import (
 	"bizMate/internal/platform/httpx"
 	"bizMate/internal/platform/i18n"
 	"bizMate/internal/platform/shared"
+	permissionservice "bizMate/internal/services/permissions"
 	"bizMate/internal/services/taskcore"
+	taskservice "bizMate/internal/services/tasks"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -109,6 +112,8 @@ func bulkUpdateTasks(w http.ResponseWriter, r *http.Request) error {
 
 	queries := httpx.QueriesFromContext(r.Context())
 
+	// Maintenance shortcut: bulk edits intentionally skip per-task notifications and workflow
+	// triggers; a user who needs automation to run edits tasks one at a time.
 	var affected int64
 	var err error
 	switch reqBody.Action {
@@ -156,7 +161,7 @@ func bulkUpdateTasks(w http.ResponseWriter, r *http.Request) error {
 }
 
 func bulkDeleteTasks(w http.ResponseWriter, r *http.Request) error {
-	_, workspaceId := authn.UserAndWorkspaceIDsFromContext(r.Context())
+	userId, workspaceId := authn.UserAndWorkspaceIDsFromContext(r.Context())
 	if workspaceId == uuid.Nil {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User or Workspace not present"))
 	}
@@ -169,12 +174,18 @@ func bulkDeleteTasks(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Select between 1 and 100 tasks"))
 	}
 
-	affected, err := httpx.QueriesFromContext(r.Context()).BulkDeleteTasks(r.Context(), repository.BulkDeleteTasksParams{
-		Column1:     reqBody.IDs,
-		WorkspaceID: workspaceId,
-	})
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
+	// One implementation with single delete: a bulk SQL delete would skip attachment and asset cleanup.
+	queries := httpx.QueriesFromContext(r.Context())
+	actor := permissionservice.Actor{UserID: userId, WorkspaceID: workspaceId}
+	var affected int64
+	for _, id := range reqBody.IDs {
+		if _, err := taskservice.Delete(r.Context(), queries, actor, taskservice.DeleteInput{ID: id}); err != nil {
+			if errors.Is(err, taskservice.ErrTaskNotFound) {
+				continue
+			}
+			return httpx.NewError(http.StatusInternalServerError)
+		}
+		affected++
 	}
 
 	httpx.SendJSON(w, http.StatusOK, httpx.SendResponse(affected, i18n.ToLocalStringCtx(r.Context(), "Tasks deleted successfully")))

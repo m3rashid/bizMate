@@ -8,8 +8,6 @@ import (
 	"net/mail"
 	"strings"
 
-	"bizMate/internal/data/dbx"
-	"bizMate/internal/data/mongostore"
 	"bizMate/internal/data/repository"
 	"bizMate/internal/domain/model"
 
@@ -75,15 +73,11 @@ func FindResponseEmail(formBody model.FormBody, responses map[string]interface{}
 }
 
 // ClearDraft removes a saved draft once its answers are in a response.
-func ClearDraft(ctx context.Context, form repository.Form, draftKey string) {
+func ClearDraft(ctx context.Context, queries *repository.Queries, form repository.Form, draftKey string) {
 	if draftKey == "" {
 		return
 	}
-	mongoDb, err := dbx.GetMongoDB()
-	if err != nil {
-		return
-	}
-	_ = mongostore.DeleteFormDraft(ctx, mongoDb, mongostore.FormDraftParams{
+	_ = queries.DeleteFormDraft(ctx, repository.DeleteFormDraftParams{
 		FormID: form.ID, WorkspaceID: form.WorkspaceID, DraftKey: draftKey,
 	})
 }

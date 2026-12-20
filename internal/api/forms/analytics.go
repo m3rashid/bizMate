@@ -1,8 +1,6 @@
 package forms
 
 import (
-	"bizMate/internal/data/dbx"
-	"bizMate/internal/data/mongostore"
 	"bizMate/internal/data/repository"
 	"bizMate/internal/domain/model"
 	"bizMate/internal/platform/authn"
@@ -18,17 +16,11 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"go.mongodb.org/mongo-driver/bson/primitive"
 )
 
 func responseList(value interface{}) ([]interface{}, bool) {
-	switch typed := value.(type) {
-	case []interface{}:
-		return typed, true
-	case primitive.A:
-		return []interface{}(typed), true
-	}
-	return nil, false
+	typed, ok := value.([]interface{})
+	return typed, ok
 }
 
 // optionCounts seeds one counter per option so untouched choices still chart.
@@ -109,7 +101,6 @@ func newAnalysisCounters() *analysisCounters {
 }
 
 func responseFieldAnswered(value interface{}) bool {
-	// Mongo decodes stored arrays into primitive.A, not []interface{}
 	if list, ok := responseList(value); ok {
 		return len(list) > 0
 	}
@@ -226,7 +217,6 @@ func addFormResponseToAnalysis(fields []Analysis, response repository.FormRespon
 				addChoiceCount(fields[i].Counts, strconv.FormatFloat(typed, 'f', -1, 64))
 			}
 		case multiSelectField:
-			// Mongo decodes arrays into primitive.A, not []interface{}
 			if selected, ok := responseList(value); ok {
 				for _, item := range selected {
 					if option, ok := item.(string); ok {
@@ -286,14 +276,33 @@ func getFormResponseAnalysis(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
 
-	mongoDb, err := dbx.GetMongoDB()
+	views, err := query.CountFormViews(r.Context(), repository.CountFormViewsParams{FormID: formId, WorkspaceID: workspaceId})
 	if err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
-
-	views, sources, devices, err := mongostore.GetFormViewStats(r.Context(), mongoDb, formId, workspaceId)
+	sourceRows, err := query.CountFormViewsBySource(r.Context(), repository.CountFormViewsBySourceParams{FormID: formId, WorkspaceID: workspaceId})
 	if err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
+	}
+	sources := map[string]int{}
+	for _, row := range sourceRows {
+		name := row.Source
+		if name == "" {
+			name = "direct"
+		}
+		sources[name] += int(row.Count)
+	}
+	deviceRows, err := query.CountFormViewsByDevice(r.Context(), repository.CountFormViewsByDeviceParams{FormID: formId, WorkspaceID: workspaceId})
+	if err != nil {
+		return httpx.NewError(http.StatusInternalServerError)
+	}
+	devices := map[string]int{}
+	for _, row := range deviceRows {
+		name := row.Device
+		if name == "" {
+			name = "unknown"
+		}
+		devices[name] += int(row.Count)
 	}
 
 	// buckets depend on the viewer's timezone, so they never ride the cache

@@ -53,7 +53,17 @@ type Stats struct {
 	AccountsDeleted     int64
 	RateBucketsDeleted  int64
 	ElicitationsDeleted int64
+	ActivityLogsDeleted int64
+	FormDraftsDeleted   int64
+	FormViewsDeleted    int64
 }
+
+// Activity storage windows, formerly Mongo TTL indexes.
+const (
+	activityLogRetention = 365 * 24 * time.Hour
+	formDraftRetention   = 30 * 24 * time.Hour
+	formViewRetention    = 180 * 24 * time.Hour
+)
 
 func cutoff(now time.Time, after time.Duration) pgtype.Timestamptz {
 	return pgtype.Timestamptz{Time: now.Add(-after), Valid: true}
@@ -144,6 +154,15 @@ func apply(ctx context.Context, queries *repository.Queries, config Config, now 
 	stats.ElicitationsDeleted = rule("elicitation answers", func() (int64, error) {
 		return queries.DeleteOldElicitationAnswers(ctx, repository.DeleteOldElicitationAnswersParams{CreatedAt: cutoff(now, 24*time.Hour), Limit: retentionBatch})
 	})
+	stats.ActivityLogsDeleted = rule("activity logs", func() (int64, error) {
+		return queries.DeleteOldActivityLogs(ctx, repository.DeleteOldActivityLogsParams{Time: cutoff(now, activityLogRetention), Limit: retentionBatch})
+	})
+	stats.FormDraftsDeleted = rule("form drafts", func() (int64, error) {
+		return queries.DeleteOldFormDrafts(ctx, repository.DeleteOldFormDraftsParams{UpdatedAt: cutoff(now, formDraftRetention), Limit: retentionBatch})
+	})
+	stats.FormViewsDeleted = rule("form views", func() (int64, error) {
+		return queries.DeleteOldFormViews(ctx, repository.DeleteOldFormViewsParams{LastViewedAt: cutoff(now, formViewRetention), Limit: retentionBatch})
+	})
 
 	return stats, nil
 }
@@ -157,10 +176,11 @@ func StartWorker(ctx context.Context, queries *repository.Queries, config Config
 				log.Println("retention: failed:", err)
 				return
 			}
-			log.Printf("retention: prompts=%d events=%d payloads=%d approvals=%d tokens=%d codes=%d consent=%d runs=%d connections=%d accounts=%d rateBuckets=%d elicitations=%d",
+			log.Printf("retention: prompts=%d events=%d payloads=%d approvals=%d tokens=%d codes=%d consent=%d runs=%d connections=%d accounts=%d rateBuckets=%d elicitations=%d activity=%d drafts=%d views=%d",
 				stats.PromptsCleared, stats.EventsDeleted, stats.PayloadsCleared, stats.ApprovalsDeleted,
 				stats.TokensDeleted, stats.CodesDeleted, stats.ConsentDeleted, stats.RunsDeleted,
-				stats.ConnectionsDeleted, stats.AccountsDeleted, stats.RateBucketsDeleted, stats.ElicitationsDeleted)
+				stats.ConnectionsDeleted, stats.AccountsDeleted, stats.RateBucketsDeleted, stats.ElicitationsDeleted,
+				stats.ActivityLogsDeleted, stats.FormDraftsDeleted, stats.FormViewsDeleted)
 		}
 
 		run()

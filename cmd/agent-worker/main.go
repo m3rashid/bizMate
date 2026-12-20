@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"bizMate/internal/data/dbx"
-	"bizMate/internal/data/mongostore"
 	"bizMate/internal/data/repository"
 	"bizMate/internal/domain/agents"
 	"bizMate/internal/platform/env"
@@ -31,17 +30,6 @@ func main() {
 		log.Fatal(err)
 	}
 	defer pgConn.Close()
-
-	mongoDB, err := dbx.GetMongoDB()
-	if err != nil {
-		log.Fatal(err)
-	}
-	if err := mongostore.CreateMongoCollectionIndices(context.Background(), mongoDB); err != nil {
-		log.Fatal("create MongoDB indexes: ", err)
-	}
-	if err := mongostore.EnsureActivityTTL(context.Background(), mongoDB, env.Env.RetentionEnabled); err != nil {
-		log.Fatal("configure activity retention: ", err)
-	}
 
 	jobs.InitLogsLocalPubSub()
 

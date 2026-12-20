@@ -32,7 +32,6 @@ ALTER TABLE ONLY forms ADD CONSTRAINT fk_forms_created_by_user FOREIGN KEY (crea
 
 CREATE TABLE IF NOT EXISTS form_responses (
   id uuid PRIMARY KEY,
-  legacy_mongo_id text,
   form_id uuid NOT NULL,
   workspace_id uuid NOT NULL,
   created_by_id uuid NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000',
@@ -53,12 +52,10 @@ CREATE TABLE IF NOT EXISTS form_responses (
 ALTER TABLE ONLY form_responses ADD CONSTRAINT fk_form_responses_form FOREIGN KEY (form_id) REFERENCES forms(id) ON UPDATE CASCADE ON DELETE CASCADE;
 ALTER TABLE ONLY form_responses ADD CONSTRAINT fk_form_responses_workspace FOREIGN KEY (workspace_id) REFERENCES workspaces(id) ON UPDATE CASCADE ON DELETE CASCADE;
 
--- old response links keep resolving after the Mongo -> Postgres move
-CREATE UNIQUE INDEX IF NOT EXISTS uq_form_responses_legacy_mongo_id ON form_responses (legacy_mongo_id) WHERE legacy_mongo_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_form_responses_page ON form_responses (form_id, workspace_id, created_at DESC, id DESC) WHERE deleted = false;
 CREATE INDEX IF NOT EXISTS idx_form_responses_workspace ON form_responses (workspace_id) WHERE deleted = false;
 CREATE INDEX IF NOT EXISTS idx_form_responses_hash ON form_responses (form_id, workspace_id, answers_hash) WHERE answers_hash IS NOT NULL;
--- replace the Mongo partial unique indexes: one live response per user/email
+-- one live response per user/email
 CREATE UNIQUE INDEX IF NOT EXISTS uq_form_responses_single_user ON form_responses (form_id, single_response_user_id) WHERE deleted = false AND single_response_user_id IS NOT NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS uq_form_responses_single_email ON form_responses (form_id, single_response_email) WHERE deleted = false AND single_response_email IS NOT NULL;
 
@@ -70,10 +67,42 @@ UPDATE forms SET deleted = false WHERE deleted IS NULL;
 
 -- every list, count and dashboard query filters by workspace
 CREATE INDEX IF NOT EXISTS idx_forms_workspace ON forms (workspace_id) WHERE deleted = false;
+
+-- Resumable form drafts (formerly the MongoDB "form_drafts" collection).
+CREATE TABLE IF NOT EXISTS form_drafts (
+  id uuid PRIMARY KEY,
+  form_id uuid NOT NULL,
+  workspace_id uuid NOT NULL,
+  draft_key text NOT NULL,
+  response jsonb NOT NULL DEFAULT '{}'::jsonb,
+  updated_at timestamp with time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE (form_id, workspace_id, draft_key)
+);
+
+CREATE INDEX IF NOT EXISTS form_drafts_updated_at ON form_drafts (updated_at);
+
+-- One row per form and viewer (formerly the MongoDB "form_views" collection); repeats update the row.
+CREATE TABLE IF NOT EXISTS form_views (
+  id uuid PRIMARY KEY,
+  form_id uuid NOT NULL,
+  workspace_id uuid NOT NULL,
+  viewer_key text NOT NULL,
+  source text NOT NULL DEFAULT '',
+  device text NOT NULL DEFAULT '',
+  first_viewed_at timestamp with time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  last_viewed_at timestamp with time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE (form_id, viewer_key)
+);
+
+CREATE INDEX IF NOT EXISTS form_views_last_viewed_at ON form_views (last_viewed_at);
+CREATE INDEX IF NOT EXISTS form_views_workspace ON form_views (workspace_id);
+
 -- +goose StatementEnd
 
 -- +goose Down
 -- +goose StatementBegin
+DROP TABLE IF EXISTS form_views CASCADE;
+DROP TABLE IF EXISTS form_drafts CASCADE;
 DROP INDEX IF EXISTS idx_forms_workspace;
 DROP TABLE IF EXISTS form_responses;
 DROP TABLE IF EXISTS forms CASCADE;

@@ -29,7 +29,7 @@ func createTask(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, err.Error())
 	}
 
-	created, err := taskservice.Create(r.Context(), permissionservice.Actor{UserID: userId, WorkspaceID: workspaceId}, input)
+	created, err := taskservice.Create(r.Context(), httpx.QueriesFromContext(r.Context()), permissionservice.Actor{UserID: userId, WorkspaceID: workspaceId}, input)
 	if err != nil {
 		switch {
 		case errors.Is(err, taskcore.ErrInvalidTitle):
@@ -98,7 +98,7 @@ func updateTask(w http.ResponseWriter, r *http.Request) error {
 		input.LabelIDs = &reqBody.LabelIDs
 	}
 
-	updated, err := taskservice.Update(r.Context(), permissionservice.Actor{UserID: userId, WorkspaceID: workspaceId}, input)
+	updated, err := taskservice.Update(r.Context(), httpx.QueriesFromContext(r.Context()), permissionservice.Actor{UserID: userId, WorkspaceID: workspaceId}, input)
 	if err != nil {
 		switch {
 		case errors.Is(err, taskservice.ErrTaskNotFound):
@@ -142,7 +142,7 @@ func updateTaskStatus(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, err.Error())
 	}
 
-	if _, err := taskservice.UpdateStatus(r.Context(), permissionservice.Actor{UserID: userId, WorkspaceID: workspaceId}, taskservice.StatusInput{ID: taskId, Status: reqBody.Status}); err != nil {
+	if _, err := taskservice.UpdateStatus(r.Context(), httpx.QueriesFromContext(r.Context()), permissionservice.Actor{UserID: userId, WorkspaceID: workspaceId}, taskservice.StatusInput{ID: taskId, Status: reqBody.Status}); err != nil {
 		switch {
 		case errors.Is(err, taskservice.ErrTaskNotFound):
 			return httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Task not found"))
@@ -168,7 +168,7 @@ func deleteTask(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown task"))
 	}
 
-	if _, err := taskservice.Delete(r.Context(), permissionservice.Actor{UserID: userId, WorkspaceID: workspaceId}, taskservice.DeleteInput{ID: taskId}); err != nil {
+	if _, err := taskservice.Delete(r.Context(), httpx.QueriesFromContext(r.Context()), permissionservice.Actor{UserID: userId, WorkspaceID: workspaceId}, taskservice.DeleteInput{ID: taskId}); err != nil {
 		if errors.Is(err, taskservice.ErrTaskNotFound) {
 			return httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown task"))
 		}

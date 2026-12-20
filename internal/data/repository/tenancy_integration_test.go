@@ -1,6 +1,6 @@
 package repository
 
-// Tenant-isolation integration tests on a throwaway database; skipped without TEST_POSTGRES_URI/TEST_MONGO_URI.
+// Tenant-isolation integration tests on a throwaway database; skipped without TEST_POSTGRES_URI.
 
 import (
 	"context"

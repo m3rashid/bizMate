@@ -31,7 +31,7 @@ func addChecklistItem(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, err.Error())
 	}
 
-	item, err := taskservice.AddChecklistItem(r.Context(), permissionservice.Actor{UserID: userId, WorkspaceID: workspaceId}, taskservice.ChecklistAddInput{
+	item, err := taskservice.AddChecklistItem(r.Context(), httpx.QueriesFromContext(r.Context()), permissionservice.Actor{UserID: userId, WorkspaceID: workspaceId}, taskservice.ChecklistAddInput{
 		TaskID: taskId, Text: reqBody.Text, Position: reqBody.Position,
 	})
 	if err != nil {
@@ -69,7 +69,7 @@ func updateChecklistItem(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, err.Error())
 	}
 
-	if _, err := taskservice.UpdateChecklistItem(r.Context(), permissionservice.Actor{UserID: userId, WorkspaceID: workspaceId}, taskservice.ChecklistUpdateInput{
+	if _, err := taskservice.UpdateChecklistItem(r.Context(), httpx.QueriesFromContext(r.Context()), permissionservice.Actor{UserID: userId, WorkspaceID: workspaceId}, taskservice.ChecklistUpdateInput{
 		TaskID: taskId, ItemID: itemId, Text: reqBody.Text, Done: reqBody.Done, Position: reqBody.Position,
 	}); err != nil {
 		if errors.Is(err, taskservice.ErrInvalidChecklist) {
@@ -97,7 +97,7 @@ func deleteChecklistItem(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown checklist item"))
 	}
 
-	if _, err := taskservice.DeleteChecklistItem(r.Context(), permissionservice.Actor{UserID: userId, WorkspaceID: workspaceId}, taskservice.ChecklistDeleteInput{TaskID: taskId, ItemID: itemId}); err != nil {
+	if _, err := taskservice.DeleteChecklistItem(r.Context(), httpx.QueriesFromContext(r.Context()), permissionservice.Actor{UserID: userId, WorkspaceID: workspaceId}, taskservice.ChecklistDeleteInput{TaskID: taskId, ItemID: itemId}); err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
 

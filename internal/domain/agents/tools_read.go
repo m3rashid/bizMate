@@ -7,8 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"bizMate/internal/data/dbx"
-	"bizMate/internal/data/mongostore"
+	"bizMate/internal/data/contracts"
 	"bizMate/internal/data/repository"
 	formdomain "bizMate/internal/domain/forms"
 	"bizMate/internal/services/tasks"
@@ -424,21 +423,18 @@ type listActivityInput struct {
 func listActivityTool() Tool {
 	return NewReadTool("activity.list", "List recent activity in the workspace, optionally filtered by object type or agent.",
 		repository.ActivityObjectType,
-		func(rows []mongostore.Log) string { return fmt.Sprintf("Found %d activity entries.", len(rows)) },
-		func(ctx context.Context, env ToolEnv, in listActivityInput) ([]mongostore.Log, error) {
-			mongoConn, err := dbx.GetMongoDB()
+		func(rows []contracts.Activity) string { return fmt.Sprintf("Found %d activity entries.", len(rows)) },
+		func(ctx context.Context, env ToolEnv, in listActivityInput) ([]contracts.Activity, error) {
+			rows, err := env.Queries.ListWorkspaceActivity(ctx, repository.ListWorkspaceActivityParams{
+				WorkspaceID: env.Actor.WorkspaceID,
+				ObjectType:  optionalString(in.ObjectType),
+				AgentID:     optionalString(in.AgentID),
+				PageLimit:   clampLimit(in.Limit),
+			})
 			if err != nil {
 				return nil, err
 			}
-			return mongostore.PaginateWorkspaceActivity(ctx, mongoConn, mongostore.PaginateWorkspaceActivityParams{
-				Limit:       int64(clampLimit(in.Limit)),
-				Offset:      0,
-				WorkspaceID: env.Actor.WorkspaceID,
-				Filters: mongostore.ActivityFilters{
-					ObjectType: in.ObjectType,
-					AgentID:    in.AgentID,
-				},
-			})
+			return contracts.ActivitiesFromLogs(rows), nil
 		})
 }
 

@@ -1,6 +1,6 @@
 # Kubernetes deployment
 
-Manifests for running the API and the three workers. Postgres, MongoDB, Redis,
+Manifests for running the API and the three workers. Postgres, Redis,
 S3, SQS and SES are expected to be managed services (or an operator) outside
 this directory; the workloads only receive their connection settings through
 `bizmate-config` (non-secrets) and `bizmate-secrets`.

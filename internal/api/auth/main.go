@@ -10,10 +10,12 @@ import (
 	"bizMate/internal/platform/env"
 	"bizMate/internal/platform/httpx"
 	"bizMate/internal/platform/i18n"
+	oauthservice "bizMate/internal/services/oauth"
+	"bizMate/internal/services/passkeys"
 )
 
 func SetupHTTP(initialRoute string, mux *http.ServeMux) {
-	initOAuthProviders()
+	oauthservice.InitLoginProviders()
 
 	httpx.Route(mux, "GET "+initialRoute+"/user", httpx.Handler(getUser), authn.CheckAuthWithoutWorkspace)
 	httpx.Route(mux, "GET "+initialRoute+"/check", httpx.Handler(checkAuth), authn.CheckAuthWithWorkspace)
@@ -146,7 +148,7 @@ func SetupHTTP(initialRoute string, mux *http.ServeMux) {
 func publicConfig(w http.ResponseWriter, r *http.Request) error {
 	httpx.SendJSON(w, http.StatusOK, httpx.SendResponse(
 		contracts.PublicConfig{
-			PasskeysEnabled:    passkeysEnabled(),
+			PasskeysEnabled:    passkeys.Enabled(),
 			GoogleOauthEnabled: env.Env.GoogleOauthClientId != "" && env.Env.GoogleOauthClientSecret != "",
 		},
 		i18n.ToLocalStringCtx(r.Context(), "Public config fetched successfully"),

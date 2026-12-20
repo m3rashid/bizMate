@@ -11,7 +11,7 @@ Thanks for considering a contribution!
 ## End-to-end tests
 
 The full app also runs as a production-like stack in Docker: Caddy with TLS, Postgres,
-Mongo, LocalStack SES, a seeded database, and Playwright across chromium, firefox and
+LocalStack SES, a seeded database, and Playwright across chromium, firefox and
 webkit. No host ports are published.
 
 ```bash
@@ -47,7 +47,7 @@ Everything except the binaries lives under `internal/`, so the module exposes no
   - `storage` — S3/AWS helpers and the uploaded-asset lifecycle.
   - `mailer` — outbound email.
   - `i18n` — message bundles.
-- `internal/data/` — persistence: `dbx` (Postgres/Mongo/Redis clients and caches), `repository` (sqlc-generated queries plus data access), `contracts` (API DTOs mirrored to TypeScript).
+- `internal/data/` — persistence: `dbx` (Postgres/Redis clients and caches), `repository` (sqlc-generated queries plus data access), `contracts` (API DTOs mirrored to TypeScript).
 - `internal/domain/` — engines: `agents`, `workflow`, `mcp`, `thumbnails`.
 - `internal/services/` — use cases shared by HTTP, agents and workers.
 - `internal/api/` — HTTP transport only: parse, authorize, delegate to services, respond.

@@ -26,7 +26,8 @@ func functionName(fn any) string {
 }
 
 // Operation is the canonical service shape a tool binds to: transport-free, actor-aware, typed.
-type Operation[In, Out any] func(ctx context.Context, actor permissions.Actor, in In) (Out, error)
+// It receives the request's DB handle so services never resolve a global pool themselves.
+type Operation[In, Out any] func(ctx context.Context, queries *repository.Queries, actor permissions.Actor, in In) (Out, error)
 
 // ToolOptions is what the agent layer decides and the service cannot: model visibility and risk.
 type ToolOptions[In, Out any] struct {
@@ -50,7 +51,7 @@ type ToolOptions[In, Out any] struct {
 // NewTool binds a service operation to the agent interface: decode, call, summarize; permissions in Registry.Invoke.
 func NewTool[In, Out any](name string, operation Operation[In, Out], options ToolOptions[In, Out]) Tool {
 	return buildTool(name, functionName(operation), options, func(ctx context.Context, env ToolEnv, in In) (Out, error) {
-		return operation(ctx, env.Actor, in)
+		return operation(ctx, env.Queries, env.Actor, in)
 	})
 }
 

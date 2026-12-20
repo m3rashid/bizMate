@@ -4,7 +4,6 @@ import (
 	"testing"
 	"time"
 
-	"bizMate/internal/data/mongostore"
 	"bizMate/internal/data/repository"
 
 	"github.com/google/uuid"
@@ -12,7 +11,7 @@ import (
 
 func TestLoggingDoesNotBlockWhenBufferIsFull(t *testing.T) {
 	original := logsPs
-	logsPs = &logPubSub{logs: make(chan mongostore.Log, 1)}
+	logsPs = &logPubSub{logs: make(chan repository.InsertActivityLogParams, 1)}
 	t.Cleanup(func() { logsPs = original })
 
 	LogInfo("test", "", uuid.Nil, repository.UserObjectType)

@@ -167,6 +167,18 @@
               "go_type": {
                 "type": "float64"
               }
+            },
+            {
+              "column": "activity_logs.data",
+              "go_type": {
+                "type": "LogData"
+              }
+            },
+            {
+              "column": "form_drafts.response",
+              "go_type": {
+                "type": "map[string]interface{}"
+              }
             }
           ]
         }

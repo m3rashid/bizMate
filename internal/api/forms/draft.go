@@ -2,8 +2,6 @@ package forms
 
 import (
 	"bizMate/internal/data/contracts"
-	"bizMate/internal/data/dbx"
-	"bizMate/internal/data/mongostore"
 	"bizMate/internal/data/repository"
 	"bizMate/internal/platform/authn"
 	"bizMate/internal/platform/httpx"
@@ -17,7 +15,6 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"go.mongodb.org/mongo-driver/mongo"
 )
 
 // maxDraftSize caps one draft: partial answer sets are small, and the endpoint is anonymous.
@@ -80,13 +77,13 @@ func saveFormDraft(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusRequestEntityTooLarge, i18n.ToLocalStringCtx(r.Context(), "Draft is too large"))
 	}
 
-	mongoDb, err := dbx.GetMongoDB()
+	draftID, err := shared.GenerateUuidV7()
 	if err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
-	if err := mongostore.UpsertFormDraft(r.Context(), mongoDb, mongostore.FormDraftParams{
-		FormID: form.ID, WorkspaceID: form.WorkspaceID, DraftKey: key,
-	}, reqBody.Response); err != nil {
+	if err := httpx.QueriesFromContext(r.Context()).UpsertFormDraft(r.Context(), repository.UpsertFormDraftParams{
+		ID: draftID, FormID: form.ID, WorkspaceID: form.WorkspaceID, DraftKey: key, Response: reqBody.Response,
+	}); err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
 
@@ -111,15 +108,11 @@ func getFormDraft(w http.ResponseWriter, r *http.Request) error {
 		return nil
 	}
 
-	mongoDb, err := dbx.GetMongoDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	draft, err := mongostore.GetFormDraft(r.Context(), mongoDb, mongostore.FormDraftParams{
+	draft, err := httpx.QueriesFromContext(r.Context()).GetFormDraft(r.Context(), repository.GetFormDraftParams{
 		FormID: form.ID, WorkspaceID: form.WorkspaceID, DraftKey: key,
 	})
 	if err != nil {
-		if errors.Is(err, mongo.ErrNoDocuments) {
+		if errors.Is(err, pgx.ErrNoRows) {
 			httpx.SendJSON(w, http.StatusOK, httpx.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "Draft fetched successfully")))
 			return nil
 		}
@@ -141,11 +134,7 @@ func deleteFormDraft(w http.ResponseWriter, r *http.Request) error {
 		return nil
 	}
 
-	mongoDb, err := dbx.GetMongoDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	if err := mongostore.DeleteFormDraft(r.Context(), mongoDb, mongostore.FormDraftParams{
+	if err := httpx.QueriesFromContext(r.Context()).DeleteFormDraft(r.Context(), repository.DeleteFormDraftParams{
 		FormID: form.ID, WorkspaceID: form.WorkspaceID, DraftKey: key,
 	}); err != nil {
 		return httpx.NewError(http.StatusInternalServerError)

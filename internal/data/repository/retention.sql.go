@@ -62,6 +62,25 @@ func (q *Queries) ClearOldAgentRunPrompts(ctx context.Context, arg ClearOldAgent
 	return result.RowsAffected(), nil
 }
 
+const deleteOldActivityLogs = `-- name: DeleteOldActivityLogs :execrows
+delete from activity_logs where id in (
+  select old.id from activity_logs old where old.time < $1 limit $2
+)
+`
+
+type DeleteOldActivityLogsParams struct {
+	Time  pgtype.Timestamptz `json:"time"`
+	Limit int32              `json:"limit"`
+}
+
+func (q *Queries) DeleteOldActivityLogs(ctx context.Context, arg DeleteOldActivityLogsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteOldActivityLogs, arg.Time, arg.Limit)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const deleteOldAgentConnections = `-- name: DeleteOldAgentConnections :execrows
 delete from agent_connections where id in (
   select old.id from agent_connections old where old.status = 'revoked' and old.revoked_at < $1 limit $2
@@ -195,6 +214,44 @@ type DeleteOldCreditAccountsParams struct {
 
 func (q *Queries) DeleteOldCreditAccounts(ctx context.Context, arg DeleteOldCreditAccountsParams) (int64, error) {
 	result, err := q.db.Exec(ctx, deleteOldCreditAccounts, arg.PeriodStart, arg.Limit)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deleteOldFormDrafts = `-- name: DeleteOldFormDrafts :execrows
+delete from form_drafts where id in (
+  select old.id from form_drafts old where old.updated_at < $1 limit $2
+)
+`
+
+type DeleteOldFormDraftsParams struct {
+	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
+	Limit     int32              `json:"limit"`
+}
+
+func (q *Queries) DeleteOldFormDrafts(ctx context.Context, arg DeleteOldFormDraftsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteOldFormDrafts, arg.UpdatedAt, arg.Limit)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deleteOldFormViews = `-- name: DeleteOldFormViews :execrows
+delete from form_views where id in (
+  select old.id from form_views old where old.last_viewed_at < $1 limit $2
+)
+`
+
+type DeleteOldFormViewsParams struct {
+	LastViewedAt pgtype.Timestamptz `json:"last_viewed_at"`
+	Limit        int32              `json:"limit"`
+}
+
+func (q *Queries) DeleteOldFormViews(ctx context.Context, arg DeleteOldFormViewsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteOldFormViews, arg.LastViewedAt, arg.Limit)
 	if err != nil {
 		return 0, err
 	}

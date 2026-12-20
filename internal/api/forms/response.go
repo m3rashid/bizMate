@@ -212,7 +212,7 @@ func paginateFormResponses(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-// formResponseRef resolves ids and checks the form belongs here, so response routes are tenant-scoped before Mongo.
+// formResponseRef resolves ids and checks the form belongs here, so response routes are tenant-scoped before reading responses.
 func formResponseRef(r *http.Request) (repository.FormResponseRefParams, error) {
 	formId, err := shared.StringToUuid(r.PathValue("formId"))
 	if err != nil {
@@ -230,7 +230,7 @@ func formResponseRef(r *http.Request) (repository.FormResponseRefParams, error) 
 		}
 		return repository.FormResponseRefParams{}, httpx.NewError(http.StatusInternalServerError)
 	}
-	responseId, err := repository.ResolveFormResponseID(r.Context(), queries, formId, workspaceId, r.PathValue("responseId"))
+	responseId, err := shared.StringToUuid(r.PathValue("responseId"))
 	if err != nil {
 		return repository.FormResponseRefParams{}, httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid response id"))
 	}

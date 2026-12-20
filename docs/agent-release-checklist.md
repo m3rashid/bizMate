@@ -23,7 +23,7 @@
 
 ## Test suites
 
-- [ ] `go test ./...` (integration tests need `TEST_POSTGRES_URI` and `TEST_MONGO_URI`; CI sets both).
+- [ ] `go test ./...` (integration tests need `TEST_POSTGRES_URI`; CI sets it).
 - [ ] `cd web && npm test` (Vitest).
 - [ ] `make e2e` against the docker stack (Playwright; not in CI).
 - [ ] Load: `infra/loadtest/bizmate.js`; set `AGENT_ID` to add the concurrent agent-run scenario.

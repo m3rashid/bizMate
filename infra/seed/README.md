@@ -2,7 +2,7 @@
 
 Deterministic dataset for the production-mode E2E stack in
 `docker-compose.test.yml` and for local development (`make seed`). It applies
-the goose migrations, bulk-loads Postgres and Mongo, and writes
+the goose migrations, bulk-loads Postgres, and writes
 `fixtures.json` for Playwright.
 
 ## Scale
@@ -32,8 +32,6 @@ and invite/reset JWTs are necessarily time-bound.
 | variable              | default          | meaning                                   |
 | --------------------- | ---------------- | ----------------------------------------- |
 | `POSTGRES_URI`        | app default      | Postgres connection                       |
-| `MONGO_URI`           | app default      | Mongo connection                          |
-| `MONGO_DATABASE_NAME` | `bizmatedb`      | Mongo database                            |
 | `SESSION_SECRET`      | required         | signs invite/reset fixture tokens         |
 | `SEED_DEFAULT_PASSWORD` | `password123`  | password of every seeded account          |
 | `E2E_SEED_SCALE`      | `100`            | dataset multiplier                        |

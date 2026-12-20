@@ -3,6 +3,7 @@ package auth
 import (
 	"bizMate/internal/data/contracts"
 	"bizMate/internal/data/dbx"
+	"bizMate/internal/services/accounts"
 	"errors"
 	"strings"
 	"testing"
@@ -31,14 +32,14 @@ func TestPasswordExceedsBcryptLimit(t *testing.T) {
 	if _, err := bcrypt.GenerateFromPassword([]byte(strings.Repeat("a", 73)), bcrypt.MinCost); err == nil {
 		t.Fatal("bcrypt must reject 73 bytes")
 	}
-	if passwordExceedsBcryptLimit(strings.Repeat("a", 72)) {
+	if accounts.ExceedsBcryptLimit(strings.Repeat("a", 72)) {
 		t.Fatal("72 bytes must be accepted")
 	}
-	if !passwordExceedsBcryptLimit(strings.Repeat("a", 73)) {
+	if !accounts.ExceedsBcryptLimit(strings.Repeat("a", 73)) {
 		t.Fatal("73 bytes must be rejected")
 	}
 	// 40 two-byte characters pass the character cap but exceed bcrypt's byte cap.
-	if !passwordExceedsBcryptLimit(strings.Repeat("é", 40)) {
+	if !accounts.ExceedsBcryptLimit(strings.Repeat("é", 40)) {
 		t.Fatal("a password over 72 bytes must be rejected even when under 72 characters")
 	}
 }
@@ -60,7 +61,7 @@ func TestRegisterPasswordValidationBounds(t *testing.T) {
 	if err := validate.Struct(body); err != nil {
 		t.Fatalf("40-character password must pass character validation: %v", err)
 	}
-	if !passwordExceedsBcryptLimit(body.Password) {
+	if !accounts.ExceedsBcryptLimit(body.Password) {
 		t.Fatal("80-byte password must be rejected by the byte check")
 	}
 }

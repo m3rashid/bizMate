@@ -3,13 +3,15 @@ package forms
 import (
 	"bizMate/internal/data/contracts"
 	"bizMate/internal/data/repository"
-	formdomain "bizMate/internal/domain/forms"
 	"bizMate/internal/platform/authn"
 	"bizMate/internal/platform/httpx"
 	"bizMate/internal/platform/i18n"
 	"bizMate/internal/platform/jobs"
 	"bizMate/internal/platform/shared"
+	formservice "bizMate/internal/services/forms"
+	permissionservice "bizMate/internal/services/permissions"
 	"encoding/json"
+	"errors"
 	"net/http"
 
 	"github.com/google/uuid"
@@ -38,41 +40,18 @@ func updateFormBody(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest)
 	}
 
-	queries := httpx.QueriesFromContext(r.Context())
-	form, err := queries.GetFormById(r.Context(), repository.GetFormByIdParams{
-		ID:          formUuid,
-		WorkspaceID: workspaceId,
-	})
-	if err != nil || form.ID == uuid.Nil {
-		go jobs.LogErrorFor(update_form_body, userEmail, workspaceId, repository.FormObjectType, err)
-		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Form not found"))
-	}
-
-	validationErrors := formdomain.ValidateFormBodyMeta(reqBody.FormBody)
-	if len(validationErrors) > 0 {
-		jsonStr, err := json.Marshal(localizeFormValidationErrors(r.Context(), validationErrors))
-		go jobs.LogError(
-			update_form_body,
-			userEmail,
-			workspaceId,
-			repository.FormObjectType,
-			repository.LogData{"error": string(jsonStr)},
-		)
-
-		if err != nil {
-			return httpx.NewError(http.StatusInternalServerError)
+	err = formservice.UpdateFormBody(r.Context(), httpx.QueriesFromContext(r.Context()), permissionservice.Actor{UserID: userId, WorkspaceID: workspaceId}, formUuid, reqBody.FormBody, reqBody.SubmitText, reqBody.CancelText)
+	if err != nil {
+		var bodyErr *formservice.FormBodyError
+		switch {
+		case errors.Is(err, formservice.ErrFormNotFound):
+			return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Form not found"))
+		case errors.As(err, &bodyErr):
+			jsonStr, _ := json.Marshal(localizeFormValidationErrors(r.Context(), bodyErr.Groups))
+			go jobs.LogError(update_form_body, userEmail, workspaceId, repository.FormObjectType, repository.LogData{"error": string(jsonStr)})
+			return httpx.NewError(http.StatusBadRequest, string(jsonStr))
 		}
-		return httpx.NewError(http.StatusBadRequest, string(jsonStr))
-	}
-
-	if err = queries.UpdateFormBody(r.Context(), repository.UpdateFormBodyParams{
-		ID:          form.ID,
-		WorkspaceID: workspaceId,
-		FormBody:    reqBody.FormBody,
-		SubmitText:  reqBody.SubmitText,
-		CancelText:  reqBody.CancelText,
-	}); err != nil {
-		go jobs.LogErrorFor(update_form_body, userEmail, workspaceId, repository.FormObjectType, err, repository.LogData{"formId": form.ID.String()})
+		go jobs.LogErrorFor(update_form_body, userEmail, workspaceId, repository.FormObjectType, err, repository.LogData{"formId": formUuid.String()})
 		return httpx.NewError(http.StatusInternalServerError)
 	}
 
@@ -81,7 +60,7 @@ func updateFormBody(w http.ResponseWriter, r *http.Request) error {
 		userEmail,
 		workspaceId,
 		repository.FormObjectType,
-		repository.LogData{"form_id": form.ID.String()},
+		repository.LogData{"form_id": formUuid.String()},
 	)
 	httpx.SendJSON(w, http.StatusOK, httpx.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "Form Body created successfully")))
 	return nil

@@ -13,6 +13,7 @@ import (
 	"bizMate/internal/platform/httpx"
 	"bizMate/internal/platform/i18n"
 	"bizMate/internal/platform/shared"
+	projectservice "bizMate/internal/services/projects"
 	"bizMate/internal/services/taskcore"
 
 	"github.com/google/uuid"
@@ -81,29 +82,20 @@ func createProject(w http.ResponseWriter, r *http.Request) error {
 
 	queries := httpx.QueriesFromContext(r.Context())
 
-	var project repository.Project
-	if err := queries.WithinTx(r.Context(), func(txQueries *repository.Queries) error {
-
-		project, err = txQueries.CreateProject(r.Context(), repository.CreateProjectParams{
-			ID:          id,
-			WorkspaceID: workspaceId,
-			Name:        name,
-			Description: reqBody.Description,
-			Status:      status,
-			TargetDate:  taskcore.ToPgTimestamptz(reqBody.TargetDate),
-			CreatedByID: userId,
-		})
-		if err != nil {
-			return httpx.NewError(http.StatusInternalServerError)
+	project, err := projectservice.Create(r.Context(), queries, repository.CreateProjectParams{
+		ID:          id,
+		WorkspaceID: workspaceId,
+		Name:        name,
+		Description: reqBody.Description,
+		Status:      status,
+		TargetDate:  taskcore.ToPgTimestamptz(reqBody.TargetDate),
+		CreatedByID: userId,
+	}, reqBody.Members)
+	if err != nil {
+		if errors.Is(err, repository.ErrProjectMember) {
+			return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown assignee"))
 		}
-
-		if err := replaceProjectMembersHTTP(r.Context(), txQueries, project.ID, workspaceId, reqBody.Members); err != nil {
-			return err
-		}
-
-		return nil
-	}); err != nil {
-		return err
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
 	detail, err := loadProjectDetail(r.Context(), queries, project)
@@ -158,30 +150,24 @@ func updateProject(w http.ResponseWriter, r *http.Request) error {
 		targetDate = taskcore.ToPgTimestamptz(reqBody.TargetDate)
 	}
 
-	if err := queries.WithinTx(r.Context(), func(txQueries *repository.Queries) error {
-
-		if err := txQueries.UpdateProject(r.Context(), repository.UpdateProjectParams{
-			ID:          existing.ID,
-			WorkspaceID: workspaceId,
-			Name:        name,
-			Description: description,
-			Status:      status,
-			TargetDate:  targetDate,
-			UpdatedByID: pgtype.UUID{Bytes: userId, Valid: true},
-		}); err != nil {
-			return httpx.NewError(http.StatusInternalServerError)
+	// members are optional: an absent field leaves the project's members untouched
+	var members *[]uuid.UUID
+	if reqBody.Members != nil {
+		members = &reqBody.Members
+	}
+	if err := projectservice.Update(r.Context(), queries, repository.UpdateProjectParams{
+		ID:          existing.ID,
+		WorkspaceID: workspaceId,
+		Name:        name,
+		Description: description,
+		Status:      status,
+		TargetDate:  targetDate,
+		UpdatedByID: pgtype.UUID{Bytes: userId, Valid: true},
+	}, members); err != nil {
+		if errors.Is(err, repository.ErrProjectMember) {
+			return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown assignee"))
 		}
-
-		// members are optional: an absent field leaves the project's members untouched
-		if reqBody.Members != nil {
-			if err := replaceProjectMembersHTTP(r.Context(), txQueries, existing.ID, workspaceId, reqBody.Members); err != nil {
-				return err
-			}
-		}
-
-		return nil
-	}); err != nil {
-		return err
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 
 	updated, err := queries.GetProjectById(r.Context(), repository.GetProjectByIdParams{ID: existing.ID, WorkspaceID: workspaceId})
@@ -215,18 +201,8 @@ func deleteProject(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
 
-	if err := queries.WithinTx(r.Context(), func(txQueries *repository.Queries) error {
-
-		// tasks outlive the project: drop the reference so kept tasks don't point at a deleted row
-		if err := txQueries.UnassignProjectFromTasks(r.Context(), repository.UnassignProjectFromTasksParams{ProjectID: pgtype.UUID{Bytes: projectId, Valid: true}, WorkspaceID: workspaceId}); err != nil {
-			return httpx.NewError(http.StatusInternalServerError)
-		}
-		if err := txQueries.DeleteProject(r.Context(), repository.DeleteProjectParams{ID: projectId, WorkspaceID: workspaceId}); err != nil {
-			return httpx.NewError(http.StatusInternalServerError)
-		}
-		return nil
-	}); err != nil {
-		return err
+	if err := projectservice.Delete(r.Context(), queries, projectId, workspaceId); err != nil {
+		return httpx.NewError(http.StatusInternalServerError)
 	}
 	httpx.SendJSON(w, http.StatusOK, httpx.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "Project deleted successfully")))
 	return nil
@@ -330,14 +306,4 @@ func loadProjectDetail(ctx context.Context, queries *repository.Queries, project
 		return contracts.ProjectDetail{}, err
 	}
 	return contracts.ProjectDetailFromModel(project, contracts.ProjectMembersFromRows(members), progress[project.ID]), nil
-}
-
-func replaceProjectMembersHTTP(ctx context.Context, queries *repository.Queries, projectID, workspaceID uuid.UUID, members []uuid.UUID) error {
-	if err := repository.ReplaceProjectMembers(ctx, queries, projectID, workspaceID, members); err != nil {
-		if errors.Is(err, repository.ErrProjectMember) {
-			return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(ctx, "Unknown assignee"))
-		}
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	return nil
 }

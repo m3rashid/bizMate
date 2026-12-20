@@ -24,8 +24,6 @@ type Environment struct {
 	PostgresMaxConns         int
 	PostgresMinConns         int
 	PostgresStatementTimeout string
-	MongoUrl                 string
-	MongoDatabaseName        string
 	// RedisUrl enables shared short-lived state (rate limits, throttles) across API instances; empty keeps everything in-process.
 	RedisUrl string
 
@@ -166,8 +164,6 @@ func SetupEnv(paths ...string) {
 		PostgresMaxConns:         getEnvInt("POSTGRES_MAX_CONNS", 20),
 		PostgresMinConns:         getEnvInt("POSTGRES_MIN_CONNS", 2),
 		PostgresStatementTimeout: getEnv("POSTGRES_STATEMENT_TIMEOUT", "30s"),
-		MongoUrl:                 getEnv("MONGO_URI", "mongodb://genos:genos@mongodb:27017/bizmatedb?ssl=false&authSource=admin"),
-		MongoDatabaseName:        getEnv("MONGO_DATABASE_NAME", "bizmatedb"),
 		RedisUrl:                 getEnv("REDIS_URL"),
 
 		GoogleOauthCallbackUrl:  getEnv("GOOGLE_OAUTH_CALLBACK_URL", "http://localhost:4000/auth/google/callback"),

@@ -7,6 +7,7 @@ import (
 
 	"bizMate/infra/test/harness"
 	"bizMate/internal/data/repository"
+	"bizMate/internal/services/workspaces"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -52,7 +53,7 @@ func TestDepartingMemberAgentsAreStopped(t *testing.T) {
 		t.Fatalf("create token: %v", err)
 	}
 
-	if err := removeMemberAndGrants(ctx, env.Queries, member.User.ID, workspace.ID); err != nil {
+	if err := workspaces.RemoveMember(ctx, env.Queries, workspace.ID, member.User.ID); err != nil {
 		t.Fatalf("remove member: %v", err)
 	}
 

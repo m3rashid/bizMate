@@ -1,4 +1,4 @@
-package auth
+package accounts
 
 import (
 	"testing"
@@ -18,8 +18,8 @@ func TestCanRecoverAccountRequiresAVerifiedCredentialsAccount(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := canRecoverAccount(tc.user); got != tc.want {
-				t.Fatalf("canRecoverAccount() = %v, want %v", got, tc.want)
+			if got := CanRecover(tc.user); got != tc.want {
+				t.Fatalf("CanRecover() = %v, want %v", got, tc.want)
 			}
 		})
 	}
