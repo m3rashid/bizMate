@@ -99,7 +99,8 @@ func flushRecipient(ctx context.Context, pool *pgxpool.Pool, userID, workspaceID
 		return
 	}
 
-	if err := mailer.NotificationDigestToUser(user.Locale, user.Email, user.Name, workspace.Name, items).Send(); err != nil {
+	// the outbox owns delivery and retries; sending inline here would duplicate on a failed commit
+	if err := mailer.Enqueue(ctx, queries, mailer.NotificationDigestToUser(user.Locale, user.Email, user.Name, workspace.Name, items)); err != nil {
 		return
 	}
 	if err := queries.MarkNotificationsEmailed(ctx, ids); err != nil {
