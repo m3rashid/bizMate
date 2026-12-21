@@ -70,48 +70,45 @@ func allowClient(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Client not found"))
 	}
 
-	tx, txQueries, err := httpx.BeginTx(r.Context())
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	defer tx.Rollback(r.Context())
+	if err := queries.WithinTx(r.Context(), func(txQueries *repository.Queries) error {
 
-	// a lowered maximum must not leave tokens issued under the wider scopes alive: tokens carry their own scope copy
-	previous, err := txQueries.GetAllowedClient(r.Context(), repository.GetAllowedClientParams{WorkspaceID: workspaceId, ClientID: clientID})
-	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	narrowed := err == nil && narrowsScopes(oauthdomain.UnmarshalStrings(previous.MaxScopes), req.MaxScopes)
-
-	if client.Status != "approved" {
-		if _, err := txQueries.UpdateOAuthClientStatus(r.Context(), repository.UpdateOAuthClientStatusParams{ID: clientID, Status: "approved"}); err != nil {
+		// a lowered maximum must not leave tokens issued under the wider scopes alive: tokens carry their own scope copy
+		previous, err := txQueries.GetAllowedClient(r.Context(), repository.GetAllowedClientParams{WorkspaceID: workspaceId, ClientID: clientID})
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return httpx.NewError(http.StatusInternalServerError)
 		}
-	}
-	if _, err := txQueries.UpsertAllowedClient(r.Context(), repository.UpsertAllowedClientParams{
-		WorkspaceID:     workspaceId,
-		ClientID:        clientID,
-		MaxScopes:       marshalScopes(req.MaxScopes),
-		RequireApproval: req.RequireApproval,
-	}); err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	if narrowed {
-		connections, err := txQueries.ListAgentConnectionsForWorkspace(r.Context(), workspaceId)
-		if err != nil {
-			return httpx.NewError(http.StatusInternalServerError)
-		}
-		for _, connection := range connections {
-			if connection.ClientID != clientID || connection.Status != "active" {
-				continue
-			}
-			if err := txQueries.RevokeConnectionTokens(r.Context(), connection.ID); err != nil {
+		narrowed := err == nil && narrowsScopes(oauthdomain.UnmarshalStrings(previous.MaxScopes), req.MaxScopes)
+
+		if client.Status != "approved" {
+			if _, err := txQueries.UpdateOAuthClientStatus(r.Context(), repository.UpdateOAuthClientStatusParams{ID: clientID, Status: "approved"}); err != nil {
 				return httpx.NewError(http.StatusInternalServerError)
 			}
 		}
-	}
-	if err := tx.Commit(r.Context()); err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
+		if _, err := txQueries.UpsertAllowedClient(r.Context(), repository.UpsertAllowedClientParams{
+			WorkspaceID:     workspaceId,
+			ClientID:        clientID,
+			MaxScopes:       oauthdomain.MarshalScopes(req.MaxScopes),
+			RequireApproval: req.RequireApproval,
+		}); err != nil {
+			return httpx.NewError(http.StatusInternalServerError)
+		}
+		if narrowed {
+			connections, err := txQueries.ListAgentConnectionsForWorkspace(r.Context(), workspaceId)
+			if err != nil {
+				return httpx.NewError(http.StatusInternalServerError)
+			}
+			for _, connection := range connections {
+				if connection.ClientID != clientID || connection.Status != "active" {
+					continue
+				}
+				if err := txQueries.RevokeConnectionTokens(r.Context(), connection.ID); err != nil {
+					return httpx.NewError(http.StatusInternalServerError)
+				}
+			}
+		}
+		return nil
+	}); err != nil {
+		return err
 	}
 
 	go jobs.LogInfo(repository.AgentEventPolicyUpdated, authn.UserEmailFromContext(r.Context()), workspaceId, repository.AgentObjectType, repository.LogData{
@@ -210,28 +207,25 @@ func approvePendingClient(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Client not found"))
 	}
 
-	tx, txQueries, err := httpx.BeginTx(r.Context())
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	defer tx.Rollback(r.Context())
+	if err := queries.WithinTx(r.Context(), func(txQueries *repository.Queries) error {
 
-	if _, err := txQueries.UpdateOAuthClientStatus(r.Context(), repository.UpdateOAuthClientStatusParams{ID: clientID, Status: "approved"}); err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Client not found"))
+		if _, err := txQueries.UpdateOAuthClientStatus(r.Context(), repository.UpdateOAuthClientStatusParams{ID: clientID, Status: "approved"}); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Client not found"))
+			}
+			return httpx.NewError(http.StatusInternalServerError)
 		}
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	if _, err := txQueries.UpsertAllowedClient(r.Context(), repository.UpsertAllowedClientParams{
-		WorkspaceID:     workspaceId,
-		ClientID:        clientID,
-		MaxScopes:       marshalScopes(req.MaxScopes),
-		RequireApproval: req.RequireApproval,
+		if _, err := txQueries.UpsertAllowedClient(r.Context(), repository.UpsertAllowedClientParams{
+			WorkspaceID:     workspaceId,
+			ClientID:        clientID,
+			MaxScopes:       oauthdomain.MarshalScopes(req.MaxScopes),
+			RequireApproval: req.RequireApproval,
+		}); err != nil {
+			return httpx.NewError(http.StatusInternalServerError)
+		}
+		return nil
 	}); err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	if err := tx.Commit(r.Context()); err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
+		return err
 	}
 
 	httpx.SendJSON(w, http.StatusOK, httpx.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "External client approved")))

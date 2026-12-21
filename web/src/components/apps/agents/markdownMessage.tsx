@@ -1,4 +1,4 @@
-import Link from '@/compat/link';
+import Link from '@/components/lib/link';
 import ReactMarkdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 

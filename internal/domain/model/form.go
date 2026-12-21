@@ -265,3 +265,16 @@ type FormValidationError struct {
 }
 
 type FormBody []FormElementType
+
+// Walk visits every element depth-first, parents before children; fn returns false to stop the whole walk.
+func (body FormBody) Walk(fn func(FormElementType) bool) bool {
+	for _, element := range body {
+		if !fn(element) {
+			return false
+		}
+		if !FormBody(element.Children).Walk(fn) {
+			return false
+		}
+	}
+	return true
+}

@@ -1,4 +1,4 @@
-'use client';
+import { useNavigate } from '@tanstack/react-router';
 
 import { apps } from '@/components/home/appsList';
 import { apiClient } from '@/api/config';
@@ -17,7 +17,6 @@ import HomeIcon from '@heroicons/react/24/outline/HomeIcon';
 import MagnifyingGlassIcon from '@heroicons/react/24/outline/MagnifyingGlassIcon';
 import SparklesIcon from '@heroicons/react/24/outline/SparklesIcon';
 import UserIcon from '@heroicons/react/24/outline/UserIcon';
-import { useRouter } from '@/compat/navigation';
 import { FC, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAgentSurface } from './agentSurfaceProvider';
@@ -43,7 +42,7 @@ function useDebouncedValue(value: string, delay = 250) {
 
 export function CommandBar(props: { workspaceId: string }) {
 	const { t } = useTranslation();
-	const router = useRouter();
+	const navigate = useNavigate();
 	const { hasPermission } = usePermission();
 	const { openAgent, canUseAgent } = useAgentSurface();
 
@@ -184,7 +183,7 @@ export function CommandBar(props: { workspaceId: string }) {
 			openAgent(item.ask);
 			return;
 		}
-		if (item.href) router.push(item.href);
+		if (item.href) navigate({ href: item.href });
 	}
 
 	return (

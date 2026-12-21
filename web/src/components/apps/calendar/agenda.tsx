@@ -1,11 +1,10 @@
-'use client';
+import { useParams } from '@tanstack/react-router';
 
 import { useGetCalendarEventsQuery } from '@/api/calendar/clients';
 import { useCalendar } from '@/hooks/calendar';
 import { useDateLocale } from '@/hooks/dateLocale';
 import { CalendarEvent } from '@/utils/types';
 import { format } from 'date-fns';
-import { useParams } from '@/compat/navigation';
 import { useTranslation } from 'react-i18next';
 import { CalendarEmptyState } from './calendarEmptyState';
 
@@ -13,7 +12,7 @@ import { CalendarEmptyState } from './calendarEmptyState';
 export function AgendaCalendar() {
 	const { t } = useTranslation();
 	const locale = useDateLocale();
-	const params = useParams();
+	const params = useParams({ strict: false });
 	const { setEditEvent } = useCalendar();
 	const { data: eventsRes } = useGetCalendarEventsQuery(params.workspaceId as string);
 	const events = [...(eventsRes?.data || [])].sort((a, b) => new Date(a.start_time).getTime() - new Date(b.start_time).getTime());

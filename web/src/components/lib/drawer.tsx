@@ -1,4 +1,3 @@
-'use client';
 
 import { cn } from '@/utils/helpers';
 import { Dialog, DialogPanel, DialogTitle, Transition, TransitionChild } from '@headlessui/react';

@@ -4,6 +4,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+
+	"bizMate/infra/test/harness"
 )
 
 func TestSetupHTTPRegistersRoutes(t *testing.T) {
@@ -32,4 +34,27 @@ func TestSetupHTTPRegistersRoutes(t *testing.T) {
 	if response.Code != http.StatusNotFound {
 		t.Fatalf("invalid feed token = %d, want 404", response.Code)
 	}
+}
+
+// Every workspace route must reject a request without credentials; the feed route above is the only public one.
+func TestSetupHTTPWorkspaceRoutesBehindAuth(t *testing.T) {
+	mux := http.NewServeMux()
+	SetupHTTP("/api/{workspaceId}/calendar", mux)
+
+	workspaceId := "00000000-0000-0000-0000-000000000001"
+	eventId := "00000000-0000-0000-0000-000000000002"
+	harness.AssertRoutesUnauthorized(t, mux, "/api/"+workspaceId+"/calendar", []harness.Route{
+		{Method: http.MethodGet, Path: "/month"},
+		{Method: http.MethodGet, Path: "/week"},
+		{Method: http.MethodGet, Path: "/day"},
+		{Method: http.MethodGet, Path: "/ics"},
+		{Method: http.MethodGet, Path: "/feed"},
+		{Method: http.MethodPost, Path: "/import"},
+		{Method: http.MethodPost, Path: "/find-time"},
+		{Method: http.MethodGet, Path: "/single/" + eventId},
+		{Method: http.MethodPost, Path: "/invite/respond"},
+		{Method: http.MethodPost, Path: "/create"},
+		{Method: http.MethodPost, Path: "/update"},
+		{Method: http.MethodPost, Path: "/delete/" + eventId},
+	})
 }

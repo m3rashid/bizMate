@@ -1,4 +1,3 @@
-'use client';
 
 import { getDefaultFormBody } from '@/components/apps/forms/defaultFormBody';
 import { supportedWidgets } from '@/components/apps/forms/renderer/constants';

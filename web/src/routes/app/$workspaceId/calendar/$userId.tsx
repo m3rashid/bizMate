@@ -3,7 +3,7 @@ import { Calendar } from '@/components/apps/calendar';
 import { PageLoader } from '@/components/lib/loaders';
 import { PageNotFound } from '@/components/lib/notFound';
 import { PageContainer } from '@/components/pageContainer';
-import { metadataToHead } from '@/compat/metadata';
+import { metadataToHead } from '@/utils/metadata';
 import { CalendarPossibleQueryParams, getCalendarParams } from '@/hooks/calendarHelpers';
 import { createDefaultMeta, isUuid } from '@/utils/helpers';
 import { createFileRoute, useSearch } from '@tanstack/react-router';

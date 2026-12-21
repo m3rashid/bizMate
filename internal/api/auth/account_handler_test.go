@@ -10,6 +10,8 @@ import (
 	"bizMate/infra/test/harness"
 	"bizMate/internal/data/repository"
 	"bizMate/internal/platform/authn"
+	"bizMate/internal/services/accounts"
+	"bizMate/internal/services/twofactor"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -43,11 +45,11 @@ func TestOAuthTwoFactorDisableRequiresTheSecondFactor(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create oauth user: %v", err)
 	}
-	secret, _, err := generateTwoFactorSecret(user.Email)
+	secret, _, err := twofactor.GenerateSecret(user.Email)
 	if err != nil {
 		t.Fatalf("generate secret: %v", err)
 	}
-	encrypted, err := encryptTwoFactorSecret(secret)
+	encrypted, err := twofactor.Encrypt(secret)
 	if err != nil {
 		t.Fatalf("encrypt secret: %v", err)
 	}
@@ -96,11 +98,11 @@ func TestTwoFactorLoginNeedsTheCurrentAccountAndCode(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create user: %v", err)
 	}
-	secret, _, err := generateTwoFactorSecret(user.Email)
+	secret, _, err := twofactor.GenerateSecret(user.Email)
 	if err != nil {
 		t.Fatalf("generate secret: %v", err)
 	}
-	encrypted, err := encryptTwoFactorSecret(secret)
+	encrypted, err := twofactor.Encrypt(secret)
 	if err != nil {
 		t.Fatalf("encrypt secret: %v", err)
 	}
@@ -142,7 +144,7 @@ func TestRegeneratingRecoveryCodesInvalidatesTheOldOnes(t *testing.T) {
 	ctx := context.Background()
 
 	password := "regen-password-123"
-	hashed, err := hashPassword(password)
+	hashed, err := accounts.HashPassword(password)
 	if err != nil {
 		t.Fatalf("hash password: %v", err)
 	}
@@ -154,11 +156,11 @@ func TestRegeneratingRecoveryCodesInvalidatesTheOldOnes(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create user: %v", err)
 	}
-	secret, _, err := generateTwoFactorSecret(user.Email)
+	secret, _, err := twofactor.GenerateSecret(user.Email)
 	if err != nil {
 		t.Fatalf("generate secret: %v", err)
 	}
-	encrypted, err := encryptTwoFactorSecret(secret)
+	encrypted, err := twofactor.Encrypt(secret)
 	if err != nil {
 		t.Fatalf("encrypt secret: %v", err)
 	}
@@ -168,7 +170,7 @@ func TestRegeneratingRecoveryCodesInvalidatesTheOldOnes(t *testing.T) {
 	if err := env.Queries.EnableUserTwoFactor(ctx, userID); err != nil {
 		t.Fatalf("enable 2fa: %v", err)
 	}
-	oldCodes, err := rotateRecoveryCodes(ctx, env.Pool, env.Queries, userID, false)
+	oldCodes, err := rotateRecoveryCodes(ctx, env.Queries, userID, false)
 	if err != nil {
 		t.Fatalf("seed codes: %v", err)
 	}
@@ -194,12 +196,12 @@ func TestRegeneratingRecoveryCodesInvalidatesTheOldOnes(t *testing.T) {
 		t.Fatalf("regenerated %d codes, want 8", len(newCodes))
 	}
 	for _, code := range oldCodes {
-		rows, err := env.Queries.ConsumeRecoveryCode(ctx, repository.ConsumeRecoveryCodeParams{UserID: userID, CodeHash: hashRecoveryCode(code)})
+		rows, err := env.Queries.ConsumeRecoveryCode(ctx, repository.ConsumeRecoveryCodeParams{UserID: userID, CodeHash: twofactor.HashRecoveryCode(code)})
 		if err != nil || rows != 0 {
 			t.Fatalf("an old recovery code must be gone, rows = %d (%v)", rows, err)
 		}
 	}
-	rows, err := env.Queries.ConsumeRecoveryCode(ctx, repository.ConsumeRecoveryCodeParams{UserID: userID, CodeHash: hashRecoveryCode(newCodes[0])})
+	rows, err := env.Queries.ConsumeRecoveryCode(ctx, repository.ConsumeRecoveryCodeParams{UserID: userID, CodeHash: twofactor.HashRecoveryCode(newCodes[0])})
 	if err != nil || rows != 1 {
 		t.Fatalf("a new recovery code must work, rows = %d (%v)", rows, err)
 	}

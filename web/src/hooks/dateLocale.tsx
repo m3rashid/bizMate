@@ -1,4 +1,3 @@
-'use client';
 
 import { dateLocaleFor, formatDateTime, DateTimeFormatOptions } from '@/utils/date';
 import { Locale } from 'date-fns/locale';

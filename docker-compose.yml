@@ -16,7 +16,6 @@ services:
     # these overrides point the containerized API at the compose services instead
     environment:
       POSTGRES_URI: postgres://genos:genos@postgresdb:5432/bizmatedb
-      MONGO_URI: mongodb://genos:genos@mongodb:27017/bizmatedb?ssl=false&authSource=admin
       AWS_ENDPOINT_URL_SES: http://localstack:4566
       AWS_ENDPOINT_URL_SQS: http://localstack:4566
       AWS_ENDPOINT_URL_S3: http://localstack:4566
@@ -35,8 +34,6 @@ services:
     depends_on:
       postgresdb:
         condition: service_healthy
-      mongodb:
-        condition: service_healthy
       localstack:
         condition: service_started
       redis:
@@ -53,7 +50,6 @@ services:
       - cmd/workflow-worker/.env.local
     environment:
       POSTGRES_URI: postgres://genos:genos@postgresdb:5432/bizmatedb
-      MONGO_URI: mongodb://genos:genos@mongodb:27017/bizmatedb?ssl=false&authSource=admin
       AWS_ENDPOINT_URL_SQS: http://localstack:4566
       WORKFLOW_QUEUE_ENABLED: "true"
       WORKFLOW_JOBS_QUEUE_URL: http://localstack:4566/000000000000/workflow-jobs
@@ -108,22 +104,6 @@ services:
       timeout: 3s
       retries: 10
 
-  mongodb:
-    image: mongo:8
-    restart: always
-    environment:
-      MONGO_INITDB_ROOT_USERNAME: genos
-      MONGO_INITDB_ROOT_PASSWORD: genos
-      MONGO_INITDB_DATABASE: bizmatedb
-    ports:
-      - 127.0.0.1:27017:27017
-    volumes:
-      - mongodata:/data/db
-    healthcheck:
-      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
-      interval: 5s
-      timeout: 3s
-      retries: 10
 
   # Shared short-lived state so multiple API instances agree on rate limits
   # and throttles. Optional for single-instance dev.
@@ -155,4 +135,3 @@ services:
 
 volumes:
   pgdata:
-  mongodata:

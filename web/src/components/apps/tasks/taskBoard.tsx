@@ -1,4 +1,3 @@
-'use client';
 
 import { useUpdateTaskStatusMutation } from '@/api/tasks/client';
 import { TaskCard } from '@/components/apps/tasks/taskCard';

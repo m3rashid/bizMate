@@ -10,6 +10,7 @@ import (
 	"bizMate/internal/platform/authn"
 	"bizMate/internal/platform/httpx"
 	"bizMate/internal/platform/i18n"
+	calendarservice "bizMate/internal/services/calendar"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -65,7 +66,7 @@ func findCalendarTime(w http.ResponseWriter, r *http.Request) error {
 
 	queries := httpx.QueriesFromContext(r.Context())
 
-	attendeeIds, err := workspaceMemberIds(r.Context(), queries, workspaceId, reqBody.AttendeeIDs)
+	attendeeIds, err := calendarservice.WorkspaceMemberIDs(r.Context(), queries, workspaceId, reqBody.AttendeeIDs)
 	if err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}

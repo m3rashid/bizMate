@@ -1,4 +1,3 @@
-'use client';
 
 import { cn } from '@/utils/helpers';
 import DocumentIcon from '@heroicons/react/24/outline/DocumentIcon';

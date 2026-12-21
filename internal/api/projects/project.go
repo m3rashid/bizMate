@@ -5,42 +5,21 @@ import (
 	"errors"
 	"net/http"
 	"strings"
-	"time"
 
 	"bizMate/internal/data/contracts"
 	"bizMate/internal/data/repository"
+	"bizMate/internal/domain/model"
 	"bizMate/internal/platform/authn"
 	"bizMate/internal/platform/httpx"
 	"bizMate/internal/platform/i18n"
 	"bizMate/internal/platform/shared"
+	projectservice "bizMate/internal/services/projects"
+	"bizMate/internal/services/taskcore"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 )
-
-var projectStatuses = []string{"active", "paused", "completed", "archived"}
-
-func normalizeProjectStatus(status string) (string, bool) {
-	status = strings.TrimSpace(status)
-	if status == "" {
-		return "active", true
-	}
-	for _, known := range projectStatuses {
-		if known == status {
-			return status, true
-		}
-	}
-	return "", false
-}
-
-func normalizeProjectName(name string) (string, bool) {
-	name = strings.TrimSpace(name)
-	if name == "" || len([]rune(name)) > 150 {
-		return "", false
-	}
-	return name, true
-}
 
 // buildProjectProgress turns per-status counts into a completion percent; empty is 0%, not division by zero.
 func buildProjectProgress(stats []repository.ListProjectTaskStatsRow) map[uuid.UUID]contracts.ProjectProgress {
@@ -87,11 +66,11 @@ func createProject(w http.ResponseWriter, r *http.Request) error {
 	if err := httpx.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
 		return httpx.NewError(http.StatusBadRequest, err.Error())
 	}
-	name, ok := normalizeProjectName(reqBody.Name)
+	name, ok := model.NormalizeProjectName(reqBody.Name)
 	if !ok {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid project name"))
 	}
-	status, ok := normalizeProjectStatus(reqBody.Status)
+	status, ok := model.NormalizeProjectStatus(reqBody.Status)
 	if !ok {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid project status"))
 	}
@@ -103,30 +82,19 @@ func createProject(w http.ResponseWriter, r *http.Request) error {
 
 	queries := httpx.QueriesFromContext(r.Context())
 
-	tx, txQueries, err := httpx.BeginTx(r.Context())
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	defer tx.Rollback(r.Context())
-
-	project, err := txQueries.CreateProject(r.Context(), repository.CreateProjectParams{
+	project, err := projectservice.Create(r.Context(), queries, repository.CreateProjectParams{
 		ID:          id,
 		WorkspaceID: workspaceId,
 		Name:        name,
 		Description: reqBody.Description,
 		Status:      status,
-		TargetDate:  toPgTimestamptz(reqBody.TargetDate),
+		TargetDate:  taskcore.ToPgTimestamptz(reqBody.TargetDate),
 		CreatedByID: userId,
-	})
+	}, reqBody.Members)
 	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-
-	if err := replaceProjectMembers(r.Context(), txQueries, project.ID, workspaceId, reqBody.Members); err != nil {
-		return err
-	}
-
-	if err := tx.Commit(r.Context()); err != nil {
+		if errors.Is(err, repository.ErrProjectMember) {
+			return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown assignee"))
+		}
 		return httpx.NewError(http.StatusInternalServerError)
 	}
 
@@ -149,7 +117,7 @@ func updateProject(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return httpx.NewError(http.StatusBadRequest, err.Error())
 	}
-	name, ok := normalizeProjectName(reqBody.Name)
+	name, ok := model.NormalizeProjectName(reqBody.Name)
 	if !ok {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid project name"))
 	}
@@ -167,7 +135,7 @@ func updateProject(w http.ResponseWriter, r *http.Request) error {
 	// a field absent from the body keeps its stored value; a field that is present (even as null) replaces it
 	status := existing.Status
 	if _, present := fields["status"]; present {
-		normalized, valid := normalizeProjectStatus(reqBody.Status)
+		normalized, valid := model.NormalizeProjectStatus(reqBody.Status)
 		if !valid {
 			return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid project status"))
 		}
@@ -179,16 +147,15 @@ func updateProject(w http.ResponseWriter, r *http.Request) error {
 	}
 	targetDate := existing.TargetDate
 	if _, present := fields["target_date"]; present {
-		targetDate = toPgTimestamptz(reqBody.TargetDate)
+		targetDate = taskcore.ToPgTimestamptz(reqBody.TargetDate)
 	}
 
-	tx, txQueries, err := httpx.BeginTx(r.Context())
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
+	// members are optional: an absent field leaves the project's members untouched
+	var members *[]uuid.UUID
+	if reqBody.Members != nil {
+		members = &reqBody.Members
 	}
-	defer tx.Rollback(r.Context())
-
-	if err := txQueries.UpdateProject(r.Context(), repository.UpdateProjectParams{
+	if err := projectservice.Update(r.Context(), queries, repository.UpdateProjectParams{
 		ID:          existing.ID,
 		WorkspaceID: workspaceId,
 		Name:        name,
@@ -196,18 +163,10 @@ func updateProject(w http.ResponseWriter, r *http.Request) error {
 		Status:      status,
 		TargetDate:  targetDate,
 		UpdatedByID: pgtype.UUID{Bytes: userId, Valid: true},
-	}); err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-
-	// members are optional: an absent field leaves the project's members untouched
-	if reqBody.Members != nil {
-		if err := replaceProjectMembers(r.Context(), txQueries, existing.ID, workspaceId, reqBody.Members); err != nil {
-			return err
+	}, members); err != nil {
+		if errors.Is(err, repository.ErrProjectMember) {
+			return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown assignee"))
 		}
-	}
-
-	if err := tx.Commit(r.Context()); err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
 
@@ -242,20 +201,7 @@ func deleteProject(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
 
-	tx, txQueries, err := httpx.BeginTx(r.Context())
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	defer tx.Rollback(r.Context())
-
-	// tasks outlive the project: drop the reference so kept tasks don't point at a deleted row
-	if err := txQueries.UnassignProjectFromTasks(r.Context(), repository.UnassignProjectFromTasksParams{ProjectID: pgtype.UUID{Bytes: projectId, Valid: true}, WorkspaceID: workspaceId}); err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	if err := txQueries.DeleteProject(r.Context(), repository.DeleteProjectParams{ID: projectId, WorkspaceID: workspaceId}); err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	if err := tx.Commit(r.Context()); err != nil {
+	if err := projectservice.Delete(r.Context(), queries, projectId, workspaceId); err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
 	httpx.SendJSON(w, http.StatusOK, httpx.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "Project deleted successfully")))
@@ -300,7 +246,7 @@ func paginateProjects(w http.ResponseWriter, r *http.Request) error {
 
 	var status *string
 	if raw := strings.TrimSpace(r.URL.Query().Get("status")); raw != "" {
-		if normalized, ok := normalizeProjectStatus(raw); ok {
+		if normalized, ok := model.NormalizeProjectStatus(raw); ok {
 			status = &normalized
 		}
 	}
@@ -360,23 +306,4 @@ func loadProjectDetail(ctx context.Context, queries *repository.Queries, project
 		return contracts.ProjectDetail{}, err
 	}
 	return contracts.ProjectDetailFromModel(project, contracts.ProjectMembersFromRows(members), progress[project.ID]), nil
-}
-
-func replaceProjectMembers(ctx context.Context, queries *repository.Queries, projectId uuid.UUID, workspaceId uuid.UUID, members []uuid.UUID) error {
-	if err := queries.RemoveAllProjectMembers(ctx, repository.RemoveAllProjectMembersParams{ProjectID: projectId, WorkspaceID: workspaceId}); err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	for _, member := range members {
-		if err := queries.AddProjectMember(ctx, repository.AddProjectMemberParams{ProjectID: projectId, UserID: member, WorkspaceID: workspaceId}); err != nil {
-			return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(ctx, "Unknown assignee"))
-		}
-	}
-	return nil
-}
-
-func toPgTimestamptz(value *time.Time) pgtype.Timestamptz {
-	if value == nil {
-		return pgtype.Timestamptz{}
-	}
-	return pgtype.Timestamptz{Time: *value, Valid: true}
 }

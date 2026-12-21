@@ -3,19 +3,14 @@ package auth
 import (
 	"bizMate/internal/data/contracts"
 	"bizMate/internal/data/repository"
-	"bizMate/internal/domain/model"
-	"bizMate/internal/domain/workflow"
 	"bizMate/internal/platform/authn"
 	"bizMate/internal/platform/httpx"
 	"bizMate/internal/platform/i18n"
 	"bizMate/internal/platform/jobs"
-	"bizMate/internal/platform/mailer"
 	"bizMate/internal/platform/shared"
 	"bizMate/internal/services/invites"
 	"bizMate/internal/services/roles"
-	"context"
 	"errors"
-	"fmt"
 	"net/http"
 	"strings"
 
@@ -35,144 +30,28 @@ func acceptOrRejectWorkspaceInvite(w http.ResponseWriter, r *http.Request) error
 		go jobs.LogErrorFor(user_login, userEmail, uuid.Nil, repository.UserObjectType, err)
 		return httpx.NewError(http.StatusBadRequest, err.Error())
 	}
-
 	if reqBody.InviteID == uuid.Nil {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "invite_id is required"))
 	}
-
 	if *reqBody.Accepted && strings.TrimSpace(reqBody.Token) == "" {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invite token is required"))
 	}
 
-	queries := httpx.QueriesFromContext(r.Context())
-
-	user, err := queries.GetUserById(r.Context(), userId)
-	if err != nil {
+	if err := invites.AcceptOrReject(r.Context(), httpx.QueriesFromContext(r.Context()), userId, reqBody.InviteID, reqBody.Token, *reqBody.Accepted); err != nil {
+		switch {
+		case errors.Is(err, invites.ErrInviteeEmailUnverified):
+			return httpx.NewError(http.StatusForbidden, i18n.ToLocalStringCtx(r.Context(), "Please verify your email address first"))
+		case errors.Is(err, invites.ErrInviteEmailMismatch):
+			return httpx.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Invite not found"))
+		case errors.Is(err, invites.ErrInviteTokenInvalid):
+			return httpx.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Invite link is invalid or has expired"))
+		case errors.Is(err, invites.ErrInviteRoleNotGrantable):
+			return httpx.NewError(http.StatusForbidden, i18n.ToLocalStringCtx(r.Context(), "You can only grant permissions you hold yourself"))
+		case errors.Is(err, invites.ErrInviteNotFound):
+			return httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Invite not found"))
+		}
 		go jobs.LogErrorFor(user_login, userEmail, uuid.Nil, repository.UserObjectType, err)
 		return httpx.NewError(http.StatusInternalServerError)
-	}
-
-	if user.ID == uuid.Nil {
-		return httpx.NewError(http.StatusUnauthorized)
-	}
-
-	// login already requires a verified address; the invite path re-checks so an unverified account can never consume one.
-	if !user.EmailVerified {
-		return httpx.NewError(http.StatusForbidden, i18n.ToLocalStringCtx(r.Context(), "Please verify your email address first"))
-	}
-
-	if *reqBody.Accepted {
-		tx, txQueries, err := httpx.BeginTx(r.Context())
-		if err != nil {
-			return httpx.NewError(http.StatusInternalServerError)
-		}
-
-		invite, err := txQueries.GetInviteById(r.Context(), reqBody.InviteID)
-		if err != nil {
-			tx.Rollback(r.Context())
-			return httpx.NewError(http.StatusInternalServerError)
-		}
-
-		// single-use, addressed to one email: invites are consumed by deletion, so no status check is needed
-		if !strings.EqualFold(invite.Email, user.Email) {
-			tx.Rollback(r.Context())
-			return httpx.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Invite not found"))
-		}
-
-		if err := verifyWorkspaceInviteToken(reqBody.Token, invite); err != nil {
-			tx.Rollback(r.Context())
-			return httpx.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Invite link is invalid or has expired"))
-		}
-
-		if err := txQueries.AddUserToWorkspace(r.Context(), repository.AddUserToWorkspaceParams{
-			UserID:      userId,
-			WorkspaceID: invite.WorkspaceID,
-		}); err != nil {
-			fmt.Println("error adding user to workspace", err)
-			go jobs.LogErrorFor(accept_workspace_invite, userEmail, uuid.Nil, repository.WorkspaceInviteObjectType, err)
-			tx.Rollback(r.Context())
-			return httpx.NewError(http.StatusInternalServerError)
-		}
-
-		// accepting an invite must also grant a role, or the new member lands in the workspace with no permissions.
-		if err := roles.AssignDefaultMemberRole(r.Context(), txQueries, invite, userId); err != nil {
-			go jobs.LogErrorFor(accept_workspace_invite, userEmail, uuid.Nil, repository.WorkspaceInviteObjectType, err, repository.LogData{"invite_id": invite.ID.String()})
-			tx.Rollback(r.Context())
-			if errors.Is(err, roles.ErrInviteRoleNotGrantable) {
-				return httpx.NewError(http.StatusForbidden, i18n.ToLocalStringCtx(r.Context(), "You can only grant permissions you hold yourself"))
-			}
-			return httpx.NewError(http.StatusInternalServerError)
-		}
-
-		rowsAffected, err := txQueries.DeleteWorkspaceInvite(r.Context(), repository.DeleteWorkspaceInviteParams{
-			ID:          reqBody.InviteID,
-			WorkspaceID: invite.WorkspaceID,
-		})
-		if err != nil {
-			go jobs.LogErrorFor(accept_workspace_invite, userEmail, uuid.Nil, repository.WorkspaceInviteObjectType, err)
-			tx.Rollback(r.Context())
-			return httpx.NewError(http.StatusInternalServerError)
-		}
-		if rowsAffected == 0 {
-			tx.Rollback(r.Context())
-			return httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Invite not found"))
-		}
-
-		if err := tx.Commit(r.Context()); err != nil {
-			go jobs.LogErrorFor(accept_workspace_invite, userEmail, uuid.Nil, repository.WorkspaceInviteObjectType, err)
-			tx.Rollback(r.Context())
-			return httpx.NewError(http.StatusInternalServerError)
-		}
-
-		go jobs.LogInfo(
-			accept_workspace_invite,
-			userEmail, uuid.Nil,
-			repository.WorkspaceInviteObjectType,
-			repository.LogData{"invite_id": reqBody.InviteID.String()},
-		)
-		go sendInviteStatusUpdateToCreator(queries, invite, user.Name, true)
-		go workflow.Dispatch(context.Background(), invite.WorkspaceID, workflow.TriggerInviteAccepted, model.WorkflowTriggerConfig{
-			"invite_id":     invite.ID.String(),
-			"email":         user.Email,
-			"user_id":       user.ID.String(),
-			"invited_by_id": invite.CreatedByID.String(),
-			"workspace_id":  invite.WorkspaceID.String(),
-		}, "invite_accepted:"+invite.ID.String())
-		go workflow.Dispatch(context.Background(), invite.WorkspaceID, workflow.TriggerUserJoined, model.WorkflowTriggerConfig{
-			"user_id":      user.ID.String(),
-			"email":        user.Email,
-			"name":         user.Name,
-			"workspace_id": invite.WorkspaceID.String(),
-		}, "user_joined:"+invite.ID.String())
-	} else {
-		invite, err := queries.GetInviteById(r.Context(), reqBody.InviteID)
-		if err != nil {
-			return httpx.NewError(http.StatusInternalServerError)
-		}
-		// only the invited email may consume an invite
-		if !strings.EqualFold(invite.Email, user.Email) {
-			return httpx.NewError(http.StatusUnauthorized, i18n.ToLocalStringCtx(r.Context(), "Invite not found"))
-		}
-		rowsAffected, err := queries.DeleteWorkspaceInvite(r.Context(), repository.DeleteWorkspaceInviteParams{
-			ID:          reqBody.InviteID,
-			WorkspaceID: invite.WorkspaceID,
-		})
-		if err != nil {
-			go jobs.LogErrorFor(reject_workspace_invite, userEmail, uuid.Nil, repository.WorkspaceInviteObjectType, err)
-			return httpx.NewError(http.StatusInternalServerError)
-		}
-		if rowsAffected == 0 {
-			return httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Invite not found"))
-		}
-
-		go jobs.LogInfo(
-			reject_workspace_invite,
-			userEmail,
-			uuid.Nil,
-			repository.WorkspaceInviteObjectType,
-			repository.LogData{"invite_id": reqBody.InviteID.String(), "email": userEmail},
-		)
-		go sendInviteStatusUpdateToCreator(queries, invite, user.Name, false)
 	}
 
 	httpx.SendJSON(w, http.StatusOK, httpx.SendResponse[any](
@@ -184,26 +63,6 @@ func acceptOrRejectWorkspaceInvite(w http.ResponseWriter, r *http.Request) error
 		),
 	))
 	return nil
-}
-
-// sendInviteStatusUpdateToCreator notifies the creator of accept/reject; best-effort, failures are logged, never fatal.
-func sendInviteStatusUpdateToCreator(queries *repository.Queries, invite repository.WorkspaceInvite, inviteeName string, accepted bool) {
-	ctx := context.Background()
-	creator, err := queries.GetUserById(ctx, invite.CreatedByID)
-	if err != nil {
-		jobs.LogError(accept_workspace_invite, invite.Email, invite.WorkspaceID, repository.WorkspaceInviteObjectType, repository.LogData{"error": err.Error()})
-		return
-	}
-	workspace, err := queries.GetWorkspaceById(ctx, invite.WorkspaceID)
-	if err != nil {
-		jobs.LogError(accept_workspace_invite, invite.Email, invite.WorkspaceID, repository.WorkspaceInviteObjectType, repository.LogData{"error": err.Error()})
-		return
-	}
-	if err := mailer.Enqueue(ctx, queries, mailer.EmailWorkspaceInvitationStatusUpdateToAdmin(
-		creator.Locale, creator.Email, inviteeName, creator.Name, workspace.Name, accepted,
-	)); err != nil {
-		jobs.LogError(accept_workspace_invite, invite.Email, invite.WorkspaceID, repository.WorkspaceInviteObjectType, repository.LogData{"error": err.Error()})
-	}
 }
 
 func sendWorkspaceInvite(w http.ResponseWriter, r *http.Request) error {
@@ -218,7 +77,7 @@ func sendWorkspaceInvite(w http.ResponseWriter, r *http.Request) error {
 		go jobs.LogErrorFor(send_workspace_invite, userEmail, workspaceId, repository.WorkspaceInviteObjectType, err)
 		return httpx.NewError(http.StatusBadRequest, err.Error())
 	}
-	reqBody.Email = normalizeEmail(reqBody.Email)
+	reqBody.Email = shared.NormalizeEmail(reqBody.Email)
 
 	queries := httpx.QueriesFromContext(r.Context())
 
@@ -299,7 +158,7 @@ func resendWorkspaceInvite(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	// only the invited address may trigger a resend, and a miss looks like any unknown invite so ids cannot be probed.
-	if !strings.EqualFold(invite.Email, normalizeEmail(userEmail)) {
+	if !strings.EqualFold(invite.Email, shared.NormalizeEmail(userEmail)) {
 		return httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Invite not found"))
 	}
 

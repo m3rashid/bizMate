@@ -1,4 +1,3 @@
-'use client';
 
 import { useCreateCalendarEventMutation } from '@/api/calendar/clients';
 import { baseUrl } from '@/api/config';
@@ -28,13 +27,13 @@ import { usePermission } from '@/hooks/permission';
 import { PERMISSION_CREATE, PERMISSION_DELETE, PERMISSION_EXPORT, PERMISSION_UPDATE } from '@/utils/constants';
 import { Form } from '@/utils/types';
 import { useFormatDateTime } from '@/hooks/dateLocale';
-import dynamic from '@/compat/dynamic';
+import { lazyComponent } from '@/components/lib/lazy';
 import { FormEvent, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { parseFormFields } from './parseFormResponseFields';
 
-const ShowRichText = dynamic(() => import('@/components/lib/showRichText').then((mod) => mod.ShowRichText), { ssr: false });
+const ShowRichText = lazyComponent(() => import('@/components/lib/showRichText').then((mod) => ({ default: mod.ShowRichText })));
 
 const responseStatuses = ['new', 'reviewed', 'archived'];
 

@@ -14,7 +14,8 @@ import (
 	"bizMate/internal/platform/i18n"
 	"bizMate/internal/platform/jobs"
 	"bizMate/internal/platform/mailer"
-	oauthdomain "bizMate/internal/services/oauth"
+	"bizMate/internal/platform/shared"
+	"bizMate/internal/services/accounts"
 	"bizMate/internal/services/usertokens"
 
 	"github.com/google/uuid"
@@ -31,7 +32,7 @@ func forgotPassword(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, err.Error())
 	}
 
-	email := normalizeEmail(reqBody.Email)
+	email := shared.NormalizeEmail(reqBody.Email)
 	genericMessage := i18n.ToLocalStringCtx(r.Context(), "If an account with that email exists, a password reset link has been sent")
 
 	// same generic response while cooling down, checked before the lookup so the throttle cannot enumerate accounts.
@@ -51,7 +52,7 @@ func forgotPassword(w http.ResponseWriter, r *http.Request) error {
 		return nil
 	}
 
-	if !canRecoverAccount(user) {
+	if !accounts.CanRecover(user) {
 		httpx.SendJSON(w, http.StatusOK, httpx.SendResponse[any](nil, genericMessage))
 		return nil
 	}
@@ -86,56 +87,26 @@ func resetPassword(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, err.Error())
 	}
 
-	if passwordExceedsBcryptLimit(reqBody.Password) {
+	if accounts.ExceedsBcryptLimit(reqBody.Password) {
 		return httpx.NewError(
 			http.StatusBadRequest,
 			i18n.ToLocalStringCtx(r.Context(), "Password must be at most 72 characters"),
 		)
 	}
 
-	claims, err := usertokens.ParsePasswordReset(reqBody.Token)
+	token, err := accounts.ParseResetToken(reqBody.Token)
 	if err != nil {
 		return sendInvalidPasswordResetLink(w, r)
 	}
 
-	queries := httpx.QueriesFromContext(r.Context())
-	user, err := queries.GetUserById(r.Context(), claims.UserID())
+	user, err := token.ResetPassword(r.Context(), httpx.QueriesFromContext(r.Context()), reqBody.Password)
 	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
+		if errors.Is(err, accounts.ErrInvalidResetToken) {
 			return sendInvalidPasswordResetLink(w, r)
 		}
+		go jobs.LogErrorFor(reset_password, "", uuid.Nil, repository.UserObjectType, err)
 		return httpx.NewError(http.StatusInternalServerError)
 	}
-
-	if user.Provider != repository.PROVIDER_CREDENTIALS || !claims.MatchesUser(user) {
-		return sendInvalidPasswordResetLink(w, r)
-	}
-
-	password, err := hashPassword(reqBody.Password)
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-
-	rows, err := queries.UpdateUserPassword(r.Context(), repository.UpdateUserPasswordParams{
-		ID:          user.ID,
-		Password:    password,
-		OldPassword: user.Password,
-	})
-	if err != nil {
-		go jobs.LogErrorFor(reset_password, user.Email, uuid.Nil, repository.UserObjectType, err)
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	// another request used this link (or changed the password) between read and update: the hash no longer matched.
-	if rows == 0 {
-		return sendInvalidPasswordResetLink(w, r)
-	}
-
-	// the version bump already invalidates old tokens; revoke the rows too so the account page stops listing them as devices.
-	if err := queries.RevokeAllUserSessions(r.Context(), user.ID); err != nil {
-		go jobs.LogError(reset_password, user.Email, uuid.Nil, repository.UserObjectType, repository.LogData{"error": err.Error()})
-	}
-	// a credential change also kills external agent connections: their OAuth tokens are not sessions and would keep working.
-	oauthdomain.RevokeConnectionsForUser(r.Context(), queries, user.ID)
 
 	authn.RecordLoginSuccess(user.Email)
 	go jobs.LogInfo(reset_password, user.Email, uuid.Nil, repository.UserObjectType)
@@ -151,9 +122,4 @@ func sendInvalidPasswordResetLink(w http.ResponseWriter, r *http.Request) error 
 		Message: i18n.ToLocalStringCtx(r.Context(), "Invalid or expired reset link"),
 	})
 	return nil
-}
-
-// canRecoverAccount requires verified credentials, so a mistyped signup address cannot hand the account to a stranger.
-func canRecoverAccount(user repository.User) bool {
-	return user.Provider == repository.PROVIDER_CREDENTIALS && user.EmailVerified
 }

@@ -1,4 +1,3 @@
-'use client';
 
 import { getQueryClient } from '@/api/provider';
 import { baseUrl } from '@/api/config';
@@ -29,7 +28,7 @@ import { TaskDetail } from '@/utils/types';
 import { useFormatDateTime } from '@/hooks/dateLocale';
 import { usePermission } from '@/hooks/permission';
 import { PERMISSION_CREATE, PERMISSION_DELETE, PERMISSION_UPDATE } from '@/utils/constants';
-import Link from '@/compat/link';
+import Link from '@/components/lib/link';
 import { FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';

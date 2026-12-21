@@ -3,11 +3,12 @@ package usertokens
 import (
 	"crypto/sha256"
 	"encoding/hex"
-	"strings"
 	"time"
 
 	"bizMate/internal/data/repository"
+	"bizMate/internal/platform/authn"
 	"bizMate/internal/platform/env"
+	"bizMate/internal/platform/shared"
 
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
@@ -30,14 +31,9 @@ type actionToken struct {
 	err     error
 }
 
-// NormalizeEmail lowercases emails (RFC 5321); mixed-case squatting defeated uniqueness and hijacked invites.
-func NormalizeEmail(email string) string {
-	return strings.ToLower(strings.TrimSpace(email))
-}
-
 // fingerprint makes the link single-use: it dies when the email or password changes.
 func fingerprint(email string, passwordHash string) string {
-	sum := sha256.Sum256([]byte(NormalizeEmail(email) + ":" + passwordHash))
+	sum := sha256.Sum256([]byte(shared.NormalizeEmail(email) + ":" + passwordHash))
 	return hex.EncodeToString(sum[:])
 }
 
@@ -57,29 +53,18 @@ func (a actionToken) sign(userID uuid.UUID, email string, passwordHash string, e
 		},
 	}
 
-	return jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString([]byte(env.Env.SessionSecret))
+	return authn.SignClaims(claims, []byte(env.Env.SessionSecret))
 }
 
 func (a actionToken) parse(token string) (*Claims, error) {
-	parsed, err := jwt.ParseWithClaims(
-		token,
-		&Claims{},
-		func(token *jwt.Token) (any, error) {
-			if token.Method != jwt.SigningMethodHS256 {
-				return nil, a.err
-			}
-			return []byte(env.Env.SessionSecret), nil
-		},
-		jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}),
+	claims := &Claims{}
+	if err := authn.ParseClaims(token, []byte(env.Env.SessionSecret), claims,
 		jwt.WithIssuer(issuer),
 		jwt.WithExpirationRequired(),
-	)
-	if err != nil || !parsed.Valid {
+	); err != nil {
 		return nil, a.err
 	}
-
-	claims, ok := parsed.Claims.(*Claims)
-	if !ok || claims.Purpose != a.purpose || claims.Fingerprint == "" {
+	if claims.Purpose != a.purpose || claims.Fingerprint == "" {
 		return nil, a.err
 	}
 	if id, err := uuid.Parse(claims.Subject); err != nil || id == uuid.Nil {

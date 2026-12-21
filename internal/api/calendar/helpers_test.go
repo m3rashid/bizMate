@@ -129,20 +129,6 @@ func TestParseRequestedCalendarRange(t *testing.T) {
 	}
 }
 
-func TestCalendarParticipantIds(t *testing.T) {
-	creator := uuid.MustParse("11111111-1111-1111-1111-111111111111")
-	attendee := uuid.MustParse("22222222-2222-2222-2222-222222222222")
-
-	ids := calendarParticipantIds(creator, []uuid.UUID{attendee, creator, uuid.Nil, attendee})
-	if len(ids) != 2 || ids[0] != creator || ids[1] != attendee {
-		t.Fatalf("participants = %v, want [creator attendee]", ids)
-	}
-
-	if ids := calendarParticipantIds(creator, nil); len(ids) != 1 || ids[0] != creator {
-		t.Fatalf("creator must always be a participant, got %v", ids)
-	}
-}
-
 func TestExpandCalendarEventsSkipsExceptions(t *testing.T) {
 	rule := "FREQ=DAILY"
 	master := repository.CalendarEvent{

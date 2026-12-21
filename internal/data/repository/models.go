@@ -10,6 +10,17 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type ActivityLog struct {
+	ID          uuid.UUID          `json:"id"`
+	Time        pgtype.Timestamptz `json:"time"`
+	UserEmail   string             `json:"user_email"`
+	LogLevel    int16              `json:"log_level"`
+	WorkspaceID uuid.UUID          `json:"workspace_id"`
+	ObjectType  string             `json:"object_type"`
+	Code        string             `json:"code"`
+	Data        LogData            `json:"data"`
+}
+
 type Agent struct {
 	ID             uuid.UUID          `json:"id"`
 	WorkspaceID    uuid.UUID          `json:"workspace_id"`
@@ -55,20 +66,6 @@ type AgentConnection struct {
 	RevokedAt     pgtype.Timestamptz `json:"revoked_at"`
 }
 
-type AgentElicitationAnswer struct {
-	ID           string             `json:"id"`
-	Answer       []byte             `json:"answer"`
-	CreatedAt    pgtype.Timestamptz `json:"created_at"`
-	ConnectionID uuid.UUID          `json:"connection_id"`
-}
-
-type AgentRateBucket struct {
-	UserID      uuid.UUID          `json:"user_id"`
-	WorkspaceID uuid.UUID          `json:"workspace_id"`
-	Tokens      float64            `json:"tokens"`
-	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
-}
-
 type AgentRun struct {
 	ID              uuid.UUID          `json:"id"`
 	AgentID         uuid.UUID          `json:"agent_id"`
@@ -105,16 +102,6 @@ type AgentSchedule struct {
 	NextRunAt   pgtype.Timestamptz `json:"next_run_at"`
 	CreatedByID uuid.UUID          `json:"created_by_id"`
 	CreatedAt   pgtype.Timestamptz `json:"created_at"`
-}
-
-type AgentToolCall struct {
-	ID           uuid.UUID          `json:"id"`
-	ConnectionID uuid.UUID          `json:"connection_id"`
-	ToolName     string             `json:"tool_name"`
-	Outcome      string             `json:"outcome"`
-	DurationMs   int32              `json:"duration_ms"`
-	Throttled    bool               `json:"throttled"`
-	CreatedAt    pgtype.Timestamptz `json:"created_at"`
 }
 
 type AllowedClient struct {
@@ -181,27 +168,6 @@ type CalendarEventException struct {
 	OccurrenceTime pgtype.Timestamptz `json:"occurrence_time"`
 	Action         int32              `json:"action"`
 	CreatedByID    uuid.UUID          `json:"created_by_id"`
-}
-
-type CalendarEventInvite struct {
-	ID          uuid.UUID          `json:"id"`
-	EventID     uuid.UUID          `json:"event_id"`
-	UserID      uuid.UUID          `json:"user_id"`
-	Status      int32              `json:"status"`
-	CreatedByID uuid.UUID          `json:"created_by_id"`
-	CreatedAt   pgtype.Timestamptz `json:"created_at"`
-}
-
-type CalendarEventParticipant struct {
-	UserID  uuid.UUID `json:"user_id"`
-	EventID uuid.UUID `json:"event_id"`
-}
-
-type CalendarEventReminderLog struct {
-	EventID        uuid.UUID          `json:"event_id"`
-	OccurrenceTime pgtype.Timestamptz `json:"occurrence_time"`
-	UserID         uuid.UUID          `json:"user_id"`
-	SentAt         pgtype.Timestamptz `json:"sent_at"`
 }
 
 type ConsentGrant struct {
@@ -278,9 +244,17 @@ type Form struct {
 	NotificationRules       model.FormNotificationRuleList `json:"notification_rules"`
 }
 
+type FormDraft struct {
+	ID          uuid.UUID              `json:"id"`
+	FormID      uuid.UUID              `json:"form_id"`
+	WorkspaceID uuid.UUID              `json:"workspace_id"`
+	DraftKey    string                 `json:"draft_key"`
+	Response    map[string]interface{} `json:"response"`
+	UpdatedAt   pgtype.Timestamptz     `json:"updated_at"`
+}
+
 type FormResponse struct {
 	ID                   uuid.UUID              `json:"id"`
-	LegacyMongoID        *string                `json:"legacy_mongo_id"`
 	FormID               uuid.UUID              `json:"form_id"`
 	WorkspaceID          uuid.UUID              `json:"workspace_id"`
 	CreatedByID          uuid.UUID              `json:"created_by_id"`
@@ -375,12 +349,6 @@ type Project struct {
 	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
 }
 
-type ProjectMember struct {
-	ProjectID   uuid.UUID `json:"project_id"`
-	UserID      uuid.UUID `json:"user_id"`
-	WorkspaceID uuid.UUID `json:"workspace_id"`
-}
-
 type Role struct {
 	ID          uuid.UUID          `json:"id"`
 	Name        string             `json:"name"`
@@ -414,12 +382,6 @@ type Task struct {
 	Deleted     bool               `json:"deleted"`
 	CreatedAt   pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
-}
-
-type TaskAssignee struct {
-	TaskID      uuid.UUID `json:"task_id"`
-	UserID      uuid.UUID `json:"user_id"`
-	WorkspaceID uuid.UUID `json:"workspace_id"`
 }
 
 type TaskAttachment struct {
@@ -463,19 +425,6 @@ type TaskLabel struct {
 	CreatedAt   pgtype.Timestamptz `json:"created_at"`
 }
 
-type TaskLabelRelation struct {
-	TaskID      uuid.UUID `json:"task_id"`
-	LabelID     uuid.UUID `json:"label_id"`
-	WorkspaceID uuid.UUID `json:"workspace_id"`
-}
-
-type TaskReminderLog struct {
-	TaskID uuid.UUID          `json:"task_id"`
-	UserID uuid.UUID          `json:"user_id"`
-	Kind   string             `json:"kind"`
-	SentAt pgtype.Timestamptz `json:"sent_at"`
-}
-
 type TaskSavedView struct {
 	ID          uuid.UUID          `json:"id"`
 	WorkspaceID uuid.UUID          `json:"workspace_id"`
@@ -511,32 +460,6 @@ type UserAllowance struct {
 	Limit       int64       `json:"limit"`
 }
 
-type UserEmailOtp struct {
-	ID        uuid.UUID          `json:"id"`
-	UserID    uuid.UUID          `json:"user_id"`
-	CodeHash  string             `json:"code_hash"`
-	ExpiresAt pgtype.Timestamptz `json:"expires_at"`
-	Used      bool               `json:"used"`
-	CreatedAt pgtype.Timestamptz `json:"created_at"`
-}
-
-type UserPasskey struct {
-	ID           uuid.UUID          `json:"id"`
-	UserID       uuid.UUID          `json:"user_id"`
-	CredentialID []byte             `json:"credential_id"`
-	Credential   string             `json:"credential"`
-	Name         string             `json:"name"`
-	CreatedAt    pgtype.Timestamptz `json:"created_at"`
-	LastUsedAt   pgtype.Timestamptz `json:"last_used_at"`
-}
-
-type UserRecoveryCode struct {
-	UserID    uuid.UUID          `json:"user_id"`
-	CodeHash  string             `json:"code_hash"`
-	Used      bool               `json:"used"`
-	CreatedAt pgtype.Timestamptz `json:"created_at"`
-}
-
 type UserSession struct {
 	ID         uuid.UUID          `json:"id"`
 	UserID     uuid.UUID          `json:"user_id"`
@@ -545,12 +468,6 @@ type UserSession struct {
 	CreatedAt  pgtype.Timestamptz `json:"created_at"`
 	LastSeenAt pgtype.Timestamptz `json:"last_seen_at"`
 	Revoked    bool               `json:"revoked"`
-}
-
-type UsersWorkspacesRelation struct {
-	UserID      uuid.UUID `json:"user_id"`
-	WorkspaceID uuid.UUID `json:"workspace_id"`
-	Deleted     *bool     `json:"deleted"`
 }
 
 type Workflow struct {

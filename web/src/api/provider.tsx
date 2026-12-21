@@ -1,4 +1,3 @@
-'use client';
 
 import { getQueryClientForServer, getApiErrorMessage } from './config';
 import { isServer, MutationCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';

@@ -9,25 +9,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// WorkflowDefinition is a workflow's editable setup (live, draft or published); rich JSON stays opaque.
-type WorkflowDefinition struct {
-	TriggerType   string                      `json:"trigger_type"`
-	TriggerConfig model.WorkflowTriggerConfig `json:"trigger_config"`
-	Conditions    model.WorkflowConditionSet  `json:"conditions"`
-	Actions       model.WorkflowActionList    `json:"actions"`
-	Graph         model.WorkflowGraph         `json:"graph"`
-}
-
-func WorkflowDefinitionFromModel(definition model.WorkflowDefinition) WorkflowDefinition {
-	return WorkflowDefinition{
-		TriggerType:   definition.TriggerType,
-		TriggerConfig: definition.TriggerConfig,
-		Conditions:    definition.Conditions,
-		Actions:       definition.Actions,
-		Graph:         definition.Graph,
-	}
-}
-
 // Workflow mirrors the workflow row returned by the workflow endpoints.
 type Workflow struct {
 	ID                  uuid.UUID                   `json:"id"`
@@ -50,7 +31,7 @@ type Workflow struct {
 	LastRunError        *string                     `json:"last_run_error"`
 	Graph               model.WorkflowGraph         `json:"graph"`
 	ConsecutiveFailures int32                       `json:"consecutive_failures"`
-	Draft               WorkflowDefinition          `json:"draft"`
+	Draft               model.WorkflowDefinition    `json:"draft"`
 }
 
 func WorkflowFromModel(wf repository.Workflow) Workflow {
@@ -75,7 +56,7 @@ func WorkflowFromModel(wf repository.Workflow) Workflow {
 		LastRunError:        wf.LastRunError,
 		Graph:               wf.Graph,
 		ConsecutiveFailures: wf.ConsecutiveFailures,
-		Draft:               WorkflowDefinitionFromModel(wf.Draft),
+		Draft:               wf.Draft,
 	}
 }
 
@@ -254,12 +235,12 @@ func WorkflowRunNodesFromModels(nodes []repository.WorkflowRunNode) []WorkflowRu
 
 // WorkflowVersion is one published snapshot of a workflow definition.
 type WorkflowVersion struct {
-	ID          uuid.UUID          `json:"id"`
-	WorkflowID  uuid.UUID          `json:"workflow_id"`
-	WorkspaceID uuid.UUID          `json:"workspace_id"`
-	Definition  WorkflowDefinition `json:"definition"`
-	CreatedByID uuid.UUID          `json:"created_by_id"`
-	CreatedAt   time.Time          `json:"created_at"`
+	ID          uuid.UUID                `json:"id"`
+	WorkflowID  uuid.UUID                `json:"workflow_id"`
+	WorkspaceID uuid.UUID                `json:"workspace_id"`
+	Definition  model.WorkflowDefinition `json:"definition"`
+	CreatedByID uuid.UUID                `json:"created_by_id"`
+	CreatedAt   time.Time                `json:"created_at"`
 }
 
 func WorkflowVersionFromModel(version repository.WorkflowVersion) WorkflowVersion {
@@ -267,7 +248,7 @@ func WorkflowVersionFromModel(version repository.WorkflowVersion) WorkflowVersio
 		ID:          version.ID,
 		WorkflowID:  version.WorkflowID,
 		WorkspaceID: version.WorkspaceID,
-		Definition:  WorkflowDefinitionFromModel(version.Definition),
+		Definition:  version.Definition,
 		CreatedByID: version.CreatedByID,
 		CreatedAt:   version.CreatedAt.Time,
 	}
@@ -362,15 +343,6 @@ type TestWorkflowReqBody struct {
 	Actions        model.WorkflowActionList    `json:"actions"`
 	Graph          model.WorkflowGraph         `json:"graph"`
 	TriggerPayload model.WorkflowTriggerConfig `json:"trigger_payload"`
-}
-
-// WorkflowDefinitionReqBody is an unpublished workflow definition.
-type WorkflowDefinitionReqBody struct {
-	TriggerType   string                      `json:"trigger_type"`
-	TriggerConfig model.WorkflowTriggerConfig `json:"trigger_config"`
-	Conditions    model.WorkflowConditionSet  `json:"conditions"`
-	Actions       model.WorkflowActionList    `json:"actions"`
-	Graph         model.WorkflowGraph         `json:"graph"`
 }
 
 // CreateFromTemplateReqBody optionally names a workflow created from a template.

@@ -1,5 +1,5 @@
 import { type ClassValue, clsx } from 'clsx';
-import { Metadata } from '@/compat/metadata';
+import { PageMetadata } from '@/utils/metadata';
 import { twMerge } from 'tailwind-merge';
 
 export function cn(...inputs: ClassValue[]) {
@@ -117,7 +117,7 @@ export function sessionTokenExpired(sessionCookie: string) {
 	}
 }
 
-export function createDefaultMeta(_title: string, _description?: string): Metadata {
+export function createDefaultMeta(_title: string, _description?: string): PageMetadata {
 	const title = `${_title} - Bizmate`;
 	const description = _description || 'Manage your organization with confidence';
 	return {
@@ -162,4 +162,15 @@ export function describeUserAgent(userAgent?: string | null): string {
 						: '';
 	if (browser && os) return `${browser} on ${os}`;
 	return browser || os || userAgent.slice(0, 60);
+}
+
+// searchParamsFromSearch turns TanStack's parsed search object into the URLSearchParams UI code expects.
+export function searchParamsFromSearch(search: Record<string, unknown>): URLSearchParams {
+	const params = new URLSearchParams();
+	for (const [key, value] of Object.entries(search)) {
+		for (const item of Array.isArray(value) ? value : [value]) {
+			if (item !== undefined && item !== null) params.append(key, String(item));
+		}
+	}
+	return params;
 }

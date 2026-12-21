@@ -14,7 +14,7 @@ import (
 // A short instance-local cache saves two queries per call; entries drop on grant change and expire, bounding staleness.
 const permissionCacheTTL = 15 * time.Second
 
-var permissionCache = dbx.NewLocalCache[string, repository.RolePermissions]("permissions", 1000, permissionCacheTTL, nil)
+var permissionCache = dbx.NewLocalCache[string, repository.RolePermissions](1000, permissionCacheTTL)
 
 func permissionCacheKey(userId, workspaceId uuid.UUID) string {
 	return userId.String() + ":" + workspaceId.String()

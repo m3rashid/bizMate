@@ -12,6 +12,7 @@
           "sql_package": "pgx/v5",
           "emit_pointers_for_null_types": true,
           "emit_json_tags": true,
+          "omit_unused_structs": true,
           "overrides": [
             {
               "db_type": "uuid",
@@ -165,6 +166,18 @@
               "column": "agent_rate_buckets.tokens",
               "go_type": {
                 "type": "float64"
+              }
+            },
+            {
+              "column": "activity_logs.data",
+              "go_type": {
+                "type": "LogData"
+              }
+            },
+            {
+              "column": "form_drafts.response",
+              "go_type": {
+                "type": "map[string]interface{}"
               }
             }
           ]

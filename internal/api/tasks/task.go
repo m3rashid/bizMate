@@ -1,20 +1,15 @@
 package tasks
 
 import (
-	"context"
 	"errors"
-	"fmt"
 	"net/http"
 
 	"bizMate/internal/data/contracts"
 	"bizMate/internal/data/repository"
-	"bizMate/internal/domain/model"
-	"bizMate/internal/domain/workflow"
 	"bizMate/internal/platform/authn"
 	"bizMate/internal/platform/httpx"
 	"bizMate/internal/platform/i18n"
 	"bizMate/internal/platform/shared"
-	"bizMate/internal/services/notifications"
 	permissionservice "bizMate/internal/services/permissions"
 	"bizMate/internal/services/taskcore"
 	taskservice "bizMate/internal/services/tasks"
@@ -34,7 +29,7 @@ func createTask(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, err.Error())
 	}
 
-	created, err := taskservice.Create(r.Context(), permissionservice.Actor{UserID: userId, WorkspaceID: workspaceId}, input)
+	created, err := taskservice.Create(r.Context(), httpx.QueriesFromContext(r.Context()), permissionservice.Actor{UserID: userId, WorkspaceID: workspaceId}, input)
 	if err != nil {
 		switch {
 		case errors.Is(err, taskcore.ErrInvalidTitle):
@@ -80,122 +75,50 @@ func updateTask(w http.ResponseWriter, r *http.Request) error {
 	if !ok {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid task title"))
 	}
-
-	queries := httpx.QueriesFromContext(r.Context())
-
-	existing, err := queries.GetTaskById(r.Context(), repository.GetTaskByIdParams{ID: reqBody.ID, WorkspaceID: workspaceId})
-	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown task"))
-		}
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-
-	existingAssignees, err := queries.ListTaskAssignees(r.Context(), repository.ListTaskAssigneesParams{TaskID: existing.ID, WorkspaceID: workspaceId})
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	alreadyAssigned := make(map[uuid.UUID]bool, len(existingAssignees))
-	for _, assignee := range existingAssignees {
-		alreadyAssigned[assignee.ID] = true
-	}
-	newlyAssigned := make([]uuid.UUID, 0, len(reqBody.Assignees))
-	for _, assignee := range reqBody.Assignees {
-		if !alreadyAssigned[assignee] {
-			newlyAssigned = append(newlyAssigned, assignee)
-		}
-	}
-
-	// a field absent from the body keeps its stored value; a field that is present (even as null or empty) replaces it
-	status := existing.Status
-	if _, present := fields["status"]; present {
-		normalized, valid := taskcore.NormalizeTaskStatus(reqBody.Status)
-		if !valid {
-			return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid task status"))
-		}
-		status = normalized
-	}
-	priority := existing.Priority
-	if _, present := fields["priority"]; present {
-		normalized, valid := taskcore.NormalizeTaskPriority(reqBody.Priority)
-		if !valid {
-			return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid task priority"))
-		}
-		priority = normalized
-	}
-	description := existing.Description
+	input := taskservice.UpdateInput{ID: reqBody.ID, Title: &title}
 	if _, present := fields["description"]; present {
-		description = reqBody.Description
+		input.Description = &reqBody.Description
 	}
-	dueDate := existing.DueDate
+	if _, present := fields["status"]; present {
+		input.Status = &reqBody.Status
+	}
+	if _, present := fields["priority"]; present {
+		input.Priority = &reqBody.Priority
+	}
 	if _, present := fields["due_date"]; present {
-		dueDate = taskcore.ToPgTimestamptz(reqBody.DueDate)
+		input.DueDate = reqBody.DueDate
 	}
-	projectID := existing.ProjectID
 	if _, present := fields["project_id"]; present {
-		if err := taskcore.ValidateProjectID(r.Context(), queries, workspaceId, reqBody.ProjectID); err != nil {
-			return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown project"))
-		}
-		projectID = taskcore.ToPgUUID(reqBody.ProjectID)
+		input.ProjectID = reqBody.ProjectID
 	}
-	dueDateChanged := existing.DueDate.Valid != dueDate.Valid || (dueDate.Valid && !existing.DueDate.Time.Equal(dueDate.Time))
-
-	tx, txQueries, err := httpx.BeginTx(r.Context())
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	defer tx.Rollback(r.Context())
-
-	if err := txQueries.UpdateTask(r.Context(), repository.UpdateTaskParams{
-		ID:          existing.ID,
-		WorkspaceID: workspaceId,
-		Title:       title,
-		Description: description,
-		Status:      status,
-		Priority:    priority,
-		DueDate:     dueDate,
-		ProjectID:   projectID,
-		UpdatedByID: taskcore.ToPgUUID(&userId),
-	}); err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-
-	if dueDateChanged {
-		// a moved deadline deserves fresh due-soon/overdue notices
-		if err := txQueries.DeleteTaskReminders(r.Context(), existing.ID); err != nil {
-			return httpx.NewError(http.StatusInternalServerError)
-		}
-	}
-
 	if _, present := fields["assignees"]; present {
-		if err := taskcore.ReplaceTaskAssignees(r.Context(), txQueries, existing.ID, workspaceId, reqBody.Assignees); err != nil {
-			if errors.Is(err, taskcore.ErrUnknownAssignee) {
-				return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown assignee"))
-			}
-			return httpx.NewError(http.StatusInternalServerError)
-		}
+		input.Assignees = &reqBody.Assignees
 	}
 	if _, present := fields["label_ids"]; present {
-		if err := taskcore.ReplaceTaskLabels(r.Context(), txQueries, existing.ID, workspaceId, reqBody.LabelIDs); err != nil {
-			if errors.Is(err, taskcore.ErrUnknownLabel) {
-				return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown label"))
-			}
+		input.LabelIDs = &reqBody.LabelIDs
+	}
+
+	updated, err := taskservice.Update(r.Context(), httpx.QueriesFromContext(r.Context()), permissionservice.Actor{UserID: userId, WorkspaceID: workspaceId}, input)
+	if err != nil {
+		switch {
+		case errors.Is(err, taskservice.ErrTaskNotFound):
+			return httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown task"))
+		case errors.Is(err, taskcore.ErrInvalidStatus):
+			return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid task status"))
+		case errors.Is(err, taskcore.ErrInvalidPriority):
+			return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid task priority"))
+		case errors.Is(err, taskcore.ErrUnknownProject):
+			return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown project"))
+		case errors.Is(err, taskcore.ErrUnknownAssignee):
+			return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown assignee"))
+		case errors.Is(err, taskcore.ErrUnknownLabel):
+			return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown label"))
+		default:
 			return httpx.NewError(http.StatusInternalServerError)
 		}
 	}
 
-	if err := tx.Commit(r.Context()); err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-
-	updated, err := queries.GetTaskById(r.Context(), repository.GetTaskByIdParams{ID: existing.ID, WorkspaceID: workspaceId})
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	notifications.NotifyTaskAssigned(r.Context(), queries, updated, userId, newlyAssigned)
-	go workflow.Dispatch(context.Background(), workspaceId, workflow.TriggerTask, taskservice.TaskTriggerPayload("updated", updated, reqBody.Assignees), fmt.Sprintf("task_updated:%s:%d", updated.ID, updated.UpdatedAt.Time.UnixNano()))
-
-	detail, err := loadTaskDetail(r.Context(), queries, updated)
+	detail, err := loadTaskDetail(r.Context(), httpx.QueriesFromContext(r.Context()), updated)
 	if err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
@@ -218,30 +141,17 @@ func updateTaskStatus(w http.ResponseWriter, r *http.Request) error {
 	if err := httpx.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
 		return httpx.NewError(http.StatusBadRequest, err.Error())
 	}
-	status, ok := taskcore.NormalizeTaskStatus(reqBody.Status)
-	if !ok {
-		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid task status"))
-	}
 
-	queries := httpx.QueriesFromContext(r.Context())
-	rows, err := queries.UpdateTaskStatus(r.Context(), repository.UpdateTaskStatusParams{
-		ID:          taskId,
-		WorkspaceID: workspaceId,
-		Status:      status,
-		UpdatedByID: taskcore.ToPgUUID(&userId),
-	})
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
+	if _, err := taskservice.UpdateStatus(r.Context(), httpx.QueriesFromContext(r.Context()), permissionservice.Actor{UserID: userId, WorkspaceID: workspaceId}, taskservice.StatusInput{ID: taskId, Status: reqBody.Status}); err != nil {
+		switch {
+		case errors.Is(err, taskservice.ErrTaskNotFound):
+			return httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Task not found"))
+		case errors.Is(err, taskcore.ErrInvalidStatus):
+			return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid task status"))
+		default:
+			return httpx.NewError(http.StatusInternalServerError)
+		}
 	}
-	if rows == 0 {
-		return httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Task not found"))
-	}
-	go workflow.Dispatch(context.Background(), workspaceId, workflow.TriggerTask, model.WorkflowTriggerConfig{
-		"event":        "status_changed",
-		"task_id":      taskId.String(),
-		"status":       status,
-		"workspace_id": workspaceId.String(),
-	}, "task_status:"+taskId.String()+":"+status)
 
 	httpx.SendJSON(w, http.StatusOK, httpx.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "Task updated successfully")))
 	return nil
@@ -258,7 +168,7 @@ func deleteTask(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unknown task"))
 	}
 
-	if _, err := taskservice.Delete(r.Context(), permissionservice.Actor{UserID: userId, WorkspaceID: workspaceId}, taskservice.DeleteInput{ID: taskId}); err != nil {
+	if _, err := taskservice.Delete(r.Context(), httpx.QueriesFromContext(r.Context()), permissionservice.Actor{UserID: userId, WorkspaceID: workspaceId}, taskservice.DeleteInput{ID: taskId}); err != nil {
 		if errors.Is(err, taskservice.ErrTaskNotFound) {
 			return httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown task"))
 		}

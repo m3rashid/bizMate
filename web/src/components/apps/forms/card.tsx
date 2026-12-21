@@ -1,4 +1,3 @@
-'use client';
 
 import { useDeleteFormMutation } from '@/api/forms/client';
 import { ShareFormModal } from '@/components/apps/forms/shareForm';
@@ -19,7 +18,7 @@ import PencilSquareIcon from '@heroicons/react/24/outline/PencilSquareIcon';
 import ShareIcon from '@heroicons/react/24/outline/ShareIcon';
 import TrashIcon from '@heroicons/react/24/outline/TrashIcon';
 import { useFormatDateTime } from '@/hooks/dateLocale';
-import Link from '@/compat/link';
+import Link from '@/components/lib/link';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';

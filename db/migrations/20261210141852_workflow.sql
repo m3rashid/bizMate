@@ -55,7 +55,7 @@ CREATE TABLE IF NOT EXISTS workflow_runs (
   created_at timestamp with time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
   -- claimed_at marks the run a worker has taken off the queue, so a redelivered message can be recognised as a duplicate and dropped
   claimed_at timestamp with time zone,
-  -- the object that fired the trigger (form response, task, calendar event, invite...), so a run links back to its source; text because form responses are Mongo ObjectID hex while the rest are UUIDs
+  -- the object that fired the trigger (form response, task, calendar event, invite...), so a run links back to its source
   source_type varchar(30),
   source_id text,
   cancel_requested_at timestamp with time zone,

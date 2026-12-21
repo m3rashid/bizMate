@@ -108,13 +108,6 @@ update user_recovery_codes set used = true where user_id = $1 and code_hash = $2
 -- name: CountUnusedRecoveryCodes :one
 select count(*) from user_recovery_codes where user_id = $1 and used = false;
 
--- name: ListUsersWithTwoFactorSecret :many
-select id, two_factor_secret from users where deleted = false and two_factor_secret is not null;
-
--- name: UpdateUserTwoFactorSecretIfUnchanged :execrows
-update users set two_factor_secret = sqlc.arg(new_secret)
-where deleted = false and id = $1 and two_factor_secret = sqlc.arg(old_secret);
-
 -- name: DeleteSettledEmailOtps :exec
 delete from user_email_otps where user_id = $1 and (used = true or expires_at < now());
 

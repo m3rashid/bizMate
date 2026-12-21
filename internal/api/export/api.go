@@ -123,18 +123,12 @@ func getExportTableFields(w http.ResponseWriter, r *http.Request) error {
 // formInputElementNames flattens the form body into field names, mirroring the keys responses are submitted under.
 func formInputElementNames(formBody model.FormBody) []string {
 	names := []string{}
-	var walk func(elements model.FormBody)
-	walk = func(elements model.FormBody) {
-		for _, element := range elements {
-			if name, ok := element.Props["name"].(string); ok && name != "" {
-				names = append(names, name)
-			}
-			if len(element.Children) > 0 {
-				walk(element.Children)
-			}
+	formBody.Walk(func(element model.FormElementType) bool {
+		if name, ok := element.Props["name"].(string); ok && name != "" {
+			names = append(names, name)
 		}
-	}
-	walk(formBody)
+		return true
+	})
 	return names
 }
 
@@ -183,7 +177,7 @@ func streamFormResponseRows(
 
 	// a single-response export reuses the table pipeline: same permission, slot caps, column whitelist and CSV formula escaping
 	if reqBody.ResponseId != "" {
-		responseId, err := repository.ResolveFormResponseID(r.Context(), queries, form.ID, form.WorkspaceID, reqBody.ResponseId)
+		responseId, err := shared.StringToUuid(reqBody.ResponseId)
 		if err != nil {
 			return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid response id"))
 		}

@@ -1,4 +1,4 @@
-'use client';
+import { useParams } from '@tanstack/react-router';
 
 import { useGetCalendarFeedTokenQuery, useImportCalendarICSMutation } from '@/api/calendar/clients';
 import { Button } from '@/components/lib/button';
@@ -7,7 +7,6 @@ import { Modal } from '@/components/lib/modal';
 import { ModalFooter } from '@/components/lib/modalFooter';
 import { usePermission } from '@/hooks/permission';
 import { PERMISSION_CREATE } from '@/utils/constants';
-import { useParams } from '@/compat/navigation';
 import { ChangeEvent, useRef } from 'react';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
@@ -17,7 +16,7 @@ const apiBase = import.meta.env.VITE_BACKEND_API || '';
 
 export function CalendarInterop(props: { open: boolean; setOpen: (open: boolean) => void }) {
 	const { t } = useTranslation();
-	const params = useParams();
+	const params = useParams({ strict: false });
 	const workspaceId = params.workspaceId as string;
 	const { hasPermission } = usePermission();
 	const canImport = hasPermission('calendar_event', PERMISSION_CREATE);

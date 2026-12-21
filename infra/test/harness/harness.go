@@ -1,4 +1,4 @@
-// Package harness runs handler tests against a real Postgres and Mongo; without TEST_*_URI env it is skipped.
+// Package harness runs handler tests against a real Postgres; without TEST_POSTGRES_URI it is skipped.
 package harness
 
 import (
@@ -12,7 +12,6 @@ import (
 	"testing"
 
 	"bizMate/internal/data/dbx"
-	"bizMate/internal/data/mongostore"
 	"bizMate/internal/data/repository"
 	"bizMate/internal/platform/authn"
 	"bizMate/internal/platform/env"
@@ -23,7 +22,6 @@ import (
 	// registers the "pgx" database/sql driver goose runs on
 	_ "github.com/jackc/pgx/v5/stdlib"
 	"github.com/pressly/goose/v3"
-	"go.mongodb.org/mongo-driver/mongo"
 	"golang.org/x/crypto/bcrypt"
 )
 
@@ -34,14 +32,12 @@ const Password = "harness-password"
 type Env struct {
 	Pool      *pgxpool.Pool
 	Queries   *repository.Queries
-	Mongo     *mongo.Database
 	User      repository.User
 	Workspace repository.Workspace
 	SessionID uuid.UUID
 	Token     string
 
 	postgresURI string
-	mongoURI    string
 }
 
 var current *Env
@@ -49,13 +45,12 @@ var current *Env
 // Main is a package's whole TestMain; optional setup runs once the fixture exists so it can register handlers.
 func Main(m *testing.M, setup ...func(*Env)) int {
 	baseURI := os.Getenv("TEST_POSTGRES_URI")
-	mongoURI := os.Getenv("TEST_MONGO_URI")
-	if baseURI == "" || mongoURI == "" {
-		fmt.Println("TEST_POSTGRES_URI and TEST_MONGO_URI not set; skipping DB-backed handler tests")
+	if baseURI == "" {
+		fmt.Println("TEST_POSTGRES_URI not set; skipping DB-backed handler tests")
 		return m.Run()
 	}
 
-	env, cleanup, err := newEnv(baseURI, mongoURI)
+	env, cleanup, err := newEnv(baseURI)
 	if err != nil {
 		fmt.Println("handler harness:", err)
 		return 1
@@ -81,12 +76,10 @@ func RequireS3(t *testing.T) {
 func Require(t *testing.T) *Env {
 	t.Helper()
 	if current == nil {
-		t.Skip("TEST_POSTGRES_URI and TEST_MONGO_URI not set; skipping DB-backed handler test")
+		t.Skip("TEST_POSTGRES_URI not set; skipping DB-backed handler test")
 	}
 	// plain unit tests swap env.Env: point it back at the fixture and re-mint the token
 	env.Env.PostgresUrl = current.postgresURI
-	env.Env.MongoUrl = current.mongoURI
-	env.Env.MongoDatabaseName = current.Mongo.Name()
 	token, err := authn.GenerateJWT(current.User.ID, current.User.Email, current.User.Avatar, 0, current.SessionID)
 	if err != nil {
 		t.Fatalf("mint token: %v", err)
@@ -95,7 +88,7 @@ func Require(t *testing.T) *Env {
 	return current
 }
 
-func newEnv(baseURI, mongoURI string) (*Env, func(), error) {
+func newEnv(baseURI string) (*Env, func(), error) {
 	ctx := context.Background()
 	scratch := scratchName()
 	cleanups := []func(){}
@@ -145,8 +138,6 @@ func newEnv(baseURI, mongoURI string) (*Env, func(), error) {
 		ServerMode:             "test",
 		IsProduction:           false,
 		PostgresUrl:            scratchURI,
-		MongoUrl:               mongoURI,
-		MongoDatabaseName:      scratch,
 		SessionSecret:          strings.Repeat("handler-test-secret-", 3),
 		TwoFactorEncryptionKey: strings.Repeat("handler-test-2fa-key-", 3),
 		FrontendUrl:            "http://localhost:3000",
@@ -167,21 +158,10 @@ func newEnv(baseURI, mongoURI string) (*Env, func(), error) {
 	}
 	cleanups = append(cleanups, pool.Close)
 
-	mongoDB, err := dbx.GetMongoDB()
-	if err != nil {
-		return nil, cleanup, fmt.Errorf("connect mongo: %w", err)
-	}
-	cleanups = append(cleanups, func() {
-		_ = mongoDB.Client().Disconnect(ctx)
-		_ = mongoDB.Drop(ctx)
-	})
-	if err := mongostore.CreateMongoCollectionIndices(ctx, mongoDB); err != nil {
-		return nil, cleanup, fmt.Errorf("mongo indices: %w", err)
-	}
 	// handlers log through the local pubsub; without it a log send panics
 	jobs.InitLogsLocalPubSub()
 
-	env := &Env{Pool: pool, Queries: repository.New(pool), Mongo: mongoDB, postgresURI: scratchURI, mongoURI: mongoURI}
+	env := &Env{Pool: pool, Queries: repository.New(pool), postgresURI: scratchURI}
 	if err := seed(ctx, env); err != nil {
 		return nil, cleanup, err
 	}

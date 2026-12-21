@@ -18,6 +18,7 @@ import (
 	"bizMate/internal/platform/httpx"
 	"bizMate/internal/platform/i18n"
 	"bizMate/internal/platform/shared"
+	calendarservice "bizMate/internal/services/calendar"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -182,38 +183,37 @@ func importCalendarICS(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Too many events in the file"))
 	}
 
-	tx, txQueries, err := httpx.BeginTx(r.Context())
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	defer tx.Rollback(r.Context())
+	queries := httpx.QueriesFromContext(r.Context())
+	var imported int
+	if err := queries.WithinTx(r.Context(), func(txQueries *repository.Queries) error {
 
-	imported := 0
-	for _, event := range events {
-		id, err := shared.GenerateUuidV7()
-		if err != nil {
-			return httpx.NewError(http.StatusInternalServerError)
+		imported = 0
+		for _, event := range events {
+			id, err := shared.GenerateUuidV7()
+			if err != nil {
+				return httpx.NewError(http.StatusInternalServerError)
+			}
+			isPrivate := false
+			if err := calendarservice.CreateEvent(r.Context(), txQueries, repository.CreateCalendarEventParams{
+				WorkspaceID:    workspaceId,
+				ID:             id,
+				Name:           event.Name,
+				Description:    &event.Description,
+				StartTime:      event.StartTime,
+				EndTime:        event.EndTime,
+				IsPrivate:      &isPrivate,
+				RecurrenceRule: event.RecurrenceRule,
+				CreatedByID:    userId,
+				Location:       shared.Ternary(event.Location != "", &event.Location, (*string)(nil)),
+				IsAllDay:       event.AllDay,
+			}, nil); err != nil {
+				return httpx.NewError(http.StatusInternalServerError)
+			}
+			imported++
 		}
-		isPrivate := false
-		if err := createCalendarEventRow(r.Context(), txQueries, repository.CreateCalendarEventParams{
-			WorkspaceID:    workspaceId,
-			ID:             id,
-			Name:           event.Name,
-			Description:    &event.Description,
-			StartTime:      event.StartTime,
-			EndTime:        event.EndTime,
-			IsPrivate:      &isPrivate,
-			RecurrenceRule: event.RecurrenceRule,
-			CreatedByID:    userId,
-			Location:       shared.Ternary(event.Location != "", &event.Location, (*string)(nil)),
-			IsAllDay:       event.AllDay,
-		}, nil); err != nil {
-			return httpx.NewError(http.StatusInternalServerError)
-		}
-		imported++
-	}
-	if err := tx.Commit(r.Context()); err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
+		return nil
+	}); err != nil {
+		return err
 	}
 
 	httpx.SendJSON(w, http.StatusOK,

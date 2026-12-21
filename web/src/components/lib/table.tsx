@@ -1,4 +1,4 @@
-'use client';
+import { useNavigate } from '@tanstack/react-router';
 
 import { Button, ButtonProps } from './button';
 import { NotFound } from './notFound';
@@ -13,7 +13,6 @@ import { cn } from '@/utils/helpers';
 import { ApiResponse, DbRow, PaginationResponse } from '@/utils/types';
 import PlusIcon from '@heroicons/react/24/outline/PlusIcon';
 import { useQuery } from '@tanstack/react-query';
-import { useRouter } from '@/compat/navigation';
 import qs from 'query-string';
 import { FC, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -51,7 +50,7 @@ export type TableProps<T> = {
 
 export function Table<T extends DbRow>(props: TableProps<T>) {
 	const { t } = useTranslation();
-	const router = useRouter();
+	const navigate = useNavigate();
 	const locationSearch = qs.parse(typeof window !== 'undefined' ? window.location.search : '');
 	const [page, setPage] = useSearchParamsState('page', locationSearch.page?.toString() || '1');
 
@@ -103,7 +102,7 @@ export function Table<T extends DbRow>(props: TableProps<T>) {
 								props.addButtonLink ? (
 									<Button
 										LeftIcon={<PlusIcon className='h-5 w-5' />}
-										onClick={() => router.push(props.addButtonLink || '')}
+										onClick={() => navigate({ href: props.addButtonLink || '' })}
 										label={props.addButtonProps?.label ?? `${t('Create')} ${props.title || t(props.defaultEmptyStateName || '')}`}
 										{...props.addButtonProps}
 									/>

@@ -1,4 +1,3 @@
-'use client';
 
 import {
 	NotificationPreference,
@@ -17,7 +16,7 @@ import { Pagination } from '@/components/lib/pagination';
 import { PillButton, PillGroup } from '@/components/lib/tabs';
 import { cn, safeHref } from '@/utils/helpers';
 import { useFormatDateTime } from '@/hooks/dateLocale';
-import Link from '@/compat/link';
+import Link from '@/components/lib/link';
 import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 

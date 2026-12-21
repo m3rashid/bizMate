@@ -9,13 +9,14 @@ import (
 	"time"
 
 	"bizMate/internal/data/contracts"
-	"bizMate/internal/data/dbx"
-	"bizMate/internal/data/mongostore"
+	"bizMate/internal/data/repository"
 	"bizMate/internal/platform/authn"
 	"bizMate/internal/platform/httpx"
 	"bizMate/internal/platform/i18n"
+	"bizMate/internal/platform/jobs"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 func parseActivityTime(r *http.Request, raw string) (*time.Time, error) {
@@ -30,9 +31,21 @@ func parseActivityTime(r *http.Request, raw string) (*time.Time, error) {
 	return nil, httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid date, use RFC3339 or YYYY-MM-DD"))
 }
 
-func parseActivityFilters(r *http.Request) (mongostore.ActivityFilters, error) {
+// activityFilters is the transport-level filter set; each query builder flattens it into sqlc params.
+type activityFilters struct {
+	UserEmail  string
+	ObjectType string
+	LogLevel   *int16
+	Code       string
+	Codes      []string
+	AgentID    string
+	From       *time.Time
+	To         *time.Time
+}
+
+func parseActivityFilters(r *http.Request) (activityFilters, error) {
 	query := r.URL.Query()
-	filters := mongostore.ActivityFilters{
+	filters := activityFilters{
 		UserEmail:  query.Get("userEmail"),
 		ObjectType: query.Get("objectType"),
 		Code:       query.Get("code"),
@@ -40,7 +53,7 @@ func parseActivityFilters(r *http.Request) (mongostore.ActivityFilters, error) {
 	}
 
 	if values, ok := query["logLevel"]; ok {
-		level := mongostore.LogLevelInfo
+		level := jobs.LogLevelInfo
 		raw := ""
 		if len(values) > 0 {
 			raw = values[len(values)-1]
@@ -49,23 +62,23 @@ func parseActivityFilters(r *http.Request) (mongostore.ActivityFilters, error) {
 		if raw != "" {
 			parsed, err := strconv.Atoi(raw)
 			if err != nil {
-				return mongostore.ActivityFilters{}, httpx.NewError(http.StatusBadRequest)
+				return activityFilters{}, httpx.NewError(http.StatusBadRequest)
 			}
-			level = mongostore.LogLevel(parsed)
+			level = int16(parsed)
 		}
-		if level < mongostore.LogLevelInfo || level > mongostore.LogLevelError {
-			return mongostore.ActivityFilters{}, httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid log level"))
+		if level < jobs.LogLevelInfo || level > jobs.LogLevelError {
+			return activityFilters{}, httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid log level"))
 		}
 		filters.LogLevel = &level
 	}
 
 	from, err := parseActivityTime(r, query.Get("from"))
 	if err != nil {
-		return mongostore.ActivityFilters{}, err
+		return activityFilters{}, err
 	}
 	to, err := parseActivityTime(r, query.Get("to"))
 	if err != nil {
-		return mongostore.ActivityFilters{}, err
+		return activityFilters{}, err
 	}
 	if to != nil && query.Get("to") == to.Format("2006-01-02") {
 		endOfDay := to.Add(24*time.Hour - time.Nanosecond)
@@ -74,6 +87,109 @@ func parseActivityFilters(r *http.Request) (mongostore.ActivityFilters, error) {
 	filters.From = from
 	filters.To = to
 	return filters, nil
+}
+
+func optionalString(value string) *string {
+	if value == "" {
+		return nil
+	}
+	return &value
+}
+
+func optionalTimestamptz(value *time.Time) pgtype.Timestamptz {
+	if value == nil {
+		return pgtype.Timestamptz{}
+	}
+	return pgtype.Timestamptz{Time: *value, Valid: true}
+}
+
+func (f activityFilters) logLevel() *int32 {
+	if f.LogLevel == nil {
+		return nil
+	}
+	level := int32(*f.LogLevel)
+	return &level
+}
+
+// codes keeps the old precedence: one exact code wins over the allowed set.
+func (f activityFilters) codes() []string {
+	if f.Code != "" {
+		return nil
+	}
+	return f.Codes
+}
+
+func (f activityFilters) workspaceListParams(workspaceID uuid.UUID, limit, offset int32) repository.ListWorkspaceActivityParams {
+	return repository.ListWorkspaceActivityParams{
+		WorkspaceID: workspaceID,
+		UserEmail:   optionalString(f.UserEmail),
+		ObjectType:  optionalString(f.ObjectType),
+		LogLevel:    f.logLevel(),
+		Code:        optionalString(f.Code),
+		Codes:       f.codes(),
+		AgentID:     optionalString(f.AgentID),
+		FromTime:    optionalTimestamptz(f.From),
+		ToTime:      optionalTimestamptz(f.To),
+		PageLimit:   limit,
+		PageOffset:  offset,
+	}
+}
+
+func (f activityFilters) workspaceCountParams(workspaceID uuid.UUID) repository.CountWorkspaceActivityParams {
+	return repository.CountWorkspaceActivityParams{
+		WorkspaceID: workspaceID,
+		UserEmail:   optionalString(f.UserEmail),
+		ObjectType:  optionalString(f.ObjectType),
+		LogLevel:    f.logLevel(),
+		Code:        optionalString(f.Code),
+		Codes:       f.codes(),
+		AgentID:     optionalString(f.AgentID),
+		FromTime:    optionalTimestamptz(f.From),
+		ToTime:      optionalTimestamptz(f.To),
+	}
+}
+
+func (f activityFilters) workspaceExportParams(workspaceID uuid.UUID, limit int32) repository.ExportWorkspaceActivityParams {
+	return repository.ExportWorkspaceActivityParams{
+		WorkspaceID: workspaceID,
+		UserEmail:   optionalString(f.UserEmail),
+		ObjectType:  optionalString(f.ObjectType),
+		LogLevel:    f.logLevel(),
+		Code:        optionalString(f.Code),
+		Codes:       f.codes(),
+		AgentID:     optionalString(f.AgentID),
+		FromTime:    optionalTimestamptz(f.From),
+		ToTime:      optionalTimestamptz(f.To),
+		PageLimit:   limit,
+	}
+}
+
+func (f activityFilters) userListParams(userEmail string, limit, offset int32) repository.ListUserActivityParams {
+	return repository.ListUserActivityParams{
+		UserEmail:  userEmail,
+		ObjectType: optionalString(f.ObjectType),
+		LogLevel:   f.logLevel(),
+		Code:       optionalString(f.Code),
+		Codes:      f.codes(),
+		AgentID:    optionalString(f.AgentID),
+		FromTime:   optionalTimestamptz(f.From),
+		ToTime:     optionalTimestamptz(f.To),
+		PageLimit:  limit,
+		PageOffset: offset,
+	}
+}
+
+func (f activityFilters) userCountParams(userEmail string) repository.CountUserActivityParams {
+	return repository.CountUserActivityParams{
+		UserEmail:  userEmail,
+		ObjectType: optionalString(f.ObjectType),
+		LogLevel:   f.logLevel(),
+		Code:       optionalString(f.Code),
+		Codes:      f.codes(),
+		AgentID:    optionalString(f.AgentID),
+		FromTime:   optionalTimestamptz(f.From),
+		ToTime:     optionalTimestamptz(f.To),
+	}
 }
 
 func paginateWorkspaceActivity(w http.ResponseWriter, r *http.Request) error {
@@ -90,26 +206,18 @@ func paginateWorkspaceActivity(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	mongoConn, err := dbx.GetMongoDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	logs, err := mongostore.PaginateWorkspaceActivity(
-		r.Context(),
-		mongoConn,
-		mongostore.PaginateWorkspaceActivityParams{
-			Limit:       int64(paginationRes.Limit),
-			Offset:      int64(paginationRes.Page-1) * int64(paginationRes.Limit),
-			WorkspaceID: workspaceID,
-			Filters:     filters,
-		},
-	)
+	queries := httpx.QueriesFromContext(r.Context())
+	logs, err := queries.ListWorkspaceActivity(r.Context(), filters.workspaceListParams(
+		workspaceID,
+		int32(paginationRes.Limit),
+		int32((paginationRes.Page-1)*paginationRes.Limit),
+	))
 	if err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
 
 	paginationRes.Docs = contracts.ActivitiesFromLogs(logs)
-	logsCount, err := mongostore.GetWorkspaceActivityCount(r.Context(), mongoConn, workspaceID, filters)
+	logsCount, err := queries.CountWorkspaceActivity(r.Context(), filters.workspaceCountParams(workspaceID))
 	if err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
@@ -135,26 +243,19 @@ func paginateSingleUserActivity(w http.ResponseWriter, r *http.Request) error {
 	paginationRes := httpx.PaginationResponse[contracts.Activity]{}
 	paginationRes.ParseQueryHTTP(r, 50)
 
-	mongoConn, err := dbx.GetMongoDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	logs, err := mongostore.PaginateSingleUserActivity(
-		r.Context(),
-		mongoConn,
-		mongostore.PaginateSingleUserActivityParams{
-			Limit:       int64(paginationRes.Limit),
-			Offset:      int64(paginationRes.Page-1) * int64(paginationRes.Limit),
-			WorkspaceID: workspaceID,
-			UserEmail:   userEmail,
-		},
-	)
+	queries := httpx.QueriesFromContext(r.Context())
+	logs, err := queries.ListSingleUserActivity(r.Context(), repository.ListSingleUserActivityParams{
+		WorkspaceID: workspaceID,
+		UserEmail:   userEmail,
+		Limit:       int32(paginationRes.Limit),
+		Offset:      int32((paginationRes.Page - 1) * paginationRes.Limit),
+	})
 	if err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
 
 	paginationRes.Docs = contracts.ActivitiesFromLogs(logs)
-	logsCount, err := mongostore.GetSingleUserActivityCount(r.Context(), mongoConn, workspaceID, userEmail)
+	logsCount, err := queries.CountSingleUserActivity(r.Context(), repository.CountSingleUserActivityParams{WorkspaceID: workspaceID, UserEmail: userEmail})
 	if err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
@@ -166,11 +267,11 @@ func paginateSingleUserActivity(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-func logLevelName(level mongostore.LogLevel) string {
+func logLevelName(level int16) string {
 	switch level {
-	case mongostore.LogLevelWarning:
+	case jobs.LogLevelWarning:
 		return "warning"
-	case mongostore.LogLevelError:
+	case jobs.LogLevelError:
 		return "error"
 	default:
 		return "info"
@@ -178,10 +279,10 @@ func logLevelName(level mongostore.LogLevel) string {
 }
 
 // activityCsvRow is one export line; user-controlled columns go through SafeCsvCell to stop formula injection.
-func activityCsvRow(log mongostore.Log) []string {
+func activityCsvRow(log repository.ActivityLog) []string {
 	data, _ := json.Marshal(log.Data)
 	return []string{
-		httpx.SafeCsvCell(log.Time.Format(time.RFC3339)),
+		httpx.SafeCsvCell(log.Time.Time.Format(time.RFC3339)),
 		httpx.SafeCsvCell(log.UserEmail),
 		httpx.SafeCsvCell(logLevelName(log.LogLevel)),
 		httpx.SafeCsvCell(log.ObjectType),
@@ -201,11 +302,7 @@ func exportWorkspaceActivity(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	mongoConn, err := dbx.GetMongoDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	logs, err := mongostore.ExportWorkspaceActivity(r.Context(), mongoConn, workspaceID, filters, 10000)
+	logs, err := httpx.QueriesFromContext(r.Context()).ExportWorkspaceActivity(r.Context(), filters.workspaceExportParams(workspaceID, 10000))
 	if err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}

@@ -1,8 +1,8 @@
-import { FeaturesShort } from '@/app/(home)/components/featuresShort';
-import { Hero } from '@/app/(home)/components/hero';
+import { FeaturesShort } from '@/views/(home)/components/featuresShort';
+import { Hero } from '@/views/(home)/components/hero';
 import { Footer } from '@/components/home/footer';
 import { PageContainer } from '@/components/pageContainer';
-import { metadataToHead } from '@/compat/metadata';
+import { metadataToHead } from '@/utils/metadata';
 import { createDefaultMeta } from '@/utils/helpers';
 import { createFileRoute } from '@tanstack/react-router';
 

@@ -1,8 +1,8 @@
-import { EditRoleComponent } from '@/app/app/[workspaceId]/hr/edit-role/components/editRole';
+import { EditRoleComponent } from '@/views/app/[workspaceId]/hr/edit-role/components/editRole';
 import { PageNotFound } from '@/components/lib/notFound';
 import { PermissionGate } from '@/components/lib/permissionGate';
 import { PageContainer } from '@/components/pageContainer';
-import { metadataToHead } from '@/compat/metadata';
+import { metadataToHead } from '@/utils/metadata';
 import { PERMISSION_UPDATE } from '@/utils/constants';
 import { createDefaultMeta, isUuid } from '@/utils/helpers';
 import { createFileRoute } from '@tanstack/react-router';

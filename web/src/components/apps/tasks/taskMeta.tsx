@@ -1,4 +1,3 @@
-'use client';
 
 import { Chip } from '@/components/lib/chip';
 import { TaskStatus } from '@/utils/types';

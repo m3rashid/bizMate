@@ -1,4 +1,3 @@
-'use client';
 
 import { useGetWorkflowAnalytics, useGetWorkflows } from '@/api/workflows/client';
 import { Drawer } from '@/components/lib/drawer';

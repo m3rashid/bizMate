@@ -31,18 +31,3 @@ func TestBuildProjectProgress(t *testing.T) {
 		t.Fatalf("missing project = %+v, want zero progress", got)
 	}
 }
-
-func TestNormalizeProjectStatusAndName(t *testing.T) {
-	if status, ok := normalizeProjectStatus(""); !ok || status != "active" {
-		t.Fatalf("empty status = %q, %v; want active", status, ok)
-	}
-	if _, ok := normalizeProjectStatus("running"); ok {
-		t.Fatal("unknown status must be rejected")
-	}
-	if name, ok := normalizeProjectName("  Website  "); !ok || name != "Website" {
-		t.Fatalf("name = %q, %v", name, ok)
-	}
-	if _, ok := normalizeProjectName("   "); ok {
-		t.Fatal("blank name must be rejected")
-	}
-}

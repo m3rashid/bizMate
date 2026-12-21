@@ -1,4 +1,3 @@
-'use client';
 
 import { useCreateProjectMutation, useUpdateProjectMutation } from '@/api/projects/client';
 import { Button } from '@/components/lib/button';

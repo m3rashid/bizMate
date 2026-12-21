@@ -3,21 +3,24 @@ package forms
 import (
 	"bizMate/internal/data/repository"
 	"bizMate/internal/domain/model"
+	"bizMate/internal/platform/authn"
+	"bizMate/internal/platform/httpx"
+	"bizMate/internal/platform/i18n"
+	"bizMate/internal/platform/shared"
 	formservice "bizMate/internal/services/forms"
+	"errors"
 	"math"
+	"net/http"
+	"sort"
 	"strconv"
 
-	"go.mongodb.org/mongo-driver/bson/primitive"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 )
 
 func responseList(value interface{}) ([]interface{}, bool) {
-	switch typed := value.(type) {
-	case []interface{}:
-		return typed, true
-	case primitive.A:
-		return []interface{}(typed), true
-	}
-	return nil, false
+	typed, ok := value.([]interface{})
+	return typed, ok
 }
 
 // optionCounts seeds one counter per option so untouched choices still chart.
@@ -42,52 +45,48 @@ func optionCounts(rawOptions interface{}) map[string]int {
 
 func newFormAnalysis(form *repository.Form) []Analysis {
 	fields := []Analysis{}
-	var walk func(model.FormBody)
-	walk = func(elements model.FormBody) {
-		for _, element := range elements {
-			name, nameOK := element.Props["name"].(string)
-			label, labelOK := element.Props["label"].(string)
-			if nameOK && labelOK {
-				field := Field{Name: name, Label: label}
-				switch element.Name {
-				case model.TogglerInput:
-					field.Type = booleanField
-					fields = append(fields, Analysis{Field: field, Counts: map[string]int{"True": 0, "False": 0}})
-				case model.RadioInput, model.SingleSelectInput:
-					field.Type = singleSelectField
-					fields = append(fields, Analysis{Field: field, Counts: optionCounts(element.Props["options"])})
-				case model.MultiSelectInput:
-					field.Type = multiSelectField
-					fields = append(fields, Analysis{Field: field, Counts: optionCounts(element.Props["options"])})
-				case model.RatingInput:
-					field.Type = singleSelectField
-					max := 5
-					if configured, ok := element.Props["max"].(float64); ok && configured >= 1 {
-						max = int(configured)
-					}
-					counts := map[string]int{}
-					for star := 1; star <= max; star++ {
-						counts[strconv.Itoa(star)] = 0
-					}
-					fields = append(fields, Analysis{Field: field, Counts: counts})
-				case model.NumberInput:
-					field.Type = numberField
-					fields = append(fields, Analysis{Field: field, Counts: map[string]int{}})
-				case model.DateInput:
-					field.Type = dateField
-					fields = append(fields, Analysis{Field: field, Counts: map[string]int{}})
-				case model.FileUploadInput:
-					field.Type = fileField
-					fields = append(fields, Analysis{Field: field, Counts: map[string]int{"Uploaded": 0, "Skipped": 0}})
-				case model.Input, model.TextareaInput, model.PhoneNumberInput, model.RichTextInput:
-					field.Type = textField
-					fields = append(fields, Analysis{Field: field, Counts: map[string]int{"Answered": 0, "Skipped": 0}})
+	form.FormBody.Walk(func(element model.FormElementType) bool {
+		name, nameOK := element.Props["name"].(string)
+		label, labelOK := element.Props["label"].(string)
+		if nameOK && labelOK {
+			field := Field{Name: name, Label: label}
+			switch element.Name {
+			case model.TogglerInput:
+				field.Type = booleanField
+				fields = append(fields, Analysis{Field: field, Counts: map[string]int{"True": 0, "False": 0}})
+			case model.RadioInput, model.SingleSelectInput:
+				field.Type = singleSelectField
+				fields = append(fields, Analysis{Field: field, Counts: optionCounts(element.Props["options"])})
+			case model.MultiSelectInput:
+				field.Type = multiSelectField
+				fields = append(fields, Analysis{Field: field, Counts: optionCounts(element.Props["options"])})
+			case model.RatingInput:
+				field.Type = singleSelectField
+				max := 5
+				if configured, ok := element.Props["max"].(float64); ok && configured >= 1 {
+					max = int(configured)
 				}
+				counts := map[string]int{}
+				for star := 1; star <= max; star++ {
+					counts[strconv.Itoa(star)] = 0
+				}
+				fields = append(fields, Analysis{Field: field, Counts: counts})
+			case model.NumberInput:
+				field.Type = numberField
+				fields = append(fields, Analysis{Field: field, Counts: map[string]int{}})
+			case model.DateInput:
+				field.Type = dateField
+				fields = append(fields, Analysis{Field: field, Counts: map[string]int{}})
+			case model.FileUploadInput:
+				field.Type = fileField
+				fields = append(fields, Analysis{Field: field, Counts: map[string]int{"Uploaded": 0, "Skipped": 0}})
+			case model.Input, model.TextareaInput, model.PhoneNumberInput, model.RichTextInput:
+				field.Type = textField
+				fields = append(fields, Analysis{Field: field, Counts: map[string]int{"Answered": 0, "Skipped": 0}})
 			}
-			walk(element.Children)
 		}
-	}
-	walk(form.FormBody)
+		return true
+	})
 	return fields
 }
 
@@ -102,7 +101,6 @@ func newAnalysisCounters() *analysisCounters {
 }
 
 func responseFieldAnswered(value interface{}) bool {
-	// Mongo decodes stored arrays into primitive.A, not []interface{}
 	if list, ok := responseList(value); ok {
 		return len(list) > 0
 	}
@@ -219,7 +217,6 @@ func addFormResponseToAnalysis(fields []Analysis, response repository.FormRespon
 				addChoiceCount(fields[i].Counts, strconv.FormatFloat(typed, 'f', -1, 64))
 			}
 		case multiSelectField:
-			// Mongo decodes arrays into primitive.A, not []interface{}
 			if selected, ok := responseList(value); ok {
 				for _, item := range selected {
 					if option, ok := item.(string); ok {
@@ -249,4 +246,114 @@ func addFormResponseToAnalysis(fields []Analysis, response repository.FormRespon
 			}
 		}
 	}
+}
+
+func getFormResponseAnalysis(w http.ResponseWriter, r *http.Request) error {
+	_formId := r.PathValue("formId")
+	if _formId == "" {
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid form id"))
+	}
+
+	userId, workspaceId := authn.UserAndWorkspaceIDsFromContext(r.Context())
+	if workspaceId == uuid.Nil || userId == uuid.Nil {
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unauthorized"))
+	}
+
+	formId, err := shared.StringToUuid(_formId)
+	if err != nil || formId == uuid.Nil {
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid form id"))
+	}
+
+	query := httpx.QueriesFromContext(r.Context())
+	form, err := query.GetFormById(r.Context(), repository.GetFormByIdParams{
+		ID:          formId,
+		WorkspaceID: workspaceId,
+	})
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown form"))
+		}
+		return httpx.NewError(http.StatusInternalServerError)
+	}
+
+	views, err := query.CountFormViews(r.Context(), repository.CountFormViewsParams{FormID: formId, WorkspaceID: workspaceId})
+	if err != nil {
+		return httpx.NewError(http.StatusInternalServerError)
+	}
+	sourceRows, err := query.CountFormViewsBySource(r.Context(), repository.CountFormViewsBySourceParams{FormID: formId, WorkspaceID: workspaceId})
+	if err != nil {
+		return httpx.NewError(http.StatusInternalServerError)
+	}
+	sources := map[string]int{}
+	for _, row := range sourceRows {
+		name := row.Source
+		if name == "" {
+			name = "direct"
+		}
+		sources[name] += int(row.Count)
+	}
+	deviceRows, err := query.CountFormViewsByDevice(r.Context(), repository.CountFormViewsByDeviceParams{FormID: formId, WorkspaceID: workspaceId})
+	if err != nil {
+		return httpx.NewError(http.StatusInternalServerError)
+	}
+	devices := map[string]int{}
+	for _, row := range deviceRows {
+		name := row.Device
+		if name == "" {
+			name = "unknown"
+		}
+		devices[name] += int(row.Count)
+	}
+
+	// buckets depend on the viewer's timezone, so they never ride the cache
+	responsesByDay, err := repository.GetFormResponsesByDay(
+		r.Context(),
+		query,
+		repository.GetAllFormResponsesParams{FormID: formId, WorkspaceID: form.WorkspaceID},
+		r.URL.Query().Get("timezone"),
+	)
+	if err != nil {
+		return httpx.NewError(http.StatusInternalServerError)
+	}
+	responsesOverTime := make([]TimeBucket, 0, len(responsesByDay))
+	for date, count := range responsesByDay {
+		responsesOverTime = append(responsesOverTime, TimeBucket{Date: date, Count: count})
+	}
+	sort.Slice(responsesOverTime, func(i, j int) bool { return responsesOverTime[i].Date < responsesOverTime[j].Date })
+
+	formAnalysisResponse, cached := getFormAnalyticsFromCache(formId)
+	if !cached {
+		formAnalysis := newFormAnalysis(&form)
+		counters := newAnalysisCounters()
+		err = repository.ForEachFormResponse(r.Context(), query, repository.GetAllFormResponsesParams{
+			FormID:      formId,
+			WorkspaceID: form.WorkspaceID,
+		}, func(response repository.FormResponseView) error {
+			addFormResponseToAnalysis(formAnalysis, response)
+			addShownToAnalysis(formAnalysis, form.FormBody, response.Response)
+			counters.add(response, formAnalysis)
+			return nil
+		})
+		if err != nil {
+			return httpx.NewError(http.StatusInternalServerError)
+		}
+
+		formAnalysisResponse = FormAnalysisResponse{
+			Title:       form.Title,
+			Description: form.Description,
+			Analysis:    formAnalysis,
+			Summary:     counters.summary(views, sources, devices, formAnalysis),
+		}
+		go addFormAnalyticsToCache(formId, formAnalysisResponse)
+	}
+
+	// views and time buckets are cheap and always fresh; the rest of the summary rides the cache
+	formAnalysisResponse.Summary.Views = views
+	formAnalysisResponse.Summary.Sources = sources
+	formAnalysisResponse.Summary.Devices = devices
+	formAnalysisResponse.Summary.CompletionRate = completionRate(formAnalysisResponse.Summary.Responses, views)
+	formAnalysisResponse.Summary.ResponsesOverTime = responsesOverTime
+
+	httpx.SendJSON(w, http.StatusOK, httpx.SendResponse(formAnalysisResponse, i18n.ToLocalStringCtx(r.Context(), "Form analysis fetched successfully")))
+	return nil
 }

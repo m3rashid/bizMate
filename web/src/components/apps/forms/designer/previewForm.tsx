@@ -1,4 +1,3 @@
-'use client';
 
 import { FormView } from './singleFormView';
 import { useGetSingleFormById } from '@/api/forms/client';

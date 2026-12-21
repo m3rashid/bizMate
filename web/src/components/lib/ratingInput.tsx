@@ -1,4 +1,3 @@
-'use client';
 
 import { cn } from '@/utils/helpers';
 import StarIcon from '@heroicons/react/24/solid/StarIcon';

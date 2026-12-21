@@ -3,7 +3,7 @@ import { FormResponsesTable } from '@/components/apps/forms/designer/formRespons
 import { PageNotFound } from '@/components/lib/notFound';
 import { PermissionGate } from '@/components/lib/permissionGate';
 import { PageContainer } from '@/components/pageContainer';
-import { metadataToHead } from '@/compat/metadata';
+import { metadataToHead } from '@/utils/metadata';
 import { PERMISSION_READ } from '@/utils/constants';
 import { createDefaultMeta, isObjectId, isUuid } from '@/utils/helpers';
 import { createFileRoute } from '@tanstack/react-router';

@@ -1,4 +1,4 @@
-'use client';
+import { useParams } from '@tanstack/react-router';
 
 import { useGetCalendarEventsQuery } from '@/api/calendar/clients';
 import { useGetTasks } from '@/api/tasks/client';
@@ -8,13 +8,12 @@ import { useDateLocale } from '@/hooks/dateLocale';
 import { activateOnKey, cn } from '@/utils/helpers';
 import { addWeeks, eachDayOfInterval, endOfMonth, endOfWeek, format, isSameDay, isSameMonth, startOfMonth, startOfWeek } from 'date-fns';
 import { MouseEvent } from 'react';
-import Link from '@/compat/link';
-import { useParams } from '@/compat/navigation';
+import Link from '@/components/lib/link';
 
 export function SingleMonthCalendar() {
 	const { getActiveDate, setCalendar, setEditEvent } = useCalendar();
 	const locale = useDateLocale();
-	const params = useParams();
+	const params = useParams({ strict: false });
 	const { data: eventsRes } = useGetCalendarEventsQuery(params.workspaceId as string);
 	const rawEvents = eventsRes?.data || [];
 

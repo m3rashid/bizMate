@@ -1,6 +1,6 @@
-import { Account } from '@/app/app/account/components/account';
+import { Account } from '@/views/app/account/components/account';
 import { PageContainer } from '@/components/pageContainer';
-import { metadataToHead } from '@/compat/metadata';
+import { metadataToHead } from '@/utils/metadata';
 import { createDefaultMeta } from '@/utils/helpers';
 import { createFileRoute } from '@tanstack/react-router';
 

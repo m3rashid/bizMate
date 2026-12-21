@@ -8,8 +8,6 @@ import (
 	"net/mail"
 	"strings"
 
-	"bizMate/internal/data/dbx"
-	"bizMate/internal/data/mongostore"
 	"bizMate/internal/data/repository"
 	"bizMate/internal/domain/model"
 
@@ -19,18 +17,14 @@ import (
 // FormFileFieldNames lists the answer names of every file upload element.
 func FormFileFieldNames(formBody model.FormBody) []string {
 	names := []string{}
-	var walk func(elements model.FormBody)
-	walk = func(elements model.FormBody) {
-		for _, element := range elements {
-			if element.Name == model.FileUploadInput {
-				if name, ok := element.Props["name"].(string); ok && name != "" {
-					names = append(names, name)
-				}
+	formBody.Walk(func(element model.FormElementType) bool {
+		if element.Name == model.FileUploadInput {
+			if name, ok := element.Props["name"].(string); ok && name != "" {
+				names = append(names, name)
 			}
-			walk(element.Children)
 		}
-	}
-	walk(formBody)
+		return true
+	})
 	return names
 }
 
@@ -60,38 +54,30 @@ func ResponseAnswersHash(responses map[string]interface{}) string {
 // FindResponseEmail returns the normalized email for one-response-per-email from an email field or email-typed input.
 func FindResponseEmail(formBody model.FormBody, responses map[string]interface{}) string {
 	email := ""
-	var walk func(elements model.FormBody)
-	walk = func(elements model.FormBody) {
-		for _, element := range elements {
-			if email != "" {
-				return
-			}
-			name, _ := element.Props["name"].(string)
-			isEmailField := name == "email" || (element.Name == model.Input && element.Props["type"] == "email")
-			if isEmailField {
-				if value, ok := responses[name].(string); ok {
-					if address, err := mail.ParseAddress(value); err == nil {
-						email = strings.ToLower(address.Address)
-					}
+	formBody.Walk(func(element model.FormElementType) bool {
+		if email != "" {
+			return false
+		}
+		name, _ := element.Props["name"].(string)
+		isEmailField := name == "email" || (element.Name == model.Input && element.Props["type"] == "email")
+		if isEmailField {
+			if value, ok := responses[name].(string); ok {
+				if address, err := mail.ParseAddress(value); err == nil {
+					email = strings.ToLower(address.Address)
 				}
 			}
-			walk(element.Children)
 		}
-	}
-	walk(formBody)
+		return true
+	})
 	return email
 }
 
 // ClearDraft removes a saved draft once its answers are in a response.
-func ClearDraft(ctx context.Context, form repository.Form, draftKey string) {
+func ClearDraft(ctx context.Context, queries *repository.Queries, form repository.Form, draftKey string) {
 	if draftKey == "" {
 		return
 	}
-	mongoDb, err := dbx.GetMongoDB()
-	if err != nil {
-		return
-	}
-	_ = mongostore.DeleteFormDraft(ctx, mongoDb, mongostore.FormDraftParams{
+	_ = queries.DeleteFormDraft(ctx, repository.DeleteFormDraftParams{
 		FormID: form.ID, WorkspaceID: form.WorkspaceID, DraftKey: draftKey,
 	})
 }

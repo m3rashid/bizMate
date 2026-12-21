@@ -103,3 +103,33 @@ func createFormForTest(t *testing.T, env *testEnv) uuid.UUID {
 	}
 	return id
 }
+
+// Every workspace route must reject a request without credentials. Public by design and therefore
+// excluded: POST /{formId}/{action}, and the CheckAuthButAllowUnauthorized routes (form view,
+// anonymous submit, drafts, the responder's own response).
+func TestSetupHTTPWorkspaceRoutesBehindAuth(t *testing.T) {
+	mux := http.NewServeMux()
+	SetupHTTP("/api/{workspaceId}/forms", mux)
+
+	workspaceId := "00000000-0000-0000-0000-000000000001"
+	formId := "00000000-0000-0000-0000-000000000002"
+	responseId := "00000000-0000-0000-0000-000000000003"
+	assetId := "00000000-0000-0000-0000-000000000004"
+	noteId := "00000000-0000-0000-0000-000000000005"
+	harness.AssertRoutesUnauthorized(t, mux, "/api/"+workspaceId+"/forms", []harness.Route{
+		{Method: http.MethodPost, Path: "/create"},
+		{Method: http.MethodPost, Path: "/update"},
+		{Method: http.MethodGet, Path: "/all"},
+		{Method: http.MethodGet, Path: "/analysis/" + formId},
+		{Method: http.MethodPost, Path: "/delete/" + formId},
+		{Method: http.MethodGet, Path: "/file/" + assetId},
+		{Method: http.MethodGet, Path: "/file/" + assetId + "/thumbnail"},
+		{Method: http.MethodGet, Path: "/response/" + formId + "/count"},
+		{Method: http.MethodGet, Path: "/response/" + formId + "/all"},
+		{Method: http.MethodGet, Path: "/response/" + formId + "/" + responseId},
+		{Method: http.MethodPost, Path: "/response/" + formId + "/" + responseId + "/delete"},
+		{Method: http.MethodPost, Path: "/response/" + formId + "/" + responseId + "/notes"},
+		{Method: http.MethodPost, Path: "/response/" + formId + "/" + responseId + "/notes/" + noteId + "/delete"},
+		{Method: http.MethodPost, Path: "/response/" + formId + "/" + responseId + "/update"},
+	})
+}

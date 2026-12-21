@@ -1,4 +1,3 @@
-'use client';
 
 import { useGetProject } from '@/api/projects/client';
 import { useGetTasks } from '@/api/tasks/client';
@@ -16,7 +15,7 @@ import { Task, TaskDetail } from '@/utils/types';
 import { useFormatDateTime } from '@/hooks/dateLocale';
 import { usePermission } from '@/hooks/permission';
 import { PERMISSION_CREATE, PERMISSION_DELETE, PERMISSION_UPDATE } from '@/utils/constants';
-import Link from '@/compat/link';
+import Link from '@/components/lib/link';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 

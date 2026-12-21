@@ -1,4 +1,4 @@
-'use client';
+import { useNavigate } from '@tanstack/react-router';
 
 import { useGetSingleFormById, useUpdateFormBodyMutation, useUpdateFormMutation } from '@/api/forms/client';
 import AddEditForm from '@/components/apps/forms/editForm';
@@ -14,7 +14,6 @@ import { Switch } from '@headlessui/react';
 import ArrowUturnLeftIcon from '@heroicons/react/24/outline/ArrowUturnLeftIcon';
 import ArrowUturnRightIcon from '@heroicons/react/24/outline/ArrowUturnRightIcon';
 import InformationCircleIcon from '@heroicons/react/24/outline/InformationCircleIcon';
-import { useRouter } from '@/compat/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
@@ -29,7 +28,7 @@ type SaveState = 'idle' | 'unsaved' | 'saving' | 'saved' | 'error';
 const AUTOSAVE_DELAY_MS = 1000;
 
 export function FormDesignerTopBar(props: FormDesignerTopBarProps) {
-	const router = useRouter();
+	const navigate = useNavigate();
 	const { t } = useTranslation();
 	const { hasPermission } = usePermission();
 	const { formBody, rootProps, undo, redo, canUndo, canRedo } = useFormDesigner();
@@ -79,7 +78,7 @@ export function FormDesignerTopBar(props: FormDesignerTopBarProps) {
 
 			if (navigateAfterSave.current) {
 				navigateAfterSave.current = false;
-				router.push(`/app/${props.workspaceId}/forms/${props.formId}/preview?page=1`);
+				navigate({ href: `/app/${props.workspaceId}/forms/${props.formId}/preview?page=1` });
 			}
 		} catch {
 			setSaveState('error');

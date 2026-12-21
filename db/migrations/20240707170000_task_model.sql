@@ -11,7 +11,7 @@ CREATE TABLE IF NOT EXISTS tasks (
   priority smallint NOT NULL DEFAULT 0,
   due_date timestamp with time zone,
   source_type VARCHAR(30) NOT NULL DEFAULT 'manual',
-  -- provenance can point at a form response (Mongo ObjectID hex), a calendar event (uuid) or a workflow id, so the column holds any of them
+  -- provenance can point at a form response, a calendar event or a workflow id, so the column holds any of them
   source_id text,
   created_by_id uuid NOT NULL,
   updated_by_id uuid,

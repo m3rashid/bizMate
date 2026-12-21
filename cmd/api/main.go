@@ -16,7 +16,6 @@ import (
 	"bizMate/internal/api/tasks"
 	"bizMate/internal/api/workflows"
 	"bizMate/internal/data/dbx"
-	"bizMate/internal/data/mongostore"
 	"bizMate/internal/data/repository"
 	agentdomain "bizMate/internal/domain/agents"
 	"bizMate/internal/domain/workflow"
@@ -50,16 +49,6 @@ func init() {
 
 func main() {
 	rateLimitMax := env.RateLimitMax()
-	mongoDB, err := dbx.GetMongoDB()
-	if err != nil {
-		log.Fatal(err)
-	}
-	if err := mongostore.CreateMongoCollectionIndices(context.Background(), mongoDB); err != nil {
-		log.Fatal("create MongoDB indexes: ", err)
-	}
-	if err := mongostore.EnsureActivityTTL(context.Background(), mongoDB, env.Env.RetentionEnabled); err != nil {
-		log.Fatal("configure activity retention: ", err)
-	}
 
 	jobs.InitLogsLocalPubSub()
 	mailer.StartOutboxWorker()
@@ -145,7 +134,6 @@ func main() {
 	oauthapi.SetupHTTP(oauthMux)
 	mcpapi.SetupHTTP(mcpMux)
 	auth.SetupHTTP("/api/auth", authMux)
-	go auth.MigrateTwoFactorSecrets()
 
 	var rateLimitStore httpx.RateLimitStore = httpx.NewMemoryRateLimitStore()
 	if client := dbx.GetRedisClient(); client != nil {
@@ -215,7 +203,4 @@ func main() {
 		log.Println("forced shutdown after timeout:", err)
 	}
 	dbx.ClosePostgresDB()
-	if mongoDB != nil {
-		_ = mongoDB.Client().Disconnect(context.Background())
-	}
 }

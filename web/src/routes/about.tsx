@@ -1,8 +1,8 @@
-import { HeroSection } from '@/app/about/components/hero';
-import { VisionMissionSection } from '@/app/about/components/visionMission';
+import { HeroSection } from '@/views/about/components/hero';
+import { VisionMissionSection } from '@/views/about/components/visionMission';
 import { Footer } from '@/components/home/footer';
 import { PageContainer } from '@/components/pageContainer';
-import { metadataToHead } from '@/compat/metadata';
+import { metadataToHead } from '@/utils/metadata';
 import { createDefaultMeta } from '@/utils/helpers';
 import { createFileRoute } from '@tanstack/react-router';
 

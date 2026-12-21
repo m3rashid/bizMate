@@ -1,4 +1,3 @@
-'use client';
 
 import { Input, InputProps } from '@/components/lib/input';
 

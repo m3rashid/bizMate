@@ -7,19 +7,20 @@ import (
 	"time"
 
 	"bizMate/infra/test/harness"
-	"bizMate/internal/data/mongostore"
 	"bizMate/internal/data/repository"
 	"bizMate/internal/platform/env"
+	"bizMate/internal/platform/jobs"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 func TestActivityCsvRowNeutralizesFormulaColumns(t *testing.T) {
 	when := time.Date(2026, 12, 11, 9, 30, 0, 0, time.UTC)
-	row := activityCsvRow(mongostore.Log{
-		Time:       when,
+	row := activityCsvRow(repository.ActivityLog{
+		Time:       pgtype.Timestamptz{Time: when, Valid: true},
 		UserEmail:  "=HYPERLINK(\"http://evil\")",
-		LogLevel:   mongostore.LogLevelWarning,
+		LogLevel:   jobs.LogLevelWarning,
 		ObjectType: "+workspace",
 		Code:       "-delete",
 		Data:       repository.LogData{"note": "@SUM(A1:A2)"},
@@ -44,10 +45,10 @@ func TestActivityCsvRowNeutralizesFormulaColumns(t *testing.T) {
 }
 
 func TestLogLevelName(t *testing.T) {
-	for level, want := range map[mongostore.LogLevel]string{
-		mongostore.LogLevelInfo:    "info",
-		mongostore.LogLevelWarning: "warning",
-		mongostore.LogLevelError:   "error",
+	for level, want := range map[int16]string{
+		jobs.LogLevelInfo:    "info",
+		jobs.LogLevelWarning: "warning",
+		jobs.LogLevelError:   "error",
 	} {
 		if got := logLevelName(level); got != want {
 			t.Errorf("logLevelName(%d) = %q, want %q", level, got, want)
@@ -67,7 +68,7 @@ func TestParseActivityFilters(t *testing.T) {
 	if filters.UserEmail != "a@b.co" || filters.ObjectType != "task" || filters.Code != "create" || filters.AgentID != "agent-1" {
 		t.Fatalf("unexpected filters: %+v", filters)
 	}
-	if filters.LogLevel == nil || *filters.LogLevel != mongostore.LogLevelError {
+	if filters.LogLevel == nil || *filters.LogLevel != jobs.LogLevelError {
 		t.Fatalf("log level = %v, want error", filters.LogLevel)
 	}
 	if filters.From == nil || !filters.From.Equal(time.Date(2026, 1, 2, 0, 0, 0, 0, time.UTC)) {

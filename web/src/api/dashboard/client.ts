@@ -1,4 +1,3 @@
-'use client';
 
 import { ApiResponse } from '@/utils/types';
 import { DashboardResponse } from '@/api/generated/contracts';

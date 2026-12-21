@@ -3,14 +3,16 @@ package forms
 import (
 	"bizMate/internal/data/contracts"
 	"bizMate/internal/data/repository"
-	formdomain "bizMate/internal/domain/forms"
+	"bizMate/internal/domain/model"
 	"bizMate/internal/platform/authn"
 	"bizMate/internal/platform/httpx"
 	"bizMate/internal/platform/i18n"
 	"bizMate/internal/platform/jobs"
 	"bizMate/internal/platform/shared"
 	formservice "bizMate/internal/services/forms"
+	permissionservice "bizMate/internal/services/permissions"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strconv"
 	"strings"
@@ -32,35 +34,12 @@ func createNewForm(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, err.Error())
 	}
 
-	title, validTitle := normalizeFormTitle(reqBody.Title)
-	if !validTitle {
-		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Title")+i18n.ToLocalStringCtx(r.Context(), "is required"))
-	}
-	reqBody.Title = title
-
 	closesAt := pgtype.Timestamptz{}
 	if reqBody.ClosesAt != nil {
 		closesAt = pgtype.Timestamptz{Time: *reqBody.ClosesAt, Valid: true}
 	}
 
-	if validationErrors := formdomain.ValidateFormBodyMeta(reqBody.FormBody); len(validationErrors) > 0 {
-		jsonStr, err := json.Marshal(localizeFormValidationErrors(r.Context(), validationErrors))
-		if err != nil {
-			return httpx.NewError(http.StatusInternalServerError)
-		}
-		return httpx.NewError(http.StatusBadRequest, string(jsonStr))
-	}
-
-	id, err := shared.GenerateUuidV7()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-
-	queries := httpx.QueriesFromContext(r.Context())
-	if err = queries.CreateForm(r.Context(), repository.CreateFormParams{
-		ID:                      id,
-		WorkspaceID:             workspaceId,
-		CreatedByID:             userId,
+	id, err := formservice.CreateForm(r.Context(), httpx.QueriesFromContext(r.Context()), permissionservice.Actor{UserID: userId, WorkspaceID: workspaceId}, formservice.CreateInput{
 		Title:                   reqBody.Title,
 		Description:             reqBody.Description,
 		Active:                  reqBody.Active,
@@ -78,7 +57,21 @@ func createNewForm(w http.ResponseWriter, r *http.Request) error {
 		ClosesAt:                closesAt,
 		OneResponsePerEmail:     reqBody.OneResponsePerEmail,
 		AllowResponseUpdate:     reqBody.AllowResponseUpdate,
-	}); err != nil {
+	})
+	if err != nil {
+		var bodyErr *formservice.FormBodyError
+		switch {
+		case errors.Is(err, formservice.ErrInvalidFormTitle):
+			return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Title")+i18n.ToLocalStringCtx(r.Context(), "is required"))
+		case errors.As(err, &bodyErr):
+			jsonStr, marshalErr := json.Marshal(localizeFormValidationErrors(r.Context(), bodyErr.Groups))
+			if marshalErr != nil {
+				return httpx.NewError(http.StatusInternalServerError)
+			}
+			return httpx.NewError(http.StatusBadRequest, string(jsonStr))
+		case errors.Is(err, formservice.ErrInvalidFormField):
+			return httpx.NewError(http.StatusBadRequest)
+		}
 		go jobs.LogErrorFor(create_form, userEmail, workspaceId, repository.FormObjectType, err)
 		return httpx.NewError(http.StatusInternalServerError)
 	}
@@ -213,52 +206,52 @@ func updateFormById(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, err.Error())
 	}
 
-	title, validTitle := normalizeFormTitle(reqBody.Title)
-	if !validTitle {
-		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Title")+i18n.ToLocalStringCtx(r.Context(), "is required"))
-	}
-	reqBody.Title = title
-
 	closesAt := pgtype.Timestamptz{}
 	if reqBody.ClosesAt != nil {
 		closesAt = pgtype.Timestamptz{Time: *reqBody.ClosesAt, Valid: true}
 	}
+	var rules *model.FormNotificationRuleList
+	if reqBody.NotificationRules != nil {
+		rules = &reqBody.NotificationRules
+	}
 
-	queries := httpx.QueriesFromContext(r.Context())
-	form, err := queries.GetFormById(r.Context(), repository.GetFormByIdParams{ID: reqBody.ID, WorkspaceID: workspaceId})
-	if err != nil || form.ID == uuid.Nil {
-		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Form not found"))
-	}
-	rules := reqBody.NotificationRules
-	if rules == nil {
-		// an older client may omit the rules: keep what the form already has
-		rules = form.NotificationRules
-	}
-	if validationErrors := formdomain.ValidateNotificationRules(rules, form.FormBody); len(validationErrors) > 0 {
-		jsonStr, _ := json.Marshal(localizeFormValidationErrorList(r.Context(), validationErrors))
-		return httpx.NewError(http.StatusBadRequest, string(jsonStr))
-	}
-	if err = queries.UpdateForm(r.Context(), repository.UpdateFormParams{
+	_, err := formservice.UpdateForm(r.Context(), httpx.QueriesFromContext(r.Context()), permissionservice.Actor{UserID: userId, WorkspaceID: workspaceId}, formservice.UpdateInput{
 		ID:                      reqBody.ID,
-		WorkspaceID:             workspaceId,
-		Title:                   reqBody.Title,
-		Description:             reqBody.Description,
+		Title:                   &reqBody.Title,
+		Description:             &reqBody.Description,
 		Active:                  reqBody.Active,
 		SendResponseEmail:       reqBody.SendResponseEmail,
 		AllowAnonymousResponses: reqBody.AllowAnonymousResponses,
 		AllowMultipleResponses:  reqBody.AllowMultipleResponses,
 		SubmitText:              &reqBody.SubmitText,
 		CancelText:              &reqBody.CancelText,
-		LogoUrl:                 reqBody.LogoUrl,
-		PrimaryColor:            reqBody.PrimaryColor,
-		ThankYouMessage:         reqBody.ThankYouMessage,
-		RedirectUrl:             reqBody.RedirectUrl,
-		MaxResponses:            reqBody.MaxResponses,
-		ClosesAt:                closesAt,
-		OneResponsePerEmail:     reqBody.OneResponsePerEmail,
-		AllowResponseUpdate:     reqBody.AllowResponseUpdate,
+		LogoUrl:                 &reqBody.LogoUrl,
+		PrimaryColor:            &reqBody.PrimaryColor,
+		ThankYouMessage:         &reqBody.ThankYouMessage,
+		RedirectUrl:             &reqBody.RedirectUrl,
+		MaxResponses:            &reqBody.MaxResponses,
+		ClosesAt:                &closesAt,
+		OneResponsePerEmail:     &reqBody.OneResponsePerEmail,
+		AllowResponseUpdate:     &reqBody.AllowResponseUpdate,
 		NotificationRules:       rules,
-	}); err != nil {
+	})
+	if err != nil {
+		var bodyErr *formservice.FormBodyError
+		var rulesErr *formservice.NotificationRulesError
+		switch {
+		case errors.Is(err, formservice.ErrFormNotFound):
+			return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Form not found"))
+		case errors.Is(err, formservice.ErrInvalidFormTitle):
+			return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Title")+i18n.ToLocalStringCtx(r.Context(), "is required"))
+		case errors.Is(err, formservice.ErrInvalidFormField):
+			return httpx.NewError(http.StatusBadRequest)
+		case errors.As(err, &bodyErr):
+			jsonStr, _ := json.Marshal(localizeFormValidationErrors(r.Context(), bodyErr.Groups))
+			return httpx.NewError(http.StatusBadRequest, string(jsonStr))
+		case errors.As(err, &rulesErr):
+			jsonStr, _ := json.Marshal(localizeFormValidationErrorList(r.Context(), rulesErr.Errors))
+			return httpx.NewError(http.StatusBadRequest, string(jsonStr))
+		}
 		go jobs.LogErrorFor(update_form, userEmail, workspaceId, repository.FormObjectType, err)
 		return httpx.NewError(http.StatusBadRequest)
 	}

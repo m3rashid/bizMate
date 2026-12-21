@@ -142,7 +142,7 @@ func TestBuildFixturesSignsTokens(t *testing.T) {
 		t.Error("password reset token is not a JWT")
 	}
 	if values.Counts.FormResponses != baseFormResponses || values.Counts.ActivityLogs != baseActivityLogs {
-		t.Errorf("mongo counts = %+v", values.Counts)
+		t.Errorf("activity counts = %+v", values.Counts)
 	}
 	if values.Counts.Projects != baseProjects || values.Counts.Tasks != baseTasks || values.Counts.Workflows != baseWorkflows {
 		t.Errorf("sql counts = %+v", values.Counts)

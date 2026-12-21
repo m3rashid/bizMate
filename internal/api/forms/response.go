@@ -2,9 +2,8 @@ package forms
 
 import (
 	"bizMate/internal/data/contracts"
-	"bizMate/internal/data/dbx"
-	"bizMate/internal/data/mongostore"
 	"bizMate/internal/data/repository"
+	formdomain "bizMate/internal/domain/forms"
 	"bizMate/internal/platform/authn"
 	"bizMate/internal/platform/httpx"
 	"bizMate/internal/platform/i18n"
@@ -15,7 +14,6 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"sort"
 	"strings"
 	"time"
 
@@ -138,97 +136,6 @@ func getFormResponseCount(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-func getFormResponseAnalysis(w http.ResponseWriter, r *http.Request) error {
-	_formId := r.PathValue("formId")
-	if _formId == "" {
-		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid form id"))
-	}
-
-	userId, workspaceId := authn.UserAndWorkspaceIDsFromContext(r.Context())
-	if workspaceId == uuid.Nil || userId == uuid.Nil {
-		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Unauthorized"))
-	}
-
-	formId, err := shared.StringToUuid(_formId)
-	if err != nil || formId == uuid.Nil {
-		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid form id"))
-	}
-
-	query := httpx.QueriesFromContext(r.Context())
-	form, err := query.GetFormById(r.Context(), repository.GetFormByIdParams{
-		ID:          formId,
-		WorkspaceID: workspaceId,
-	})
-	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown form"))
-		}
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-
-	mongoDb, err := dbx.GetMongoDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-
-	views, sources, devices, err := mongostore.GetFormViewStats(r.Context(), mongoDb, formId, workspaceId)
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-
-	// buckets depend on the viewer's timezone, so they never ride the cache
-	responsesByDay, err := repository.GetFormResponsesByDay(
-		r.Context(),
-		query,
-		repository.GetAllFormResponsesParams{FormID: formId, WorkspaceID: form.WorkspaceID},
-		r.URL.Query().Get("timezone"),
-	)
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	responsesOverTime := make([]TimeBucket, 0, len(responsesByDay))
-	for date, count := range responsesByDay {
-		responsesOverTime = append(responsesOverTime, TimeBucket{Date: date, Count: count})
-	}
-	sort.Slice(responsesOverTime, func(i, j int) bool { return responsesOverTime[i].Date < responsesOverTime[j].Date })
-
-	formAnalysisResponse, cached := getFormAnalyticsFromCache(formId)
-	if !cached {
-		formAnalysis := newFormAnalysis(&form)
-		counters := newAnalysisCounters()
-		err = repository.ForEachFormResponse(r.Context(), query, repository.GetAllFormResponsesParams{
-			FormID:      formId,
-			WorkspaceID: form.WorkspaceID,
-		}, func(response repository.FormResponseView) error {
-			addFormResponseToAnalysis(formAnalysis, response)
-			addShownToAnalysis(formAnalysis, form.FormBody, response.Response)
-			counters.add(response, formAnalysis)
-			return nil
-		})
-		if err != nil {
-			return httpx.NewError(http.StatusInternalServerError)
-		}
-
-		formAnalysisResponse = FormAnalysisResponse{
-			Title:       form.Title,
-			Description: form.Description,
-			Analysis:    formAnalysis,
-			Summary:     counters.summary(views, sources, devices, formAnalysis),
-		}
-		go addFormAnalyticsToCache(formId, formAnalysisResponse)
-	}
-
-	// views and time buckets are cheap and always fresh; the rest of the summary rides the cache
-	formAnalysisResponse.Summary.Views = views
-	formAnalysisResponse.Summary.Sources = sources
-	formAnalysisResponse.Summary.Devices = devices
-	formAnalysisResponse.Summary.CompletionRate = completionRate(formAnalysisResponse.Summary.Responses, views)
-	formAnalysisResponse.Summary.ResponsesOverTime = responsesOverTime
-
-	httpx.SendJSON(w, http.StatusOK, httpx.SendResponse(formAnalysisResponse, i18n.ToLocalStringCtx(r.Context(), "Form analysis fetched successfully")))
-	return nil
-}
-
 func paginateFormResponses(w http.ResponseWriter, r *http.Request) error {
 	_formId := r.PathValue("formId")
 	formId, err := shared.StringToUuid(_formId)
@@ -258,17 +165,18 @@ func paginateFormResponses(w http.ResponseWriter, r *http.Request) error {
 		filter.Search = search
 		filter.SearchFields = formFieldNames(form.FormBody)
 	}
-	if filter.From, err = parseResponseFilterTime(r.URL.Query().Get("from"), false); err != nil {
+	if filter.From, err = formdomain.ParseResponseFilterTime(r.URL.Query().Get("from"), false); err != nil {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid date, use RFC3339 or YYYY-MM-DD"))
 	}
-	if filter.To, err = parseResponseFilterTime(r.URL.Query().Get("to"), true); err != nil {
+	if filter.To, err = formdomain.ParseResponseFilterTime(r.URL.Query().Get("to"), true); err != nil {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid date, use RFC3339 or YYYY-MM-DD"))
 	}
 	if status := r.URL.Query().Get("status"); status != "" {
-		if status != "new" && status != "reviewed" && status != "archived" {
+		normalized, ok := formdomain.NormalizeResponseStatus(status)
+		if !ok {
 			return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid response status"))
 		}
-		filter.Status = &status
+		filter.Status = &normalized
 	}
 	if assignee := r.URL.Query().Get("assignee"); assignee != "" {
 		if assignee == "unassigned" {
@@ -304,7 +212,7 @@ func paginateFormResponses(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-// formResponseRef resolves ids and checks the form belongs here, so response routes are tenant-scoped before Mongo.
+// formResponseRef resolves ids and checks the form belongs here, so response routes are tenant-scoped before reading responses.
 func formResponseRef(r *http.Request) (repository.FormResponseRefParams, error) {
 	formId, err := shared.StringToUuid(r.PathValue("formId"))
 	if err != nil {
@@ -322,7 +230,7 @@ func formResponseRef(r *http.Request) (repository.FormResponseRefParams, error) 
 		}
 		return repository.FormResponseRefParams{}, httpx.NewError(http.StatusInternalServerError)
 	}
-	responseId, err := repository.ResolveFormResponseID(r.Context(), queries, formId, workspaceId, r.PathValue("responseId"))
+	responseId, err := shared.StringToUuid(r.PathValue("responseId"))
 	if err != nil {
 		return repository.FormResponseRefParams{}, httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid response id"))
 	}

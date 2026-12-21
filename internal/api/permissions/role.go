@@ -208,26 +208,23 @@ func deleteRole(w http.ResponseWriter, r *http.Request) error {
 	// role holders lose the role's permissions: drop their cached sets too
 	roleUsers, _ := queries.GetRoleUsers(r.Context(), repository.GetRoleUsersParams{RoleID: reqBody.RoleId, WorkspaceID: workspaceId})
 
-	tx, txQueries, err := httpx.BeginTx(r.Context())
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	defer tx.Rollback(r.Context())
+	if err := queries.WithinTx(r.Context(), func(txQueries *repository.Queries) error {
 
-	// the join rows carry an FK to the role: delete them first or the role delete fails
-	if err := txQueries.RemoveAllUsersFromRole(r.Context(), repository.RemoveAllUsersFromRoleParams{RoleID: reqBody.RoleId, WorkspaceID: workspaceId}); err != nil {
-		go jobs.LogError(delete_role, userEmail, workspaceId, repository.RoleObjectType, repository.LogData{"error": err.Error()})
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	if err := txQueries.DeleteRole(r.Context(), repository.DeleteRoleParams{
-		WorkspaceID: workspaceId,
-		ID:          reqBody.RoleId,
+		// the join rows carry an FK to the role: delete them first or the role delete fails
+		if err := txQueries.RemoveAllUsersFromRole(r.Context(), repository.RemoveAllUsersFromRoleParams{RoleID: reqBody.RoleId, WorkspaceID: workspaceId}); err != nil {
+			go jobs.LogError(delete_role, userEmail, workspaceId, repository.RoleObjectType, repository.LogData{"error": err.Error()})
+			return httpx.NewError(http.StatusInternalServerError)
+		}
+		if err := txQueries.DeleteRole(r.Context(), repository.DeleteRoleParams{
+			WorkspaceID: workspaceId,
+			ID:          reqBody.RoleId,
+		}); err != nil {
+			go jobs.LogErrorFor(delete_role, userEmail, workspaceId, repository.RoleObjectType, err)
+			return httpx.NewError(http.StatusInternalServerError)
+		}
+		return nil
 	}); err != nil {
-		go jobs.LogErrorFor(delete_role, userEmail, workspaceId, repository.RoleObjectType, err)
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	if err := tx.Commit(r.Context()); err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
+		return err
 	}
 	for _, roleUser := range roleUsers {
 		permissionservice.InvalidateUserPermissions(roleUser.UserID, workspaceId)
@@ -247,18 +244,32 @@ func deleteRole(w http.ResponseWriter, r *http.Request) error {
 }
 
 func addUserToRole(w http.ResponseWriter, r *http.Request) error {
+	return changeRoleMember(w, r, true)
+}
+
+func removeUserFromRole(w http.ResponseWriter, r *http.Request) error {
+	return changeRoleMember(w, r, false)
+}
+
+// changeRoleMember assigns or removes a role; the add path also refuses self-assignment and reports unknown pairs.
+func changeRoleMember(w http.ResponseWriter, r *http.Request, add bool) error {
 	callerId, workspaceId := authn.UserAndWorkspaceIDsFromContext(r.Context())
 	userEmail := authn.UserEmailFromContext(r.Context())
 
+	action, successMessage := add_user_to_role, "User added to role successfully"
+	if !add {
+		action, successMessage = remove_user_from_role, "User removed from role successfully"
+	}
+
 	reqBody := contracts.AddRemoveUserToRoleReqBody{}
 	if err := httpx.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
-		go jobs.LogErrorFor(add_user_to_role, userEmail, workspaceId, repository.RoleObjectType, err)
+		go jobs.LogErrorFor(action, userEmail, workspaceId, repository.RoleObjectType, err)
 		return httpx.NewError(http.StatusBadRequest, err.Error())
 	}
 
 	if reqBody.RoleId == uuid.Nil || reqBody.UserId == uuid.Nil {
 		go jobs.LogError(
-			add_user_to_role,
+			action,
 			userEmail,
 			workspaceId,
 			repository.RoleObjectType,
@@ -269,71 +280,8 @@ func addUserToRole(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid Role ID or User ID"))
 	}
 	// joining a role grants everything it carries: another member must do it for you, within permissions they hold
-	if reqBody.UserId == callerId {
+	if add && reqBody.UserId == callerId {
 		return httpx.NewError(http.StatusForbidden, i18n.ToLocalStringCtx(r.Context(), "Another member must assign roles to you"))
-	}
-
-	queries := httpx.QueriesFromContext(r.Context())
-	role, err := queries.GetRoleById(r.Context(), repository.GetRoleByIdParams{
-		WorkspaceID: workspaceId,
-		ID:          reqBody.RoleId,
-	})
-	if err != nil {
-		return httpx.NewError(http.StatusNotFound, i18n.ToLocalStringCtx(r.Context(), "Unknown role"))
-	}
-	if err := requireCanGrant(r.Context(), callerId, workspaceId, role.Permissions); err != nil {
-		return err
-	}
-	rowsAffected, err := queries.AddUserToRole(r.Context(), repository.AddUserToRoleParams{
-		UserID:      reqBody.UserId,
-		RoleID:      reqBody.RoleId,
-		WorkspaceID: workspaceId,
-	})
-	if err != nil {
-		go jobs.LogErrorFor(add_user_to_role, userEmail, workspaceId, repository.RoleObjectType, err)
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	if rowsAffected == 0 {
-		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User and role must belong to this workspace"))
-	}
-	permissionservice.InvalidateUserPermissions(reqBody.UserId, workspaceId)
-
-	go jobs.LogInfo(
-		add_user_to_role,
-		userEmail,
-		workspaceId,
-		repository.RoleObjectType,
-		repository.LogData{
-			"role_id": reqBody.RoleId.String(),
-			"user_id": reqBody.UserId.String(),
-		},
-	)
-	go notifyRolesUpdate(queries, workspaceId, reqBody.UserId, add_user_to_role)
-	httpx.SendJSON(w, http.StatusOK, httpx.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "User added to role successfully")))
-	return nil
-}
-
-func removeUserFromRole(w http.ResponseWriter, r *http.Request) error {
-	callerId, workspaceId := authn.UserAndWorkspaceIDsFromContext(r.Context())
-	userEmail := authn.UserEmailFromContext(r.Context())
-
-	reqBody := contracts.AddRemoveUserToRoleReqBody{}
-	if err := httpx.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
-		go jobs.LogErrorFor(remove_user_from_role, userEmail, workspaceId, repository.RoleObjectType, err)
-		return httpx.NewError(http.StatusBadRequest, err.Error())
-	}
-
-	if reqBody.RoleId == uuid.Nil || reqBody.UserId == uuid.Nil {
-		go jobs.LogError(
-			remove_user_from_role,
-			userEmail,
-			workspaceId,
-			repository.RoleObjectType,
-			repository.LogData{
-				"error": "Invalid Role ID or User ID",
-			},
-		)
-		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid Role ID or User ID"))
 	}
 
 	queries := httpx.QueriesFromContext(r.Context())
@@ -348,18 +296,31 @@ func removeUserFromRole(w http.ResponseWriter, r *http.Request) error {
 	if err := requireCanGrant(r.Context(), callerId, workspaceId, role.Permissions); err != nil {
 		return err
 	}
-	if err := queries.RemoveUserFromRole(r.Context(), repository.RemoveUserFromRoleParams{
+	if add {
+		rowsAffected, err := queries.AddUserToRole(r.Context(), repository.AddUserToRoleParams{
+			UserID:      reqBody.UserId,
+			RoleID:      reqBody.RoleId,
+			WorkspaceID: workspaceId,
+		})
+		if err != nil {
+			go jobs.LogErrorFor(action, userEmail, workspaceId, repository.RoleObjectType, err)
+			return httpx.NewError(http.StatusInternalServerError)
+		}
+		if rowsAffected == 0 {
+			return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User and role must belong to this workspace"))
+		}
+	} else if err := queries.RemoveUserFromRole(r.Context(), repository.RemoveUserFromRoleParams{
 		UserID:      reqBody.UserId,
 		RoleID:      reqBody.RoleId,
 		WorkspaceID: workspaceId,
 	}); err != nil {
-		go jobs.LogErrorFor(remove_user_from_role, userEmail, workspaceId, repository.RoleObjectType, err)
+		go jobs.LogErrorFor(action, userEmail, workspaceId, repository.RoleObjectType, err)
 		return httpx.NewError(http.StatusInternalServerError)
 	}
 	permissionservice.InvalidateUserPermissions(reqBody.UserId, workspaceId)
 
 	go jobs.LogInfo(
-		remove_user_from_role,
+		action,
 		userEmail,
 		workspaceId,
 		repository.RoleObjectType,
@@ -368,110 +329,38 @@ func removeUserFromRole(w http.ResponseWriter, r *http.Request) error {
 			"user_id": reqBody.UserId.String(),
 		},
 	)
-	go notifyRolesUpdate(queries, workspaceId, reqBody.UserId, remove_user_from_role)
-	httpx.SendJSON(w, http.StatusOK, httpx.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "User removed from role successfully")))
+	go notifyRolesUpdate(queries, workspaceId, reqBody.UserId, action)
+	httpx.SendJSON(w, http.StatusOK, httpx.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), successMessage)))
 	return nil
 }
 
 func addBarePermissionToUser(w http.ResponseWriter, r *http.Request) error {
-	callerId, workspaceId := authn.UserAndWorkspaceIDsFromContext(r.Context())
-	userEmail := authn.UserEmailFromContext(r.Context())
-
-	reqBody := contracts.AddBarePermissionReqBody{}
-	if err := httpx.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
-		go jobs.LogErrorFor(add_bare_permission_to_user, userEmail, workspaceId, repository.RoleObjectType, err)
-		return httpx.NewError(http.StatusBadRequest, err.Error())
-	}
-
-	if reqBody.UserId == uuid.Nil {
-		go jobs.LogError(
-			add_bare_permission_to_user,
-			userEmail,
-			workspaceId,
-			repository.RoleObjectType,
-			repository.LogData{
-				"error": "Invalid User ID",
-			},
-		)
-		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid User ID"))
-	}
-
-	if reqBody.Level <= 0 || reqBody.Level&^repository.PermissionLevelAll != 0 {
-		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid permission level"))
-	}
-	if reqBody.ObjectId != uuid.Nil {
-		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Object-specific permissions are not supported"))
-	}
-	// a bare permission is a grant: you cannot raise yourself, and you may only grant what you already hold
-	if reqBody.UserId == callerId {
-		return httpx.NewError(http.StatusForbidden, i18n.ToLocalStringCtx(r.Context(), "Another member must grant this to you"))
-	}
-	if err := requireCanGrant(r.Context(), callerId, workspaceId, repository.RolePermissions{{
-		ObjectType: reqBody.ObjectType,
-		ObjectID:   reqBody.ObjectId,
-		Level:      reqBody.Level,
-	}}); err != nil {
-		return err
-	}
-
-	queries := httpx.QueriesFromContext(r.Context())
-	// bare permissions only make sense for members: refuse non-members instead of creating permissions outside the workspace
-	if member, err := queries.IsUserWorkspaceMember(r.Context(), repository.IsUserWorkspaceMemberParams{
-		UserID:      reqBody.UserId,
-		WorkspaceID: workspaceId,
-	}); err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	} else if !member {
-		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User is not a member of this workspace"))
-	}
-
-	id, err := shared.GenerateUuidV7()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	if err := queries.AddBarePermissionToUser(r.Context(), repository.AddBarePermissionToUserParams{
-		ID:          id,
-		UserID:      reqBody.UserId,
-		WorkspaceID: workspaceId,
-		ObjectType:  reqBody.ObjectType,
-		ObjectID:    reqBody.ObjectId,
-		Level:       reqBody.Level,
-	}); err != nil {
-		go jobs.LogErrorFor(add_bare_permission_to_user, userEmail, workspaceId, repository.RoleObjectType, err)
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	permissionservice.InvalidateUserPermissions(reqBody.UserId, workspaceId)
-
-	go jobs.LogInfo(
-		add_bare_permission_to_user,
-		userEmail,
-		workspaceId,
-		repository.RoleObjectType,
-		repository.LogData{
-			"user_id":     reqBody.UserId.String(),
-			"object_id":   reqBody.ObjectId.String(),
-			"object_type": reqBody.ObjectType,
-			"level":       reqBody.Level,
-		},
-	)
-	go notifyBarePermissionsUpdate(queries, workspaceId, reqBody.UserId, add_bare_permission_to_user)
-	httpx.SendJSON(w, http.StatusOK, httpx.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "Permission added successfully")))
-	return nil
+	return changeBarePermission(w, r, true)
 }
 
 func removeBarePermissionFromUser(w http.ResponseWriter, r *http.Request) error {
+	return changeBarePermission(w, r, false)
+}
+
+// changeBarePermission grants or removes one direct permission; only the grant path refuses self-grants and object ids.
+func changeBarePermission(w http.ResponseWriter, r *http.Request, add bool) error {
 	callerId, workspaceId := authn.UserAndWorkspaceIDsFromContext(r.Context())
 	userEmail := authn.UserEmailFromContext(r.Context())
 
+	action, successMessage := add_bare_permission_to_user, "Permission added successfully"
+	if !add {
+		action, successMessage = remove_bare_permission_from_user, "Permission removed successfully"
+	}
+
 	reqBody := contracts.AddBarePermissionReqBody{}
 	if err := httpx.ParseBodyAndValidateHTTP(r, &reqBody); err != nil {
-		go jobs.LogErrorFor(remove_bare_permission_from_user, userEmail, workspaceId, repository.RoleObjectType, err)
+		go jobs.LogErrorFor(action, userEmail, workspaceId, repository.RoleObjectType, err)
 		return httpx.NewError(http.StatusBadRequest, err.Error())
 	}
 
 	if reqBody.UserId == uuid.Nil {
 		go jobs.LogError(
-			remove_bare_permission_from_user,
+			action,
 			userEmail,
 			workspaceId,
 			repository.RoleObjectType,
@@ -485,7 +374,13 @@ func removeBarePermissionFromUser(w http.ResponseWriter, r *http.Request) error 
 	if reqBody.Level <= 0 || reqBody.Level&^repository.PermissionLevelAll != 0 {
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid permission level"))
 	}
-
+	if add && reqBody.ObjectId != uuid.Nil {
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Object-specific permissions are not supported"))
+	}
+	// a bare permission is a grant: you cannot raise yourself, and you may only grant what you already hold
+	if add && reqBody.UserId == callerId {
+		return httpx.NewError(http.StatusForbidden, i18n.ToLocalStringCtx(r.Context(), "Another member must grant this to you"))
+	}
 	// stripping someone else's permission needs the same power as granting it (a user can always remove their own)
 	if err := requireCanGrant(r.Context(), callerId, workspaceId, repository.RolePermissions{{
 		ObjectType: reqBody.ObjectType,
@@ -506,20 +401,36 @@ func removeBarePermissionFromUser(w http.ResponseWriter, r *http.Request) error 
 		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "User is not a member of this workspace"))
 	}
 
-	if err := queries.RemoveBarePermissionFromUser(r.Context(), repository.RemoveBarePermissionFromUserParams{
+	if add {
+		id, err := shared.GenerateUuidV7()
+		if err != nil {
+			return httpx.NewError(http.StatusInternalServerError)
+		}
+		if err := queries.AddBarePermissionToUser(r.Context(), repository.AddBarePermissionToUserParams{
+			ID:          id,
+			UserID:      reqBody.UserId,
+			WorkspaceID: workspaceId,
+			ObjectType:  reqBody.ObjectType,
+			ObjectID:    reqBody.ObjectId,
+			Level:       reqBody.Level,
+		}); err != nil {
+			go jobs.LogErrorFor(action, userEmail, workspaceId, repository.RoleObjectType, err)
+			return httpx.NewError(http.StatusInternalServerError)
+		}
+	} else if err := queries.RemoveBarePermissionFromUser(r.Context(), repository.RemoveBarePermissionFromUserParams{
 		UserID:      reqBody.UserId,
 		WorkspaceID: workspaceId,
 		Level:       reqBody.Level,
 		ObjectType:  reqBody.ObjectType,
 		ObjectID:    reqBody.ObjectId,
 	}); err != nil {
-		go jobs.LogErrorFor(remove_bare_permission_from_user, userEmail, workspaceId, repository.RoleObjectType, err)
+		go jobs.LogErrorFor(action, userEmail, workspaceId, repository.RoleObjectType, err)
 		return httpx.NewError(http.StatusInternalServerError)
 	}
 	permissionservice.InvalidateUserPermissions(reqBody.UserId, workspaceId)
 
 	go jobs.LogInfo(
-		remove_bare_permission_from_user,
+		action,
 		userEmail,
 		workspaceId,
 		repository.RoleObjectType,
@@ -530,8 +441,8 @@ func removeBarePermissionFromUser(w http.ResponseWriter, r *http.Request) error 
 			"level":       reqBody.Level,
 		},
 	)
-	go notifyBarePermissionsUpdate(queries, workspaceId, reqBody.UserId, remove_bare_permission_from_user)
-	httpx.SendJSON(w, http.StatusOK, httpx.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), "Permission removed successfully")))
+	go notifyBarePermissionsUpdate(queries, workspaceId, reqBody.UserId, action)
+	httpx.SendJSON(w, http.StatusOK, httpx.SendResponse[any](nil, i18n.ToLocalStringCtx(r.Context(), successMessage)))
 	return nil
 }
 

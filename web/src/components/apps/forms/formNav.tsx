@@ -1,6 +1,6 @@
 import { TranslatedText } from '@/translations/translatedText';
 import { cn } from '@/utils/helpers';
-import Link from '@/compat/link';
+import Link from '@/components/lib/link';
 
 const tabs = [
 	{ id: 'designer', label: 'Designer' },

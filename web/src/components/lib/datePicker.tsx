@@ -1,4 +1,3 @@
-'use client';
 
 import { SingleSelectInput } from './singleSelectInput';
 import { activateOnKey, cn } from '@/utils/helpers';

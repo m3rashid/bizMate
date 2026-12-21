@@ -7,7 +7,9 @@ import (
 	"time"
 
 	"bizMate/internal/data/repository"
+	"bizMate/internal/platform/authn"
 	"bizMate/internal/platform/env"
+	"bizMate/internal/platform/shared"
 
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
@@ -29,10 +31,6 @@ type TokenClaims struct {
 	jwt.RegisteredClaims
 }
 
-func NormalizeEmail(email string) string {
-	return strings.ToLower(strings.TrimSpace(email))
-}
-
 func GenerateToken(inviteID, workspaceID uuid.UUID, email string) (string, error) {
 	return SignToken(inviteID, workspaceID, email, time.Now().Add(tokenTTL))
 }
@@ -42,7 +40,7 @@ func SignToken(inviteID, workspaceID uuid.UUID, email string, expiresAt time.Tim
 		Purpose:     TokenPurpose,
 		InviteID:    inviteID,
 		WorkspaceID: workspaceID,
-		Email:       NormalizeEmail(email),
+		Email:       shared.NormalizeEmail(email),
 		RegisteredClaims: jwt.RegisteredClaims{
 			Issuer:    TokenIssuer,
 			Subject:   inviteID.String(),
@@ -51,33 +49,22 @@ func SignToken(inviteID, workspaceID uuid.UUID, email string, expiresAt time.Tim
 		},
 	}
 
-	return jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString([]byte(env.Env.SessionSecret))
+	return authn.SignClaims(claims, []byte(env.Env.SessionSecret))
 }
 
 func ParseToken(token string) (*TokenClaims, error) {
-	parsed, err := jwt.ParseWithClaims(
-		token,
-		&TokenClaims{},
-		func(token *jwt.Token) (any, error) {
-			if token.Method != jwt.SigningMethodHS256 {
-				return nil, ErrInvalidToken
-			}
-			return []byte(env.Env.SessionSecret), nil
-		},
-		jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}),
+	claims := &TokenClaims{}
+	if err := authn.ParseClaims(token, []byte(env.Env.SessionSecret), claims,
 		jwt.WithIssuer(TokenIssuer),
 		jwt.WithExpirationRequired(),
-	)
-	if err != nil || !parsed.Valid {
+	); err != nil {
 		return nil, ErrInvalidToken
 	}
 
-	claims, ok := parsed.Claims.(*TokenClaims)
-	if !ok ||
-		claims.Purpose != TokenPurpose ||
+	if claims.Purpose != TokenPurpose ||
 		claims.InviteID == uuid.Nil ||
 		claims.WorkspaceID == uuid.Nil ||
-		NormalizeEmail(claims.Email) == "" {
+		shared.NormalizeEmail(claims.Email) == "" {
 		return nil, ErrInvalidToken
 	}
 

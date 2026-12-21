@@ -9,6 +9,7 @@ import (
 
 	"bizMate/internal/data/repository"
 	"bizMate/internal/platform/shared"
+	calendarservice "bizMate/internal/services/calendar"
 	"bizMate/internal/services/invites"
 	"bizMate/internal/services/taskcore"
 	"bizMate/internal/services/tasks"
@@ -53,7 +54,8 @@ func createEventTool() Tool {
 		if in.IsPrivate != nil {
 			isPrivate = *in.IsPrivate
 		}
-		if err := env.Queries.CreateCalendarEvent(ctx, repository.CreateCalendarEventParams{
+		// the creator is always a participant, or a private event would be invisible to the person who made it
+		if err := calendarservice.CreateEvent(ctx, env.Queries, repository.CreateCalendarEventParams{
 			WorkspaceID: env.Actor.WorkspaceID,
 			ID:          env.ObjectID,
 			Name:        name,
@@ -63,13 +65,7 @@ func createEventTool() Tool {
 			Location:    optionalString(in.Location),
 			IsAllDay:    in.IsAllDay,
 			IsPrivate:   &isPrivate,
-		}); err != nil {
-			return nil, err
-		}
-		// the creator is a participant, or a private event would be invisible to the person who made it
-		if err := env.Queries.AddCalendarEventParticipant(ctx, repository.AddCalendarEventParticipantParams{
-			UserID: env.Actor.UserID, EventID: env.ObjectID,
-		}); err != nil {
+		}, nil); err != nil {
 			return nil, err
 		}
 		return map[string]string{"id": env.ObjectID.String()}, nil

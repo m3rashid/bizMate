@@ -2,11 +2,12 @@ package agents
 
 import (
 	"context"
-	"strings"
 	"time"
 
 	"bizMate/internal/data/repository"
+	"bizMate/internal/domain/model"
 	"bizMate/internal/platform/shared"
+	projectservice "bizMate/internal/services/projects"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -17,29 +18,6 @@ func timeOrZero(value *time.Time) time.Time {
 		return time.Time{}
 	}
 	return *value
-}
-
-var projectStatuses = []string{"active", "paused", "completed", "archived"}
-
-func normalizeProjectStatus(status string) (string, bool) {
-	status = strings.TrimSpace(status)
-	if status == "" {
-		return "active", true
-	}
-	for _, known := range projectStatuses {
-		if known == status {
-			return status, true
-		}
-	}
-	return "", false
-}
-
-func normalizeProjectName(name string) (string, bool) {
-	name = strings.TrimSpace(name)
-	if name == "" || len([]rune(name)) > 150 {
-		return "", false
-	}
-	return name, true
 }
 
 // checkProjectMembers validates every member before any write, so a bad id cannot leave a half-applied project.
@@ -58,18 +36,6 @@ func checkProjectMembers(ctx context.Context, env ToolEnv, members []uuid.UUID) 
 	return nil
 }
 
-func replaceProjectMembers(ctx context.Context, queries *repository.Queries, projectID, workspaceID uuid.UUID, members []uuid.UUID) error {
-	if err := queries.RemoveAllProjectMembers(ctx, repository.RemoveAllProjectMembersParams{ProjectID: projectID, WorkspaceID: workspaceID}); err != nil {
-		return err
-	}
-	for _, member := range members {
-		if err := queries.AddProjectMember(ctx, repository.AddProjectMemberParams{ProjectID: projectID, UserID: member, WorkspaceID: workspaceID}); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
 type createProjectInput struct {
 	Name        string      `json:"name"`
 	Description string      `json:"description" optional:"true"`
@@ -80,11 +46,11 @@ type createProjectInput struct {
 
 func createProjectTool() Tool {
 	return NewQueriesTool("projects.create", func(ctx context.Context, env ToolEnv, in createProjectInput) (map[string]string, error) {
-		name, ok := normalizeProjectName(in.Name)
+		name, ok := model.NormalizeProjectName(in.Name)
 		if !ok {
 			return nil, ErrInvalidInput
 		}
-		status, ok := normalizeProjectStatus(in.Status)
+		status, ok := model.NormalizeProjectStatus(in.Status)
 		if !ok {
 			return nil, ErrInvalidInput
 		}
@@ -100,7 +66,7 @@ func createProjectTool() Tool {
 			}
 			id = generated
 		}
-		if _, err := env.Queries.CreateProject(ctx, repository.CreateProjectParams{
+		if _, err := projectservice.Create(ctx, env.Queries, repository.CreateProjectParams{
 			ID:          id,
 			WorkspaceID: env.Actor.WorkspaceID,
 			Name:        name,
@@ -108,10 +74,7 @@ func createProjectTool() Tool {
 			Status:      status,
 			TargetDate:  pgtype.Timestamptz{Time: timeOrZero(in.TargetDate), Valid: in.TargetDate != nil},
 			CreatedByID: env.Actor.UserID,
-		}); err != nil {
-			return nil, err
-		}
-		if err := replaceProjectMembers(ctx, env.Queries, id, env.Actor.WorkspaceID, in.Members); err != nil {
+		}, in.Members); err != nil {
 			return nil, err
 		}
 		return map[string]string{"id": id.String()}, nil
@@ -142,7 +105,7 @@ func updateProjectTool() Tool {
 		if err != nil {
 			return nil, err
 		}
-		name, ok := normalizeProjectName(in.Name)
+		name, ok := model.NormalizeProjectName(in.Name)
 		if !ok {
 			return nil, ErrInvalidInput
 		}
@@ -152,7 +115,7 @@ func updateProjectTool() Tool {
 		}
 		status := existing.Status
 		if in.Status != nil {
-			if status, ok = normalizeProjectStatus(*in.Status); !ok {
+			if status, ok = model.NormalizeProjectStatus(*in.Status); !ok {
 				return nil, ErrInvalidInput
 			}
 		}
@@ -170,7 +133,11 @@ func updateProjectTool() Tool {
 			}
 		}
 
-		if err := env.Queries.UpdateProject(ctx, repository.UpdateProjectParams{
+		var members *[]uuid.UUID
+		if in.Members != nil {
+			members = &in.Members
+		}
+		if err := projectservice.Update(ctx, env.Queries, repository.UpdateProjectParams{
 			ID:          existing.ID,
 			WorkspaceID: existing.WorkspaceID,
 			Name:        name,
@@ -178,13 +145,8 @@ func updateProjectTool() Tool {
 			Status:      status,
 			TargetDate:  targetDate,
 			UpdatedByID: pgtype.UUID{Bytes: env.Actor.UserID, Valid: true},
-		}); err != nil {
+		}, members); err != nil {
 			return nil, err
-		}
-		if in.Members != nil {
-			if err := replaceProjectMembers(ctx, env.Queries, existing.ID, existing.WorkspaceID, in.Members); err != nil {
-				return nil, err
-			}
 		}
 		return map[string]string{"id": existing.ID.String()}, nil
 	}, ToolOptions[updateProjectInput, map[string]string]{
@@ -208,13 +170,7 @@ func deleteProjectTool() Tool {
 		if _, err := env.Queries.GetProjectById(ctx, repository.GetProjectByIdParams{ID: id, WorkspaceID: env.Actor.WorkspaceID}); err != nil {
 			return nil, err
 		}
-		// tasks outlive the project: drop the reference so kept tasks don't point at a deleted row
-		if err := env.Queries.UnassignProjectFromTasks(ctx, repository.UnassignProjectFromTasksParams{
-			ProjectID: pgtype.UUID{Bytes: id, Valid: true}, WorkspaceID: env.Actor.WorkspaceID,
-		}); err != nil {
-			return nil, err
-		}
-		if err := env.Queries.DeleteProject(ctx, repository.DeleteProjectParams{ID: id, WorkspaceID: env.Actor.WorkspaceID}); err != nil {
+		if err := projectservice.Delete(ctx, env.Queries, id, env.Actor.WorkspaceID); err != nil {
 			return nil, err
 		}
 		return map[string]string{"id": id.String()}, nil

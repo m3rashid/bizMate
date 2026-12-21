@@ -1,4 +1,3 @@
-'use client';
 
 import { AlertDialog } from '@/components/lib/alertDialog';
 import { IconButton } from '@/components/lib/iconButton';

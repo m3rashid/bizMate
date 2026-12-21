@@ -160,9 +160,10 @@ export type WorkflowRun = GeneratedWorkflowRun & Partial<Pick<GeneratedWorkflowR
 
 export type WorkflowTemplate = GeneratedWorkflowTemplate & { trigger_type: WorkflowTriggerType };
 
+export type { WorkflowDefinition } from '@/api/generated/domain';
+
 export type {
 	WorkflowAnalytics,
-	WorkflowDefinition,
 	WorkflowMeta,
 	WorkflowTestAction,
 	WorkflowTestConditionCheck,

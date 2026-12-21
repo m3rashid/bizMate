@@ -4,6 +4,8 @@ import (
 	"bizMate/internal/api/authz"
 	"bizMate/internal/data/contracts"
 	"bizMate/internal/data/repository"
+	"bizMate/internal/domain/model"
+	"bizMate/internal/domain/workflow"
 	"bizMate/internal/platform/httpx"
 	"bizMate/internal/platform/i18n"
 	"bizMate/internal/platform/shared"
@@ -159,6 +161,53 @@ func skippedOccurrences(ctx context.Context, queries *repository.Queries, events
 	return skipped
 }
 
+// splitRecurringEvent applies a scoped change to a series: "this" stores an exception for one occurrence,
+// "future" truncates the rule just before it. The caller decides what happens to the split-off occurrence.
+func splitRecurringEvent(ctx context.Context, queries *repository.Queries, eventID, workspaceID, userID uuid.UUID, recurrenceRule, occurrenceTime, scope string) error {
+	occurrence, err := time.Parse(time.RFC3339, occurrenceTime)
+	if err != nil {
+		return httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(ctx, "Invalid occurrence time"))
+	}
+	if scope == "this" {
+		exceptionID, err := shared.GenerateUuidV7()
+		if err != nil {
+			return httpx.NewError(http.StatusInternalServerError)
+		}
+		if err := queries.CreateCalendarEventException(ctx, repository.CreateCalendarEventExceptionParams{
+			ID:             exceptionID,
+			EventID:        eventID,
+			OccurrenceTime: pgtype.Timestamptz{Time: occurrence, Valid: true},
+			Action:         0,
+			CreatedByID:    userID,
+		}); err != nil {
+			return httpx.NewError(http.StatusInternalServerError)
+		}
+		return nil
+	}
+	untilRule := withUntil(recurrenceRule, occurrence.Add(-time.Second))
+	if err := queries.UpdateCalendarEventRecurrenceRule(ctx, repository.UpdateCalendarEventRecurrenceRuleParams{
+		ID:             eventID,
+		WorkspaceID:    workspaceID,
+		RecurrenceRule: &untilRule,
+	}); err != nil {
+		return httpx.NewError(http.StatusInternalServerError)
+	}
+	return nil
+}
+
+// dispatchCalendarTrigger notifies workflows of a calendar change; dedupeKey makes repeats idempotent.
+func dispatchCalendarTrigger(kind string, eventID, workspaceID uuid.UUID, name string, startTime, endTime pgtype.Timestamptz, attendeeIds []uuid.UUID, dedupeKey string) {
+	go workflow.Dispatch(context.Background(), workspaceID, workflow.TriggerCalendarEvent, model.WorkflowTriggerConfig{
+		"event":        kind,
+		"event_id":     eventID.String(),
+		"name":         name,
+		"start_time":   startTime.Time.Format(time.RFC3339),
+		"end_time":     endTime.Time.Format(time.RFC3339),
+		"attendee_ids": shared.UUIDsToStrings(attendeeIds),
+		"workspace_id": workspaceID.String(),
+	}, dedupeKey)
+}
+
 // withUntil caps a recurrence rule just before an occurrence, splitting a series into "before" and "from here on".
 func withUntil(rule string, until time.Time) string {
 	parts := strings.Split(rule, ";")
@@ -275,93 +324,9 @@ func sendExpandedCalendarEvents(w http.ResponseWriter, r *http.Request, queries 
 	return nil
 }
 
-// calendarParticipantIds is the creator plus every distinct attendee.
-func calendarParticipantIds(creatorId uuid.UUID, attendeeIds []uuid.UUID) []uuid.UUID {
-	ids := []uuid.UUID{creatorId}
-	seen := map[uuid.UUID]struct{}{creatorId: {}}
-	for _, id := range attendeeIds {
-		if id == uuid.Nil {
-			continue
-		}
-		if _, ok := seen[id]; ok {
-			continue
-		}
-		seen[id] = struct{}{}
-		ids = append(ids, id)
-	}
-	return ids
-}
-
-// workspaceMemberIds drops non-member ids so an attendee list cannot leak a private event to an outside user.
-func workspaceMemberIds(ctx context.Context, queries *repository.Queries, workspaceId uuid.UUID, ids []uuid.UUID) ([]uuid.UUID, error) {
-	if len(ids) == 0 {
-		return nil, nil
-	}
-	return queries.FilterUsersInWorkspace(ctx, repository.FilterUsersInWorkspaceParams{WorkspaceID: workspaceId, UserIds: ids})
-}
-
-// resolvedAttendeeIds expands role selections to their current members, then keeps only active workspace members.
-func resolvedAttendeeIds(ctx context.Context, queries *repository.Queries, workspaceId uuid.UUID, attendeeIds, roleIds []uuid.UUID) ([]uuid.UUID, error) {
-	ids := append([]uuid.UUID{}, attendeeIds...)
-	if len(roleIds) > 0 {
-		roleUserIds, err := queries.GetUserIdsByRoleIds(ctx, repository.GetUserIdsByRoleIdsParams{
-			WorkspaceID: workspaceId,
-			RoleIds:     roleIds,
-		})
-		if err != nil {
-			return nil, err
-		}
-		ids = append(ids, roleUserIds...)
-	}
-	return workspaceMemberIds(ctx, queries, workspaceId, ids)
-}
-
-// saveCalendarParticipants adds creator and attendees to an event; caller clears old rows first when replacing.
-func saveCalendarParticipants(ctx context.Context, queries *repository.Queries, eventId, creatorId uuid.UUID, attendeeIds []uuid.UUID) error {
-	for _, userId := range calendarParticipantIds(creatorId, attendeeIds) {
-		if err := queries.AddCalendarEventParticipant(ctx, repository.AddCalendarEventParticipantParams{UserID: userId, EventID: eventId}); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// saveCalendarInvites keeps one invite per attendee; existing rows keep accepted/declined status rather than resetting.
-func saveCalendarInvites(ctx context.Context, queries *repository.Queries, eventId, organizerId uuid.UUID, attendeeIds []uuid.UUID) error {
-	for _, userId := range attendeeIds {
-		if userId == organizerId || userId == uuid.Nil {
-			continue
-		}
-		id, err := shared.GenerateUuidV7()
-		if err != nil {
-			return err
-		}
-		if err := queries.EnsureCalendarEventInvite(ctx, repository.EnsureCalendarEventInviteParams{
-			ID:          id,
-			EventID:     eventId,
-			UserID:      userId,
-			CreatedByID: organizerId,
-		}); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
 // canManageCalendarEvent lets the creator edit or delete; everyone else needs workspace-wide admin rights.
 func canManageCalendarEvent(r *http.Request, creatorId, userId uuid.UUID) bool {
 	return creatorId == userId || authz.HasPermissionRequest(r, repository.WorkspaceObjectType, repository.PermissionLevelAdmin)
-}
-
-// createCalendarEventRow inserts an event with its participants and invites.
-func createCalendarEventRow(ctx context.Context, queries *repository.Queries, event repository.CreateCalendarEventParams, attendeeIds []uuid.UUID) error {
-	if err := queries.CreateCalendarEvent(ctx, event); err != nil {
-		return err
-	}
-	if err := saveCalendarParticipants(ctx, queries, event.ID, event.CreatedByID, attendeeIds); err != nil {
-		return err
-	}
-	return saveCalendarInvites(ctx, queries, event.ID, event.CreatedByID, attendeeIds)
 }
 
 // createBodyFromUpdate flattens an update body into the create shape; tygo cannot flatten embedded structs.

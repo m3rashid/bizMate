@@ -58,30 +58,28 @@ func createAgent(w http.ResponseWriter, r *http.Request) error {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
 
-	tx, txQueries, err := httpx.BeginTx(r.Context())
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	defer tx.Rollback(r.Context())
+	var created repository.Agent
+	if err := queries.WithinTx(r.Context(), func(txQueries *repository.Queries) error {
 
-	created, err := txQueries.CreateAgent(r.Context(), repository.CreateAgentParams{
-		ID:             agentId,
-		WorkspaceID:    workspaceId,
-		OwnerID:        userId,
-		Kind:           "builtin",
-		Name:           name,
-		Avatar:         req.Avatar,
-		ApprovalPolicy: approvalPolicy,
-	})
-	if err != nil {
-		if dbx.IsUniqueViolation(err) {
-			return httpx.NewError(http.StatusConflict, i18n.ToLocalStringCtx(r.Context(), "You already have an agent in this workspace"))
+		created, err = txQueries.CreateAgent(r.Context(), repository.CreateAgentParams{
+			ID:             agentId,
+			WorkspaceID:    workspaceId,
+			OwnerID:        userId,
+			Kind:           "builtin",
+			Name:           name,
+			Avatar:         req.Avatar,
+			ApprovalPolicy: approvalPolicy,
+		})
+		if err != nil {
+			if dbx.IsUniqueViolation(err) {
+				return httpx.NewError(http.StatusConflict, i18n.ToLocalStringCtx(r.Context(), "You already have an agent in this workspace"))
+			}
+			return httpx.NewError(http.StatusInternalServerError)
 		}
-		return httpx.NewError(http.StatusInternalServerError)
-	}
 
-	if err := tx.Commit(r.Context()); err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
+		return nil
+	}); err != nil {
+		return err
 	}
 
 	go jobs.LogInfo(repository.AgentEventCreated, authn.UserEmailFromContext(r.Context()), workspaceId, repository.AgentObjectType, repository.LogData{
@@ -90,7 +88,7 @@ func createAgent(w http.ResponseWriter, r *http.Request) error {
 	})
 
 	httpx.SendJSON(w, http.StatusCreated,
-		httpx.SendResponse(contracts.AgentDetailFromModel(created), i18n.ToLocalStringCtx(r.Context(), "Agent created successfully")),
+		httpx.SendResponse(contracts.AgentFromModel(created), i18n.ToLocalStringCtx(r.Context(), "Agent created successfully")),
 	)
 	return nil
 }
@@ -122,7 +120,7 @@ func listAgents(w http.ResponseWriter, r *http.Request) error {
 
 	// zero-setup: creating the agent on first use keeps the panel from dead-ending at "No agent yet"
 	if !hasBuiltinAgent(agents, userId) {
-		pool, err := httpx.PoolFromContextErr(r.Context())
+		pool, err := dbx.GetPostgresDB()
 		if err != nil {
 			return httpx.NewError(http.StatusInternalServerError)
 		}
@@ -149,7 +147,7 @@ func getAgent(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	httpx.SendJSON(w, http.StatusOK,
-		httpx.SendResponse(contracts.AgentDetailFromModel(agent), i18n.ToLocalStringCtx(r.Context(), "Agent fetched successfully")),
+		httpx.SendResponse(contracts.AgentFromModel(agent), i18n.ToLocalStringCtx(r.Context(), "Agent fetched successfully")),
 	)
 	return nil
 }
@@ -234,7 +232,7 @@ func updateAgentApprovalPolicy(w http.ResponseWriter, r *http.Request) error {
 	})
 
 	httpx.SendJSON(w, http.StatusOK,
-		httpx.SendResponse(contracts.AgentDetailFromModel(updated), i18n.ToLocalStringCtx(r.Context(), "Agent updated successfully")),
+		httpx.SendResponse(contracts.AgentFromModel(updated), i18n.ToLocalStringCtx(r.Context(), "Agent updated successfully")),
 	)
 	return nil
 }

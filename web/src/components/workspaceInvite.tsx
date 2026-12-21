@@ -1,4 +1,4 @@
-'use client';
+import { useParams } from '@tanstack/react-router';
 
 import {
 	useGetWorkspaceInviteListQuery,
@@ -21,7 +21,6 @@ import { PERMISSION_CREATE, PERMISSION_DELETE } from '@/utils/constants';
 import { cn } from '@/utils/helpers';
 import { WorkspaceInvite } from '@/utils/types';
 import UserPlusIcon from '@heroicons/react/24/outline/UserPlusIcon';
-import { useParams } from '@/compat/navigation';
 import { FormEvent, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
@@ -107,7 +106,7 @@ export function WorkspaceInviteItem(invite: WorkspaceInviteItemProps) {
 
 export function WorkspaceInvites(props: { currentUserId: string; currentUserEmail?: string; inviteToken?: string }) {
 	const { t } = useTranslation();
-	const params = useParams();
+	const params = useParams({ strict: false });
 	const { data: workspaceInvites } = useGetWorkspaceInviteListQuery();
 	const claims = getInviteClaimsFromToken(props.inviteToken);
 	const verifiedInviteId = claims?.inviteId;
@@ -173,7 +172,7 @@ export function WorkspaceInvites(props: { currentUserId: string; currentUserEmai
 
 export function WorkspacePendingInvites() {
 	const { t } = useTranslation();
-	const params = useParams();
+	const params = useParams({ strict: false });
 	const workspaceId = params.workspaceId as string;
 	const { hasPermission } = usePermission();
 	const formatDateTime = useFormatDateTime();
@@ -218,7 +217,7 @@ export function WorkspacePendingInvites() {
 
 export function SendWorkspaceInvite() {
 	const { t } = useTranslation();
-	const params = useParams();
+	const params = useParams({ strict: false });
 	const formRef = useRef<HTMLFormElement>(null);
 	const { hasPermission } = usePermission();
 	const { mutate: sendWorkspaceInvite, isPending } = useSendWorkspaceInviteMutation(formRef, params.workspaceId as string);

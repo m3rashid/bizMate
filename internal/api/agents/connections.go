@@ -1,7 +1,6 @@
 package agents
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -19,11 +18,6 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
-
-func marshalScopes(scopes []string) []byte {
-	raw, _ := json.Marshal(scopes)
-	return raw
-}
 
 func listConnections(w http.ResponseWriter, r *http.Request) error {
 	userId, workspaceId := authn.UserAndWorkspaceIDsFromContext(r.Context())
@@ -138,31 +132,29 @@ func revokeConnection(w http.ResponseWriter, r *http.Request) error {
 		return nil
 	}
 
-	tx, txQueries, err := httpx.BeginTx(r.Context())
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	defer tx.Rollback(r.Context())
+	var revoked repository.AgentConnection
+	if err := queries.WithinTx(r.Context(), func(txQueries *repository.Queries) error {
 
-	revoked, err := txQueries.RevokeAgentConnection(r.Context(), connectionId)
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	if err := txQueries.RevokeConnectionTokens(r.Context(), connectionId); err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	if _, err := txQueries.UpdateAgentStatus(r.Context(), repository.UpdateAgentStatusParams{
-		ID:          connection.AgentID,
-		WorkspaceID: workspaceId,
-		Status:      "archived",
+		revoked, err = txQueries.RevokeAgentConnection(r.Context(), connectionId)
+		if err != nil {
+			return httpx.NewError(http.StatusInternalServerError)
+		}
+		if err := txQueries.RevokeConnectionTokens(r.Context(), connectionId); err != nil {
+			return httpx.NewError(http.StatusInternalServerError)
+		}
+		if _, err := txQueries.UpdateAgentStatus(r.Context(), repository.UpdateAgentStatusParams{
+			ID:          connection.AgentID,
+			WorkspaceID: workspaceId,
+			Status:      "archived",
+		}); err != nil {
+			return httpx.NewError(http.StatusInternalServerError)
+		}
+		if err := txQueries.CancelPendingApprovalsForAgent(r.Context(), connection.AgentID); err != nil {
+			return httpx.NewError(http.StatusInternalServerError)
+		}
+		return nil
 	}); err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	if err := txQueries.CancelPendingApprovalsForAgent(r.Context(), connection.AgentID); err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
-	}
-	if err := tx.Commit(r.Context()); err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
+		return err
 	}
 
 	go jobs.LogInfo(repository.AgentEventConnectionRevoked, authn.UserEmailFromContext(r.Context()), workspaceId, repository.AgentObjectType, repository.LogData{

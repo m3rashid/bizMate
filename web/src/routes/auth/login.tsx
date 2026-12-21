@@ -1,6 +1,6 @@
 import { currentUserQuery } from '@/api/session';
-import { AuthRoot } from '@/app/auth/components/root';
-import { metadataToHead } from '@/compat/metadata';
+import { AuthRoot } from '@/views/auth/components/root';
+import { metadataToHead } from '@/utils/metadata';
 import { safeNextAppPath } from '@/utils/authRedirect';
 import { createDefaultMeta } from '@/utils/helpers';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';

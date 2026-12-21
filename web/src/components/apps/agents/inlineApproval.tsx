@@ -1,4 +1,3 @@
-'use client';
 
 import { useDecideApprovalMutation, useGetApprovalDetailQuery } from '@/api/agents/client';
 import { getApiErrorMessage } from '@/api/config';

@@ -1,12 +1,11 @@
-'use client';
 
 import { cn } from '@/utils/helpers';
-import dynamic from '@/compat/dynamic';
+import { lazyComponent } from '@/components/lib/lazy';
 import { PropsWithChildren, ReactNode } from 'react';
 import { AgentSurfaceProvider, useAgentSurface } from './agentSurfaceProvider';
 
 // the panel is only needed once opened; the command bar stays eager
-const AgentPanel = dynamic(() => import('./agentPanel').then((mod) => mod.AgentPanel), { ssr: false });
+const AgentPanel = lazyComponent(() => import('./agentPanel').then((mod) => ({ default: mod.AgentPanel })));
 
 function AgentPanelSlot(props: { workspaceId: string }) {
 	const { open, canUseAgent } = useAgentSurface();

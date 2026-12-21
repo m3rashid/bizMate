@@ -1,4 +1,4 @@
-'use client';
+import { useParams } from '@tanstack/react-router';
 
 import {
 	useCreateCalendarEventMutation,
@@ -28,7 +28,6 @@ import { PERMISSION_CREATE, PERMISSION_DELETE, PERMISSION_UPDATE } from '@/utils
 import { buildRepeatRule, parseRepeatRule } from '@/utils/recurrence';
 import { CalendarEvent, Option } from '@/utils/types';
 import { endOfDay, startOfDay, addHours, setHours, addDays, addMinutes, eachDayOfInterval, format, parseISO } from 'date-fns';
-import { useParams } from '@/compat/navigation';
 import { FormEvent, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
@@ -51,7 +50,7 @@ const reminderOptions: Option[] = [
 export function AddEditEvent(props: { readOnly?: boolean; currentUserId: string }) {
 	const { t } = useTranslation();
 	const { calendar, clearEditEvent, closeAddEditModal, getActiveDate } = useCalendar();
-	const params = useParams();
+	const params = useParams({ strict: false });
 	const workspaceId = params.workspaceId as string;
 
 	const createEvent = useCreateCalendarEventMutation(workspaceId);

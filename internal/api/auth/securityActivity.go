@@ -4,11 +4,13 @@ import (
 	"net/http"
 	"time"
 
-	"bizMate/internal/data/dbx"
-	"bizMate/internal/data/mongostore"
+	"bizMate/internal/data/contracts"
+	"bizMate/internal/data/repository"
 	"bizMate/internal/platform/authn"
 	"bizMate/internal/platform/httpx"
 	"bizMate/internal/platform/i18n"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 // securityEventCodes are the account-security events in the personal feed; everything else is workspace business.
@@ -38,15 +40,21 @@ func parseSecurityActivityTime(r *http.Request, raw string) (*time.Time, error) 
 	return nil, httpx.NewError(http.StatusBadRequest, i18n.ToLocalStringCtx(r.Context(), "Invalid date, use RFC3339 or YYYY-MM-DD"))
 }
 
+func optionalActivityTime(value *time.Time) pgtype.Timestamptz {
+	if value == nil {
+		return pgtype.Timestamptz{}
+	}
+	return pgtype.Timestamptz{Time: *value, Valid: true}
+}
+
 func getSecurityActivity(w http.ResponseWriter, r *http.Request) error {
 	userId, _ := authn.UserAndWorkspaceIDsFromContext(r.Context())
 
-	paginationRes := httpx.PaginationResponse[mongostore.Log]{}
+	paginationRes := httpx.PaginationResponse[contracts.Activity]{}
 	paginationRes.ParseQueryHTTP(r, 20)
 
 	values := r.URL.Query()
 	query := securityActivityQuery{Code: values.Get("code"), From: values.Get("from"), To: values.Get("to")}
-	filters := mongostore.ActivityFilters{Codes: securityEventCodes, Code: query.Code}
 	from, err := parseSecurityActivityTime(r, query.From)
 	if err != nil {
 		return err
@@ -59,32 +67,44 @@ func getSecurityActivity(w http.ResponseWriter, r *http.Request) error {
 		endOfDay := to.Add(24*time.Hour - time.Nanosecond)
 		to = &endOfDay
 	}
-	filters.From, filters.To = from, to
 
 	user, err := httpx.QueriesFromContext(r.Context()).GetUserById(r.Context(), userId)
 	if err != nil {
 		return httpx.NewError(http.StatusNotFound)
 	}
 
-	mongoConn, err := dbx.GetMongoDB()
-	if err != nil {
-		return httpx.NewError(http.StatusInternalServerError)
+	var code *string
+	codes := securityEventCodes
+	if query.Code != "" {
+		code = &query.Code
+		codes = nil
 	}
-	logs, err := mongostore.PaginateUserActivity(r.Context(), mongoConn, mongostore.PaginateUserActivityParams{
-		Limit:     int64(paginationRes.Limit),
-		Offset:    int64(paginationRes.Page-1) * int64(paginationRes.Limit),
-		UserEmail: user.Email,
-		Filters:   filters,
+	queries := httpx.QueriesFromContext(r.Context())
+	logs, err := queries.ListUserActivity(r.Context(), repository.ListUserActivityParams{
+		UserEmail:  user.Email,
+		LogLevel:   nil,
+		Code:       code,
+		Codes:      codes,
+		FromTime:   optionalActivityTime(from),
+		ToTime:     optionalActivityTime(to),
+		PageLimit:  int32(paginationRes.Limit),
+		PageOffset: int32((paginationRes.Page - 1) * paginationRes.Limit),
 	})
 	if err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
-	count, err := mongostore.GetUserActivityCount(r.Context(), mongoConn, user.Email, filters)
+	count, err := queries.CountUserActivity(r.Context(), repository.CountUserActivityParams{
+		UserEmail: user.Email,
+		Code:      code,
+		Codes:     codes,
+		FromTime:  optionalActivityTime(from),
+		ToTime:    optionalActivityTime(to),
+	})
 	if err != nil {
 		return httpx.NewError(http.StatusInternalServerError)
 	}
 
-	paginationRes.Docs = logs
+	paginationRes.Docs = contracts.ActivitiesFromLogs(logs)
 	paginationRes.TotalDocs = count
 	paginationRes.BuildPaginationResponse()
 

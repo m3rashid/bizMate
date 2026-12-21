@@ -1,5 +1,5 @@
 import { currentUserQuery } from '@/api/session';
-import { AuthorizeConsent } from '@/app/oauth/authorize/consent';
+import { AuthorizeConsent } from '@/views/oauth/authorize/consent';
 import { createFileRoute, redirect } from '@tanstack/react-router';
 import { Suspense } from 'react';
 

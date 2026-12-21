@@ -1,132 +1,79 @@
 package dbx
 
 import (
+	"sync"
 	"time"
 )
 
-type LocalCacheItem[Value any] struct {
+type localCacheItem[Value any] struct {
 	value      Value
 	expiration time.Time
 }
 
+// LocalCache is a bounded, instance-local map: entries expire on read and when a full cache takes a write.
 type LocalCache[Key comparable, Value any] struct {
-	Name    string
+	mu      sync.Mutex
 	maxSize int
 	ttl     time.Duration
-	evictFn func(k Key, v Value)
-	items   map[Key]*LocalCacheItem[Value]
-	ops     chan func(map[Key]*LocalCacheItem[Value])
+	items   map[Key]localCacheItem[Value]
 }
 
-func NewLocalCache[Key comparable, Value any](
-	name string,
-	maxSize int,
-	ttl time.Duration,
-	evictFn func(k Key, v Value),
-) *LocalCache[Key, Value] {
-	cache := &LocalCache[Key, Value]{
-		Name:    name,
+func NewLocalCache[Key comparable, Value any](maxSize int, ttl time.Duration) *LocalCache[Key, Value] {
+	return &LocalCache[Key, Value]{
 		maxSize: maxSize,
 		ttl:     ttl,
-		evictFn: evictFn,
-		items:   make(map[Key]*LocalCacheItem[Value]),
-		ops:     make(chan func(map[Key]*LocalCacheItem[Value]), maxSize),
+		items:   make(map[Key]localCacheItem[Value]),
 	}
-
-	go cache.run()
-	go cache.startCleanupTicker()
-
-	return cache
-}
-
-func (c *LocalCache[Key, Value]) run() {
-	for op := range c.ops {
-		op(c.items)
-	}
-}
-
-func (c *LocalCache[Key, Value]) startCleanupTicker() {
-	ticker := time.NewTicker(c.ttl / 2)
-	for range ticker.C {
-		c.ops <- func(items map[Key]*LocalCacheItem[Value]) {
-			now := time.Now()
-			for key, item := range items {
-				if now.After(item.expiration) {
-					if c.evictFn != nil {
-						c.evictFn(key, item.value)
-					}
-					delete(items, key)
-				}
-			}
-		}
-	}
-}
-
-type getResult[Value any] struct {
-	value Value
-	found bool
 }
 
 func (c *LocalCache[Key, Value]) Get(key Key) (Value, bool) {
-	result := make(chan getResult[Value])
+	c.mu.Lock()
+	defer c.mu.Unlock()
 
-	c.ops <- func(items map[Key]*LocalCacheItem[Value]) {
-		item, found := items[key]
-		if found && time.Now().Before(item.expiration) {
-			result <- getResult[Value]{item.value, true}
-		} else {
-			if found {
-				delete(items, key)
-			}
-
-			result <- getResult[Value]{found: false}
-		}
+	item, found := c.items[key]
+	if !found {
+		var zero Value
+		return zero, false
 	}
-	res := <-result
-	return res.value, res.found
+	if time.Now().After(item.expiration) {
+		delete(c.items, key)
+		var zero Value
+		return zero, false
+	}
+	return item.value, true
 }
 
 func (c *LocalCache[Key, Value]) Set(key Key, value Value) {
-	c.ops <- func(items map[Key]*LocalCacheItem[Value]) {
-		expiration := time.Now().Add(c.ttl)
+	c.mu.Lock()
+	defer c.mu.Unlock()
 
-		if item, found := items[key]; found {
-			item.value = value
-			item.expiration = expiration
-			return
-		}
-
-		if len(items) >= c.maxSize {
-			now := time.Now()
-			for k, item := range items {
-				if now.After(item.expiration) {
-					if c.evictFn != nil {
-						c.evictFn(k, item.value)
-					}
-					delete(items, k)
-					if len(items) < c.maxSize {
-						break
-					}
-				}
-			}
-		}
-
-		if len(items) >= c.maxSize {
-			for k, item := range items {
-				if c.evictFn != nil {
-					c.evictFn(k, item.value)
-				}
-				delete(items, k)
-				break
-			}
-		}
-
-		items[key] = &LocalCacheItem[Value]{value: value, expiration: expiration}
+	expiration := time.Now().Add(c.ttl)
+	if _, found := c.items[key]; found {
+		c.items[key] = localCacheItem[Value]{value: value, expiration: expiration}
+		return
 	}
+
+	if len(c.items) >= c.maxSize {
+		now := time.Now()
+		for k, item := range c.items {
+			if now.After(item.expiration) {
+				delete(c.items, k)
+			}
+		}
+	}
+	if len(c.items) >= c.maxSize {
+		// hard cap: evict one entry instead of rejecting the write; the evicted key only loses a cached copy.
+		for k := range c.items {
+			delete(c.items, k)
+			break
+		}
+	}
+
+	c.items[key] = localCacheItem[Value]{value: value, expiration: expiration}
 }
 
 func (c *LocalCache[Key, Value]) Delete(key Key) {
-	c.ops <- func(items map[Key]*LocalCacheItem[Value]) {
-		delete(items, key)
-	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	delete(c.items, key)
 }

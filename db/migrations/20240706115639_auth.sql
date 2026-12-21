@@ -117,10 +117,30 @@ ALTER TABLE workspace_invites
 	ADD CONSTRAINT fk_workspace_invites_workspace FOREIGN KEY (workspace_id) REFERENCES workspaces(id) ON DELETE CASCADE NOT VALID,
 	ADD CONSTRAINT fk_workspace_invites_created_by FOREIGN KEY (created_by_id) REFERENCES users(id) ON DELETE CASCADE NOT VALID;
 CREATE INDEX IF NOT EXISTS idx_workspace_invites_workspace ON workspace_invites (workspace_id, created_at DESC);
+
+-- Activity log: append-only, filtered by workspace/user/time (formerly the MongoDB "logs" collection).
+CREATE TABLE IF NOT EXISTS activity_logs (
+  id uuid PRIMARY KEY,
+  time timestamp with time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  user_email text NOT NULL DEFAULT '',
+  log_level smallint NOT NULL DEFAULT 0,
+  workspace_id uuid NOT NULL,
+  object_type text NOT NULL DEFAULT '',
+  code text NOT NULL DEFAULT '',
+  data jsonb NOT NULL DEFAULT '{}'::jsonb
+);
+
+CREATE INDEX IF NOT EXISTS activity_logs_workspace_time ON activity_logs (workspace_id, time DESC);
+CREATE INDEX IF NOT EXISTS activity_logs_workspace_user_time ON activity_logs (workspace_id, user_email, time DESC);
+CREATE INDEX IF NOT EXISTS activity_logs_user_time ON activity_logs (user_email, time DESC);
+-- per-agent filtering of the activity feed reads the payload, not a column
+CREATE INDEX IF NOT EXISTS activity_logs_agent_time ON activity_logs ((data->>'agent_id'), time DESC);
+
 -- +goose StatementEnd
 
 -- +goose Down
 -- +goose StatementBegin
+DROP TABLE IF EXISTS activity_logs CASCADE;
 DROP INDEX IF EXISTS idx_workspace_invites_workspace;
 ALTER TABLE workspace_invites DROP CONSTRAINT IF EXISTS fk_workspace_invites_created_by;
 ALTER TABLE workspace_invites DROP CONSTRAINT IF EXISTS fk_workspace_invites_workspace;

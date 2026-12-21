@@ -1,4 +1,3 @@
-'use client';
 
 import { CalendarParamsReturnType, CalendarViewType, defaultToday } from './calendarHelpers';
 import { CalendarEvent } from '@/utils/types';

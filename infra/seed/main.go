@@ -1,4 +1,4 @@
-// Command seed builds the deterministic dataset: migrations, Postgres/Mongo bulk load, fixtures.json, ready marker.
+// Command seed builds the deterministic dataset: migrations, Postgres bulk load, fixtures.json, ready marker.
 package main
 
 import (
@@ -71,11 +71,6 @@ func main() {
 	}
 	defer pool.Close()
 
-	mongoDB, err := dbx.GetMongoDB()
-	if err != nil {
-		log.Fatalf("connect mongo: %v", err)
-	}
-
 	ds := buildDataset(scale, seed, time.Now(), password, string(passwordHash))
 	log.Printf(
 		"seeding %d× dataset (seed %d): %d users, %d workspaces, %d forms, %d form responses, %d calendar events, %d activity logs",
@@ -89,8 +84,8 @@ func main() {
 	if err := seedFormResponses(ctx, pool, ds, rand.New(rand.NewSource(ds.Seed+1)), gofakeit.New(uint64(ds.Seed+1))); err != nil {
 		log.Fatalf("seed form responses: %v", err)
 	}
-	if err := seedMongo(ctx, mongoDB, ds); err != nil {
-		log.Fatalf("seed mongo: %v", err)
+	if err := seedActivityLogs(ctx, pool, ds, rand.New(rand.NewSource(ds.Seed+1)), gofakeit.New(uint64(ds.Seed+1))); err != nil {
+		log.Fatalf("seed activity logs: %v", err)
 	}
 
 	values, err := buildFixtures(ds)

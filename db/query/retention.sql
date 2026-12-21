@@ -68,3 +68,18 @@ where id in (
     and not exists (select 1 from credit_ledger entry where entry.account_id = account.id)
   limit $2
 );
+
+-- name: DeleteOldActivityLogs :execrows
+delete from activity_logs where id in (
+  select old.id from activity_logs old where old.time < $1 limit $2
+);
+
+-- name: DeleteOldFormDrafts :execrows
+delete from form_drafts where id in (
+  select old.id from form_drafts old where old.updated_at < $1 limit $2
+);
+
+-- name: DeleteOldFormViews :execrows
+delete from form_views where id in (
+  select old.id from form_views old where old.last_viewed_at < $1 limit $2
+);

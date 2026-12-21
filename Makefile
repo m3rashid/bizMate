@@ -89,7 +89,7 @@ start: up migrate-up
 e2e-stack:
 	@grep -q '$(E2E_HOST)' /etc/hosts || { echo "$(E2E_HOST) is missing from /etc/hosts; add it first: echo '127.0.0.1 $(E2E_HOST)' | sudo tee -a /etc/hosts"; exit 1; }
 	@printf 'services:\n  caddy:\n    ports:\n      - "443:443"\n  localstack:\n    ports:\n      - "4566:4566"\n' > $(E2E_PORTS)
-	@$(E2E_COMPOSE) -f $(E2E_PORTS) up --build -d postgres mongo localstack seed backend caddy frontend
+	@$(E2E_COMPOSE) -f $(E2E_PORTS) up --build -d postgres localstack seed backend caddy frontend
 	@$(E2E_COMPOSE) cp seed:/fixtures/fixtures.json $(E2E_FIXTURES)
 	@cd web && pnpm exec playwright install chromium
 

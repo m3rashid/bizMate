@@ -124,7 +124,7 @@ func (q *Queries) CountFormResponsesByUser(ctx context.Context, arg CountFormRes
 }
 
 const findFormResponseRowByAnswersHash = `-- name: FindFormResponseRowByAnswersHash :one
-select id, legacy_mongo_id, form_id, workspace_id, created_by_id, created_at, updated_at, deleted, device_ip, single_response_user_id, single_response_email, answers, answers_hash, duplicate_of, status, assignee_id, notes from form_responses
+select id, form_id, workspace_id, created_by_id, created_at, updated_at, deleted, device_ip, single_response_user_id, single_response_email, answers, answers_hash, duplicate_of, status, assignee_id, notes from form_responses
 where form_id = $1 and workspace_id = $2
   and answers_hash = $3 and deleted = false
 order by created_at desc
@@ -142,7 +142,6 @@ func (q *Queries) FindFormResponseRowByAnswersHash(ctx context.Context, arg Find
 	var i FormResponse
 	err := row.Scan(
 		&i.ID,
-		&i.LegacyMongoID,
 		&i.FormID,
 		&i.WorkspaceID,
 		&i.CreatedByID,
@@ -163,7 +162,7 @@ func (q *Queries) FindFormResponseRowByAnswersHash(ctx context.Context, arg Find
 }
 
 const findLatestFormResponseRowForUser = `-- name: FindLatestFormResponseRowForUser :one
-select id, legacy_mongo_id, form_id, workspace_id, created_by_id, created_at, updated_at, deleted, device_ip, single_response_user_id, single_response_email, answers, answers_hash, duplicate_of, status, assignee_id, notes from form_responses
+select id, form_id, workspace_id, created_by_id, created_at, updated_at, deleted, device_ip, single_response_user_id, single_response_email, answers, answers_hash, duplicate_of, status, assignee_id, notes from form_responses
 where form_id = $1 and workspace_id = $2
   and created_by_id = $3 and deleted = false
 order by created_at desc
@@ -181,7 +180,6 @@ func (q *Queries) FindLatestFormResponseRowForUser(ctx context.Context, arg Find
 	var i FormResponse
 	err := row.Scan(
 		&i.ID,
-		&i.LegacyMongoID,
 		&i.FormID,
 		&i.WorkspaceID,
 		&i.CreatedByID,
@@ -202,7 +200,7 @@ func (q *Queries) FindLatestFormResponseRowForUser(ctx context.Context, arg Find
 }
 
 const getFormResponseRowById = `-- name: GetFormResponseRowById :one
-select id, legacy_mongo_id, form_id, workspace_id, created_by_id, created_at, updated_at, deleted, device_ip, single_response_user_id, single_response_email, answers, answers_hash, duplicate_of, status, assignee_id, notes from form_responses
+select id, form_id, workspace_id, created_by_id, created_at, updated_at, deleted, device_ip, single_response_user_id, single_response_email, answers, answers_hash, duplicate_of, status, assignee_id, notes from form_responses
 where id = $1 and form_id = $2 and workspace_id = $3 and deleted = false
 `
 
@@ -217,43 +215,6 @@ func (q *Queries) GetFormResponseRowById(ctx context.Context, arg GetFormRespons
 	var i FormResponse
 	err := row.Scan(
 		&i.ID,
-		&i.LegacyMongoID,
-		&i.FormID,
-		&i.WorkspaceID,
-		&i.CreatedByID,
-		&i.CreatedAt,
-		&i.UpdatedAt,
-		&i.Deleted,
-		&i.DeviceIp,
-		&i.SingleResponseUserID,
-		&i.SingleResponseEmail,
-		&i.Answers,
-		&i.AnswersHash,
-		&i.DuplicateOf,
-		&i.Status,
-		&i.AssigneeID,
-		&i.Notes,
-	)
-	return i, err
-}
-
-const getFormResponseRowByLegacyId = `-- name: GetFormResponseRowByLegacyId :one
-select id, legacy_mongo_id, form_id, workspace_id, created_by_id, created_at, updated_at, deleted, device_ip, single_response_user_id, single_response_email, answers, answers_hash, duplicate_of, status, assignee_id, notes from form_responses
-where legacy_mongo_id = $1 and form_id = $2 and workspace_id = $3 and deleted = false
-`
-
-type GetFormResponseRowByLegacyIdParams struct {
-	LegacyMongoID *string   `json:"legacy_mongo_id"`
-	FormID        uuid.UUID `json:"form_id"`
-	WorkspaceID   uuid.UUID `json:"workspace_id"`
-}
-
-func (q *Queries) GetFormResponseRowByLegacyId(ctx context.Context, arg GetFormResponseRowByLegacyIdParams) (FormResponse, error) {
-	row := q.db.QueryRow(ctx, getFormResponseRowByLegacyId, arg.LegacyMongoID, arg.FormID, arg.WorkspaceID)
-	var i FormResponse
-	err := row.Scan(
-		&i.ID,
-		&i.LegacyMongoID,
 		&i.FormID,
 		&i.WorkspaceID,
 		&i.CreatedByID,
@@ -315,7 +276,6 @@ func (q *Queries) GroupFormResponsesByDay(ctx context.Context, arg GroupFormResp
 const insertFormResponse = `-- name: InsertFormResponse :one
 insert into form_responses (
   id,
-  legacy_mongo_id,
   form_id,
   workspace_id,
   created_by_id,
@@ -335,9 +295,9 @@ insert into form_responses (
   $2,
   $3,
   $4,
-  $5,
-  coalesce($6::timestamptz, CURRENT_TIMESTAMP),
-  coalesce($7::boolean, false),
+  coalesce($5::timestamptz, CURRENT_TIMESTAMP),
+  coalesce($6::boolean, false),
+  $7,
   $8,
   $9,
   $10,
@@ -345,14 +305,12 @@ insert into form_responses (
   $12,
   $13,
   $14,
-  $15,
-  $16
-) returning id, legacy_mongo_id, form_id, workspace_id, created_by_id, created_at, updated_at, deleted, device_ip, single_response_user_id, single_response_email, answers, answers_hash, duplicate_of, status, assignee_id, notes
+  $15
+) returning id, form_id, workspace_id, created_by_id, created_at, updated_at, deleted, device_ip, single_response_user_id, single_response_email, answers, answers_hash, duplicate_of, status, assignee_id, notes
 `
 
 type InsertFormResponseParams struct {
 	ID                   uuid.UUID              `json:"id"`
-	LegacyMongoID        *string                `json:"legacy_mongo_id"`
 	FormID               uuid.UUID              `json:"form_id"`
 	WorkspaceID          uuid.UUID              `json:"workspace_id"`
 	CreatedByID          uuid.UUID              `json:"created_by_id"`
@@ -372,7 +330,6 @@ type InsertFormResponseParams struct {
 func (q *Queries) InsertFormResponse(ctx context.Context, arg InsertFormResponseParams) (FormResponse, error) {
 	row := q.db.QueryRow(ctx, insertFormResponse,
 		arg.ID,
-		arg.LegacyMongoID,
 		arg.FormID,
 		arg.WorkspaceID,
 		arg.CreatedByID,
@@ -391,7 +348,6 @@ func (q *Queries) InsertFormResponse(ctx context.Context, arg InsertFormResponse
 	var i FormResponse
 	err := row.Scan(
 		&i.ID,
-		&i.LegacyMongoID,
 		&i.FormID,
 		&i.WorkspaceID,
 		&i.CreatedByID,
@@ -412,7 +368,7 @@ func (q *Queries) InsertFormResponse(ctx context.Context, arg InsertFormResponse
 }
 
 const listAllFormResponses = `-- name: ListAllFormResponses :many
-select id, legacy_mongo_id, form_id, workspace_id, created_by_id, created_at, updated_at, deleted, device_ip, single_response_user_id, single_response_email, answers, answers_hash, duplicate_of, status, assignee_id, notes from form_responses
+select id, form_id, workspace_id, created_by_id, created_at, updated_at, deleted, device_ip, single_response_user_id, single_response_email, answers, answers_hash, duplicate_of, status, assignee_id, notes from form_responses
 where form_id = $1 and workspace_id = $2 and deleted = false
   and (created_at, id) > ($3::timestamptz, $4::uuid)
 order by created_at asc, id asc
@@ -445,7 +401,6 @@ func (q *Queries) ListAllFormResponses(ctx context.Context, arg ListAllFormRespo
 		var i FormResponse
 		if err := rows.Scan(
 			&i.ID,
-			&i.LegacyMongoID,
 			&i.FormID,
 			&i.WorkspaceID,
 			&i.CreatedByID,
@@ -473,7 +428,7 @@ func (q *Queries) ListAllFormResponses(ctx context.Context, arg ListAllFormRespo
 }
 
 const listFormResponsesPage = `-- name: ListFormResponsesPage :many
-select id, legacy_mongo_id, form_id, workspace_id, created_by_id, created_at, updated_at, deleted, device_ip, single_response_user_id, single_response_email, answers, answers_hash, duplicate_of, status, assignee_id, notes from form_responses
+select id, form_id, workspace_id, created_by_id, created_at, updated_at, deleted, device_ip, single_response_user_id, single_response_email, answers, answers_hash, duplicate_of, status, assignee_id, notes from form_responses
 where form_id = $1
   and workspace_id = $2
   and deleted = false
@@ -531,7 +486,6 @@ func (q *Queries) ListFormResponsesPage(ctx context.Context, arg ListFormRespons
 		var i FormResponse
 		if err := rows.Scan(
 			&i.ID,
-			&i.LegacyMongoID,
 			&i.FormID,
 			&i.WorkspaceID,
 			&i.CreatedByID,

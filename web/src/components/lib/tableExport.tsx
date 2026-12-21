@@ -1,4 +1,3 @@
-'use client';
 
 import { useExportTableMutation, useGetExportTableFieldsQuery } from '@/api/exports/client';
 import { Button, ButtonProps } from '@/components/lib/button';

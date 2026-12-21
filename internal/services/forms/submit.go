@@ -150,7 +150,7 @@ func SubmitResponse(ctx context.Context, queries *repository.Queries, input Subm
 						repository.LogData{"error": "could not attach files to the edited response: " + err.Error()})
 				}
 			}
-			ClearDraft(ctx, form, input.DraftKey)
+			ClearDraft(ctx, queries, form, input.DraftKey)
 			go workflow.Dispatch(context.Background(), form.WorkspaceID, workflow.TriggerFormResponse, model.WorkflowTriggerConfig{
 				"event":        "updated",
 				"form_id":      form.ID.String(),
@@ -235,7 +235,7 @@ func SubmitResponse(ctx context.Context, queries *repository.Queries, input Subm
 		return SubmitResult{}, &SubmitError{Code: SubmitSaveFailed}
 	}
 
-	ClearDraft(ctx, form, input.DraftKey)
+	ClearDraft(ctx, queries, form, input.DraftKey)
 
 	// pin the uploaded assets to the stored response: they now live and die with it
 	if assetIds := ResponseAssetIDs(form.FormBody, input.Responses); len(assetIds) > 0 {

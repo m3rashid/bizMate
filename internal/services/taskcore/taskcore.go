@@ -8,7 +8,6 @@ import (
 	"strings"
 	"time"
 
-	"bizMate/internal/data/dbx"
 	"bizMate/internal/data/repository"
 	"bizMate/internal/platform/shared"
 	"bizMate/internal/services/permissions"
@@ -91,7 +90,7 @@ func ValidateProjectID(ctx context.Context, queries *repository.Queries, workspa
 
 // Create validates and persists a task with its assignees and labels in one transaction.
 // It has no notification or workflow side effects: those belong to the transport that owns the request.
-func Create(ctx context.Context, actor permissions.Actor, input CreateInput) (repository.Task, error) {
+func Create(ctx context.Context, queries *repository.Queries, actor permissions.Actor, input CreateInput) (repository.Task, error) {
 	title, ok := NormalizeTaskTitle(input.Title)
 	if !ok {
 		return repository.Task{}, ErrInvalidTitle
@@ -105,12 +104,6 @@ func Create(ctx context.Context, actor permissions.Actor, input CreateInput) (re
 		return repository.Task{}, ErrInvalidPriority
 	}
 
-	pgConn, err := dbx.GetPostgresDB()
-	if err != nil {
-		return repository.Task{}, err
-	}
-	queries := repository.New(pgConn)
-
 	if input.ParentID != nil {
 		if _, err := queries.GetTaskById(ctx, repository.GetTaskByIdParams{ID: *input.ParentID, WorkspaceID: actor.WorkspaceID}); err != nil {
 			return repository.Task{}, ErrUnknownParent
@@ -122,10 +115,11 @@ func Create(ctx context.Context, actor permissions.Actor, input CreateInput) (re
 
 	id := input.ID
 	if id == uuid.Nil {
-		id, err = shared.GenerateUuidV7()
+		generated, err := shared.GenerateUuidV7()
 		if err != nil {
 			return repository.Task{}, err
 		}
+		id = generated
 	}
 
 	sourceType := strings.TrimSpace(input.SourceType)
@@ -133,39 +127,32 @@ func Create(ctx context.Context, actor permissions.Actor, input CreateInput) (re
 		sourceType = "manual"
 	}
 
-	tx, err := pgConn.Begin(ctx)
-	if err != nil {
-		return repository.Task{}, err
-	}
-	defer tx.Rollback(ctx)
-	txQueries := queries.WithTx(tx)
+	var created repository.Task
+	if err := queries.WithinTx(ctx, func(txQueries *repository.Queries) error {
+		var err error
+		created, err = txQueries.CreateTask(ctx, repository.CreateTaskParams{
+			ID:          id,
+			WorkspaceID: actor.WorkspaceID,
+			ProjectID:   ToPgUUID(input.ProjectID),
+			ParentID:    ToPgUUID(input.ParentID),
+			Title:       title,
+			Description: input.Description,
+			Status:      status,
+			Priority:    priority,
+			DueDate:     ToPgTimestamptz(input.DueDate),
+			SourceType:  sourceType,
+			SourceID:    ToPgText(input.SourceID),
+			CreatedByID: actor.UserID,
+		})
+		if err != nil {
+			return err
+		}
 
-	created, err := txQueries.CreateTask(ctx, repository.CreateTaskParams{
-		ID:          id,
-		WorkspaceID: actor.WorkspaceID,
-		ProjectID:   ToPgUUID(input.ProjectID),
-		ParentID:    ToPgUUID(input.ParentID),
-		Title:       title,
-		Description: input.Description,
-		Status:      status,
-		Priority:    priority,
-		DueDate:     ToPgTimestamptz(input.DueDate),
-		SourceType:  sourceType,
-		SourceID:    ToPgText(input.SourceID),
-		CreatedByID: actor.UserID,
-	})
-	if err != nil {
-		return repository.Task{}, err
-	}
-
-	if err := ReplaceTaskAssignees(ctx, txQueries, id, actor.WorkspaceID, input.Assignees); err != nil {
-		return repository.Task{}, err
-	}
-	if err := ReplaceTaskLabels(ctx, txQueries, id, actor.WorkspaceID, input.LabelIDs); err != nil {
-		return repository.Task{}, err
-	}
-
-	if err := tx.Commit(ctx); err != nil {
+		if err := ReplaceTaskAssignees(ctx, txQueries, id, actor.WorkspaceID, input.Assignees); err != nil {
+			return err
+		}
+		return ReplaceTaskLabels(ctx, txQueries, id, actor.WorkspaceID, input.LabelIDs)
+	}); err != nil {
 		return repository.Task{}, err
 	}
 	return created, nil

@@ -1,7 +1,7 @@
 import { useCurrentUser } from '@/api/session';
 import { FormFillup } from '@/components/apps/forms/designer/fillForm';
 import { PageNotFound } from '@/components/lib/notFound';
-import { metadataToHead } from '@/compat/metadata';
+import { metadataToHead } from '@/utils/metadata';
 import { createDefaultMeta, isUuid } from '@/utils/helpers';
 import { createFileRoute } from '@tanstack/react-router';
 

@@ -1,9 +1,7 @@
-'use client';
 
 import { apiClient } from '../config';
 import { getQueryClient } from '../provider';
 import { setWorkflowEnabled } from './cache';
-import type { WorkflowDefinitionReqBody } from '@/api/generated/contracts';
 import { queryKeys } from '@/api/queryKeys';
 import {
 	ApiResponse,
@@ -140,7 +138,7 @@ export function useRetryWorkflowNodeMutation(workspaceId: string, runId: string)
 export function useSaveWorkflowDraftMutation(workspaceId: string, workflowId: string) {
 	const { t } = useTranslation();
 	return useMutation({
-		mutationFn: (body: WorkflowDefinitionReqBody) =>
+		mutationFn: (body: WorkflowDefinition) =>
 			apiClient<ApiResponse<WorkflowDefinition>>(`/${workspaceId}/workflows/${workflowId}/draft`, { method: 'POST', data: body }),
 		onSuccess: (data) => {
 			if (data?.success) {
